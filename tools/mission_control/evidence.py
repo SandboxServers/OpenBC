@@ -246,6 +246,9 @@ class Evidence:
             'areas': {r['group']: AREAS.get(r['group'], '') for r in data['rows'].values()},
             'done_when': {k: v[1] for k, v in words.items() if re.fullmatch(r'M\d', k) and len(v) > 1},
             'meaning': {k: first(k) for k in {r['status'] for r in data['rows'].values()}},
+            # one sentence for each check that is not alike, or did not look alike in a test
+            'say': {r['id']: r.get('summary') or '' for r in data['rows'].values()
+                    if r['status'] in ('Different', 'Deviation') or (r.get('finding') or '').strip() == 'seen'},
             'cells': [[r['id'], r['milestone'], r['status'], (r.get('finding') or '').strip(), r['action'], r['group'],
                        why(r, data['runs'].get(r['id'], []), data['closures'].get(r['id'])),
                        len(data['runs'].get(r['id'], []))] for r in data['rows'].values()]}

@@ -1,0 +1,15 @@
+[package]
+name = "mission-terminal"
+version = "0.1.0"
+edition = "2021"
+description = "Mission control in a terminal: a radar of the sessions, the flights and the alarms"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+ratatui = "0.29"
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

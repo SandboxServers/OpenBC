@@ -1,6 +1,7 @@
 {
   "name": "Galaxy",
   "species_id": 3,
+  "data_checksum": 22875,
   "faction": "Federation",
   "hull_hp": 15000.0,
   "radius": 4.3665,

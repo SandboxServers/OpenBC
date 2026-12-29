@@ -137,6 +137,12 @@ def main():
         results.append(found == wanted)
         if not results[-1]:
             print("an unused definition counted", found)
+    # A mod's ship with the stock ship's checksum would have its own players put out.
+    results.append(scrape_bc.stock_checksum(1, False) == {}
+                   and scrape_bc.stock_checksum(1, True)
+                   == {"data_checksum": scrape_bc.DATA_CHECKSUMS[1]})
+    if not results[-1]:
+        print("checksums of ships not said to be stock")
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

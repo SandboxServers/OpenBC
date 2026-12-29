@@ -1,6 +1,7 @@
 {
   "name": "Warbird",
   "species_id": 8,
+  "data_checksum": 12643,
   "faction": "Romulan",
   "hull_hp": 24000.0,
   "radius": 7.5483,

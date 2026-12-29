@@ -115,6 +115,14 @@ class BotSeat:
         self.process.wait(20)
 
 
+def heard(game):
+    """Whether the game still takes an order: its pilot logs the orders when they
+    change. "rays" is read by the survey of shapes alone, so it changes nothing."""
+    seen = len(game.lines)
+    game.order(rays=str(100 + seen))
+    return game.wait(lambda f: f[2] == "orders" and f in game.lines[seen:], SILENCE) is not None
+
+
 def fight(alpha, ended, until):
     """Kill Beta again and again. Between kills Alpha starts afresh as well, or it would
     end up close by with its torpedoes spent, and take minutes to a kill."""
@@ -440,6 +448,8 @@ def run(a):
     about = facts(a, data)
     if scenes.SCENES[a.scene][-1].get("menus"):
         about["menus"] = True
+        if not os.environ.get("OPENBC_NO_DRAW"):     # see stock_lab.SHOWN
+            about["minimized"] = False
     scene = scenes.SCENES[a.scene][-1]
     setup = scene["setup"]
     system, mission, limits = setup["map"], setup["mission"], setup["limits"]
@@ -463,18 +473,30 @@ def run(a):
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
     patience = 90 if menus else 40      # the way through the menus takes longer
+    stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
         if not menus:
             return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
         name = orders.pop("name")
+        if stock_lab.SHOWN:                 # the host has to be up to be found
+            for game in games:
+                if game.role == "dedi":
+                    game.window.bring_up()
         return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
                                    a.launcher, join="1", **orders)
+
+    def in_now(game):
+        """A menu join is through: the windows go away again, as in any other run."""
+        if stock_lab.SHOWN:
+            for each in [game, *(x for x in games if x.role == "dedi")]:
+                each.window.put_away()
 
     def join_alpha():
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
+        in_now(alpha)
         return alpha
 
     def join_beta(choosing=False):
@@ -486,6 +508,7 @@ def run(a):
                          "127.0.0.2")
             if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
+            in_now(beta)
             return beta
         bots.append(None)
         # What a bot that comes again writes does not go over what it wrote before.
@@ -526,6 +549,7 @@ def run(a):
         gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
         if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
+        in_now(gamma)
         return gamma
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
@@ -753,6 +777,8 @@ def run(a):
                            "players": players[3] if players else None,
                            "messages": [f[3:] for f in new if f[2] == "message"],
                            "errors": [f[3] for f in new if f[2] == "error"]}
+                if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
+                    step[n]["heard"] = heard(g)
             done.append(step)
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)
@@ -1205,7 +1231,10 @@ def invalid(steps, scene, bot=False):
             if s["errors"]:
                 return f"{side}'s pilot failed at '{what}': {s['errors'][0]}"
             # What is known of it then is old. Older runs only show the former.
-            if s["state"] is None or (s.get("silent") or 0.0) > SILENCE:
+            # A finished round has nothing new to say: then the pilot was asked whether
+            # it still takes orders (see heard), and only its yes forgives the silence.
+            quiet = s["state"] == "round over" and s.get("heard") is True
+            if s["state"] is None or (not quiet and (s.get("silent") or 0.0) > SILENCE):
                 return f"{side} wrote nothing at '{what}'"
             if not s.get("map") or not s["players"] or s["scores"] is None:
                 return f"{side} has no map, players or scores at '{what}'"
@@ -1621,9 +1650,21 @@ def broke(about, again, one, two):
         return DIFFERENT
     if not ours.get("games crashed"):
         return None
-    more = sum(bool(load(run)[1].get("games crashed")) for run in again)
+    # only a run that could confirm anything else: ours, of the same build and set up alike
+    like = []
+    for run in again:
+        try:
+            x = load(run)[1]
+        except (OSError, ValueError):
+            x = {}
+        if x and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
+                                        for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
+            like.append(x)
+        else:
+            print(f"note: {run} cannot confirm the crash: another kind of run, or unreadable")
+    more = sum(bool(x.get("games crashed")) for x in like)
     verdict = DIFFERENT if more else TO_CONFIRM
-    print(f"{verdict}: a game crashed on ours, and in {more} of {len(again)} further runs "
+    print(f"{verdict}: a game crashed on ours, and in {more} of {len(like)} further runs "
           f"of ours; on the original in {theirs} of {len(about) - 1} ({one} | {two})")
     return verdict
 
@@ -1722,7 +1763,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if about[-1] and not calibrate:
+    # a run that is spoiled, too slow or outside its limit counts neither way: refused below
+    if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
         verdict = broke(about, others, one, two)
         if verdict:
             return verdict

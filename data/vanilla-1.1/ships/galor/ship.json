@@ -1,6 +1,7 @@
 {
   "name": "Galor",
   "species_id": 10,
+  "data_checksum": 41193,
   "faction": "Cardassian",
   "hull_hp": 5000.0,
   "radius": 1.8502,

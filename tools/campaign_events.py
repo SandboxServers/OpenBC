@@ -29,7 +29,8 @@ EVENTS = (("deaths", "1 deaths"), ("new_class", "2 respawn in another class"),
           ("join_burning", "9 joins during an explosion"),
           ("restarts", "10 round restarts lived through"),
           ("score_back", "11 score given back"),
-          ("team_changes", "11 team changes, in team games"))
+          ("team_changes", "11 team changes, in team games"),
+          ("base_dead", "12 starbase destroyed, in Mission5"))
 
 
 class Count:
@@ -40,6 +41,7 @@ class Count:
     def client(self, lines):
         """One stay of the client that watches, from its joining to its end."""
         n = self.n
+        partial = {}        # ship id -> the rows so far of one look at it
         dead = {}           # ship id -> is it
         lost = {}           # name -> (ship id, size) of the ship it was destroyed in
         names = {}          # ship id -> name
@@ -51,6 +53,7 @@ class Count:
         left, died = [], None
         fought = False
         fresh = []          # (player number, when) of names that came back
+        shown = None, []    # when the scores last changed, and what they were
         side = {}           # name -> the team it was last on
         for line in lines:
             p = line.rstrip("\n").split("\t")
@@ -70,7 +73,12 @@ class Count:
                         n["seat_reused"] += any(t - when <= BACK for when in left)
                         n["join_burning"] += died is not None and t - died <= BURN
                         if name in known:
-                            fresh.append((number, t))
+                            # the pilot writes the scores before the players: maybe just did
+                            if shown[0] is not None and t - shown[0] <= 1 and any(
+                                    table.get(number, "0") != "0" for table in shown[1][:2]):
+                                n["score_back"] += 1
+                            else:
+                                fresh.append((number, t))
                     left += [t for number in players if number not in now]
                     for number, name in players.items():
                         if number not in now:       # its cloak ends unsaid
@@ -86,7 +94,9 @@ class Count:
                 names[ship] = name
                 size = sizes.get(ship)
                 # A leaver's ship blows up too, and looks no different: not a death.
-                if is_dead and not dead.get(ship) and (
+                if name == "Starbase":          # nobody's, so it is in no list
+                    n["base_dead"] += is_dead and not dead.get(ship)
+                elif is_dead and not dead.get(ship) and (
                         players is None or name in players.values()):
                     n["deaths"] += 1
                     n["together"] += died is not None and t - died <= AT_ONCE
@@ -97,8 +107,12 @@ class Count:
                     n["new_class"] += lost.pop(name)[1] not in (None, size)
                 dead[ship] = is_dead
             elif kind == "parts" and len(p) > 5:
-                ship, piece = p[3], p[4]
-                new = [float(x) for x in re.split(r"[|,]", p[5]) if x not in ("", "*")]
+                ship, piece = p[3], "all"
+                partial[ship] = partial.get(ship, "") + p[5]
+                if p[4] != "1":     # one look comes in several rows; the last says 1
+                    continue
+                new = [100.0 if x == "*" else float(x)      # "*": whole
+                       for x in re.split(r"[|,]", partial.pop(ship)) if x]
                 was = low.get((ship, piece))
                 name = names.get(ship)
                 if was is None or len(was) != len(new) or dead.get(ship):
@@ -123,12 +137,13 @@ class Count:
                 else:
                     cloaked.discard(name)
                 if gear.get("tractor", "/0").endswith("/1"):
-                    towing.setdefault(name, [gear.get("target"), False])
+                    towing.setdefault(name, [None, False])[0] = gear.get("target")
                 elif name in towing:
                     n["tow_repair"] += towing.pop(name)[1]
             elif kind == "scores":
                 tables = [dict(x.split(":") for x in table.split(",") if ":" in x)
                           for table in p[3].split(" ")]
+                shown = t, tables
                 some = any(v != "0" for table in tables[:2] for v in table.values())
                 for number, team in (tables[3] if len(tables) > 3 else {}).items():
                     name = (players or {}).get(number)

@@ -49,3 +49,15 @@ of 2, and the strips of 3 beside each session.
 | D, wiring diagram | sessions → coordinator → build → machines → main, in fixed places | dropped: says less than the home view, the lines carry no information, nothing fits on a phone |
 | E, written briefing | sentences: what is yours, what is wrong, what happened in six hours | its "last six hours" is now a panel; the prose itself scans badly for thirteen sessions |
 | G, one square per check | every validation check as a square, colour and shape for its state | now the Progress view: the gaps show at once, which percentages hid |
+
+## The design that stayed
+
+Eight designs stood side by side for a while. One was kept: the console of the USS Dauntless, in
+three displays. It is the one for people who play the game and do not know the project. What it
+settled:
+
+- **A visitor first, the lab behind.** Five stations and a guide; everything of the lab is one step further, under Test lab.
+- **A question before a code.** "Do the repair crews agree?", then the answer, then REPAIR-02 and the evidence.
+- **A mark, a word and a colour** for every state, never a colour alone.
+- **No number for decoration.** What stands on a station key is counted.
+- **An example is called one.** The picture that explains the battle display says that it is no battle.

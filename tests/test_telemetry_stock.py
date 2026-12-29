@@ -8,7 +8,9 @@ import io
 import json
 import os
 import sys
+import shutil
 import tempfile
+from unittest import mock
 import threading
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -113,6 +115,82 @@ def main():
         done.append(check("a traced game's file is kept beside its log, and is not there twice",
                           sorted(os.listdir(folder)) == ["alpha.log", "alpha.packets.trace", "game"]
                           and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as folder:
+        order = []
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
+        game.process = type("Ended", (), {"pid": 0, "kill": lambda s: None, "wait": lambda s: None})()
+        game.lock = type("Lock", (), {"close": lambda s: order.append("folder let go")})()
+        game.keep_device = game.put_back = lambda: None
+        game.keep_traces = lambda: order.append("traces kept")
+        game.log = game.track = io.StringIO()
+        with mock.patch.object(stock_lab.subprocess, "run"):
+            game.end()
+        done.append(check("the trace is kept before the folder is another runner's",
+                          order == ["traces kept", "folder let go"]))
+    with tempfile.TemporaryDirectory() as folder:
+        flight = os.path.join(folder, "job-a", "try1")
+        os.makedirs(flight)
+        seen = "0\t%s\tshot\t%s\t7\tPhoton\t500\t1 2 3\n"
+        with open(os.path.join(flight, "alpha.log"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("0\t100.000\tstate\tAndr\u00e9\n" + seen % ("101.000", "1.0")
+                    + seen % ("102.000", "2.0"))
+        told = list(stock.rows(flight, species))
+    shots = [r for r in told if r["event"].startswith("shot.")]
+    done += [
+        check("a farm's flight is called as our server calls it",
+              told[0]["run"] == "job-a/try1"),
+        check("a shot's first sighting is its launch, the rest are where it is",
+              [r["event"] for r in shots] == ["shot.launch", "shot.state"]
+              and shots[1]["n"]["x"] == 1.0 and shots[1]["n"]["z"] == 3.0
+              and "vx" not in shots[1]["n"]),
+        check("the runner's log is read as it was written",
+              told[1]["s"]["text"] == "Andr\u00e9"),
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
+        game.folder = os.path.join(folder, "game")
+        os.mkdir(game.folder)
+        with open(os.path.join(game.folder, "packets.log"), "w") as f:
+            f.write("0")
+        move, calls = shutil.move, []
+
+        def once_held(a, b):
+            calls.append(a)
+            if len(calls) == 1:
+                raise PermissionError
+            return move(a, b)
+        with open(os.path.join(folder, "alpha.log"), "w") as game.log, \
+                mock.patch.object(stock_lab.shutil, "move", once_held):
+            game.keep_traces()
+        done.append(check("a trace renamed and not moved at once is moved on the next try",
+                          os.path.exists(os.path.join(folder, "alpha.packets.trace"))
+                          and not os.listdir(game.folder)))
+    # A store that takes one batch and then fails, as a load broken off.
+    taken, fail = [], [True]
+
+    def post(_, query, body=b"", **__):
+        if query.startswith("SELECT"):
+            return "".join("%d\t%d\n" % (r["proc"], r["seq"]) for r in taken)
+        if taken and fail[0]:
+            raise OSError("broken off")
+        taken.extend(json.loads(line) for line in body.splitlines())
+        return 0
+    many = [{"proc": 7, "run": "it's", "seq": i} for i in range(1, 45001)]
+    with mock.patch.object(stock.store, "post", post), \
+            mock.patch.object(stock.store, "config", lambda *_: None), \
+            mock.patch.object(stock, "rows", lambda *_: iter(many)), \
+            mock.patch.object(stock, "classes", dict), \
+            tempfile.TemporaryDirectory() as folder, \
+            contextlib.redirect_stdout(io.StringIO()):
+        try:
+            stock.main([folder])
+        except OSError:
+            pass
+        broken, fail[0] = len(taken), False
+        stock.main([folder])
+        stock.main([folder])
+    done.append(check("a load broken off is finished by the next, and nothing is there twice",
+                      broken == 20000 and [r["seq"] for r in taken] == list(range(1, 45001))))
     with tempfile.TemporaryDirectory() as bins:
         plain = bot_fight.commands(bins, bins, 1, 1, 4, "galaxy", 10)
         os.mkdir(os.path.join(bins, "data"))

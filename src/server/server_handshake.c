@@ -671,7 +671,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
          : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now(), burning);
     if (slot < 0) {
         TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
-            TEL_N("seats_taken", g_peers.count), TEL_N("seats", g_info.maxplayers));
+            TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
         bc_refuse_at_door(from, key, BC_BOOT_SERVER_FULL);
@@ -692,7 +692,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     bc_tel_ship(slot, 0);       /* whoever sat here before had a ship, this one has none */
     bc_stel_connect(slot);
     TEL("player.connect", slot, TEL_WHO("from", addr_str), TEL_N("key", key),
-        TEL_N("seats_taken", g_peers.count), TEL_N("seats", g_info.maxplayers));
+        TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
 
     bc_forget_seat_wrecks(slot);
     g_seat_held &= ~(1u << slot);

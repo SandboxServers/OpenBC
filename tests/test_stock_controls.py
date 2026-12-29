@@ -26,6 +26,19 @@ from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # no
 NUMBERS = {"Alpha": 2, "Beta": 3}
 
 
+def test_drop_answers():
+    """A player dropped or closed is answered "gone"; a scene that expects another
+    word can never complete."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs",
+                        "validation", "scenes.json")
+    with open(path, encoding="utf-8") as f:
+        scenes = json.load(f)
+    wrong = [f"{name} {v['version']}: {s['do']} -> {s['answer']}"
+             for name, versions in scenes.items() for v in versions for s in v["steps"]
+             if s["do"].split()[0] in ("drop", "close") and s["answer"] != "gone"]
+    assert not wrong, wrong
+
+
 def test_spoiled():
     """A run something outside it may have hit counts as not flown, at any speed."""
     assert stock_controls.outside_limit({"speed": None}) is None
@@ -276,6 +289,30 @@ def test_what_stops():
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 1})) == DIFFERENT
     assert compare("shields", SHIELDS, cut, about=about(**{"games crashed": 0})) \
         == NO_COMPARISON
+    # nothing that counts neither way says that ours differs
+    for more in ({"spoiled": "ended by hand"}, {"kept up": False}):
+        assert compare("shields", SHIELDS, cut,
+                       about=about(**{"server stopped": True}, **more)) == NO_COMPARISON, more
+    ran = {"openbc_build": "a", "games crashed": 1, "server": "ours"}
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(record()(1), **ran, **{"kept up": False}), f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke([record()(0), dict(record()(1), **ran)], [folder],
+                                        "a", "b") == stock_controls.TO_CONFIRM
+    # a further run of another build that crashed confirms nothing
+    ours = {"openbc_build": "a", "games crashed": 1}
+    with tempfile.TemporaryDirectory() as folder:
+        runs = [dict(record()(1), **ours), record()(0)]
+        for n, (build, server) in enumerate((("b", "ours"), ("a", "stock"), ("a", "ours"))):
+            os.mkdir(os.path.join(folder, str(n)))
+            with open(os.path.join(folder, str(n), "run.json"), "w", encoding="utf-8") as f:
+                json.dump(dict(runs[0], openbc_build=build, server=server), f)
+        again = [os.path.join(folder, str(n)) for n in range(3)]
+        judged = [runs[1], runs[0]]
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(judged, again[:2], "a", "b") == stock_controls.TO_CONFIRM
+            assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
 
 
 def test_capture():
@@ -291,6 +328,47 @@ def test_capture():
         assert stock_controls.stock_lab.capturing(launcher)
     said = lambda i: {**record()(i), **({"capture": True} if i == 1 else {})}
     assert compare("shields", SHIELDS, SHIELDS, about=said) == NO_COMPARISON
+
+
+def test_fine_time():
+    """A pilot's time that only moves in steps of 128 s is replaced, a fine one kept."""
+    fine = stock_controls.stock_lab.fine_time
+    coarse, good = ["1", "1798531968.000", "state"], ["2", "1798531968.001", "state"]
+    fine(coarse)
+    fine(good)
+    assert coarse[1] != "1798531968.000" and good[1] == "1798531968.001"
+
+
+def test_quiet_round():
+    """After the round a screen writes nothing: forgiven only if it still takes orders."""
+    screen = {"errors": [], "state": "round over", "silent": 40.0, "map": "Multi1",
+              "players": "1:a", "scores": "x", "ships": {}}
+    step = {"what": "do hold", "answer": "ordered", "alpha": screen}
+    scene = {"steps": [{"do": "do hold", "answer": "ordered"}], "players": ["Alpha"]}
+    def said():
+        return stock_controls.invalid([step], scene) or ""
+    screen["heard"] = True                  # quiet, but still listening
+    assert "wrote nothing" not in said(), said()
+    screen["heard"] = False                 # hung after the round's end
+    assert "wrote nothing" in said()
+    del screen["heard"]                     # an older recording, never asked
+    assert "wrote nothing" in said()
+    screen.update(heard=True, state="flying")
+    assert "wrote nothing" in said()
+
+    class Game:
+        def __init__(self, listens):
+            self.lines, self.listens, self.orders = [["0", "1.0", "state"]], listens, {}
+
+        def order(self, **changes):
+            self.orders.update(changes)
+            if self.listens:
+                self.lines.append(["1", "2.0", "orders", str(changes)])
+
+        def wait(self, test, seconds):
+            return next((f for f in self.lines if test(f)), None)
+
+    assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
 
 
 def test_player_name():
@@ -1134,6 +1212,7 @@ def main():
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
 
+    test_drop_answers()
     test_spoiled()
     test_telemetry_is_asked_for_by_a_file()
     test_systems()
@@ -1147,6 +1226,8 @@ def main():
     test_what_stops()
     test_capture()
     test_player_name()
+    test_quiet_round()
+    test_fine_time()
     test_names()
     test_confirm_readings()
     results.append(True)

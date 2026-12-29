@@ -105,7 +105,11 @@ class SchedulerLane:
                "minutes": 240, "switches": [], "draw": False, "tap": False, "link": {},
                "session": number, "build": build["name"],
                **{k: build[k] for k in ("programs", "tools", "game")}}
-        wire.check_job(job)
+        try:        # what was set by hand or by an older farm.py: this host's loss only
+            wire.check_job(job)
+        except ValueError as error:
+            self.log(f"campaign for {worker}: {build['name']!r} cannot be flown: {error}")
+            return [], end
         counts[worker] = number + 1
         wire.write_json(self.path("campaign-next.json"), counts)
         self.queue[job["id"]] = {

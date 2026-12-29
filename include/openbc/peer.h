@@ -89,6 +89,7 @@ typedef struct {
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */
     int                 respawn_class;  /* Ship class for respawn (-1 = none) */
     u32       state_sent_ms;        /* when the game's state was last sent */
+    u16       data_checksum_seen;   /* the last its ship sent, to log it once */
 } bc_peer_t;
 
 typedef struct {

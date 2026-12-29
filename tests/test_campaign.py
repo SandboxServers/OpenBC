@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import campaign_events  # noqa: E402
+import campaign_session  # noqa: E402
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
 import long_run_check  # noqa: E402
@@ -258,7 +259,15 @@ def breaking_off_is_at_full_speed():
             return False
         deeds.append(given["act"])
     deeds = [d.split(" ", 1)[1] for d in deeds]
-    return deeds == ["tow 1"] * long_run.TOW + ["tow 0"] and not watcher.towing
+    if deeds != ["tow 1"] * long_run.TOW + ["tow 0"] or watcher.towing:
+        return False
+    # In a siege the starbase stays the target, also when the tow is ordered from outside.
+    watcher.siege, watcher.towing = True, long_run.TOW
+    for _ in range(long_run.TOW):
+        watcher.command(Attacks(0.9), [])
+        if watcher.game.given["target"] != "Starbase":
+            return False
+    return True
 
 
 def a_server_nobody_can_watch_is_not_called_frozen():
@@ -327,7 +336,31 @@ def a_slow_repair_is_seen():
                   row(0, "gear", "Cap1", "tractor=1/1 target=Cap2")]
                  + [row(t, "parts", "100", "1", f"*|{40 + 0.3 * t:.2f},*|") for t in range(9)]
                  + [row(9, "gear", "Cap1", "tractor=1/0")])
-    return count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    ok = count.n["repairs"] == 1 and count.n["tow_repair"] == 1
+    # up to whole ("*") is a repair too, and a look may come in several rows
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0")]
+                 + [row(t, "parts", "100", last, text) for t, value in ((0, "98.00"), (1, "*"))
+                    for last, text in (("0", "*,*|"), ("0", f"{value}|"), ("1", "*|"))])
+    return ok and count.n["repairs"] == 1
+
+
+def a_new_tow_target_and_an_early_score_are_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    count = campaign_events.Count()
+    count.client([row(0, "ship", "Cap1", "100", "2", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(0, "ship", "Cap3", "300", "4", *["0"] * 7, "*", "0", "0 1 0"),
+                  row(1, "gear", "Cap3", "tractor=1/1 target=Cap2"),
+                  row(2, "gear", "Cap3", "tractor=1/1 target=Cap1"),
+                  row(3, "parts", "100", "1", "50.00|"), row(4, "parts", "100", "1", "60.00|"),
+                  row(5, "gear", "Cap3", "tractor=1/0")])
+    tow = count.n["tow_repair"]
+    count = campaign_events.Count()     # the score comes back a line before the player does
+    count.client([row(0, "players", "2:Cap1,3:Cap2"), row(1, "players", "2:Cap1"),
+                  row(9, "scores", "3:1 3:0 3:5 "), row(9, "players", "2:Cap1,3:Cap2")])
+    return tow == 1 and count.n["score_back"] == 1
 
 
 def a_battery_is_run_empty_under_the_cloak():
@@ -376,6 +409,16 @@ def a_battery_is_run_empty_under_the_cloak():
             and count.n["emptied"] == 1)
 
 
+def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
+    a = argparse.Namespace(siege=True, seed=1)
+    attacker = long_run.captain_flying(a, 0, 1)
+    defender = long_run.captain_flying(a, 3, 1)
+    a.siege = False
+    return (attacker[-2:] == ("--weapons", "full") and "Starbase" in attacker
+            and defender[0] == "--mind" == long_run.captain_flying(a, 0, 1)[0]
+            and (long_run.round_limit(0), long_run.round_limit(10)) == ("-1", "10"))
+
+
 def a_change_of_sides_is_seen():
     def row(t, *fields):
         return "\t".join(["1", str(t), *fields])
@@ -402,6 +445,20 @@ def a_seat_that_never_got_in_is_seen():
         with open(said, "a", encoding="ascii") as f:
             f.write("Cap8: in game\n")
         return not refused and long_run.in_game(Done(), said)
+
+
+def every_kind_of_session_comes_up_and_pairs():
+    host = "somebody"
+    seen, pairs = set(), {}
+    for session in range(72):
+        hours, server = campaign_session.plan(host, session)
+        mission, seed = campaign_session.kind(host, session)
+        seen.add((hours, server, mission))
+        pairs.setdefault((seed, mission, hours), []).append(server)
+    games = [campaign_session.kind(host, s)[0] for s in range(72)]
+    return (len(seen) == 3 * 2 * 4
+            and all(sorted(p) == ["original", "ours", "ours"] for p in pairs.values())
+            and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
 
 
 def main():
@@ -452,9 +509,14 @@ def main():
              a_server_nobody_can_watch_is_not_called_frozen()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
+            ("a new tow target and an early score are seen",
+             a_new_tow_target_and_an_early_score_are_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
-            ("a seat that never got in", a_seat_that_never_got_in_is_seen())]
+            ("a siege fires all it has, and no limit is -1",
+             a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
+            ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
+            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

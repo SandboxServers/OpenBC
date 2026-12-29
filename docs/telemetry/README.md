@@ -44,7 +44,9 @@ they are, including chat. A connect password is never told.
 It takes room: unpacked, about 11 MB a minute for a game of two ships, and more with more.
 What goes to a store is packed (zstd, level 1). So is a file whose name ends in `.zst`, which
 `tools/telemetry/store.py load` hands to the store as it is; the lab's runners name theirs so.
-Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the log says so. The same when the disk has less
+Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the program says so on stderr (not in the server's log file:
+its own thread says it, so that the game never waits for it). A file with something else than
+zstd frames in it gets none added. The same when the disk has less
 than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
 
 When rows go to a store that does not answer, they are written to the file named in
@@ -52,6 +54,15 @@ When rows go to a store that does not answer, they are written to the file named
 is asked again every five seconds. The lab's runners set it. Such a file is loaded later
 with `tools/telemetry/store.py`. A batch the store took without its answer arriving is in
 both.
+
+While a program runs, what its sender has to say (the store silent, a file that cannot be
+written, the disk full) goes to stderr only. When it stops, and anything went wrong, one line
+in its log says so: rows lost, rows kept and in which file, and since when the store was
+silent. All well, no line. While it runs, `telemetry.heartbeat` (`lost`, `spooled_in_all`)
+and `telemetry.lost` tell the store the same.
+
+**Runs named `try1` from 05:24 to 06:24 UTC on 29 December 2026** are several flights under
+one name (the farm's folders were not yet told apart): tell them apart by producer (`proc`).
 
 ## What it costs the server
 
@@ -70,7 +81,7 @@ Two finer traces are off unless asked for, by environment variables of the runne
 | Variable | What it adds beside each game's log |
 |----------|-------------------------------------|
 | `OPENBC_PILOT_TRACE=1` | In the pilot's own log, every step instead of every second (the pilot's `often=1`): each ship's place, velocity, facing, hull, shields and systems, and a `power` line: game time, ship, main battery, backup battery, power output, power dispensed. The game lets its scripts write no file of their own. |
-| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses: it stays on the machine. |
+| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses. It is not loaded into the store. A game on a farm's machine takes it back to the farm's scheduler in the run's recording (`data/capture.on` among the programs asks for that). |
 
 Every hit is in the pilot's log already with `survey=5` (on the host). `stock.py` does not
 load the packet trace yet.

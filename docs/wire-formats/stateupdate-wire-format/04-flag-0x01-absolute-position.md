@@ -24,14 +24,14 @@ When absolute position is sent, the delta compression baseline is reset: saved p
 
 ### Subsystem Integrity Hash
 
-The hash is an anti-cheat mechanism. The sender computes a 32-bit hash from all subsystem health and property values, XOR-folds it to 16 bits, and transmits it. The receiver computes the same hash locally and compares.
+The hash is an anti-cheat mechanism. The sender computes a 32-bit hash from the figures of the ship's subsystems (what its data say of them, not their health, so it never changes in play), XOR-folds it to 16 bits, and transmits it. The receiver computes the same hash locally and compares.
 
 **Hash algorithm**:
 ```
 accumulator = 0x00000000
 
 For each subsystem (shields, hull, sensors, engines, weapons, cloak, repair, crew, power):
-    For each health/property float value in the subsystem:
+    For each property float value in the subsystem:
         ival = truncate_to_int(abs(value))
         if value < 0: ival = -ival
         accumulator = accumulator XOR ival  (byte-by-byte XOR)
@@ -40,5 +40,7 @@ For each subsystem (shields, hull, sensors, engines, weapons, cloak, repair, cre
 wire_hash = (accumulator >> 16) XOR (accumulator & 0xFFFF)
 ```
 
-If the received hash does not match the locally computed hash, the sender is kicked from the game (anti-cheat violation).
+If the received hash does not match the locally computed hash, the sender is kicked from the game (anti-cheat violation): measured, a client with a shield, engine or battery figure doubled after the file check is put out within a second with boot reason 4.
+
+OpenBC does not compute the value. It holds what a stock client sends for each ship a player can choose (`data_checksum` in `ship.json`, measured) and puts out a player whose value differs; a ship without one is not checked.
 

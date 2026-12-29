@@ -1,6 +1,7 @@
 {
   "name": "Ambassador",
   "species_id": 2,
+  "data_checksum": 62018,
   "faction": "Federation",
   "hull_hp": 13000.0,
   "radius": 3.3439,

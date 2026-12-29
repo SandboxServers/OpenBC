@@ -62,6 +62,7 @@ def references(recorded, current, speed, takes=gradable):
         # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
+                and not run.get('capture') \
                 and takes(recorded.path(name)):
             groups[tuple(str(run[k]) for k in ALIKE)].append(name)
     if not groups:
