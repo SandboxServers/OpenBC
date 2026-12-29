@@ -184,7 +184,8 @@ def test_confirm_readings():
     def hull(**of):
         steps = SHIELDS
         for name, value in of.items():
-            steps = changed(steps, ship(name, hull=value))
+            # the last step only: earlier, hull events would differ too
+            steps = changed(steps, ship(name, hull=value), first=9)
         return steps
 
     assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
