@@ -186,6 +186,7 @@ int main(int argc, char **argv)
     u32 started = bc_ms_now();
     int next = 0, failed = 0;
     bool over = false;
+    double sent_at = 0.0;              /* when a line last went */
     while (!over) {
         u32 now = bc_ms_now();
         double played = (double)(now - started) / 1000.0;
@@ -222,6 +223,7 @@ int main(int argc, char **argv)
                 }
             }
             next++;
+            sent_at = g_now;
         }
         for (int i = 0; i < MAX_CLIENTS; i++) {
             player_t *p = &g_players[i];
@@ -232,8 +234,10 @@ int main(int argc, char **argv)
                 failed++;
             }
         }
-        over = played > until ||
-               (next == g_said_count && g_now > g_said[g_said_count - 1].when + 5.0);
+        /* Five seconds for the answers, from when the last line went: a host that
+         * keeps a client waiting holds the lines up too. */
+        over = played > until || (next == g_said_count && g_now > sent_at + 5.0 &&
+                                  g_now > g_said[g_said_count - 1].when + 5.0);
         sleep_ms(2);
     }
     printf("%d of %d messages sent", next, g_said_count);

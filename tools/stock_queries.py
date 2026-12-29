@@ -167,13 +167,11 @@ def named(lab, name):
     path = os.path.join(lab, "dedi", "options.cfg")
     with open(path, "rb") as f:
         was = f.read()
-    with open(path, "wb") as f:
-        f.write(name_set(was, name))
+    stock_lab.write_whole(path, name_set(was, name))
     try:
         yield
     finally:
-        with open(path, "wb") as f:
-            f.write(was)
+        stock_lab.write_whole(path, was)
 
 
 def scene(lobby, a):
