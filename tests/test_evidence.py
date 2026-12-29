@@ -266,6 +266,24 @@ def case_a_failed_run_is_not_judged():
         assert [os.path.basename(x["ours"]) for x in lines] == ["a"] and seen[0][1] == []
 
 
+def case_originals_of_another_round_judge_nothing():
+    """A folder may hold an earlier round's originals, flown with other marks than the plan's."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, pilot in (("a", "stock", "old"), ("b", "ours", "new")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "pilot": pilot}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"],
+                                 "fly with": {"pilot": "new"}}]}, f)
+        seen = []
+        renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                         compared=lambda stock, ours, scatter, again: seen.append(stock) or "MATCHED",
+                         takes=lambda run: True, built=lambda label: "")
+        assert seen == ["r"]
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -486,7 +504,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

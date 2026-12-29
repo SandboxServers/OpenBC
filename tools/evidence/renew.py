@@ -168,7 +168,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     done = {canon(row['ours']) for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
-    labels = {}
+    labels, marks = {}, {}
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
@@ -176,6 +176,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             path = os.path.realpath(top).replace(os.sep, '/')
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
+            marks[path] = {k: str(about.get(k)) for k in ALIKE}
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:
@@ -186,7 +187,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     lines = []
     for job in plan_['jobs']:
         # originals flown in the same round go before older ones: same machine, pilot and helper
-        stock = sorted(flown.get(job['version'], []))
+        # (an earlier round in the same folder may have flown them with other marks)
+        stock = sorted(s for s in flown.get(job['version'], [])
+                       if all(marks[s].get(k) == v for k, v in (job.get('fly with') or {}).items()))
         seen = bool(stock)
         stock = [s for s in stock if takes(s)]      # an original outside its limit judges nothing
         if len(stock) < PAIRS:
