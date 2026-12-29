@@ -6,6 +6,7 @@ judge() holds the runs that came back against them, pair by pair, and writes eac
 renewals.tsv, from which the verdicts read what holds again."""
 import collections
 import csv
+import functools
 import json
 import os
 import re
@@ -21,6 +22,7 @@ import stock_controls
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
+MOST = 30       # originals named for a job: a command line holds no endless list
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours']
 ALIKE = ('pilot', 'helper', 'client_scripts', 'speed', 'capture')
 
@@ -78,8 +80,12 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
         return [], {}
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
     key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
-    # those flown as ours will be, drawn or not, go first
+    # those flown as ours will be, drawn or not, go first, and alone where there are enough:
+    # a drawn original that is silent at a join makes an otherwise equal pair inconclusive
     names = sorted(names, key=lambda n: bool(recorded.runs[n].get('no_draw')) == drawn)
+    same = [n for n in names if bool(recorded.runs[n].get('no_draw')) != drawn]
+    if len(same) >= PAIRS:
+        names = same
     if alerts(current):     # some of each kind, to hold each run of ours against its own
         names = sorted(names, key=lambda n: not stock_controls.silent_at_alert_0(recorded.runs[n]))
         each = [[n for n in names if stock_controls.silent_at_alert_0(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
@@ -94,8 +100,8 @@ def one_kind(recorded, found):
     silent = [n for n in found if stock_controls.silent_at_alert_0(recorded.runs[n])]
     other = [n for n in found if n not in silent]
     if min(len(silent), PAIRS) >= min(len(other), PAIRS):
-        return 'Windows-10-', silent[:PAIRS]
-    return 'Windows-11-', other[:PAIRS]
+        return 'Windows-10-', silent
+    return 'Windows-11-', other
 
 
 def tools_of(check, records):
@@ -116,10 +122,10 @@ def plan(judge, renew, shared):
             current = scenes.name_of(name, scenes.SCENES[name][-1])
             speed, drawn = how_to_fly(name, shared)
             found, same = references(judge.recorded, current, speed, drawn=drawn)
-            system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found[:PAIRS])
+            system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found)
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
-                                'references': found, 'fly with': same, 'checks': [], 'ships': set(),
+                                'references': found[:MOST], 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
             if system:
                 job['system'] = system
@@ -221,6 +227,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                 if canon(path) not in done:
                     runs[about.get('scene')].append(path)
     lines = []
+    takes = functools.lru_cache(maxsize=None)(takes)
     for job in plan_['jobs']:
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
             # originals flown in the same round go before older ones: same machine. Only those
@@ -237,12 +244,14 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if alerts(job['version']):      # only runs of the same kind of machine compare
                 kin = [s for s in stock + fit if machines.get(s, machine_of(s)) == machines[path]]
             else:
-                kin = stock if len(stock) >= PAIRS else stock + fit
+                kin = stock + fit
             first = kin[i % len(kin)] if kin else None
             # the grader confirms a difference only with another run of ours of the same build
             again = sorted(next((same for (scene, _), same in ours.items()
                                  if scene == job['version'] and path in same), []))
-            verdict = compared(first, path, [s for s in kin if s != first][:PAIRS - 1],
+            # all of them: a figure the original has two values of (the mates score) can show
+            # only one of them in three runs, and ours with the other then reads as different
+            verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
