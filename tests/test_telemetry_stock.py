@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
                                 "tools", "telemetry"))
 
 import stock                                                      # noqa: E402
+import stock_lab                                                  # noqa: E402
 
 
 def check(name, good):
@@ -46,6 +47,17 @@ def main():
         check("a stock host would make it server=stock; without one it is ours",
               rows[0]["server"] == "ours"),
     ]
+    with tempfile.TemporaryDirectory() as folder:
+        game = stock_lab.Stock.__new__(stock_lab.Stock)
+        game.folder = os.path.join(folder, "game")
+        os.mkdir(game.folder)
+        with open(os.path.join(game.folder, "steps.log"), "w") as f:
+            f.write("0")
+        with open(os.path.join(folder, "alpha.log"), "w") as game.log:
+            game.keep_traces()
+        done.append(check("a traced game's file is kept beside its log, and is not there twice",
+                          sorted(os.listdir(folder)) == ["alpha.log", "alpha.steps.trace", "game"]
+                          and not os.listdir(game.folder)))
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 

@@ -50,7 +50,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots")
 g_dOrders = {}
@@ -320,6 +320,8 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
+        if Order("trace", "") == "1":
+            Step()
         if Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
@@ -1568,6 +1570,55 @@ def Percent(pSystem):
     if fPercent > 99.995:
         return "*"
     return "%.2f" % fPercent
+
+
+# trace=1: every step, how each ship stands, added to steps.log rather than the settings
+# file, which holds 200 lines and is written whole each time.
+# step: game-time name id player x y z vx vy vz fx fy fz hull six-facings dead
+#       main-battery backup-battery power-output power-dispensed
+g_iSteps = None
+g_iStep = 0
+
+
+def Step():
+    global g_iSteps, g_iStep
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame):
+        return
+    import nt
+    if g_iSteps is None:
+        g_iSteps = nt.open("steps.log", nt.O_WRONLY | nt.O_APPEND | nt.O_CREAT, 0666)
+    sNow = "%.3f" % time.time()
+    sGame = "%.3f" % App.g_kUtopiaModule.GetGameTime()
+    lOut = []
+    for pShip in Ships(pGame.GetPlayer()):
+        vAt = pShip.GetWorldLocation()
+        vGo = pShip.GetVelocityTG()
+        vFace = pShip.GetWorldForwardTG()
+        lFacings = []
+        pShields = pShip.GetShields()
+        if pShields is not None and not App.IsNull(pShields):
+            for i in range(6):
+                fMost = pShields.GetMaxShields(i)
+                if fMost > 0.0:
+                    lFacings.append("%.2f" % (100.0 * pShields.GetCurShields(i) / fMost))
+                else:
+                    lFacings.append("0")
+        lPower = ["", "", "", ""]
+        pPower = pShip.GetPowerSubsystem()
+        if pPower is not None and not App.IsNull(pPower):
+            lPower = map(lambda f: "%.1f" % f, [pPower.GetMainBatteryPower(),
+                pPower.GetBackupBatteryPower(), pPower.GetPowerOutput(),
+                pPower.GetPowerDispensed()])
+        lLine = [str(g_iStep), sNow, "step", sGame, pShip.GetName(), str(pShip.GetObjID()),
+                 str(pShip.GetNetPlayerID()), "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
+                 "%.3f" % vGo.x, "%.3f" % vGo.y, "%.3f" % vGo.z, "%.3f" % vFace.x,
+                 "%.3f" % vFace.y, "%.3f" % vFace.z, Percent(pShip.GetHull()),
+                 string.join(lFacings, ","), str(pShip.IsDead() or pShip.IsDying())]
+        lOut.append(string.join(lLine + lPower, "\t") + "\n")
+        g_iStep = g_iStep + 1
+    if lOut:
+        nt.write(g_iSteps, string.join(lOut, ""))
 
 
 # ship: name id player x y z vx vy vz hull six-facings dead

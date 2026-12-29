@@ -47,6 +47,22 @@ The thread that does the game only copies each event into a ring of 8 MB and goe
 never waits for the network or a disk. A second, lower-priority thread writes the ring
 out. If that cannot keep up, rows are dropped, and `telemetry.lost` says how many.
 
+## The original's flights
+
+The original sends nothing. Its pilot script and the lab's runner write files, and
+`python tools/telemetry/stock.py FOLDER...` turns a run folder into the same events ours
+tell, with `server` saying which server was flown against.
+
+Two finer traces are off unless asked for, by environment variables of the runner:
+
+| Variable | What it adds beside each game's log |
+|----------|-------------------------------------|
+| `OPENBC_PILOT_TRACE=1` | `<name>.steps.trace`: every pilot step (0.1 s), each ship's place, velocity, facing, hull, shields, batteries and power. Lines as the pilot log's, kind `step`: game time, name, id, player, x y z, vx vy vz, fx fy fz, hull %, six shields %, dead, main battery, backup battery, power output, power dispensed. |
+| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses: it stays on the machine. |
+
+Every hit is in the pilot's log already with `survey=5` (on the host). `stock.py` does not
+load the two traces yet.
+
 ## The store
 
 `tools/telemetry/store/` sets up a ClickHouse of its own in docker, listening on its
