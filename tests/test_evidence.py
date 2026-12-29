@@ -370,6 +370,24 @@ def case_alerts_compare_one_kind_of_machine():
     assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
     undrawn = renew.references(Recorded(), version, 1, takes=lambda run: True, drawn=False)[0]
     assert sorted(undrawn[:2]) == ["Windows-10-a0", "Windows-11-a0"], undrawn
+    # in a scene that switches nothing the two kinds of start are no one set, and a job
+    # whose references drew theirs is flown so
+    quiet = next(n for n in scenes.SCENES if not renew.switches(n))
+    current = scenes.name_of(quiet, scenes.SCENES[quiet][-1])
+
+    class Judge:
+        records = None
+        recorded = Recorded()
+    Judge.recorded.runs = {f"{kind}{i}": dict(Recorded.runs["Windows-10-a1"], scene=current, mtime=i,
+                                              **{"game start ms": [i] if kind == "drawn" else None})
+                           for kind, count in (("fixed", 2), ("drawn", 4)) for i in range(count)}
+    found = renew.references(Judge.recorded, current, 1, takes=lambda run: True)[0]
+    assert sorted(found) == [f"drawn{i}" for i in range(4)], found
+    real, renew.references = renew.references, lambda recorded, c, s, drawn=True: (found, {})
+    try:
+        assert renew.plan(Judge, [{"scene": current, "checks": []}], tempfile.gettempdir())[0]["starts"] is True
+    finally:
+        renew.references = real
     two = Recorded()
     two.runs = {f"{h}{i}": dict(Recorded.runs["Windows-10-a1"], helper=h, mtime=t + i, no_draw=n)
                 for h, t, n in (("drawn", 0, None), ("undrawn", 100, 64)) for i in range(3)}
