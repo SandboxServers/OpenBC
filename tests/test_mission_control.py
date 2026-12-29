@@ -257,6 +257,17 @@ class Folders(unittest.TestCase):
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
+    def test_a_server_that_lasted_is_told_apart_from_a_lost_game(self):
+        for why, end in (('the hours are up', 'lasted'), ('the server ended with 1; no captain ever flew', 'ended'),
+                         ('20 joins failed one after another', 'nobody'), ('stop is there', 'stopped'),
+                         ('the starbase is gone: the round is over', 'round'), ('something new', None), (None, None)):
+            self.assertEqual(scoreboard.server_end({'ended': why}), end, why)
+        lost = {'counts': {'watcher lost': 2, 'second lost': 1}, 'findings': ['2 x watcher lost', "the client's game left a crash report",
+                                                                              "the dedi's game left a crash report"]}
+        self.assertEqual(scoreboard.games_end(lost), {'lost': 3, 'reports': 1})     # the dedi is the server
+        self.assertEqual(scoreboard.games_end({'counts': {'watcher lost': 0}}), {'lost': 0, 'reports': 0})
+        self.assertIsNone(scoreboard.games_end({}))
+
     def test_how_long_a_flight_took(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
         os.makedirs(d)
