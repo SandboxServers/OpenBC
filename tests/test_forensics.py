@@ -132,6 +132,11 @@ class Page(unittest.TestCase):
         self.assertEqual(view.repeats("a number: hull", newest), ["b"])
         self.assertEqual(view.repeats("x (within the original's spread)", newest), [])
 
+    def test_nobody_is_named_without_their_word(self):
+        self.assertEqual(view.owner("a number: hull", ["x"], []), ("", ""))
+        self.assertEqual(view.owner("a number: points of N", ["rammed"], ["rammed"])[0],
+                         "combat")
+
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)
         self.assertEqual(list(said), ["error"])

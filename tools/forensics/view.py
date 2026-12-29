@@ -96,6 +96,36 @@ def sentence(cause):
     return text + whose
 
 
+# Who has a difference and how it stands, as the streams have said: (cause, scene) ->
+# (the stream's name in shared/status, one plain sentence). Nobody's word is guessed.
+OWNERS = {
+    ("a number: points of N", "rammed"): ("combat", "Combat has been told; no answer yet."),
+    ("a client's action: target on its own screen", "decloaks"):
+        ("combat", "Combat has been told; no answer yet."),
+    ("a server decision: deaths", "late"): ("life", "Wanted, nothing to fix."),
+    ("a number: shield N as the other sees it", "contribdies"):
+        ("combat", "Chance in when the scene reads; the scene needs a wait."),
+    ("a number: shield N on its own screen", "contribleaves"):
+        ("combat", "Chance in when the scene reads; the scene needs a wait."),
+    ("a number: shield N on its own screen", "contribreturns"):
+        ("combat", "Likely chance in when the scene reads; not flown again."),
+    ("order of events: shield N", "nolock"):
+        ("combat", "Chance in how long a torpedo flies."),
+    ("a number: path on its own screen", "starbasefull"):
+        ("forensics", "Too few runs of the original; new ones are to be flown."),
+    ("a number: fallen shields on its own screen", "repairqueue"):
+        ("eng", "Both outcomes happen on both servers: chance."),
+}
+
+
+def owner(cause, scenes_of, repeating):
+    """(stream, state) of a cause: of what repeats if anything does, else of any scene."""
+    for scene in [*repeating, *scenes_of]:
+        if (cause, scene) in OWNERS:
+            return OWNERS[cause, scene]
+    return "", ""
+
+
 def repeats(cause, newest):
     """The scenes on whose newest build a difference shows again and again: twice or more,
     and in most of the runs, of three or more. Once is more likely chance, and so is
@@ -114,10 +144,13 @@ def causes(query, signed):
     out = []
     for name, cause in data["causes"].items():
         runs = sorted(cause["folders"].items(), key=lambda r: r[0])
+        repeating = repeats(name, cause["newest"])
+        stream, state = owner(name, cause["scenes"], repeating)
         out.append({"cause": name, "text": sentence(name), "kind": name.partition(": ")[0],
                     "runs": len(runs), "still": cause["still"],
                     "scenes": cause["scenes"],
-                    "newest": cause["newest"], "repeats": repeats(name, cause["newest"]),
+                    "newest": cause["newest"], "repeats": repeating,
+                    "stream": stream, "state": state,
                     "explained": next((why for (c, s), why in EXPLAINED.items()
                                     if c == name and s in cause["scenes"]), None),
                     "list": [{"run": short(f), "step": x["step"], "do": x["do"]} for f, x in runs]})
