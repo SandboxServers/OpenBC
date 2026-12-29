@@ -76,7 +76,24 @@ BAD = [         # name, a run that is wrong whatever its check says
 
 
 def check(status):
-    return {"id": "X-01", "status": status, "milestone": "M0", "hook": "", "evidence": "x"}
+    return {"id": "X-01", "status": status, "milestone": "M0", "hook": "", "evidence": "x",
+            "summary": "The same as on the original."}
+
+
+def summary_cases():
+    """(name, status, summary, does it pass?)"""
+    return [
+        ("plain words", "Matched", "The same as on the original.", True),
+        ("none, for a check not begun", "Open", "", True),
+        ("none, for a check under way", "In progress", "", False),
+        ("none, for a difference", "Different", " ", False),
+        ("far too long", "In progress", "word " * 50, False),
+        ("names a check", "In progress", "As X-01 shows.", False),
+        ("names a file", "In progress", "See banlist.txt for it.", False),
+        ("names a folder", "In progress", "Runs in fights-m1 show it.", False),
+        ("names a tool by path", "In progress", "Flown with tools/pilot.py.", False),
+        ("a name with a slash in words", "In progress", "Players and/or hosts.", True),
+    ]
 
 
 FINDINGS = [    # name, status, finding, build, are the records sound?
@@ -220,6 +237,19 @@ def main():
     results.append(("a difference seen is not proven away", bool(found), found))
     results.append(("old rows still load",
                     not validation.problems([check("In progress")], [old("s1")]), []))
+    for name, date, build, want in (
+            ("a commit", "2026-12-29", "work/x, abc1234", True),
+            ("no commit", "2026-12-29", "work/x, name fix", False),
+            ("a program digest", "2026-12-29", "0123456789ab", False),
+            ("the original alone", "2026-12-29", "none (original only)", True),
+            ("from before the rule", "2026-12-28", "work/x", True)):
+        found = validation.problems(
+            [check("In progress")], [run("s1", date=date, openbc_build=build)],
+            commit=lambda word: word == "abc1234")
+        results.append(("our commit: " + name, (not found) == want, found))
+    for name, status, summary, want in summary_cases():
+        found = validation.summary_problems({**check(status), "summary": summary}, {"X-01"})
+        results.append(("summary: " + name, (not found) == want, found))
     results += [(name, ok, "") for name, ok in rule_cases()]
     for name, ok, found in results:
         print("ok  " if ok else "FAIL", name, "" if ok else found)

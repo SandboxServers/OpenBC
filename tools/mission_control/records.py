@@ -73,7 +73,7 @@ def history(config, ref, days=14):
     return sorted(out.values())
 
 
-def look(config):
+def look(config, evidence=None):
     ref = newest_ref(config)
     rows = parse(run(['git', 'show', f'{ref}:{PATH}'], config.repo))
     main = {r['id']: (r.get('finding') or '').strip()
@@ -81,13 +81,14 @@ def look(config):
     main_rows = parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))
     milestones = count(rows)
     differences = [d for d in (stage(r, main) for r in rows) if d]
-    return {'ref': ref, 'at': time.time(),
-            'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
-            'closed_main': sum(r['status'] in CLOSED for r in main_rows),
-            'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
-            'differences': differences, 'history': history(config, ref),
-            'cells': [[r['id'], r['milestone'], r['status'], (r.get('finding') or '').strip(), r.get('action', '')[:120]]
-                      for r in rows]}
+    out = {'ref': ref, 'at': time.time(),
+           'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
+           'closed_main': sum(r['status'] in CLOSED for r in main_rows),
+           'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
+           'differences': differences, 'history': history(config, ref)}
+    if evidence:
+        out['commit'] = evidence.load(ref, rows, main_rows)['commit'][:7]     # the rest is asked for by itself
+    return out
 
 
 def tables(text):

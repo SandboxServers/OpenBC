@@ -154,7 +154,7 @@ void bot_ship_load_kind(bot_ship_t *s, int kind)
 
 /* A top-level system's kind: its own type, or its first child's when it is
  * only a container for weapons. */
-int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
+int bot_build_power(bot_ship_t *s, f32 game_time, int percent, u8 *buf,
                     int size)
 {
     u8 pairs[2 * BC_SS_MAX_ENTRIES];
@@ -162,6 +162,8 @@ int bot_build_power(const bot_ship_t *s, f32 game_time, int percent, u8 *buf,
     for (int i = 0; i < s->cls->ser_list.count; i++) {
         int format = s->cls->ser_list.entries[i].format;
         if (format != BC_SS_FORMAT_POWERED && format != BC_SS_FORMAT_SHIELD) continue;
+        /* Its own reckoning goes by what it tells. */
+        bc_ship_set_power(&s->st, s->cls, i, (u8)percent);
         pairs[len++] = (u8)i;
         pairs[len++] = (u8)((percent * 255 + 124) / 125);
     }
@@ -223,7 +225,8 @@ static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
     f32 engines = bot_ship_engines(s);
     wanted *= engines;
-    f32 step = s->cls->max_accel * engines * dt;
+    /* Without engines it drifts to a stop, as the server has it follow. */
+    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
@@ -619,6 +622,10 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
     for (int k = 0; k < tubes; k++) ready += tube_loaded(s, k) ? 1 : 0;
     /* Half of them bear at most, ahead or astern. */
     int need = tubes > 2 ? tubes / 2 : tubes;
+    /* The last ones go as they are: with none outside the tubes, no more will load. */
+    int left = s->store[s->st.torpedo_type], in_tubes = 0;
+    for (int i = 0; i < BC_MAX_TORPEDO_TUBES; i++) in_tubes += s->tube[i].ready;
+    if (left >= 0 && left <= in_tubes && ready > 0) return true;
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
 }
 

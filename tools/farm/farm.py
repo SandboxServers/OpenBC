@@ -332,7 +332,7 @@ def needs_third(setup):
 
 def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=None,
               owner=None, priority=0, switches=(), minutes=30, paired=False, draw=False,
-              link=None, tap=False):
+              link=None, tap=False, new_pilot=False):
     """Records for the inbox, from n:scene:server[:other] as pool.py has them; the folders
     are named as pool.py names them, so that the same scripts grade them. paired: the
     jobs of one n and scene are flown on one machine. With lists, a scene not listed as
@@ -366,6 +366,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
                         "name": f"{tag}{n}-{scene}-{server}" + ("" if world else f"-{other}"),
                         "out": os.path.abspath(out), "pin": pin,
                         "owner": owner or tag, "priority": priority,
+                        **({"new_pilot": True} if new_pilot else {}),
                         "group": f"{stamp}-{n}-{scene}" if paired else None})
     return records
 
@@ -412,7 +413,8 @@ def pool(tag, words, env=os.environ):
                         speed, lists=scene_lists(shared), owner=owner,
                         priority=int(env.get("FARM_PRIORITY") or 0),
                         switches=["clear-wreck"] if env.get("OPENBC_CLEAR_WRECK") else [],
-                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap)
+                        paired=True, draw=bool(env.get("DRAW")), link=link, tap=tap,
+                        new_pilot=bool(env.get("OPENBC_NEW_PILOT")))
     hand_in(state, records)
 
     def say(record):
@@ -795,7 +797,9 @@ def main(argv=None):
             arg("--switch", action="append", default=[], choices=sorted(wire.SWITCHES)),
             arg("--paired", action="store_true", help="one n and scene on one machine"),
             arg("--drawn", action="store_true"),
-            arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""))
+            arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
+            arg("--new-pilot", action="store_true",
+                help="flown with another pilot than the references': not for the tables"))
     command("startup", state, arg("--listen", required=True),
             arg("--port", type=int, default=wire.PORT))
     command("qualify", arg("name"), state, *flown, arg("--speed", type=int, default=1),
@@ -869,7 +873,8 @@ def main(argv=None):
         records = make_jobs(a.tag, a.jobs, a.out, register(a.state, a), a.build, a.speed,
                             a.seed, a.machine, scene_lists(a.lists) if a.lists else None,
                             a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
-                            link, tap)
+                            link, tap,
+                            a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:

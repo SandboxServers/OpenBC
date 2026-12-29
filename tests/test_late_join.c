@@ -43,7 +43,7 @@ static int sent(u8 opcode, int *first_forward)
 {
     bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
     bc_reliable_clear(q);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
 
     int n = 0;
     for (const bc_reliable_entry_t *e = q->first; e; e = e->next) {
@@ -216,7 +216,7 @@ TEST(a_joiner_is_told_of_the_starbase)
     ASSERT(base->has_ship);
     ASSERT_EQ(base->ship.object_id, 0x3fffffff);    /* the first of all */
     f32 off = bc_vec3_len(base->ship.pos);
-    ASSERT(off > 380.0f && off < 393.0f);
+    ASSERT(off > 381.0f && off < 421.0f);       /* one step past clear at most */
     ASSERT_EQ(bc_server_ship_slot(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(find_peer_by_object(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 1);
@@ -225,6 +225,33 @@ TEST(a_joiner_is_told_of_the_starbase)
     const u8 *system = bc_star_system_of(base, &len);
     ASSERT(system != NULL && len == 6 && memcmp(system, "Multi3", 6) == 0);
     mission1();
+}
+
+/* The original's starbase stands mostly on the negative side of all three axes: 164 runs
+ * of it gave a mean of -194 -186 -175 and 118 in that eighth; its walk, simulated,
+ * -186 on each axis and three in four. */
+TEST(the_starbase_walks_out_as_the_originals_does)
+{
+    enum { STARTS = 5000 };
+    f64 sum[3] = { 0.0, 0.0, 0.0 }, outward = 0.0;
+    int negative = 0;
+    srand(1);
+    for (int i = 0; i < STARTS; i++) {
+        bc_vec3_t at = bc_server_starbase_place();
+        f32 off = bc_vec3_len(at);
+        ASSERT(off > 381.0f && off < 421.0f);
+        sum[0] += at.x;
+        sum[1] += at.y;
+        sum[2] += at.z;
+        outward += off;
+        negative += at.x < 0.0f && at.y < 0.0f && at.z < 0.0f;
+    }
+    for (int k = 0; k < 3; k++) {
+        ASSERT(sum[k] / STARTS > -200.0);
+        ASSERT(sum[k] / STARTS < -170.0);
+    }
+    ASSERT(negative > STARTS * 70 / 100 && negative < STARTS * 80 / 100);
+    ASSERT(outward / STARTS > 385.0 && outward / STARTS < 391.0);
 }
 
 TEST(other_missions_have_no_starbase)
@@ -870,12 +897,12 @@ TEST(a_joiner_while_the_starbase_burns)
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     g_game_ended = false;
     bc_reliable_clear(heard);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
     int living = told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM);
     base->has_ship = false;
     base->ship.dying_time = 1.0f;
     bc_reliable_clear(heard);
-    bc_send_late_join_state(2);
+    bc_send_late_join_state(2, false);
     ASSERT_EQ(told_of(2, BC_OP_OBJ_CREATE) + told_of(2, BC_OP_OBJ_CREATE_TEAM), living - 1);
     base->ship.dying_time = 0.0f;
     bc_server_ships_tick(0.1f);
@@ -1516,6 +1543,12 @@ TEST(starbase_picks_only_targets_its_sensors_show)
     g_peers.peers[1].ship.pos.y = 100.0f;
     bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
     ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+
+    /* No bank reaches it for long: the next one's turn, but that one is not seen. */
+    for (int i = 0; i < 20; i++) {
+        bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+        ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+    }
 }
 
 /* The score is back as soon as the name is read, while the player still loads. */
@@ -1834,6 +1867,7 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_outlives_its_shooter);
     RUN(a_number_given_again_has_no_old_entry);
     RUN(a_joiner_is_told_of_the_starbase);
+    RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);
     RUN(a_new_round_makes_the_starbase_again);
     RUN(the_round_ends_with_the_starbase);

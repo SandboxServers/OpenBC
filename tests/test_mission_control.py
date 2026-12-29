@@ -2,8 +2,10 @@
     python tests/test_mission_control.py
 Each alarm is shown both ways: the trouble raises it, and the same state without the trouble
 does not."""
+import contextlib
 import copy
 import http.client
+import http.server
 import io
 import ipaddress
 import json
@@ -16,9 +18,10 @@ import threading
 import time
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, config, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, handover, history, machines, records, repo, scoreboard, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -182,8 +185,81 @@ class Folders(unittest.TestCase):
         self.actions.run('again', {'id': 'j1-1'}, 'test')
         got = dict(self.inbox())
         self.assertEqual(got['.pause']['machine'], 'alpha')
-        self.assertEqual(got['.cancel'], {'what': 'combat'})
+        self.assertEqual(got['.cancel'], 'combat')
         self.assertEqual(got['.again'], {'id': 'j1-1'})
+
+    def test_the_scheduler_itself_cancels(self):
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'farm'))
+        import scheduler
+        said = []
+        farm = scheduler.Farm(self.config.farm, said.append)
+        farm.queue = {'j1-0': {'name': 'ab1-ram', 'owner': 'combat', 'state': 'queued', 'job': {}},
+                      'j2-0': {'name': 'zz1-ram', 'owner': 'other', 'state': 'queued', 'job': {}}}
+        self.actions.run('cancel', {'what': 'combat'}, 'test')
+        farm.take_in()
+        self.assertEqual([r['state'] for r in farm.queue.values()], ['failed', 'queued'])
+        self.assertEqual(said, [])          # nothing set aside
+
+    def test_a_second_try_is_counted_from_its_own_folder(self):
+        out = os.path.join(self.dir, 'out')
+        for name, hours in (('s1', 1), ('s1-again1', 2)):
+            os.makedirs(os.path.join(out, name))
+            self.write(os.path.join(out, name), 'session.json', json.dumps({'server': 'ours', 'hours': hours}))
+            self.write(os.path.join(out, name), 'server.log', '')
+        record = {'job': {'runner': 'campaign'}, 'worker': 'alpha', 'state': 'done', 'out': out, 'name': 's1',
+                  'started': 1, 'ended': 9, 'folders': [os.path.join(out, 's1'), os.path.join(out, 's1-again1')]}
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': record}))
+        self.config.campaign_hosts = {'alpha': ['', '']}
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 2)
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': {k: v for k, v in record.items() if k != 'folders'}}))
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
+
+    def test_how_long_a_flight_took(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
+        os.makedirs(d)
+        now = time.time()
+        for name, at in (('first.log', now), ('console.txt', now + 100)):
+            self.write(d, name, '')
+            os.utime(os.path.join(d, name), (at, at))
+        (_, seconds, _), = flights.Recordings(self.config).look().values()
+        self.assertAlmostEqual(seconds, 100, delta=5)
+        os.utime(d)                         # as when a file is added after it
+        self.assertAlmostEqual(now, flights.began(d), delta=5)
+
+    def test_every_part_is_remembered_whatever_another_waits_for(self):
+        h = history.History(self.config)
+        snap = lambda at, **more: {'now': at, 'starting': ['x'], 'host': {'cpu': 5}, 'pulls': {'pulls': []}, **more}
+        one = {'pulls': [{'number': 1, 'state': 'open', 'title': 'first'}]}
+        alarm = [{'key': 'k', 'kind': 'broken', 'title': 'late'}]
+        h.note(snap(1000.0, alarms=[]))
+        h.note(snap(1100.0, alarms=alarm, pulls=one))       # the first pull request there ever was
+        self.assertEqual([e['text'] for e in h.events()], ['PR #1 opened: first'])
+        with h.open() as db:
+            self.assertEqual(db.execute("select count(*) from sample where name='cpu'").fetchone()[0], 2)
+        h.note(snap(1700.0, alarms=[], pulls=one))          # that source never came: go on without it
+        h.note(snap(1800.0, alarms=alarm, pulls=one))
+        self.assertEqual(h.events()[0]['text'], 'late')
+
+    def test_the_passcode_file_is_the_owners_alone(self):
+        path = os.path.join(self.dir, 'code.txt')
+        self.write(self.dir, 'code.txt', 'an older and longer passcode than the next one')
+        os.chmod(path, 0o644)
+        with auth.private(path) as f:
+            f.write('new')
+        self.assertEqual(flights.read_text(path), 'new')
+        if os.name == 'nt':
+            return                          # Windows has no such modes
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        door = auth.Auth(self.config.state)
+        door.sign_in(door.set_code(), 'x')
+        self.assertEqual({os.stat(p).st_mode & 0o777 for p in (door.code_path, door.sessions_path)}, {0o600})
+
+    def test_why_a_machine_is_paused_is_not_for_strangers(self):
+        m = {'name': 'alpha', 'by_hand': {'since': 5, 'why': SECRET}, 'waits': 'paused by hand: ' + SECRET, 'paused': None}
+        own = {'name': 'beta', 'by_hand': None, 'waits': SECRET, 'paused': SECRET}
+        got = web.public({'farm': {'machines': [m, own]}, 'alarms': []})
+        self.assertNotIn(SECRET, json.dumps(got))
+        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['paused by hand', 'takes no new work'])
 
     def test_a_stopped_scheduler_is_told_nothing(self):
         self.farm['written'] = time.time() - 900
@@ -231,7 +307,8 @@ class Door(unittest.TestCase):
                 return copy.deepcopy(snap)
 
         Board.history.add('report', 'k', SECRET)
-        app = web.App(c, Board(), self.door, actions.Actions(c))
+        self.board = Board()
+        app = web.App(c, self.board, self.door, actions.Actions(c))
         self.server = web.Server(('127.0.0.1', 0), app)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -314,6 +391,23 @@ class Door(unittest.TestCase):
         auth.Auth(self.dir).set_code()              # as "passcode" does, in another process
         self.assertIsNone(self.door.check(cookie))
 
+    def test_a_sign_in_under_way_does_not_undo_a_new_passcode(self):
+        cookie, _ = self.sign_in()
+        real = auth.digest
+
+        def slow(code, salt):               # the passcode is changed while this one is checked
+            auth.digest = real
+            auth.Auth(self.dir).set_code()
+            return real(code, salt)
+        auth.digest = slow
+        try:
+            late, _ = self.door.sign_in(self.code, '203.0.113.7')
+        finally:
+            auth.digest = real
+        self.assertIsNone(self.door.check(cookie))
+        self.assertIsNone(self.door.check(f'{auth.COOKIE}={late}'))
+        self.assertIsNone(auth.Auth(self.dir).check(cookie))
+
     def test_who_is_let_in(self):
         def allowed(here, client, host):
             class Request:
@@ -326,6 +420,16 @@ class Door(unittest.TestCase):
         self.assertFalse(allowed('192.0.2.1', '192.0.2.50', 'evil.example:8790'))
         self.assertTrue(allowed('127.0.0.1', '127.0.0.1', 'localhost:8790'))
         self.assertFalse(allowed('127.0.0.1', '127.0.0.1', '192.0.2.1:8790'))
+
+    def test_recordings_need_a_sign_in(self):
+        self.board.evidence = type('E', (), {'step': lambda *a: {'n': 1}, 'file': lambda *a: {'text': 'x'},
+                                             'outline': lambda *a: {'goal': 'g'}, 'check': lambda *a: None, 'run': lambda *a: {}})()
+        for ask in ('step=0', 'file=steps.json&of=0'):
+            self.assertEqual(self.ask('GET', '/api/evidence?check=A&run=b&' + ask)[0], 403)
+        self.assertEqual(self.ask('GET', '/api/evidence')[0], 200)
+        self.assertEqual(self.ask('GET', '/api/evidence?check=A')[0], 404)
+        cookie, _ = self.sign_in()
+        self.assertEqual(self.ask('GET', '/api/evidence?check=A&run=b&step=0', headers={'Cookie': cookie})[0], 200)
 
     def test_wrong_codes_lock_out(self):
         for _ in range(auth.TRIES):
@@ -400,6 +504,40 @@ class VanishedBranch(unittest.TestCase):
             repo.run = kept
 
 
+class Pulls(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        kept = repo.run
+        self.addCleanup(setattr, repo, 'run', kept)
+
+    def test_all_open_ones_are_listed(self):
+        def answer(command, where):
+            if command[0] != 'gh':
+                return ''
+            some = range(1, 41) if 'open' in command else range(41, 56)
+            return json.dumps([{'number': n, 'title': 't', 'headRefName': 'b', 'headRefOid': 'c', 'statusCheckRollup': [],
+                                'state': 'OPEN' if 'open' in command else 'MERGED'} for n in some])
+        repo.run = answer
+        got = repo.pulls(type('C', (), {'repo': '.'}))['pulls']
+        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 55))
+
+    def test_one_head_not_fetched_hides_no_other(self):
+        def git(*args):
+            return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('checkout', '-q', '-b', 'work/x')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        branch = {'name': 'work/x', 'ahead': 1, 'at': time.time(), 'unpushed': 1}
+        pull = lambda head: {'state': 'open', 'head': head, 'branch': 'other'}
+        config_ = type('C', (), {'repo': self.dir})
+        self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
+        self.assertEqual(len(repo.unshipped(config_, [branch], [pull('1' * 40)])), 1)
+
+
 class Waiting(unittest.TestCase):
     def test_waiting_for_another_source_is_not_a_fault(self):
         def not_yet():
@@ -409,6 +547,53 @@ class Waiting(unittest.TestCase):
         self.assertIsNone(source.error)
         self.assertEqual(source.at, 0.0)
         self.assertLess(source.every - source.took, 5)
+
+
+class Handover(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+
+    def write(self, name, text):
+        with open(os.path.join(self.dir, name), 'w', encoding='utf-8') as f:
+            f.write(text)
+        return os.path.join(self.dir, name)
+
+    def test_every_waiting_line_is_read_and_none_guessed(self):
+        self.write('ladder.md', '')
+        path = self.write('takeover.md', 'now: x\nnext: y\nwaiting for: Ladder: a cell\nwaiting for: owner: D-02\nwaiting for: the flights: all\n')
+        got = sessions.status_file(path)
+        self.assertEqual([(w['on'], w['what']) for w in got['waits']], [('ladder', 'a cell'), ('owner', 'D-02'), ('', 'the flights: all')])
+        self.assertEqual(sessions.status_file(self.write('a.md', 'waiting for: nothing\n'))['waits'], [])
+        self.assertEqual(sessions.status_file(self.write('b.md', 'waiting for:\nnow: z\n'))['waits'], [])
+
+    def test_a_visit_lasts_until_half_an_hour_without_a_look(self):
+        path = os.path.join(self.dir, 'looks.json')
+        looks = handover.Looks(path)
+        looks.look(100000)
+        looks.look(101000)
+        self.assertEqual(looks.since, 0)          # nothing to count from yet, and none made up
+        again = handover.Looks(path)            # the server was started again
+        again.look(110000)
+        again.look(110100)
+        self.assertEqual(again.since, 101000)
+
+    def test_what_changed(self):
+        self.write('2026-01-02-combat-hull-shape.md', 'saw: too thin\nsure: likely\n')
+        self.write('2026-01-02-sweeps-repair.md', 'saw: no repair\ntaken back: it was the scene\n')
+        self.write('notes.md', 'saw: not one\n')
+        step = lambda at, status: {'at': at, 'status': status, 'why': 'w'}
+        changes = {'A': [step(1, 'Open'), step(20, 'Matched')], 'B': [step(1, 'Matched'), step(20, 'In progress')],
+                   'C': [step(1, 'Matched')], 'D': [step(20, 'Matched'), step(30, 'Open')]}
+        events = [{'kind': 'cleared', 'key': k, 'text': 'Cleared: ' + k} for k in ('pairs', 'pairs', 'stuck:x', 'lost:y')]
+        got = handover.summary(10, events + [{'kind': 'code', 'key': 'pr:1', 'text': 'PR #1 merged: z'}], changes,
+                               handover.findings(self.dir), {'lost:y'})
+        self.assertEqual(([c['id'] for c in got['closed']], [c['id'] for c in got['again']]), (['A'], ['B']))
+        self.assertEqual(([f['from'] for f in got['found']], [f['taken_back'] for f in got['withdrawn']]), (['combat'], ['it was the scene']))
+        self.assertEqual((got['over'], got['merged']), (['pairs'], ['PR #1 merged: z']))
+
+    def test_strangers_read_no_findings(self):
+        self.assertEqual(web.public({'findings': [{'saw': 'x'}], 'alarms': []})['findings'], [])
 
 
 class Telemetry(unittest.TestCase):
@@ -428,6 +613,50 @@ class Telemetry(unittest.TestCase):
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_what_arrived_is_told_by_run(self):
+        def sender(run, **more):
+            return dict({'run': run, 'source': 'bot', 'server': 'ours', 'machine': 'm', 'build': 'b', 'scene': 's', 'first': 0,
+                         'last': 90, 'ended': 1, 'connected': 0, 'told': '100', 'missing': '0', 'lost': 0, 'buffer_worst': 0,
+                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0}, **more)
+        answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
+                                       sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
+                   telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
+        got = telemetry.health(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': answers[request.data.decode()]}).encode()))
+        runs = {r['run']: r for r in got['runs']}
+        self.assertEqual({k: r['state'] for k, r in runs.items()}, {'good': 'whole', 'torn': 'gaps', 'flying': 'sending', 'gone': 'silent'})
+        self.assertAlmostEqual(runs['torn']['arrived'], 0.87)
+        self.assertIsNone(got['growth']['days_of_room'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:buffer'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:buffer'])
+        self.assertEqual(list(alarms.of_sending({}, 0)), [])
+
+    def test_the_password_follows_no_redirect(self):
+        asked = []
+
+        class Elsewhere(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                asked.append(self.path)
+                self.rfile.read(int(self.headers.get('Content-Length') or 0))
+                self.send_response(302 if self.path == '/' else 200)
+                self.send_header('Location', '/other')
+                self.end_headers()
+
+            do_GET = do_POST
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(('127.0.0.1', 0), Elsewhere)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        with open(self.path, 'w', encoding='utf-8') as f:
+            json.dump({'url': f'http://127.0.0.1:{server.server_address[1]}/', 'user': 'r', 'password': 'p'}, f)
+        for read in (telemetry.look, telemetry.health):
+            asked.clear()
+            with self.assertRaises(RuntimeError) as caught:
+                read(self.path)
+            self.assertEqual((asked, str(caught.exception)), (['/'], 'the store answered 302'))
 
     def test_a_failure_names_neither_address_nor_password(self):
         def down(request, timeout):
@@ -470,9 +699,11 @@ class Build(unittest.TestCase):
         b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
         ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
+                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
         check = {'name': 's', 'checks': [{'at': time.time(), 'ok': True}]}
         got = b.look([check], ends, jobs, {'beta': 'camp-1'})
+        self.assertEqual((got['machines'].get('gamma'), got['machines']['alpha']['last']), (None, ''))   # the original's
         one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
         self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
         self.assertEqual(got['machines']['beta']['now'], ['camp-1'])
@@ -486,6 +717,124 @@ class Build(unittest.TestCase):
         snap = {'alarms': [], 'builds': {'checks': [{'ok': False, 'lines': ['secret words']}]},
                 'telemetry': {'builds': [{'said': 'secret words'}]}}
         self.assertNotIn('secret', json.dumps(web.public(snap)))
+
+
+class Campaign(unittest.TestCase):
+    TEXT = ('start\tpair\tscene\tverdict\n1\tp1\tkill\tDIFFERENT\n2\tp2\tkill\tNO COMPARISON\n# refused\tp2\n'
+            '# 3 stopped: x\nstart\tscene\tpair\tverdict\tverdict_all\n4\tram\tp3\tINCONCLUSIVE\tMATCHED\n')
+
+    def test_refused_pairs_are_no_results_and_each_part_has_its_columns(self):
+        rows, refused = machines.pairs_of(self.TEXT)
+        self.assertEqual([(r['pair'], r['scene'], r['verdict']) for r in rows], [('p1', 'kill', 'DIFFERENT'), ('p3', 'ram', 'INCONCLUSIVE')])
+        self.assertEqual((refused, rows[1]['verdict_all']), (1, 'MATCHED'))
+
+    def test_as_the_campaigns_own_reader(self):
+        try:
+            import campaign
+        except ImportError:
+            self.skipTest('campaign.py cannot be loaded here')
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'campaign.tsv')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(self.TEXT)
+            self.assertEqual(machines.pairs_of(self.TEXT)[0], campaign.rows(path))
+
+
+class Views(unittest.TestCase):
+    def make(self, text):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for name, what in (('view.py', text), ('a.js', 'x')):
+            with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+                f.write(what)
+        return os.path.join(d, 'view.py')
+
+    def test_a_view_and_the_limits_of_one(self):
+        good = "ID='extra'\nLABEL='Extra'\nROUTES={'/api/extra/x': lambda q, s: {'s': s}}\nSTATIC={'/extra.js': 'a.js'}\n"
+        self.assertEqual(views.load(self.make(good))['id'], 'extra')
+        for bad in (good.replace('/api/extra/x', '/api/state'), good.replace("'a.js'", "'../a.js'"), good.replace("'/extra.js'", "'/app.js'"),
+                    good.replace("'a.js'", "'view.py'")):
+            with self.assertRaises(ValueError):
+                views.load(self.make(bad))
+
+    def test_a_broken_one_hides_no_other(self):
+        good = "ID='extra'\nLABEL='Extra'\n"
+        c = type('C', (), {'views': [self.make('1/0'), self.make(good.replace('extra', 'state')), self.make(good)]})
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIn('extra', views.find(c, web.OWN))
+            self.assertNotIn('state', views.find(c, web.OWN))
+
+
+class Dolls(unittest.TestCase):
+    """Goal, milestone, area, check, run, step: each with its words and its evidence."""
+
+    def setUp(self):
+        self.trees = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.trees)
+        base = os.path.join(self.trees, 'OBC-wt-lab', 'build-win', 'fights-x')
+        ship = {'hull': '*', 'shields': '100,90', 'at': [1, 2.04, 3], 'dead': '0', 'gear': 'alert=2'}
+        for name, hull in (('a1-kill-stock-client', '*'), ('a1-kill-ours-client', '95')):
+            os.makedirs(os.path.join(base, name))
+            with open(os.path.join(base, name, 'steps.json'), 'w', encoding='utf-8') as f:
+                json.dump([{'what': 'fire', 'answer': 'done', 'began': 1.0, 'ended': 3.5,
+                            'alpha': {'ships': {'Beta': dict(ship, hull=hull)}, 'scores': '2:1', 'state': 'flying'}}], f)
+        with open(os.path.join(self.trees, 'secret.txt'), 'w', encoding='utf-8') as f:
+            f.write(SECRET)
+        self.of = evidence.Evidence(type('C', (), {'trees': self.trees, 'repo': '.'}))
+        row = {'id': 'END-1', 'milestone': 'M5', 'group': 'Death, scoring and next round', 'action': 'Kill', 'grade': 'Same points',
+               'status': 'In progress', 'finding': 'fixed', 'build': 'abc', 'evidence': 'Known. To do: more', 'note': 'a remark'}
+        one = {'case_id': 'END-1', 'run_id': 'a1', 'key': 'a1', 'variant': 'v', 'date': 'd', 'status': 'Matched', 'openbc_build': 'abc',
+               'actual': 'same', 'first_difference': '', 'scene': 'kill 2 aa', 'evidence': 'lab: fights-x/a1-kill-stock-client and -ours-client'}
+        self.of.data = {'commit': 'abcdef012', 'rows': {'END-1': row}, 'runs': {'END-1': [one]}, 'closures': {}, 'main': {},
+                        'rules': {'END-1': [{'rule': 'r', 'source': '', 'decides': 'same', 'there': 'yes', 'ours': '', 'proof': '',
+                                             'flown': '', 'note': 'n'}]}, 'reference': '', 'changes': {},
+                        'words': evidence.words_of('| Status | Meaning |\n|---|---|\n| In progress | Part of it, [see](x.md) |\n| M5 | T | Every mode |'),
+                        'scenes': {'kill': [{'version': 2, 'about': 'One kill'}]}}
+
+    def test_every_level_has_its_words(self):
+        top = self.of.outline()
+        self.assertEqual(top['done_when'], {'M5': 'Every mode'})
+        self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
+        self.assertTrue(top['areas']['Death, scoring and next round'])
+        self.assertIn('Not yet tested against the original', top['cells'][0][6])
+        self.assertEqual(self.of.run('END-1', 'a1', True)['scene_about'], 'One kill')
+
+    def test_why_for_each_state(self):
+        row = lambda **k: dict({'status': 'Open', 'finding': '', 'evidence': '', 'build': ''}, **k)
+        self.assertIn('Not started', evidence.why(row(), [], None))
+        self.assertIn('messages of both servers', evidence.why(row(status='Proven'), [], {'way': 'packets'}))
+        read = {'status': 'Inconclusive', 'evidence': 'lab: x; read from the logs, not by the grader'}
+        self.assertIn('was graded', evidence.why(row(status='In progress'), [read], None))
+        for status in ('Matched', 'Excluded', 'Deviation', 'Inconclusive', 'Different', 'In progress'):
+            self.assertTrue(evidence.why(row(status=status), [{'status': 'Matched'}], None), status)
+
+    def test_down_to_the_step(self):
+        got = self.of.run('END-1', 'a1', True)
+        self.assertEqual([o['server'] for o in got['of']], ['stock', 'ours'])
+        self.assertEqual(got['steps'], [{'what': 'fire', 'answers': ['done', 'done']}])
+        step = self.of.step('END-1', 'a1', 0)
+        self.assertIn(['Beta: hull', '100', '95'], step['screens'][0]['rows'])
+        self.assertIsNone(self.of.step('END-1', 'a1', 1))
+
+    def test_a_star_names_several_and_nothing_outside_is_read(self):
+        self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
+        self.assertEqual(self.of.folders('fights-x/../../../..'), [])
+        self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
+        self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))
+        self.assertIn('fire', self.of.file('END-1', 'a1', 0, 'steps.json')['text'])
+
+    def test_what_a_stranger_gets(self):
+        got = web.scrub(self.of.run('END-1', 'a1', False))
+        self.assertNotIn('steps', got)
+        self.assertNotIn('folders', got)
+        self.assertEqual(web.scrub(self.of.check('END-1'))['rules'][0]['remark'], 'n')
+        self.assertIsNone(self.of.check('nobody'))
+
+    def test_the_plain_sentence_where_there_is_one(self):
+        self.assertEqual(self.of.check('END-1')['summary'], '')         # records from before the column
+        self.of.data['rows']['END-1']['summary'] = 'Kills score alike.'
+        got = self.of.check('END-1')
+        self.assertEqual((got['summary'], got['known']), ('Kills score alike.', 'Known. To do: more'))
 
 
 if __name__ == '__main__':

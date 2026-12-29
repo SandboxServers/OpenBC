@@ -11,6 +11,7 @@ calls them. Everything it keeps is in one folder:
 """
 import base64
 import glob
+import hashlib
 import http.server
 import json
 import os
@@ -39,6 +40,11 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
                             r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
+PILOT = "tools/stock_pilot/Local.py"
+# The pilot the references were flown with (run.json's "pilot"): it changes when they do.
+REFERENCE_PILOT = "2b178159d35f"
+
+
 def discard(path):
     """Remove a file that another thread may be removing, or reading, just now."""
     try:
@@ -58,6 +64,7 @@ class Farm(lane.SchedulerLane):
         self.lock = threading.Lock()
         self.guard = wire.Guard()
         self.log = log
+        self.pilots = {}    # by tools bundle
         self.uploads = threading.BoundedSemaphore(UPLOADS)
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
@@ -167,6 +174,22 @@ class Farm(lane.SchedulerLane):
                 os.replace(path, path + ".bad")
             self.save_queue()
 
+    def pilot_of(self, mark):
+        """The mark of the pilot a tools bundle holds, as a recording names it; None if it
+        holds none, or the bundle cannot be read and so cannot be flown either."""
+        if mark not in self.pilots:
+            try:
+                with open(self.store.bundle_path(mark), "rb") as f:
+                    one = wire.manifest(f.read(), mark).get(PILOT)
+                if not one:
+                    return None
+                with open(self.store.blob(one[0]), "rb") as f:
+                    text = f.read().replace(b"\r\n", b"\n")
+            except (OSError, ValueError):
+                return None
+            self.pilots[mark] = hashlib.sha256(text + b"\0").hexdigest()[:12]
+        return self.pilots[mark]
+
     def add(self, record):
         """Queue one job. One that is refused is kept as failed, so that whoever handed
         it in is told."""
@@ -186,6 +209,12 @@ class Farm(lane.SchedulerLane):
         state, note = "queued", ""
         try:
             wire.check_job(job)
+            pilot = self.pilot_of(job["tools"])
+            if pilot not in (None, REFERENCE_PILOT) and record.get("new_pilot") is not True:
+                raise ValueError(
+                    f"its pilot {pilot} is not the references' {REFERENCE_PILOT}: submit from "
+                    "a worktree with theirs, or say it is a new pilot, not for the tables "
+                    "(--new-pilot, or OPENBC_NEW_PILOT=1)")
         except ValueError as error:
             state, note = "failed", f"refused: {error}"
             self.log(f"{ident}: {note}")
@@ -238,7 +267,7 @@ class Farm(lane.SchedulerLane):
         if not old or old["state"] not in ("done", "failed") or lane.is_campaign(old):
             raise ValueError(f"no finished fight {str(id)[:40]}")
         ident = "again-" + secrets.token_hex(8)
-        self.add({**{k: old.get(k) for k in ("name", "out", "pin", "owner")},
+        self.add({**{k: old.get(k) for k in ("name", "out", "pin", "owner", "new_pilot")},
                   "job": {**old["job"], "id": ident}, "group": None,
                   "priority": old.get("priority", 0)})
         self.log(f"{id}: handed in again as {ident}")

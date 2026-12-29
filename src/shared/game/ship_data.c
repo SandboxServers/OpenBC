@@ -342,6 +342,24 @@ static void load_engine(bc_ship_class_t *ship, const json_value_t *obj, int slot
  * list from start_index, and start_index counts top-level systems only, so an
  * extra or missing entry here shifts every later value onto the wrong system.
  * Checked against captured stock packets in tests/test_stock_vectors.c. */
+/* Does a part end up among its own parts? A mod can write that; what goes through
+ * a part's parts would then never end. */
+static bool parts_loop(const bc_ship_class_t *ship)
+{
+    for (int i = 0; i < ship->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+        int at = i, steps = 0;
+        while (at >= 0 && at < ship->subsystem_count && at < BC_MAX_SUBSYSTEMS) {
+            if (steps++ >= ship->subsystem_count) {
+                fprintf(stderr, "ship_data: '%s' system '%s' is a part of itself\n",
+                        ship->name, ship->subsystems[i].name);
+                return true;
+            }
+            at = ship->subsystems[at].parent_idx;
+        }
+    }
+    return false;
+}
+
 static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *arr)
 {
     bc_ss_list_t *sl = &ship->ser_list;
@@ -540,7 +558,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->main_conduit_capacity = (f32)json_number(json_get(obj, "main_conduit_capacity"));
     ship->backup_conduit_capacity = (f32)json_number(json_get(obj, "backup_conduit_capacity"));
 
-    return true;
+    return !parts_loop(ship);
 }
 
 static bool load_projectile(bc_projectile_def_t *proj, const json_value_t *obj)
@@ -607,7 +625,10 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
         if (too_many(n, BC_MAX_SHIPS, "ships")) { json_free(root); return false; }
         reg->ship_count = (int)n;
         for (size_t i = 0; i < n; i++) {
-            load_ship(&reg->ships[i], json_array_get(ships, i));
+            if (!load_ship(&reg->ships[i], json_array_get(ships, i))) {
+                json_free(root);
+                return false;
+            }
         }
     }
 
@@ -717,6 +738,11 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             } else {
                 ship->ser_list.total_hp_slots = ship->subsystem_count;
                 ship->ser_list.reactor_entry_idx = -1;
+            }
+
+            if (parts_loop(ship)) {
+                json_free(manifest);
+                return false;
             }
 
             /* hull.json */

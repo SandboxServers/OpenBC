@@ -17,6 +17,7 @@ about a stock client. Judge what the server sends.
 import argparse
 import collections
 import io
+import hashlib
 import json
 import os
 import pickle
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import message_audit as audit                               # noqa: E402
 import read_trace                                           # noqa: E402
 
-COUNTED = 1                     # raise when what is kept changes, to count anew
+COUNTED = 2                     # raise when what is kept changes, to count anew
 SENT, RECEIVED = "}", "{"       # openbc-bot's --capture, whole packets
 SIDES = ("original", "ours")
 ENOUGH = 20                     # fewer of a kind say nothing about its rate
@@ -111,8 +112,9 @@ def add(total, side):
         for mine, theirs in zip(have, cells):
             if len(mine) <= 8:
                 mine.update(theirs)
-    for key, runs in side.runs.items():
-        total.runs[key] |= runs
+    for name in ("runs", "delivered"):
+        for key, runs in getattr(side, name).items():
+            getattr(total, name)[key] |= runs
     total.joins.update(side.joins)
     total.order.update(side.order)
 
@@ -134,11 +136,13 @@ def findings(sides, seconds):
 
     if not a.files or not b.files:
         return out                      # nothing to hold anything against
-    for key in sorted(set(a.runs) | set(b.runs)):
+    # by what the servers sent: a kind only clients sent says nothing about a server
+    for key in sorted(set(a.delivered) | set(b.delivered)):
         if key[0] == audit.STATE:
             continue
-        if key not in a.runs or key not in b.runs:
-            tell("only on one side", key, len(a.runs.get(key, ())), len(b.runs.get(key, ())))
+        if key not in a.delivered or key not in b.delivered:
+            tell("only on one side", key,
+                 len(a.delivered.get(key, ())), len(b.delivered.get(key, ())))
             continue
         ha = how(a.own.get(key, {})) | how(a.passed.get(key, {}))
         hb = how(b.own.get(key, {})) | how(b.passed.get(key, {}))
@@ -164,6 +168,13 @@ def findings(sides, seconds):
     return out
 
 
+def clients_alone(sides):
+    """Kinds only one side's clients sent: their doing, not the server's."""
+    a, b = ({key for key in sides[s].sent if key[0] != audit.STATE} for s in SIDES)
+    return {s: sorted(audit.name_of(key) for key in keys)
+            for s, keys in zip(SIDES, (a - b, b - a))}
+
+
 def sessions(campaigns, skip):
     for campaign in campaigns:
         for name in sorted(os.listdir(campaign)):
@@ -187,7 +198,8 @@ def main(argv=None):
     read, without = collections.defaultdict(list), []
     for name, folder in sessions(a.campaigns, set(a.skip)):
         stat = os.stat(os.path.join(folder, "records.zip"))
-        kept = os.path.join(a.state, f"{name}-{stat.st_size}.pickle")
+        which = f"{os.path.realpath(folder)}|{stat.st_size}|{stat.st_mtime_ns}"
+        kept = os.path.join(a.state, f"{name}-{hashlib.sha256(which.encode()).hexdigest()[:16]}.pickle")
         got = None
         if os.path.isfile(kept):
             with open(kept, "rb") as f:
@@ -215,7 +227,8 @@ def main(argv=None):
     for finding in found:
         finding["new"] = finding["id"] not in known
     said = {"sessions": {s: read[s] for s in SIDES}, "without captures": without,
-            "ship seconds": {s: round(seconds[s]) for s in SIDES}, "findings": found}
+            "ship seconds": {s: round(seconds[s]) for s in SIDES}, "findings": found,
+            "sent by one side's clients only": clients_alone(sides) if all(read[s] for s in SIDES) else {}}
     with open(os.path.join(a.state, "findings.json"), "w", encoding="utf-8") as f:
         json.dump(said, f, indent=1)
     with open(known_path, "w", encoding="utf-8") as f:

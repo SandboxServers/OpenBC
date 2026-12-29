@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
+import argparse
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
+import long_run  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -174,6 +176,71 @@ def farm_needs_no_labs():
     return flown == [(3, "ram")]
 
 
+def failed_start_gives_back_its_slot():
+    """A long run's watcher whose game does not start leaves no fight slot taken."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "fightslots.py"), "w", encoding="utf-8") as f:
+            f.write("held = []\n\ndef take(undrawn=False):\n    held.append(1)\n"
+                    "    return 1\n\ndef give(slot):\n    held.remove(slot)\n")
+
+        def fails(*_, **__):
+            raise OSError("no game")
+
+        kept, before, stock_lab.client = dict(os.environ), stock_lab.client, fails
+        sys.modules.pop("fightslots", None)
+        try:
+            long_run.Watcher(argparse.Namespace(slots=folder, port=1, watch=folder, bin=folder,
+                                                original=None),
+                             lambda name: os.path.join(folder, name))
+        except OSError:
+            return sys.modules["fightslots"].held == []
+        finally:
+            stock_lab.client = before
+            os.environ.clear()
+            os.environ.update(kept)
+            sys.path.remove(folder)
+            sys.modules.pop("fightslots", None)
+        return False
+
+
+def breaking_off_is_at_full_speed():
+    """An order to hold sends the full speed, whatever else might have been done."""
+    class Chance:
+        def __init__(self, what):
+            self.what = what
+
+        def choices(self, *_):
+            return ["hold"]
+
+        def random(self):
+            return self.what
+
+        def choice(self, of):
+            return of[0]
+
+        def randrange(self, start, stop=None, step=1):
+            return start
+
+        def randint(self, start, stop):
+            return start
+
+    class Game:
+        acts = 0
+
+        def order(self, **orders):
+            self.given = orders
+
+    watcher = long_run.Watcher.__new__(long_run.Watcher)
+    watcher.game = Game()
+    sent = []
+    for cloaked, towing in ((False, False), (True, True)):
+        for what in (0.05, 0.15, 0.3, 0.47, 0.9):
+            watcher.cloaked, watcher.towing = cloaked, towing
+            watcher.command(Chance(what), [])
+            sent.append(watcher.game.given["act"].split(" ", 1)[1])
+    return set(sent) == {"fly 100"}
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -211,7 +278,10 @@ def main():
             ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
             ("refused pairs are left out", refused_left_out()),
             ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
-            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying())]
+            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
+            ("a client that fails to start gives its fight slot back",
+             failed_start_gives_back_its_slot()),
+            ("breaking off is at full speed", breaking_off_is_at_full_speed())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

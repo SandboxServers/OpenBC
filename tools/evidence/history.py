@@ -1,0 +1,250 @@
+"""What the builds were and what changed between them, from git. Reads only."""
+import hashlib
+import json
+import os
+import pickle
+import re
+import subprocess
+
+import areas
+import csource
+
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+class Git:
+    def __init__(self, repo):
+        self.repo = repo
+        self._trees, self._blobs, self._commits, self._resolved = {}, {}, {}, {}
+
+    def run(self, *args, data=None):
+        return subprocess.run(['git', '-C', self.repo, *args], capture_output=True, check=True,
+                              input=data, creationflags=NO_WINDOW).stdout
+
+    def commit(self, word):
+        """The full hash of what word names, or None."""
+        if word not in self._resolved:
+            try:
+                self._resolved[word] = self.run('rev-parse', '--verify', '-q', word + '^{commit}').decode().strip()
+            except subprocess.CalledProcessError:
+                self._resolved[word] = None
+        return self._resolved[word]
+
+    def tree(self, commit):
+        """{path: blob} of the code and data a build is made of."""
+        if commit not in self._trees:
+            out = self.run('ls-tree', '-r', '-z', commit, '--', 'src', 'include', 'data', 'manifests').decode()
+            self._trees[commit] = {line.split('\t', 1)[1]: line.split()[2] for line in out.split('\0') if line}
+        return self._trees[commit]
+
+    def read(self, blobs):
+        """{blob: bytes}, all in one call."""
+        blobs = sorted(set(blobs))
+        if not blobs:
+            return {}
+        out = self.run('cat-file', '--batch', data='\n'.join(blobs).encode() + b'\n')
+        found, at = {}, 0
+        for blob in blobs:
+            end = out.index(b'\n', at)
+            size = int(out[at:end].split()[2])
+            found[blob] = out[end + 1:end + 1 + size]
+            at = end + 2 + size
+        return found
+
+    def items(self, files):
+        """{(kind, name): {(path, digest)}} of [(path, blob)], data files by their path."""
+        code = [(p, b) for p, b in files if p.endswith(('.c', '.h'))]
+        new = [k for k in code if k not in self._blobs]
+        text = self.read(b for _, b in new)
+        for path, blob in new:
+            self._blobs[path, blob] = [
+                (kind, name, hashlib.sha1(body.encode()).hexdigest())
+                for kind, name, body in csource.items(text[blob].decode('utf-8', 'replace'))]
+        found = {}
+        for path, blob in code:
+            for kind, name, digest in self._blobs[path, blob]:
+                if kind != 'type':
+                    found.setdefault((kind, name), set()).add((path, digest))
+        for path, blob in files:
+            if not path.endswith(('.c', '.h')):
+                found[('data', path)] = {(path, blob)}
+        return found
+
+    def changed(self, a, b):
+        """What differs between two builds: {(kind, name): path}. A body that only moved to
+        another file is not a change, nor is a changed comment, layout or type."""
+        was_at, now_at = self.tree(a), self.tree(b)
+        differ = [p for p in was_at.keys() | now_at.keys() if was_at.get(p) != now_at.get(p)]
+        old = self.items([(p, was_at[p]) for p in differ if p in was_at])
+        new = self.items([(p, now_at[p]) for p in differ if p in now_at])
+        found = {}
+        for key in old.keys() | new.keys():
+            was, now = old.get(key, set()), new.get(key, set())
+            if sorted(d for _, d in was) != sorted(d for _, d in now):
+                gone = {d for _, d in was} ^ {d for _, d in now}
+                found[key] = sorted([p for p, d in was | now if d in gone] or [p for p, _ in now or was])[0]
+        return found
+
+    def commits(self, a, b):
+        """The commits b has and a lacks that touch what a build is made of, oldest first."""
+        out = self.run('log', '--reverse', '--no-merges', '--format=%H%x09%cI%x09%s', f'{a}..{b}',
+                       '--', 'src', 'include', 'data', 'manifests').decode('utf-8', 'replace')
+        return [dict(zip(('commit', 'date', 'subject'), line.split('\t', 2))) for line in out.split('\n') if line]
+
+    def touched(self, commit):
+        """What one commit changed, against its parent."""
+        if commit not in self._commits:
+            parent = self.commit(commit + '^')
+            self._commits[commit] = set(self.changed(parent, commit)) if parent else set()
+        return self._commits[commit]
+
+
+def users(git, commit):
+    """{name of a macro or declaration: the areas of the functions that use it}."""
+    tree = git.tree(commit)
+    code = {p: b for p, b in tree.items() if p.endswith(('.c', '.h'))}
+    text = git.read(code.values())
+    bodies = [(areas.of_function(name, path), body)
+              for path, blob in code.items()
+              for kind, name, body in csource.items(text[blob].decode('utf-8', 'replace')) if kind == 'func']
+    cache = {}
+
+    def of(name):
+        if name not in cache:
+            word = re.compile(r'\b%s\b' % re.escape(name))
+            cache[name] = sorted({a for found, body in bodies if found and word.search(body) for a in found})
+        return cache[name]
+    return of
+
+
+def _own_code():
+    """A digest of the code that decides what a change is: what was worked out by another
+    version of it is worked out again."""
+    mark = hashlib.sha1()
+    for module in (areas, csource):
+        with open(module.__file__, 'rb') as f:
+            mark.update(f.read())
+    with open(__file__, 'rb') as f:
+        mark.update(f.read())
+    return mark.hexdigest()
+
+
+class Changes:
+    """What changed from one build to another, by area."""
+
+    def __init__(self, git, state=None):
+        self.git, self._done, self._users = git, {}, {}
+        self.subjects = {}
+        self.cache = os.path.join(state, 'changes.pickle') if state else None
+        self.mark = _own_code()
+        if self.cache:          # our own file, in our own folder
+            try:
+                with open(self.cache, 'rb') as f:
+                    mark, done, subjects, touched = pickle.load(f)
+                if mark == self.mark:
+                    self._done, self.subjects, git._commits = done, subjects, touched
+            except (OSError, ValueError, EOFError, pickle.UnpicklingError):
+                pass
+
+    def keep(self):
+        """Writes what was worked out; commits do not change."""
+        if self.cache:
+            os.makedirs(os.path.dirname(self.cache), exist_ok=True)
+            with open(self.cache + '.new', 'wb') as f:
+                pickle.dump((self.mark, self._done, self.subjects, self.git._commits), f)
+            os.replace(self.cache + '.new', self.cache)
+
+    def areas_of(self, key, path, target):
+        kind, name = key
+        if kind == 'data':
+            return areas.of_data(path)
+        if kind == 'func':
+            return areas.of_function(name, path) or [areas.SHARED]
+        of_file = areas.of_function(name, path)
+        if of_file == [areas.NOTHING]:
+            return of_file
+        if target not in self._users:
+            self._users[target] = users(self.git, target)
+        # a constant or a struct: whoever uses it; unused, it changes nothing
+        return self._users[target](name) or [areas.NOTHING]
+
+    def between(self, build, target):
+        """[{kind, name, path, areas, direction, commits}]: every part that differs.
+        direction 'new' is a change the target has and the build had not, 'missing' one the
+        build had and the target has not."""
+        if (build, target) not in self._done:
+            changed = self.git.changed(build, target)
+            ahead = self.git.commits(build, target)
+            behind = self.git.commits(target, build)
+            found = []
+            for key, path in sorted(changed.items()):
+                new = [c for c in ahead if key in self.git.touched(c['commit'])]
+                gone = [] if new else [c for c in behind if key in self.git.touched(c['commit'])]
+                found.append({'kind': key[0], 'name': key[1], 'path': path,
+                              'areas': self.areas_of(key, path, target),
+                              'direction': 'missing' if gone else 'new',
+                              'commits': [c['commit'][:7] for c in new or gone]})
+            self.subjects.update({c['commit'][:7]: c['subject'] for c in ahead + behind})
+            self._done[build, target] = found
+        return self._done[build, target]
+
+    def on(self, build, target, judged, ships=None):
+        """The changes that reach a verdict about the areas judged: (in those areas, in
+        shared code). '*' judges everything."""
+        found = self.between(build, target)
+        judged = set(judged)
+        if ships:       # the data of a ship nobody flew changes nothing that was seen
+            found = [c for c in found if not (c['kind'] == 'data' and areas.ship_of(c['path'])
+                                              and areas.ship_of(c['path']) not in ships)]
+        hit = [c for c in found if c['areas'] != [areas.NOTHING]
+               and ('*' in judged or judged & set(c['areas']))]
+        shared = [c for c in found if areas.SHARED in c['areas'] and c not in hit]
+        return hit, shared
+
+
+class Builds:
+    """Which commit a recorded openbc_build stands for. The label is free text a session
+    gave, with the digest of the program: 'work/x, a3e0e1a', 'next2 8e8046c870f4'."""
+
+    def __init__(self, git, labels=()):
+        self.git, self.by_digest = git, {}
+        for label in labels:
+            self.learn(label)
+
+    def words(self, label):
+        return re.findall(r'\b[0-9a-f]{7,40}\b', label or '')
+
+    def learn(self, label):
+        """A label that names a commit and a program tells what the program was built from."""
+        commits = [c for c in (self.git.commit(w) for w in self.words(label)) if c]
+        for word in self.words(label):
+            if len(word) == 12 and not self.git.commit(word) and len(commits) == 1:
+                self.by_digest.setdefault(word, set()).add(commits[0])
+
+    def resolve(self, label):
+        """(commit or None, how it is known)."""
+        commits = []
+        for word in self.words(label):
+            commit = self.git.commit(word)
+            if commit and commit not in commits:
+                commits.append(commit)
+        if len(commits) == 1:
+            return commits[0], 'named in the record'
+        if commits:
+            return None, 'the record names two commits'
+        for word in self.words(label):
+            known = self.by_digest.get(word, set())
+            if len(known) == 1:
+                return next(iter(known)), 'from another record with the same program'
+            if known:
+                return None, 'the same program is recorded under two commits'
+        return None, 'the record names no commit' if label else 'no build recorded'
+
+
+def recording(path):
+    """run.json of a recording, or None."""
+    try:
+        with open(os.path.join(path, 'run.json'), encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None

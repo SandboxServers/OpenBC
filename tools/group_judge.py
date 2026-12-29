@@ -299,6 +299,11 @@ def judge(reference, runs):
                 why = (grader.outside_limit(about) if about else "no run.json") \
                     or (None if steps else "no record") \
                     or (halted(about) if number == 0 else None)
+                if number == 0 and not why:
+                    # An invalid run holds nothing to compare with. Two groups that fail
+                    # alike would else be told MATCHED.
+                    why = grader.invalid(steps, scenes.find(about["scene"]),
+                                         about.get("other") == "bot")
             except ValueError as error:
                 steps, about, why = None, None, f"a record cannot be read: {error}"
             if why:
@@ -326,8 +331,13 @@ def judge(reference, runs):
     if len(judged) < LEAST or len(reference) < LEAST_REFERENCE or flown < SITTINGS:
         return TOO_FEW, lines + [f"TOO FEW: {counts} from {flown} sittings, the least are "
                                  f"{LEAST} against {LEAST_REFERENCE} from {SITTINGS}"]
+    valid = [sum(v["the run is valid"][1] == "yes" for v in g) for g in (reference, judged)]
+    counts += f" ({valid[0]} and {valid[1]} valid)"
     family, found = compare_groups(reference, judged, scene.get("tolerance", {}))
     verdict = DIFFERENT if family <= ALPHA else MATCHED
+    if verdict == MATCHED and (valid[1] < LEAST or valid[0] < LEAST_REFERENCE):
+        # Runs that fail hold nothing that could be alike.
+        return NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
     for p, name, column in found[:8]:
         if p > 0.05:
             break

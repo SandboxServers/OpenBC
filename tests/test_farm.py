@@ -1672,6 +1672,13 @@ def test_campaign_port_is_the_fights_table():
         who.ports = {92: 22690}             # seat 92's own port is the lane's first
         assert who.campaign_port() == 22691 == who.ports["campaign"]
         assert who.take_port(91) != 22691
+        who.ports = {n: 22690 + n for n in range(10)}       # all the fights'
+        try:
+            assert not who.campaign_port()
+        except OSError as error:
+            assert "no port" in str(error) and "campaign" not in who.ports
+        else:
+            raise AssertionError("a port of the fights' was given away")
 
 
 def test_report_per_try():
@@ -1685,6 +1692,9 @@ def test_report_per_try():
                                        "worker": "box", "folders": folders}}, 0)
         assert [(r["rc"], r["ended"], r["seconds"]) for r in rows] == \
             [(1, 100, 40), (0, 200, 50), ("not known", "not known", None)], rows
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 150)
+        assert [r["ended"] for r in rows] == [200, "not known"], rows
         who = worker.Worker.__new__(worker.Worker)
         who.folder = tmp
         out = os.path.join(tmp, "try1")
@@ -1693,6 +1703,66 @@ def test_report_per_try():
         who.pack(out, time.time(), 0, (3,))
         about = wire.read_json(os.path.join(out, "run.json"))
         assert about["rc"] == 3 and about["ended"] >= about["began"]
+
+
+def test_other_pilot_refused():
+    """A job flown with another pilot than the references' is queued only if it says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm_ = scheduler.Farm(tmp, lambda _: None)
+        old = farm_.store.add({scheduler.PILOT: b"references'\r\n"})
+        new = farm_.store.add({scheduler.PILOT: b"another\n"})
+        none = farm_.store.add({"tools/x.py": b"x"})
+        real = scheduler.REFERENCE_PILOT
+        scheduler.REFERENCE_PILOT = farm_.pilot_of(old)
+        try:
+            for ident, tools, said in (("a", old, {}), ("b", new, {}), ("c", none, {}),
+                                       ("d", new, {"new_pilot": True})):
+                farm_.add({"name": ident, "out": tmp, "pin": None, "owner": "o", "group": None,
+                           "job": {**JOB, "id": ident, "tools": tools, "programs": old,
+                                   "game": old, "mark": mark(JOB["scene"])}, **said})
+            states = {k: v["state"] for k, v in farm_.queue.items()}
+            assert states == {"a": "queued", "b": "failed", "c": "queued", "d": "queued"}, \
+                [(k, v["note"]) for k, v in farm_.queue.items()]
+            assert "not for the tables" in farm_.queue["b"]["note"]
+            for ident in ("b", "d"):    # handed in again, each as it was
+                farm_.queue[ident]["state"] = "failed"
+                farm_.order_again(ident)
+            again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
+            assert again == ["failed", "queued"], again
+        finally:
+            scheduler.REFERENCE_PILOT = real
+
+
+def test_fight_gives_port_back():
+    """However a fight ends, its port is no longer taken; a try whose runner writes no
+    run.json gets one that says how it ended."""
+    for ends in (0, OSError("broke")):
+        with tempfile.TemporaryDirectory() as tmp:
+            who = worker.Worker.__new__(worker.Worker)
+            who.folder, who.counting, who.gate = tmp, threading.Lock(), None
+            who.ports, who.held, who.aloft = {}, set(), {}
+            who.log = lambda _: None
+            who.turn = lambda draw: None
+            who.unpack = lambda *_: tmp
+            who.check_mark = who.clear = lambda *_: None
+            who.lab = lambda *_: tmp
+            who.command = lambda job, tools, programs, lab, number, out: out
+            who.environment = lambda job: {}
+
+            def run_once(out, env, tools, console, stop, seconds, ends=ends):
+                assert who.ports == {40: 22640}, who.ports
+                open(console, "w").close()
+                if ends != 0:
+                    raise ends
+                return ends
+
+            who.run_once = run_once
+            who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+            assert who.ports == {}, who.ports
+            about = wire.read_json(os.path.join(tmp, "results", "j", "try1", "run.json"))
+            assert about["began"], about
+            assert (about.get("rc"), "ended" in about) == \
+                ((0, True) if ends == 0 else (None, False)), about
 
 
 def test_server_kit():

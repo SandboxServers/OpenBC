@@ -194,4 +194,7 @@ class Recorder(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    done = unittest.main(exit=False).result
+    bad = len(done.failures) + len(done.errors)
+    print(f"{done.testsRun - bad}/{done.testsRun} passed")
+    sys.exit(1 if bad else 0)
