@@ -65,6 +65,10 @@ something has the whole screen or a presentation runs, or on battery; running fi
 finish (0 minutes: always work). The games run at below-normal priority (`priority`),
 silent and with their windows minimized; the windows are still there to be seen.
 
+`lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
+copies and what their fights write among several drives, and `start_gap` keeps fight starts
+that many seconds apart.
+
 `slots` is read again while the worker runs: raise or lower it in `worker.json` and no
 restart is needed. An undrawn fight at speed counts as three. What flies with more beside
 it than the machine was qualified with is marked as not from a trusted machine. When the

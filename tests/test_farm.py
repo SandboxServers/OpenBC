@@ -1122,6 +1122,26 @@ def test_damaged_list_and_shared_room():
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
 
 
+def test_lab_roots():
+    """Seats are shared among the drives, each with its own copy of the game's files to
+    link to; a third client's lab is with its seat; starts keep their gap."""
+    with Round() as r, tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.config.update(lab_roots=[a, b], start_gap=0.3)
+        one, two = w.lab(40, r.marks["game"]), w.lab(41, r.marks["game"])
+        assert one.startswith(a) and two.startswith(b) and w.home(140) == a
+        assert os.listdir(os.path.join(a, "cache", "blobs"))
+        assert w.lab(40, r.marks["game"]) == one, "restored from the drive's own files"
+        assert w.check() == 0
+        stop, began = threading.Event(), time.monotonic()
+        for _ in range(3):
+            w.space_starts(stop)
+        assert time.monotonic() - began >= 0.55
+        w.config["lab_roots"] = []
+        assert w.lab_folder(40) == w.path("labs", "stock-lab40")
+
+
 def test_desktop_script_order():
     """What runs as administrator runs from a folder nobody else can write to."""
     with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:

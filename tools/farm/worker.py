@@ -383,7 +383,9 @@ class Scheduler:
 # priority "below": the games give way to whatever else the machine does.
 # "drawn": how many fights with pictures; 0 where there is no card or no open desktop.
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
-DEFAULTS = {"slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
+# lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
+# shared out among. start_gap: seconds between one fight's start and the next.
+DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -424,6 +426,7 @@ class Worker(lane.WorkerLane):
         self.scheduler = Scheduler(self.config["scheduler"], self.config["name"], key,
                                    self.config.get("clock_offset", 0), self.clock)
         self.store = wire.Store(self.path("cache"))
+        self.starting, self.started_last = threading.Lock(), 0.0
         self.python = python
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
@@ -525,7 +528,8 @@ class Worker(lane.WorkerLane):
         before the first fight."""
         began, read = time.time(), 0
         bad = []
-        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+        for blob in [x for home in self.homes() for x in
+                     glob.glob(os.path.join(home, "cache", "blobs", "*", "*"))]:
             read += os.path.getsize(blob)
             if wire.sha_file(blob) == os.path.basename(blob):
                 os.chmod(blob, 0o444)
@@ -536,7 +540,8 @@ class Worker(lane.WorkerLane):
             self.log(f"{len(bad)} cached files are not what they were: fetched again")
             flying = {f"stock-lab{n}" for r in self.running.values()
                       if r.get("campaign") for n in lane.LABS}
-            for lab in glob.glob(self.path("labs", "*")):
+            for lab in [x for home in self.homes()
+                        for x in glob.glob(os.path.join(home, "labs", "*"))]:
                 if os.path.basename(lab) not in flying:
                     wire.remove_tree(lab)
             for blob in bad:
@@ -605,8 +610,8 @@ class Worker(lane.WorkerLane):
                     marks.add(os.path.basename(old))
                 else:
                     wire.remove_tree(old)
-        marks.update(wire.read_json(x, "")[:16] for x in
-                     glob.glob(self.path("labs", "*", "game.id")))
+        marks.update(wire.read_json(x, "")[:16] for home in self.homes() for x in
+                     glob.glob(os.path.join(home, "labs", "*", "game.id")))
         for note in glob.glob(self.path("cache", "bundles", "*.partial")):
             if time.time() - os.path.getmtime(note) < 7 * 86400:    # still being got
                 marks.add(os.path.basename(note)[:16])
@@ -621,17 +626,63 @@ class Worker(lane.WorkerLane):
                 except (ValueError, KeyError, TypeError):
                     pass        # damaged: asked for again when it is wanted
             os.remove(known)
-        for blob in glob.glob(self.path("cache", "blobs", "*", "*")):
+        for blob in [x for home in self.homes() for x in
+                     glob.glob(os.path.join(home, "cache", "blobs", "*", "*"))]:
             if os.path.basename(blob) not in used:
                 wire.remove(blob)
+
+    def setting(self, name, else_):
+        return getattr(self, "config", {}).get(name) or else_
+
+    def homes(self):
+        """The folders labs are in: the worker's own, and those of lab_roots."""
+        return [self.folder, *self.setting("lab_roots", [])]
+
+    def home(self, number):
+        """Where a seat's lab and its fights' files are. A third client's copy is with its
+        seat's."""
+        roots = self.setting("lab_roots", [])
+        return roots[(number % THIRD_SEATS) % len(roots)] if roots else self.folder
+
+    def lab_folder(self, number):
+        return os.path.join(self.home(number), "labs", f"stock-lab{number}")
+
+    def lab_store(self, home, files):
+        """The game's files on this drive: a link does not cross drives."""
+        if home == self.folder:
+            return self.store
+        store = wire.Store(os.path.join(home, "cache"))
+        for mark, size in files.values():
+            if not store.has(mark, size):
+                target = store.blob(mark)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                partial = f"{target}.{threading.get_ident()}"
+                shutil.copyfile(self.store.blob(mark), partial)
+                try:
+                    os.replace(partial, target)
+                except PermissionError:     # another seat put it there meanwhile
+                    wire.remove(partial)
+        return store
+
+    def space_starts(self, stop):
+        """Fights begin start_gap seconds apart: all at once, every one of them halts."""
+        gap = self.setting("start_gap", 0)
+        if not gap:
+            return
+        with self.starting:
+            while (left := self.started_last + gap - time.monotonic()) > 0:
+                if stop.wait(min(left, 1)):
+                    return
+            self.started_last = time.monotonic()
 
     def lab(self, number, mark):
         """This worker's private copy of the game, for one fight at a time."""
         began = time.time()
         files = self.fetched.get(mark) or self.fetch(mark)
         self.fetched[mark] = files
-        folder = self.path("labs", f"stock-lab{number}")
+        folder = self.lab_folder(number)
         note = os.path.join(folder, "game.id")
+        store = self.lab_store(self.home(number), files)
         have = wire.read_json(note)
         if have != mark:
             wire.remove_tree(folder)        # our own copy, of another game
@@ -646,7 +697,7 @@ class Worker(lane.WorkerLane):
         if made is not None:
             wire.remove(known)          # until it is right again, it is not known
             try:
-                wire.restore(self.store, files, folder, made, shared)
+                wire.restore(store, files, folder, made, shared)
             except OSError as error:
                 self.log(f"lab {number} is made anew: {error}")
                 made = None
@@ -655,7 +706,7 @@ class Worker(lane.WorkerLane):
                 files = self.fetch(mark)
         if made is None:
             wire.remove_tree(folder)
-            wire.place(self.store, files, folder, shared)
+            wire.place(store, files, folder, shared)
             made = wire.snapshot(files, folder, shared)
         for game in os.listdir(folder):     # never a real master server, whatever came
             if os.path.isdir(os.path.join(folder, game)):
@@ -763,7 +814,7 @@ class Worker(lane.WorkerLane):
 
     def clear(self, number):
         """End what still runs out of this seat."""
-        ended = end_leftovers(self.path("labs", f"stock-lab{number}"))
+        ended = end_leftovers(self.lab_folder(number))
         if ended:
             self.log(f"lab {number}: ended what an earlier fight left running: "
                      + ", ".join(ended))
@@ -812,7 +863,11 @@ class Worker(lane.WorkerLane):
             third = self.lab(number + THIRD_SEATS, job["game"]) \
                 if not bots and self.takes_third(job, tools) else None
             for attempt in (1, 2, 3):
-                out = os.path.join(results, f"try{attempt}")
+                # on the seat's drive while it flies; what goes home is the zip
+                home = self.home(number)
+                out = os.path.join(results if bots or home == self.folder
+                                   else os.path.join(home, "out", ident), f"try{attempt}")
+                os.makedirs(os.path.dirname(out), exist_ok=True)
                 shutil.rmtree(out, ignore_errors=True)
                 turn = None if bots else self.turn(job["draw"])
                 while turn and not turn.acquire(timeout=1):
@@ -820,6 +875,8 @@ class Worker(lane.WorkerLane):
                         return
                 slot = self.gate.take(undrawn=not job["draw"]) \
                     if self.gate and not bots else None
+                if not bots:
+                    self.space_starts(stop)
                 began = time.time()
                 if self.take_port(number) is None:
                     if slot:
@@ -856,6 +913,7 @@ class Worker(lane.WorkerLane):
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
                 self.pack(out, began, beside, (rc,))
+                self.bring_home(out, results)
                 unpacked = None
                 tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
@@ -877,6 +935,7 @@ class Worker(lane.WorkerLane):
         if unpacked:        # what there is of a try that broke off is handed over too
             try:
                 self.pack(unpacked[1], unpacked[2])
+                self.bring_home(unpacked[1], results)
                 tries.append(unpacked[0])
             except (OSError, ValueError):
                 pass
@@ -902,6 +961,13 @@ class Worker(lane.WorkerLane):
                 for name in names:
                     full = os.path.join(path, name)
                     z.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
+
+    def bring_home(self, out, results):
+        """A try packed on another drive: its zip to the results, the rest goes."""
+        if os.path.dirname(out) == results:
+            return
+        shutil.move(out + ".zip", os.path.join(results, os.path.basename(out) + ".zip"))
+        wire.remove_tree(os.path.dirname(out))
 
     def pending(self):
         """Jobs flown here whose recordings the scheduler does not have yet."""
