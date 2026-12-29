@@ -322,3 +322,10 @@ that do not merely run into the record's end:
   ce1ba55): median 0.95 and 0.92, nine in ten within 1.36 and 1.33, worst 2.60 and 2.53
   (fights-combat fh*-rammed; rows ten a second, the owner's place taken between two rows).
   Each run has one contact of about 10 s; harder or longer contact was not flown.
+- Hull after shield on the Kessok Heavy owner's screen (roster4, six tapped runs a server,
+  r4t): health goes out alike, the hull every 0.30 s on both. On the wire the hull was first
+  told 0.39 to 0.70 s after the facing shield's value reached half on the original, 0.40 to
+  0.43 s on ours (once 0.50 s before): at most one turn of the hull apart. The owner's screen
+  is sampled once a second there, so a lag read from it moves in whole seconds. Ours told the
+  first hull loss with the facing at 128 of 255, the original after the next step to 125;
+  whether that is when the damage is dealt is a question of damage, not of updates.
