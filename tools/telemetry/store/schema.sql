@@ -202,6 +202,17 @@ SELECT free_space AS room_bytes, keep_free_space AS kept_free_bytes,
        (SELECT argMax(over_cap, ts) FROM openbc.store_health) AS over_cap
 FROM system.disks WHERE name = 'default';
 
+-- Smaller on the disk, measured on ten minutes of a campaign: 31.6 bytes a row became 27.7.
+ALTER TABLE openbc.events
+    MODIFY COLUMN trace CODEC(Delta, ZSTD(1)),
+    MODIFY COLUMN parent CODEC(Delta, ZSTD(1)),
+    MODIFY COLUMN proc CODEC(ZSTD(1)),
+    MODIFY COLUMN conn CODEC(ZSTD(1)),
+    MODIFY COLUMN ship CODEC(ZSTD(1)),
+    MODIFY COLUMN game_time CODEC(Gorilla, ZSTD(1)),
+    MODIFY COLUMN n CODEC(ZSTD(6)),
+    MODIFY COLUMN s CODEC(ZSTD(6));
+
 -- How long until the store drops its oldest detail to stay under its ceiling (or its disk
 -- is full), at the rate of the last six hours. NULL: not growing. The dashboard's alarm is
 -- hours_left < 24.
