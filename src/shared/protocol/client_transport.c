@@ -3,6 +3,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/buffer.h"
 #include "openbc/checksum.h"
+#include "openbc/handshake.h"
 #include <string.h>
 #include <stdio.h>
 #ifdef _WIN32
@@ -11,6 +12,7 @@
 #else
 #  include <strings.h>
 #  include <dirent.h>
+#  include <sys/stat.h>
 #  define bc_stricmp strcasecmp
 #endif
 
@@ -200,6 +202,29 @@ int bc_client_build_checksum_resp(u8 *buf, int buf_size, u8 round,
     return (int)b.pos;
 }
 
+/* The folders inside one: [count:u8][name hashes][each one's files and folders]. */
+static bool write_folders(bc_buffer_t *b, const bc_client_subdir_hash_t *subdirs,
+                          int subdir_count, int under)
+{
+    int here = 0;
+    for (int s = 0; s < subdir_count; s++)
+        if (subdirs[s].under == under) here++;
+    if (!bc_buf_write_u8(b, (u8)here)) return false;
+    for (int s = 0; s < subdir_count; s++)
+        if (subdirs[s].under == under && !bc_buf_write_u32(b, subdirs[s].name_hash))
+            return false;
+    for (int s = 0; s < subdir_count; s++) {
+        if (subdirs[s].under != under) continue;
+        if (!bc_buf_write_u16(b, (u16)subdirs[s].file_count)) return false;
+        for (int i = 0; i < subdirs[s].file_count; i++) {
+            if (!bc_buf_write_u32(b, subdirs[s].files[i].name_hash)) return false;
+            if (!bc_buf_write_u32(b, subdirs[s].files[i].content_hash)) return false;
+        }
+        if (!write_folders(b, subdirs, subdir_count, s + 1)) return false;
+    }
+    return true;
+}
+
 int bc_client_build_checksum_resp_recursive(
     u8 *buf, int buf_size, u8 round,
     u32 ref_hash, u32 dir_hash,
@@ -223,21 +248,8 @@ int bc_client_build_checksum_resp_recursive(
         if (!bc_buf_write_u32(&b, files[i].content_hash)) return -1;
     }
 
-    /* Subdirectories: [subdir_count:u8][name_0:u32..name_N:u32][tree_0..tree_N]
-     * All name hashes first, then all trees sequentially. */
-    if (!bc_buf_write_u8(&b, (u8)subdir_count)) return -1;
-    for (int s = 0; s < subdir_count; s++) {
-        if (!bc_buf_write_u32(&b, subdirs[s].name_hash)) return -1;
-    }
-    for (int s = 0; s < subdir_count; s++) {
-        /* Each subdir tree: [file_count:u16][files × 8][subdir_count:u8=0] */
-        if (!bc_buf_write_u16(&b, (u16)subdirs[s].file_count)) return -1;
-        for (int i = 0; i < subdirs[s].file_count; i++) {
-            if (!bc_buf_write_u32(&b, subdirs[s].files[i].name_hash)) return -1;
-            if (!bc_buf_write_u32(&b, subdirs[s].files[i].content_hash)) return -1;
-        }
-        if (!bc_buf_write_u8(&b, 0)) return -1;  /* no sub-subdirs */
-    }
+    /* Subdirectories: all name hashes first, then all trees sequentially. */
+    if (!write_folders(&b, subdirs, subdir_count, 0)) return -1;
 
     return (int)b.pos;
 }
@@ -277,6 +289,18 @@ static bool filter_match(const char *filename, const char *filter)
     return bc_stricmp(filename, filter) == 0;
 }
 
+#ifndef _WIN32
+/* Some file systems (network drives) do not say in the listing what an entry is. */
+static bool is_folder(const char *path, const struct dirent *ent)
+{
+    if (ent->d_type != DT_UNKNOWN && ent->d_type != DT_LNK) return ent->d_type == DT_DIR;
+    char whole[1024];
+    struct stat st;
+    snprintf(whole, sizeof(whole), "%s%s", path, ent->d_name);
+    return stat(whole, &st) == 0 && S_ISDIR(st.st_mode);
+}
+#endif
+
 /* Scan a single directory (non-recursive) for matching files.
  * full_path must end with a path separator ('/' or '\\' on Windows). */
 static bool scan_single_dir(const char *full_path, const char *filter,
@@ -297,7 +321,10 @@ static bool scan_single_dir(const char *full_path, const char *filter,
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
         if (!filter_match(fd.cFileName, filter)) continue;
-        if (*file_count >= max_files) break;
+        if (*file_count >= max_files) {   /* a short answer would be refused */
+            FindClose(hFind);
+            return false;
+        }
 
         files[*file_count].name_hash = string_hash(fd.cFileName);
 
@@ -319,9 +346,12 @@ static bool scan_single_dir(const char *full_path, const char *filter,
 
     struct dirent *ent;
     while ((ent = readdir(dir)) != NULL) {
-        if (ent->d_type == DT_DIR) continue;
+        if (is_folder(full_path, ent)) continue;
         if (!filter_match(ent->d_name, filter)) continue;
-        if (*file_count >= max_files) break;
+        if (*file_count >= max_files) {
+            closedir(dir);
+            return false;
+        }
 
         files[*file_count].name_hash = string_hash(ent->d_name);
 
@@ -393,7 +423,10 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
         do {
             if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
             if (fd.cFileName[0] == '.') continue; /* Skip . and .. */
-            if (scan->subdir_count >= 8) break;
+            if (scan->subdir_count >= BC_CLIENT_MAX_FOLDERS) {
+                FindClose(hFind);
+                return false;
+            }
 
             bc_client_subdir_hash_t *sd = &scan->subdirs[scan->subdir_count];
             sd->name_hash = string_hash(fd.cFileName);
@@ -403,8 +436,10 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
                      full_path, fd.cFileName);
 
             if (!scan_single_dir(subdir_path, filter,
-                                  sd->files, &sd->file_count, 128))
-                continue;
+                                  sd->files, &sd->file_count, 128)) {
+                FindClose(hFind);
+                return false;
+            }
 
             if (sd->file_count > 0) {
                 scan->subdir_count++;
@@ -418,9 +453,12 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
 
         struct dirent *rent;
         while ((rent = readdir(rdir)) != NULL) {
-            if (rent->d_type != DT_DIR) continue;
             if (rent->d_name[0] == '.') continue; /* Skip . and .. */
-            if (scan->subdir_count >= 8) break;
+            if (!is_folder(full_path, rent)) continue;
+            if (scan->subdir_count >= BC_CLIENT_MAX_FOLDERS) {
+                closedir(rdir);
+                return false;
+            }
 
             bc_client_subdir_hash_t *sd = &scan->subdirs[scan->subdir_count];
             sd->name_hash = string_hash(rent->d_name);
@@ -431,8 +469,10 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
                      full_path, rent->d_name);
 
             if (!scan_single_dir(subdir_path, filter,
-                                  sd->files, &sd->file_count, 128))
-                continue;
+                                  sd->files, &sd->file_count, 128)) {
+                closedir(rdir);
+                return false;
+            }
 
             if (sd->file_count > 0) {
                 scan->subdir_count++;
@@ -444,4 +484,86 @@ bool bc_client_scan_directory(const char *base_dir, const char *sub_dir,
     }
 
     return true;
+}
+
+static bool scan_folders(const char *path, const char *filter,
+                         bc_client_dir_scan_t *scan, int under, int depth);
+
+/* Keep a folder that has matching files, or folders that do. False when there is
+ * more than an answer can hold: a short answer would be refused without a reason. */
+static bool take_folder(const char *path, const char *name, const char *filter,
+                        bc_client_dir_scan_t *scan, int under, int depth)
+{
+    if (name[0] == '.') return true;
+    if (scan->subdir_count >= BC_CLIENT_MAX_FOLDERS || depth > BC_MAX_TREE_DEPTH)
+        return false;
+    char inside[512];
+    if (snprintf(inside, sizeof(inside), "%s%s/", path, name) >= (int)sizeof(inside))
+        return false;
+
+    int n = scan->subdir_count;
+    bc_client_subdir_hash_t *sd = &scan->subdirs[n];
+    sd->name_hash = string_hash(name);
+    sd->under = under;
+    if (!scan_single_dir(inside, filter, sd->files, &sd->file_count, 128)) return false;
+    scan->subdir_count = n + 1;
+    if (!scan_folders(inside, filter, scan, n + 1, depth + 1)) return false;
+    if (sd->file_count == 0 && scan->subdir_count == n + 1) scan->subdir_count = n;
+    return true;
+}
+
+/* path ends with a separator */
+static bool scan_folders(const char *path, const char *filter,
+                         bc_client_dir_scan_t *scan, int under, int depth)
+{
+    bool ok = true;
+#ifdef _WIN32
+    char search_path[520];
+    snprintf(search_path, sizeof(search_path), "%s*", path);
+
+    WIN32_FIND_DATAA fd;
+    HANDLE hFind = FindFirstFileA(search_path, &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return true;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            ok = take_folder(path, fd.cFileName, filter, scan, under, depth);
+    } while (ok && FindNextFileA(hFind, &fd));
+    FindClose(hFind);
+#else
+    DIR *dir = opendir(path);
+    if (!dir) return true;
+    struct dirent *ent;
+    while (ok && (ent = readdir(dir)) != NULL)
+        if (is_folder(path, ent))
+            ok = take_folder(path, ent->d_name, filter, scan, under, depth);
+    closedir(dir);
+#endif
+    return ok;
+}
+
+bool bc_client_scan_tree(const char *base_dir, const char *sub_dir,
+                         const char *filter, bc_client_dir_scan_t *scan)
+{
+    if (!bc_client_scan_directory(base_dir, sub_dir, filter, false, scan))
+        return false;
+
+    char path[512];
+    size_t len = strlen(sub_dir);
+    bool ends = len > 0 && (sub_dir[len - 1] == '/' || sub_dir[len - 1] == '\\');
+    snprintf(path, sizeof(path), "%s%s%s", base_dir, sub_dir, ends ? "" : "/");
+#ifndef _WIN32
+    /* The server asks for "Scripts/Multiplayer"; the install's folder is "scripts". */
+    DIR *there = opendir(path);
+    if (there) {
+        closedir(there);
+    } else if (sub_dir[0] == 'S') {
+        char lower[64];
+        snprintf(lower, sizeof(lower), "s%s", sub_dir + 1);
+        u32 dir_hash = scan->dir_hash;
+        bool ok = bc_client_scan_tree(base_dir, lower, filter, scan);
+        scan->dir_hash = dir_hash;   /* of the name as asked */
+        return ok;
+    }
+#endif
+    return scan_folders(path, filter, scan, 0, 1);
 }

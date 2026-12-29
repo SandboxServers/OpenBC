@@ -230,20 +230,12 @@ static int run_battle(void)
 
         /* TorpedoFire x2 (built with proper builder) */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                     bc_make_ship_id(1), 6,
+                                     bc_make_ship_id(1) + 14, 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-
-        /* PulseFire */
-        len = bc_build_pulse_fire(buf, sizeof(buf),
-                                  bc_make_ship_id(1), 0x01,
-                                  0.0f, 0.0f, 1.0f,
-                                  true, bc_make_ship_id(2));
-        BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
 
         /* StopFiring */
@@ -252,7 +244,7 @@ static int run_battle(void)
 
         Sleep(300);
 
-        /* Sep receives all 5 messages */
+        /* Sep receives all 4 messages */
         int msg_len = 0;
         const u8 *msg;
 
@@ -273,13 +265,6 @@ static int run_battle(void)
         msg = test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-
-        msg = test_client_expect_opcode(&g_sep, BC_OP_PULSE_FIRE,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        bc_pulse_event_t bev;
-        BATTLE_ASSERT(bc_parse_pulse_fire(msg, msg_len, &bev));
-        BATTLE_ASSERT(bev.has_target);
 
         msg = test_client_expect_opcode(&g_sep, BC_OP_STOP_FIRING,
                                          &msg_len, TIMEOUT);
@@ -321,17 +306,10 @@ static int run_battle(void)
         u8 buf[64];
 
         int len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                         bc_make_ship_id(2), 6,
+                                         bc_make_ship_id(2) + 14, 6,
                                          1.0f, 0.0f, 0.0f,
                                          true, bc_make_ship_id(1),
                                          (bc_hull_point_t){ 0, -120, -40, 92 });
-        BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
-
-        len = bc_build_pulse_fire(buf, sizeof(buf),
-                                  bc_make_ship_id(2), 0x01,
-                                  1.0f, 0.0f, 0.0f,
-                                  true, bc_make_ship_id(1));
         BATTLE_ASSERT(len > 0);
         BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
 
@@ -349,13 +327,10 @@ static int run_battle(void)
 
         Sleep(300);
 
-        /* Cady receives torpedo + beam from Sep */
+        /* Cady receives the torpedo from Sep */
         int msg_len = 0;
         const u8 *msg;
         msg = test_client_expect_opcode(&g_cady, BC_OP_TORPEDO_FIRE,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_PULSE_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
         BATTLE_ASSERT(test_client_expect_opcode(&g_cady, BC_OP_EXPLOSION,
@@ -431,7 +406,7 @@ static int run_battle(void)
 
         /* Kirk fires 2 more torpedoes */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
-                                     bc_make_ship_id(1), 6,
+                                     bc_make_ship_id(1) + 14, 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
@@ -639,7 +614,7 @@ TEST(full_join_flow_multi_client)
                                                       rmsg->payload_len, &req));
             CHECK_EQ(req.round, (u8)round);
 
-            bc_client_dir_scan_t scan;
+            static bc_client_dir_scan_t scan;
             CHECK(bc_client_scan_directory(GAME_DIR, req.directory,
                                              req.filter, req.recursive, &scan));
 

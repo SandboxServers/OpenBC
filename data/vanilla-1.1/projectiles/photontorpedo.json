@@ -8,5 +8,6 @@
   "lifetime": 0.0,
   "damage_radius_factor": 0.13,
   "net_type_id": 2,
+  "wire_kind": 2,
   "script": "PhotonTorpedo"
 }

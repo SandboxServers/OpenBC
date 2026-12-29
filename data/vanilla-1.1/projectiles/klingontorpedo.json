@@ -8,5 +8,6 @@
   "lifetime": 0.0,
   "damage_radius_factor": 0.2,
   "net_type_id": 6,
+  "wire_kind": 6,
   "script": "KlingonTorpedo"
 }

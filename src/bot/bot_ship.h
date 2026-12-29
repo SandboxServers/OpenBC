@@ -75,6 +75,8 @@ typedef struct {
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
     const bc_projectile_def_t *kinds[BC_MAX_AMMO_TYPES];  /* by ammunition slot */
     bool holding;                 /* phasers are being held on their target */
+    f32 dry_sec;                 /* how long nothing has fired with the trigger down */
+    f32 trigger_sec;             /* and how long that may be before it is let go */
     bot_tube_t tube[BC_MAX_TORPEDO_TUBES];
     int store[BC_MAX_AMMO_TYPES]; /* left of each kind, in tubes too; -1: no end */
     f32 torpedo_fired;            /* when a tube fired last */

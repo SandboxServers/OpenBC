@@ -116,6 +116,10 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
+        "                     them from seeing its player's or seat's next ship\n"
+        "                     right, and start a newcomer while the seat's wreck\n"
+        "                     burns, which can crash a stock client looking on\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
@@ -264,7 +268,7 @@ int main(int argc, char **argv)
     g_frag_limit  = g_server_cfg.frag_limit;
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
-    g_clear_wrecks   = getenv("OPENBC_CLEAR_WRECK") != NULL;     /* a trial */
+    g_clear_wrecks   = g_server_cfg.clear_wrecks;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -282,6 +286,7 @@ int main(int argc, char **argv)
         log_file_path = g_server_cfg.log_file;
 
     /* Parse args */
+    bool score_limit_asked = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             port = (u16)atoi(argv[++i]);
@@ -322,6 +327,7 @@ int main(int argc, char **argv)
             g_frag_limit = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
+            score_limit_asked = true;
         } else if (strcmp(argv[i], "--kill-limit") == 0) {
             g_use_score_limit = false;
         } else if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
@@ -332,6 +338,8 @@ int main(int argc, char **argv)
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
             g_collision_dmg = false;
+        } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
+            g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
@@ -387,6 +395,8 @@ int main(int argc, char **argv)
 
     /* Apply parsed settings to globals */
     g_map_name = map;
+    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
+        LOG_WARN("init", "Mission5 has no score limit: a limit counts the defenders' kills");
     g_max_players = max_players;
     g_team_mode = mode_is_team(g_map_name);
     g_accept_new_players = true;
@@ -886,6 +896,7 @@ int main(int argc, char **argv)
         u32 now = bc_ms_now();
         if (bc_tick_due(&next_tick, now)) {
             u64 began = bc_us_now();
+            u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
@@ -999,7 +1010,9 @@ int main(int argc, char **argv)
                 }
 
                 bc_server_ships_tick(dt);
+                bc_updates_wrecks_tick(dt);
                 bc_wrecks_tick();
+                bc_seat_wait_tick();
                 bc_updates_bounce(dt);
 
                 /* Torpedo tracker tick */
@@ -1120,6 +1133,12 @@ int main(int argc, char **argv)
             last_tick = now;
 
             u64 took = bc_us_now() - began;
+            /* Waiting on the disk, on another program, or working? */
+            if (took > BC_TICK_MS * 1000u)
+                LOG_INFO("tick", "Long tick: %u us, %u of them writing the log, "
+                         "%u on the processor", (unsigned)took,
+                         (unsigned)(bc_log_us() - began_log),
+                         (unsigned)(bc_cpu_us() - began_cpu));
             if (took > longest_tick) {
                 longest_tick = took;
                 LOG_DEBUG("tick", "longest so far %u us", (unsigned)took);

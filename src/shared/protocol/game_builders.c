@@ -23,7 +23,7 @@ int bc_build_object_create_team(u8 *buf, int buf_size,
 {
     /* Wire: [0x03][owner:u8][team:u8][ship_blob...] */
     int total = 3 + ship_data_len;
-    if (total > buf_size) return -1;
+    if (ship_data_len < 0 || total > buf_size) return -1;
 
     buf[0] = BC_OP_OBJ_CREATE_TEAM;
     buf[1] = owner_slot;

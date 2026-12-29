@@ -8,5 +8,6 @@
   "lifetime": 8.0,
   "damage_radius_factor": 0.15,
   "net_type_id": 1,
+  "wire_kind": 1,
   "script": "Disruptor"
 }

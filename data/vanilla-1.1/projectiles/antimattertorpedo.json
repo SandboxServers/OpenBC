@@ -8,5 +8,6 @@
   "lifetime": 0.0,
   "damage_radius_factor": 0.12,
   "net_type_id": 4,
+  "wire_kind": 4,
   "script": "AntimatterTorpedo"
 }

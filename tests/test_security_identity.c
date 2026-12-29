@@ -249,9 +249,14 @@ TEST(objcreate_owner_spoof_is_rejected)
         CHECK(msg != NULL);
     }
 
-    /* The third byte is the sender's number: the host's (1) is replaced. */
+    /* The third byte is the sender's number: the host's (1) is replaced. It is a new
+     * ship, as a ship is only made once. */
     {
         u8 spawn[320];
+        MIN_SHIP_BLOB[4] = 0x00;                /* object_id = 0x40000000 */
+        MIN_SHIP_BLOB[5] = 0x00;
+        MIN_SHIP_BLOB[6] = 0x00;
+        MIN_SHIP_BLOB[7] = 0x40;
         int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 1,
                                               MIN_SHIP_BLOB,
                                               min_len);

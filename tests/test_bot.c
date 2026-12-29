@@ -1174,8 +1174,8 @@ static bool bot_start(const char *behavior, int seconds)
     char cmd[512];
     snprintf(cmd, sizeof(cmd),
              "build\\openbc-bot.exe --join %s --name Rammy --behavior %s "
-             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d.tsv",
-             host, behavior, duration, TB_GAME_DIR, TB_PORT);
+             "--respawn 2 --duration %s --game-dir %s --track bot_test_%d%s.tsv",
+             host, behavior, duration, TB_GAME_DIR, TB_PORT, test_part_tag());
     STARTUPINFO si;
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
@@ -1184,7 +1184,7 @@ static bool bot_start(const char *behavior, int seconds)
     test_server_registry_add(g_bot.pi.hProcess);
 #else
     char track[64];
-    snprintf(track, sizeof(track), "bot_test_%d.tsv", TB_PORT);
+    snprintf(track, sizeof(track), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     pid_t pid = fork();
     if (pid < 0) return false;
     if (pid == 0) {
@@ -1340,7 +1340,7 @@ static bool track_shows_hull_loss(const char *ship_name)
 {
     char path[64];
     static char line[2048];
-    snprintf(path, sizeof(path), "bot_test_%d.tsv", TB_PORT);
+    snprintf(path, sizeof(path), "bot_test_%d%s.tsv", TB_PORT, test_part_tag());
     FILE *f = fopen(path, "r");
     bool found = false;
     while (f && fgets(line, sizeof(line), f)) {
@@ -1537,12 +1537,42 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
 #undef GOES_FOR
 }
 
+/* Switching the cloak off starts the decloak; its time and the shields' wait after it
+ * still have to pass. */
+TEST(a_cloak_switched_off_runs_to_its_end)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = NULL;
+    int idx = 0;
+    for (; idx < g_reg.ship_count && !cls; idx++)
+        if (bc_registry_get_ship(&g_reg, idx)->can_cloak) cls = bc_registry_get_ship(&g_reg, idx);
+    ASSERT(cls != NULL);
+    static bot_ship_t s;
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx - 1, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    ASSERT(bc_cloak_start(&s.st, cls));
+    for (int i = 0; i < 200; i++) bc_cloak_tick(&s.st, 1.0f, 0.05f);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_CLOAKED);
+    ASSERT(bc_cloak_stop(&s.st));               /* as the mind switches it off */
+    s.cloak_on = false;
+
+    bot_mind_t mind;
+    bot_mind_init(&mind, 1, 0.0f);
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    said_t said = { 0, 0, 0 };
+    for (int i = 0; i < 200; i++)
+        bot_mind_tick(&mind, &s, &self, NULL, 0, 0.05f, hear, &said);
+    ASSERT_EQ_INT(s.st.cloak_state, BC_CLOAK_DECLOAKED);
+    ASSERT(s.st.shield_delay_timer <= 0.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);
