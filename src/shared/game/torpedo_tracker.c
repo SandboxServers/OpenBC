@@ -72,13 +72,14 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
         mgr->count++;
         t->trace = 0;
         t->shot = bc_tel_next_shot();
+        t->shooter_instance = bc_tel_ship_of(shooter_slot);
         if (bc_tel_on) {
             u64 cause;
             u32 conn;
             bc_tel_cause_get(&cause, &conn);
             t->trace = cause ? cause : bc_tel_new_trace();
             bc_tel_cause(t->trace, conn);
-            bc_tel_shot(t->shot);
+            bc_tel_shot(t->shot, shooter_slot, t->shooter_instance);
             TEL("shot.launch", shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
                 TEL_N("net_type", t->net_type), TEL_S("kind", kind->name),
                 TEL_N("x", pos.x), TEL_N("y", pos.y), TEL_N("z", pos.z),
@@ -86,7 +87,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
                 TEL_N("speed", speed), TEL_N("damage", t->damage),
                 TEL_N("radius", t->damage_radius), TEL_N("lifetime", t->lifetime),
                 TEL_N("guidance", t->guidance));
-            bc_tel_shot(0);
+            bc_tel_shot(0, -1, 0);
             bc_tel_cause(cause, conn);
         }
         return i;
@@ -136,7 +137,7 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
                                 user_data);
         if (bc_tel_on) {
             bc_tel_cause(t->trace, 0);
-            bc_tel_shot(t->shot);
+            bc_tel_shot(t->shot, t->shooter_slot, t->shooter_instance);
             TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
                 TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
                 TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
@@ -152,7 +153,7 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
         }
         if (hit && on_hit) on_hit(t, ship_id, point, user_data);
         if (bc_tel_on) {
-            bc_tel_shot(0);
+            bc_tel_shot(0, -1, 0);
             bc_tel_cause(0, 0);
         }
     }

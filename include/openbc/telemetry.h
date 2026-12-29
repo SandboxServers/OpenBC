@@ -69,7 +69,8 @@ u64 bc_tel_new_trace(void);
 u32  bc_tel_next_ship(void);
 u32  bc_tel_next_shot(void);
 void bc_tel_ship(int slot, u32 ship);
-void bc_tel_shot(u32 shot);
+void bc_tel_shot(u32 shot, int slot, u32 ship);     /* who fired it, as it then was */
+u32  bc_tel_ship_of(int slot);
 
 /* event must be a literal. slot is the player it is about, -1 for none. */
 void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int count);

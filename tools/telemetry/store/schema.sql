@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS openbc.producer_minute
     first_ts   SimpleAggregateFunction(min, DateTime64(6, 'UTC')),
     last_ts    SimpleAggregateFunction(max, DateTime64(6, 'UTC')),
     ended      SimpleAggregateFunction(max, UInt8),
+    told       SimpleAggregateFunction(max, Float64),     -- rows told, said at the end
     lost       SimpleAggregateFunction(max, Float64),     -- as the producer counted, in all
     ring       SimpleAggregateFunction(max, Float64),     -- fullest share of its buffer
     delay_ms   SimpleAggregateFunction(max, Float64),     -- oldest event when sent
@@ -96,6 +97,7 @@ SELECT toStartOfMinute(ts) AS minute, run, source, proc,
        min(ts) AS first_ts,
        max(ts) AS last_ts,
        max(toUInt8(event = 'telemetry.end')) AS ended,
+       maxIf(n['told'], event = 'telemetry.end') AS told,
        maxIf(n['lost'], event IN ('telemetry.heartbeat', 'telemetry.end')) AS lost,
        maxIf(n['ring_peak'] / n['ring_size'], event = 'telemetry.heartbeat') AS ring,
        maxIf(n['lag_ms'], event = 'telemetry.heartbeat') AS delay_ms,
@@ -114,7 +116,7 @@ SELECT run, source, proc,
        NOT ended AND last_ts > now() - INTERVAL 20 SECOND AS connected,
        NOT ended AND NOT connected AS silent,          -- started, never said goodbye
        sum(rows) AS rows_here,
-       max(max_seq) AS rows_told,
+       greatest(toUInt64(max(max_seq)), toUInt64(max(told))) AS rows_told,  -- also a lost tail
        greatest(toInt64(rows_told) - toInt64(rows_here), 0) AS rows_missing,
        if(rows_told = 0, 1, least(rows_here / rows_told, 1)) AS reconstructable,
        max(lost) AS lost_at_producer,
@@ -124,7 +126,7 @@ SELECT run, source, proc,
        argMax(delay_ms, minute) AS delay_now_ms,
        argMax(rows_per_s, minute) AS rows_per_s_in_all
 FROM (SELECT run, source, proc, minute, min(first_ts) AS first_ts, max(last_ts) AS last_ts,
-             max(ended) AS ended, sum(rows) AS rows, max(max_seq) AS max_seq, max(lost) AS lost,
+             max(ended) AS ended, max(told) AS told, sum(rows) AS rows, max(max_seq) AS max_seq, max(lost) AS lost,
              max(ring) AS ring, max(delay_ms) AS delay_ms, max(rows_per_s) AS rows_per_s
       FROM openbc.producer_minute GROUP BY run, source, proc, minute)
 GROUP BY run, source, proc;
@@ -341,3 +343,10 @@ CREATE TABLE IF NOT EXISTS openbc.cost
 )
 ENGINE = MergeTree
 ORDER BY (ts, state);
+
+-- Where cap.sh puts a day it is about to drop: moved in one step, so that no row can
+-- arrive between the saving of the kept flights' rows and the dropping.
+CREATE TABLE IF NOT EXISTS openbc.dropping AS openbc.events;
+
+-- 1: the store is over its ceiling with nothing left that may go.
+ALTER TABLE openbc.store_health ADD COLUMN IF NOT EXISTS over_cap UInt8;

@@ -16,10 +16,10 @@ ask() {
 }
 now() { date -u +%FT%TZ; }
 size() { ask "SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'openbc' AND active"; }
-health() {
+health() {   # $1: 1 if over the ceiling with nothing left to drop
     ask "INSERT INTO openbc.store_health
          SELECT now(), free_space, (SELECT sum(bytes_on_disk) FROM system.parts
-                WHERE database = 'openbc' AND active), $CAP_BYTES, free_space < 1000000000
+                WHERE database = 'openbc' AND active), $CAP_BYTES, free_space < 1000000000, $1
          FROM system.disks WHERE name = 'default'" || echo "$(now) could not tell the health"
 }
 # The oldest day that has this tier, days before today unless $2 says otherwise.
@@ -28,15 +28,21 @@ oldest() {
          WHERE database = 'openbc' AND table = 'events' AND active
            AND partition LIKE '%,$1)' HAVING d != 0 AND d ${2:-<} toYYYYMMDD(now())"
 }
-# Drops one day of one tier. Rows of kept flights are first copied to tier + 2, which is
-# never dropped. The rows are chosen inside, so that "tier" there is the column.
+# Saves the kept flights' rows of what is in openbc.dropping, to tier + 2, and empties it.
+# The rows are chosen inside, so that "tier" there is the column.
+rescue() {
+    for t in 0 1; do
+        ask "INSERT INTO openbc.events SELECT * REPLACE (toUInt8($t + 2) AS tier) FROM (
+                 SELECT * FROM openbc.dropping
+                 WHERE tier = $t AND run IN (SELECT run FROM openbc.keep))"
+    done
+    ask "TRUNCATE TABLE openbc.dropping"
+}
+# Drops one day of one tier. It is moved away first, in one step: what arrives meanwhile
+# makes a new partition, and nothing is deleted that was not looked at.
 drop() {
-    ask "INSERT INTO openbc.events SELECT * REPLACE (toUInt8($2 + 2) AS tier) FROM (
-             SELECT * FROM openbc.events
-             WHERE toYYYYMMDD(ts) = $1 AND tier = $2 AND run IN (SELECT run FROM openbc.keep)
-               AND (proc, seq, ts) NOT IN (SELECT proc, seq, ts FROM openbc.events
-                                           WHERE toYYYYMMDD(ts) = $1 AND tier = $2 + 2))"
-    ask "ALTER TABLE openbc.events DROP PARTITION ID '$1-$2'"
+    ask "ALTER TABLE openbc.events MOVE PARTITION ID '$1-$2' TO TABLE openbc.dropping"
+    rescue
     echo "$(now) $3: dropped tier $2 of $1"
 }
 # What each kept flight held, written while it is whole; a flight only ever gains rows.
@@ -55,17 +61,23 @@ ask "INSERT INTO openbc.keep (run, why)
      SELECT DISTINCT arrayJoin(runs) AS run, concat('verdict ', verdict) FROM openbc.verdicts
      WHERE lower(verdict) NOT IN ('pass', 'same') AND run NOT IN (SELECT run FROM openbc.keep)" || true
 
+rescue      # what a run that was cut short left there
 manifest
 while :; do
     day=$(oldest 1)
     [ -n "$day" ] && [ "$day" -lt "$(date -u -d "-$DETAIL_DAYS days" +%Y%m%d)" ] || break
     drop "$day" 1 "older than $DETAIL_DAYS days"
 done
+over=0
 while [ "$(size)" -gt "$CAP_BYTES" ]; do
     if day=$(oldest 1) && [ -n "$day" ]; then drop "$day" 1 "over the ceiling"
     elif day=$(oldest 0) && [ -n "$day" ]; then drop "$day" 0 "over the ceiling"
     elif day=$(oldest 1 '<=') && [ -n "$day" ]; then drop "$day" 1 "over the ceiling"
-    else echo "$(now) over the ceiling with nothing left that may go"; break
+    elif day=$(oldest 0 '<=') && [ -n "$day" ]; then drop "$day" 0 "over the ceiling"
+    else
+        over=1
+        echo "$(now) over the ceiling with only kept flights and sums left"
+        break
     fi
 done
-health
+health $over

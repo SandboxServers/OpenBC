@@ -531,6 +531,8 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
                                                 count, dt, emit, b);
     if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
+        TEL("bot.move", b->net.slot, TEL_WHO("bot", b->net.name), TEL_N("move", b->mind.move),
+            TEL_S("name", bot_move_name(b->mind.move)), TEL_N("seconds", b->mind.move_sec));
         b->shown_move = (int)b->mind.move;
         LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
     }
@@ -663,9 +665,13 @@ static void tell_view(bot_t *b)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         /* A view changes only when the host says something: told then, and whole. */
-        const u32 now_is = (u32)s->present | (u32)s->exploding << 1 | (u32)s->cloak_bit << 2 |
-                           (((u32)(s->transform_updates + s->health_updates) << 3) ^
-                           ((u32)s->made << 20));
+        u32 now_is = 2166136261u;       /* of what the row below says, so any change tells */
+        const f32 said[] = { (f32)s->present, (f32)s->exploding, (f32)s->cloak_bit,
+                             (f32)s->made, (f32)s->health_updates, (f32)s->transform_updates,
+                             s->pos[0], s->pos[1], s->pos[2], s->fwd[0], s->fwd[1], s->fwd[2],
+                             s->speed };
+        for (size_t k = 0; k < sizeof(said); k++)
+            now_is = (now_is ^ ((const u8 *)said)[k]) * 16777619u;
         if (b->told_view[i] == now_is) continue;
         b->told_view[i] = now_is;
         if (!s->present) {
@@ -1002,6 +1008,9 @@ done:
     if (capture_file) fclose(capture_file);
     bc_track_close();
     bc_tel_stop(3000);
+    if (bc_tel_dropped())
+        LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
+                 (unsigned long long)bc_tel_dropped());
     bc_net_shutdown();
     return rc;
 }
