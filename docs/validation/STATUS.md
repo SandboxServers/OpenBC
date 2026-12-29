@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**69 of 344 checks are closed.** 623 runs are on record.
+**69 of 344 checks are closed.** 626 runs are on record.
 
 ## By milestone
 
@@ -134,7 +134,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (the owner), and the same within hours of a restart |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. From a cold start through the game's own LAN browser (movies, Multiplayer, Join Game, LAN, Start Query, the game, Start, a ship, flying), three times each on the original and on ours (tools/stock_join.py, fights-20261227-join j5 to j7). The row listed is the same, 0/8 players included (j9; ours said 0/5 until the default became eight players). Not on our server: a boot by the host (HOST-12; the password and the ban list are there, HOST-11 and JOIN-13). To do: the host's menus and the debrief on a running game, in one sitting with LAB-04: sitting.md |  |
-| HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks |  |
+| HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks. Mission5 with a limit of 7 kills and 10 minutes: all 102 browser answers the same, both say fraglimit 7 and timelimit 10, three pairs (fights-m1-mission5, q1 to q3) |  |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
 | JOIN-02 | Race two joins for last seat, abandon one halfway, then refill | Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients started at once for the last seat (r1, r4, r5) - one gets it, the other is told Too many players, on both. A client ended as soon as its connect was answered (h2, h3, h4) still holds the seat 5 s later and no longer a minute later, on both; what the ended client had itself said was not captured, the statements rest on the next client and the browser. Pairs h1, r2 and r3 are withdrawn (two games in one folder), and with r2 the triple browser entry once reported. Not measured: the second after which the seat comes free, and the same connect arriving twice. fights-m1-seats, fights-m1-seats2 |  |
@@ -318,9 +318,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| menu-v10-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
-| menu-v10-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | did not get in |
-| menu-v13-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | got in after 67 s |
 | menu-v13-2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
 | menu-v13-3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
 | typed1 | HOST-10 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | every player told the same names |
@@ -338,3 +335,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | teamchange5-1-team-change | MODE-02 | 2026-12-28 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
 | teamchange5-2-team-change | MODE-02 | 2026-12-28 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
 | teamchange5-3-team-change | MODE-02 | 2026-12-28 | 9f82bea pr-11 2137963a9228 | Matched | Damage done before a change of side counts for the new team, and the team chats follow the side: matched in all 10 steps |
+| mission5-q1 | HOST-08 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| mission5-q2 | HOST-08 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
+| mission5-q3 | HOST-08 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
