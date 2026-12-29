@@ -1284,6 +1284,71 @@ def past_ghosts(steps, scene, about, folder):
     return steps, found
 
 
+OWN_SCORES = SCORES[:3]       # kills, deaths, points: by player number
+
+
+def past_returns(ours, originals):
+    """The known difference "returner's score" (DIFF-01, JOIN-22): a player who comes back
+    under the same name gets the old kills, deaths and points on ours and starts at zero on
+    the original. Read past only where exactly that is seen at the return: ours under the
+    new number equals the old row, which is not empty, and every original has nothing
+    there. From then on that old row, and no more, is taken off ours, so that anything
+    else is compared as before. ours is changed in place; gives what was read otherwise."""
+    found = []
+    for side in SCREENS:
+        for name in ("Alpha", "Beta"):
+            last, old, row = None, None, {}     # number; returner's number and old row
+            for i, step in enumerate(ours):
+                s = step.get(side)
+                n = s and number(s, name)
+                if not n:
+                    continue
+                if last and n != last:
+                    now = tally(s)          # the old number's row stays in the table
+                    had = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
+                    zero = []
+                    for run in originals:
+                        theirs = run[i].get(side) if i < len(run) else None
+                        m = theirs and number(theirs, name)
+                        zero.append(bool(m) and not any(tally(theirs)[kind].get(m, 0)
+                                                        for kind in OWN_SCORES))
+                    if (any(had.values()) and all(zero) and zero
+                            and all(now[kind].get(n, 0) == had[kind] for kind in OWN_SCORES)):
+                        old, row = n, had
+                        found.append(f"{side}: {name} is back with the old "
+                                     + ", ".join(f"{v} {k}" for k, v in had.items()))
+                    else:
+                        old = None
+                last = n
+                if n != old:
+                    continue
+                # A kind with nothing left is dropped where no original lists the number
+                drop = set()
+                for kind in OWN_SCORES:
+                    listed = False
+                    for run in originals:
+                        theirs = run[i].get(side) if i < len(run) else None
+                        m = theirs and number(theirs, name)
+                        listed = listed or bool(m) and m in tally(theirs)[kind]
+                    if not listed:
+                        drop.add(kind)
+                parts = (s["scores"] or "").split(" ")
+                for k, kind in enumerate(SCORES):
+                    if kind not in OWN_SCORES or k >= len(parts):
+                        continue
+                    entries = []
+                    for entry in filter(None, parts[k].split(",")):
+                        who, _, value = entry.partition(":")
+                        if int(who) == n:
+                            value = int(value) - row[kind]
+                            if not value and kind in drop:
+                                continue
+                        entries.append(f"{who}:{value}")
+                    parts[k] = ",".join(entries)
+                s["scores"] = " ".join(parts)
+    return found
+
+
 def either(values):
     return " or ".join(dict.fromkeys(map(str, values)))
 
@@ -1623,6 +1688,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
             print(f"known difference 'restart ghost' in {folder}: {note}")
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
             for (steps, _), folder in zip(ghosts, names)]
+    if about[-1].get("server") == "ours":
+        for note in past_returns(runs[-1], runs[:-1]):
+            print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
