@@ -1755,6 +1755,13 @@ def test_renew_round():
     assert sorted((x["scene"], x["server"]) for x in sets["p", None]) == \
         [("time", "ours")] + [("time", "stock")] * 3
 
+    old = [{"scene": "rammed", "server": "ours", "speed": 1, "drawn": True, "pilot": "lost",
+            "helper": "had"}]
+    sets = renew.sets_of(old, lambda mark: True, "built", lambda mark: False)
+    assert list(sets) == [(renew.REFERENCE_PILOT, None)] and \
+        sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None]) == \
+        ["ours"] + ["stock"] * 3, sets
+
     held, most = {}, []
 
     def hand_in(records):

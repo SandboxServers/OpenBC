@@ -41,7 +41,8 @@ def wanted(plan):
         with_ = job.get("fly with") or {}
         for server, count in (("ours", job["ours"]), ("stock", job["originals"])):
             out += [{"scene": job["scene"], "server": server, "speed": int(job["speed"]),
-                     "drawn": bool(job["drawn"]), "pilot": with_.get("pilot"),
+                     "drawn": bool(job["drawn"]),
+                     "pilot": with_.get("pilot") or REFERENCE_PILOT,
                      "helper": with_.get("helper")} for _ in range(count)]
     return out
 
@@ -66,21 +67,22 @@ def found(store, names, mark, digest):
     return None
 
 
-def sets_of(runs, helper_of, built):
+def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
     """{(pilot, helper's mark or None for the built one): runs}, with three runs of the
-    original added for a scene whose helper is not to be had."""
+    original added for a scene whose helper or pilot is not to be had."""
     sets, added = {}, set()
     for run in runs:
-        mark = run["helper"]
-        if mark and mark != built and not helper_of(mark):
-            mark = None
+        mark, pilot = run["helper"], run["pilot"]
+        lost = pilot != REFERENCE_PILOT and not pilot_of(pilot)
+        if lost or mark and mark != built and not helper_of(mark):
+            mark, pilot = None, REFERENCE_PILOT if lost else pilot
             key = run["scene"], run["speed"], run["drawn"]
             if key not in added and not any(
                     x["server"] == "stock" and x["scene"] == run["scene"] for x in runs):
                 added.add(key)
-                sets.setdefault((run["pilot"], None), []).extend(
+                sets.setdefault((pilot, None), []).extend(
                     [{**run, "server": "stock"}] * 3)
-        sets.setdefault((run["pilot"], None if mark == built else mark), []).append(run)
+        sets.setdefault((pilot, None if mark == built else mark), []).append(run)
     return sets
 
 
@@ -163,7 +165,10 @@ def round_of(a, commit):
     os.makedirs(out, exist_ok=True)
     plan_file = os.path.join(out, "plan.json")
     subprocess.run([sys.executable, "-B", "tools/evidence", "renew", "--target", commit,
-                    "--json", plan_file], cwd=a.evidence, check=True)
+                    "--json", plan_file,
+                    *(["--records", a.records] if a.records else []),
+                    *(x for scene in a.add for x in ("--add", scene))],
+                   cwd=a.evidence, check=True)
     with open(plan_file, encoding="utf-8") as f:
         plan = json.load(f)
     runs = wanted(plan)
@@ -185,16 +190,19 @@ def round_of(a, commit):
     def helper_of(mark):
         return found(store, HELPER, mark, stock_controls.digest)
 
+    def pilot_of(mark):
+        return found(store, (PILOT,), mark, stock_controls.digest)
+
     built = stock_controls.digest(*(os.path.join(programs, x) for x in HELPER))
     records, pilot_file = [], os.path.join(tree, *PILOT.split("/"))
     with open(pilot_file, "rb") as f:
         own_pilot = f.read()
     reference = stock_controls.digest(pilot_file)
-    for n, ((pilot, helper), some) in enumerate(sorted(sets_of(runs, helper_of, built).items(),
-                                                       key=str)):
+    sets = sets_of(runs, helper_of, built, pilot_of)
+    for n, ((pilot, helper), some) in enumerate(sorted(sets.items(), key=str)):
         text = own_pilot
         if pilot and pilot != reference:
-            one = found(store, (PILOT,), pilot, stock_controls.digest)
+            one = pilot_of(pilot)
             if not one:
                 print(f"no pilot {pilot} on the farm: not flown:",
                       sorted({x["scene"] for x in some}))
@@ -247,6 +255,9 @@ def main(argv=None):
     ap.add_argument("commit")
     ap.add_argument("--plan", action="store_true", help="only say what would fly")
     ap.add_argument("--slots", type=int, default=8)
+    ap.add_argument("--add", action="append", default=[], metavar="SCENE:OURS[:ORIGINALS]",
+                    help="a scene to fly besides those the evidence tool names")
+    ap.add_argument("--records", help="the commit whose records the evidence tool reads")
     ap.add_argument("--tapped", help="scenes, by commas, to fly once more with their traffic "
                     "recorded, into ROOT/tapped/C7")
     ap.add_argument("--state", default="B:/openbc/farm/scheduler")
