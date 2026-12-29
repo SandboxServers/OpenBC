@@ -471,13 +471,24 @@ def run(a):
         if not menus:
             return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
         name = orders.pop("name")
+        if stock_lab.SHOWN:                 # the host has to be up to be found
+            for game in games:
+                if game.role == "dedi":
+                    game.window.bring_up()
         return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
                                    a.launcher, join="1", **orders)
+
+    def in_now(game):
+        """A menu join is through: the windows go away again, as in any other run."""
+        if stock_lab.SHOWN:
+            for each in [game, *(x for x in games if x.role == "dedi")]:
+                each.window.put_away()
 
     def join_alpha():
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
+        in_now(alpha)
         return alpha
 
     def join_beta(choosing=False):
@@ -489,6 +500,7 @@ def run(a):
                          "127.0.0.2")
             if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
+            in_now(beta)
             return beta
         bots.append(None)
         # What a bot that comes again writes does not go over what it wrote before.
@@ -529,6 +541,7 @@ def run(a):
         gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
         if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
+        in_now(gamma)
         return gamma
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
