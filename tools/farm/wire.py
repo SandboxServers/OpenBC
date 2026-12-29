@@ -503,6 +503,9 @@ def for_worker(job, fields):
     return {k: v for k, v in job.items() if k in fields}
 
 
+FAST_SEATS = 3      # what an undrawn fight at speed takes of a machine's seats
+
+
 def kind_of(job):
     """What a machine takes a job as: "bots", else whether it is drawn."""
     return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
