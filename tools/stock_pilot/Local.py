@@ -1384,6 +1384,7 @@ class NoMenu:
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
+#   end                the host only: the round is over, as at a limit
 #   cycle next|prev|nearest|clear             the target keys
 #   warp NAME|off      the helm's Intercept button, in-system warp and all
 #   probe              the science menu's Launch Probe button
@@ -1443,6 +1444,10 @@ def Act(pShip, sWhat, lArgs):
                 pOther.GetHull().SetCondition(string.atof(lArgs[1]))
                 return "done"
         return "no ship"
+    if sWhat == "end":                  # the host only: the round is over, as at a limit
+        import Multiplayer.MissionShared
+        Multiplayer.MissionShared.EndGame(Multiplayer.MissionShared.END_TIME_UP)
+        return "done"
     if sWhat == "condition":            # ship, value, system name: for the host
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
