@@ -1293,6 +1293,23 @@ bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32
     return false;
 }
 
+int bc_cloak_step(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 efficiency,
+                  f32 dt)
+{
+    bool shielded = bc_cloak_shields_active(ship);
+    int shields = bc_cloak_device_tick(ship, cls, dt) ? -1 : 0;
+    bc_cloak_tick(ship, efficiency, dt);
+    if (bc_cloak_resume(ship, cls)) shields = -1;
+
+    /* A decloak's delay is over. Not under a ship whose owner still says it is cloaked,
+     * unless that is a cloak yet to start: it may be given up before it does, and would
+     * leave the generator off for good. When it starts, it switches them off itself. */
+    if (!shielded && bc_cloak_shields_active(ship) &&
+        (!ship->cloak_said || ship->cloak_pending || ship->cloak_waiting))
+        shields = 1;
+    return shields;
+}
+
 bool bc_cloak_can_fire(const bc_ship_state_t *ship)
 {
     return ship->cloak_state != BC_CLOAK_CLOAKED;

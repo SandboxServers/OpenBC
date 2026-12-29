@@ -316,6 +316,11 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * starts they go off at once: the original's ShieldDelay delays the cloaking there. */
 #define BC_CLOAK_SHIELD_DELAY 1.0f
 
+/* One frame of a player's cloaking device. Returns what is to be done to the shield
+ * generator now: -1 switch it off, 1 switch it on, 0 leave it. */
+int bc_cloak_step(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 efficiency,
+                  f32 dt);
+
 /* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
  * but HP preserved. Weapons disabled.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
