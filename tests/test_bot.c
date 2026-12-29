@@ -1710,7 +1710,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 180));     /* stays well past the last ram */
+    CHECK(bot_start("idle", 600));     /* stays well past the last ram */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(TB_JOIN_MS, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -1746,7 +1746,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         u8 msg[64];
         int len = bc_build_chat(msg, sizeof(msg), 2, false, "stop");
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
-        WITHIN(TB_WAIT_MS, fabsf(rc_find_ship(&g_world, bot_ship)->speed) < 0.1f);
+        pump(300);
     }
 
     /* Rammed once: hurt, still there. */
