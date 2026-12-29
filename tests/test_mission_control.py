@@ -1332,12 +1332,42 @@ class Designs(unittest.TestCase):
             self.assertLessEqual(more, names[0])
             self.assertLessEqual({'--lc-a', '--lc-t', '--lc-fg', '--lc-dim', '--lc-off'}, more)
 
+    def test_the_captains_log_can_be_read_by_the_page(self):
+        """Written by hand, so what the page relies on is checked here (static/log.js, readLog)."""
+        text = flights.read_text(os.path.join(web.STATIC, 'captains-log.md'))
+        text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
+        chapters = re.split(r'(?m)^# ', text)[1:]
+        names, prs = [], []
+        for chapter in chapters:
+            self.assertRegex(chapter.split('\n')[0], r'^[a-z]+ \| [^|]+ \| [^|]+$')
+            names.append(chapter.split(' | ')[0])
+            entries = re.split(r'(?m)^## ', chapter)[1:]
+            self.assertTrue(entries)
+            for e in entries:
+                head, *lines = [x for x in e.split('\n') if x]
+                m = re.fullmatch(r'(?:pr (\d+) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
+                self.assertTrue(m, head)
+                time.strptime(m[3], '%Y-%m-%dT%H:%MZ')
+                (prs if m[1] else names).append(m[1] or m[2])
+                self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
+                self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
+                self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(len(set(prs)), len(prs))
+        self.assertGreater(len(prs), 90)
+
+    def test_every_page_has_a_key(self):
+        views = re.findall(r"\['(\w+)', '", flights.read_text(os.path.join(web.STATIC, 'app.js')).split('const VIEWS = ')[1].split(';')[0])
+        decks = flights.read_text(os.path.join(self.HERE, 'dauntless.js')).split('const DECKS = ')[1].split('\nconst ')[0]
+        self.assertEqual(sorted(views), sorted(re.findall(r"\['([a-z]+)', '", decks)))
+        self.assertLessEqual(set(views), web.OWN)
+
     def test_the_plain_page_needs_no_design(self):
         """It has to work without this folder: the one name of the design is asked for only where it is there."""
         script = flights.read_text(os.path.join(self.HERE, 'dauntless.js'))
         self.assertRegex(script, r'(?m)^const Dauntless = \(\(\) => \{$')
         self.assertRegex(script, r'(?m)^\}\)\(\);$')
-        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js'):
+        for name in ('app.js', 'battle.js', 'dolls.js', 'seen.js', 'log.js'):
             for line in flights.read_text(os.path.join(web.STATIC, name)).split('\n'):
                 if 'Dauntless' in line:
                     self.assertIn("typeof Dauntless !== 'undefined'", line, name)
@@ -1399,6 +1429,7 @@ class Dolls(unittest.TestCase):
     def test_every_level_has_its_words(self):
         top = self.of.outline()
         self.assertEqual(top['done_when'], {'M5': 'Every mode'})
+        self.assertEqual(top['say'], {})
         self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
         self.assertTrue(top['areas']['Death, scoring and next round'])
         self.assertIn('Not yet tested against the original', top['cells'][0][6])

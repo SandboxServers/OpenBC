@@ -6,7 +6,8 @@ const upper1 = t => t[0].toUpperCase() + t.slice(1);
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
-  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet']];     // a third word: no tab of its own, opened from that one
+  ['builds', 'Builds'], ['progress', 'Progress'], ['log', 'Log'], ['telemetry', 'Telemetry', 'fleet'],
+  ['ships', 'Ships'], ['differences', 'Differences'], ['events', 'Activity']];     // a third word: no tab of its own, opened from that one
 let shown = null, S = null, me = {signed_in: false}, skew = 0, got = 0, events = [], series = null, stageShown = 'seen';
 
 const now = () => Date.now() / 1000 + skew;
@@ -483,7 +484,10 @@ const VIEW = {
     return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${me.public ? '' : panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
-  log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
+  log: logView,
+  ships: shipsView,
+  differences: differencesView,
+  events: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
 };
 
 /* ---------- views of others (README.md, "Adding a view") ---------- */
@@ -508,7 +512,9 @@ api('api/views').then(list => list.forEach(v => {
 let named = '';
 function openNamed() {
   const [v, name] = location.hash.slice(1).split('/'), key = {sessions: 's:', fleet: 'm:'}[v];
-  if (!key || !name || named === location.hash) return;
+  if (!name || named === location.hash) return;
+  if (v === 'log') { const e = document.getElementById('log-' + logPath()); if (e) { e.scrollIntoView(); named = location.hash; } return; }
+  if (!key) return;
   let want; try { want = decodeURIComponent(name); } catch { return; }
   const d = [...document.querySelectorAll('details')].find(e => [key + want, key + 'OpenBC ' + want].includes(e.dataset.k));
   if (d) { d.open = true; d.scrollIntoView({block: 'center'}); named = location.hash; }
