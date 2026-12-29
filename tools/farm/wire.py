@@ -3,6 +3,7 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import errno
 import glob
 import tempfile
 import hashlib
@@ -336,7 +337,15 @@ def place(store, files, folder, shared=lambda rel: False):
                     continue
                 remove(target)
             os.chmod(source, 0o444)
-            os.link(source, target)
+            try:
+                os.link(source, target)
+            except OSError as error:
+                # NTFS gives one file 1023 names, and a game has many files alike:
+                # past that, and only then, a copy.
+                if error.errno != errno.EMLINK and getattr(error, "winerror", 0) != 1142:
+                    raise
+                shutil.copyfile(source, target)
+                os.chmod(target, 0o444)
             continue
         if os.path.exists(target) and sha_file(target) == mark:
             continue            # it may be running, and cannot be written then
