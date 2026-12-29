@@ -15711,6 +15711,68 @@
     }
    ],
    "menus": true
+  },
+  {
+   "version": 2,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 3 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py. Version 1 had Beta in from the start and never flew.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
   }
  ],
  "joindying6": [
@@ -15735,6 +15797,68 @@
    "players": [
     "Alpha",
     "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 6 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  },
+  {
+   "version": 2,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 6 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py. Version 1 had Beta in from the start and never flew.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
    ],
    "tolerance": {},
    "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
