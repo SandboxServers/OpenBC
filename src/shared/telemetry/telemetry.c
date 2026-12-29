@@ -852,10 +852,9 @@ static void *sender(void *unused)
                 g_spool_asked = asked;
             } else {
                 done = deliver(&b);
-                /* With a spool, one that is silent already or a program that is ending
-                 * does not wait for more tries. */
-                if (!done && !g_file && (g_spooling || stopping || tries + 1 >= TRIES))
-                    done = spool(&b);
+                /* With a spool nothing is gained by trying again, and the ring fills
+                 * meanwhile: what the store did not take goes there at once. */
+                if (!done && !g_file) done = spool(&b);
             }
             if (done) {
                 sent_rows += b.rows;
