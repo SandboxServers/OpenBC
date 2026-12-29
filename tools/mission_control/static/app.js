@@ -131,6 +131,7 @@ function capPanel() {
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
+  for (const s of S.farm?.stuck || []) body += `<p class="note"><span class="bad">Will not fly:</span> ${esc(s.jobs)} of ${esc(s.owner)}'s flights. ${esc(s.why)}</p>`;
   if (!S.farm) body += '<p class="quiet">No scheduler is set up.</p>';
   else body += '<p class="faint note">Filled: a test fight. Outlined: a long campaign session.</p>';
   return panel('p-cap', 'Test capacity', 'flights', body);

@@ -58,6 +58,7 @@ def outside(snap, events):
     for m in (out.get('farm') or {}).get('machines', []):
         m['system'] = ''
     (out.get('farm') or {}).pop('queued_by', None)          # by whoever handed work in, under any name; no page shows it
+    (out.get('farm') or {}).pop('stuck', None)              # names whose work it is
     for s in out.get('sessions') or []:
         s['id'] = s.get('stream') or s.get('short')
     for p in (out.get('flights') or {}).get('loose', []):
