@@ -1431,9 +1431,12 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     return slot;
 }
 
+static const bool NONE_PAST[BC_MAX_PHASER_BANKS];
+
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
-                              const f32 hits[BC_MAX_PHASER_BANKS], u32 past_shields)
+                              const f32 hits[BC_MAX_PHASER_BANKS],
+                              const bool past_shields[BC_MAX_PHASER_BANKS])
 {
     const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
     const bc_ship_class_t *cls =
@@ -1457,7 +1460,7 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
                             bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
-                            (past_shields >> bank) & 1u, NULL, 0);
+                            past_shields[bank], NULL, 0);
     }
 }
 
@@ -1472,7 +1475,8 @@ static void release_phasers(int shooter_slot)
     if (target && target->object_id != target_id) target = NULL;
 
     f32 hits[BC_MAX_PHASER_BANKS];
-    u32 past = bc_combat_release_past_shields(&shooter->ship);
+    bool past[BC_MAX_PHASER_BANKS];
+    bc_combat_release_past_shields(&shooter->ship, past);
     bc_combat_phaser_release(&shooter->ship,
                              bc_registry_get_ship(&g_registry, shooter->class_index),
                              target, hits);
@@ -1684,7 +1688,7 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
-        apply_phaser_hits(shooter_slot, target_slot, hits, 0);
+        apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
 }
 
 /* --- Torpedo callbacks, called from bc_torpedo_tick() --- */
@@ -1815,7 +1819,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     bc_peer_t *victim = &g_peers.peers[victim_slot];
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
-    if (!cls || !victim->has_ship || !victim->ship.alive) return false;
+    if (!cls) return false;
+    bool wreck = !victim->has_ship && victim->ship.dying_time > 0.0f;
+    if (!wreck && (!victim->has_ship || !victim->ship.alive)) return false;
     if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -1842,7 +1848,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
              peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
 
-    if (victim->ship.alive) return true;
+    if (wreck || victim->ship.alive) return true;
 
     lose_ship(victim_slot, cls, hp_snap, -1, 0, "collision");
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
@@ -1944,6 +1950,10 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     int target_slot = find_peer_by_object(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
                     ? find_peer_by_object(cev->source_object_id) : -1;
+    /* The sender's own wreck goes on colliding while it burns. */
+    if (target_slot < 0 && !peer->has_ship && peer->ship.dying_time > 0.0f &&
+        peer->ship.object_id == cev->target_object_id)
+        target_slot = peer_slot;
     if (target_slot < 0) return "ignored: unknown ship";
 
     const bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
@@ -2367,9 +2377,12 @@ static bool a_ships_number(u32 id)
  * that a ship whose numbering the data does not say is not refused. */
 static u32 system_numbers(void)
 {
-    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++)
-        if (g_registry.ships[i].subsystem_count >= 0x40) return BC_MAX_SUBSYSTEMS + 1;
-    return 0x40;                                /* no stock ship needs more */
+    int last = 0x3f;                            /* no stock ship needs more */
+    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++) {
+        int one = bc_ship_last_part(&g_registry.ships[i]);
+        if (one > last) last = one;
+    }
+    return (u32)last + 1;
 }
 
 /* A state message must name a system of a ship, the sender's or another's. */

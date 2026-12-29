@@ -230,7 +230,7 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
  * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line
  * test last found, the first damage done takes it and the next is a hull hit
  * (PhaserBank::ApplyDamage, ShipClass::HandleWeaponHit). Ask before letting go. */
-u32 bc_combat_release_past_shields(const bc_ship_state_t *ship);
+void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS]);
 
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);

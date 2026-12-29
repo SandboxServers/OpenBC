@@ -43,12 +43,13 @@ def shared_addresses(version):
     it may crash. Alpha is on 127.0.0.1, Beta (and who knocks) on .2, a Gamma game on .3;
     "crowd" and "captains" take one address a bot, from .3 or the one the crowd names on.
     A crowd's addresses are free again after a step "wait for the bot(s) to go"."""
-    held = {1: "Alpha", 2: "Beta"}      # the last number of the address: who has it
+    seats = {"Alpha": 1, "Beta": 2, "Gamma": 3}
+    held = {seats[who]: who for who in version["players"]}      # who has which address
     crowds, wrong = set(), []
 
     def take(who, first, count=1):
         for n in range(first, first + count):
-            if held.get(n, who) != who:
+            if n in held and (held[n] != who or who not in seats):
                 wrong.append(f"127.0.0.{n}: {held[n]} and {who}")
             held[n] = who
 
@@ -60,8 +61,10 @@ def shared_addresses(version):
             crowds.add(step["do"])
         elif words[0] == "captains":
             take(step["do"], 3, int(words[1]))
-        elif words[:2] == ["join", "Gamma"]:
-            take("Gamma", 3)
+        elif words[0] == "join" and words[1] in seats:
+            take(words[1], seats[words[1]])
+        elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:
+            held = {n: who for n, who in held.items() if who != words[-1]}
         elif step["do"].startswith("wait for the bot"):
             held = {n: who for n, who in held.items() if who not in crowds}
     return wrong

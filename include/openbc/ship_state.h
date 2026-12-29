@@ -204,6 +204,9 @@ void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 d
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
 
+/* No system of such a ship has a number further above the ship's own than this. */
+int bc_ship_last_part(const bc_ship_class_t *cls);
+
 /* Serialize ship state into an ObjectCreateTeam ship blob.
  * Returns bytes written, or -1 on error. */
 int bc_ship_serialize(const bc_ship_state_t *ship,

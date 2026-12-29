@@ -728,6 +728,19 @@ TEST(a_player_put_out_holds_no_beams)
     snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
     snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
     ASSERT(!bc_boot_by_name("Beta_Tw"));
+
+    /* the exact name goes before one that can only be typed like it, whoever came first */
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del Ta");
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del_Ta");
+    ASSERT(bc_boot_by_name("Del_Ta"));
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_REFUSED);
+    g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del\xe9Ta");
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del\xe8Ta");
+    ASSERT(!bc_boot_by_name("Del?Ta"));        /* either: neither */
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_LOBBY);
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_EMPTY;
     ASSERT(!bc_boot_by_name("Gamma"));
     ASSERT(!bc_console_do("kick"));
     ASSERT(!bc_console_do("kick Gamma"));
@@ -973,10 +986,25 @@ TEST(a_client_fires_no_weapon_its_ship_does_not_have)
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
     int count = g_registry.ships[0].subsystem_count;
     g_registry.ships[0].subsystem_count = 0x40;
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x40);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x41);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
+    /* A group of weapons is a system too, and the data may give any the last number. */
+    bc_ss_entry_t *group = &g_registry.ships[0].ser_list.entries[0];
+    u8 *numbered[] = { &group->part, &group->child_part[0] };
+    int children = group->child_count;
+    group->child_count = 1;
+    for (int i = 0; i < 2; i++) {
+        u8 was = *numbered[i];
+        *numbered[i] = BC_MAX_SUBSYSTEMS;
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        *numbered[i] = was;
+    }
+    group->child_count = children;
     g_registry.ships[0].subsystem_count = count;
 
     bc_reliable_clear(heard);

@@ -612,8 +612,9 @@ class Worker(lane.WorkerLane):
                     marks.add(os.path.basename(old))
                 else:
                     wire.remove_tree(old)
-        marks.update(wire.read_json(x, "")[:16] for home in self.homes() for x in
-                     glob.glob(os.path.join(home, "labs", "*", "game.id")))
+        marks.update(wire.read_json(x, "")[:16] for home in self.homes()
+                     for deep in (("*",), ("mod-*", "*"))      # a mod's labs are one deeper
+                     for x in glob.glob(os.path.join(home, "labs", *deep, "game.id")))
         for note in glob.glob(self.path("cache", "bundles", "*.partial")):
             if time.time() - os.path.getmtime(note) < 7 * 86400:    # still being got
                 marks.add(os.path.basename(note)[:16])

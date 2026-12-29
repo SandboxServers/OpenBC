@@ -9,7 +9,7 @@ Complete reference for the `obc_engine_api_t` struct passed to every module duri
 
 ```c
 typedef struct obc_engine_api {
-    int api_version;  // Currently 1; always check this first
+    int api_version;  // Currently 2; always check this first
 
     // --- Event System ---
     int  (*event_subscribe)(const char *event, obc_event_handler_fn handler, int priority);
