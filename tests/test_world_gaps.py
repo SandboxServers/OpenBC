@@ -54,4 +54,6 @@ class Gaps(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    ran = unittest.main(exit=False).result
+    print(f"{ran.testsRun - len(ran.failures) - len(ran.errors)}/{ran.testsRun} passed")
+    raise SystemExit(not ran.wasSuccessful())

@@ -83,7 +83,7 @@ def test_unlike():
 def test_returner():
     """A kept score is read past before anything is counted."""
     steps = [{"what": "x"}]
-    scene = {"setup": {}, "steps": [{"do": "x"}]}
+    scene = {"setup": {}, "players": [], "steps": [{"do": "x"}]}
     sides = {"o": {"server": "stock", "scene": "s"}, "u": {"server": "ours", "scene": "s"}}
     with mock.patch.object(set_judge, "unlike", return_value=None), \
             mock.patch.object(set_judge.grader, "compare", return_value=set_judge.MATCHED), \
@@ -92,6 +92,7 @@ def test_returner():
             mock.patch.object(set_judge.scenes, "find", return_value=scene), \
             mock.patch.object(set_judge.grader, "past_returns") as past, \
             mock.patch.object(set_judge.group_judge, "values_of", return_value={}), \
+            mock.patch.object(set_judge.grader.world_check, "gaps", return_value=[]), \
             mock.patch.object(set_judge, "mixed_machines", return_value=None):
         set_judge.judge(["o"], ["u"])
     assert past.call_count == 1 and past.call_args[0][1] == [steps]
