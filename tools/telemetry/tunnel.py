@@ -61,14 +61,18 @@ def pace(listen, store, budget):
             try:
                 to.request(self.command, self.path, body or None, dict(self.headers))
                 got = to.getresponse()
-                return self.answer(got.status, got.read())
+                # the store says in this how many rows it wrote
+                return self.answer(got.status, got.read(),
+                                   got.getheader("X-ClickHouse-Summary"))
             except (OSError, http.client.HTTPException):
                 return self.answer(502, b"")
             finally:
                 to.close()
 
-        def answer(self, status, body):
+        def answer(self, status, body, summary=None):
             self.send_response(status)
+            if summary:
+                self.send_header("X-ClickHouse-Summary", summary)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)

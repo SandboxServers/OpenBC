@@ -13,11 +13,14 @@ import gzip
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 BATCH = 8 * 1024 * 1024         # bytes of rows in one insert
+PACKED_BATCH = 1024 * 1024      # bytes of zstd frames in one insert
+BUSY_TRIES = 150                # two seconds apart
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -46,15 +49,20 @@ def post(store, query, body=b"", encoding=None, **settings):
     elif len(body) > 4096:
         body, head["Content-Encoding"] = gzip.compress(body, 1), "gzip"
     request = urllib.request.Request(url, data=body, headers=head, method="POST")
-    try:
-        with OPENER.open(request, timeout=120) as answer:
-            said = answer.read().decode("utf-8", "replace")
-            if encoding:
-                told = json.loads(answer.headers.get("X-ClickHouse-Summary") or "{}")
-                return int(told.get("written_rows", 0))
-            return said
-    except urllib.error.HTTPError as error:
-        raise SystemExit(f"the store refused: {error.read().decode('utf-8', 'replace')[:800]}")
+    for again in range(BUSY_TRIES, -1, -1):
+        try:
+            with OPENER.open(request, timeout=120) as answer:
+                said = answer.read().decode("utf-8", "replace")
+                if encoding:
+                    told = json.loads(answer.headers.get("X-ClickHouse-Summary") or "{}")
+                    return int(told.get("written_rows", 0))
+                return said
+        except urllib.error.HTTPError as error:
+            if error.code == 503 and again:     # a paced relay (tunnel.py) says: not yet
+                time.sleep(2)
+                continue
+            raise SystemExit(f"the store refused ({error.code}): "
+                             f"{error.read().decode('utf-8', 'replace')[:800]}")
 
 
 def lz4_block(data):
@@ -191,6 +199,19 @@ def batches(path, given):
         yield b"".join(rows), len(rows)
 
 
+def joined(frames):
+    """Frames put end to end, which reads as one zstd stream, a megabyte at a time."""
+    out, size = [], 0
+    for frame in frames:
+        out.append(frame)
+        size += len(frame)
+        if size >= PACKED_BATCH:
+            yield b"".join(out)
+            out, size = [], 0
+    if out:
+        yield b"".join(out)
+
+
 def packed(path):
     with open(path, "rb") as f:
         return f.read(4) == ZSTD_MAGIC
@@ -205,11 +226,10 @@ def load(store, path, given=None, table="openbc.events"):
             raise SystemExit("--set cannot change the rows of a packed file: give the run, "
                              "scene and so on when the program flies")
         with open(path, "rb") as f:
-            for frame in zstd_frames(f):
-                summary = post(store, f"INSERT INTO {table} FORMAT JSONEachRow", frame,
-                               encoding="zstd", input_format_skip_unknown_fields=1,
-                               wait_end_of_query=1, async_insert=0)
-                total += summary
+            for part in joined(zstd_frames(f)):
+                total += post(store, f"INSERT INTO {table} FORMAT JSONEachRow", part,
+                              encoding="zstd", input_format_skip_unknown_fields=1,
+                              wait_end_of_query=1, async_insert=0)
         return total
     for body, count in batches(path, given or {}):
         post(store, f"INSERT INTO {table} FORMAT JSONEachRow", body,
