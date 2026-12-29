@@ -187,6 +187,21 @@ def test_a_loop_keeps_its_else():
          "for x in a:\n\twhile b:\n\t\tGo()\nelse:\n\tGo()\n")
 
 
+def test_a_value_with_several_names_is_made_once():
+    make = op(101, 4) + op(131, 0)                              # Go()
+    a, b, c, dup = op(90, 0), op(90, 1), op(90, 2), op(4)
+    said([make, dup, a, b, GO], "a = b = Go()\nGo()\n")
+    said([make, dup, a, dup, op(101, 1), op(95, 2), c], "a = b.c = c = Go()\n")
+    said([make, dup, op(101, 0), op(100, 1), op(60), b], "a[2] = b = Go()\n")
+    said([op(104, 0), dup, a, b], "a = b = {}\n")
+    said([make, op(92, 2), a, b, GO], "a, b = Go()\nGo()\n")
+    said([make, op(92, 1), a], "a, = Go()\n")
+    said([make, op(93, 2), a, b], "[a, b] = Go()\n")
+    said([make, op(92, 2), a, op(92, 2), b, c], "a, (b, c) = Go()\n")
+    said([make, op(92, 2), op(92, 2), a, op(92, 2), b, c, a], "(a, (b, c)), a = Go()\n")
+    said([make, dup, op(92, 2), a, b, c], "a, b = c = Go()\n")
+
+
 def test_names_out_of_a_module():
     said([op(107, 0), op(108, 1), op(108, 2), POP, GO], "from a import b, c\nGo()\n")
     said([op(107, 0), op(90, 0), GO], "import a\nGo()\n")

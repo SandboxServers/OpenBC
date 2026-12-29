@@ -56,6 +56,7 @@ def test_shared_addresses():
     assert said("captains 2 60", "crowd 1 90")
     assert said("crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2")     # Beta's
     assert not said(first, "wait for the bots to go", "crowd 1 90")
+    assert not said("captains 2 60", "wait for the bots to go", "join Gamma")
     assert not said("join Gamma", "leave Gamma", "join Gamma")
     assert said("crowd 1 90", "crowd 1 90")
     beta = "crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2"
@@ -1258,6 +1259,12 @@ def checks(verdicts, by_scene):
           compare("deaths", points(1440), points(1685), low[1], *high), MATCHED)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    starts = lambda at: lambda i: {**record()(i), "game start ms": {"Host": [at + i]}}
+    check("games started apart, each at its own values, are alike",
+          compare("shields", SHIELDS, SHIELDS, about=starts(90000)), MATCHED)
+    check("and are not held against games started alike",
+          compare("shields", SHIELDS, SHIELDS,
+                  about=lambda i: starts(90000)(i) if i == 1 else record()(i)), NO_COMPARISON)
     said = []
     compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
     check("what may differ is named", "not the same locale" in said[-1], True)

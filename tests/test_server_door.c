@@ -822,7 +822,8 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
         { "-p x", "-p wants" },               { "-p 0", "-p wants" },
         { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
         { "--max 10", "--max wants" },        { "--max 8x", "--max wants" },
-        { "--system 0", "--system wants" },   { "--system 10", "--system wants" },
+        { "--system 0", "--system wants" },   { "--system 100", "--system wants" },
+        { "--system 10", "There is no map 10" },        /* only a mod's data has */
         { "--time-limit 0", "--time-limit wants" },
         { "--time-limit 255", "--time-limit wants" },
         { "--frag-limit ten", "--frag-limit wants" },
@@ -845,6 +846,7 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
     ASSERT(refuses("-p 29989 stray", "unknown option stray"));
     ASSERT(refuses("-p 29989 --password", "--password wants a value"));
     ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
+    ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
     ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
     /* Taken as the password, not as the option: the run ends at the bad port after it. */
     ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
@@ -991,10 +993,10 @@ TEST(a_wrong_number_in_the_file_is_refused)
 {
     FILE *f = fopen("test_door_bad.toml", "w");
     ASSERT(f != NULL);
-    fputs("[game]\nsystem = 12\n", f);
+    fputs("[game]\nsystem = 112\n", f);
     fclose(f);
     bool refused = refuses("-p 29989 --config test_door_bad.toml",
-                           "test_door_bad.toml: [game].system = 12");
+                           "test_door_bad.toml: [game].system = 112");
     remove("test_door_bad.toml");
     ASSERT(refused);
 }

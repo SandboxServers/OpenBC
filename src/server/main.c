@@ -10,6 +10,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "server_console.h"
 #include "server_lab.h"
@@ -19,7 +20,6 @@
 #include "openbc/cipher.h"
 #include "openbc/gamespy.h"
 #include "openbc/manifest.h"
-#include "openbc/json_parse.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "openbc/ship_state.h"
@@ -127,7 +127,7 @@ static void usage(const char *prog)
         "  --banlist <path>   Addresses or host names that may not join, one to a line,\n"
         "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
-        "  --system <n>       Star system index 1-9 (default: 1)\n"
+        "  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
         "                     With 1 there is still room for one player\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
@@ -228,8 +228,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
-/* Refused: a word that is no option, one without its value, or one with another option
- * where its value belongs. */
+/* Refused: a word that is no option, one without its value, or one with an option where
+ * its value belongs, a misspelt one ("--password --no-mastre") included. */
 static bool options_known(int argc, char **argv)
 {
     const char *names[OPTION_COUNT];
@@ -249,7 +249,7 @@ static bool options_known(int argc, char **argv)
             return false;
         }
         if (!OPTIONS[o].value) continue;
-        bool there = i + 1 < argc;
+        bool there = i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0;
         for (size_t n = 0; there && n < OPTION_COUNT; n++)
             there = strcmp(argv[i + 1], names[n]) != 0;
         if (!there) {
@@ -316,37 +316,6 @@ static int players_present(void)
     return n;
 }
 
-static bool read_small_text_file(const char *path, char *out, size_t out_size)
-{
-    if (!path || !out || out_size < 2) return false;
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return false;
-    size_t n = fread(out, 1, out_size - 1, fp);
-    fclose(fp);
-    out[n] = '\0';
-    return n > 0;
-}
-
-static bool mode_is_team_from_file(const char *path, const char *map_name,
-                                   bool *out_team_mode)
-{
-    char json_text[2048];
-    if (!read_small_text_file(path, json_text, sizeof(json_text))) return false;
-
-    json_value_t *root = json_parse(json_text);
-    if (!root) return false;
-
-    bool found = false;
-    const char *script = json_string(json_get(root, "script"));
-    if (script && map_name && strcmp(script, map_name) == 0) {
-        if (out_team_mode) *out_team_mode = json_bool(json_get(root, "teams"));
-        found = true;
-    }
-
-    json_free(root);
-    return found;
-}
-
 /* Precedence: command line, then environment, then server.toml. */
 static const char *told_as(const char *arg, const char *env, const char *file)
 {
@@ -363,28 +332,6 @@ static int by_size(const void *a, const void *b)
 {
     u32 x = *(const u32 *)a, y = *(const u32 *)b;
     return (x > y) - (x < y);
-}
-
-static bool mode_is_team(const char *map_name)
-{
-    static const char *gamemode_files[] = {
-        "data/vanilla-1.1/gamemodes/deathmatch.json",
-        "data/vanilla-1.1/gamemodes/team-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/faction-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/defenders-vs-attackers.json"
-    };
-
-    bool team_mode = false;
-    for (size_t i = 0; i < sizeof(gamemode_files) / sizeof(gamemode_files[0]); i++) {
-        if (mode_is_team_from_file(gamemode_files[i], map_name, &team_mode))
-            return team_mode;
-    }
-
-    /* Fallback for custom/non-standard packs that don't ship gamemode JSON. */
-    if (!map_name) return false;
-    return strstr(map_name, "Mission2") != NULL ||
-           strstr(map_name, "Mission3") != NULL ||
-           strstr(map_name, "Mission5") != NULL;
 }
 
 static void stop_telemetry(void)
@@ -636,10 +583,7 @@ int main(int argc, char **argv)
 
     /* Apply parsed settings to globals */
     g_map_name = map;
-    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
-        LOG_WARN("init", "Mission5 has no score limit: a limit counts the defenders' kills");
     g_max_players = max_players;
-    g_team_mode = mode_is_team(g_map_name);
     g_accept_new_players = true;
     g_game_ended = false;
     g_game_time = 0.0f;
@@ -785,6 +729,10 @@ int main(int argc, char **argv)
         if (bc_manifest_load(&g_manifest, manifest_path)) {
             g_manifest_loaded = true;
             bc_manifest_print_summary(&g_manifest);
+            if (!bc_manifest_has_multiplayer(&g_manifest))
+                LOG_WARN("init", "%s does not list scripts/Multiplayer: players may join "
+                         "with changed multiplayer scripts. Make it again with "
+                         "openbc-hash generate", manifest_path);
         } else {
             LOG_ERROR("init", "Failed to load manifest: %s", manifest_path);
             bc_log_shutdown();
@@ -928,12 +876,36 @@ int main(int argc, char **argv)
             return 1;
         }
         if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index))
+        {
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
+            bc_system_entry_t *map = &g_system_table[g_system_index];
+            if (!map->key || strcmp(map->key, g_world.name) != 0)
+                map->key = map->name = g_world.name;
+        }
         else
             LOG_WARN("init", "No data for map %d: ships and shots pass through "
                      "whatever is on it", g_system_index);
     }
+
+    if (!g_system_table[g_system_index].key) {
+        LOG_ERROR("init", "There is no map %d", g_system_index);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    /* What the mission is, by the data if that says so */
+    char why[700];
+    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
+        LOG_ERROR("init", "Cannot play %s: %s. Choose another mission with -m, or data that "
+                  "has this one with --data (tools/mod_data.py makes it from a modded game, "
+                  "and its report.txt says what it left out)", g_map_name, why);
+        bc_log_shutdown();
+        return 1;
+    }
+    g_team_mode = bc_mode()->teams;
+    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
+        LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");
 
     if (track_path && !bc_track_open(track_path)) {
         LOG_ERROR("init", "Cannot write track file: %s", track_path);
@@ -1012,7 +984,8 @@ int main(int argc, char **argv)
      * Verified from stock trace + live client: Type column shows mapname,
      * Game Info panel shows system. */
     snprintf(g_info.mapname, sizeof(g_info.mapname), "%s",
-             bc_gamespy_mission_name(g_map_name, g_team_mode));
+             bc_mode()->short_name[0] ? bc_mode()->short_name
+                                      : bc_gamespy_mission_name(g_map_name, g_team_mode));
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
@@ -1559,10 +1532,9 @@ int main(int argc, char **argv)
     /* Release Winsock */
     bc_net_shutdown();
 
-#ifdef _WIN32
-    /* Unregister console handler */
-    SetConsoleCtrlHandler(console_handler, FALSE);
-#endif
+    /* The console handler stays: while a window closes it is running, waiting for the
+     * end of this function, and taking it out then does not return until it has given
+     * up, which is when Windows kills the program. */
 
     /* The players are gone; now what is queued gets written. A closing window gives 5 s
      * in all, and the writers share what is left of them. */

@@ -42,7 +42,7 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
 
 PILOT = "tools/stock_pilot/Local.py"
 # The pilot the references were flown with (run.json's "pilot"): it changes when they do.
-REFERENCE_PILOT = "d4bc5c6c4127"
+REFERENCE_PILOT = "2c7f5ce82c46"
 
 
 def discard(path):
@@ -62,6 +62,9 @@ BROKEN = 3          # polls failed in a row, by any machine, that are an alarm
 QUIET = 300         # seconds without one poll answered while work waits, also one
 FAST_SEATS = wire.FAST_SEATS
 DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
+# A drawn run surely counts with at most this many beside it (stock_controls.QUIET_BESIDE).
+QUIET_BESIDE = 2
+EVIDENCE_OWNERS = ("renew", "evidence")     # their jobs are evidence, marked so or not
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
 
@@ -574,7 +577,7 @@ class Farm(lane.SchedulerLane):
         for _, ident, record in sorted(wanted, key=lambda x: x[0]):
             try:
                 room, hold = self.room(worker, record["job"], record.get("third"),
-                                       record.get("pin") == worker)
+                                       record.get("pin") == worker, self.evidence(record))
             except Exception as error:
                 self.skip(ident, error)
                 continue
@@ -583,6 +586,10 @@ class Farm(lane.SchedulerLane):
             if hold:        # nothing less urgent takes its place, or it never gets one
                 break
         return None
+
+    @staticmethod
+    def evidence(record):
+        return bool(record.get("evidence")) or record.get("owner") in EVIDENCE_OWNERS
 
     @staticmethod
     def drawn_games(record):
@@ -595,7 +602,7 @@ class Farm(lane.SchedulerLane):
         return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
             + bool(record.get("third"))
 
-    def room(self, worker, job, third=False, pinned=False):
+    def room(self, worker, job, third=False, pinned=False, evidence=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
         {machine: {"drawn": N, "scenes": {scene: N}, "games": N}}, the most fights that may
         fly beside a drawn one, and beside one of a scene, as that machine has shown it
@@ -620,12 +627,17 @@ class Farm(lane.SchedulerLane):
         most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
         if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
             most.append(limits["drawn"])
-        # A sped-up fight is evidence only beside as many as the machine was judged with.
+        # Drawn evidence flies quiet, from start to end: it takes no more beside it either.
+        if (evidence and job["draw"]) or any(r["job"].get("draw") and self.evidence(r)
+                                             for r in leased):
+            most.append(QUIET_BESIDE)
+        # An undrawn fight is evidence only beside as many as the machine was judged with,
+        # at its speed.
         # A pinned one is how more gets shown, so it goes as it was asked.
         sped = []
         if not pinned:
             for j in [job, *flying]:
-                said = not j.get("draw") and j.get("speed", 1) != 1 and self.trusts(worker, j)
+                said = not j.get("draw") and self.trusts(worker, j)
                 if said and said.get("at once"):
                     sped.append(said["at once"] - 1)
         # A campaign session takes no seat: the judged number is of the flights the

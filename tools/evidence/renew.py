@@ -109,6 +109,15 @@ def alerts(current):
     return bool(scene) and any('alert' in step['do'].split() for step in scene[-1]['steps'])
 
 
+def switches(current):
+    """Whether the scene switches shields or cloaks. What the original does then goes by
+    where the games' clocks start, and players' games start theirs apart: its references
+    are runs with drawn starts, and it is flown with them."""
+    scene = scenes.SCENES.get(current.partition(' ')[0])
+    return bool(scene) and any({'alert', 'cloak', 'decloak'} & set(step['do'].split())
+                               for step in scene[-1]['steps'])
+
+
 def references(recorded, current, speed, takes=gradable, drawn=True):
     """The runs of the original of this scene at this speed that are alike among
     themselves, the largest such set, and what they share. Those flown without the packet
@@ -119,7 +128,7 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
         # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
-                and takes(recorded.path(name)):
+                and (run.get('game start ms') or not switches(current)) and takes(recorded.path(name)):
             groups[tuple(str(run.get(k)) for k in ALIKE + ALSO)].append(name)
     if not groups:
         return [], {}
@@ -135,25 +144,7 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
     same = [n for n in names if bool(recorded.runs[n].get('no_draw')) != drawn]
     if len(same) >= PAIRS:
         names = same
-    if alerts(current):     # some of each kind, to hold each run of ours against its own
-        names = sorted(names, key=lambda n: not stock_controls.silent_at_alert_0(recorded.runs[n]))
-        each = [[n for n in names if stock_controls.silent_at_alert_0(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
-        names = each[0] + each[1] + [n for n in names if n not in each[0] + each[1]]
     return names, dict(zip(ALIKE, key))
-
-
-def one_kind(recorded, found):
-    """An alert scene flies ours and originals on one kind of machine: (the Windows the
-    farm's job names, the references of that kind). The kind that already has three on
-    disk, else the one with more of them, for the round's originals to fill up."""
-    silent = [n for n in found if stock_controls.silent_at_alert_0(recorded.runs[n])]
-    other = [n for n in found if n not in silent]
-    if min(len(silent), PAIRS) >= min(len(other), PAIRS):
-        return 'Windows-10-', silent
-    # not silent is Windows 11 and the servers alike: ask for the one the most of them ran on
-    systems = collections.Counter(
-        '-'.join(str((recorded.runs[n].get('machine info') or {}).get('system')).split('-')[:2]) + '-' for n in other)
-    return systems.most_common(1)[0][0], other
 
 
 def tools_of(check, records):
@@ -174,13 +165,18 @@ def plan(judge, renew, shared):
             current = scenes.name_of(name, scenes.SCENES[name][-1])
             speed, drawn = how_to_fly(name, shared)
             found, same = references(judge.recorded, current, speed, drawn=drawn)
-            system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found)
+            # an alert order: on Windows 10 the client told every time with drawn starts
+            # (24 of 24), on the others there is next to nothing to say yet. Not where the
+            # screen is drawn: no machine on that Windows is judged for such flights
+            system = 'Windows-10-' if alerts(current) and not drawn else None
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
                                 'references': found[:MOST], 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
             if system:
                 job['system'] = system
+            if switches(current):
+                job['starts'] = True
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]
         job['ships'].update(entry.get('ships', ()))
@@ -348,6 +344,12 @@ def judge_set(originals, ours, out):
     return said[-1] if done.returncode == 0 and said else f'the set judge failed, see {out}'
 
 
+def said_of(row):
+    """What a line of the table says, when apart."""
+    return tuple(str(row.get(k) or '') if k not in ('stock', 'ours') else canon(row.get(k) or '.')
+                 for k in TABLE if k != 'time')
+
+
 def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
@@ -355,7 +357,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
         plan_ = json.load(f)
     # a run that could not be judged is looked at again: more originals may have been flown since.
     # Its old line stays; only MATCHED and DIFFERENT count.
-    done = {canon(row['ours']) for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
+    had = read_table(table)
+    done = {canon(row['ours']) for row in had if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
     labels, marks, machines = {}, {}, {}
@@ -428,7 +431,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             out = csv.DictWriter(f, TABLE, delimiter='\t', lineterminator='\n')
             if new:
                 out.writeheader()
-            out.writerows(lines)
+            # a run nothing new can be said of gets no second line saying the same
+            said = {said_of(row) for row in had}
+            out.writerows(line for line in lines if said_of(line) not in said)
     return lines
 
 

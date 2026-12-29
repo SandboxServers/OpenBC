@@ -554,6 +554,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
+        c->nebula_sensors = bc_world_nebula_sensors(&g_map, at.pos, at.radius);
         c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
@@ -960,6 +961,7 @@ int main(int argc, char **argv)
             return 2;
         }
         const char *val = i + 1 < argc ? argv[++i] : NULL;
+        if (val && strncmp(val, "--", 2) == 0) val = NULL;      /* an option, or one misspelt */
         for (size_t o = 0; val && o < OPTION_COUNT; o++)
             if (strcmp(val, OPTIONS[o]) == 0) val = NULL;
         if (!val) {

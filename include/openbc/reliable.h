@@ -29,7 +29,8 @@
 /* A transport message, or one part of a long one. */
 typedef struct bc_reliable_entry {
     struct bc_reliable_entry *next;
-    u32 first_ms;      /* first sent */
+    bool unsent;       /* queued, and no packet has left since */
+    u32 first_ms;      /* first sent; until then, queued */
     u32 sent_ms;       /* last sent */
     u32 wait_ms;       /* send again this long after sent_ms */
     u16 seq;
@@ -59,6 +60,10 @@ void bc_reliable_clear(bc_reliable_queue_t *q);
 const bc_reliable_entry_t *bc_reliable_add(bc_reliable_queue_t *q, u8 type,
                                            const u8 *payload, int payload_len,
                                            u32 now_ms);
+
+/* A packet has left: what was waiting for it was sent now, and the wait before it goes
+ * again begins here, however long ago it was queued. */
+void bc_reliable_on_wire(bc_reliable_queue_t *q, u32 now_ms);
 
 /* The receiver has it. part: -1 for a message that is not in parts.
  * Returns true if it was still waiting. */

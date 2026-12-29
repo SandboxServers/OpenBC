@@ -724,16 +724,16 @@ If you run a server: when you close it, the players are told first, and only the
 
 > Counted, but not yet graded: the late kills matched the original in every flight we made, with a newer version of our test pilot. They'll be flown again for the record once that pilot is licensed everywhere.
 
-## pr 248 | open | 2026-12-29T21:29Z | The owner has the bridge
+## pr 248 | merged | 2026-12-29T22:34Z | The owner has the bridge
 = If you host, you can remove a player from the server's own window, and a mistyped setting stops the start instead of being ignored. The computer captains fly and shoot more like people, and others see a warp start again.
 
 Until now, a host with a troublemaker aboard couldn't remove just that one in the middle of a match. Start the server with `--console` and its window listens. Type `players` and it says who's there. Type `kick` and a name, and that captain is shown the airlock. If you don't ask for it, the window stays as deaf as it always was.
 
-It's an airlock, not a ban. They can come straight back, and they get their old score back too, like anybody who rejoins. To keep somebody out for good, there's `--banlist`.
+It's an airlock, not a ban. They can come straight back, and they get their old score back too, like anybody who rejoins. To keep somebody out for good, there's `--banlist`. And if the name you typed could mean two people, nobody goes. We'd rather ask again than space the wrong captain.
 
-The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant.
+The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant. Something it doesn't know in your settings file gets a warning with the line it's on.
 
-Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship leap far out and come back. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original.
+Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship go to warp. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original. The rest usually looks much the same too. The original's host sometimes also throws its own copy of the ship far off for some seconds. Ours doesn't.
 
 The computer captains went back to flight school. They used to potter about at half speed; now they fly about as fast as people do. They've also learned to wait until the torpedo tube points the right way before they fire, so 68 to 79 percent of their torpedoes hit, where it was 34 to 60. Don't panic. They fire fewer of them, so no more land on you per minute than before.
 
@@ -741,10 +741,27 @@ And no more gifts: a player could go down and name a friend as the one who did i
 
 Some captains have creative names. A name could carry hidden characters that make a host's window change color, jump or wipe itself. They're taken out now before anything is written.
 
-If you make your own ships: there's room for a lot more systems and weapons, and when something still doesn't fit, the server says so and won't load the data. Before, it quietly cut the ship down to size, or gave you a gun that never fired. Ships from the big mods aren't playable here yet.
+If you make your own ships: there's room for a lot more systems and weapons, and when something still doesn't fit, the server says so and won't load the data. Before, it quietly cut the ship down to size, or gave you a gun that never fired. Ships from the big mods aren't playable here yet. If you've written a module for the server, build it again: one made for the older version is turned away at the door.
 
 > We've known the word "warp_drive" for ten months. No ship in the game has ever answered to it.
 
 > The original believes a player who names their own killer. This is one of the few places where we chose not to copy it.
 
-> Known and still open: on her first warp, the others lose sight of a ship for about 14 to 20 seconds on the original. Here she's back almost at once. We're looking into it.
+> We've tried `--console` by hand on Windows only. On Linux it has had its commands from a script, and on a Mac nobody has typed into it yet. If you do, tell us how it went.
+
+## pr 249 | open | 2026-12-29T22:40Z | Show your work
+= Nothing changes in the game. You can now look up every single thing we check against the original, and see how far we really are.
+
+We keep saying that this server behaves like the original. Fair question from the back of the bridge: says who?
+
+There are 344 things we want to be sure of, from how you join to what a torpedo does to a warp core. Each of them now has a page of its own. It says what we check, when it counts as passed, which test flights were flown and what came out. If the proof has gone stale, it says that too.
+
+So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 54 were closed once, but we've changed code they rest on, so they have to be shown again. The other 270 are still open.
+
+And before anybody toasts the 20: not one of them is a real match, flown on both servers and compared. Ten were shown in other ways, and ten are things that can't happen in multiplayer at all. The flying ones all have to go out again.
+
+That may look like a poor report card for a server you can already play on. It's a strict one. A check doesn't stay passed because it passed once. Touch the code under it, and it goes back in the queue.
+
+> Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
+
+> This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.

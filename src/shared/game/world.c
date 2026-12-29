@@ -80,6 +80,8 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     n->sphere_count = (int)count;
     n->shield_damage = (f32)json_number(json_get(obj, "shield_damage"));
     n->hull_damage = (f32)json_number(json_get(obj, "hull_damage"));
+    const json_value_t *sensors = json_get(obj, "sensors");
+    n->sensors = sensors ? (f32)json_number(sensors) : 1.0f;
     return true;
 }
 
@@ -144,6 +146,15 @@ bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius)
     for (int i = 0; i < world->nebula_count; i++)
         if (in_nebula(&world->nebulae[i], pos, radius)) return true;
     return false;
+}
+
+f32 bc_world_nebula_sensors(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+{
+    f32 part = 1.0f;
+    for (int i = 0; i < world->nebula_count; i++)
+        if (world->nebulae[i].sensors < part && in_nebula(&world->nebulae[i], pos, radius))
+            part = world->nebulae[i].sensors;
+    return part;
 }
 
 bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *ship,

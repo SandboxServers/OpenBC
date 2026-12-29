@@ -42,7 +42,7 @@ DAY = ('SELECT event, server, sum(rows) AS n FROM openbc.unmodded_event_minute W
        'GROUP BY event, server FORMAT JSON')
 TICKS = ('SELECT sum(ticks) AS ticks, sum(took_us) AS took, max(worst_us) AS worst, sum(late) AS late '
          'FROM openbc.unmodded_tick_minute WHERE minute > now() - INTERVAL 1 DAY FORMAT JSON')
-MODDED = "SELECT run FROM openbc.modded WHERE run IN (%s) FORMAT JSON"
+MODDED = "SELECT run, mod FROM openbc.modded WHERE run IN (%s) FORMAT JSON"
 
 
 def quoted(names):
@@ -75,7 +75,7 @@ def look(path, ask=telemetry.ask_store):
         for r in rows(ENDS % names):
             ends[r['run']] = (float(r['last']), bool(int(r['ended'])))
         lost = {r['run']: int(r['n']) for r in rows(LOST % (names, names))}
-        mods = {r['run'] for r in telemetry.may(rows, MODDED % names)}
+        mods = {r['run']: r['mod'] for r in telemetry.may(rows, MODDED % names)}
         out = []
         for r in runs:
             t, (last, ended) = told[r['run']], ends.get(r['run'], (float(r['started']), True))
@@ -83,7 +83,7 @@ def look(path, ask=telemetry.ask_store):
                 continue
             n = {k: t[k][0] if k in t else None for k in KINDS}
             out.append({'run': r['run'], 'server': r['server'], 'scene': r['scene'], 'machine': r['machine'],
-                        'build': r['build'], 'started': float(r['started']), 'last': last, 'modded': r['run'] in mods,
+                        'build': r['build'], 'started': float(r['started']), 'last': last, 'modded': mods.get(r['run'], ''),
                         'live': not ended and now - last < LIVE, 'ships': t['ship.state'][1] or None,
                         # Our server tells of every hit and kill, so none told is none; the original's watcher sees neither.
                         'hits': n['hit'] or 0 if r['server'] == 'ours' else n['hit'],
@@ -115,7 +115,7 @@ def by_wall(head):
 SHIP = "if(ship > 0, ship, toUInt32(n['object']))"
 OF = "FROM openbc.events WHERE event = '{event}' AND source = 'server' AND run = '{run}' AND {t} > {since}"
 TRACK = (f"SELECT {SHIP} AS k, floor({{t}} / {{step}}) AS b, any(slot) AS slot, anyIf(s['class'], s['class'] != '') AS class, "
-         "anyIf(s['name'], s['name'] != '') AS name, any(n['team']) AS team, any(conn) AS conn, "
+         "anyIf(s['name'], s['name'] != '') AS name, any(n['team']) AS team, any(conn) AS conn, max(n['species']) AS species, "
          + ', '.join(f"argMin(n['{c}'], ts) AS {c}" for c in ('x', 'y', 'z', 'fx', 'fy', 'fz', 'speed', 'cloak', 'dying')) +
          ", argMin(if(mapContains(n, 'hull'), n['hull'], n['hull_pct']), ts) AS hull, "
          + ', '.join(f"argMin(if(mapContains(n, 'shield.{f}'), n['shield.{f}'], n['shield_pct.{f}']), ts) AS s{i}" for i, f in enumerate(FACES)) +
@@ -157,10 +157,11 @@ def percent(value, full):
 def ships_of(rows, original):
     """The rows of the tracks, by ship. Health is per cent of the most the ship was seen with."""
     ships = {}
-    for k, b, slot, cls, name, team, conn, *v in rows:
-        s = ships.setdefault(int(k), {'key': int(k), 'slot': int(slot) if int(slot) >= 0 else None, 'conn': int(conn), 'class': '', 'name': '',
+    for k, b, slot, cls, name, team, conn, species, *v in rows:
+        s = ships.setdefault(int(k), {'key': int(k), 'slot': int(slot) if int(slot) >= 0 else None, 'conn': int(conn), 'class': '', 'species': 0, 'name': '',
                                       'team': None if original else int(team), 'rows': []})
         s['class'], s['name'] = s['class'] or cls, s['name'] or name
+        s['species'] = s['species'] or int(species)
         s['rows'].append([float(b)] + [round(float(x), 3) for x in v])
     return ships
 
@@ -176,6 +177,13 @@ def shares(ships, full=None):
         for r in s['rows']:
             r[10:18] = [percent(r[10 + i], most[i]) if r[10 + i] >= 0 else None for i in range(8)]
     return full
+
+
+def name_types(ships):
+    """In a modded flight a number is no stock ship: 3 is another one in every mod. A ship
+    that told no class is called by its number alone, and the page says of which mod."""
+    for s in ships.values():
+        s['class'] = s['class'] or (f"ship type {s['species']}" if s['species'] else '')
 
 
 def by_player(ships):
@@ -302,7 +310,7 @@ class Battles:
     def look(self):
         """The list, and what stands out in the last battle that is over: read at most every five minutes."""
         out = look(self.path, self.ask)
-        last = next((r['run'] for r in out['runs'] if r['hits'] and not r['live']), None)
+        last = next((r['run'] for r in out['runs'] if r['hits'] and not r['live'] and not r['modded']), None)
         at, report = self.told
         if last and (not report or report['run'] != last) and time.time() - at > 300:
             d = self.get(last)
@@ -362,7 +370,10 @@ class Battles:
             with concurrent.futures.ThreadPoolExecutor(6) as pool:
                 got = dict(zip(asked, pool.map(lambda a: rows(a[0].format(event=a[1], **a[2])), asked.values())))
             ships = ships_of(got['track'], original)
-            d = {'run': run, 'server': head['server'], 'scene': head['scene'], 'machine': head['machine'], 'build': head['build'],
+            mod = next((r['mod'] for r in telemetry.may(rows, MODDED % quoted([run]))), '')
+            if mod and since >= 0:
+                name_types(ships)
+            d = {'run': run, 'server': head['server'], 'scene': head['scene'], 'machine': head['machine'], 'build': head['build'], 'modded': mod,
                  'first': first, 'last': last, 'long': long, 'step': step, 'clock': 'wall' if original else 'game',
                  'over': over, 'live': not over and time.time() - last < LIVE, 'since': since,
                  'hits': [[float(r[0]), int(r[1]), int(r[2]), r[3], *(round(float(x), 2) for x in r[4:7]), int(r[7]), *(round(float(x), 2) for x in r[8:11]), int(r[11])] for r in got['hits']],
@@ -377,6 +388,8 @@ class Battles:
             for k, _, _, cls in got['systems']:    # the original's watcher names the class only here
                 if int(k) in ships:
                     ships[int(k)]['class'] = ships[int(k)]['class'] or cls
+            if mod:
+                name_types(ships)
             d['players'] = by_player(ships)
             names = {int(conn): name for conn, name in got['names']}      # told when somebody goes, not while they fly
             for p in d['players']:
@@ -404,10 +417,13 @@ class Battles:
 
 
 def public(d):
-    """Without the players' names, also in what stands out."""
+    """Without the players' names, also in what stands out. Of a mod only its name and its
+    ships' names may be seen by everybody, not what it calls their systems."""
     if d is None:
         return None
     d = dict(d, ships=[dict(s, name='') for s in d['ships']], players=[dict(p, name='', who='') for p in d.get('players', [])])
+    if d.get('modded') and 'systems' in d:
+        d['systems'] = {}
     if 'findings' in d:
         d['findings'] = findings(d)
     return d

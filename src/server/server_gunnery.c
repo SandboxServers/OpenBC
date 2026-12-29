@@ -31,8 +31,10 @@ static bool can_be_aimed_at(i32 target_id)
 {
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        if (p->has_ship && p->ship.object_id == target_id)
-            return p->ship.alive && bc_cloak_can_fire(&p->ship);
+        if (p->ship.object_id != target_id) continue;
+        /* A dying ship is still aimed at: the original lets go of what is gone. */
+        if (p->has_ship ? p->ship.alive : p->ship.dying_time > 0.0f)
+            return bc_cloak_can_fire(&p->ship);
     }
     return false;
 }
@@ -46,11 +48,14 @@ static bool shows(int slot, i32 target_id)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
     for (int i = 1; cls && i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *t = &g_peers.peers[i];
-        if (!t->has_ship || t->ship.object_id != target_id) continue;
+        if ((!t->has_ship && t->ship.dying_time <= 0.0f) || t->ship.object_id != target_id)
+            continue;
         const bc_ship_class_t *other = bc_registry_get_ship(&g_registry, t->class_index);
         bool nebula = bc_world_in_nebula(&g_world, p->ship.pos, cls->radius) ||
             (other && bc_world_in_nebula(&g_world, t->ship.pos, other->radius));
-        return bc_ship_sees_target(&p->ship, cls, &t->ship, nebula);
+        f32 part = other
+            ? bc_world_nebula_sensors(&g_world, t->ship.pos, other->radius) : 1.0f;
+        return bc_ship_sees_target(&p->ship, cls, &t->ship, nebula, part);
     }
     return false;
 }

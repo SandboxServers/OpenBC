@@ -2,6 +2,7 @@
  * The rules and numbers are read from the rebuilt game, the ships are stock. */
 
 #include "test_util.h"
+#include "openbc/world.h"
 #include "openbc/combat.h"
 #include "openbc/movement.h"
 #include "openbc/game_builders.h"
@@ -242,7 +243,9 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     }
     ASSERT(sensors >= 0);
     int slot = cls.ser_list.entries[sensors].hp_index;
-#define SEEN_AT(at, nebula) (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula))
+#define SEEN_AT(at, nebula) \
+    (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula, \
+                                        (nebula) ? 0.5f : 1.0f))
 
     ASSERT(SEEN_AT(1000.0f, false));
     ASSERT(!SEEN_AT(1001.0f, false));
@@ -259,8 +262,17 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     ASSERT(!SEEN_AT(1201.0f, false));
     me.power_pct[sensors] = 121;
     ASSERT(SEEN_AT(100000.0f, false));
-    ASSERT(!SEEN_AT(100000.0f, true));          /* a nebula keeps the range */
-    ASSERT(SEEN_AT(1210.0f, true));
+    ASSERT(!SEEN_AT(100000.0f, true));
+    ASSERT(SEEN_AT(500.0f, true));              /* half of it, and no more for the power */
+    ASSERT(!SEEN_AT(501.0f, true));
+    /* From inside a nebula to a target outside: all of the range. */
+    it.pos.x = 1200.0f;
+    ASSERT(bc_ship_sees_target(&me, &cls, &it, true, 1.0f));
+    it.pos.x = 1300.0f;
+    ASSERT(!bc_ship_sees_target(&me, &cls, &it, true, 1.0f));
+    me.power_pct[sensors] = 50;                 /* less power, less there too */
+    ASSERT(SEEN_AT(250.0f, true));
+    ASSERT(!SEEN_AT(251.0f, true));
 
     me.power_pct[sensors] = 100;
     it.cloak_state = BC_CLOAK_CLOAKING;
@@ -321,6 +333,15 @@ TEST(ship_in_between_breaks_the_beam)
                            in_the_way, &blocked));
 }
 
+/* The map's script says what a nebula leaves of the sensors' range. */
+TEST(a_maps_nebulae_say_what_they_leave_of_the_sensors)
+{
+    static bc_world_t world;
+    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 5));
+    ASSERT(bc_world_nebula_sensors(&world, (bc_vec3_t){ 200, 0, 0 }, 5.0f) == 0.5f);
+    ASSERT(bc_world_nebula_sensors(&world, (bc_vec3_t){ 200, 1150, 0 }, 5.0f) == 1.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(system_is_told_from_the_others);
@@ -336,6 +357,7 @@ TEST_MAIN_BEGIN()
     RUN(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance);
     RUN(ships_have_their_base_sensor_range);
     RUN(sensors_see_a_target_by_range_power_condition_nebula_and_cloak);
+    RUN(a_maps_nebulae_say_what_they_leave_of_the_sensors);
     RUN(broken_system_does_not_work);
     RUN(ship_in_between_breaks_the_beam);
 TEST_MAIN_END()
