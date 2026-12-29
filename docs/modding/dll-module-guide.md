@@ -1,5 +1,12 @@
 # DLL Module Development Guide
 
+> **Status: Partly built** (checked 2026-12-29). The server loads module DLLs from `[[modules]]` and hands them the API.
+> But the game itself fires one event only, `player_connected`, and hands its handlers
+> **no API** (`api` is NULL there: keep the one from the load call). The other events
+> here are fired by nobody, there are no stock modules to replace, `timer_add` and
+> `timer_remove` are NULL, `ship_kill` and `ship_respawn` only log a warning, and
+> `game_mode_id` is always 0.
+
 This guide covers writing C module DLLs for OpenBC. DLL modules have full access to the engine API and can implement any game behavior.
 
 ## Minimal Module

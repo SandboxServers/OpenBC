@@ -195,7 +195,7 @@ docs/          Design documents and protocol reference
 | NIF parser | Custom (V3.1 only) | ~2-3K LOC minimal parser |
 | UI | Custom LCARS (on bgfx) | Purpose-built Star Trek UI |
 | Physics | Custom (~500 LOC) | BC has no gravity/terrain/ragdoll |
-| Scripting | Lua 5.4 (sandboxed) | Modding tier between TOML config and C DLLs |
+| Scripting (planned) | Lua 5.4 (sandboxed) | Modding tier between TOML config and C DLLs |
 | Dev tools | Dear ImGui (cimgui) | Debug overlays, NIF inspector |
 
 ## Protocol Analysis
@@ -260,7 +260,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 - [Ship Death Lifecycle](docs/game-systems/ship-death-lifecycle.md) -- Destruction sequence, delete-player animation, respawn
 - [PythonEvent Wire Format](docs/wire-formats/pythonevent-wire-format/) -- Factory IDs, event types, subsystem and explosion events
 
-**Modding:**
+**Modding** (mostly planned, each page says what works today):
 - [Getting Started](docs/modding/getting-started.md) -- Overview: TOML config, Lua scripting, C DLL development
 - [DLL Module Guide](docs/modding/dll-module-guide.md) -- Writing C module DLLs, building, replacing stock systems
 - [Lua Scripting Guide](docs/modding/lua-scripting-guide.md) -- Sandbox API reference, examples, resource limits
