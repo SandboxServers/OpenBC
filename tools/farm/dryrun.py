@@ -110,7 +110,8 @@ def look(snapshot, store, scheduler, at=None):
         for name in sorted(base.machines):
             base.queue = {i: dict(r, state="queued", worker=None) for i, r in waiting.items()}
             taken = picks.setdefault(name + ", all waiting", [])
-            while len(taken) < 30:
+            seats = (base.machines[name].get("info") or {}).get("slots") or 30
+            while len(taken) < seats:       # as many as it has places for, no more
                 record = tried(f"a pick for {name}", base.next_for, name,
                                (False, True, "bots"), base.machines[name].get("fields"))
                 if not record:
