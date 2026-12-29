@@ -7,6 +7,8 @@ leaves the braces unbalanced, the rest of the file is one item, so that a change
 seen, only not by name."""
 import re
 
+import telemetry_off
+
 _TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 _NAME = re.compile(r'[A-Za-z_]\w*')
 
@@ -87,6 +89,36 @@ def cases(name, text):
     return out
 
 
+def _off(found, functions):
+    """The functions as they run with telemetry off: its statements left out, a function
+    there only to tell dropped, and one that only hands on merged with the one it calls, so
+    that it is compared with what it was before."""
+    bodies, headers, changed = {}, {}, set()
+    for name, text in functions:
+        body, cut = telemetry_off.strip(text, _mask)
+        if cut:
+            changed.add(name)
+        brace = body.index('{')
+        headers[name], bodies[name] = body[:brace], body[brace:]
+    for name in list(bodies):
+        if name not in bodies:
+            continue
+        target = telemetry_off.forwards(headers[name] + bodies[name])
+        told = name in changed or 'bc_tel_on' in bodies[name]
+        if told and target and target != name and target in bodies:
+            bodies[name] = bodies.pop(target)
+            changed.add(name)
+    for name, body in bodies.items():
+        if name in changed and telemetry_off.nothing_left(body):
+            continue
+        whole = headers[name] + body
+        if name in SPLIT:
+            found += cases(name, whole)
+        else:
+            found.append(('func', name, norm(whole)))
+    return found
+
+
 def items(text):
     """[(kind, name, normalised text)], kind 'func', 'macro', 'decl' (holds or names a
     value) or 'type' (only a shape)."""
@@ -112,6 +144,7 @@ def items(text):
     text = '\n'.join(rest)
     mask = _mask(text)
     depth, start, opened = 0, 0, -1
+    functions = []
     for m in re.finditer(r'[{};]', mask):
         c, at = m.group(0), m.start()
         if c == '{':
@@ -134,10 +167,7 @@ def items(text):
                     before = head.split('(')[0]
                     names = _NAME.findall(before)
                     named = names[-1] if names else '?'
-                    if named in SPLIT:
-                        found += cases(named, text[start:at + 1])
-                    else:
-                        found.append(('func', named, norm(text[start:at + 1])))
+                    functions.append((named, text[start:at + 1]))
                     start = at + 1
         elif depth == 0:        # ';' ends a declaration or a prototype
             body = norm(text[start:at + 1])
@@ -153,4 +183,4 @@ def items(text):
     tail = norm(text[start:])
     if tail:
         found.append(('decl', 'unread tail', tail))
-    return found
+    return _off(found, functions)

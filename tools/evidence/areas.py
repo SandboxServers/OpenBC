@@ -17,6 +17,8 @@ FILES = {
     'src/bot/*': [NOTHING],
     'src/client/*': [NOTHING],
     'src/toml/*': [NOTHING],
+    'src/shared/telemetry/*': [NOTHING],        # off unless asked for; that off does nothing
+    'src/server/server_tel.c': [NOTHING],       # is for a test to show
     'src/server/event_bus.c': [NOTHING],
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],

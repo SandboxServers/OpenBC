@@ -133,7 +133,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare):
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
         plan_ = json.load(f)
-    done = {row['ours'] for row in read_table(table)}
+    # a run that could not be judged is looked at again: more originals may have been flown since.
+    # Its old line stays; only MATCHED and DIFFERENT count.
+    done = {row['ours'] for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
