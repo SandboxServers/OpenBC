@@ -491,15 +491,15 @@ function draw() {
   const anew = bare !== shown;
   if (anew) { $('#view').innerHTML = html; shown = bare; }
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
-  if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   if (anew && AFTER[view()]) AFTER[view()]();
   if (anew) openNamed();
   tabs();
+  if (focus) [...document.querySelectorAll('[data-f]')].find(e => e.dataset.f === focus)?.focus();
   $('#sign').hidden = false;
   $('#sign').textContent = me.signed_in ? 'sign out' : 'sign in';
 }
 function tabs() {
-  $('#tabs').innerHTML = VIEWS.filter(v => !v[2]).map(([id, label], i) => `<button type="button" data-view="${id}" ${view() === id || VIEWS.find(v => v[0] === view())[2] === id ? 'aria-current="page"' : ''}>${esc(label)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
+  $('#tabs').innerHTML = VIEWS.filter(v => !v[2]).map(([id, label], i) => `<button type="button" data-view="${id}" data-f="tab:${id}" ${view() === id || VIEWS.find(v => v[0] === view())[2] === id ? 'aria-current="page"' : ''}>${esc(label)}${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
 }
 // Ages count on between readings, and a lost connection is said loudly.
 function tick() {
@@ -545,8 +545,9 @@ function ask(title, field, secret) {
   return new Promise(done => {
     const d = $('#dialog');
     $('#dialogform').innerHTML = `<h3>${esc(title)}</h3>${field ? `<input id="answer" aria-label="${esc(title)}" type="${secret ? 'password' : 'text'}" autocomplete="${secret ? 'current-password' : 'off'}" autofocus>` : ''}
-      <menu><button value="no">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
+      <menu><button type="button" id="cancel">Cancel</button><button value="yes">${field ? 'OK' : 'Yes, do it'}</button></menu>`;
     d.returnValue = 'no';
+    $('#cancel').onclick = () => d.close('no');     // not a submit button: Enter means OK
     d.onclose = () => done(d.returnValue === 'yes' ? (field ? $('#answer').value : true) : null);
     d.showModal();
   });

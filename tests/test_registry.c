@@ -545,6 +545,37 @@ static f32 angle_between(bc_vec3_t a, bc_vec3_t b)
     return acosf(c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c);
 }
 
+/* One step from rest: the way and the angle are those of an acceleration that held
+ * through the whole step, a*t*t/2, not of its end speed. */
+TEST(a_follow_step_is_exact_for_a_held_acceleration)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    const f32 dt = 0.05f;
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    bc_ship_place(&ship, 0.0f, 0.0f, 0.0f);
+
+    /* Slow enough that the pull does not take hold within the step */
+    ship.told.speed = 2.0f;
+    ship.told.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.fwd = ship.told.fwd;
+    ship.up = ship.told.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_ship_follow_tick(&ship, cls, 1.0f, dt);
+    f32 a = cls->max_accel < 2.0f ? cls->max_accel : 2.0f;
+    ASSERT(fabsf(ship.pos.y - 0.5f * a * dt * dt) < 1e-6f);
+    ASSERT(fabsf(ship.speed - a * dt) < 1e-5f);
+
+    /* Told to head elsewhere: the first step turns half of what its end spin would */
+    ship.told.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+    bc_vec3_t before = ship.fwd;
+    ship.spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    bc_ship_follow_tick(&ship, cls, 1.0f, dt);
+    /* the cross product: acos cannot tell so small an angle */
+    f32 turned = bc_vec3_len(bc_vec3_cross(before, ship.fwd)), spin = bc_vec3_len(ship.spin);
+    ASSERT(spin > 0.0f);
+    ASSERT(fabsf(turned - 0.5f * spin * dt) < 0.1f * spin * dt);
+}
+
 TEST(copy_trails_a_turning_ship)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
@@ -1318,6 +1349,64 @@ TEST(repair_no_duplicates)
 
 /* === Run all tests === */
 
+/* A system made of parts that are all disabled is disabled; a part exactly at its
+ * threshold is not. */
+TEST(disabled_is_below_the_threshold_or_every_part)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 3);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 2, bc_make_ship_id(0), 0, 0);
+    int engines = find_subsystem_by_type(cls, "impulse_engine");
+    ASSERT(engines >= 0);
+    const bc_subsystem_def_t *e = &cls->subsystems[engines];
+    ASSERT(e->disabled_pct > 0.0f);
+
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct;
+    ASSERT(bc_ship_engine_power(&ship, cls) > 0.0f);
+    ship.subsystem_hp[engines] = e->max_condition * e->disabled_pct * 0.99f;
+    ASSERT(bc_ship_engine_power(&ship, cls) == 0.0f);
+
+    /* The phasers' own condition is whole, every bank is gone: no power drawn. */
+    int entry = find_ser_entry_for_type(cls, "phaser");
+    ASSERT(entry >= 0);
+    const bc_ss_entry_t *g = &cls->ser_list.entries[entry];
+    ASSERT(g->child_count > 1);
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);
+    for (int c = 1; c < g->child_count; c++) ship.subsystem_hp[g->child_hp_index[c]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 1.0f);         /* one bank still works */
+    ship.subsystem_hp[g->child_hp_index[0]] = 0.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    ASSERT(ship.efficiency[entry] == 0.0f);
+}
+
+TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 6);
+    ASSERT(cls);
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 5, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    int entry = find_ser_entry_for_type(cls, "cloak");
+    int shield = find_subsystem_by_type(cls, "shield");
+    ASSERT(entry >= 0 && shield >= 0);
+    ASSERT(bc_cloak_start(&ship, cls));
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 1.0f, 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_CLOAKED);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], false) >= 0);
+
+    ship.subsystem_hp[cls->ser_list.entries[entry].hp_index] = 1.0f;
+    bc_ship_power_tick(&ship, cls, 0.1f);
+    bc_cloak_tick(&ship, ship.efficiency[entry], 0.1f);
+    ASSERT(ship.cloak_state == BC_CLOAK_DECLOAKING);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) < 0);
+    for (int i = 0; i < 100; i++) bc_cloak_tick(&ship, 0.0f, 0.1f);
+    ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
@@ -1346,6 +1435,7 @@ TEST_MAIN_BEGIN()
     RUN(ship_serialize_galaxy);
     RUN(ship_create_packet);
     RUN(move_tick_advances_position);
+    RUN(a_follow_step_is_exact_for_a_held_acceleration);
     RUN(copy_trails_a_turning_ship);
     RUN(copies_that_meet_bounce);
     RUN(engine_power_follows_damage_and_settings);
@@ -1382,4 +1472,6 @@ TEST_MAIN_BEGIN()
     RUN(repair_auto_queue_takes_anything_damaged);
     RUN(destroyed_systems_take_no_repair_team);
     RUN(repair_no_duplicates);
+    RUN(disabled_is_below_the_threshold_or_every_part);
+    RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
 TEST_MAIN_END()

@@ -4426,6 +4426,162 @@
      "events": []
     }
    ]
+  }
+ ],
+  "repairqueue": [{
+    "version": 1,
+    "about": "More hurt systems than the Vor'cha's two crews: four are shot, a waiting one is moved up by hand, one is shot until it is gone, one is hit again after its repair, and the other player leaves and comes back while the crews work.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta aim Aft_Torpedo", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Impulse", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Starboard_Impulse", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Aft_Tractor", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Aft_Tractor", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Starboard_Impulse", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Aft_Torpedo", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }, {"version": 2, "about": "As version 1, but both warp engines are shot as well, each with a volley and in quick succession: in version 1 never more than three systems were listed, so only one waited for a crew.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta aim Port_Warp", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Starboard_Warp", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Impulse", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Aft_Tractor", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Aft_Tractor", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Aft_Tractor", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Impulse", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire secondary 1", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }, {"version": 3, "about": "More hurt systems than a Bird of Prey's one repair crew: several are shot, a waiting one is moved up by hand, one is shot until it is gone, one is hit again after its repair, and the other player leaves and comes back while the crew works. Versions 1 and 2 used a Vor'cha, whose two crews mended small damage before more than three systems were listed.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 6, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta aim Impulse_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Warp_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Star_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Star_Cannon", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Impulse_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }, {"version": 4, "about": "As version 3 with one-second bursts: in version 3 the Bird of Prey was destroyed before the queue could be worked.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 6, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta aim Impulse_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Warp_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Star_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "repair Star_Cannon", "watch": 2, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Port_Cannon", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta aim Impulse_Engines", "watch": 1, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 10, "answer": "done", "look": "hurt", "events": []},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "hurt lost players", "events": ["Beta here"]},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fly 0", "watch": 30, "answer": "done", "look": "hurt", "events": []}
+    ]
   }],
   "farflight": [{
    "version": 1,
@@ -7580,6 +7736,362 @@
      "watch": 15,
      "answer": "ordered",
      "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "As 1, where the ram alone never took both: the original's host leaves each ship next to no hull first. For the original only (ours has no such host).",
+   "setup": {
+    "mission": "Mission5",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {
+     "frags": 1
+    }
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host hull Beta 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 50",
+     "watch": 9,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fly 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }],
+  "ownsurvivor": [{
+   "version": 1,
+   "about": "Beta's own ship is the second in its own list (Alpha, Beta, a bot), so the stock restart leaves it on Beta's screen. Five restarts, each followed by Beta flying at Alpha, firing, dying and coming back; in the second and fourth Beta's ship choice stays open over the restart. Server of ours. Not graded: does Beta's game live, and what does it list?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {},
+    "seats": 3
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "crowd 1 900 galaxy 0,-120,0",
+     "watch": 3,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 6,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack Alpha",
+     "watch": 12,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }],
+  "contribreturns": [{
+   "version": 1,
+   "about": "As contribleaves, but who did the damage comes back before the victim dies: under which number is it credited, and what does the returner's new number have? The original keeps scores by number; ours by name (JOIN-22).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0"
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0"
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 8,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Alpha shield 1 falls"
+     ]
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 16,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
      "events": []
     }
    ]

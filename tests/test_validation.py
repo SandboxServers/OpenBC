@@ -162,7 +162,11 @@ def rule_cases():
         for old, new, stale in (("/* a { in a comment */", "// another", False),
                                 ("return 1;", "return 2;", False),
                                 ("700.0f", "800.0f", True),
-                                ("far <= reach", "far < reach", True)):
+                                ("far <= reach", "far < reach", True),
+                                ("a } in a string", "a } in another", True),
+                                ("a } in a string", "a }  in a string", True),
+                                ("return far <= reach;", "return  far <=  reach;", False),
+                                ("'}'", "'{'", True)):
             with open(os.path.join(ref, "Bank.cpp"), "w", encoding="ascii") as f:
                 f.write(REFERENCE["Bank.cpp"].replace(old, new))
             yield (f"stale after {old!r} is changed: {stale}",

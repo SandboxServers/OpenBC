@@ -6,6 +6,8 @@ import sqlite3
 import threading
 import time
 
+SETTLE = 600        # seconds until the alarms count although a source was never read
+
 
 def events_between(old, new):
     """What changed between two snapshots, as (kind, key, text). Pure, so it has tests."""
@@ -35,10 +37,11 @@ def events_between(old, new):
         for k, x in was.items():
             if k not in is_ and x['kind'] != 'watch':
                 out.append(('cleared', k, 'Cleared: ' + x['title']))
+    known = old.get('pulls') is not None        # none open is known too
     pa = {p['number']: p for p in (old.get('pulls') or {}).get('pulls', [])}
     for p in (new.get('pulls') or {}).get('pulls', []):
         o = pa.get(p['number'])
-        if pa and (not o or o['state'] != p['state']):
+        if known and (not o or o['state'] != p['state']):
             verb = {'open': 'opened', 'merged': 'merged', 'closed': 'closed'}[p['state']]
             out.append(('code', f'pr:{p["number"]}', f'PR #{p["number"]} {verb}: {p["title"]}'))
     ra, rb = old.get('records'), new.get('records')
@@ -79,7 +82,7 @@ class History:
         os.makedirs(config.state, exist_ok=True)
         self.path = os.path.join(config.state, 'history.sqlite')
         self.lock = threading.Lock()
-        self.last, self.sampled = {}, 0.0
+        self.last, self.sampled, self.began = {}, 0.0, 0.0
         with self.open() as db:
             db.execute('create table if not exists sample (at real, name text, value real)')
             db.execute('create index if not exists sample_at on sample (at)')
@@ -95,14 +98,16 @@ class History:
 
     def note(self, snap):
         now = snap['now']
-        found = events_between(self.last, snap) if self.last and not snap.get('starting') else []
-        if not snap.get('starting'):
-            keep = dict(self.last)
-            keep.update({k: v for k, v in snap.items() if v is not None})
-            self.last = keep
+        self.began = self.began or now
+        # Each part is compared once it has been read, whatever another still waits for. Only
+        # the alarms build on all parts: they begin when all are read, or after a while.
+        if snap.get('starting') and now - self.began < SETTLE:
+            snap = {k: v for k, v in snap.items() if k != 'alarms'}
+        found = events_between(self.last, snap) if self.last else []
+        self.last = {**self.last, **{k: v for k, v in snap.items() if v is not None}}
         with self.lock, self.open() as db:
             db.executemany('insert into event values (?,?,?,?)', [(now, *e) for e in found])
-            if now - self.sampled >= 60 and not snap.get('starting'):
+            if now - self.sampled >= 60:
                 self.sampled = now
                 db.executemany('insert into sample values (?,?,?)', [(now, k, v) for k, v in sample_of(snap).items()])
                 db.execute('delete from sample where at < ?', (now - 60 * 86400,))

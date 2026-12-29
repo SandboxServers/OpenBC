@@ -150,6 +150,12 @@ def port_free(port):
     return True
 
 
+def free_seat(first, taken):
+    """The lowest seat from first on that no fight has, never one of the campaign's."""
+    return next((n for n in range(first, first + 2 * MOST)
+                 if n not in taken and n not in lane.LABS), None)
+
+
 def idle_seconds():
     """How long nobody has touched this machine; None where that cannot be told."""
     if os.name != "nt":
@@ -500,6 +506,9 @@ class Worker(lane.WorkerLane):
                     wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
+            for kind in ("programs", "tools"):      # may have been made from a bad one
+                for done in glob.glob(self.path(kind, "*", "complete")):
+                    wire.remove(done)
         # Our programs and tools too. Not the labs: walking every seat's files takes
         # minutes on a slow system and grows with the seats.
         for kind in ("programs", "tools"):
@@ -740,6 +749,10 @@ class Worker(lane.WorkerLane):
                 slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
                 began = time.time()
                 if self.take_port(number) is None:
+                    if slot:
+                        self.gate.give(slot)
+                    if turn:
+                        turn.release()
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
                 self.takes_off(ident, True)
@@ -761,7 +774,7 @@ class Worker(lane.WorkerLane):
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.pack(out, began, beside)
+                self.pack(out, began, beside, (rc,))
                 unpacked = None
                 tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
@@ -787,7 +800,8 @@ class Worker(lane.WorkerLane):
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
-    def pack(self, out, began, beside=None):
+    def pack(self, out, began, beside=None, ran=None):
+        """ran: (the runner's exit code,) for a try that came to an end."""
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -795,6 +809,8 @@ class Worker(lane.WorkerLane):
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
+            if ran:             # of this try; the job's own are those of its last
+                about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:
                 about["fights beside"] = beside
             wire.write_json(run, about)
@@ -951,9 +967,7 @@ class Worker(lane.WorkerLane):
                 thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
-            first = self.config["first_lab"]
-            number = next((n for n in range(first, first + 2 * MOST)
-                           if n not in taken), None)
+            number = free_seat(self.config["first_lab"], taken)
             if number is None:
                 self.log(f"{job['id']}: no seat is free; the job's lease will run out")
                 continue

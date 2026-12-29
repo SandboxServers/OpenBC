@@ -24,7 +24,9 @@ the folder of the PC's fightslots.py, where more than one session flies games.
 
 With --second (and --watch) a second client of the original, from a lab of its own, takes
 a seat for a while, quits as a player does, is away and comes back (second.log,
-second2.log and so on). Now and then its game is just ended, as a crash would.
+second2.log and so on). It fights: every few seconds it is told whom to go for, with
+what and how fast, or to break away, and its own game does the rest. It takes another
+ship at every new life. Now and then its game is just ended, as a crash would.
 
 With --original the server is the original game's own, from that lab folder, not ours.
 It needs --watch: a dedicated server does not say when its round is over. After a
@@ -63,6 +65,11 @@ HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "errors", "kinds")
 SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
+THINK = (4, 12)         # seconds between its orders
+SPECIES = 15            # ships an original client can take: not the freighter, the 16th
+# What has a power slider; a ship that lacks one says so and nothing happens.
+SLIDERS = ("Phasers", "Disruptor_Cannons", "Compressors", "Torpedoes", "Impulse_Engines",
+           "Warp_Engines", "Shield_Generator", "Sensor_Array", "Tractors")
 
 
 class Tail:
@@ -231,6 +238,7 @@ class Watcher:
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
                  address="127.0.0.20", at="0 90 0"):
         self.slot = None
+        self.cloaked = self.towing = False
         if a.slots and name == "Watcher":
             sys.path.insert(0, a.slots)
             import fightslots
@@ -255,6 +263,33 @@ class Watcher:
         """Take what it reported; False once it is gone."""
         self.game.poll()
         return self.game.process.poll() is None and not self.dropped()
+
+    def command(self, chance, captains):
+        """One new order, as a captain of no great subtlety would give it."""
+        how = chance.choices(("attack", "phasers", "torpedoes", "hold"),
+                             (55, 15, 10, 20))[0]
+        # Holding its course at full speed is its way of breaking off.
+        speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
+        # And one thing done by hand; what was switched on is mostly switched off again.
+        what = chance.random()
+        if self.cloaked and what < 0.4:
+            deed, self.cloaked = "cloak 0", False
+        elif self.towing and what < 0.6:
+            deed, self.towing = "tow 0", False
+        elif what < 0.12:
+            deed, self.cloaked = "cloak 1", True
+        elif what < 0.22:
+            deed, self.towing = "tow 1", True
+        elif what < 0.45:
+            deed = f"power {chance.choice(SLIDERS)} {chance.randrange(0, 126, 25)}"
+        elif what < 0.50:
+            deed = f"phasers {chance.randrange(3)}"
+        else:
+            deed = f"fly {speed}"
+        self.game.acts += 1
+        self.game.order(do=how, target=chance.choice(captains + ["nearest"]),
+                        ship=chance.randint(1, SPECIES),
+                        act=f"{self.game.acts} {deed}")
 
     def quit(self):
         """Tell it to quit as a player does; look() says when it has."""
@@ -341,6 +376,7 @@ def run(a):
     watcher, watchers = None, 1
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
+    think_at = 0.0          # and when it gets its next order
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
     number = 0
@@ -434,6 +470,9 @@ def run(a):
             elif second and second.quitting is not None and now - second.quitting >= 30:
                 second.leave()                      # cut, or it would not quit
                 second, second_at = None, now + chance.uniform(*AWAY)
+            if second and second.quitting is None and now >= think_at:
+                second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]])
+                think_at = now + chance.uniform(*THINK)
             if failed >= HOPELESS:
                 why = f"{failed} joins failed one after another"
                 break

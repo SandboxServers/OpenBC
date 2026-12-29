@@ -28,10 +28,80 @@
 #define DODGE_CLEAR      6.0f    /* that much farther off it goes on */
 #define DODGE_LOOK_SEC   1.5f    /* two ships that close in are seen as nearer */
 #define TUBE_GAP_SEC     0.5f    /* between two tubes of a ship */
-#define TUBE_ARC         0.5236f /* a tube fires up to 30 degrees off its line */
+#define TUBE_ARC         0.5235984f /* 30 degrees to each side, and up or down */
 #define TORPEDO_RANGE    100.0f
-#define PULSE_RANGE      60.0f
-#define PULSE_GAP_SEC    0.8f
+#define PULSE_LIFETIME   8.0f    /* of a bolt whose script names none */
+/* A stock ship looks at what its cannons and tubes can do this often. */
+#define WEAPON_UPDATE_SEC 0.33f
+
+/* The class's tubes, as subsystem indices; returns how many. */
+static int tubes_of(const bc_ship_class_t *cls, int at[BC_MAX_TORPEDO_TUBES])
+{
+    int n = 0;
+    for (int i = 0; i < cls->subsystem_count && n < BC_MAX_TORPEDO_TUBES; i++)
+        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0) at[n++] = i;
+    return n;
+}
+
+static int tube_holds(const bc_subsystem_def_t *tube)
+{
+    if (tube->max_ready < 1) return 1;
+    return tube->max_ready < BOT_MAX_READY ? tube->max_ready : BOT_MAX_READY;
+}
+
+/* Puts a torpedo in a tube that has room, if one of the kind is left that is in no
+ * tube. The place that has reloaded longest stops. */
+static void load_tube(bot_ship_t *s, int tube, int holds)
+{
+    bot_tube_t *t = &s->tube[tube];
+    int left = s->store[s->st.torpedo_type], in_tubes = 0;
+    for (int i = 0; i < BC_MAX_TORPEDO_TUBES; i++) in_tubes += s->tube[i].ready;
+    if (t->ready >= holds || (left >= 0 && left - in_tubes <= 0)) return;
+    t->ready++;
+    int longest = -1;
+    for (int i = 0; i < holds; i++)
+        if (t->reload[i] > (longest < 0 ? -1.0f : t->reload[longest])) longest = i;
+    if (longest >= 0) t->reload[longest] = -1.0f;
+}
+
+/* A new ship's tubes are full, as far as what it carries goes. */
+static void fill_tubes(bot_ship_t *s)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++) s->store[i] = s->cls->torpedo_store[i];
+    for (int k = 0; k < n; k++) {
+        int holds = tube_holds(&s->cls->subsystems[at[k]]);
+        for (int i = 0; i < BOT_MAX_READY; i++) s->tube[k].reload[i] = -1.0f;
+        s->tube[k].fired = -1000.0f;
+        for (int i = 0; i < holds; i++) load_tube(s, k, holds);
+    }
+    s->torpedo_fired = -1000.0f;
+    s->tube_last = -1;
+}
+
+/* Each emptied place reloads by itself, at the power the torpedo system gets. */
+static void reload_tubes(bot_ship_t *s, f32 dt)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    for (int k = 0; k < n; k++) {
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[at[k]];
+        int holds = tube_holds(ss);
+        f32 power = bc_ship_power_to(&s->st, s->cls, at[k]);
+        for (int i = 0; i < holds && s->tube[k].ready < holds; i++) {
+            if (s->tube[k].reload[i] < 0.0f) continue;
+            s->tube[k].reload[i] += power * dt;
+            if (s->tube[k].reload[i] > ss->reload_delay) load_tube(s, k, holds);
+        }
+    }
+}
+
+/* Has a tube a torpedo in it that it could launch, but for the time? */
+static bool tube_loaded(const bot_ship_t *s, int tube)
+{
+    return s->tube[tube].ready > 0 && bc_combat_can_fire_torpedo(&s->st, s->cls, tube);
+}
 
 void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
                    i32 object_id, u8 slot, u8 team, bc_vec3_t pos)
@@ -48,8 +118,36 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
     s->home = pos;
     s->sent_abs = pos;
     s->aim_sub = -1;
+    s->weapon_due = WEAPON_UPDATE_SEC;        /* the first update is at once */
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) s->pulse_fired[i] = -1000.0f;
+    s->pulse_last = -1;
+    fill_tubes(s);
     s->phaser_range = 60.0f;
     s->torpedo_range = TORPEDO_RANGE;
+}
+
+int bot_ship_next_kind(const bot_ship_t *s)
+{
+    for (int step = 1; step < BC_MAX_AMMO_TYPES; step++) {
+        int kind = (s->st.torpedo_type + step) % BC_MAX_AMMO_TYPES;
+        if (s->cls->torpedo_types[kind] && s->store[kind] != 0) return kind;
+    }
+    return -1;
+}
+
+void bot_ship_load_kind(bot_ship_t *s, int kind)
+{
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    if (kind < 0 || kind >= BC_MAX_AMMO_TYPES || kind == s->st.torpedo_type) return;
+    s->st.torpedo_type = (u8)kind;
+    for (int k = 0; k < n; k++) {
+        s->tube[k].ready = 0;
+        for (int i = 0; i < tube_holds(&s->cls->subsystems[at[k]]); i++)
+            s->tube[k].reload[i] = 0.0f;
+    }
+    /* What flies, and at what speed, is the new kind's from here on. */
+    if (s->kinds[kind]) s->torpedo = s->kinds[kind];
 }
 
 /* --- Spawn message --- */
@@ -114,13 +212,22 @@ int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size)
 
 /* --- Flying --- */
 
+f32 bot_ship_engines(const bot_ship_t *s)
+{
+    return bc_ship_engine_power(&s->st, s->cls);
+}
+
+/* `wanted` is what the helm asks of whole engines at the normal setting; damage and
+ * the engine slider scale what they give, and how fast they get there. */
 static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
 {
-    f32 step = s->cls->max_accel * dt;
+    f32 engines = bot_ship_engines(s);
+    wanted *= engines;
+    f32 step = s->cls->max_accel * engines * dt;
     f32 diff = wanted - s->st.speed;
     if (diff > step) diff = step;
     if (diff < -step) diff = -step;
-    bc_ship_set_speed(&s->st, s->cls, s->st.speed + diff);
+    s->st.speed = fmaxf(s->st.speed + diff, 0.0f);      /* at 125 % past class speed */
 }
 
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
@@ -205,9 +312,9 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
-        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
     } else if (turn) {
-        bc_ship_turn_toward(&s->st, s->cls, aim, dt);
+        bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
     }
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
@@ -439,24 +546,77 @@ static void fire_phasers(bot_ship_t *s, const bot_target_t *target, f32 dt,
     }
 }
 
-/* Is a world direction within the arc of a tube? */
-static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
-                       bc_vec3_t dir)
+/* A world direction in the ship's own frame: right, forward, up. */
+static bc_vec3_t in_ship(const bc_ship_state_t *st, bc_vec3_t v)
+{
+    return (bc_vec3_t){ bc_vec3_dot(v, bc_vec3_cross(st->fwd, st->up)),
+                        bc_vec3_dot(v, st->fwd), bc_vec3_dot(v, st->up) };
+}
+
+static bc_vec3_t own_velocity(const bot_ship_t *s)
+{
+    return bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed), s->push);
+}
+
+/* The point of a target that is aimed at, where it is now: the chosen subsystem,
+ * else the hull. */
+static bc_vec3_t aim_point(const bot_target_t *target, int sub)
+{
+    const bc_ship_class_t *cls = target->cls;
+    int i = sub >= 0 && sub < cls->subsystem_count ? sub : bc_ship_hull_index(cls);
+    if (i < 0) return target->pos;
+    bc_vec3_t at = cls->subsystems[i].position;
+    bc_vec3_t right = bc_vec3_cross(target->fwd, target->up);
+    bc_vec3_t world = bc_vec3_add(target->pos, bc_vec3_scale(right, at.x));
+    world = bc_vec3_add(world, bc_vec3_scale(target->fwd, at.y));
+    return bc_vec3_add(world, bc_vec3_scale(target->up, at.z));
+}
+
+/* Is a point, seen from a weapon (in the ship's frame), in front of it and within
+ * the angles sideways and up or down of the way it faces? */
+static bool in_arc(bc_vec3_t off, bc_vec3_t forward, bc_vec3_t right, bc_vec3_t up,
+                   const f32 width[2], const f32 height[2])
+{
+    f32 ahead = bc_vec3_dot(off, forward);
+    if (ahead <= 0.0f) return false;
+    f32 side = atan2f(bc_vec3_dot(off, right), ahead);
+    f32 above = atan2f(bc_vec3_dot(off, up), ahead);
+    return side >= width[0] && side <= width[1] &&
+           above >= height[0] && above <= height[1];
+}
+
+/* The way a tube faces, in the ship's frame. */
+static bc_vec3_t tube_out(const bc_subsystem_def_t *tube)
 {
     bc_vec3_t out = { 0.0f, 1.0f, 0.0f };
-    if (bc_vec3_len(tube->direction) > 0.5f) out = tube->direction;
-    bc_vec3_t from = bc_combat_ship_to_world(&s->st, out);
-    from = bc_vec3_normalize(bc_vec3_sub(from, s->st.pos));
-    return bc_vec3_dot(from, dir) > cosf(TUBE_ARC);
+    if (bc_vec3_len(tube->direction) > 0.5f) out = bc_vec3_normalize(tube->direction);
+    return out;
+}
+
+/* Is the point aimed at, where it is now, ahead of the tube and within its arc,
+ * sideways and up or down each by itself? A tube does not ask where the target
+ * will be: the torpedo steers there. */
+static bool tube_bears(const bot_ship_t *s, const bc_subsystem_def_t *tube,
+                       bc_vec3_t point)
+{
+    static const f32 arc[2] = { -TUBE_ARC, TUBE_ARC };
+    bc_vec3_t forward = tube_out(tube), right = tube->right;
+    if (bc_vec3_len(right) < 0.5f) {
+        right = bc_vec3_cross(forward, (bc_vec3_t){ 0.0f, 0.0f, 1.0f });
+        if (bc_vec3_len(right) < 0.5f) right = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        right = bc_vec3_normalize(right);
+    }
+    bc_vec3_t from = bc_combat_ship_to_world(&s->st, tube->damage_point);
+    return in_arc(in_ship(&s->st, bc_vec3_sub(point, from)), forward, right,
+                  bc_vec3_cross(right, forward), arc, arc);
 }
 
 bool bot_ship_volley_ready(const bot_ship_t *s)
 {
     int tubes = 0, ready = 0;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
-        if (strcmp(s->cls->subsystems[i].type, "torpedo_tube") != 0) continue;
-        ready += bc_combat_can_fire_torpedo(&s->st, s->cls, tubes++) ? 1 : 0;
-    }
+    int at[BC_MAX_TORPEDO_TUBES];
+    tubes = tubes_of(s->cls, at);
+    for (int k = 0; k < tubes; k++) ready += tube_loaded(s, k) ? 1 : 0;
     /* Half of them bear at most, ahead or astern. */
     int need = tubes > 2 ? tubes / 2 : tubes;
     return tubes > 0 && ready >= (s->volley && s->volley < need ? s->volley : need);
@@ -465,70 +625,118 @@ bool bot_ship_volley_ready(const bot_ship_t *s)
 static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
                          bot_emit_fn emit, void *ctx)
 {
-    if (!s->torpedo || s->tube_wait > 0.0f ||
-        bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
+    if (!s->torpedo || bc_vec3_dist(s->st.pos, target->pos) > s->torpedo_range)
         return;
-    int tube = -1;
     /* Wait until enough can go at once. */
     if (s->volley && !s->in_volley && !bot_ship_volley_ready(s)) return;
-    for (int i = 0; i < s->cls->subsystem_count; i++) {
+    int at[BC_MAX_TORPEDO_TUBES];
+    int n = tubes_of(s->cls, at);
+    bool waiting = false;
+    /* From the tube after the one that fired last. */
+    for (int tried = 0; tried < n; tried++) {
+        int tube = (s->tube_last + 1 + tried) % n, i = at[tube];
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
-        if (strcmp(ss->type, "torpedo_tube") != 0) continue;
-        tube++;
-        if (!bc_combat_can_fire_torpedo(&s->st, s->cls, tube)) continue;
+        bot_tube_t *t = &s->tube[tube];
+        if (!tube_loaded(s, tube) || !tube_bears(s, ss, aim_point(target, s->aim_sub)))
+            continue;
+        if (s->weapon_time - s->torpedo_fired < TUBE_GAP_SEC ||
+            s->weapon_time - t->fired < ss->immediate_delay) {
+            waiting = true;
+            continue;
+        }
 
-        bc_vec3_t pos;
-        f32 speed;
-        bc_combat_torpedo_launch(&s->st, s->cls, s->st.subsys_obj_id[i],
-                                 s->torpedo->launch_speed, &pos, &speed);
-        f32 time = speed > 0.0f ? bc_vec3_dist(target->pos, pos) / speed : 0.0f;
-        bc_vec3_t to = bc_vec3_add(target->pos, bc_vec3_scale(target->vel, time));
-        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, pos));
-        if (!tube_bears(s, ss, dir)) continue;
+        /* It leaves along the tube at the ship's velocity plus its launch speed,
+         * and the message says which way that is. */
+        bc_vec3_t out = bc_vec3_sub(bc_combat_ship_to_world(&s->st, tube_out(ss)),
+                                    s->st.pos);
+        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_add(
+            bc_vec3_scale(out, s->torpedo->launch_speed), own_velocity(s)));
 
         u8 msg[32];
         i32 tube_id = s->st.subsys_obj_id[i];
-        s->st.torpedo_cooldown[tube] = ss->reload_delay;
         int len = bc_build_torpedo_fire(msg, sizeof(msg), tube_id,
                                         (u8)(s->st.owner_slot + 2),
                                         dir.x, dir.y, dir.z, true,
                                         target->object_id,
                                         hull_aim(target->cls, s->aim_sub));
         if (len > 0) emit(ctx, msg, len);
-        s->tube_wait = TUBE_GAP_SEC;
+        t->ready--;
+        t->fired = s->torpedo_fired = s->weapon_time;
+        if (s->store[s->st.torpedo_type] > 0) s->store[s->st.torpedo_type]--;
+        for (int place = 0; place < tube_holds(ss); place++) {
+            if (t->reload[place] > 0.0f) continue;
+            t->reload[place] = 0.0f;
+            break;
+        }
+        s->tube_last = tube;
         s->in_volley = true;
         s->torpedoes_fired++;
         return;
     }
-    s->in_volley = false;
+    if (!waiting) s->in_volley = false;
 }
 
-/* Every cannon that is charged, bears and has waited fires a bolt at where the
- * target will be. A shot takes discharge_rate off the charge; no stock run has
- * measured that, and the server allows four a second. */
-static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
+/* Can a bolt of this cannon still arrive, and which way is it to be sent? It
+ * closes at its launch speed plus both ships' speeds towards each other, and has
+ * to get there within its life. The arcs are asked about the place the target
+ * will be, less what the ship's own motion adds to the bolt, from the cannon. */
+static bool cannon_reaches(const bot_ship_t *s, const bc_subsystem_def_t *ss,
+                           const bot_target_t *target, bc_vec3_t *dir)
+{
+    bc_vec3_t from = bc_combat_ship_to_world(&s->st, ss->damage_point);
+    bc_vec3_t at = aim_point(target, s->aim_sub);
+    bc_vec3_t to = bc_vec3_sub(at, from), vel = own_velocity(s);
+    f32 dist = bc_vec3_len(to);
+    if (dist <= 0.0f) return false;
+    f32 closing = s->pulse_speed + bc_vec3_dot(bc_vec3_sub(vel, target->vel), to) / dist;
+    f32 life = s->pulse_lifetime > 0.0f ? s->pulse_lifetime : PULSE_LIFETIME;
+    if (closing <= 0.0f || dist / closing > life) return false;
+    bc_vec3_t lead = bc_vec3_add(at, bc_vec3_scale(bc_vec3_sub(target->vel, vel),
+                                                   dist / closing));
+    bc_vec3_t off = bc_vec3_sub(lead, from);
+    if (bc_vec3_len(off) > 30.0f * closing) return false;
+
+    bc_vec3_t forward = { 0.0f, 1.0f, 0.0f }, up = { 0.0f, 0.0f, 1.0f };
+    if (bc_vec3_len(ss->forward) > 0.5f) forward = ss->forward;
+    if (bc_vec3_len(ss->up) > 0.5f) up = ss->up;
+    if (!in_arc(in_ship(&s->st, off), forward, bc_vec3_cross(forward, up), up,
+                ss->arc_width, ss->arc_height))
+        return false;
+    *dir = bc_vec3_normalize(off);
+    return true;
+}
+
+/* At a weapon update every cannon that is charged, bears and has had its
+ * cooldown fires a bolt at where the target will be; a single-fire group only the
+ * first such, looking from the one that fired last. A shot takes discharge_rate
+ * off the charge; no stock run has measured that, and the server allows four a
+ * second. */
+static void fire_pulses(bot_ship_t *s, const bot_target_t *target,
                         bot_emit_fn emit, void *ctx)
 {
-    int bank = -1;
+    int cannon[BC_MAX_PHASER_BANKS], banks[BC_MAX_PHASER_BANKS], count = 0, bank = -1;
     for (int i = 0; i < s->cls->subsystem_count; i++) {
         const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
         bool pulse = strcmp(ss->type, "pulse_weapon") == 0;
         if (!pulse && strcmp(ss->type, "phaser") != 0) continue;
-        if (++bank >= BC_MAX_PHASER_BANKS) return;
+        if (++bank >= BC_MAX_PHASER_BANKS) break;
         if (!pulse) continue;
-        if (s->pulse_wait[i] > 0.0f) s->pulse_wait[i] -= dt;
-        if (!target || s->pulse_wait[i] > 0.0f || s->pulse_speed <= 0.0f ||
+        cannon[count] = i;
+        banks[count++] = bank;
+    }
+    if (!target || s->pulse_speed <= 0.0f || count == 0) return;
+
+    int from = s->cls->pulses_single ? (s->pulse_last < 0 ? 0 : s->pulse_last)
+                                     : s->pulse_last + 1;
+    for (int n = 0; n < count; n++) {
+        int k = (from + n) % count, i = cannon[k];
+        const bc_subsystem_def_t *ss = &s->cls->subsystems[i];
+        bank = banks[k];
+        if (s->pulse_fired[i] + ss->cooldown_time > s->weapon_time ||
             !bc_combat_can_fire_phaser(&s->st, s->cls, bank))
             continue;
-        f32 dist = bc_vec3_dist(s->st.pos, target->pos);
-        bc_vec3_t to = bc_vec3_add(target->pos,
-                                   bc_vec3_scale(target->vel, dist / s->pulse_speed));
-        bc_vec3_t dir = bc_vec3_normalize(bc_vec3_sub(to, s->st.pos));
-        bc_vec3_t out = bc_vec3_sub(bc_combat_ship_to_world(&s->st, ss->forward),
-                                    s->st.pos);
-        if (dist > PULSE_RANGE ||
-            bc_vec3_dot(bc_vec3_normalize(out), dir) < cosf(ss->arc_width[1]))
-            continue;
+        bc_vec3_t dir;
+        if (!cannon_reaches(s, ss, target, &dir)) continue;
         u8 msg[32];
         int len = bc_build_pulse_fire(msg, sizeof(msg), s->st.subsys_obj_id[i],
                                       (u8)(s->st.owner_slot + 2), dir.x, dir.y, dir.z,
@@ -537,7 +745,9 @@ static void fire_pulses(bot_ship_t *s, const bot_target_t *target, f32 dt,
         if (len > 0) emit(ctx, msg, len);
         s->st.phaser_charge[bank] = fmaxf(0.0f, s->st.phaser_charge[bank] -
                                                 ss->discharge_rate);
-        s->pulse_wait[i] = PULSE_GAP_SEC;
+        s->pulse_fired[i] = s->weapon_time;
+        s->pulse_last = k;
+        if (s->cls->pulses_single) break;
     }
 }
 
@@ -545,11 +755,15 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx)
 {
     bc_combat_charge_tick(&s->st, s->cls, 1.0f, dt);
-    bc_combat_torpedo_tick(&s->st, s->cls, dt);
-    if (s->tube_wait > 0.0f) s->tube_wait -= dt;
     if (target && (target->cloaked || !target->cls)) target = NULL;
 
     fire_phasers(s, (s->weapons & BOT_PHASERS) ? target : NULL, dt, emit, ctx);
-    fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, dt, emit, ctx);
+    s->weapon_due += dt;
+    if (s->weapon_due < WEAPON_UPDATE_SEC) return;
+    f32 step = s->weapon_due - fmodf(s->weapon_due, WEAPON_UPDATE_SEC);
+    s->weapon_due -= step;
+    s->weapon_time += step;
+    fire_pulses(s, (s->weapons & BOT_PULSES) ? target : NULL, emit, ctx);
     if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
+    reload_tubes(s, step);
 }

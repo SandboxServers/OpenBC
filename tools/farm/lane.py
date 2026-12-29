@@ -7,11 +7,13 @@ The scheduler keeps, in its folder:
     campaign-next.json  each host's next session number
 """
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import time
+import zlib
 
 import wire
 
@@ -40,6 +42,25 @@ def told(said):
     if isinstance(said.get("last"), list):
         out["last"] = [str(x)[:200] for x in said["last"][-5:]]
     return out
+
+
+def session_id(worker, number):
+    """c-HOST-N, at most 32 letters as a job's id is: a long name is cut, never the number,
+    and a checksum of the whole name keeps two that begin alike apart."""
+    ident = f"c-{worker}-{number}"
+    if len(ident) <= 32:
+        return ident
+    tail = f"-{zlib.crc32(worker.encode()):08x}-{number}"
+    return f"c-{worker[:30 - len(tail)]}{tail}"
+
+
+def glimpse(path, default):
+    """A file a running session keeps replacing: default if it cannot be read just now.
+    Windows refuses to open one in the moment it is replaced."""
+    try:
+        return wire.read_json(path, default)
+    except (OSError, ValueError):
+        return default
 
 
 class SchedulerLane:
@@ -73,11 +94,12 @@ class SchedulerLane:
                 mine = True
         build = config.get("build")
         if mine or not said.get("free campaign") or not host.get("on") or not build \
+                or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
             return [], end
         counts = wire.read_json(self.path("campaign-next.json"), {})
         number = counts.get(worker, 0)
-        job = {"id": f"c-{worker}-{number}"[:32], "runner": "campaign", "scene": "campaign",
+        job = {"id": session_id(worker, number), "runner": "campaign", "scene": "campaign",
                "mark": "", "server": "ours", "other": "client", "speed": 1, "seed": 0,
                "minutes": 240, "switches": [], "draw": False, "tap": False, "link": {},
                "session": number, "build": build["name"],
@@ -161,10 +183,18 @@ class WorkerLane:
                         {"rc": rc, "note": note, "tries": tries})
 
     def campaign_port(self):
-        """The lane's own port, or the next one up that nothing holds: see Worker.take_port."""
+        """The lane's own port, or the next one up that nothing holds and no fight was given:
+        noted in the fights' table, under their lock, see Worker.take_port. None free: no
+        session."""
         from worker import port_free
-        return next((p for p in range(PORT, PORT + 10) if port_free(p) and port_free(p + 500)),
-                    PORT)
+        with self.counting:
+            taken = {p for n, p in self.ports.items() if n != "campaign"}
+            port = next((p for p in range(PORT, PORT + 10)
+                         if p not in taken and port_free(p) and port_free(p + 500)), None)
+            if port is None:
+                raise OSError(f"no port from {PORT} to {PORT + 9} is free")
+            self.ports["campaign"] = port
+            return port
 
     def fly_campaign(self, job, stop, end):
         """One session, for hours. stop: the worker ends; end: the session is to."""
@@ -200,6 +230,8 @@ class WorkerLane:
             note = f"{type(error).__name__}: {error}"[:300]
         finally:
             self.live.pop(ident, None)
+            with self.counting:
+                self.ports.pop("campaign", None)
         if rc != 0:
             note = f"broken off: {note or 'it ended with ' + str(rc)}"[:400]
         self.campaign_close(ident, rc, note, began)
@@ -217,7 +249,7 @@ class WorkerLane:
             over, why, asked, state = time.monotonic() + seconds, "", None, {}
             try:
                 while process.poll() is None:
-                    state = wire.read_json(os.path.join(out, "state.json"), state)
+                    state = glimpse(os.path.join(out, "state.json"), state)
                     self.live[ident] = {**self.live.get(ident, {}), **told(state)}
                     if asked is None and (stop.is_set() or end.is_set()
                                           or time.monotonic() > over):
@@ -226,13 +258,15 @@ class WorkerLane:
                         asked = time.monotonic()
                     if asked is not None:
                         if os.path.isdir(out):
-                            open(os.path.join(out, "stop"), "w").close()
+                            with contextlib.suppress(OSError):
+                                open(os.path.join(out, "stop"), "w").close()
                         if time.monotonic() - asked > GRACE:
                             return 1, why + ", and did not end by itself"
                     time.sleep(1)
-                said = wire.read_json(os.path.join(out, "session.json"), {})
+                said = glimpse(os.path.join(out, "session.json"), {})
                 why = why or str((said or {}).get("why") or (said or {}).get("ended")
-                                 or state.get("ended") or "")
+                                 or (state.get("ended") if isinstance(state, dict) else "")
+                                 or "")
                 return process.returncode, why[:300]
             finally:
                 tree.kill(process)

@@ -32,6 +32,16 @@ KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged FROM '
 WORDS = ('run', 'source', 'server', 'machine', 'build', 'scene')
 
 
+class Stay(urllib.request.HTTPRedirectHandler):
+    """No redirect is followed: it would take the account's password along."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+ask_store = urllib.request.build_opener(Stay).open
+
+
 def state_of(p):
     """What became of one program's rows. While it sends, a gap may only be a batch still
     on its way, so gaps are counted once it is done."""
@@ -42,7 +52,7 @@ def state_of(p):
     return 'gaps' if p['missing'] > 0 or p['lost'] > 0 else 'whole'
 
 
-def health(path, ask=urllib.request.urlopen):
+def health(path, ask=ask_store):
     """Who sent in the last day and whether it arrived, by run."""
     def number(x):
         return float(x or 0)
@@ -86,7 +96,7 @@ def reading(path, ask, read):
     return out
 
 
-def look(path, ask=urllib.request.urlopen):
+def look(path, ask=ask_store):
     def read(rows):
         row = rows(QUERY)[0]
         # ClickHouse gives 64-bit numbers as strings.

@@ -8,6 +8,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
@@ -581,7 +582,7 @@ TEST(a_client_fires_only_what_is_its_own)
     bc_peer_t *p = &g_peers.peers[1];
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     const i32 mine = bc_make_ship_id(0), theirs = bc_make_ship_id(1);
-    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     bc_player_id_take(&g_player_ids, 1, 0);
     p->state = PEER_IN_GAME;
@@ -605,7 +606,9 @@ TEST(a_client_fires_only_what_is_its_own)
     for (int i = 0; i < 3; i++) {
         for (int own = 0; own < 2; own++) {
             u8 msg[64] = { KINDS[i] };
-            i32 id = (own ? mine : theirs) + 3;
+            /* a Vor'cha's beam system, its first torpedo tube and its first cannon */
+            i32 id = (own ? mine : theirs) + (KINDS[i] == BC_OP_TORPEDO_FIRE ? 10 :
+                                              KINDS[i] == BC_OP_PULSE_FIRE ? 7 : 4);
             int len = KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14;
             if (KINDS[i] == BC_OP_START_FIRING)
                 len = test_event_message(msg, KINDS[i], (u32)id);
@@ -617,6 +620,7 @@ TEST(a_client_fires_only_what_is_its_own)
         }
     }
     bc_reliable_clear(heard);
+    g_peers.peers[2].object_id = theirs;        /* the other has a ship */
     player_sends_event(BC_OP_SUBSYS_STATUS, theirs + 1);
     player_sends_event(BC_OP_STOP_FIRING, theirs + 1);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
@@ -1242,8 +1246,11 @@ TEST(a_restart_removes_what_each_was_given)
     u8 restart = BC_MSG_RESTART;
     g_peers.peers[2].state = PEER_IN_GAME;
     bc_reliable_clear(q);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
     bc_handle_payload(1, &restart, 1);
     const int given = removals_queued(q);
+    /* the captain too: their own old ship can stay on their own screen */
+    const int own = removals_queued(&g_peers.peers[1].reliable_out);
     int before = 0;                                     /* deletes ahead of the restart */
     for (const bc_reliable_entry_t *e = q->first; e && e->data[5] != BC_MSG_RESTART; e = e->next)
         before += e->data[5] == BC_OP_DESTROY_OBJ;
@@ -1264,6 +1271,7 @@ TEST(a_restart_removes_what_each_was_given)
     const int loading = removals_queued(q);
     wreck_done(q);
     ASSERT_EQ_INT(given, 2);
+    ASSERT_EQ_INT(own, 2);
     ASSERT_EQ_INT(before, 0);
     ASSERT_EQ_INT(again, 0);
     ASSERT_EQ_INT(newcomer, 0);
@@ -1467,6 +1475,55 @@ TEST(who_has_left_can_reach_the_score_limit)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* The starbase fires at what its sensors show, and remembers nothing: an attacker
+ * out of range is passed over, and dropped again once it is out. */
+TEST(starbase_picks_only_targets_its_sensors_show)
+{
+    static bc_gunnery_t guns;
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&guns, 0, sizeof(guns));
+    memset(&g_world, 0, sizeof(g_world));
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int base = bc_registry_find_ship_index(&g_registry, 30);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base);
+    ASSERT(cls && cls->sensor_range == 12000.0f);
+
+    bc_peer_t *me = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&me->ship, cls, base, 0x3FFFFFFF, 0, 1);
+    bc_ship_assign_subsystem_ids(&me->ship, cls);
+    me->class_index = base;
+    me->has_ship = true;
+    int akira = bc_registry_find_ship_index(&g_registry, 1);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *t = &g_peers.peers[i];
+        bc_ship_init(&t->ship, bc_registry_get_ship(&g_registry, akira), akira,
+                     0x3FFFFFFF + i * 0x40000, (u8)i, 0);
+        t->class_index = akira;
+        t->has_ship = true;
+    }
+    g_peers.peers[1].ship.pos.y = 12001.0f;     /* just out */
+    g_peers.peers[2].ship.pos.y = 12000.0f;     /* just in */
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[1].ship.object_id);
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[2].ship.object_id);
+
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[2].ship.object_id);
+
+    g_peers.peers[2].ship.pos.y = 12001.0f;     /* fired at, but not kept in sight */
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, -1);
+
+    g_peers.peers[1].ship.pos.y = 100.0f;
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+
+    /* No bank reaches it for long: the next one's turn, but that one is not seen. */
+    for (int i = 0; i < 20; i++) {
+        bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+        ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+    }
+}
+
 /* The score is back as soon as the name is read, while the player still loads. */
 TEST(a_returner_who_is_still_loading_gets_the_points)
 {
@@ -1499,6 +1556,38 @@ TEST(two_wrecks_of_one_seat_each_end_with_their_repairs)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
     bc_wrecks_burn_out(20.0f);
     ASSERT_EQ(told_of(3, BC_OP_PYTHON_EVENT), 4);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
+/* A newcomer's ship can have the number of the seat's wreck: what that one still had to
+ * repair is not told of the new ship. */
+TEST(a_ship_with_its_wrecks_number_gets_none_of_its_repairs)
+{
+    damage_and_leave("Gone");
+    bc_peer_t *p = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_wrecks_burn_out(1000.0f);      /* what earlier tests left burning */
+    bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(0), 1, 0);
+    bc_ship_assign_subsystem_ids(&p->ship, cls);
+    p->class_index = idx;
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    bc_lose_leaving_ship(1);
+
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0,
+                 (u8)bc_player_id_of(&g_player_ids, 1));
+    u8 create[512];
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Next",
+                                   g_system_table[g_system_index].key,
+                                   create, sizeof(create));
+    ASSERT(len > 3);
+    bc_handle_payload(1, create, len);
+    ASSERT(p->has_ship);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+    bc_wrecks_burn_out(20.0f);
+    ASSERT_EQ(told_of(3, BC_OP_PYTHON_EVENT), 0);
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
@@ -1703,8 +1792,48 @@ TEST(a_leavers_wreck_that_is_dropped_is_not_told_of)
     ASSERT_EQ(updates_for(2), dropped);
 }
 
+/* In a team game the points of who has left count for their side, once, and can end
+ * the round; of who came back on the other side, for that side only. */
+TEST(a_leavers_points_count_for_one_team)
+{
+    i32 number = damage_and_leave("Gone");      /* 100 points pending */
+    g_gone_scores[number].team_id = 0;
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    g_damage_ledger[1][3].hull_damage = 0.0f;
+    g_team_mode = true;
+    g_team_scores[0] = 9900;
+    g_frag_limit = 1;
+    g_use_score_limit = true;
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_team_scores[0], 10000);
+    ASSERT_EQ(g_team_scores[1], 0);
+    ASSERT(g_game_ended);
+    g_game_ended = false;
+
+    number = damage_and_leave("Gone");
+    g_gone_scores[number].team_id = 0;
+    memset(g_team_scores, 0, sizeof(g_team_scores));
+    g_damage_ledger[1][3].hull_damage = 0.0f;
+    g_team_mode = true;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Gone");
+    bc_player_id_take(&g_player_ids, 2, 0);
+    bc_try_restore_reconnect_score(2, "Gone");
+    g_player_teams[2] = 1;                      /* comes back on the other side */
+    bc_lose_leaving_ship(1);
+    ASSERT_EQ(g_team_scores[0], 0);
+    ASSERT_EQ(g_team_scores[1], 100);
+    ASSERT_EQ(g_player_scores[2], 100);
+    g_game_ended = false;
+    g_frag_limit = -1;
+    g_team_mode = false;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
+}
+
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
+    RUN(starbase_picks_only_targets_its_sensors_show);
     RUN(a_lost_ship_is_not_marked);
     RUN(a_new_ship_has_no_holes);
     RUN(a_new_round_has_no_holes);
@@ -1749,8 +1878,10 @@ TEST_MAIN_BEGIN()
     RUN(who_comes_back_has_what_was_earned_meanwhile);
     RUN(more_contributors_than_one_message_takes_are_all_told);
     RUN(who_has_left_can_reach_the_score_limit);
+    RUN(a_leavers_points_count_for_one_team);
     RUN(a_returner_who_is_still_loading_gets_the_points);
     RUN(two_wrecks_of_one_seat_each_end_with_their_repairs);
+    RUN(a_ship_with_its_wrecks_number_gets_none_of_its_repairs);
     RUN(damage_to_a_replaced_ship_counts_for_nobody);
     RUN(mission5_ends_on_the_defenders_kills_only);
     RUN(a_limit_of_kills_is_announced_as_the_score_limit);

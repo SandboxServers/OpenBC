@@ -20,6 +20,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -133,9 +134,13 @@ def python_zip(target, prefix=None):
                     z.write(full, os.path.relpath(full, prefix).replace(os.sep, "/"))
 
 
+# What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+
+
 def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py"):
+        for name in KIT:
             z.write(os.path.join(HERE, name), name)
 
 
@@ -613,9 +618,9 @@ def campaign(args):
             if "tools/campaign_session.py" not in files:
                 raise ValueError(f"{args.tools} has no tools/campaign_session.py")
             marks["tools"] = wire.Store(os.path.join(args.state, "store")).add(files)
-        files = {**programs_files(args.bin),
-                 **under(ROOT, "data/vanilla-1.1/**", "manifests/*.json",
-                         "manifests/vanilla-1.1-answers.txt")}
+        wanted = ("data/vanilla-1.1/**", "manifests/*.json", "manifests/vanilla-1.1-answers.txt")
+        # What lies with the programs is what they were tried with: it goes before ours.
+        files = {**under(ROOT, *wanted), **programs_files(args.bin), **under(args.bin, *wanted)}
         marks["programs"] = wire.Store(os.path.join(args.state, "store")).add(files)
         config["build"] = {"name": args.build, **marks}
         config["out"] = os.path.abspath(args.out or config["out"])
@@ -641,6 +646,11 @@ def fleet_report(args):
     return 0
 
 
+def first_try(folders):
+    """The folder of a job's first try among those that came home (later ones are -againN)."""
+    return next((x for x in folders if not re.search(r"-again\d+(-r\d+)?$", x)), folders[0])
+
+
 def qualify(args):
     out = os.path.abspath(args.out)
     marks = register(args.state, args)
@@ -664,9 +674,11 @@ def qualify(args):
         runs = {}
         for r in records:
             done = queue[r["job"]["id"]]
-            if done["state"] == "done":
+            # A run that did not fly the first time is what the machine did: a later try
+            # that did is not put in its place.
+            if done.get("folders"):
                 runs.setdefault((r["job"]["scene"], r["job"]["server"]), []).append(
-                    done["folders"][-1])
+                    first_try(done["folders"]))
         return runs
 
     keys = [(scene, server) for scene in QUALIFY for server in wire.SERVERS
@@ -713,6 +725,11 @@ def status(state):
                  ", not yet trusted"))
 
 
+def order(state, kind, said):
+    """Leave an order in the scheduler's inbox: it reads it within seconds."""
+    wire.write_json(os.path.join(state, "inbox", f"{secrets.token_hex(8)}.{kind}"), said)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -756,6 +773,11 @@ def main(argv=None):
     command("pool", arg("tag"), arg("labs"), arg("jobs", nargs="+"))
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
+    for name in ("pause", "resume"):
+        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""))
+    command("priority", arg("what", help="an owner, a mark, or how a name begins"),
+            arg("priority", type=int), state)
+    command("again", arg("id", help="a finished job"), state)
     command("campaign", arg("what", choices=("build", "start", "stop", "status")),
             arg("hosts", nargs="*"), state, arg("--bin"), arg("--build", default=""),
             arg("--out", help="where the sessions' records go"),
@@ -821,6 +843,13 @@ def main(argv=None):
     elif a.do == "cancel":
         wire.write_json(os.path.join(a.state, "inbox", secrets.token_hex(8) + ".cancel"),
                         a.what)
+    elif a.do in ("pause", "resume"):
+        for host in a.hosts:
+            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why})
+    elif a.do == "priority":
+        order(a.state, "priority", {"what": a.what, "priority": a.priority})
+    elif a.do == "again":
+        order(a.state, "again", {"id": a.id})
     elif a.do == "forget":
         if not wire.NAME.fullmatch(a.name):
             ap.error("no such name")

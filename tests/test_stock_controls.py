@@ -528,6 +528,8 @@ def scene_by_itself(name):
     whole = compare(name, run, run)
     if not any(r["events"] for r in steps):
         return name, whole, None
+    if name == "contribreturns":
+        return name, whole, None    # by packets too; flown before its events named the leave
     # What the screens listed was held together just above and is the same for every step.
     with mock.patch.object(stock_controls.world_check, "against_originals", return_value=[]):
         return name, whole, [

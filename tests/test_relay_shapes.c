@@ -47,6 +47,8 @@ static void two_players(void)
     memset(&g_peers, 0, sizeof(g_peers));
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[2].state = PEER_IN_GAME;
+    g_peers.peers[1].object_id = bc_make_ship_id(0);
+    g_peers.peers[2].object_id = bc_make_ship_id(1);
 }
 
 /* What player 1 sends; how many messages player 2 then gets. */
@@ -128,6 +130,13 @@ TEST(kinds_no_client_sends_reach_nobody)
     ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
     msg[0] = BC_OP_EXPLOSION;
     ASSERT_EQ_INT(reaches(msg, 14), 0);
+    /* What only a host says. The original's host takes these from a player, and with them
+     * its game time, its collision setting and its player number. */
+    static const u8 host_only[] = { BC_OP_SETTINGS, BC_OP_GAME_INIT, BC_OP_UI_SETTINGS };
+    for (int i = 0; i < (int)sizeof(host_only); i++) {
+        msg[0] = host_only[i];
+        ASSERT_EQ_INT(reaches(msg, (int)sizeof(STOP)), 0);
+    }
 }
 
 /* A ship of a class a game cannot build would be built of nothing and used. */
@@ -264,7 +273,7 @@ TEST(the_ships_original_clients_made_are_sound)
         ships++;
     }
     fclose(f);
-    ASSERT_EQ(ships, 15);
+    ASSERT_EQ(ships, 16);
 }
 
 TEST(a_setting_in_a_ships_systems_has_a_range)
@@ -346,7 +355,183 @@ TEST(a_warp_to_a_name_too_long_reaches_nobody)
     ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
 }
 
+TEST(a_state_message_must_name_a_system)
+{
+    u8 msg[sizeof(SWITCH)];
+    memcpy(msg, SWITCH, sizeof(SWITCH));
+    u32 own = (u32)bc_make_ship_id(0), other = (u32)bc_make_ship_id(1);
+    const u32 ships[] = { own, other };
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)(ships[s] >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    }
+    /* nor what is near no ship */
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((other + 0x1000) >> (8 * i));
+    two_players();
+    g_peers.peers[1].ship.object_id = (int)own;
+    g_peers.peers[2].ship.object_id = (int)other;
+    bc_handle_payload(1, msg, (int)sizeof(msg));
+    ASSERT(g_peers.peers[2].reliable_out.first == NULL);
+    /* a system of either ship passes */
+    for (int s = 0; s < 2; s++) {
+        for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((ships[s] + 5) >> (8 * i));
+        two_players();
+        g_peers.peers[1].ship.object_id = (int)own;
+        g_peers.peers[2].ship.object_id = (int)other;
+        bc_handle_payload(1, msg, (int)sizeof(msg));
+        ASSERT(g_peers.peers[2].reliable_out.first != NULL);
+    }
+}
+
+/* A stock client's torpedo: [tube:4][player][flags][direction:3][target:4][offset:4] */
+static const u8 TORPEDO_SHOT[] = { 0x19, 0x06,0x01,0,0x40, 2, 1, 0x92,0xE8,0x39,
+                                   0xFF,0xFF,0x0F,0x40, 0,0xB1,0x9D,0x14 };
+
+/* Species 3 is a ship with torpedo tubes and no cannons. */
+static int fire_reaches_of(u16 species, u8 opcode, int weapon_id)
+{
+    u8 msg[32] = { 0 };
+    int len = opcode == BC_OP_TORPEDO_FIRE ? (int)sizeof(TORPEDO_SHOT) : 10;
+    if (opcode == BC_OP_TORPEDO_FIRE) memcpy(msg, TORPEDO_SHOT, sizeof(TORPEDO_SHOT));
+    msg[0] = opcode;
+    for (int i = 0; i < 4; i++) msg[1 + i] = (u8)((u32)weapon_id >> (8 * i));
+
+    two_players();
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = bc_registry_find_ship_index(&g_registry, species);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    p->object_id = bc_make_ship_id(0);
+    bc_ship_init(&p->ship, cls, p->class_index, p->object_id, 1, 0);
+    bc_ship_assign_subsystem_ids(&p->ship, cls);
+    bc_handle_payload(1, msg, len);
+
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[2].reliable_out.first; e; e = e->next)
+        n++;
+    return n;
+}
+
+#define fire_reaches(opcode, id) fire_reaches_of(3, opcode, id)
+
+TEST(a_shot_names_a_weapon_of_the_ship)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_registry, 3);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, bc_registry_find_ship_index(&g_registry, 3),
+                 bc_make_ship_id(0), 1, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    int tubes = 0;
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        bool tube = strcmp(cls->subsystems[i].type, "torpedo_tube") == 0;
+        tubes += tube;
+        ASSERT_EQ_INT(fire_reaches(BC_OP_TORPEDO_FIRE, ship.subsys_obj_id[i]), tube);
+        ASSERT_EQ_INT(fire_reaches(BC_OP_PULSE_FIRE, ship.subsys_obj_id[i]), 0);
+    }
+    ASSERT(tubes > 0);
+    ASSERT_EQ_INT(fire_reaches(BC_OP_TORPEDO_FIRE, ship.object_id), 0);
+    ASSERT_EQ_INT(fire_reaches(BC_OP_TORPEDO_FIRE, ship.object_id + 200), 0);
+    g_registry_loaded = false;
+}
+
+/* Every tube and cannon of every ship a player can choose. */
+TEST(every_ships_weapons_may_be_fired)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    int ships = 0;
+    for (u16 species = 1; species <= 64; species++) {
+        int index = bc_registry_find_ship_index(&g_registry, species);
+        if (index < 0) continue;
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, index);
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, index, bc_make_ship_id(0), 1, 0);
+        bc_ship_assign_subsystem_ids(&ship, cls);
+        for (int i = 0; i < cls->subsystem_count; i++) {
+            const char *type = cls->subsystems[i].type;
+            bool tube = strcmp(type, "torpedo_tube") == 0;
+            bool cannon = strcmp(type, "pulse_weapon") == 0;
+            if (!tube && !cannon) continue;
+            ASSERT_EQ_INT(fire_reaches_of(species, tube ? BC_OP_TORPEDO_FIRE
+                                                        : BC_OP_PULSE_FIRE,
+                                          ship.subsys_obj_id[i]), 1);
+        }
+        ships++;
+    }
+    ASSERT(ships >= 16);
+    g_registry_loaded = false;
+}
+
+/* Whether a torpedo from that tube is now kept from the others */
+static bool shot_dropped(int tube)
+{
+    u8 msg[sizeof(TORPEDO_SHOT)];
+    memcpy(msg, TORPEDO_SHOT, sizeof(TORPEDO_SHOT));
+    for (int i = 0; i < 4; i++) msg[1 + i] = (u8)((u32)tube >> (8 * i));
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_handle_payload(1, msg, (int)sizeof(msg));
+    return g_peers.peers[2].reliable_out.first == NULL;
+}
+
+/* A shot from the ship just lost, or from the one before the present one, is a real one */
+TEST(a_shot_of_a_ship_lost_or_left_passes)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    int index = bc_registry_find_ship_index(&g_registry, 3);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, index);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, index, bc_make_ship_id(0), 1, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    int tube = 0;
+    for (int i = 0; i < cls->subsystem_count && !tube; i++)
+        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0) tube = ship.subsys_obj_id[i];
+
+    /* it burns */
+    ASSERT_EQ_INT(fire_reaches(BC_OP_TORPEDO_FIRE, tube), 1);
+    g_peers.peers[1].has_ship = false;
+    g_peers.peers[1].ship.dying_time = 5.0f;
+    ASSERT(!shot_dropped(tube));
+
+    /* the next one is there, as the original makes it: [03][player][team][ship] */
+    u8 create[512] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
+    FILE *f = fopen("tests/fixtures/stock_ship_creates.txt", "r");
+    ASSERT(f != NULL);
+    char line[1024];
+    int len = 0;
+    unsigned v;
+    do { ASSERT(fgets(line, sizeof(line), f) != NULL); } while (line[0] == '#');
+    fclose(f);
+    while (sscanf(line + 2 * len, "%2x", &v) == 1) create[3 + len++] = (u8)v;
+    u32 next = (u32)bc_make_ship_id(0) + 0x80;
+    for (int i = 0; i < 4; i++) create[7 + i] = (u8)(next >> (8 * i));
+    bc_handle_payload(1, create, 3 + len);
+    ASSERT_EQ((u32)g_peers.peers[1].ship.object_id, next);
+    ASSERT(!shot_dropped(tube));
+    g_registry_loaded = false;
+}
+
+/* A mod's data may not say how its systems are numbered: nothing is asked then */
+TEST(a_ship_whose_numbers_are_not_known_fires_as_before)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    g_registry_loaded = true;
+    g_registry.ships[bc_registry_find_ship_index(&g_registry, 3)].ser_list.entries[0].part = 0;
+    ASSERT_EQ_INT(fire_reaches(BC_OP_TORPEDO_FIRE, bc_make_ship_id(0) + 200), 1);
+    g_registry_loaded = false;
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_ship_whose_numbers_are_not_known_fires_as_before);
+    RUN(a_shot_of_a_ship_lost_or_left_passes);
+    RUN(every_ships_weapons_may_be_fired);
+    RUN(a_shot_names_a_weapon_of_the_ship);
+    RUN(a_state_message_must_name_a_system);
     RUN(a_warp_to_a_name_too_long_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);

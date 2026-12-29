@@ -17,6 +17,7 @@ LOAD = ("time", "cpu", "mem_free_mb", "disk_busy", "gpu", "gpu_mhz", "gpu_mem_mh
         "fights", "games")
 FIGHT = ("ended", "machine", "scene", "server", "speed", "drawn", "rc", "seconds", "beside",
          "halt_ms", "slowest", "pictures")
+UNKNOWN = "not known"   # of a try recorded before its own end and exit code were
 _runs = {}      # run.json by folder: a recording does not change
 
 
@@ -83,7 +84,7 @@ def pairs(queue, since, now):
 
 def fights_of(queue, since):
     """One row for every recorded try that ended since then."""
-    rows = []
+    rows, order = [], []
     for record in queue.values():
         if (record.get("ended") or 0) < since or record["job"].get("runner") == "campaign":
             continue
@@ -93,21 +94,25 @@ def fights_of(queue, since):
                 about = wire.read_json(os.path.join(folder, "run.json"), {})
                 _runs[folder] = about if isinstance(about, dict) else {}
             about = _runs[folder]
+            if (number(about.get("ended")) or record["ended"]) < since:
+                continue
             halts, slowest, pictures = (
                 [x for x in (about.get(key) or {}).values() if number(x) is not None]
                 for key in ("halt ms", "slowest", "pictures"))
             began = number(about.get("began"))
+            order.append((number(about.get("ended")) or record["ended"], len(rows)))
             rows.append({
-                "ended": record["ended"], "machine": about.get("machine") or record["worker"],
+                "ended": number(about.get("ended")) or UNKNOWN, "machine": about.get("machine") or record["worker"],
                 "scene": job.get("scene"), "server": job.get("server"),
                 "speed": job.get("speed"), "drawn": int(bool(job.get("draw"))),
-                "rc": record.get("rc"),
-                "seconds": record["ended"] - began if began else None,
+                "rc": about.get("rc", UNKNOWN),
+                "seconds": about["ended"] - began
+                if began and number(about.get("ended")) else None,
                 "beside": number(about.get("fights beside")),
                 "halt_ms": max(halts) if halts else None,
                 "slowest": min(slowest) if slowest else None,
                 "pictures": min(pictures) if pictures else None})
-    return sorted(rows, key=lambda x: x["ended"])
+    return [rows[n] for _, n in sorted(order)]
 
 
 SESSION = ("host", "session", "state", "hours", "server", "flown h", "joins", "deaths",
@@ -214,7 +219,7 @@ def halt_table(data):
         lines.append((machine, at_once, len(rows),
                       int(statistics.median(halts)) if halts else "",
                       halts[int(0.9 * (len(halts) - 1))] if halts else "",
-                      halts[-1] if halts else "", sum(r["rc"] != 0 for r in rows)))
+                      halts[-1] if halts else "", sum(r["rc"] not in (0, UNKNOWN) for r in rows)))
     return lines
 
 
