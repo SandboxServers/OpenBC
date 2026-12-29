@@ -178,6 +178,12 @@ bool bc_manifest_load(bc_manifest_t *manifest, const char *path)
     return true;
 }
 
+bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest)
+{
+    return manifest->dir_count > BC_MANIFEST_MULTIPLAYER &&
+           manifest->dirs[BC_MANIFEST_MULTIPLAYER].file_count > 0;
+}
+
 void bc_manifest_print_summary(const bc_manifest_t *manifest)
 {
     int total_files = 0;
