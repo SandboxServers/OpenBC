@@ -1628,6 +1628,17 @@ def Scores():
     sScores = string.join(lAll, " ")
     if sScores != g_sScores:
         g_sScores = sScores
+        # A long one is cut by Log(): then each table is said first, in parts that fit,
+        # as "table", which table, and a part of it that ends where the next begins.
+        if len(sScores) > 180:
+            for i in range(len(lAll)):
+                sPart = ""
+                for sOne in string.split(lAll[i], ","):
+                    if len(sPart) + len(sOne) > 180:
+                        Log("table", i, sPart)
+                        sPart = ""
+                    sPart = sPart + sOne + ","
+                Log("table", i, sPart)
         Log("scores", sScores)
 
 

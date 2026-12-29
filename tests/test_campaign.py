@@ -411,6 +411,20 @@ def a_seat_that_never_got_in_is_seen():
         return not refused and long_run.in_game(Done(), said)
 
 
+def a_cut_score_line_is_read_from_its_tables():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    def scores(t, team):
+        return [row(t, "table", "0", "2:0,"), row(t, "table", "1", "2:0,"),
+                row(t, "table", "2", "2:0,"), row(t, "table", "3", "1:0,"),
+                row(t, "table", "3", team + ","), row(t, "scores", "2:0 2:0 2")]
+
+    count = campaign_events.Count()
+    count.client([row(1, "players", "2:Second"), *scores(1, "2:0"), *scores(2, "2:1")])
+    return count.n["team_changes"] == 1
+
+
 def every_kind_of_session_comes_up_and_pairs():
     host = "somebody"
     seen, pairs = set(), {}
@@ -476,6 +490,7 @@ def main():
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
             ("a change of sides is seen", a_change_of_sides_is_seen()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
+            ("a cut score line is read from its tables", a_cut_score_line_is_read_from_its_tables()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
