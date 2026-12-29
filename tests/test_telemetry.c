@@ -126,6 +126,47 @@ TEST(the_heartbeat_is_a_whole_row)
     remove(FILE_OUT);
 }
 
+/* Nothing takes them: however the stop ends, every row told is counted as lost. */
+TEST(what_never_arrives_is_counted)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "lost", .source = "server" };
+    ASSERT(bc_tel_start(&c));
+    for (int i = 0; i < 100; i++) TEL("flood", -1, TEL_N("i", i));
+    bc_tel_stop(200);
+    ASSERT(bc_tel_dropped() >= 100);
+}
+
+/* A shot stays its shooter's ship after the seat has another, and a trace taken up
+ * again still leads back to the event it began with. */
+TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
+{
+    ASSERT(start(false, 0));
+    const u64 first = bc_tel_new_trace();
+    bc_tel_cause(first, 0);
+    TEL("root", -1, TEL_N("x", 1));
+    bc_tel_cause(bc_tel_new_trace(), 0);
+    TEL("other", -1, TEL_N("x", 2));
+    bc_tel_ship(2, 10);
+    const u32 fired_by = bc_tel_ship_of(2);
+    bc_tel_ship(2, 11);
+    bc_tel_cause(first, 0);
+    bc_tel_shot(5, 2, fired_by);
+    TEL("late", 2, TEL_N("x", 3));
+    bc_tel_shot(0, -1, 0);
+    TEL("new", 2, TEL_N("x", 4));
+    bc_tel_cause(0, 0);
+    bc_tel_stop(3000);
+    const char *t = read_out(), *late = strstr(t, "\"event\":\"late\""),
+               *now = strstr(t, "\"event\":\"new\"");
+    ASSERT(late != NULL && now != NULL);
+    const char *ship = strstr(late, "\"ship\":10,"), *parent = strstr(late, "\"parent\":");
+    ASSERT(ship != NULL && ship < strchr(late, '\n'));
+    ASSERT(parent != NULL && parent < strchr(late, '\n'));
+    ship = strstr(now, "\"ship\":11,");
+    ASSERT(ship != NULL && ship < strchr(now, '\n'));
+    remove(FILE_OUT);
+}
+
 TEST_MAIN_BEGIN()
     bc_log_init(LOG_QUIET, NULL);
     RUN(off_until_started);
@@ -133,4 +174,6 @@ TEST_MAIN_BEGIN()
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
+    RUN(what_never_arrives_is_counted);
+    RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
 TEST_MAIN_END()

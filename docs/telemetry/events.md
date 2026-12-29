@@ -78,7 +78,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
 | `ship.lost` | server | a ship was destroyed | class, where, how long it burns |
 | `ship.state` | server | each tick, for each ship | motion, hull, shields, batteries, cloak, weapons |
-| `ship.systems` | server | each tick, for each ship | the health of every system, by name |
+| `ship.systems` | server | each tick, for each ship | the health of every system, by name; a ship with more than 40 tells them in two rows |
 | `shot.end` | server | a torpedo or pulse hit or ran out | hit, ship, where |
 | `shot.launch` | server | a torpedo or pulse was fired | kind, from, direction, damage |
 | `shot.state` | server | each tick, for each shot in flight | where it is |

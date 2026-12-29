@@ -681,6 +681,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
+    bc_tel_ship(slot, 0);       /* whoever sat here before had a ship, this one has none */
     bc_stel_connect(slot);
     TEL("player.connect", slot, TEL_WHO("from", addr_str), TEL_N("key", key));
 
