@@ -1165,6 +1165,59 @@ TEST(joins_word_for_word_like_a_stock_client)
     bc_net_shutdown();
 }
 
+/* The number after the address in the connect at the head of the next packet. */
+static u32 next_connect_key(bc_socket_t *sock)
+{
+    u8 buf[1024];
+    bc_packet_t pkt;
+    bc_addr_t from;
+    u32 key = 0;
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 2000; Sleep(5)) {
+        int got = bc_socket_recv(sock, &from, buf, sizeof(buf));
+        if (got <= 0) continue;
+        alby_cipher_decrypt(buf, (size_t)got);
+        if (!bc_transport_parse(buf, got, &pkt) || pkt.msg_count < 1 ||
+            pkt.msgs[0].type != BC_TRANSPORT_CONNECT || pkt.msgs[0].payload_len < 11)
+            return 0;
+        memcpy(&key, pkt.msgs[0].payload + 7, 4);
+        return key;
+    }
+    return 0;
+}
+
+TEST(each_connection_has_its_own_number)
+{
+    static bot_client_t bot;
+    bc_socket_t host;
+    bc_addr_t addr;
+    u32 first, again, second;
+
+    ASSERT(bc_net_init());
+    memset(&bot, 0, sizeof(bot));
+    ASSERT(bc_socket_open_at(&host, htonl(0x7F000001), TB_HOST_PORT));
+    snprintf(bot.name, sizeof(bot.name), "Ace");
+    ASSERT(at_server(&addr));
+    addr.port = htons(TB_HOST_PORT);
+
+    ASSERT(bot_client_open(&bot, &addr));
+    first = next_connect_key(&host);
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 1500; Sleep(5))
+        bot_client_update(&bot, bc_ms_now());
+    again = next_connect_key(&host);            /* a resend, the same connection */
+    bot_client_leave(&bot);
+    while (next_connect_key(&host) != 0) { }
+
+    ASSERT(bot_client_open(&bot, &addr));
+    second = next_connect_key(&host);
+    bot_client_leave(&bot);
+    bc_socket_close(&host);
+    bc_net_shutdown();
+
+    ASSERT(first != 0 && second != 0);
+    ASSERT(again == first);
+    ASSERT(second != first);
+}
+
 /* --- A live game --- */
 
 static bc_test_server_t g_srv, g_bot;
@@ -1757,6 +1810,7 @@ TEST_MAIN_BEGIN()
     RUN(fragment_acks_do_not_swallow_the_next_message);
     RUN(idle_messages_have_no_length);
     RUN(joins_word_for_word_like_a_stock_client);
+    RUN(each_connection_has_its_own_number);
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_reaches_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
