@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """The stock pilot's log becomes the rows our own programs tell (tools/telemetry/stock.py)."""
 
+import contextlib
+import io
+import json
 import os
 import sys
 import tempfile
@@ -11,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import stock                                                      # noqa: E402
 import stock_lab                                                  # noqa: E402
 import bot_fight                                                  # noqa: E402
+import campaign_session                                           # noqa: E402
 
 
 def check(name, good):
@@ -86,6 +90,19 @@ def main():
         done.append(check("a named settings file sends to a store, its password not an argument",
                           sink == ["--telemetry", "http://127.0.0.1:1", "--telemetry-user", "writer"]
                           and secret == {"OPENBC_TELEMETRY_PASSWORD": "pw"}))
+    with tempfile.TemporaryDirectory() as bins:
+        def planned():
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                campaign_session.main(["--host", "a", "--session", "2", "--bin", bins, "--plan"])
+            return json.loads(said.getvalue())
+        before = planned()
+        os.mkdir(os.path.join(bins, "data"))
+        open(os.path.join(bins, "data", "telemetry.on"), "w").close()
+        after = planned()
+        done.append(check("a campaign session that tells telemetry is one hour and says so",
+                          "telemetry" not in before and after["telemetry"] is True
+                          and after["hours"] == 1))
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 

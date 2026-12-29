@@ -47,6 +47,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bot_fight                                          # noqa: E402
 import stock_lab                                          # noqa: E402
 from soak import ROOT, SEATS, memory, players               # noqa: E402
 from stock_controls import close_all                        # noqa: E402
@@ -413,8 +414,16 @@ def run(a):
     chance = random.Random(a.seed)
 
     def program(name, out, *options):
+        # data/telemetry.on among the programs: see bot_fight.telemetry_sink
+        sink, secret = bot_fight.telemetry_sink(
+            a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl"))
+        if sink:
+            options = (*options, *sink, "--telemetry-run", os.path.basename(a.out),
+                       "--telemetry-scene", "campaign", "--telemetry-build",
+                       os.path.basename(os.path.normpath(a.bin)), "--telemetry-personal")
         with open(path(out), "w", encoding="utf-8") as f:
             return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
+                                    env=dict(os.environ, **secret),
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
     if a.original:

@@ -133,10 +133,14 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
-    hours, server = a.hours or hours, a.server or server
+    # A session that tells telemetry (bot_fight.telemetry_sink) is one hour: it is large.
+    telling = bool(a.bin) and os.path.exists(os.path.join(a.bin, "data", "telemetry.on"))
+    hours, server = a.hours or (1 if telling else hours), a.server or server
     seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+    if telling:
+        facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
     # compare. One of our sessions in three leaves it to whoever takes it, to try our
     # server with a first seat that fires; those are not for the comparison.
