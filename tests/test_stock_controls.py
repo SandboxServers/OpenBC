@@ -46,6 +46,9 @@ def test_systems():
         found = stock_controls.measured(step, "alpha", "hurt")
         assert found["Beta's system 1"] == ("system", 40.0, 100.0)
         assert not stock_controls.measured(step, "alpha", "gear")
+        # A screen without the other ship's settings still has its systems.
+        lacking = {("alpha", "Beta", "gear")}
+        assert stock_controls.known_of(found, "alpha", lacking) == found
 
 
 FAKE_BOT = """
