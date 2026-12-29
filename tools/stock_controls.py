@@ -1334,60 +1334,71 @@ def past_returns(ours, originals):
     under the same name gets the old kills, deaths and points on ours and starts at zero on
     the original. Read past only where exactly that is seen at the return: ours under the
     new number equals the old row, which is not empty, and every original has nothing
-    there. From then on that old row, and no more, is taken off ours, so that anything
-    else is compared as before. ours is changed in place; gives what was read otherwise."""
+    there. From then on that old row, and no more, is taken off ours, after the player has
+    gone again too, so that anything else is compared as before. A new round empties the
+    table, and nothing is left to take off. ours is changed in place; gives what was read
+    otherwise."""
     found = []
     for side in SCREENS:
-        for name in ("Alpha", "Beta"):
-            last, old, row = None, None, {}     # number; returner's number and old row
+        # Any name can come back, a bot's too.
+        names = dict.fromkeys(
+            who for step in ours if step.get(side)
+            for who in (x.partition(":")[2] for x in (step[side]["players"] or "").split(","))
+            if who and who != "Unknown")
+        for name in names:
+            last, old = None, {}            # number; returner's number -> old row, theirs
+            numbers = [None] * len(originals)       # the number each original last showed
+            left = {}                       # earlier number -> its row when the next took over
             for i, step in enumerate(ours):
                 s = step.get(side)
-                n = s and number(s, name)
-                if not n:
+                if not s:
                     continue
-                if last and n != last:
-                    now = tally(s)          # the old number's row stays in the table
-                    had = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
-                    zero = []
-                    for run in originals:
-                        theirs = run[i].get(side) if i < len(run) else None
-                        m = theirs and number(theirs, name)
-                        zero.append(bool(m) and not any(tally(theirs)[kind].get(m, 0)
-                                                        for kind in OWN_SCORES))
-                    if (any(had.values()) and all(zero) and zero
+                screens = [run[i].get(side) if i < len(run) else None for run in originals]
+                here = [x and number(x, name) for x in screens]
+                numbers = [m or was for m, was in zip(here, numbers)]
+                now = tally(s)                      # the old number's row stays in the table
+                n = number(s, name)
+                if n and last and n != last:
+                    # The last row, and what reached an earlier number since: a payment
+                    # for damage can come after its player has gone and come back.
+                    had = {kind: now[kind].get(last, 0)
+                           + sum(now[kind].get(k, 0) - was[kind] for k, was in left.items())
+                           for kind in OWN_SCORES}
+                    zero = [bool(m) and not any(tally(x)[kind].get(m, 0) for kind in OWN_SCORES)
+                            for x, m in zip(screens, here)]
+                    if (any(had.values()) and zero and all(zero)
                             and all(now[kind].get(n, 0) == had[kind] for kind in OWN_SCORES)):
-                        old, row = n, had
+                        old[n] = had, numbers      # and the originals' for it
+                        left[last] = {kind: now[kind].get(last, 0) for kind in OWN_SCORES}
                         found.append(f"{side}: {name} is back with the old "
                                      + ", ".join(f"{v} {k}" for k, v in had.items()))
                     else:
-                        old = None
-                last = n
-                if n != old:
-                    continue
-                # A kind with nothing left is dropped where no original lists the number
-                drop = set()
-                for kind in OWN_SCORES:
-                    listed = False
-                    for run in originals:
-                        theirs = run[i].get(side) if i < len(run) else None
-                        m = theirs and number(theirs, name)
-                        listed = listed or bool(m) and m in tally(theirs)[kind]
-                    if not listed:
-                        drop.add(kind)
-                parts = (s["scores"] or "").split(" ")
-                for k, kind in enumerate(SCORES):
-                    if kind not in OWN_SCORES or k >= len(parts):
-                        continue
-                    entries = []
-                    for entry in filter(None, parts[k].split(",")):
-                        who, _, value = entry.partition(":")
-                        if int(who) == n:
-                            value = int(value) - row[kind]
-                            if not value and kind in drop:
-                                continue
-                        entries.append(f"{who}:{value}")
-                    parts[k] = ",".join(entries)
-                s["scores"] = " ".join(parts)
+                        old.pop(n, None)
+                last = n or last
+                for who, (row, theirs) in old.items():
+                    if (any(who in now[kind] for kind in OWN_SCORES)
+                            and not any(now[kind].get(who, 0) for kind in OWN_SCORES)):
+                        row = dict.fromkeys(OWN_SCORES, 0)
+                        old[who] = row, theirs
+                        left.clear()
+                    # A kind with nothing left is dropped where no original lists the number
+                    drop = {kind for kind in OWN_SCORES
+                            if not any(x and m in tally(x)[kind]
+                                       for x, m in zip(screens, theirs))}
+                    parts = (s["scores"] or "").split(" ")
+                    for k, kind in enumerate(SCORES):
+                        if kind not in OWN_SCORES or k >= len(parts):
+                            continue
+                        entries = []
+                        for entry in filter(None, parts[k].split(",")):
+                            num, _, value = entry.partition(":")
+                            if int(num) == who:
+                                value = int(value) - row[kind]
+                                if not value and kind in drop:
+                                    continue
+                            entries.append(f"{num}:{value}")
+                        parts[k] = ",".join(entries)
+                    s["scores"] = " ".join(parts)
     return found
 
 
