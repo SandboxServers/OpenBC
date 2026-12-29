@@ -244,6 +244,11 @@ $(BUILD)/tests/test_bot$(EXE): tests/test_bot.c $(LIB_OBJ) $(BOT_LIB_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS)
 
+# The bot's own program, compiled into the test
+$(BUILD)/tests/test_bot_round$(EXE): tests/test_bot_round.c src/bot/main.c $(LIB_OBJ) $(BOT_LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h src/bot/main.c,$^) $(LDLIBS) $(NET_LIBS)
+
 # Runs the server's own code in the test, all but its main()
 $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ)) $(BUILD)/openbc-server$(EXE)
 	@mkdir -p $(@D)
