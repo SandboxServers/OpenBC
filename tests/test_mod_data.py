@@ -103,7 +103,54 @@ MENU = '''import Systems.Utils
 def CreateMenus():
 	return Systems.Utils.CreateSystemMenu("Ring", "Systems.Ring.Ring", "Systems.Ring.Far")
 '''
+START = '''import App
+import loadspacehelper
+import Choices
+%sdef InitNetwork(iToID):
+	kStream = App.TGBufferStream()
+	kStream.WriteChar(chr(53))
+	kStream.WriteChar(chr(8))
+	kStream.WriteChar(chr(1))
+	if (Shared.g_iTimeLimit == -1):
+		kStream.WriteChar(chr(255))
+	else:
+		kStream.WriteChar(chr(Shared.g_iTimeLimit))
+		kStream.WriteInt(Shared.g_iTimeLeft)
+	if (Shared.g_iFragLimit == -1):
+		kStream.WriteChar(chr(255))
+	else:
+		kStream.WriteChar(chr(Shared.g_iFragLimit))
+%s	pMessage.SetDataFromStream(kStream)
+	kStream.WriteChar(chr(9))
+%s'''
+BASE = '''def CreateStarbase():
+	pSet = Shared.g_pStartingSet
+	if pSet:
+		try:
+			Which = Choices.%s
+		except:
+			Which = "H"
+		if Which == "T":
+			pBase = loadspacehelper.CreateShip("Tower", pSet, "Base", "")
+		elif Which == "H":
+			pBase = loadspacehelper.CreateShip("Heron", pSet, "Base", "")
+		else:
+			pBase = loadspacehelper.CreateShip("Nobody", pSet, "Base", "")
+'''
+WAVES = "def Wave():\n\tpShip = loadspacehelper.CreateShip(\"Heron\", None, \"One\", \"\")\n"
+BYTE = "\tkStream.WriteChar(chr(0))\n"
+EFFECTS = '''import App
+def ObjectExploding(pObject):
+	if (pObject.GetLifeTime() > 1000000.0):
+		fLeft = float(App.g_kSystemWrapper.GetRandomNumber(100))
+		fLeft = fLeft / 50.0 + 4.0
+		pObject.SetLifeTime(fLeft)
+	else:
+		fLeft = pObject.GetLifeTime()
+'''
 WRITTEN = {
+    "Effects.py": EFFECTS,
+    "Choices.py": 'sBase = "T"\nsOther = "X"\n',
     "Multiplayer/SpeciesToShip.py": '''import App
 UNKNOWN = 0
 MAX_FLYABLE_SHIPS = 3
@@ -119,8 +166,8 @@ kSpeciesTuple = ((0, None), (PEBBLE, "Pebble"), (DART, "Dart"), (WISP, "Wisp"))
     "Multiplayer/SpeciesToSystem.pyc": pyc(
         [op(100, 0), op(100, 1), op(102, 2), op(100, 2), op(100, 3), op(102, 2), op(102, 2),
          op(90, 0), op(100, 1), op(83)], (0, None, 1, "Menu"), ("kSpeciesTuple",)),
-    "Multiplayer/Episode/Mission1/Mission1.py": "import App\ndef Initialize(p):\n\tpass\n",
-    "Multiplayer/Episode/Mission2/Mission2.py": "g_kTeamDictionary = {}\n",
+    "Multiplayer/Episode/Mission1/Mission1.py": START % ("", "", ""),
+    "Multiplayer/Episode/Mission2/Mission2.py": START % ("g_kTeamDictionary = {}\n", "", ""),
     "ships/Heron.py": model("Heron"),
     "ships/Copycat.py": model("Copycat"),
     "ships/Tower.py": model("Tower"),
@@ -168,9 +215,9 @@ FOLDERS = {
     **WRITTEN,
     "Multiplayer/SpeciesToShip.py": COUNTING,
     "Multiplayer/Episode/Mission1/Mission1.py":
-        "import Custom.Lists.Lists\nCustom.Lists.Lists.Old()\n",
+        START % ("import Custom.Lists.Lists\nCustom.Lists.Lists.Old()\n", "", ""),
     "Multiplayer/Episode/Mission2/Mission2.py":
-        "import Custom.Lists.Lists\nCustom.Lists.Lists.New()\n",
+        START % ("import Custom.Lists.Lists\nCustom.Lists.Lists.New()\n", "", ""),
     "Custom/Lists/Lists.py": LISTS,
     "Custom/Types.py": "SMALL = 1\n",
     "Custom/Ships/Heron.py": SHIP_CARD % "Heron",
@@ -241,18 +288,58 @@ def test_a_list_written_out():
     assert found["gamemodes/mission1.json"]["teams"] is False
 
 
+def test_what_a_mission_is_comes_from_its_script():
+    where = "Multiplayer/Episode/Mission%d/Mission%d.py"
+    loop = "\tfor x in Shared.g_kMaps:\n\t\tkStream.WriteInt(x)\n"
+    report, found = made({**WRITTEN, **{where % (n, n): START % s for n, s in {
+        3: ("", BYTE, ""), 4: ("", loop, ""), 5: ("", "", BASE % "sBase"),
+        6: ("", "", BASE % "sMissing" + WAVES), 7: ("", "", BASE % "sOther")}.items()}})
+    modes = {n: found.get(f"gamemodes/mission{n}.json") for n in range(1, 8)}
+    assert "spectators" not in modes[1] and "starbase" not in modes[1]
+    assert modes[3]["spectators"] is True
+    assert modes[5]["starbase"] == 4 and modes[6]["starbase"] == 1, modes
+    # No file: the server must not start what it cannot tell a player of.
+    assert modes[4] is None and modes[7] is None
+    for text in ("Good for: Mission1, Mission2, Mission3, Mission5, Mission6.",
+                 "mission Mission4: it starts with a message",
+                 "mission Mission7: its starbase Nobody is not in the list",
+                 "Mission6: it has ships the computer flies"):
+        assert text in report, (text, report)
+    assert "Mission5: it has ships" not in report
+
+
+def test_timings_come_from_the_scripts():
+    cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
+    _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",
+                     "Custom/Autoload/Late.py":
+                     "import App\nApp.CloakingSubsystem_SetShieldDelay(0.5)\n"})
+    assert found["manifest.json"]["timings"] == {
+        "cloak_seconds": 2.0, "shields_after_cloak_seconds": 0.5,
+        "wreck_burns_seconds": 4.0, "wreck_burns_longer_seconds": 2.0}
+    report, found = made({**WRITTEN, "Custom/Autoload/Cloak.py": cloak % "App.Luck()",
+                          "Effects.py": "def ObjectExploding(pObject):\n\tpass\n"})
+    assert found["manifest.json"]["timings"] == {}
+    assert "gives CloakingSubsystem_SetCloakTime no plain number" in report
+    assert "ObjectExploding is written another way" in report
+
+
 def test_systems_get_their_own_settings_and_numbers():
     _, found = made(WRITTEN)
     systems = {s["name"]: s for s in found["ships/heron/subsystems.json"]}
     assert systems["Beam"]["max_damage"] == 10.0 and systems["Cannon"]["max_damage"] == -20.0
     assert systems["Beam"]["forward"] == [0.0, 1.0, 0.0] and "forward" not in systems["Cannon"]
     assert systems["Cannon"]["projectile"] == "Dart"
+    # A group of weapons stands in the order only, as in the data the server is shipped with.
+    assert set(systems) == {"Hull", "Beam", "Cannon"}, systems
+    order = found["ships/heron/serialization.json"]
     # The marker is no system and gets no number.
-    assert {n: s["part"] for n, s in systems.items()} == {
+    assert {s["name"]: s["part"] for e in order for s in [e, *e.get("children", [])]} == {
         "Hull": 1, "Small Guns": 2, "Guns": 3, "Beam": 4, "Cannon": 5, "Tubes": 6}
-    parents = {e["name"]: [c["name"] for c in e.get("children", [])]
-               for e in found["ships/heron/serialization.json"]}
+    parents = {e["name"]: [c["name"] for c in e.get("children", [])] for e in order}
     assert parents["Guns"] == ["Beam"] and parents["Small Guns"] == ["Cannon"], parents
+    # Tubes has none, and the game tells of it as of any other.
+    assert [e.get("weapons") for e in order if e["name"] in ("Guns", "Tubes")] == [
+        None, "torpedo_tube"]
 
 
 def test_a_map_is_read():
@@ -303,6 +390,10 @@ def test_the_hashes_are_those_of_the_game():
     assert hashes["version_string_hash"] == "0x7E0CE243"
     assert [d["path"] for d in hashes["directories"]] == [
         "scripts", "scripts", "scripts/ships", "scripts/mainmenu", "scripts/Multiplayer"]
+    with open(os.path.join(HERE, "..", "manifests", "vanilla-1.1.json"), encoding="utf-8") as f:
+        shipped = json.load(f)["directories"]
+    assert [d["dir_name_hash"] for d in hashes["directories"]] == [
+        d["dir_name_hash"] for d in shipped]
     assert [f["filename"] for f in hashes["directories"][0]["files"]] == ["App.pyc"]
     assert hashes["directories"][2]["subdirs"][0]["files"][0]["filename"] == "heronhp.pyc"
 

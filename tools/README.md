@@ -125,7 +125,8 @@ without running it: for mods that ship their ship and weapon files compiled only
 
 `mod_data.py GAMEFOLDER -o OUT [--mode Mission21]` makes what the server needs for a modded
 game out of the installed game: ships and projectiles by the numbers the mod counts them by,
-maps, and the file hashes. It reads the mod's scripts and never runs them (`script_reader.py`).
+maps, missions, timings and the file hashes. It reads the mod's scripts and never runs them
+(`script_reader.py`, `mission_script.py`).
 Start the server with `--data OUT --manifest OUT/hashes.json`, and with `-m` for the mission.
 `OUT/report.txt` says which missions it is good for, what was left out and why. OUT is made
 from the mod's files: keep it on your own machine.
