@@ -144,6 +144,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
+    (r'bc_combat_count_hit', 'scoring'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
     (r'generator_.*', 'shields power'),
     (r'bc_combat_beam_reaches', 'weapons'),
