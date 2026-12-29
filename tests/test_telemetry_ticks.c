@@ -193,5 +193,6 @@ int main(int argc, char **argv)
     printf("Running %s\n", __FILE__);
     RUN(the_game_sends_the_same_with_telemetry_on);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
-    return test_fail ? 1 : 0;
+    /* a filter that chose nothing has tested nothing */
+    return test_fail || !(test_pass + test_fail) ? 1 : 0;
 }

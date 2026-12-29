@@ -186,5 +186,6 @@ int main(int argc, char **argv)
     RUN(off_starts_nothing);
     RUN(the_wire_is_the_same_with_telemetry_on);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
-    return test_fail ? 1 : 0;
+    /* a filter that chose nothing has tested nothing */
+    return test_fail || !(test_pass + test_fail) ? 1 : 0;
 }

@@ -2,7 +2,7 @@
      them in place. The port is published on the machine's loopback address only. -->
 <clickhouse>
     <max_server_memory_usage>6442450944</max_server_memory_usage>
-    <max_concurrent_queries>32</max_concurrent_queries>
+    <max_concurrent_queries>200</max_concurrent_queries>
     <mark_cache_size>536870912</mark_cache_size>
 
     <!-- Writing stops while the disk has less than 200 GB free: others live on it. -->
