@@ -27,6 +27,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(REPO, "tools")]
 
 import wire                     # noqa: E402
+from scheduler import REFERENCE_PILOT  # noqa: E402
 
 PILOT = "tools/stock_pilot/Local.py"
 HELPER = ("openbc-play.exe", "openbc-clock.dll")
@@ -81,6 +82,20 @@ def sets_of(runs, helper_of, built):
                     [{**run, "server": "stock"}] * 3)
         sets.setdefault((run["pilot"], None if mark == built else mark), []).append(run)
     return sets
+
+
+def tapped(farm, scenes_, c7, out, marks, lists, say=print):
+    """One run of ours of each scene with its traffic recorded, at speed 1; a scene the
+    workers cannot fly is named and left out."""
+    records = []
+    for scene in scenes_:
+        try:
+            records += farm.make_jobs(f"t-{c7}-{scene}-", [f"1:{scene}:ours"], out, marks,
+                                      f"main {c7}", 1, tap=True, lists=lists, owner="renew",
+                                      priority=PRIORITY)
+        except ValueError as error:
+            say(f"not tapped: {scene}: {error}")
+    return records
 
 
 def fly(records, slots, hand_in, queue, sleep=time.sleep, say=print):
@@ -203,6 +218,15 @@ def round_of(a, commit):
             for record in made:
                 record["new_pilot"] = True      # held against runs flown with this pilot
             records += made
+    if a.tapped:        # not under out: these are no evidence for the judge
+        one = found(store, (PILOT,), REFERENCE_PILOT, stock_controls.digest)
+        with open(one[0], "rb") as f:
+            text = f.read()
+        with open(pilot_file, "wb") as f:
+            f.write(text)
+        marks = farm.register(a.state, argparse.Namespace(bin=programs))
+        records += tapped(farm, a.tapped.split(","), c7, os.path.join(a.root, "tapped", c7),
+                          marks, farm.scene_lists(a.shared))
     with open(pilot_file, "wb") as f:
         f.write(own_pilot)
 
@@ -223,6 +247,8 @@ def main(argv=None):
     ap.add_argument("commit")
     ap.add_argument("--plan", action="store_true", help="only say what would fly")
     ap.add_argument("--slots", type=int, default=8)
+    ap.add_argument("--tapped", help="scenes, by commas, to fly once more with their traffic "
+                    "recorded, into ROOT/tapped/C7")
     ap.add_argument("--state", default="B:/openbc/farm/scheduler")
     ap.add_argument("--root", default="B:/openbc/renew")
     ap.add_argument("--evidence", default=os.path.join(os.path.dirname(REPO), "OBC-wt-evidence"),
