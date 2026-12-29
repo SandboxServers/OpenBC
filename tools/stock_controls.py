@@ -16,11 +16,14 @@ second client is a third copy of the game in it, client2.
 """
 
 import argparse
+import contextlib
 import hashlib
+import io
 import collections
 import json
 import locale
 import os
+import re
 import socket
 import shutil
 import subprocess
@@ -770,6 +773,7 @@ def run(a):
 # what the scene is about happened, and the numbers are the original's.
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
+TO_CONFIRM = "TO BE CONFIRMED"
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 def map_name(number):
     """What a game calls the map of that number: the last two are the campaign's."""
@@ -1406,10 +1410,47 @@ def known(value):
     return value not in (None, "") and "None" not in str(value).split()
 
 
-def compare(one, two, more=(), name=None, calibrate=False):
+# One run of ours that differs may differ by chance: an original held against the other
+# originals does so too, on scenes whose outcome varies. So a difference is DIFFERENT only
+# when a second run of ours of the same build (--again) differs on the same reading in the
+# same direction, else TO BE CONFIRMED, which is never a match: fly 2 more. What no
+# original does by chance is DIFFERENT at once: a player or ship missing or one too many,
+# a message, the scores. An invalid run (a crash among the reasons) is NO COMPARISON as
+# before. Where the original differs from itself in more than 1 run of CHANCY, one run says
+# nothing and only group_judge.py judges.
+CHANCY = 5
+# Readings by name that are sure, and events.
+SURE = re.compile(r" sees (players|messages|ships there|kills|deaths|team|round|points)\b|"
+                  r" in every run$|'(\w+ (here|gone|new ship|alive|hears \w+|misses \w+|"
+                  r"(kills|deaths|points) [+-]?\w+)|round \w+)' did not happen on ours")
+
+
+def readings(found):
+    """{(step, reading): (way ours lies from the original, sure)} of what grade() calls
+    different, step by step."""
+    out = {}
+    for at, parts in enumerate(found):
+        for line in (line for wrong, _ in parts for line in wrong):
+            text = line.removeprefix("never on the original, whose runs differ: ")
+            way = "="
+            if " | " in text:
+                left, ours = text.rsplit(" | ", 1)
+                text, known = left.split(": ", 1) if ": " in left else (left, "")
+                try:
+                    values = [float(x) for x in known.replace(" to ", " or ").split(" or ")]
+                    way = "+" if float(ours) > max(values) else \
+                          "-" if float(ours) < min(values) else "="
+                except ValueError:
+                    way = ours
+            out[at, text] = (way, bool(SURE.search(line)))
+    return out
+
+
+def compare(one, two, more=(), name=None, calibrate=False, again=()):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
     names = [one, *more, two]
+    others = list(again)
     try:
         runs, about = zip(*map(load, names))
     except ValueError as error:
@@ -1420,7 +1461,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"valid run:    no\nNO COMPARISON: {why} ({one} | {two})")
         return NO_COMPARISON
 
-    if len(set(map(os.path.abspath, names))) < len(names):
+    if len(set(map(os.path.abspath, names + others))) < len(names + others):
         return refuse("a run is given twice")
     for key in ALIKE_RUNS:
         values = {str(x.get(key)) for x in about}
@@ -1497,6 +1538,40 @@ def compare(one, two, more=(), name=None, calibrate=False):
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    # Before grading ours: how often an original differs from the other originals.
+    originals, odd = runs[:-1], 0
+    picks = range(min(len(originals), 12))
+    if len(originals) >= 3:
+        for i in picks:
+            rest = originals[:i] + originals[i + 1:]
+            with contextlib.redirect_stdout(io.StringIO()):
+                odd += bool(readings(grade(rules, scene.get("tolerance", {}),
+                                           rest + [originals[i]], there,
+                                           names[:i] + names[i + 1:-1] + [names[i]],
+                                           {}, collections.Counter())))
+        print(f"an original differs from the others in {odd} of {len(picks)}")
+    mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
+                          collections.Counter()))
+    confirmed = {key for key, (_, sure) in mine.items() if sure}
+    for run in others:
+        steps, x = load(run)
+        unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
+                       if str(x.get(k)) != str(about[-1].get(k))] if about[0] else []
+        why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
+               outside_limit(x) or invalid(steps, scene, x.get("other") == "bot"))
+        if not why:
+            steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
+            if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
+                    and announced(steps, kind) != announced(runs[-1], kind):
+                why = "announced otherwise"
+        if why:
+            print(f"note: {run} cannot confirm: {why}")
+            continue
+        theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
+                                there, names[:-1] + [run], {}, collections.Counter()))
+        confirmed |= {key for key, (way, _) in mine.items()
+                      if key in theirs and theirs[key][0] == way}
+
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
@@ -1526,6 +1601,16 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    if verdict == DIFFERENT and not confirmed:
+        verdict = TO_CONFIRM
+        print(f"{len(mine)} readings differ, none confirmed: give 2 more runs with --again")
+    elif verdict == DIFFERENT:
+        print(f"confirmed: {len(confirmed)} of {len(mine)} readings that differ")
+    if len(picks) >= 8 and odd * CHANCY > len(picks) and verdict != MATCHED and \
+            not any(sure for _, sure in mine.values()):
+        verdict = INCONCLUSIVE
+        print("the original differs from itself too often for one run to tell: "
+              "judge this scene with group_judge.py")
     # What each screen saw over the whole run, not only at the end of a step. It can
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
@@ -1604,9 +1689,11 @@ def main():
     ap.add_argument("--compare", nargs=2, metavar="RESULTS")
     ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
                     help="more runs on the first server, to see what it does alike every time")
+    ap.add_argument("--again", nargs="+", default=[], metavar="RESULTS",
+                    help="with --compare: further runs of ours, to confirm a difference")
     a = ap.parse_args()
     if a.compare:
-        return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
+        return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate, a.again) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
     if not slow_link.possible(a.lose / 100, a.burst):
