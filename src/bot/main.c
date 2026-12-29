@@ -250,6 +250,12 @@ static void on_message(void *ctx, const u8 *payload, int len)
     if (payload[0] == BC_MSG_END_GAME) {
         LOG_INFO("bot", "%s: game over", b->net.name);
         b->round_over = true;
+        /* A player's game deletes every ship and torpedo here, its own with them
+         * (ClearShips in MissionShared.py): from now until the restart it has
+         * nothing to fly, fire, bump or bring back. */
+        for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
+        b->flying = false;
+        b->spawn_due = false;
         return;
     }
     if (payload[0] == BC_MSG_MISSION_INIT && b->spawns == 0) {
@@ -702,7 +708,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         b->shown_hull = (int)hull;
     }
 
-    if ((i32)(now - b->update_ms) < UPDATE_MS || b->round_over) return;
+    if ((i32)(now - b->update_ms) < UPDATE_MS) return;
     bool full = (i32)(now - b->full_ms) >= FULL_UPDATE_MS ||
                 b->ship.cloak_on != b->cloak_told;
     u8 msg[128];
@@ -731,7 +737,8 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
     bc_tel_cause(0, 0);
     if (g_orders) read_orders(b, now);
     if (b->flying) fly(b, now, dt);
-    else if (b->spawn_due && (i32)(now - b->spawn_at_ms) >= 0) spawn(b, now);
+    else if (b->spawn_due && !b->round_over && (i32)(now - b->spawn_at_ms) >= 0)
+        spawn(b, now);
     bot_client_update(&b->net, now);      /* send what was just queued */
     tell_view(b);
 }
