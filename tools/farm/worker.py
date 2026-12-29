@@ -315,8 +315,8 @@ def preflight(folder, config, game_mb=700):
         wrong.append(f"{memory} MB of memory free, {config['min_free_mem_mb']} needed")
     hours = uptime_hours()
     if hours and hours > 24:
-        notes.append(f"up {hours / 24:.0f} days: the game's clock gets coarse; our launcher "
-                     "starts it near zero, but restart the PC if results look odd")
+        # no fault: our launcher starts the game's clock near zero, so it stays fine
+        notes.append(f"up {hours / 24:.0f} days")
     if os.name == "nt" and idle_seconds() is None:
         notes.append("cannot tell whether somebody uses this machine: is there a desktop?")
     return wrong, notes
