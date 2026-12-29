@@ -1538,10 +1538,24 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     continue
                 there = [happened(event, run[i - 1].get(side) if i else None, run[i][side],
                                   side) for run in runs]
-                if not all(there[:-1]):
-                    events[1].append(f"{side}: '{event}' did not happen on the original")
-                elif not there[-1]:
-                    events[0].append(f"{side}: '{event}' did not happen on ours")
+                *known, mine = there
+                if all(known):
+                    if not mine:
+                        events[0].append(f"{side}: '{event}' did not happen on ours")
+                elif not any(known):
+                    if mine:
+                        events[0].append(f"{side}: '{event}' happened on ours, never on "
+                                         "the original")
+                    else:
+                        events[1].append(f"{side}: '{event}' did not happen on the original")
+                # Only some of the original's runs show it: one run of ours is judged as
+                # a number is. How often each side shows it is set_judge.py's question.
+                elif known.count(mine) >= SPREAD:
+                    within[f"{side}: '{event}'"] += 1
+                else:
+                    events[1].append(f"{side}: '{event}' "
+                                     f"{'happened' if mine else 'did not happen'} on ours, "
+                                     "as on only one run of the original")
             values = [known_of(seen(without(run, i, side, rule), side, look,
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]

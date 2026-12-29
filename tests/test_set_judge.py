@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""set_judge.py on made-up sets."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+import set_judge                                                  # noqa: E402
+
+KILL = "step 5 'fire primary 1', alpha: 'Alpha kills +1' happened"
+
+
+def events(yes, total):
+    return [{KILL: ("", str(i < yes))} for i in range(total)]
+
+
+def test_fisher():
+    assert abs(set_judge.fisher(5, 17, 0, 9) - 0.1285) < 0.001
+    assert set_judge.fisher(5, 10, 5, 10) == 1.0
+    assert set_judge.fisher(12, 12, 0, 12) < 0.001
+
+
+def test_killphaser():
+    """5 of 17 against 0 of 9: not shown, and too few to call it matched."""
+    differs, open_ = set_judge.often(events(5, 17), events(0, 9), {})
+    assert not differs and "original 5 of 17, ours 0 of 9" in open_[0]
+    assert set_judge.word_of(["MATCHED"] * 9, differs, open_) == set_judge.UNDECIDED
+
+
+def test_often():
+    differs, open_ = set_judge.often(events(9, 17), events(0, 14), {})
+    assert differs and not open_
+    assert set_judge.word_of(["MATCHED"] * 14, differs, open_) == set_judge.DIFFERENT
+    # as often, and enough of both
+    assert set_judge.often(events(5, 14), events(4, 12), {}) == ([], [])
+    # always there on the original: the run's own comparison tells that, not this
+    assert set_judge.often(events(12, 12), events(0, 12), {}) == ([], [])
+
+
+def test_two_groups():
+    def hull(values):
+        return [{"step 2, alpha sees Beta's hull": ("hull", v)} for v in values]
+    theirs = hull([50.0, 50.2, 50.1] * 2 + [80.0, 80.1] * 3)
+    differs, open_ = set_judge.often(theirs, hull([80.0] * 12), {"hull": 1.0})
+    assert differs and "50.0 to 50.2: original 6 of 12, ours 0 of 12" in differs[0]
+    assert set_judge.often(theirs, hull([50.0] * 6 + [80.0] * 6), {"hull": 1.0}) == ([], [])
+    # one group only, or a single odd original: no two groups to count
+    assert set_judge.often(hull([50.0] * 11 + [80.0]), hull([50.0] * 12),
+                           {"hull": 1.0}) == ([], [])
+
+
+if __name__ == "__main__":
+    for test in (test_fisher, test_killphaser, test_often, test_two_groups):
+        test()
+        print("ok ", test.__name__)

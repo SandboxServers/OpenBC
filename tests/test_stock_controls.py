@@ -107,6 +107,30 @@ def test_round_over():
     assert any("the round is over on ours" in line for line in grade(flying, over)[1][0])
 
 
+def test_events_some_originals_show():
+    """An event only some originals show is judged like a number."""
+    def screen(hull):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": hull, "shields": None,
+                                    "dead": "0", "gear": "x=1", "id": "1"}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "", "events": ["Alpha hull falls"]}]
+        runs = [[{"alpha": screen(hull)}] for hull in originals + [ours]]
+        (events, _, _, _), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return events
+
+    hit, whole = "50.00", "*"
+    assert grade([hit, hit, whole, whole], whole) == ([], [])
+    assert grade([hit, hit, hit, whole], whole)[1]
+    assert grade([hit, hit], whole)[0]
+    assert "never on the original" in grade([whole, whole], hit)[0][0]
+    assert grade([whole, whole], whole)[1]
+
+
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
@@ -1100,6 +1124,7 @@ def main():
     test_ghost_place()
     test_server_rounds()
     test_round_over()
+    test_events_some_originals_show()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
