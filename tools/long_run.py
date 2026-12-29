@@ -161,7 +161,7 @@ class Tally:
 
     def track(self, line):
         p = line.split("\t")
-        if len(p) < 11 or p[1] != "server":
+        if len(p) < 11 or p[1] != "server" or p[4] == "Starbase":    # nobody's flight
             return
         kind, ship, name, cls = p[2], p[3], p[4], p[5]
         if kind == "spawn":
