@@ -381,6 +381,7 @@ def run(a):
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
+        return programs[-1]
 
     def watch(seconds):
         end = game_clock.now() + seconds
