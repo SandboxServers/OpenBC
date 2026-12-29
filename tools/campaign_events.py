@@ -55,6 +55,7 @@ class Count:
         fresh = []          # (player number, when) of names that came back
         shown = None, []    # when the scores last changed, and what they were
         side = {}           # name -> the team it was last on
+        whole = {}          # which score table -> its text, from "table" lines
         for line in lines:
             p = line.rstrip("\n").split("\t")
             if len(p) < 4:
@@ -140,9 +141,14 @@ class Count:
                     towing.setdefault(name, [None, False])[0] = gear.get("target")
                 elif name in towing:
                     n["tow_repair"] += towing.pop(name)[1]
+            elif kind == "table" and len(p) > 4:    # a long "scores" line, whole
+                whole[int(p[3])] = whole.get(int(p[3]), "") + p[4]
             elif kind == "scores":
+                texts = ([whole[i] for i in sorted(whole)] if whole
+                         else p[3].split(" "))
+                whole = {}
                 tables = [dict(x.split(":") for x in table.split(",") if ":" in x)
-                          for table in p[3].split(" ")]
+                          for table in texts]
                 shown = t, tables
                 some = any(v != "0" for table in tables[:2] for v in table.values())
                 for number, team in (tables[3] if len(tables) > 3 else {}).items():

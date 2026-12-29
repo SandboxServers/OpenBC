@@ -177,7 +177,7 @@ CLOCK_SRC := $(addprefix tools/steady_clock/,clock_dll.c no_draw.c no_draw_devic
 
 $(BUILD)/openbc-clock.dll: $(CLOCK_SRC) tools/steady_clock/no_draw.h tools/steady_clock/game_start.h
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $(CLOCK_SRC) -ldxguid -lgdi32 -lwinmm -lws2_32
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $(CLOCK_SRC) -ldxguid -lgdi32 -lwinmm -lws2_32 -lrasapi32
 
 all: $(PLAY_BIN)
 endif

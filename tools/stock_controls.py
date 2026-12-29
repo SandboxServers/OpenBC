@@ -387,6 +387,12 @@ def run(a):
         # Inside this PC only, or Windows asks about every new copy. An original
         # server takes one player from each address.
         os.environ["OPENBC_GAME_ADDRESS"] = own
+        # A scene can name the games that are to believe they are on a modem.
+        who = os.path.splitext(os.path.basename(game.frames))[0].rstrip("0123456789")
+        if who.lower() in (x.lower() for x in setup.get("modem", ())):
+            os.environ["OPENBC_GAME_MODEM"] = "1"
+        else:
+            os.environ.pop("OPENBC_GAME_MODEM", None)
         game.doing(f"{a.scene}: starting", server)
         game.together = games
         game.__enter__()
@@ -409,7 +415,7 @@ def run(a):
             start = [os.path.abspath(a.launcher)]
             own = {k: v for k, v in os.environ.items() if k not in
                    ("OPENBC_GAME_PORT", "OPENBC_GAME_ADDRESS", "OPENBC_NO_DRAW",
-                    "OPENBC_FRAME_LOG")}
+                    "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
