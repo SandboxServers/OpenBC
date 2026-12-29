@@ -420,7 +420,8 @@ A shot at a hard-turning ship lands about 65 degrees round the hull from where t
 itself has it, on both servers alike: the host's copy turns that late. On still ships the
 same measure gives 2.8 degrees on both.
 
-The check is matched by the three pairs not drawn (worst halt 221 ms). The drawn pairs agree
+The check is matched by the three pairs not drawn (worst halt 221 ms) and by nothing else: the
+drawn pairs were also flown on a PC not trusted for measuring. The drawn pairs agree
 in the result but do not count until flown again on a quieter PC: five of their six runs
 halted for 575 to 909 ms, and what goes over 500 ms in a scene without a limit of its own
 is left out, at any speed.
@@ -434,6 +435,6 @@ shooter's game to the server, 65 ms on average, so our hits there were placed th
 early. With it taken off, the figures above are the same to the tenth of a second except one
 pair's (4.0 to 4.1 s) and one share (30 to 29%).
 
-**The verdict:** the phaser hits' seconds are MATCHED, drawn and not: ours within the range of
-the original's three runs widened by that range or 0.1 s, whichever is more (not drawn: ours
+**The verdict:** the phaser hits' seconds are MATCHED, on the pairs not drawn: ours within the
+range of the original's three runs widened by that range or 0.1 s, whichever is more (ours
 4.08 s, limit 3.99 to 4.26). Torpedo hits, about five a run, are not graded.
