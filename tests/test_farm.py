@@ -1277,6 +1277,26 @@ def test_join_again_is_a_check():
     assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
 
 
+def test_starved_drawn_evidence_goes_first():
+    """After STARVED seconds nothing else starts where it waits, whatever the priorities."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        other, waits = list(r.farm.queue.values())
+        waits["job"]["draw"] = True
+        waits.update(owner="renew", priority=-10)
+        for n in "abc":
+            r.farm.queue[n] = {"state": "leased", "worker": "kitchen", "job": {**JOB, "draw": False}}
+        r.farm.may_take = lambda *_: True
+        assert r.farm.next_for("kitchen") is other
+        waits["submitted"] -= scheduler.STARVED + 1
+        assert r.farm.next_for("kitchen") is None       # it drains
+        del r.farm.queue["c"]
+        assert r.farm.next_for("kitchen") is waits
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:
