@@ -1105,7 +1105,8 @@ static void reset_round_for_restart(void)
     bc_updates_drop_wreck(-1);
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
-    /* g_used stays: a new connection meets its numbers again */
+    /* g_used stays: a new connection meets its numbers again. Probes stay too, as on the
+     * original (server_probes.h). */
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
