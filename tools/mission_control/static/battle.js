@@ -4,7 +4,7 @@
    Positions are what the server had, a fifth of a second apart, and drawn straight between. */
 const FACE = ['front', 'rear', 'top', 'bottom', 'left', 'right'];
 const HUE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
-const B = {run: null, d: null, t: 0, play: true, speed: 4, follow: null, yaw: -.7, pitch: .62, zoom: 1, live: false, asked: 0, error: '', centre: [0, 0, 0], far: 60, on: false, seek: false};
+const B = {run: null, d: null, t: 0, play: true, speed: 1, follow: null, yaw: -.7, pitch: .62, zoom: 1, live: false, asked: 0, error: '', centre: [0, 0, 0], far: 60, on: false, seek: false};
 const PART = ['timers', 'ships', 'world', 'torpedoes', 'sending updates', 'respawn', 'sending the rest', 'telemetry'];
 const runOf = () => { try { return decodeURIComponent(location.hash.split('/').slice(1).join('/')); } catch { return ''; } };
 const big = n => n == null ? '–' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : Math.round(n).toLocaleString();
@@ -38,8 +38,9 @@ function battleView() {
   // The shell stays the same while a flight is open; what is in it is kept up by battleMount.
   return `<div class="battle" id="battle"><section class="stagebox"><div class="stagetop"><label>Flight <select id="bpick"></select></label><label hidden>Seen by <select id="bby"></select></label><span id="bwhat"></span></div>
       <div id="stage"><canvas aria-label="The battle from above and behind. Drag to turn it, scroll to come closer, click a ship to follow it."></canvas><div id="btags"></div><p id="bsay" role="status"></p></div>
-      <div class="play"><button type="button" id="bplay"></button><span id="bclock" class="num"></span><div class="line"><canvas></canvas><input type="range" id="bseek" min="0" max="1000" step="1" aria-label="Time in the flight"></div>
-        <label class="spd">Speed <select id="bspeed"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select></label><button type="button" id="blive" hidden>go live</button></div></section>
+      <div class="play"><button type="button" id="bplay"></button><button type="button" id="bprev" aria-label="Previous event">‹ event</button><button type="button" id="bnext" aria-label="Next event">event ›</button><span id="bclock" class="num"></span><div class="line"><canvas></canvas><input type="range" id="bseek" min="0" max="1000" step="1" aria-label="Time in the flight"></div>
+        <label class="spd">Speed <select id="bspeed"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select></label><button type="button" id="blive" hidden>go live</button></div>
+      <div id="bstory"></div><details class="fold" data-k="b:read"><summary><span>How do I read this?</span></summary><div class="body"><p>Each arrow is a ship and points where it flies. The ring round it is its shields: a bright side is strong, a thin one is weak. A line from ship to ship is a beam, a dot is a torpedo or a pulse. The bar under a name is the hull.</p><p>Drag to turn the view, scroll or use + and − to come closer. Space plays and pauses, the arrow keys go five seconds. The buttons and the lists do the same without a mouse.</p></div></details></section>
     <div id="bships"></div><div id="bseen"></div><div id="bmore"></div></div>`;
 }
 let bframe = 0, blast = 0;
@@ -58,14 +59,14 @@ function battleMount() {
 async function battleLoad(run) {
   const as = me.signed_in;
   Object.assign(B, {run, as, whole: 0, d: null, error: '', follow: null, asked: Date.now()});
-  $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#bseen').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = ''; $('#bships').dataset.was = '';
+  $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#bseen').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = ''; $('#bships').dataset.was = ''; $('#bstory').innerHTML = $('#bstory').dataset.was = '';
   $('#bpick').value = run;
   try {
     const d = await api('api/battle?run=' + encodeURIComponent(run));
     if (B.run !== run || B.as !== as) return;
     battleTake(d); B.live = d.live; B.t = d.live ? B.end : B.start; B.play = d.live || !still();
     battleView3(); battleFill(); seenMount();
-  } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; B.again = Date.now() + 10000; $('#bsay').textContent = 'This flight cannot be shown: ' + e.message; } }
+  } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; B.again = Date.now() + 10000; $('#bsay').textContent = 'This battle cannot be shown just now: ' + e.message; } }
 }
 function battleTake(d) {
   B.d = d; B.shot = new Map();
@@ -144,10 +145,12 @@ function battleLoop(ms) {
   }
   battlePaint(was); battleWords();
 }
+// The colours of the display, read once and again when it changes.
+const look3 = () => B.look ||= (css => ({field: css.getPropertyValue('--field').trim() || '#070b12', ring: css.getPropertyValue('--fieldring').trim() || '#8fb4e024'}))(getComputedStyle(document.documentElement));
 function battlePaint() {
   const cv = $('#stage canvas'), w = cv.clientWidth, h = cv.clientHeight, k = Math.min(devicePixelRatio, 2); if (!w) return;
   if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
-  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#070b12'; g.fillRect(0, 0, w, h);
+  const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = look3().field; g.fillRect(0, 0, w, h);
   const here = B.d.ships.map(s => [s, shipAt(s, B.t)]).filter(x => x[1]);
   const f = here.find(x => x[0].key === B.follow), aim = f ? [f[1].x, f[1].y, f[1].z] : B.centre;
   B.eye = B.eye.map((v, i) => v + (aim[i] - v) * .12);
@@ -156,7 +159,7 @@ function battlePaint() {
   const line = (a, b) => { if (a && b) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } };
   // The plane of the middle, with rings: what height and distance are read from.
   const ring = [10, 25, 50, 100, 200, 400].filter(r => r < B.far * 3); g.lineWidth = 1;
-  for (const r of ring.slice(-4)) { g.strokeStyle = '#8fb4e024'; g.beginPath(); let on = false; for (let i = 0; i <= 72; i++) { const p = see(B.centre[0] + r * Math.cos(i / 36 * Math.PI), B.centre[1] + r * Math.sin(i / 36 * Math.PI), B.centre[2]); if (!p) { on = false; continue; } on ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); on = true; } g.stroke();
+  for (const r of ring.slice(-4)) { g.strokeStyle = look3().ring; g.beginPath(); let on = false; for (let i = 0; i <= 72; i++) { const p = see(B.centre[0] + r * Math.cos(i / 36 * Math.PI), B.centre[1] + r * Math.sin(i / 36 * Math.PI), B.centre[2]); if (!p) { on = false; continue; } on ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); on = true; } g.stroke();
     const l = see(B.centre[0] + r, B.centre[1], B.centre[2]); if (l) { g.fillStyle = '#8fb4e08c'; g.font = '11px system-ui, sans-serif'; g.fillText(r, l[0] + 3, l[1]); } }
   // The way each ship came, for twelve seconds.
   for (const [s] of here) { let last = null; const c = hueOf(s.key), long = 12;
@@ -209,14 +212,51 @@ function battleLine() {
   const css = getComputedStyle(document.body); g.fillStyle = css.getPropertyValue('--ink3'); g.fillRect(0, h - 1, w, 1); g.fillStyle = css.getPropertyValue('--bad'); g.font = 'bold 12px system-ui, sans-serif'; g.textAlign = 'center';
   for (const m of B.d.marks) if (m[1] === 'ship.lost') g.fillText('✕', Math.min(w - 5, Math.max(5, (m[0] - B.start) / long * w)), 10);
 }
-function battleButtons() { const p = $('#bplay'); if (!p) return; const text = B.play ? 'Pause' : B.t >= B.end ? 'Again' : 'Play'; if (p.textContent !== text) p.textContent = text; $('#blive').hidden = !B.d?.live || B.live; $('#bspeed').disabled = B.live; }
+// Whose ship it was at that moment: a player has had several, and "Shuttle/Warbird/Ambassador" says too little.
+function shipThen(k, t) { const p = playerOf(k), l = p ? B.d.ships.filter(s => (s.player ?? s.key) === p.key) : []; return l.find(s => shipAt(s, t)) || l.find(s => shipAt(s, t - 1)) || byKey(k); }
+const nameThen = (k, t) => { const s = shipThen(k, t); return s ? shipName(s) : nameOf(k); };
+/* What happened, in words: losses, cloaks and comings from the marks; hits of one ship on another within five seconds are one event. */
+function moments() {
+  const d = B.d, of = d.hits.length + '/' + d.marks.length; if (B.told?.of === of && B.told.d === d) return B.told.list;
+  const list = [], open = new Map();
+  for (const x of d.hits) {
+    const k = x[1] + '>' + x[2], e = open.get(k), face = x[6] > 0 ? 'hull' : FACE[x[7]] ? FACE[x[7]] + ' shield' : 'shields';
+    if (e && x[0] - e.last < 5) { e.last = x[0]; e.n++; e.on.add(face); } else { const n = {t: x[0], last: x[0], n: 1, k: x[2], by: x[1], on: new Set([face]), how: x[3]}; open.set(k, n); list.push(n); }
+  }
+  for (const m of d.marks) { const t = {'ship.lost': `${nameThen(m[2], m[0])} is destroyed`, 'cloak.state': `${nameThen(m[2], m[0])} ${m[5] ? 'cloaks' : 'decloaks'}`, 'player.leave': 'A player leaves', 'round.start': 'A round starts', 'round.end': 'The round ends'}[m[1]]; if (t) list.push({t: m[0], text: t, k: m[2], big: true}); }
+  list.sort((a, b) => a.t - b.t);
+  B.told = {of, d, list}; return list;
+}
+const told = e => e.text || `${nameThen(e.by, e.t)} hits ${nameThen(e.k, e.t)}${e.n > 1 ? ` ${e.n} times` : ''}: ${[...e.on].join(', ')}`;
+function battleStep(way) {
+  const l = moments(), e = way > 0 ? l.find(x => x.t > B.t + .05) : [...l].reverse().find(x => x.t < B.t - .3); if (!e) return;
+  B.live = B.play = false; B.t = Math.min(B.end, e.t + .05); B.cards = 0;
+}
+// One sentence of the ship that is followed: what the last five seconds did to it.
+function storyOf(s) {
+  const q = shipAt(s, B.t), was = shipAt(s, B.t - 5), name = esc(shipName(s));
+  if (!q) return `<b>${name}</b> is not on the map at this moment.`;
+  if (q.shields.every(v => v == null)) return `<b>${name}</b>: the server did not report shield strength for this ship.${q.hull == null ? '' : ` Hull strength is ${Math.round(q.hull)} %.`}`;
+  if (!was) return `<b>${name}</b> has just arrived.`;
+  const c = q.shields.map((v, i) => [i, was.shields[i], v]).filter(x => x[1] != null && x[2] != null), down = [...c].sort((a, b) => a[2] - a[1] - b[2] + b[1])[0], up = [...c].sort((a, b) => b[2] - b[1] - a[2] + a[1])[0], r = Math.round;
+  const shield = down && down[1] - down[2] >= 1 ? `the ${FACE[down[0]]} shield fell from ${r(down[1])} % to ${r(down[2])} %.` : up && up[2] - up[1] >= 1 ? `the ${FACE[up[0]]} shield recovered from ${r(up[1])} % to ${r(up[2])} %.` : 'its shields did not change.';
+  return `<b>${name}</b>: in the last five seconds ${shield} ${q.hull == null || was.hull == null ? '' : r(was.hull) === r(q.hull) ? `Hull strength stayed at ${r(q.hull)} %.` : `Hull strength went from ${r(was.hull)} % to ${r(q.hull)} %.`}`;
+}
+function battleStory() {
+  const box = $('#bstory'), l = moments(), i = l.findIndex(e => e.t > B.t), n = i < 0 ? l.length : i, near = l.slice(Math.max(0, n - 4), n + 2), s = B.follow != null && byKey(B.follow);
+  const html = `<p class="follow">${s ? storyOf(s) : 'Select a ship, on the map or in the list below, to follow it.'}</p>${near.length ? `<ul class="events" aria-label="Events around this moment">${near.map(e => `<li${e.t > B.t ? ' class="next"' : ''}><button type="button" data-go="${e.t}" data-ship="${shipThen(e.k, e.t)?.key ?? -1}" data-f="ev${e.t}|${e.by ?? ''}|${e.k}"><b class="num">${mmss(e.t - B.start)}</b><span>${e.t > B.t ? 'next: ' : ''}${esc(told(e))}</span></button></li>`).join('')}</ul>` : ''}`;
+  if (box.dataset.was === html) return;
+  const f = document.activeElement?.closest?.('#bstory') && document.activeElement.dataset.f; box.innerHTML = html; box.dataset.was = html;
+  if (f) [...box.querySelectorAll('[data-f]')].find(e => e.dataset.f === f)?.focus();
+}
+function battleButtons() { const p = $('#bplay'); if (!p) return; const text = B.play ? 'Pause' : B.t >= B.end ? 'Replay from start' : 'Play'; if (p.textContent !== text) p.textContent = text; $('#blive').hidden = !B.d?.live || B.live; $('#bspeed').disabled = B.live; }
 function battleWords() {
   battleButtons(); $('#bclock').textContent = `${mmss(B.t - B.start)} of ${mmss(B.end - B.start)}`;
   if (!B.seek) $('#bseek').value = 1000 * (B.t - B.start) / Math.max(.1, B.end - B.start);
   $('#bseek').setAttribute('aria-valuetext', mmss(B.t - B.start));
   const last = B.d.marks.filter(m => ['ship.lost', 'cloak.state', 'player.leave'].includes(m[1]) && m[0] <= B.t && m[0] > B.t - 4 * Math.max(1, B.speed / 4)).pop();
   const say = !last ? '' : last[1] === 'ship.lost' ? `${nameOf(last[2])} is lost` : last[1] === 'player.leave' ? 'A player left' : `${nameOf(last[2])}: cloak ${last[5] ? 'on' : 'off'}`; if ($('#bsay').textContent !== say) $('#bsay').textContent = say;
-  if (performance.now() - (B.cards || 0) > 250) { B.cards = performance.now(); battleCards(); seenWords(); }
+  if (performance.now() - (B.cards || 0) > 250) { B.cards = performance.now(); battleCards(); battleStory(); seenWords(); }
 }
 const bar = (v, c) => `<span class="bbar"><i style="width:${v ?? 0}%;background:${c}"></i></span>`;
 function battleCards() {
@@ -234,8 +274,9 @@ function battleCards() {
 /* ---------- what it comes to ---------- */
 function battleFill() {
   const d = B.d; if (!$('#bmore')) return;
+  if (d.live) B.was = d.run; const part_ = S.sending?.runs.find(r => r.run === d.run && r.state === 'gaps');
   $('#bsay').textContent = ''; $('#bspeed').value = B.speed;
-  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : ''}${serverWord(d.server)}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}`;
+  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : B.was === d.run ? '<b>Ended</b> · ' : '<b>Replay</b> · '}${serverWord(d.server)}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}${part_ ? ` · <span class="warn">▲ part of this recording is missing: ${percent(part_.arrived)} arrived</span>` : ''}`;
   battleLine(); battleCards();
   const said = (title, body, cls) => `<section class="${cls || ''}"><h2><span>${title}</span></h2>${body}</section>`, none = t => `<p class="quiet">${t}</p>`;
   const stock = d.server !== 'ours';
@@ -269,6 +310,8 @@ function battleHands(box) {
   const cv = $('#stage canvas'), touch = new Map(); let moved = 0, wide = 0;
   $('#bpick').onchange = e => { location.hash = 'battle/' + encodeURIComponent(e.target.value); };
   $('#bplay').onclick = battleToggle; $('#blive').onclick = () => { B.live = B.play = true; };
+  $('#bprev').onclick = () => battleStep(-1); $('#bnext').onclick = () => battleStep(1);
+  $('#bstory').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; B.live = B.play = false; B.t = Math.min(B.end, +b.dataset.go + .05); const s = +b.dataset.ship; if (s > 0 && byKey(s) && B.follow !== s) battleFollow(s); B.cards = 0; };
   $('#bspeed').onchange = e => { B.speed = +e.target.value; };
   const seek = $('#bseek'); seek.oninput = () => { B.live = false; B.t = B.start + seek.value / 1000 * (B.end - B.start); B.cards = 0; };
   cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); touch.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; };

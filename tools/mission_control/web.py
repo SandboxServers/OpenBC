@@ -22,7 +22,7 @@ FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascrip
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/battle.js': ('battle.js', 'text/javascript'), '/seen.js': ('seen.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
-KINDS = {'.js': 'text/javascript', '.css': 'text/css'}
+KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.txt': 'text/plain'}
 FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
               for n in sorted(os.listdir(os.path.join(STATIC, 'designs'))) if os.path.splitext(n)[1] in KINDS})
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
@@ -136,11 +136,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def send(self, code, body, kind='application/json', extra=()):
         self.drain()
-        if len(body) > 1400 and 'gzip' in self.headers.get('Accept-Encoding', ''):
+        if len(body) > 1400 and not kind.startswith('font/') and 'gzip' in self.headers.get('Accept-Encoding', ''):
             body = gzip.compress(body, 5)
             extra = (*extra, ('Content-Encoding', 'gzip'))
         self.send_response(code)
-        self.send_header('Content-Type', kind + '; charset=utf-8')
+        self.send_header('Content-Type', kind if kind.startswith('font/') else kind + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         for k, v in (*HEADERS, *extra):
             self.send_header(k, v)

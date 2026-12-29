@@ -6,7 +6,7 @@
 body { font: 15px/1.42 var(--text); background: #d9d0bd; }
 header { background: #d9d0bd; border-color: #1d191355; font-family: var(--text); }
 nav button, .pick select, #tools button { border-radius: 0; background: none; } nav button[aria-current="page"] { background: none; border: 0; border-bottom: 2px solid; } nav kbd { display: none; }
-section, .doll, dialog, .verdict { border-radius: 0; border-width: 1px 0 0; } main:not(.scene) section { background: var(--card); padding: 12px 16px; }
+section, .doll, dialog, .verdict { border-radius: 0; border-width: 1px 0 0; } #view:not(.scene) section { background: var(--card); padding: 12px 16px; }
 section > h2 { font: 700 20px/1.1 var(--head); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .stat b { font-family: var(--head); font-size: 32px; } .row, .sess, .alarm, .cap, .air, .fold, td, .dollrow { border-color: #1d191340; }
 dialog { background: var(--card); border: 1px solid; }

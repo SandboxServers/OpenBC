@@ -2,6 +2,7 @@
 // Every value from the server goes through esc(); sessions write free text.
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const upper1 = t => t[0].toUpperCase() + t.slice(1);
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
 const VIEWS = [['now', 'Now'], ['sessions', 'Sessions'], ['tests', 'Tests'], ['battle', 'Battles'], ['fleet', 'Fleet'], ['campaign', 'Campaign'], ['code', 'Code'],
@@ -34,7 +35,9 @@ function panel(cls, title, source, body) {
   return `<section class="${cls}"><h2><span>${title}</span>${a}</h2>${body}</section>`;
 }
 const det = (key, cls, summary, body) => `<details class="${cls}" data-k="${esc(key)}"><summary data-f="${esc(key)}">${summary}</summary><div class="body">${body}</div></details>`;
-const signText = what => me.public ? `<p class="quiet">Not shown here: ${what}.</p>` : `<p class="quiet">Sign in to read ${what}.</p>`;
+const HERE = () => me.public ? 'the main computer' : 'this PC';
+// What only stays at home is left out of the public page, not announced there.
+const signText = what => me.public ? '' : `<p class="quiet">Sign in to read ${what}.</p>`;
 const btn = (label, action, args, ask, cls) => me.signed_in
   ? `<button type="button" class="${cls || ''}" data-f="${esc(action + JSON.stringify(args))}" data-act="${esc(JSON.stringify([action, args, ask || '']))}">${esc(label)}</button>` : '';
 
@@ -221,6 +224,7 @@ function waitTree(sessions) {
   return {by, edges, roots: roots.map(on => ({on, kids: under(on, [on])})).map(r => ({...r, size: size(r.kids), depth: depth(r.kids)})).sort((a, z) => (z.on === 'owner') - (a.on === 'owner') || z.size - a.size || z.depth - a.depth)};
 }
 function waitPanel() {
+  if (me.public) return '';
   if (!me.signed_in) return panel('', 'Who waits for whom', 'sessions', signText('who waits for whom'));
   const t = waitTree((S.sessions || []).filter(s => s.status !== 'ended')), name = id => id === 'owner' ? 'You' : esc(t.by[id]?.short || id);
   const kids = l => l.length ? `<ul class="waits">${l.map(e => `<li><b>${name(e.from)}</b>${e.loop ? ' <span class="bad">▲ they wait for each other</span>' : ''} <span class="dim">${esc(e.what)}</span>${kids(e.kids)}</li>`).join('')}</ul>` : '';
@@ -232,7 +236,7 @@ function waitPanel() {
     + single.map(([from, l]) => `<div class="holds"><b>${name(from)}</b> waits for<ul class="waits">${l.map(e => `<li><b>${name(e.on)}</b> <span class="dim">${esc(e.what)}</span></li>`).join('')}</ul></div>`).join('') || '<p class="quiet">No session waits for another.</p>')
     + (other.length ? det('waits:other', 'fold', `<span>${other.length} wait for something else, such as flights</span>`, other.join('')) : ''));
 }
-const findingsPanel = () => panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
+const findingsPanel = () => me.public ? '' : panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
 /* what is still wrong with the server: the differences that repeat, from the Forensics view */
 let causes = null;
 function clashPanel() {
@@ -363,13 +367,13 @@ function buildsView() {
   const all = [...(b.checks || []), ...(S.telemetry?.builds || []).map(t => ({at: t.at, ok: t.ok, what: `${t.build} ${t.name}`, session: t.machine, suites: t.kind, windows: '', lines: t.ok || !t.said ? [] : [t.said]}))].sort((a, z) => z.at - a.at).slice(0, 40);
   const good = all.filter(c => c.ok).length;
   const checks = all.map(c => det(`chk:${c.session}:${c.at}`, `sess ${c.ok ? '' : 'stuck'}`, `<span class="g">${c.ok ? '✓' : '▲'}</span><span class="name one">${esc(c.what || 'a check')}${c.commit ? ` <span class="faint">${esc(c.commit)}</span>` : ''}</span><span class="strip faint">${esc(c.session.replace('OpenBC ', ''))}</span><span class="now dim">${c.ok ? 'good' : '<span class="bad">not good</span>'}${c.suites ? ' · ' + esc(c.suites) : ''}${c.windows ? ' · ' + esc(c.windows) : ''}${c.commit ? (c.full ? ' · full check' : ' · partial or uncommitted') : ''}${c.seconds ? ' · ' + dur(c.seconds) : ''}</span><span class="age num">${age(c.at)}</span>`,
-    c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed'))).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
+    c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed') || '<p class="dim">Why it failed is kept in the lab.</p>')).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
   const used = table(['build of our server', 'scheduler jobs', 'recorded here', 'last'], b.used.map(u => [
     `${esc(u.build)}${u.machines.length ? `<div class="faint">on ${esc(u.machines.join(', '))}</div>` : ''}`,
     [u.flying && `${u.flying} flying`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
     u.recorded + (u.recorded_broke ? ` <span class="faint">(${u.recorded_broke} broke)</span>` : ''), u.last ? age(u.last) : '–']));
   const machines = table(['machine', 'flying now', 'last flown'], Object.entries(b.machines).sort().map(([k, v]) => [esc(k), esc(v.now.join(', ')) || '–', esc(v.last) || '–']));
-  return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on this PC · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
+  return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on ${HERE()} · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
     <div class="stack">${panel('', 'Build on each machine', 'builds', machines)}${panel('', 'Test flights by build', 'builds', used + '<p class="note faint">Recorded here: recordings on this PC, which include some of the scheduler’s jobs.</p>')}</div></div>`;
 }
 
@@ -429,7 +433,7 @@ const VIEW = {
       const live = m.campaign.live, last = m.campaign.last, lost = now() - m.heard > 180;
       return det('m:' + m.name, `sess ${lost ? 'stuck' : ''}`, `<span class="g">${lost ? '▲' : m.by_hand || m.paused ? '‖' : m.flying || live ? '●' : '○'}</span><span class="name one">${esc(m.name)}</span><span class="strip">${lost ? '<span class="bad">not heard from</span>' : cells(m.flying, m.slots, live)}</span>
           <span class="now dim">${live ? `campaign ${live.hours ? `${dur(live.flown || 0)} of ${live.hours} h${live.findings ? `, <span class="warn">${live.findings} to look at</span>` : ''}` : 'just started'} · ` : ''}${m.done_day} fights in 24 h${m.failed_day ? `, <span class="${m.failed_day * 4 > m.done_day ? 'bad' : ''}">${m.failed_day} failed</span>` : ''}</span><span class="age num">${age(m.heard)}</span>`,
-        `<div class="dim">${esc(m.system)} · ${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
+        `<div class="dim">${m.system ? esc(m.system) + ' · ' : ''}${esc(m.cpus)} processors · ${Math.round((m.memory_mb || 0) / 1024)} GB memory free · ${Math.round(m.disk_gb || 0)} GB disk free · up ${dur((m.uptime_h || 0) * 3600)}<br>
           trusted for speed: ${esc(m.trusted.join(', ')) || 'none yet (gets only jobs sent to it by name)'}<br>${esc(m.waits)}${m.by_hand ? `<br>paused by hand: ${esc(m.by_hand.why)}` : ''}
           ${live ? `<br>campaign ${esc(live.name)}, build ${esc(live.build)}: ${live.joins ?? 0} joins, ${live.deaths ?? 0} deaths` : ''}${last ? `<br>last campaign session ended ${ago(last.ended)} ago${last.note ? ': ' + esc(last.note) : ''}` : ''}</div>
         <div class="opts">${m.by_hand ? btn('resume', 'machine_pause', {machine: m.name, on: false, why: ''}) : btn('pause', 'machine_pause', {machine: m.name, on: true, why: 'paused by hand'}, `Give ${esc(m.name)} nothing new? What runs there finishes.`)}
@@ -444,8 +448,8 @@ const VIEW = {
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
       ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : S.telemetry.over_cap ? '<span class="bad">▲ over its ceiling</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
-    return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
-      <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
+    return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm && !me.public ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
+      <div class="stack">${panel('', upper1(HERE()), 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
   },
   battle: battleView,
   campaign: campaignView,
@@ -460,8 +464,8 @@ const VIEW = {
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
-    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', 'Build lanes of this PC', 'lanes', lanes)}</div>
-      ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only this PC has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
+    return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
+      ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only ${HERE()} has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },
   progress: () => {
     const r = S.records;
@@ -471,7 +475,7 @@ const VIEW = {
     const d = S.decisions || {open: [], answered: [], off: []};
     const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
       + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
-    return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+    return `<div class="grid2"><div class="stack">${progressPanel()}${dolls()}${me.public ? '' : panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
   log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),
@@ -505,7 +509,16 @@ function openNamed() {
   if (d) { d.open = true; d.scrollIntoView({block: 'center'}); named = location.hash; }
 }
 
+// For everybody: what goes on, in one plain phrase. No alarm of the lab's own is a visitor's.
+function labWord() {
+  if (!S.heard) return 'Waiting for the first report from the test lab';
+  if (S.starting.length) return 'The test lab is starting up';
+  const n = battleRuns().filter(r => r.live).length;
+  if (n) return `${n} battle${n > 1 ? 's' : ''} live now`;
+  return !S.flights ? 'The test lab is reporting' : jobs().some(j => j.state === 'run') ? 'Tests are running' : 'No tests are running right now';
+}
 function headline() {
+  if (me.public) return labWord();
   const you = S.alarms.filter(a => a.kind === 'you').length, broken = S.alarms.filter(a => a.kind === 'broken').length;
   if (S.starting.length) return 'Starting: reading ' + esc(S.starting[0]) + '…';
   const parts = [];
@@ -520,20 +533,43 @@ function draw() {
   const open = new Set([...document.querySelectorAll('details[open]')].map(d => d.dataset.k));
   const focus = document.activeElement?.dataset?.f;
   if ($('#view input:focus, #view textarea:focus')) return;
-  $('#headline').innerHTML = headline();
-  document.title = (S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
+  const head = headline(); if ($('#headline').dataset.was !== head) { $('#headline').innerHTML = head; $('#headline').dataset.was = head; }     // read aloud only when it changes
+  document.title = (me.public ? '' : S.alarms.some(a => a.kind === 'you') ? '◆ ' : S.alarms.some(a => a.kind === 'broken') ? '▲ ' : '') + 'OpenBC mission control';
   const scene = typeof Design !== 'undefined' && Design.draw();
   if (scene) { tabs(); after(focus); return; }
   // Left alone when only ages moved, so that text can be read and marked in peace.
-  const html = VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
+  const look = typeof Design !== 'undefined' && Design.scene?.page, html = look ? look(view()) : VIEW[view()](), bare = html.replace(/(data-t="[^"]*">)[^<]*/g, '$1');
   const anew = bare !== shown;
-  if (anew) { $('#view').innerHTML = html; shown = bare; }
+  if (anew) {
+    // The same page with news keeps its elements: what is marked, open or in focus stays. A battle and a view of others mind their own.
+    if (shown === null || AFTER[view()] || $('#battle')) $('#view').innerHTML = html;
+    else { const t = document.createElement('template'); t.innerHTML = html; morph($('#view'), t.content); }
+    shown = bare;
+  }
   document.querySelectorAll('details').forEach(d => { if (open.has(d.dataset.k)) d.open = true; });
   if (anew && AFTER[view()]) AFTER[view()]();
   if (view() === 'battle') battleMount();
   if (anew) openNamed();
   tabs();
   after(focus);
+  if (typeof Design !== 'undefined') Design.scene?.sync?.();
+}
+// Makes a like b with as few new elements as can be. What a person opened (details) is left as it is.
+const nameOfNode = e => e.nodeType === 1 ? e.dataset.k || e.dataset.f || e.id || '' : '';
+function morph(a, b) {
+  let at = a.firstChild;
+  for (const n of [...b.childNodes]) {
+    const name = nameOfNode(n), like = e => e.nodeName === n.nodeName && nameOfNode(e) === name;
+    let e = at;
+    if (name) while (e && !like(e)) e = e.nextSibling;
+    if (!e || !like(e)) { a.insertBefore(n, at); continue; }
+    if (e !== at) a.insertBefore(e, at); else at = at.nextSibling;
+    if (e.nodeType !== 1) { if (e.nodeValue !== n.nodeValue) e.nodeValue = n.nodeValue; continue; }
+    for (const x of [...e.attributes]) if (!n.hasAttribute(x.name) && !(x.name === 'open' && e.nodeName === 'DETAILS')) e.removeAttribute(x.name);
+    for (const x of n.attributes) if (e.getAttribute(x.name) !== x.value && !(x.name === 'open' && e.nodeName === 'DETAILS')) e.setAttribute(x.name, x.value);
+    morph(e, n);
+  }
+  while (at) { const next = at.nextSibling; at.remove(); at = next; }
 }
 function after(focus) {
   if (typeof sheetDraw !== 'undefined') sheetDraw();
@@ -548,12 +584,12 @@ function tabs() {
 function tick() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = ago(+e.dataset.t); });
   const old = got ? (Date.now() - got) / 1000 : 0;
-  $('#fresh').textContent = got ? `read ${dur(old)} ago` : '';
+  $('#fresh').textContent = !got ? '' : !me.public ? `read ${dur(old)} ago` : S?.heard ? `Lab updated ${dur(now() - S.heard)} ago` : '';
   const lost = got && old > 20, away_ = !lost && me.public && S && S.now - (S.heard || 0) > 90;       // the page is there, the board behind it silent
   $('#lost').hidden = !lost && !away_;
-  if (away_) $('#lost').textContent = `The board at home has sent nothing ${S.heard ? `for ${dur(now() - S.heard)}` : 'yet'}. Battles are still up to date.`;
+  if (away_) $('#lost').textContent = S.heard ? `Lab updates are delayed: the last report is ${dur(now() - S.heard)} old. Battles arrive separately and can still be watched.` : 'Waiting for the first report from the test lab. Battles arrive separately and can already be watched.';
   document.body.classList.toggle('is-lost', !!lost);
-  if (lost) $('#lost').textContent = `No word from ${me.public ? 'the server' : 'this PC'} for ${dur(old)}. Everything below is old.`;
+  if (lost) $('#lost').textContent = `${me.public ? 'Connection lost.' : 'No word from this PC.'} These are the last results we received, ${dur(old)} ago.`;
 }
 
 async function api(path, body) {
@@ -634,5 +670,6 @@ addEventListener('hashchange', () => { named = ''; shown = null; draw(); if (!na
 matchMedia('(min-width: 1900px)').addEventListener('change', draw);
 setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+$('#skip').onclick = e => { e.preventDefault(); $('#content').focus(); };         // the address is the page's, not a place in it
 setInterval(tick, 1000);
 refresh();

@@ -3,13 +3,16 @@
    every page, and draws the front page in its own way from digest(). What it draws opens the
    sheet, which holds the same panels and buttons as the plain page, so nothing is lost in any
    design. README.md, "Designs". */
-const DESIGNS = [['cockpit', 'Cockpit'], ['poster', 'Poster'], ['departures', 'Departures'], ['courier', 'The Courier'], ['orrery', 'Orrery'], ['reef', 'Reef'], ['arcana', 'Arcana'], ['studio', 'Studio']];
+const DESIGNS = [['cockpit', 'Cockpit'], ['poster', 'Poster'], ['departures', 'Departures'], ['courier', 'The Courier'], ['orrery', 'Orrery'], ['reef', 'Reef'], ['arcana', 'Arcana'], ['studio', 'Studio'], ['dauntless', 'USS Dauntless']];
 const Design = {
   id: 'cockpit', made: {}, scene: null, on: false,
-  add(id, scene) { this.made[id] = scene; if (this.id === id) { this.scene = scene; shown = null; draw(); } },
+  // A scene that has `on` and `off` keeps a frame round every page; `page` and `sync` are app.js's draw().
+  take(scene) { this.scene = scene; scene.on?.(); shown = null; draw(); },
+  add(id, scene) { this.made[id] = scene; if (this.id === id) this.take(scene); },
   pick(id) {
     if (!DESIGNS.some(d => d[0] === id)) id = 'cockpit';
-    this.leave(); this.id = id; this.scene = null; shown = null;
+    if (id === this.id && this.scene) return;
+    this.leave(); this.scene?.off?.(); this.id = id; this.scene = null; shown = null;
     try { localStorage.setItem('design', id); } catch { /* a private window: not kept */ }
     document.documentElement.dataset.design = id;
     document.querySelectorAll('.of-design').forEach(e => e.remove());
@@ -18,16 +21,17 @@ const Design = {
     css.className = 'of-design'; css.rel = 'stylesheet'; css.href = `designs/${id}.css`;
     css.onload = () => {
       if (this.id !== id) return;
-      if (this.made[id]) { this.scene = this.made[id]; draw(); return; }
+      if (this.made[id]) { this.take(this.made[id]); return; }
       const js = document.createElement('script');
       js.src = `designs/${id}.js`; js.className = 'of-design'; document.head.append(js);
     };
+    css.onerror = () => { if (this.id === id) this.pick('cockpit'); };
     document.head.append(css);
   },
   leave() { if (this.on) { this.scene?.stop?.(); this.on = false; $('#view').className = ''; $('#view').innerHTML = ''; } },
   // The front page of a design: made once, then told what is new.
   draw() {
-    if (!this.scene || view() !== 'now') { this.leave(); return false; }
+    if (!this.scene?.mount || view() !== 'now') { this.leave(); return false; }
     const root = $('#view');
     if (!this.on) { root.innerHTML = ''; root.className = 'scene ' + this.id; this.on = true; shown = null; this.scene.mount(root); }
     this.scene.update(digest(), root);

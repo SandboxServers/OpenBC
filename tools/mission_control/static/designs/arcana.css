@@ -5,7 +5,7 @@
 body { font: 16px/1.4 var(--serif); background: #1a0e1e radial-gradient(1100px 760px at 32% 330px, #4a2550, #1a0e1e00) no-repeat; }
 header { margin: 0 -10px 10px; padding: 8px 14px; background: #1a0e1ee8; border-color: #e8bf6a44; } button, .pick select, section, .doll, dialog { border-radius: 2px; } nav button[aria-current="page"] { background: none; border-color: #e8bf6a; color: #e8bf6a; }
 section > h2 { font: 600 15px var(--serif); letter-spacing: .02em; text-transform: none; color: #e8bf6a; } .stat b { font-size: 30px; }
-main:not(.scene) section { border-color: #e8bf6a55; }
+#view:not(.scene) section { border-color: #e8bf6a55; }
 .arcana .table { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(18px, 3vw, 54px); align-items: center; max-width: 1560px; margin: 0 auto; padding: 12px clamp(4px, 2vw, 34px) 20px; min-height: calc(100svh - 90px); }
 .arcana .drawn { background: none; border: 0; padding: 0; display: grid; grid-template-columns: minmax(200px, 1.05fr) minmax(0, 1fr); gap: clamp(18px, 2.4vw, 42px); align-items: center; }
 .arcana arcana-card { display: block; perspective: 1400px; aspect-ratio: 200 / 338; container-type: inline-size; }

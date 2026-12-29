@@ -10,13 +10,14 @@
 <link rel="stylesheet" href="battle.css">
 </head>
 <body>
+<a href="#content" id="skip">Skip to the content</a>
 <header>
   <div id="headline" role="status" aria-live="polite">Loading…</div>
   <nav id="tabs" aria-label="Views"></nav>
   <div id="tools"><span id="fresh"></span><label class="pick"><span>Design</span><select id="design"></select></label><button id="sign" type="button" hidden></button></div>
 </header>
 <div id="lost" role="alert" hidden></div>
-<main id="view"></main>
+<main id="content" tabindex="-1"><div id="intro"></div><div id="view"></div></main>
 <dialog id="sheet" aria-label="Details"><div id="sheettop"><span id="sheetgo"></span><button type="button" id="sheetshut">Close</button></div><div id="sheetbody"></div></dialog>
 <dialog id="dialog"><form method="dialog" id="dialogform"></form></dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>

@@ -239,12 +239,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def send(self, code, body, kind='application/json', packed=False):
-        if not packed and len(body) > 1400:
+        if not packed and len(body) > 1400 and not kind.startswith('font/'):
             body, packed = gzip.compress(body, 5), True
         if packed and 'gzip' not in self.headers.get('Accept-Encoding', ''):
             body, packed = gzip.decompress(body), False
         self.send_response(code)
-        self.send_header('Content-Type', kind + '; charset=utf-8')
+        self.send_header('Content-Type', kind if kind.startswith('font/') else kind + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
         if packed:
             self.send_header('Content-Encoding', 'gzip')

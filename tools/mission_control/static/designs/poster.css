@@ -12,7 +12,7 @@ nav button { border-radius: 0; padding: 3px 7px; border: 0; }
 nav button[aria-current="page"] { background: none; box-shadow: inset 0 -3px currentColor; }
 .pick select, #tools button { background: none; border: 2px solid currentColor; border-radius: 0; color: inherit; }
 .pick option { color: #111; background: #fff; }
-main:not(.scene) { padding: 14px clamp(10px, 3vw, 44px) 40px; }
+#view:not(.scene) { padding: 14px clamp(10px, 3vw, 44px) 40px; }
 section, .doll, dialog, .verdict { border-radius: 0; border-width: 2px; }
 section > h2 { font: 900 17px/1.1 var(--set); letter-spacing: -.03em; text-transform: none; color: var(--ink); }
 .stat b { font: 900 38px/1 var(--set); letter-spacing: -.05em; }
