@@ -6,10 +6,17 @@ Complete reference for all TOML configuration files used by OpenBC.
 
 The main server configuration file.
 
+A number out of the range given below, something else where a number belongs, or a
+file that cannot be parsed stops the server: it says the file, the key and what is
+allowed. The command line's numbers are held to the same ranges. **A file that used to
+work may now be refused:** such values were once skipped or pulled into range.
+`port` is 1-65535, `system` 1-9, `difficulty` 0-2, `respawn_time` 0-3600 and
+`heartbeat_interval` 10-3600. `0` does not mean "no limit": use `-1`.
+
 ```toml
 [server]
 port = 22101                # UDP listen port
-max_players = 6             # Maximum concurrent players (1-8)
+max_players = 9             # Seats, one of them the server's own (1-9)
 name = "OpenBC Server"      # Server name shown in browser
 log_level = "info"          # quiet|error|warn|info|debug|trace
 log_file = ""               # Optional log file path (empty = stdout only)
@@ -17,8 +24,9 @@ log_file = ""               # Optional log file path (empty = stdout only)
 [game]
 map = "Multiplayer.Episode.Mission1.Mission1"   # Map mission string
 system = 1                  # Star system index (1-9)
-time_limit = -1             # Time limit in minutes (-1 = none)
-frag_limit = -1             # Kill limit (-1 = none)
+time_limit = -1             # Minutes, 1-254 (-1 = none)
+restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = never)
+frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 friendly_fire = false       # Enable team damage (whether FF damage applies)
 # Friendly-fire tracking (independent of friendly_fire above):

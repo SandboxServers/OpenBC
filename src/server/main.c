@@ -188,7 +188,7 @@ static bool limit_arg(const char *option, const char *text, int *out)
 {
     char *end;
     const long n = strtol(text, &end, 10);
-    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > 254))) {
+    if (end == text || *end != '\0' || (n != -1 && (n < 1 || n > OBC_ROUND_LIMIT_MAX))) {
         fprintf(stderr, "%s wants 1 to 254, or -1 for none, not %s\n", option, text);
         return false;
     }
@@ -337,19 +337,19 @@ int main(int argc, char **argv)
      * Missing file is silently ignored; CLI always wins. */
     obc_config_defaults(&g_server_cfg);
     obc_config_load(config_path, &g_server_cfg);
+    if (g_server_cfg.refused) {
+        fprintf(stderr, "openbc-server: not starting with %s as it is\n", config_path);
+        return 1;
+    }
 
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
-    if (max_players < 1)             max_players = 1;
-    if (max_players > BC_MAX_PLAYERS) max_players = BC_MAX_PLAYERS;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
-    if (g_system_index < 1) g_system_index = 1;
-    if (g_system_index > 9) g_system_index = 9;
 
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
@@ -378,7 +378,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-p") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("-p", argv[++i], 1, 65535, &n)) return 1;
+            if (!number_arg("-p", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
             port = (u16)n;
         } else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
             unsigned a, b, c, d;
@@ -401,11 +401,11 @@ int main(int argc, char **argv)
             banlist_asked_for = true;
         } else if (strcmp(argv[i], "--max") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--max", argv[++i], 1, BC_MAX_PLAYERS, &n)) return 1;
+            if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
             max_players = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--system", argv[++i], 1, 9, &n)) return 1;
+            if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
             g_system_index = (int)n;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
@@ -430,7 +430,7 @@ int main(int argc, char **argv)
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--restart-after", argv[++i], 0, 86400, &n)) return 1;
+            if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
             g_restart_after = (int)n;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
@@ -469,7 +469,7 @@ int main(int argc, char **argv)
             no_lan = true;
         } else if (strcmp(argv[i], "--lan-port") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--lan-port", argv[++i], 1, 65535, &n)) return 1;
+            if (!number_arg("--lan-port", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
             lan_port = (u16)n;
         } else if (strcmp(argv[i], "--lab-orders") == 0 && i + 1 < argc) {
             lab_orders = argv[++i];
