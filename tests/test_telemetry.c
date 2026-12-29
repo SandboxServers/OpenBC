@@ -16,6 +16,15 @@
 
 static char g_text[4 * 1024 * 1024];
 
+static void set_env(const char *name, const char *value)
+{
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
 static const char *read_out(void)
 {
     FILE *f = fopen(FILE_OUT, "rb");
@@ -175,6 +184,41 @@ TEST(a_packed_file_unpacks_to_the_rows)
     ASSERT(strstr(rows, "\"event\":\"telemetry.end\"") != NULL);
 }
 
+/* A disk with less room than is to be left gets nothing: the program goes on. */
+TEST(a_full_disk_stops_the_file)
+{
+    const bc_tel_config_t c = { .sink = "file:telemetry_full.jsonl", .run = "r" };
+    remove("telemetry_full.jsonl");
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "4000000000");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    set_env("OPENBC_TELEMETRY_KEEP_FREE_MB", "0");
+    FILE *f = fopen("telemetry_full.jsonl", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT(fgetc(f), EOF);
+    fclose(f);
+    remove("telemetry_full.jsonl");
+}
+
+/* A store that does not answer: the rows go to the file named for that, none are lost. */
+TEST(a_silent_store_fills_the_spool)
+{
+    const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "spooled" };
+    remove("telemetry_spool.jsonl.lz4");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_spool.jsonl.lz4");
+    ASSERT(bc_tel_start(&c));
+    TEL("one", -1, TEL_N("x", 1));
+    bc_tel_stop(20000);
+    set_env("OPENBC_TELEMETRY_SPOOL", "");
+    FILE *f = fopen("telemetry_spool.jsonl.lz4", "rb");
+    ASSERT(f != NULL);
+    ASSERT_EQ_INT(fgetc(f), 0x04);
+    ASSERT_EQ_INT(fgetc(f), 0x22);
+    fclose(f);
+    remove("telemetry_spool.jsonl.lz4");
+}
+
 TEST(a_password_stays_on_this_machine)
 {
     const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
@@ -250,6 +294,8 @@ TEST_MAIN_BEGIN()
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
     RUN(a_packed_file_unpacks_to_the_rows);
+    RUN(a_full_disk_stops_the_file);
+    RUN(a_silent_store_fills_the_spool);
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);

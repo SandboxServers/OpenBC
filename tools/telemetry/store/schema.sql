@@ -202,6 +202,19 @@ SELECT free_space AS room_bytes, keep_free_space AS kept_free_bytes,
        (SELECT argMax(over_cap, ts) FROM openbc.store_health) AS over_cap
 FROM system.disks WHERE name = 'default';
 
+-- How long until the store drops its oldest detail to stay under its ceiling (or its disk
+-- is full), at the rate of the last six hours. NULL: not growing. The dashboard's alarm is
+-- hours_left < 24.
+CREATE OR REPLACE VIEW openbc.store_forecast AS
+SELECT argMax(ours_bytes, ts) AS used, argMax(cap_bytes, ts) AS ceiling,
+       (toInt64(argMax(ours_bytes, ts)) - toInt64(argMin(ours_bytes, ts)))
+           / greatest(dateDiff('second', min(ts), max(ts)), 1) * 3600 AS bytes_per_hour,
+       if(bytes_per_hour > 0,
+          least(greatest(toInt64(ceiling) - toInt64(used), 0), toInt64(argMax(room_bytes, ts)))
+              / bytes_per_hour, NULL) AS hours_left
+FROM openbc.store_health
+WHERE ts > now() - INTERVAL 6 HOUR;
+
 -- Rows and time taken by minute, which stay when the detail has gone.
 CREATE TABLE IF NOT EXISTS openbc.event_minute
 (
