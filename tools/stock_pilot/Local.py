@@ -1316,6 +1316,8 @@ def Act(pShip, sWhat, lArgs):
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
         g_iJoin = 0
         g_iWait = 0
+        if lArgs:                       # seconds more at the menu before the first press
+            g_iWait = -int(10 * string.atof(lArgs[0]))
         g_iSettle = 5
         return "sent"
     if sWhat in ("chat", "teamchat"):

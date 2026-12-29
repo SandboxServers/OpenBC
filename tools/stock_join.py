@@ -77,7 +77,7 @@ def run(a):
         again, after = None, {}
         if flew and a.again:
             mark = len(player.lines)
-            player.act("rejoin")
+            player.act(f"rejoin {a.again_wait}")
             left = time.time()
             # When each step was seen: from "start" to "in" is what a server's answer takes.
             for step, kind, what in (("start", "join", "start"), ("in", "join", "in"),
@@ -118,6 +118,8 @@ def main():
     ap.add_argument("--port", type=int, default=stock_controls.PORT)
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")
+    ap.add_argument("--again-wait", type=float, default=0.0,
+                    help="seconds more at the main menu before going in again")
     ap.add_argument("--lane", type=int, default=0, help="where its windows go, beside others")
     ap.add_argument("--again", action="store_true",
                     help="once flying, back to the main menu and in again in the same game")
