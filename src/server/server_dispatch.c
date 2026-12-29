@@ -1815,7 +1815,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     bc_peer_t *victim = &g_peers.peers[victim_slot];
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
-    if (!cls || !victim->has_ship || !victim->ship.alive) return false;
+    if (!cls) return false;
+    bool wreck = !victim->has_ship && victim->ship.dying_time > 0.0f;
+    if (!wreck && (!victim->has_ship || !victim->ship.alive)) return false;
     if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -1842,7 +1844,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
              peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
 
-    if (victim->ship.alive) return true;
+    if (wreck || victim->ship.alive) return true;
 
     lose_ship(victim_slot, cls, hp_snap, -1, 0, "collision");
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
@@ -1944,6 +1946,10 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     int target_slot = find_peer_by_object(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
                     ? find_peer_by_object(cev->source_object_id) : -1;
+    /* The sender's own wreck goes on colliding while it burns. */
+    if (target_slot < 0 && !peer->has_ship && peer->ship.dying_time > 0.0f &&
+        peer->ship.object_id == cev->target_object_id)
+        target_slot = peer_slot;
     if (target_slot < 0) return "ignored: unknown ship";
 
     const bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
