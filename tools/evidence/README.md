@@ -47,6 +47,10 @@ pilot and the clock since, and how its first tries went.
 
 ## How far to trust it
 
+Telemetry that is off is left out of the comparison (`telemetry_off.py`). That off changes
+nothing is **not yet proven by a test**: none compares the packets sent with telemetry off
+and on. Until one does, this rests on reading the code.
+
 - A change is a function body, a macro or a value that differs between the two builds
   (`csource.py`). Comments, layout, moved files and the shape of a type do not count: a
   changed struct shows in the code that uses it, except where bytes are laid out from it.
