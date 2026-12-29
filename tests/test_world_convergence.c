@@ -5,6 +5,7 @@
  * owner reported. Counting packets is not enough: a server can send plenty of
  * them and still show every player something different. */
 
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "bot/world_view.h"
@@ -13,9 +14,10 @@
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
+#include "ship_systems.h"
 #include <math.h>
 
-#define WC_PORT      29970
+#define WC_PORT      test_part_port(29970)
 #define WC_MANIFEST  "tests/fixtures/manifest.json"
 #define WC_GAME_DIR  "tests/fixtures/"
 #define WC_CLIENTS   3
@@ -56,6 +58,76 @@ static const char *const k_names[WC_CLIENTS] = { "Ann", "Bob", "Cat" };
  * R system lost, H health of ship 0. */
 static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
 
+/* Ship 0's hull as Bob was told it, each new value from whole on as it came. A
+ * burning hull holds a value for one step only, and one pump may take in two. */
+static struct { int v[16], n; u32 at[16]; bool after_the_explosion; } g_burn;
+
+/* The server's stamps on the updates of ship 0 Bob got: the last before the
+ * explosion, and the first after it that gave the hull. A stalled server burns by
+ * the time passed, and with those a burn step apart may never have told the first
+ * value. */
+static struct { f32 before, hull; bool turned; } g_death;
+static u32 g_hit_at;
+
+/* How late the server was with ship 0, from its own stamps on the updates each
+ * player got of it, from the last before the explosion on: the longest gap, and how
+ * many updates of a tenth of a second each the gaps have no room for. */
+static struct { f32 last, longest; int missed; } g_gaps[WC_CLIENTS];
+
+/* The stamps run on when the server leaves an update out, so they alone excuse
+ * nothing.  That it stood still is what its own tick loop logged: how many tenths
+ * of a second its late ticks took, and the longest of them in milliseconds. */
+typedef struct { int tenths; unsigned longest; } late_t;
+
+/* The server writes of a late tick after that tick's updates have gone out, so a
+ * reading that does not explain what the updates show may be too early: it is read
+ * once more when the record has had time to arrive. */
+#define RECORD_WAIT_MS 500
+
+static late_t late_ticks(const char *path, long from)
+{
+    late_t late = { 0, 0 };
+    char line[512];
+    FILE *f = fopen(path, "rb");
+    if (!f) return late;
+    if (from > 0 && fseek(f, from, SEEK_SET) != 0) from = 0;
+    while (fgets(line, sizeof(line), f)) {
+        const char *said = strstr(line, "Late tick: ");
+        unsigned ms = 0;
+        if (!said || sscanf(said, "Late tick: %u ms", &ms) != 1) continue;
+        late.tenths += (int)(ms / 100u);
+        if (ms > late.longest) late.longest = ms;
+    }
+    fclose(f);
+    return late;
+}
+
+static void server_log_path(char *path, size_t size)
+{
+    snprintf(path, size, "server_test_%u%s.log", (unsigned)WC_PORT, test_part_tag());
+}
+
+static long size_of(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    long size = 0;
+    if (!f) return 0;
+    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
+    fclose(f);
+    return size;
+}
+
+/* What was lost is told however late the server was.  Holes in the stamps must be
+ * time it stood still, with three to spare for hiccups too short to be logged: a
+ * server that leaves updates out has far more.  Of the ten health updates, those it
+ * had no time for are excused. */
+static bool told_of_a_death(int lost, int health, int by_stamps, int by_ticks)
+{
+    int excused = by_stamps < by_ticks ? by_stamps : by_ticks;
+    return lost >= 5 && health >= 1 && by_stamps <= by_ticks + 3 &&
+           health + excused >= 10;
+}
+
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
@@ -86,6 +158,14 @@ static void on_message(void *ctx, const u8 *msg, int len)
     i32 zero = bc_make_ship_id(0);
     if (len > 9 && msg[0] == 0x1C && memcmp(msg + 1, &zero, 4) == 0) {
         if (msg[9] & 0x20) what = 'H';
+        f32 at, gap;
+        memcpy(&at, msg + 5, 4);
+        gap = at - g_gaps[i].last;
+        if (g_gaps[i].last > 0.0f && strchr(g_story[i].seq, 'X')) {
+            if (gap > g_gaps[i].longest) g_gaps[i].longest = gap;
+            if (gap > 0.15f) g_gaps[i].missed += (int)(gap * 10.0f + 0.5f) - 1;
+        }
+        g_gaps[i].last = at;
         g_moves[i].all++;
         g_moves[i].whole += (msg[9] & 0x01) ? 1 : 0;
         g_moves[i].offset += (msg[9] & 0x02) ? 1 : 0;
@@ -96,10 +176,35 @@ static void on_message(void *ctx, const u8 *msg, int len)
         memcpy(&g_switches[i].system[g_switches[i].n], msg + 13, 4);
         g_switches[i].on[g_switches[i].n++] = msg[17];
     }
+    /* entry_seen only ever turns on: off beforehand, it shows whether this message
+     * gave the hull. */
+    rc_ship_t *told = rc_find_ship(&g_lab.w[i], zero);
+    bool seen_before = told && told->entry_seen[0];
+    if (told) told->entry_seen[0] = false;
     rc_on_message(ctx, msg, len);
-    const rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
+    rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
+    bool gave_hull = first && first->entry_seen[0];
+    if (first && !gave_hull) first->entry_seen[0] = seen_before;
+    if (i == 1 && first && len > 9 && msg[0] == 0x1C &&
+        memcmp(msg + 1, &zero, 4) == 0) {
+        f32 stamp;
+        memcpy(&stamp, msg + 5, 4);
+        if (!first->exploding) g_death.before = stamp;
+        else if (gave_hull && !g_death.turned) {
+            g_death.hull = stamp;
+            g_death.turned = true;
+        }
+    }
     if (first && first->cloak_bit == 1 && g_switches[i].n == 0)
         g_switches[i].update_first = true;
+    if (i == 1 && first && first->entry_seen[0] && g_burn.n < 16) {
+        int hull = first->entry_cond[0][0];
+        if (hull != (g_burn.n ? g_burn.v[g_burn.n - 1] : 255)) {
+            if (g_burn.n == 0) g_burn.after_the_explosion = first->exploding;
+            g_burn.at[g_burn.n] = bc_ms_now();
+            g_burn.v[g_burn.n++] = hull;
+        }
+    }
 }
 
 /* --- Lab control --- */
@@ -108,6 +213,9 @@ static bool lab_start(void)
 {
     memset(&g_lab, 0, sizeof(g_lab));
     memset(g_story, 0, sizeof(g_story));
+    memset(&g_burn, 0, sizeof(g_burn));
+    memset(&g_death, 0, sizeof(g_death));
+    memset(g_gaps, 0, sizeof(g_gaps));
     memset(g_repairs, 0, sizeof(g_repairs));
     memset(g_let_go, 0, sizeof(g_let_go));
     memset(g_switches, 0, sizeof(g_switches));
@@ -184,7 +292,7 @@ static void lab_pump(int ms)
 /* The ship of the player on client i, who sits in that seat (from 0). */
 static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
 {
-    u8 blob[21], msg[64];
+    u8 blob[256], msg[320];
     i32 cls = 0x00008008, id = bc_make_ship_id(seat);
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
@@ -195,7 +303,8 @@ static bool send_spawn_in(int i, int seat, u8 species, f32 x, f32 y, f32 z)
     memcpy(blob + 17, &z, 4);
     int len = bc_build_object_create_team(msg, sizeof(msg), (u8)seat,
                                           (u8)(BC_DIR_CLIENT + g_lab.c[i].slot),
-                                          blob, sizeof(blob));
+                                          blob,
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
@@ -305,11 +414,14 @@ static bool send_stop_firing(int i, int part)
 }
 
 /* Launched along (0, 0.6, 0.8). */
+/* The number of the shooter's torpedo tube, above its ship's */
+static int g_tube_part = PART_TUBE;
+
 static bool send_torpedo(int i, i32 target, aim_t aim)
 {
     u8 msg[] = { 0x19, 0, 0, 0, 0, 0, 0x01, 0x00, 0x4C, 0x65,
                  0, 0, 0, 0, 0, 0, 0, 0 };
-    i32 tube = bc_make_ship_id(i) + PART_TUBE;
+    i32 tube = bc_make_ship_id(i) + g_tube_part;
     memcpy(msg + 1, &tube, 4);
     msg[5] = (u8)(i + 2);               /* the player's number */
     memcpy(msg + 10, &target, 4);
@@ -517,10 +629,11 @@ cleanup:
     FINISH();
 }
 
-/* The others are told 27 characters of a name; the number is among them. */
+/* A game says up to 32 letters, the original passes all on, and a duplicate gets a
+ * digit more. */
 TEST(long_names_stay_apart_too)
 {
-    static const char LONG[] = "Abcdefghijklmnopqrstuvwxyz1";
+    static const char LONG[] = "Abcdefghijklmnopqrstuvwxyz012345";
     bool failed = false;
     CHECK(lab_start());
     for (int i = 0; i < 2; i++) {
@@ -530,7 +643,7 @@ TEST(long_names_stay_apart_too)
     lab_pump(500);
     for (int i = 0; i < 2; i++) {
         CHECK(strcmp(g_lab.c[i].known[2], LONG) == 0);
-        CHECK(strcmp(g_lab.c[i].known[3], "Abcdefghijklmnopqrstuvwxyz2") == 0);
+        CHECK(strcmp(g_lab.c[i].known[3], "Abcdefghijklmnopqrstuvwxyz0123451") == 0);
     }
 cleanup:
     FINISH();
@@ -646,9 +759,17 @@ TEST(leaving_ends_ship_and_player)
           rc_player_count(&g_lab.w[2]) == before[2]);
     CHECK(seen(2, 1) && !seen(2, 1)->exploding);        /* the other ship stays */
 
-    /* Nothing may keep talking about the ship that left. */
+    /* As on a stock server the others go on being told of the wreck while it burns,
+     * 5 to 15 s, and then nothing more is said of the ship. */
     memset(g_moves, 0, sizeof(g_moves));
-    lab_pump(500);
+    EVENTUALLY(g_moves[1].all > 0 && g_moves[2].all > 0);  /* far ships come rarely */
+    {
+        u32 since = bc_ms_now();
+        do {
+            memset(g_moves, 0, sizeof(g_moves));
+            lab_pump(1000);
+        } while ((g_moves[1].all || g_moves[2].all) && bc_ms_now() - since < 20000);
+    }
     CHECK(g_moves[1].all == 0 && g_moves[2].all == 0);
     CHECK(clean_decode());
 cleanup:
@@ -730,6 +851,34 @@ cleanup:
     FINISH();
 }
 
+/* A server that keeps time but tells of the ship only every second tick has the
+ * same holes in its stamps as a late one, and is not excused. */
+TEST(only_a_server_that_stood_still_is_excused)
+{
+    ASSERT(told_of_a_death(9, 12, 0, 0));
+    ASSERT(told_of_a_death(9, 12, 3, 0));           /* short hiccups */
+    ASSERT(!told_of_a_death(9, 13, 13, 0));         /* enough arrive, over twice the time */
+    ASSERT(!told_of_a_death(9, 6, 6, 0));           /* every second update left out */
+    ASSERT(!told_of_a_death(9, 6, 6, 1));
+    ASSERT(!told_of_a_death(9, 6, 0, 13));          /* late, but it left nothing out */
+    ASSERT(told_of_a_death(9, 8, 12, 13));          /* 1.3 s standing still */
+    ASSERT(!told_of_a_death(4, 12, 0, 0));
+    ASSERT(!told_of_a_death(9, 0, 13, 13));
+
+    FILE *f = fopen("late_ticks_test.log", "wb");
+    ASSERT(f != NULL);
+    fputs("[x] [DEBUG] [tick] Late tick: 900 ms after the one before\n", f);
+    long from = ftell(f);
+    fputs("[x] [DEBUG] [tick] Late tick: 1330 ms after the one before\n"
+          "[x] [INFO] [tick] Long tick: 1300000 us, 0 of them writing the log\n"
+          "[x] [DEBUG] [tick] Late tick: 101 ms after the one before\n", f);
+    fclose(f);
+    late_t late = late_ticks("late_ticks_test.log", from);
+    remove("late_ticks_test.log");
+    ASSERT_EQ_INT(late.tenths, 14);
+    ASSERT_EQ_INT((int)late.longest, 1330);
+}
+
 /* The captured hit that destroyed a Nebula through its bridge. Everyone is told
  * in the stock order, and then watches the rest of the hull burn away. */
 TEST(collision_death_is_told_like_stock)
@@ -739,6 +888,8 @@ TEST(collision_death_is_told_like_stock)
         0xFF, 0xFF, 0xFF, 0x3F, 0x01, 0xE9, 0x7C, 0x05, 0xAD, 0x78, 0xCE, 0x84, 0x44
     };
     bool failed = false;
+    char server_log[64];
+    long log_from = 0;
     CHECK(lab_start());
     CHECK(lab_join(0) && lab_join(1));
     CHECK(send_onlooker(1));
@@ -747,25 +898,74 @@ TEST(collision_death_is_told_like_stock)
     lab_pump(WC_HEALTH_CYCLE_MS);
     memset(g_story, 0, sizeof(g_story));
 
+    server_log_path(server_log, sizeof(server_log));
+    log_from = size_of(server_log);
+    g_hit_at = bc_ms_now();
     CHECK(test_client_send_reliable(&g_lab.c[0], hit, (int)sizeof(hit)));
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0x1C);
-    CHECK(seen(1, 0)->exploding);
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0);
-    CHECK(seen(1, 0)->present);
+    EVENTUALLY(g_burn.n > 0 && g_burn.v[g_burn.n - 1] == 0);
+    {
+        f32 gap = g_death.hull - g_death.before;
+        /* A gap of a burn step between two updates a tenth of a second apart:
+         * the server stood still for nearly the rest of it. */
+        bool late = g_death.turned && gap > BC_DYING_STEP_SEC - 0.001f;
+        if (late && late_ticks(server_log, log_from).longest < 450)
+            lab_pump(RECORD_WAIT_MS);
+        late = late && late_ticks(server_log, log_from).longest >= 450;
+        bool skipped = late && (g_burn.v[0] == 0x0F || g_burn.v[0] == 0x02);
+        if (skipped)
+            printf("\n    late server, %.2f s without the hull: 0x1C never told, "
+                   "first %d\n    ", (double)gap, g_burn.v[0]);
+        else if (!g_burn.after_the_explosion || g_burn.v[0] != 0x1C) {
+            printf("\n    after the explosion %d, %.2f s without the hull; "
+                   "hull, ms after the hit:",
+                   (int)g_burn.after_the_explosion, (double)gap);
+            for (int i = 0; i < g_burn.n; i++)
+                printf(" %d@%u", g_burn.v[i], (unsigned)(g_burn.at[i] - g_hit_at));
+            printf("\n    ");
+        }
+        CHECK(g_burn.after_the_explosion && (g_burn.v[0] == 0x1C || skipped));
+    }
+    for (int i = 1; i < g_burn.n; i++) CHECK(g_burn.v[i] < g_burn.v[i - 1]);
+    CHECK(seen(1, 0)->exploding && seen(1, 0)->present);
+
+    /* Both clients' stories as they are now: waiting for the log adds to them. */
+    static char story[2][sizeof(g_story[0].seq)];
+    int missed[2];
+    f32 longest[2];
+    for (int i = 0; i < 2; i++) {
+        memcpy(story[i], g_story[i].seq, sizeof(story[i]));
+        missed[i] = g_gaps[i].missed;
+        longest[i] = g_gaps[i].longest;
+    }
 
     for (int i = 0; i < 2; i++) {
-        const char *s = strchr(g_story[i].seq, 'X');
+        const char *s = strchr(story[i], 'X');
         int lost = 0, health = 0;
         if (!s || s[1] != 'S' || s[2] != 'R' || strchr(s + 1, 'X') ||
-            strchr(s + 2, 'S') || (s > g_story[i].seq && strchr("RS", s[-1])))
-            printf("\n    %s was told: %s\n    ", k_names[i], g_story[i].seq);
+            strchr(s + 2, 'S') || (s > story[i] && strchr("RS", s[-1])))
+            printf("\n    %s was told: %s\n    ", k_names[i], story[i]);
         CHECK(s && s[1] == 'S' && s[2] == 'R' && !strchr(s + 1, 'X'));
         CHECK(!strchr(s + 2, 'S'));
-        for (const char *q = g_story[i].seq; q < s; q++) CHECK(*q == 'H');
+        for (const char *q = story[i]; q < s; q++) CHECK(*q == 'H');
         for (s += 2; *s; s++) {
             if (*s == 'R') lost++; else health++;
         }
-        CHECK(lost >= 5 && health >= 10);
+        /* The hull is gone little more than a second after the hit, and a server
+         * that stood still in that time told of it less often. */
+        late_t stood = late_ticks(server_log, log_from);
+        bool told = told_of_a_death(lost, health, missed[i], stood.tenths);
+        if (!told) {
+            lab_pump(RECORD_WAIT_MS);
+            stood = late_ticks(server_log, log_from);
+            told = told_of_a_death(lost, health, missed[i], stood.tenths);
+        }
+        if (!told || health < 10 || missed[i] > 0)
+            printf("\n    %s: %d systems lost, %d health updates; its stamps leave room "
+                   "for %d more (longest gap %.2f s), it stood still for %d tenths (longest "
+                   "tick %u ms), told: %s\n    ", k_names[i], lost, health,
+                   missed[i], (double)longest[i], stood.tenths,
+                   stood.longest, story[i]);
+        CHECK(told);
     }
     CHECK(clean_decode());
 cleanup:
@@ -860,17 +1060,22 @@ TEST(held_phasers_hurt_until_released)
     CHECK(send_stop_firing(0, PART_TRACTORS));
 
     CHECK(send_start_firing(0, PART_PHASERS, bc_make_ship_id(1), AIM_HULL));
-    EVENTUALLY(stern_loss(0) > 10 && stern_loss(2) > 10);
+    EVENTUALLY_IN(WC_PHASER_MS, stern_loss(0) > 10 && stern_loss(2) > 10);
     {
         int early = stern_loss(2);
-        EVENTUALLY(stern_loss(2) > early + 10);
+        EVENTUALLY_IN(WC_PHASER_MS, stern_loss(2) > early + 10);
     }
+    /* Until the host says so it goes on hurting. */
+    g_let_go[2] = 0;
     CHECK(send_stop_firing(0, PART_PHASERS));
+    EVENTUALLY(g_let_go[2] != 0);
     lab_pump(WC_HEALTH_CYCLE_MS);
     {
         int after = stern_loss(2);
         CHECK(after > 0 && after < 255);
         lab_pump(WC_HEALTH_CYCLE_MS);
+        if (stern_loss(2) <= 0 || stern_loss(2) > after)
+            printf("\n    stern loss %d, then %d\n    ", after, stern_loss(2));
         CHECK(stern_loss(2) > 0 && stern_loss(2) <= after);
     }
     CHECK(same_health(0, 2, 1));
@@ -1168,7 +1373,9 @@ TEST(a_shot_ends_the_cloak_for_everyone)
     CHECK(send_cloak_bit(0, true));
     EVENTUALLY(seen(1, 0)->cloak_bit == 1);
     lab_pump((int)(BC_CLOAK_TRANSITION_TIME * 1000.0f) + 500);
+    g_tube_part = 8;                            /* a Bird of Prey's */
     CHECK(send_torpedo(0, bc_make_ship_id(1), AIM_HULL));
+    g_tube_part = PART_TUBE;
     EVENTUALLY(seen(1, 0)->cloak_bit == 0);
     for (int i = 0; i < 5; i++) {
         CHECK(send_cloak_bit(0, true));
@@ -1307,6 +1514,7 @@ TEST_MAIN_BEGIN()
     RUN(rejoining_player_is_seen_once);
     RUN(a_report_hurts_only_its_own_ship);
     RUN(every_report_counts);
+    RUN(only_a_server_that_stood_still_is_excused);
     RUN(collision_death_is_told_like_stock);
     RUN(damaged_systems_go_on_the_repair_list);
     RUN(held_phasers_hurt_until_released);

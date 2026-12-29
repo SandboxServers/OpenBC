@@ -29,7 +29,23 @@ Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 ./build/openbc-hash.exe hash-file /path/to/file.pyc
 ```
 
-**Known limitation:** files whose length is not a multiple of 4 get a wrong low byte, because how a stock client hashes the last 1-3 bytes is not known yet. `generate` warns when that happens; a server using such a manifest refuses players. `verify` lists differences of that kind as `UNSURE` and does not count them as mismatches. `manifests/vanilla-1.1.json` is correct because its values come from a stock client's own answers. Do not regenerate it with this tool.
+Files of any length are hashed as the original does: against a stock client's own answers, all of `manifests/vanilla-1.1.json` checks out on a stock game.
+
+## roster_table.py
+
+The standing sweep over all ships: `python tools/roster_table.py --original RUN... --before
+RUN... --after RUN...` takes runs of the scenes roster1 to roster4 (the original's, ours
+on the last batch, ours on the new one, three of each) and says for every ship whether
+the new build is better, the same, worse or mixed. It exits 1 if any is worse or mixed.
+`-v` lists the new differences.
+
+## script_values.py
+
+`python tools/script_values.py <bc-scripts-dir>` runs each hardpoint script against a
+stand-in App and holds our ship data against every value the script set on a system it
+registers. A system a script registers that our data lacks is a difference too (ship-level
+properties and places aside; names must be the game's own). It exits 1 if
+anything differs. Run it after changing ship data.
 
 ## scrape_bc.py
 
@@ -37,7 +53,7 @@ Extracts ship stats and projectile data from Bridge Commander reference scripts.
 
 ```
 # Extract from reference scripts directory
-python3 tools/scrape_bc.py <bc-scripts-dir> -o data/vanilla-1.1/
+python3 tools/scrape_bc.py <bc-scripts-dir> --stock -o data/vanilla-1.1/   # leave --stock out for a mod
 ```
 
 **Check the diff before committing regenerated data:** the `part` numbers in `ships/*/serialization.json` come from packet captures of stock clients, not from the scripts. The scraper does not know them and drops them.
@@ -100,6 +116,13 @@ holding runs made normal, minimized or many at once against each other (LAB-11).
 `stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
 and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
 
+`modded_install.py LAB/dedi Remastered.zip OUT [--orion Orion.zip]` makes a lab with a mod
+(BC Remastered, or Orion Delta on top of it) from a lab seat that runs and the mod's own
+archives. The archives and what is made from them stay on this machine.
+
+`pyc15.py FILE.pyc` gives the lines of one of the game's compiled scripts back as source,
+without running it: for mods that ship their ship and weapon files compiled only.
+
 ## Every kind of message at once
 
 ```bash
@@ -114,6 +137,26 @@ messages arrive in the order sent. Recipients that are not who was in the game a
 counted with the runs they are in. `--since` leaves out recordings of ours older than a
 fix, `--skip` a scene by name. A recording can lack a packet its reader got, so a few
 misses on both sides are the tap's.
+Over the campaign's sessions (those that kept packet captures), as data:
+
+```bash
+python tools/campaign_audit.py B:/openbc/farm/campaign --state B:/openbc/message-audit/campaign
+```
+
+Each session is read once; `findings.json` in the state folder says where the messages of
+the two servers differ and which of that is new (exit 1 then). With sessions of one server
+only there is nothing to compare and it says so.
+
+## Ship and weapon sweeps
+
+Scenes `roster1` to `roster4` take the fifteen ships the original's menu offers, one after
+another in one game: each fires its weapon groups, is shot on its six shield faces and
+through the rear one, flies, is seen by a player who joins again, and dies. `shots1` to
+`shots3` fire every launcher and ammunition at a Sovereign at rest, crossing and turning.
+
+`shot_report.py RUN...` says what each screen had in flight in each step (the pilot's order
+`shots=1`): script, number, damage, measured speed and how long it was seen. With
+`--compare ORIGINAL... -- OURS` it names what is outside the original's runs.
 
 ## Replaying a recorded battle
 

@@ -3,10 +3,12 @@
 
 #include "openbc/types.h"
 
-/* Maximum limits */
-#define BC_MAX_SHIPS          24
-#define BC_MAX_PROJECTILES    16
-#define BC_MAX_SUBSYSTEMS     64
+/* Maximum limits. Ships and projectiles are as many as the data holds; their numbers
+ * go over the wire in one byte. The rest is room in every ship, with some to spare
+ * over the largest seen in mods: 107 systems, 52 of them in one group, 12 engines. */
+#define BC_MAX_SHIPS         255
+#define BC_MAX_PROJECTILES   255
+#define BC_MAX_SUBSYSTEMS    128
 #define BC_MAX_SHIELD_FACINGS  6
 #define BC_MAX_AMMO_TYPES      4
 
@@ -15,8 +17,8 @@
 #define BC_SS_FORMAT_POWERED  1   /* Sensors, Engines, etc.: Base + [bit][power_pct:u8] */
 #define BC_SS_FORMAT_POWER    2   /* Reactor only: Base + [main_batt:u8][backup_batt:u8] */
 #define BC_SS_FORMAT_SHIELD   3   /* Shield Generator: Base + [bit][power_pct:u8] + 6 facing bytes */
-#define BC_SS_MAX_CHILDREN   12   /* Max children per top-level system */
-#define BC_MAX_ENGINE_PARTS   8   /* Stock ships have up to 5 pods and nacelles */
+#define BC_SS_MAX_CHILDREN   64   /* Max children per top-level system */
+#define BC_MAX_ENGINE_PARTS  16   /* Stock ships have up to 5 pods and nacelles */
 #define BC_SS_MAX_ENTRIES    32   /* Max top-level systems (stock ships have 9-13) */
 
 typedef struct { f32 x, y, z; } bc_vec3_t;
@@ -46,6 +48,7 @@ typedef struct {
                                      * their projectile's */
     u8      weapon_id;
     char    projectile[32]; /* what a pulse weapon fires, by script name */
+    f32     cooldown_time;  /* seconds between a pulse weapon's shots */
 
     /* Phaser/pulse orientation */
     bc_vec3_t forward;
@@ -61,6 +64,7 @@ typedef struct {
     i32     max_ready;
     f32     immediate_delay;
     bc_vec3_t direction;
+    bc_vec3_t right;        /* its arc's sideways axis; zero = the data names none */
 
     /* Tractor beam */
     f32     normal_power;
@@ -106,13 +110,15 @@ typedef struct {
     int reactor_entry_idx;                    /* which entry is the reactor (-1 if none) */
 } bc_ss_list_t;
 
+#define BC_DEFAULT_COOLDOWN 0.3f   /* the game's, for a cannon that names none */
+
 #define BC_PULSE_DAMAGE 0.5f    /* a pulse does half its script's damage in a game */
 
 /* The hull's box in the ship's own frame, and a grid over it: which cells the hull
  * passes through, one bit each, going right, then forward, then up. */
 #define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
-#define BC_HULL_MAX_POINTS (1 << 15)
+#define BC_HULL_MAX_POINTS (1 << 17)
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -123,7 +129,7 @@ typedef struct {
      * cells before each 64. None if points is 0. */
     int       points;
     u16       point[BC_HULL_MAX_POINTS];
-    u16       points_before[BC_HULL_MAX_CELLS / 64 + 1];
+    u32       points_before[BC_HULL_MAX_CELLS / 64 + 1];
     /* The box the shield bubble is made from, the collision model's on the original:
      * measured apart, as parts too thin for the survey of the hull reach past it */
     bool      has_shield_box;
@@ -139,11 +145,13 @@ typedef struct {
 typedef struct {
     char    name[32];
     u16     species_id;
+    u16     data_checksum;     /* what a stock client sends of these figures; 0: unknown */
     bool    server_only;       /* no player may choose it: the server flies it */
     char    faction[32];
     f32     hull_hp;
     f32     mass;
     f32     rotational_inertia;
+    f32     sensor_range;      /* the hardpoints' BaseSensorRange; 0 if not known */
     f32     max_speed;
     f32     max_accel;
     f32     max_angular_accel;
@@ -151,6 +159,7 @@ typedef struct {
     f32     shield_hp[BC_MAX_SHIELD_FACINGS];
     f32     shield_recharge[BC_MAX_SHIELD_FACINGS];
     bool    phasers_single;         /* one bank fires at a time */
+    bool    pulses_single;          /* one cannon a weapon update */
     bool    can_cloak;
     bool    has_tractor;
     u8      torpedo_tubes;
@@ -158,6 +167,7 @@ typedef struct {
     u8      pulse_weapons;
     u8      tractor_beams;
     u8      torpedo_types[BC_MAX_AMMO_TYPES]; /* net_type_id per slot, 0 = not known */
+    i32     torpedo_store[BC_MAX_AMMO_TYPES]; /* carried per slot, -1 = not known */
     f32     max_repair_points;
     i32     num_repair_teams;
     f32     damage_radius_multiplier;  /* 1.0 = normal, 0.0 = immune */
@@ -189,6 +199,10 @@ typedef struct {
     char    name[32];
     char    script[32];
     u8      net_type_id;
+    /* The kind its script names itself, which a host sends with a projectile already
+     * on its way; several scripts share one. 0: the data does not say, so the number
+     * above is sent. */
+    u8      wire_kind;
     f32     damage;
     f32     launch_speed;
     f32     power_cost;
@@ -199,15 +213,19 @@ typedef struct {
 } bc_projectile_def_t;
 
 typedef struct {
-    bc_ship_class_t     ships[BC_MAX_SHIPS];
+    bc_ship_class_t    *ships;          /* ship_count of them, allocated */
     int                 ship_count;
-    bc_projectile_def_t projectiles[BC_MAX_PROJECTILES];
+    bc_projectile_def_t *projectiles;
     int                 projectile_count;
     bool                loaded;
 } bc_game_registry_t;
 
 /* Load registry from JSON file (monolith format). Returns true on success. */
 bool bc_registry_load(bc_game_registry_t *reg, const char *path);
+
+/* Give back what a registry holds. Loading does so first, so a registry has to be
+ * all zero before it is loaded for the first time. */
+void bc_registry_free(bc_game_registry_t *reg);
 
 /* Load registry from versioned directory (manifest.json entry point).
  * dir should be the path to a directory containing manifest.json, ships/,

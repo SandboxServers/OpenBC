@@ -4,6 +4,8 @@
 #include "openbc/types.h"
 #include "openbc/transport.h"
 
+#include <stdarg.h>
+
 /*
  * Server logging system -- leveled output with timestamps and optional file.
  *
@@ -25,11 +27,27 @@ typedef enum {
  * log_file_path: if non-NULL, also write to this file (new file per session). */
 void bc_log_init(bc_log_level_t level, const char *log_file_path);
 
+/* From here on (on) lines are queued for threads of their own, one for the console and
+ * one for the file, so that neither ever holds up the caller. Off writes out what is
+ * queued and goes back to writing each line at once, as at the start. */
+void bc_log_threaded(bool on);
+/* Lines dropped because a writer fell behind, since the program began. */
+void bc_log_dropped(unsigned long *console, unsigned long *file);
+
 /* Flush and close log file (if open). */
 void bc_log_shutdown(void);
 
 /* Core log function. Filtered by level threshold set in bc_log_init(). */
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...);
+
+/* An answer to the owner: shown at every level, queued like any line. Control
+ * characters are taken out of every line, so that no name can steer a terminal. */
+void bc_log_say(const char *tag, const char *fmt, ...);
+
+/* Told of every line of `level` and worse, whatever the console shows. */
+typedef void (*bc_log_hook_t)(bc_log_level_t level, const char *tag, const char *fmt,
+                              va_list args);
+void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level);
 
 /* Convenience macros */
 #define LOG_ERROR(tag, ...) bc_log(LOG_ERROR, tag, __VA_ARGS__)
@@ -47,5 +65,9 @@ void bc_log_packet_trace(const bc_packet_t *pkt, int slot, const char *label);
 u32 bc_ms_now(void);
 /* The same clock in microseconds, for timing short work. */
 u64 bc_us_now(void);
+/* Microseconds this thread has had the processor; Windows counts in steps of 16 ms. */
+u64 bc_cpu_us(void);
+/* Microseconds bc_log() has spent writing, since the program began. */
+u64 bc_log_us(void);
 
 #endif /* OPENBC_LOG_H */

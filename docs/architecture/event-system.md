@@ -1,5 +1,8 @@
 # Event System
 
+> **Status: Partly built** (checked 2026-12-29). The event bus is real and tested, but the game fires one event only,
+> `player_connected`, without the API, and looks at no answer to it.
+
 The event bus is the central communication mechanism in OpenBC. All game logic executes in response to events. Modules subscribe to events during load and the engine dispatches events as they occur.
 
 ## Event Handler Signature
@@ -168,7 +171,7 @@ static void on_bonus_kill(const obc_engine_api_t *api, obc_event_ctx_t *ctx) {
 }
 
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) return -1;
+    if (api->api_version < OBC_API_VERSION) return -1;
     api->event_subscribe("ship_killed", on_bonus_kill, 150);
     return 0;
 }

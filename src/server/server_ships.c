@@ -1,7 +1,10 @@
 #include "server_ships.h"
+#include "server_tel.h"
 #include "server_gunnery.h"
 #include "server_updates.h"
 
+#include "openbc/telemetry.h"
+#include "openbc/tractor.h"
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/movement.h"
@@ -30,19 +33,39 @@ static int g_made;
  * then looks every few seconds for attackers and fires on each; blind, it does nothing. */
 #define STARBASE_WAITS_SEC  7.0f
 #define STARBASE_LOOKS_SEC  3.0f
+#define STARBASE_CLEAR 381.0f
+
 static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
+static bool g_end_said;     /* of the starbase's loss */
 
 static f32 between(f32 low, f32 high)
 {
     return low + (high - low) * ((f32)rand() / (f32)RAND_MAX);
 }
 
-static bc_vec3_t any_direction(void)
+/* The original's GetRandomNumber: its rand() has 15 bits, so a limit that does not
+ * divide 32768 makes the low numbers come up more often. Drawn the same everywhere,
+ * whatever RAND_MAX is here. */
+static u32 drawn(u32 limit)
 {
-    f32 turn = between(0.0f, 6.2831853f), z = between(-1.0f, 1.0f);
-    f32 flat = sqrtf(1.0f - z * z);
-    return (bc_vec3_t){ flat * cosf(turn), flat * sinf(turn), z };
+    return (u32)(rand() & 0x7fff) % limit;
+}
+
+/* Mission5.CreateStarbase looks for a free place while the new starbase still sits in
+ * the middle, so it takes itself for in the way: its tries within 150 of the middle all
+ * fail, and it walks out, up to 20 a step on each axis, until it is clear. The lean of
+ * drawn(10001) takes each step about 1.2 towards the negative end of every axis, and
+ * that is where the original's starbase mostly stands. Clear is past 381, as measured. */
+bc_vec3_t bc_server_starbase_place(void)
+{
+    bc_vec3_t at = { 0.0f, 0.0f, 0.0f };
+    do {
+        at.x += ((f32)drawn(10001) - 5000.0f) / 5000.0f * 20.0f;
+        at.y += ((f32)drawn(10001) - 5000.0f) / 5000.0f * 20.0f;
+        at.z += ((f32)drawn(10001) - 5000.0f) / 5000.0f * 20.0f;
+    } while (bc_vec3_len(at) <= STARBASE_CLEAR);
+    return at;
 }
 
 /* The original's RandomOrientation: a turn by any angle about an axis drawn in three
@@ -50,7 +73,7 @@ static bc_vec3_t any_direction(void)
  * near 2^32 and outweighs the others; we draw the same. */
 static f32 axis_part(void)
 {
-    return (f32)(u32)(rand() % 2000 - 1000);
+    return (f32)(u32)((i32)drawn(2000) - 1000);
 }
 
 static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
@@ -63,6 +86,7 @@ static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
 
 void bc_server_ships_start(void)
 {
+    g_end_said = false;
     if (!g_registry_loaded || !g_map_name || !strstr(g_map_name, "Mission5")) return;
     int idx = bc_registry_find_ship_index(&g_registry, STARBASE_SPECIES);
     if (idx < 0 || g_system_index < 1 || g_system_index >= SYSTEM_TABLE_SIZE) {
@@ -75,20 +99,17 @@ void bc_server_ships_start(void)
     /* The original's host gives it the first id of all, and player number 0. */
     i32 id = bc_make_ship_id(0) + (g_made++ % 32) * NEW_STARBASE_STEP;
     bc_ship_init(&p->ship, cls, idx, id, 0, STARBASE_TEAM);
+    bc_tel_ship(BC_BASE_SLOT, p->ship.instance);      /* its seat is not its owner */
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_shuffle_clocks(&p->ship);
-    /* Mission5.CreateStarbase looks for a free place while the new starbase still sits in
-     * the middle, so it takes itself for in the way and walks out until it is clear: the
-     * original's came to rest 382 to 391 from the middle, in any direction. */
-    bc_vec3_t out = any_direction();
-    f32 off = between(381.0f, 392.0f);
+    bc_vec3_t at = bc_server_starbase_place();
     bc_vec3_t axis = { axis_part(), axis_part(), axis_part() };
     if (axis.x + axis.y + axis.z <= 0.0f) axis.z = 1.0f;     /* no part is below zero */
     axis = bc_vec3_normalize(axis);
     f32 angle = between(0.0f, 6.2831853f);      /* and any way up */
     p->ship.fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);
     p->ship.up = turned((bc_vec3_t){ 0.0f, 0.0f, 1.0f }, axis, angle);
-    bc_ship_place(&p->ship, out.x * off, out.y * off, out.z * off);     /* turned already */
+    bc_ship_place(&p->ship, at.x, at.y, at.z);      /* turned already */
 
     p->class_index = idx;
     p->has_ship = true;
@@ -111,18 +132,11 @@ void bc_server_ships_tell_all(void)
     if (!g_peers.peers[BC_BASE_SLOT].has_ship) return;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME)
+        {
+            bc_stel_why("server's own ship");
             bc_send_ship_as_it_is(i, BC_BASE_SLOT);
-}
-
-static bool blind(const bc_peer_t *p)
-{
-    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
-    for (int i = 0; cls && i < cls->subsystem_count; i++) {
-        const bc_subsystem_def_t *ss = &cls->subsystems[i];
-        if (strcmp(ss->type, "sensor") == 0)
-            return p->ship.subsystem_hp[i] <= ss->max_condition * ss->disabled_pct;
-    }
-    return false;
+            bc_stel_why(NULL);
+        }
 }
 
 /* The attackers are team 0's ships. One already fired at stays a target whatever team its
@@ -131,7 +145,8 @@ static bool blind(const bc_peer_t *p)
  * its weapons drop it and its AI takes it again. */
 static void defend(bc_peer_t *p, f32 dt)
 {
-    if (blind(p)) {
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    if (cls && !bc_ship_sees(&p->ship, cls)) {
         bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
         g_wait = 0.0f;      /* it looks again as soon as it sees, as the original's AI does */
         return;
@@ -158,8 +173,12 @@ void bc_server_ships_tick(f32 dt)
         return;
     }
     bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
-    if (!g_game_ended && p->ship.dying_time <= 0.0f)
+    /* Its script says so also when the round is over by then: the clock ran out before
+     * the starbase died, or it died of a torpedo still in the air. */
+    if (p->ship.dying_time <= 0.0f && (!g_game_ended || (g_base_lost && !g_end_said))) {
+        g_end_said = true;
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");
+    }
 }
 
 i32 bc_server_ships_object(void)

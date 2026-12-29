@@ -18,6 +18,10 @@
  * to go is REFUSED until he does.
  */
 
+/* A game says up to 32 letters of a name, and a duplicate gets a digit more; the
+ * original passes all of them on. */
+#define BC_PLAYER_NAME_SIZE 34
+
 typedef enum {
     PEER_EMPTY,               /* Slot is available */
     PEER_CONNECTING,          /* Connection handshake in progress */
@@ -56,9 +60,11 @@ typedef struct {
     u32               connect_time;    /* GetTickCount() when peer connected */
     u32               connect_key;     /* The client's random number for this attempt */
     u32               state_time;      /* When it began to wait, or was refused */
-    char                name[32];        /* Player name */
+    char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
-    u8                  keepalive_data[64]; /* Cached client keepalive payload for echo */
+    /* The client's identity message, to tell the others: 8 bytes, then the name,
+     * two bytes a letter, with its end. */
+    u8                  keepalive_data[8 + 2 * BC_PLAYER_NAME_SIZE];
     int                 keepalive_len;     /* Length of cached keepalive (0 = none) */
     u8                  spawn_payload[512]; /* Cached ObjCreateTeam for late-join forwarding */
     int                 spawn_len;         /* 0 = no ship spawned yet */
@@ -74,7 +80,7 @@ typedef struct {
     bc_ship_state_t     ship;            /* Server-tracked ship HP, position, etc. */
     int                 class_index;     /* Index into registry->ships[] (-1 = none) */
     bool                has_ship;        /* True after ObjCreateTeam parsed */
-    u32                 last_fire_time[BC_MAX_PHASER_BANKS];  /* Anti-cheat: last fire ms */
+    u32                 last_fire_time[BC_MAX_SUBSYSTEMS];  /* Anti-cheat: last fire ms, by cannon */
     u32                 last_torpedo_time[BC_MAX_TORPEDO_TUBES]; /* Anti-cheat: last torp ms */
     u8                  fire_violations; /* Rapid-fire violation counter */
     u32                 violation_window_start; /* Window start for rate-limit tracking */
@@ -82,6 +88,8 @@ typedef struct {
     /* Respawn */
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */
     int                 respawn_class;  /* Ship class for respawn (-1 = none) */
+    u32       state_sent_ms;        /* when the game's state was last sent */
+    u16       data_checksum_seen;   /* the last its ship sent, to log it once */
 } bc_peer_t;
 
 typedef struct {
@@ -108,9 +116,12 @@ int bc_peers_find(const bc_peer_mgr_t *mgr, const bc_addr_t *addr);
 int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr);
 
 /* A seat of 1..max_seats for a newcomer, -1 if none is empty: the lowest that has
- * rested, else the one that has rested longest. Nobody waits for a seat. */
+ * rested, else the one that has rested longest. Nobody waits for a seat.
+ * burning, if given, holds for each seat the seconds its last wreck still burns: such a
+ * seat is taken only when no other is free, the one that is done soonest. */
 int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
-                        u32 now_ms);
+                        u32 now_ms,
+                        const float *burning);
 
 /* Before bc_peers_remove() of a player: a seat from which a ship was flown rests. */
 void bc_peers_vacate(bc_peer_mgr_t *mgr, int slot, u32 now_ms);

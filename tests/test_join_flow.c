@@ -23,6 +23,7 @@
 #include <string.h>
 
 #define JF_PORT       29870
+#define JF_STRAY_PORT  29640
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 #define GAME_DIR      "tests/fixtures/"
 
@@ -83,7 +84,7 @@ TEST(join_sends_delete_player_ui_to_self)
         tc_send_raw(&cli, pkt, len);
 
         /* 2. Receive ConnectAck + ChecksumReq round 0 */
-        CHECK(tc_recv_raw(&cli, 2000) > 0);
+        CHECK(tc_recv_raw(&cli, TC_HANDSHAKE_MS) > 0);
         bc_packet_t first_pkt, parsed;
         CHECK(bc_transport_parse(cli.recv_buf, cli.recv_len, &first_pkt));
         bc_transport_msg_t *round0_msg = tc_find_reliable_payload(&cli, &first_pkt);
@@ -102,7 +103,7 @@ TEST(join_sends_delete_player_ui_to_self)
             } else {
                 msg = NULL;
                 u32 round_start = bc_ms_now();
-                while ((int)(bc_ms_now() - round_start) < 2000) {
+                while ((int)(bc_ms_now() - round_start) < TC_HANDSHAKE_MS) {
                     if (tc_recv_raw(&cli, 200) <= 0) continue;
                     if (!bc_transport_parse(cli.recv_buf, cli.recv_len, &parsed))
                         continue;
@@ -118,7 +119,7 @@ TEST(join_sends_delete_player_ui_to_self)
                 bc_checksum_request_t req;
                 CHECK(bc_client_parse_checksum_request(msg->payload,
                                                         msg->payload_len, &req));
-                bc_client_dir_scan_t scan;
+                static bc_client_dir_scan_t scan;
                 CHECK(bc_client_scan_directory(GAME_DIR, req.directory,
                                                 req.filter, req.recursive, &scan));
                 resp_len = tc_build_real_checksum(resp, sizeof(resp),
@@ -406,7 +407,11 @@ TEST(who_leaves_loses_the_ship_and_the_number)
 
     test_client_disconnect(&leave);
     leave_ok = false;
-    test_client_drain(&stay, 2300);         /* also the wait before one may come back */
+    /* The server ignores a connect for two seconds from when it takes the leaving in,
+     * which on a busy machine is well after it was sent. So the wait before one may come
+     * back is counted from when the goodbye is heard. */
+    for (int i = 0; i < 100 && !stay.goodbyes[3]; i++) test_client_drain(&stay, 100);
+    test_client_drain(&stay, 2300);
     CHECK(stay.goodbyes[3] == 1);
     CHECK(strcmp(heard.order, "LXS") == 0);
     CHECK(heard.left == 1 && heard.explosions == 1);
@@ -418,6 +423,11 @@ TEST(who_leaves_loses_the_ship_and_the_number)
     leave_ok = true;
     test_client_drain(&leave, 300);
     test_client_drain(&stay, 300);
+    for (int i = 0; i < 100 && !(entry.found && stay.introductions[4] &&
+                                 leave.introductions[2]); i++) {
+        test_client_drain(&leave, 50);
+        test_client_drain(&stay, 50);
+    }
     CHECK(leave.number == 4);
     CHECK(entry.found == 1 && entry.deaths == 1);  /* of the number that left */
     CHECK(stay.introductions[4] == 1 && strcmp(stay.known[4], "Leaver") == 0);
@@ -809,6 +819,58 @@ cleanup6:
 #undef CHECK
 }
 
+/* A test client's port is one the system picks, and another test's server may still be
+ * sending to whoever had it before. A game hears its own server only. */
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto done; \
+    } \
+} while(0)
+
+TEST(a_packet_from_elsewhere_is_not_heard)
+{
+    bc_test_client_t cli;
+    bc_socket_t server, other;
+    int fail = 0;
+    memset(&cli, 0, sizeof(cli));
+    cli.sock.fd = server.fd = other.fd = -1;
+    CHECK(bc_net_init());
+    CHECK(bc_socket_open_at(&server, htonl(0x7F000001), (u16)JF_STRAY_PORT));
+    CHECK(bc_socket_open(&other, 0));
+    CHECK(bc_socket_open(&cli.sock, 0));
+    cli.server_addr.ip = htonl(0x7F000001);
+    cli.server_addr.port = htons(JF_STRAY_PORT);
+
+    u8 hello[] = { BC_DIR_CLIENT, 0 }, buf[64];
+    tc_send_raw(&cli, hello, sizeof(hello));
+    bc_addr_t at;
+    int got = 0;
+    for (int i = 0; i < 2000 && got <= 0; i++, Sleep(1))
+        got = bc_socket_recv(&server, &at, buf, sizeof(buf));
+    CHECK(got > 0);
+
+    /* a reliable message of another game first, then the server's */
+    u8 stray[] = { 0x01, 1, 0x32, 6, 0x80, 0, 1, 0x1D };
+    u8 own[]   = { 0x01, 1, 0x32, 6, 0x80, 0, 1, 0x20 };
+    alby_cipher_encrypt(stray, sizeof(stray));
+    alby_cipher_encrypt(own, sizeof(own));
+    bc_socket_send(&other, &at, stray, sizeof(stray));
+    bc_socket_send(&server, &at, own, sizeof(own));
+
+    CHECK(tc_recv_raw(&cli, TC_HANDSHAKE_MS) == (int)sizeof(own));
+    CHECK(cli.recv_buf[7] == 0x20);
+    CHECK(tc_recv_raw(&cli, 200) == 0);
+done:
+    bc_socket_close(&cli.sock);
+    bc_socket_close(&server);
+    bc_socket_close(&other);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+#undef CHECK
+
 TEST_MAIN_BEGIN()
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
@@ -818,4 +880,5 @@ TEST_MAIN_BEGIN()
     RUN(a_taken_name_is_told_as_it_came_and_then_numbered);
     RUN(a_quiet_line_gets_nothing_and_no_name_again);
     RUN(introductions_and_game_messages_are_acknowledged_separately);
+    RUN(a_packet_from_elsewhere_is_not_heard);
 TEST_MAIN_END()

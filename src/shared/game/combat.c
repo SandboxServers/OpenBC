@@ -2,6 +2,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
+#include "openbc/telemetry.h"
 #include <string.h>
 #include <math.h>
 
@@ -84,9 +85,8 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
 
 /* --- Charge / Cooldown ticks --- */
 
-void bc_combat_charge_tick(bc_ship_state_t *ship,
-                           const bc_ship_class_t *cls,
-                           f32 power_level, f32 dt)
+static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         f32 power_level, f32 dt, f32 phaser_factor)
 {
     if (!ship->alive || dt <= 0.0f) return;
 
@@ -102,8 +102,8 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
         if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
-                       power_level * bc_ship_power_to(ship, cls, i) *
-                       BC_RECHARGE_FACTOR;
+                       power_level * bc_ship_power_to(ship, cls, i);
+            if (strcmp(ss->type, "phaser") == 0) rate *= phaser_factor;
             ship->phaser_charge[bank_idx] += rate * dt;
             if (ship->phaser_charge[bank_idx] > ss->max_charge) {
                 ship->phaser_charge[bank_idx] = ss->max_charge;
@@ -111,6 +111,20 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
         }
         bank_idx++;
     }
+}
+
+void bc_combat_charge_tick(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR);
+}
+
+void bc_combat_charge_own_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, 1.0f);
 }
 
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
@@ -187,22 +201,42 @@ int bc_combat_fire_phaser(bc_ship_state_t *shooter,
 
 /* --- Torpedo fire --- */
 
+/* Why this tube may not fire; NULL if it may. */
+static const char *tube_refuses(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                                int tube_idx)
+{
+    if (!ship->alive) return "ship lost";
+    if (!bc_cloak_can_fire(ship)) return "cloaked";
+    if (ship->torpedo_switching) return "switching type";
+    if (tube_idx < 0 || tube_idx >= BC_MAX_TORPEDO_TUBES) return "no such tube";
+
+    int ss_idx = find_torpedo_subsys(cls, tube_idx);
+    if (ss_idx < 0) return "no such tube";
+    if (weapon_disabled(ship, cls, ss_idx)) return "weapon down";
+
+    if (ship->torpedo_cooldown[tube_idx] > 0.0f) return "reloading";
+
+    return NULL;
+}
+
 bool bc_combat_can_fire_torpedo(const bc_ship_state_t *ship,
                                 const bc_ship_class_t *cls,
                                 int tube_idx)
 {
-    if (!ship->alive) return false;
-    if (!bc_cloak_can_fire(ship)) return false;
-    if (ship->torpedo_switching) return false;
-    if (tube_idx < 0 || tube_idx >= BC_MAX_TORPEDO_TUBES) return false;
-
-    int ss_idx = find_torpedo_subsys(cls, tube_idx);
-    if (ss_idx < 0) return false;
-    if (weapon_disabled(ship, cls, ss_idx)) return false;
-
-    if (ship->torpedo_cooldown[tube_idx] > 0.0f) return false;
-
-    return true;
+    const char *why = tube_refuses(ship, cls, tube_idx);
+    if (bc_tel_on && tube_idx >= 0 && tube_idx < BC_MAX_TORPEDO_TUBES) {
+        static struct { u32 ship; const char *why; } last[32][BC_MAX_TORPEDO_TUBES];
+        int slot = ship->owner_slot < 32 ? ship->owner_slot : 0;
+        if (last[slot][tube_idx].ship != ship->instance || last[slot][tube_idx].why != why) {
+            last[slot][tube_idx].ship = ship->instance;
+            last[slot][tube_idx].why = why;
+            TEL("fire.decision", slot, TEL_SHIP(ship->instance), TEL_N("tube", tube_idx),
+                TEL_N("may", !why), TEL_S("why", why ? why : "may"),
+                TEL_N("reload_left", ship->torpedo_cooldown[tube_idx]),
+                TEL_N("torpedo_type", ship->torpedo_type), TEL_N("cloak", ship->cloak_state));
+        }
+    }
+    return !why;
 }
 
 int bc_combat_fire_torpedo(bc_ship_state_t *shooter,
@@ -309,16 +343,33 @@ static f32 height_from_arc(const bc_subsystem_def_t *ss, bc_vec3_t d, f32 width)
     return atan2f(bc_vec3_dot(d, ss->up), bc_vec3_dot(d, out));
 }
 
-/* Does the bank's firing arc hold a point given in the ship's frame? It may also
- * do so from the far side of the arc. */
-static bool phaser_bears(const bc_subsystem_def_t *ss, bc_vec3_t local)
+/* Does the bank's firing arc hold a point given in the ship's frame, and at which
+ * width angle? It may also do so from the far side of the arc. */
+static bool phaser_bears(const bc_subsystem_def_t *ss, bc_vec3_t local, f32 *at)
 {
     bc_vec3_t d = bc_vec3_sub(local, ss->arc_centre);
     bc_vec3_t right = bc_vec3_cross(ss->forward, ss->up);
     f32 width = atan2f(bc_vec3_dot(d, right), bc_vec3_dot(d, ss->forward));
-    if (in_arc(ss, width, height_from_arc(ss, d, width))) return true;
-    width += width > 0.0f ? -3.14159265f : 3.14159265f;
-    return in_arc(ss, width, height_from_arc(ss, d, width));
+    if (!in_arc(ss, width, height_from_arc(ss, d, width))) {
+        width += width > 0.0f ? -3.14159265f : 3.14159265f;
+        if (!in_arc(ss, width, height_from_arc(ss, d, width))) return false;
+    }
+    if (at) *at = width;
+    return true;
+}
+
+/* Where a beam at a point, given in the ship's frame, leaves the bank: the point of
+ * its arc that faces it, found anew for every step of fire. A bank whose arc does not
+ * hold the point stands at the arc's middle. */
+static bc_vec3_t beam_from(const bc_subsystem_def_t *ss, bc_vec3_t local)
+{
+    f32 width;
+    if (strcmp(ss->type, "phaser") != 0 || !phaser_bears(ss, local, &width))
+        return ss->position;
+    bc_vec3_t right = bc_vec3_cross(ss->forward, ss->up);
+    return bc_vec3_add(ss->arc_centre,
+        bc_vec3_add(bc_vec3_scale(ss->forward, cosf(width) * ss->length),
+                    bc_vec3_scale(right, sinf(width) * ss->width)));
 }
 
 /* Damage a bank does in seconds of fire at a point in the ship's frame. */
@@ -326,7 +377,7 @@ static f32 beam_damage(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int ss_idx, bc_vec3_t local, f32 seconds)
 {
     const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
-    f32 dist = bc_vec3_dist(local, ss->position);
+    f32 dist = bc_vec3_dist(local, beam_from(ss, local));
     f32 reach = dist > ss->max_damage_distance
               ? ss->max_damage_distance / dist : 1.0f;
     f32 level = ship->phaser_level == 0 ? 0.25f : 0.5f;
@@ -340,6 +391,19 @@ static bc_vec3_t aim_from(const bc_ship_state_t *ship, const bc_ship_state_t *ta
 {
     bc_vec3_t at = bc_combat_ship_to_world(target, ship->phaser_aim);
     return world_to_ship(ship, bc_vec3_sub(at, ship->pos));
+}
+
+void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS])
+{
+    bool taken = false;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+        past[bank] = false;
+        /* Still charging up, a beam has no target yet and does no damage step. */
+        if (!ship->phaser_firing[bank] ||
+            ship->phaser_lit[bank] <= BC_BEAM_CHARGE_SEC) continue;
+        past[bank] = taken;
+        taken = true;
+    }
 }
 
 f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -364,15 +428,76 @@ f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     return total;
 }
 
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point)
+{
+    return bc_vec3_dist(from, point) <= BC_PHASER_MAX_RANGE;
+}
+
+/* The output of the power plant has to cover what a bank discharges a second: 1 at
+ * normal and high power, DISCHARGE at low. Only a plant all but gone falls short. */
+static bool plant_feeds(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    int entry = cls->ser_list.reactor_entry_idx;
+    if (entry < 0) return true;
+    const bc_ss_entry_t *reactor = &cls->ser_list.entries[entry];
+    f32 condition = reactor->max_condition > 0.0f
+                  ? ship->subsystem_hp[reactor->hp_index] / reactor->max_condition : 1.0f;
+    return cls->power_output * condition >= (ship->phaser_level == 0 ? 0.35f : 1.0f);
+}
+
+/* Why this bank may not fire at a point in the ship's frame, or go on firing; NULL if it
+ * may. */
+static const char *bank_refuses(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                                int ss_idx, int bank, bc_vec3_t local)
+{
+    const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
+    f32 needed = ship->phaser_firing[bank] ? 0.0f : ss->min_firing_charge;
+    if (strcmp(ss->type, "phaser") != 0) return "not a beam";
+    if (!(ship->phaser_charge[bank] > 0.0f)) return "empty";
+    if (!(ship->phaser_charge[bank] >= needed)) return "charging";
+    if (ship->phaser_hidden[bank]) return "hidden";
+    if (!phaser_works(ship, cls, ss_idx)) return "weapon down";
+    if (!phaser_bears(ss, local, NULL)) return "outside arc";
+    if (!plant_feeds(ship, cls)) return "no power";
+    if (!(ship->phaser_firing[bank] ||
+          bc_vec3_dist(local, beam_from(ss, local)) <= BC_PHASER_MAX_RANGE))
+        return "out of range";
+    return NULL;
+}
+
+/* A decision is told when its answer changes, with what it was made from and held to. */
+static void tell_bank(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int ss_idx,
+                      int bank, bc_vec3_t local, const char *why)
+{
+    static struct { u32 ship; const char *why; } last[32][BC_MAX_PHASER_BANKS];
+    int slot = ship->owner_slot < 32 ? ship->owner_slot : 0;
+    if (last[slot][bank].ship == ship->instance && last[slot][bank].why == why) return;
+    last[slot][bank].ship = ship->instance;
+    last[slot][bank].why = why;
+
+    const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
+    TEL("fire.decision", slot, TEL_SHIP(ship->instance), TEL_N("bank", bank),
+        TEL_N("may", !why), TEL_S("why", why ? why : "may"), TEL_DATA("weapon", ss->name),
+        TEL_N("target_x", local.x), TEL_N("target_y", local.y), TEL_N("target_z", local.z),
+        TEL_N("range", bc_vec3_dist(local, ss->position)),
+        TEL_N("max_range", BC_PHASER_MAX_RANGE),
+        TEL_N("arc_width_min", ss->arc_width[0]), TEL_N("arc_width_max", ss->arc_width[1]),
+        TEL_N("arc_height_min", ss->arc_height[0]), TEL_N("arc_height_max", ss->arc_height[1]),
+        TEL_N("forward_x", ss->forward.x), TEL_N("forward_y", ss->forward.y),
+        TEL_N("forward_z", ss->forward.z),
+        TEL_N("charge", ship->phaser_charge[bank]), TEL_N("least_charge", ss->min_firing_charge),
+        TEL_N("max_charge", ss->max_charge), TEL_N("firing", ship->phaser_firing[bank]),
+        TEL_N("level", ship->phaser_level), TEL_N("cloak", ship->cloak_state));
+}
+
 /* Can this bank fire at a point in the ship's frame, or go on firing? */
 static bool bank_fires(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int ss_idx, int bank, bc_vec3_t local)
 {
-    const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
-    f32 needed = ship->phaser_firing[bank] ? 0.0f : ss->min_firing_charge;
-    return strcmp(ss->type, "phaser") == 0 && ship->phaser_charge[bank] > 0.0f &&
-           ship->phaser_charge[bank] >= needed && !ship->phaser_hidden[bank] &&
-           phaser_works(ship, cls, ss_idx) && phaser_bears(ss, local);
+    const char *why = bank_refuses(ship, cls, ss_idx, bank, local);
+    if (bc_tel_on && strcmp(cls->subsystems[ss_idx].type, "phaser") == 0)
+        tell_bank(ship, cls, ss_idx, bank, local, why);
+    return !why;
 }
 
 /* The first bank that can fire, starting with the one that did last; -1 = none. */
@@ -541,7 +666,7 @@ static f32 lose_health(f32 *hp, f32 damage)
 
 /* A ship is lost with its hull or its first critical system. Its weapon groups
  * go with it: that is why stock showed all of them at zero after every kill. */
-static void check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
+void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls)
 {
     if (!target->alive) return;
 
@@ -589,6 +714,15 @@ static bool shields_up(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
            !generator_disabled(ship, cls);
 }
 
+/* Whether a weapon meets the shields. The original's weapons test a share worked out at
+ * the last charge, so shields just switched off, by a cloak too, hold until the next one,
+ * and shields just switched on stop nothing until then. Blasts and collisions ask whether
+ * they are on. */
+static bool weapons_meet_shields(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    return ship->shields_seen && !generator_disabled(ship, cls);
+}
+
 /* How full a facing is when a hit is judged: as of the last charge. The original works
  * the strength out only then, so hits between two charges all bleed alike. */
 static f32 shield_level(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -606,7 +740,7 @@ static f32 shield_weapon(bc_ship_state_t *target, const bc_ship_class_t *cls,
                          f32 damage, int facing)
 {
     f32 max = cls->shield_hp[facing];
-    if (max <= 0.0f || !shields_up(target, cls)) return damage;
+    if (max <= 0.0f || !weapons_meet_shields(target, cls)) return damage;
 
     f32 level = shield_level(target, cls, facing);
     if (level < 0.1f) return damage;
@@ -641,6 +775,9 @@ static f32 absorb_shields(bc_ship_state_t *target, const bc_ship_class_t *cls,
         target->shield_hp[i] -= absorbed;
         target->shield_drained[i] += absorbed;
         through += share - absorbed;
+        TEL("shield.absorb", target->owner_slot, TEL_N("facing", i), TEL_N("share", share),
+            TEL_N("absorbed", absorbed), TEL_N("left", target->shield_hp[i]),
+            TEL_N("area", area_effect));
     }
     return through;
 }
@@ -671,8 +808,14 @@ static f32 hurt_ship(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 hull_hp = target->hull_hp;
     left += lose_health(&hull_hp, damage);
     bc_ship_set_hull_hp(target, cls, hull_hp);
-    check_lost(target, cls);
+    bc_combat_check_lost(target, cls);
     return left;
+}
+
+/* A ship that is burning down is still damaged, as the original's host damages it. */
+static bool hurtable(const bc_ship_state_t *ship)
+{
+    return ship->alive || ship->dying_time > 0.0f;
 }
 
 bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -686,7 +829,7 @@ bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     if (!open || hull <= 0.0f || !ship->alive) return false;
 
     bc_ship_set_hull_hp(ship, cls, ship->hull_hp - hull);
-    check_lost(ship, cls);
+    bc_combat_check_lost(ship, cls);
     return true;
 }
 
@@ -709,7 +852,7 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
                                   bool area_effect,
                                   f32 search_radius)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = absorb_shields(target, cls, damage,
                                  bc_shield_side(local_impact), area_effect);
@@ -721,7 +864,7 @@ void bc_combat_apply_weapon(bc_ship_state_t *target,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -733,7 +876,7 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!target->alive || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
@@ -741,11 +884,16 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
               1.0f);
 }
 
-/* Does this facing stop shots at all? */
+/* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
+ * from within the bubble, only above a tenth. */
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                         int facing)
+                         int facing, bool going_out)
 {
-    return shields_up(ship, cls) && shield_level(ship, cls, facing) >= 0.1f;
+    if (!weapons_meet_shields(ship, cls)) return false;
+    /* Both as stored floats: 32-bit Windows holds a bare 0.1f to more digits, and there
+     * a facing at exactly a tenth would count as above it. */
+    const volatile f32 level = shield_level(ship, cls, facing), tenth = 0.1f;
+    return going_out ? level > tenth : level >= tenth;
 }
 
 bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_t *cls,
@@ -759,7 +907,7 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
     bool within = bc_shield_encloses(cls, a);
     if (within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     *facing = bc_shield_trace(cls, a, b, local);
-    if (*facing >= 0 && facing_holds(target, cls, *facing)) return BC_STRIKE_SHIELD;
+    if (*facing >= 0 && facing_holds(target, cls, *facing, within)) return BC_STRIKE_SHIELD;
     if (!within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     return BC_STRIKE_NONE;
 }
@@ -771,9 +919,13 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     int facing = -1;
     bc_vec3_t at;
     f32 damage = shot->damage, radius = shot->damage_radius;
-    if (!target->alive || damage <= 0.0f) return false;
+    if (!hurtable(target) || damage <= 0.0f) return false;
 
     bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    /* Gone past the shields, it is a hull hit at the point the beam ends: where it
+     * meets the bubble, out in front of the hull, as a rule near no system; on the
+     * hull itself where the facing is down or the beam starts inside the bubble. */
+    if (shot->past_shields && strike == BC_STRIKE_SHIELD) strike = BC_STRIKE_HULL;
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;
@@ -785,7 +937,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
         damage = through;
         bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
         bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
-        if (damage <= 0.0f || !bc_hull_trace(cls, a, b, &at)) return true;
+        if (damage <= 0.0f) return true;
+        if (!bc_hull_trace(cls, a, b, &at)) {
+            if (shot->shrinks) hits->flies_on = damage;
+            return true;
+        }
         hits->at = at;
     }
     hits->hull = damage;
@@ -793,10 +949,10 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 left = hurt_ship(target, cls, damage, radius, at, 1.0f);
 
     /* What lost systems had no health for hits once more, and counts for the points,
-     * even if the ship is lost by then. A beam has two hits, and one that got through
-     * a shield has spent them. A torpedo comes to the hull a moment later than to the
-     * shield, and has two there again. */
-    if ((strike == BC_STRIKE_HULL || shot->shrinks) && left > 0.0f) {
+     * even if the ship is lost by then. A shot has two hits, and one that got through
+     * a shield and on to the hull has spent them. A torpedo that reaches the hull a
+     * moment later than the shield has two there again. */
+    if (strike == BC_STRIKE_HULL && left > 0.0f) {
         hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
         hurt_ship(target, cls, left, radius, at, 1.0f);
@@ -814,8 +970,19 @@ bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank)
 {
     int ss = find_phaser_subsys(cls, bank);
-    return ss < 0 ? ship->pos
-                  : bc_combat_ship_to_world(ship, cls->subsystems[ss].position);
+    if (ss < 0) return ship->pos;
+    const bc_subsystem_def_t *def = &cls->subsystems[ss];
+    return bc_combat_ship_to_world(ship, strcmp(def->type, "phaser") == 0
+                                             ? def->arc_centre : def->position);
+}
+
+bc_vec3_t bc_combat_beam_start(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               int bank, bc_vec3_t aim)
+{
+    int ss = find_phaser_subsys(cls, bank);
+    if (ss < 0) return ship->pos;
+    bc_vec3_t local = world_to_ship(ship, bc_vec3_sub(aim, ship->pos));
+    return bc_combat_ship_to_world(ship, beam_from(&cls->subsystems[ss], local));
 }
 
 bc_vec3_t bc_combat_ship_to_world(const bc_ship_state_t *ship, bc_vec3_t local)
@@ -855,7 +1022,7 @@ f32 bc_combat_apply_collision(bc_ship_state_t *target,
                               f32 collision_force,
                               const bc_vec3_t *local_points, int point_count)
 {
-    if (!target->alive) return 0.0f;
+    if (!hurtable(target)) return 0.0f;
 
     f32 strength = bc_combat_collision_damage_path2(collision_force, cls->mass,
                                                     point_count);
@@ -935,6 +1102,7 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
     memset(ship->shield_drained, 0, sizeof(ship->shield_drained));
     f32 gathered = ship->shield_gathered;
     ship->shield_gathered = 0.0f;
+    ship->shields_seen = bc_cloak_shields_active(ship) && generator_on(ship, cls);
 
     /* A cloak switches the shields off from its start until a second after its end. */
     if (!generator_on(ship, cls) || ship->cloak_state != BC_CLOAK_DECLOAKED ||
@@ -991,6 +1159,7 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
                       ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
                       : BC_CLOAK_TRANSITION_TIME;
     ship->cloak_state = BC_CLOAK_CLOAKING;
+    ship->cloak_began = true;
 
     /* The shields stop at once: the original switches them off as the cloak starts, and
      * its ShieldDelay holds back the cloaking itself. They keep their charge. */
@@ -998,11 +1167,24 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     ship->shield_delay_pending = 0;
     ship->shield_active_now = 0;
 
+    TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+        TEL_N("timer", ship->cloak_timer), TEL_S("why", "start"));
+    return true;
+}
+
+bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    ship->cloak_began = false;
+    if (ship->cloak_state != BC_CLOAK_DECLOAKED) return bc_cloak_start(ship, cls);
+    if (!ship->alive || !cls->can_cloak || bc_cloak_disabled(ship, cls)) return false;
+    ship->cloak_pending = true;
     return true;
 }
 
 bool bc_cloak_stop(bc_ship_state_t *ship)
 {
+    /* Switched off before the device looked: nothing has happened. */
+    ship->cloak_pending = false;
     if (ship->cloak_state == BC_CLOAK_DECLOAKED) return false;
     if (ship->cloak_state == BC_CLOAK_DECLOAKING) return false;
 
@@ -1011,7 +1193,16 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
                       ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
                       : BC_CLOAK_TRANSITION_TIME;
     ship->cloak_state = BC_CLOAK_DECLOAKING;
+    TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+        TEL_N("timer", ship->cloak_timer), TEL_S("why", "stop"));
     return true;
+}
+
+bool bc_cloak_cancel(bc_ship_state_t *ship)
+{
+    bc_cloak_stop(ship);
+    ship->cloak_waiting = false;
+    return ship->cloak_began;
 }
 
 /* Bug 9: on DECLOAKING->DECLOAKED, reset any 0 HP facing to 1.0 */
@@ -1031,6 +1222,8 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
      * be counted down by the same dt that produced the transition — otherwise a
      * single oversized dt could skip the entire ShieldDelay window. */
     bool shield_timer_was_running = (ship->shield_delay_timer > 0.0f);
+
+    const u8 state_before = ship->cloak_state;
 
     switch (ship->cloak_state) {
     case BC_CLOAK_CLOAKING:
@@ -1077,8 +1270,49 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
         if (ship->shield_delay_timer <= 0.0f) {
             ship->shield_delay_timer = 0.0f;
             ship->shield_active_now = ship->shield_delay_pending;
+            TEL("cloak.shields", ship->owner_slot, TEL_N("active", ship->shield_active_now));
         }
     }
+    if (ship->cloak_state != state_before)
+        TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+            TEL_N("efficiency", cloak_efficiency), TEL_S("why", "tick"));
+}
+
+bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt)
+{
+    /* A cloak or decloak under way is stepped every frame, and leaves nothing
+     * gathered toward the slow tick. */
+    if (ship->cloak_state == BC_CLOAK_CLOAKING ||
+        ship->cloak_state == BC_CLOAK_DECLOAKING) {
+        ship->cloak_clock = 0.0f;
+        return false;
+    }
+    ship->cloak_clock += dt;
+    if (ship->cloak_clock < BC_CLOAK_TICK) return false;
+    ship->cloak_clock = fmodf(ship->cloak_clock, BC_CLOAK_TICK);
+    if (!ship->cloak_pending) return false;
+    ship->cloak_pending = false;
+    if (bc_cloak_start(ship, cls)) return true;
+    /* Disabled in the meantime: it cloaks once repaired. */
+    ship->cloak_waiting = bc_cloak_disabled(ship, cls);
+    return false;
+}
+
+int bc_cloak_step(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 efficiency,
+                  f32 dt)
+{
+    bool shielded = bc_cloak_shields_active(ship);
+    int shields = bc_cloak_device_tick(ship, cls, dt) ? -1 : 0;
+    bc_cloak_tick(ship, efficiency, dt);
+    if (bc_cloak_resume(ship, cls)) shields = -1;
+
+    /* A decloak's delay is over. Not under a ship whose owner still says it is cloaked,
+     * unless that is a cloak yet to start: it may be given up before it does, and would
+     * leave the generator off for good. When it starts, it switches them off itself. */
+    if (!shielded && bc_cloak_shields_active(ship) &&
+        (!ship->cloak_said || ship->cloak_pending || ship->cloak_waiting))
+        shields = 1;
+    return shields;
 }
 
 bool bc_cloak_can_fire(const bc_ship_state_t *ship)
@@ -1169,6 +1403,27 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
     ship->repair_count = kept;
 }
 
+/* The repair system's health, 1 where a class has none. */
+static f32 repair_health(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        if (strcmp(cls->subsystems[i].type, "repair") != 0) continue;
+        const f32 most = cls->subsystems[i].max_condition;
+        return most > 0.0f ? ship->subsystem_hp[i] / most : 1.0f;
+    }
+    return 1.0f;
+}
+
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    if (!ship->alive || cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0)
+        return false;
+    /* Switched off, the teams rest and the list stays as it is. */
+    const int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "repair"));
+    if (entry >= 0 && entry < BC_SS_MAX_ENTRIES && !ship->subsys_enabled[entry]) return false;
+    return repair_health(ship, cls) > 0.0f;     /* 0: destroyed */
+}
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,
@@ -1177,25 +1432,8 @@ void bc_repair_tick(bc_ship_state_t *ship,
 {
     if (out_count) *out_count = 0;
 
-    if (!ship->alive || dt <= 0.0f) return;
-    if (ship->repair_count == 0) return;
-    if (cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0) return;
-
-    /* Switched off, the teams rest and the list stays as it is. */
-    int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "repair"));
-    if (entry >= 0 && entry < BC_SS_MAX_ENTRIES && !ship->subsys_enabled[entry]) return;
-
-    /* Find the repair subsystem and its health ratio */
-    f32 repair_sys_hp_pct = 1.0f;
-    for (int i = 0; i < cls->subsystem_count; i++) {
-        if (strcmp(cls->subsystems[i].type, "repair") == 0) {
-            f32 max_cond = cls->subsystems[i].max_condition;
-            if (max_cond > 0.0f)
-                repair_sys_hp_pct = ship->subsystem_hp[i] / max_cond;
-            break;
-        }
-    }
-    if (repair_sys_hp_pct <= 0.0f) return; /* repair system destroyed */
+    if (dt <= 0.0f || ship->repair_count == 0 || !bc_repair_working(ship, cls)) return;
+    const f32 repair_sys_hp_pct = repair_health(ship, cls);
 
     f32 raw_repair = cls->max_repair_points * repair_sys_hp_pct * dt;
 

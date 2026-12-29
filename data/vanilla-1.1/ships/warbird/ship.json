@@ -1,6 +1,7 @@
 {
   "name": "Warbird",
   "species_id": 8,
+  "data_checksum": 12643,
   "faction": "Romulan",
   "hull_hp": 24000.0,
   "radius": 7.5483,
@@ -27,6 +28,7 @@
     8.0
   ],
   "phasers_single": true,
+  "pulses_single": true,
   "can_cloak": true,
   "has_tractor": true,
   "torpedo_tubes": 2,
@@ -35,7 +37,11 @@
   "tractor_beams": 2,
   "max_repair_points": 28.0,
   "num_repair_teams": 4,
+  "sensor_range": 3000.0,
   "torpedo_types": [
     6
+  ],
+  "torpedo_store": [
+    300
   ]
 }

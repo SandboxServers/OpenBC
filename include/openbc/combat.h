@@ -18,12 +18,16 @@
 /* Tick phaser/pulse weapon charge (recharge toward max_charge).
  * power_level: 0.0-1.0, affects recharge rate, as does the bank's health. A bank
  * whose group is disabled does not charge.
- * Stock charges the ships of others a quarter faster than the player's own, and
- * to a dedicated server every ship is another's. */
+ * Stock charges the phaser banks of others a quarter faster than the player's own,
+ * and to a dedicated server every ship is another's. Cannons get no such quarter. */
 #define BC_RECHARGE_FACTOR 1.25f
 void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
+/* The same for the ship a client flies itself, as the bot does: no quarter. */
+void bc_combat_charge_own_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               f32 power_level, f32 dt);
 
 /* Tick torpedo tube cooldowns (count down toward 0). */
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
@@ -62,6 +66,13 @@ bool bc_combat_is_phaser_group(const bc_ship_state_t *ship,
  * and by another it loses the charge of so much firing at once. A full bank of
  * 5 therefore fires for 4.95 to 5.28 s after it is charged up. */
 #define BC_BEAM_STEP_SEC   0.33f
+/* A bank that is not firing opens up only on what is this near (PhaserBank's maximum
+ * range, which no script of the game changes); one that fires goes on beyond it. */
+#define BC_PHASER_MAX_RANGE 700.0f
+
+/* A beam is that long, from where it leaves the bank to what it meets first: what is
+ * farther takes nothing, though the bank goes on firing. */
+bool bc_combat_beam_reaches(bc_vec3_t from, bc_vec3_t point);
 
 /* Let the discharge clocks run while the phasers are not held. */
 void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
@@ -87,6 +98,9 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
 /* What an atmosphere or a nebula does: every shield facing loses shields and, if the
  * shields are off or one of them is down after that, the hull loses hull. Says whether
  * the hull was hurt. */
+/* A ship is lost with its hull or its first critical system: says so in its state. */
+void bc_combat_check_lost(bc_ship_state_t *target, const bc_ship_class_t *cls);
+
 bool bc_combat_apply_burn(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                           f32 shields, f32 hull);
 
@@ -199,20 +213,33 @@ typedef struct {
                                * in the target's own frame */
     f32 radius;               /* of the blast at the hull; 0 if none got there */
     int facing;               /* the shield it met, -1 = none */
+    f32 flies_on;             /* damage a torpedo still carries: it got through the
+                               * shields and has yet to reach the hull */
 } bc_hits_t;
 typedef struct {
     bc_vec3_t from, to;       /* world space; to is past what is aimed at */
     f32       damage;
     f32       damage_radius;
     bool      shrinks;        /* a torpedo's blast shrinks with the damage it has left */
+    bool      past_shields;   /* goes to the hull though the facing holds, see below */
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
 
+/* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
+ * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line
+ * test last found, the first damage done takes it and the next is a hull hit
+ * (PhaserBank::ApplyDamage, ShipClass::HandleWeaponHit). Ask before letting go. */
+void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS]);
+
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
 
-/* Where a phaser bank is, in world space. */
+/* Where a beam at aim leaves the bank: the point of its arc that faces aim. */
+bc_vec3_t bc_combat_beam_start(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               int bank, bc_vec3_t aim);
+/* Where a bank is, for what is asked of the bank and not of its beam: a planet or sun
+ * in the way, sensors. A phaser bank stands at the centre its arc lies around. */
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank);
 
@@ -289,10 +316,21 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
  * starts they go off at once: the original's ShieldDelay delays the cloaking there. */
 #define BC_CLOAK_SHIELD_DELAY 1.0f
 
+/* One frame of a player's cloaking device. Returns what is to be done to the shield
+ * generator now: -1 switch it off, 1 switch it on, 0 leave it. */
+int bc_cloak_step(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 efficiency,
+                  f32 dt);
+
 /* Begin cloaking. Shields functionally disabled (stop absorbing/recharging)
  * but HP preserved. Weapons disabled.
  * Returns false if ship cannot cloak (no device, dead, already cloaking/cloaked). */
 bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
+/* The owner has switched the cloak on. As the original's host does it, a ship that is
+ * not cloaked starts at its device's next tick (BC_CLOAK_TICK, at any phase:
+ * bc_cloak_device_tick); one still decloaking goes up again at once. False if the
+ * ship cannot cloak. */
+bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 /* Whether the cloaking device is destroyed or too damaged to cloak. */
 bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
@@ -301,10 +339,19 @@ bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
  * is. True when the cloak starts now. */
 bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
+/* The owner has switched the cloak off: stops it, and whatever was still to start. True
+ * if the cloak asked for had started, so that the shields were lowered for it; if not, they
+ * are as their owner left them. */
+bool bc_cloak_cancel(bc_ship_state_t *ship);
+
 /* Begin decloaking. Ship becomes visible but shields/weapons stay offline
  * until transition completes (vulnerability window).
  * Returns false if not cloaked/cloaking. */
 bool bc_cloak_stop(bc_ship_state_t *ship);
+
+/* The idle device's slow tick: call each tick, before bc_cloak_tick. True when a cloak
+ * that was asked for starts now: the shields are down from here. */
+bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
 
 /* Advance cloak state machine timer. Call each tick.
  * cloak_efficiency: 0.0-1.0 power efficiency for the cloaking device.
@@ -366,6 +413,9 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
  * BC_REPAIR_EVT_COMPLETED entry is emitted and the entry is removed; when a
  * queued subsystem is found at 0 HP a BC_REPAIR_EVT_CANNOT entry is emitted and
  * the entry is removed. Pass out_events=NULL / out_count=NULL to ignore. */
+/* Whether the teams work at all: alive, a repair system there, on and not destroyed. */
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,

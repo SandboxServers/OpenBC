@@ -100,21 +100,29 @@
   "speed": 4,
   "halt_ms": 750
  },
+ "contribleaves": {
+  "speed": 4,
+  "halt_ms": 1250
+ },
+ "hull": {
+  "speed": 4,
+  "halt_ms": 2000
+ },
+ "starbasecloak": {
+  "speed": 4,
+  "halt_ms": 500
+ },
+ "underfire": {
+  "speed": 4,
+  "halt_ms": 250
+ },
  "torpedoleave": {
   "speed": 4,
   "halt_ms": 750
  },
- "hull": {
-  "speed": 4,
-  "halt_ms": 1000
- },
  "rammed": {
   "speed": 4,
   "halt_ms": 2500
- },
- "starbasecloak": {
-  "speed": 4,
-  "halt_ms": 750
  },
  "recharge": {
   "speed": 4,
@@ -123,10 +131,6 @@
  "decloaks": {
   "speed": 4,
   "halt_ms": 1000
- },
- "underfire": {
-  "speed": 4,
-  "halt_ms": 1250
  },
  "frags": {
   "speed": 4,

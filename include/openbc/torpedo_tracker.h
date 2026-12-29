@@ -4,7 +4,7 @@
 #include "openbc/types.h"
 #include "openbc/ship_data.h"
 
-#define BC_MAX_TORPEDOES 128      /* pulses count */
+#define BC_MAX_TORPEDOES 512      /* pulses count; a mod's ship may have 52 cannons */
 
 /* How long a torpedo flies when the data does not say: the game's default. */
 #define BC_TORPEDO_LIFETIME_SEC 60.0f
@@ -27,6 +27,7 @@ typedef struct {
     bc_vec3_t aim;              /* point aimed at, in the target's own frame */
     bc_vec3_t last_seen;        /* where that point was before it cloaked */
     bc_vec3_t pos;
+    bc_vec3_t from;             /* where the last step began */
     bc_vec3_t dir;              /* unit direction */
     f32       speed;
     f32       damage;
@@ -35,6 +36,9 @@ typedef struct {
     f32       guidance;         /* seconds of guidance, and those left */
     f32       guidance_left;
     f32       max_turn;         /* rad/s with all its guidance left */
+    u64       trace;            /* telemetry: what fired it */
+    u32       shot;             /* and its number, never used again */
+    u32       shooter_instance; /* the ship that fired it, whatever the seat has now */
 } bc_torpedo_t;
 
 /* What a torpedo is steered by. */
@@ -56,8 +60,9 @@ typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, bc_vec3_t from,
                                     bc_vec3_t to, i32 *out_id,
                                     bc_vec3_t *out_point, void *user_data);
 
-/* Called when a torpedo hits a ship. */
-typedef void (*bc_torpedo_hit_fn)(const bc_torpedo_t *torpedo, i32 ship_id,
+/* Called when a torpedo hits a ship. Returns the damage it flies on with: what got
+ * through the shields and has yet to reach the hull, or 0 if it is used up. */
+typedef f32 (*bc_torpedo_hit_fn)(const bc_torpedo_t *torpedo, i32 ship_id,
                                    bc_vec3_t point, void *user_data);
 
 typedef struct {
@@ -80,7 +85,8 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
 /* Fly all torpedoes for dt seconds. A torpedo keeps its speed. While it is
  * guided it turns toward where its aim point will be, more slowly the less
  * guidance it has left, or to where that point was last seen if the ship has
- * cloaked. It hits whatever ship it meets on the way. */
+ * cloaked. It hits whatever ship it meets on the way, and lasts for as long as
+ * on_hit leaves it damage to carry, its blast shrinking with it. */
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
                       bc_torpedo_target_fn get_target,
                       bc_torpedo_meet_fn meet,

@@ -19,6 +19,7 @@ acting together were added when it came into the repo.
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
+| [deliberate-differences.md](deliberate-differences.md) | What we do differently on purpose, who decided it and why; what is still open |
 | [STATUS.md](STATUS.md), [CHECKLIST.md](CHECKLIST.md) | Written from the two tables; never edited by hand |
 
 After a change to a table:
@@ -34,10 +35,15 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 
 ## Working on a check
 
-1. Set it to `In progress` and say in `evidence` what is known.
+1. Set it to `In progress` and say in `evidence` what is known. Say in `summary`, in one
+   plain sentence or two, what was found and what is still open, for a reader who does not
+   know the project: no check ids, file or folder names, at most 200 letters. Every check
+   that is not `Open` needs one. Keep `evidence` as full as before.
 2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
+   From 2026-12-29 `openbc_build` names the commit flown with (`none` for a run of the
+   original alone), so commit before flying.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
    `pair` and, from its `run.json`, `scene`, `data`, `pilot`, `helper` and `records`.
    `reference_build` and `client_build` name the original server and client, with the
@@ -78,6 +84,39 @@ A recording from before the scripts' digest was kept (`records` 2 and less) is s
 and the verdict says that nothing shows the scripts were the same. It cannot be spread with
 (`--scatter`) a newer one.
 
+## Rules of the original
+
+A check says what to prove. A rule says one thing the original decides, with its
+boundary, that our side has to get right: "a new phaser beam starts only within 700
+units". One function can hold several. Each stream of work writes its own file,
+`rules/<stream>.csv`, and no other, so branches do not collide. Add only rules somebody
+has read in the source; never make rows in bulk from the index.
+
+The first line is `# reference: COMMIT`, the reference the file was last read at.
+
+| Column | What it holds |
+|---|---|
+| `id` | `<stream>-short-name`, never renumbered |
+| `priority` | empty, or `high` |
+| `source` | `Class::Function`, `Class::constant` or a macro's name, more than one with `;` |
+| `digest` | `validation.py digest REF source`, so a change to that text is noticed |
+| `rule` | one sentence with the boundary |
+| `check` | check IDs it belongs to, or empty |
+| `there` | `yes`, `partly`, `no`, or `not-ours` (the client decides it; `note` says what shows that) |
+| `ours` | `file:function`, when there or partly |
+| `decides` | `same`, `differs`, `unread`; empty only for `not-ours` |
+| `proof` | for `same`: a test under tests/ that computes both sides of the boundary, or `compared: ...` |
+| `flown` | `no`, `original`, `ours`, `both` |
+| `runs` | the runs.csv run IDs, or proven checks, that show it |
+| `agrees` | empty, `yes`, `no`, `unclear`: flown on both does not say they matched |
+| `register` | for a difference on purpose, its entry in the register of those; `decides` stays `differs`, so nobody "repairs" it |
+| `note` | |
+
+`check` holds the files to this. `python tools/validation.py stale REF`, where the
+reference folder REF is at hand, lists the rules whose source has changed since their
+digest was taken. STATUS.md counts the rules of each stream and lists the high-priority
+ones that are not there, differ or are unread. None of these counts is a share done.
+
 ## Differences
 
 A difference is told of as what it is now. The column `finding` of checks.csv, with the
@@ -90,6 +129,16 @@ build in `build`:
 | `checked` | Held against the original with that build in repeated pairs | `In progress` until the whole check is done, then `Matched` |
 
 The text says what was wrong in the past tense once it is fixed, and what is still to do.
+
+## The reference pilot
+
+The pilot and clock helper that originals are flown with change only after a proof against
+the originals on disk. 29 Dec: pilot `2c7f5ce82c46` with helper `e14a807ebcf1`, 3 originals
+each of deaths, ram, repairs and cloaks, all 12 matched those of `d4bc5c6c4127`. **What that
+leaves open: with 3 runs a scene, a difference that shows in fewer than about 42 % of games
+could have been missed**, and nothing was tried outside those four scenes. A helper's mark
+differs from one build to the next, so runs that are to be held against each other are flown
+with the same built files.
 
 ## A person in the pilot's place (LAB-04)
 

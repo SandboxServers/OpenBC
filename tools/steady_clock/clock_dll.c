@@ -13,17 +13,29 @@
  * local network then asks that address only and stays on this PC. OPENBC_GAME_PORT names
  * another port than 22101, which the game always uses, so that several servers can
  * run on one PC; the game goes on thinking it is 22101. These two do change the
- * program's table of Windows functions, in memory. */
+ * program's table of Windows functions, in memory.
+ *
+ * OPENBC_GAME_START, in milliseconds, begins the game's clocks there instead of at
+ * 60000 (game_start.h): games that begin elsewhere draw their random numbers elsewhere.
+ *
+ * OPENBC_PACKET_LOG names a file that every datagram the game sends and gets is added to:
+ * microseconds since 1970 (real time), the game's own milliseconds, '>' or '<', the other
+ * end, the length and the bytes in hex, tabs between. It holds addresses: keep it on the
+ * machine. Off unless named.
+ *
+ * OPENBC_GAME_MODEM=1 has the game believe the PC is on a dial-up connection: the two
+ * functions of rasapi32 it asks with answer with one connected line. There is no modem
+ * to have, and the game tells the others which it is on. */
 #include <winsock2.h>
 #include <windows.h>
 #include <mmsystem.h>
+#include <ras.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "game_start.h"
 #include "no_draw.h"
-
-/* Not zero: programs use 0 for "never" */
-#define START_MS 60000u
 
 #ifndef _M_IX86
 #ifndef __i386__
@@ -39,6 +51,7 @@ static LONGLONG   g_per_second;
 static counter_fn g_read_counter;      /* ntdll's, which is never replaced */
 
 static int        g_speed = 1;        /* OPENBC_GAME_SPEED: game seconds to a real one */
+static unsigned   g_start = GAME_START_MS;    /* OPENBC_GAME_START, see game_start.h */
 
 static LONGLONG counts_since_start(void)
 {
@@ -49,18 +62,18 @@ static LONGLONG counts_since_start(void)
 
 static DWORD WINAPI steady_tick_count(void)
 {
-    if (g_speed != 1) return (DWORD)(counts_since_start() * 1000 / g_per_second + START_MS);
-    return (DWORD)(GetTickCount64() - g_tick_base + START_MS);
+    if (g_speed != 1) return (DWORD)(counts_since_start() * 1000 / g_per_second + g_start);
+    return (DWORD)(GetTickCount64() - g_tick_base + g_start);
 }
 
 static DWORD WINAPI steady_time(void)
 {
-    return (DWORD)(counts_since_start() * 1000 / g_per_second + START_MS);
+    return (DWORD)(counts_since_start() * 1000 / g_per_second + g_start);
 }
 
 static BOOL WINAPI steady_counter(LARGE_INTEGER *out)
 {
-    out->QuadPart = counts_since_start() + g_per_second * (START_MS / 1000);
+    out->QuadPart = counts_since_start() + g_per_second * g_start / 1000;
     return TRUE;
 }
 
@@ -101,6 +114,58 @@ static sendto_fn   g_sendto;
 static recvfrom_fn g_recvfrom;
 static u_short     g_theirs, g_ours;      /* as they go over the wire */
 static u_long      g_own;                 /* the address to use; 0 = every one */
+static u_long      g_search;              /* where a search for games goes */
+
+/* --- What goes over the wire --- */
+
+static HANDLE g_packets = INVALID_HANDLE_VALUE;
+static void (WINAPI *g_now)(FILETIME *) = GetSystemTimeAsFileTime;
+
+static void open_packet_log(void)
+{
+    char path[MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("OPENBC_PACKET_LOG", path, sizeof(path));
+    if (len == 0 || len >= sizeof(path)) return;
+    /* Appending: every write goes to the end as one, and is the system's at once, so
+     * nothing is lost when the game is ended and nothing waits for the disk. */
+    g_packets = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS,
+                            FILE_ATTRIBUTE_NORMAL, NULL);
+    FARPROC precise = GetProcAddress(GetModuleHandleA("kernel32.dll"),
+                                     "GetSystemTimePreciseAsFileTime");
+    if (precise) memcpy(&g_now, &precise, sizeof(g_now));
+}
+
+static void packet(char way, const char *data, int size, const struct sockaddr *addr, int len)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    if (g_packets == INVALID_HANDLE_VALUE || size <= 0 || size > 2048) return;
+
+    DWORD error = GetLastError();       /* the game may ask for it after the call */
+    struct sockaddr_in in;
+    memset(&in, 0, sizeof(in));
+    if (addr && len >= (int)sizeof(in)) memcpy(&in, addr, sizeof(in));
+    const unsigned char *a = (const unsigned char *)&in.sin_addr;
+    const unsigned char *p = (const unsigned char *)&in.sin_port;
+
+    FILETIME now;
+    g_now(&now);
+    ULONGLONG us = ((ULONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) / 10 -
+                   11644473600000000ULL;
+    char line[4352];
+    int at = snprintf(line, 160, "%lu%06lu\t%lu\t%c\t%u.%u.%u.%u:%u\t%d\t",
+                      (unsigned long)(us / 1000000u), (unsigned long)(us % 1000000u),
+                      (unsigned long)timeGetTime(), way, a[0], a[1], a[2], a[3],
+                      (unsigned)(p[0] << 8 | p[1]), size);
+    for (int i = 0; i < size; i++) {
+        unsigned char byte = (unsigned char)data[i];
+        line[at++] = digits[byte >> 4];
+        line[at++] = digits[byte & 15];
+    }
+    line[at++] = '\n';
+    DWORD wrote;
+    WriteFile(g_packets, line, (DWORD)at, &wrote, NULL);
+    SetLastError(error);
+}
 
 /* The address with one port in place of another */
 static struct sockaddr_in other_port(const struct sockaddr *addr, int len,
@@ -134,7 +199,8 @@ static int WINAPI sendto_there(SOCKET s, const char *data, int size, int flags,
     }
     struct sockaddr_in in = other_port(addr, len, g_theirs, g_ours);
     if (g_own && in.sin_family == AF_INET && in.sin_addr.s_addr == INADDR_BROADCAST)
-        in.sin_addr.s_addr = g_own;
+        in.sin_addr.s_addr = g_search;
+    packet('>', data, size, addr, len);      /* as the game means it */
     return g_sendto(s, data, size, flags, (const struct sockaddr *)&in, sizeof(in));
 }
 
@@ -146,6 +212,7 @@ static int WINAPI recvfrom_there(SOCKET s, char *data, int size, int flags,
         struct sockaddr_in in = other_port(addr, *len, g_ours, g_theirs);
         memcpy(addr, &in, sizeof(in));
     }
+    packet('<', data, got, addr, len ? *len : 0);
     return got;
 }
 
@@ -253,8 +320,17 @@ static BOOL use_other_port(void)
         g_own = inet_addr(text);
         if (g_own == INADDR_NONE) return FALSE;
     }
+    /* OPENBC_GAME_SEARCH: a server at another address of this PC than the game's own. */
+    g_search = g_own;
+    len = GetEnvironmentVariableA("OPENBC_GAME_SEARCH", text, sizeof(text));
+    if (len >= sizeof(text)) return FALSE;
+    if (len) {
+        g_search = inet_addr(text);
+        if (g_search == INADDR_NONE) return FALSE;
+    }
     len = GetEnvironmentVariableA("OPENBC_GAME_PORT", text, sizeof(text));
-    if (len == 0 && !g_own) return TRUE;
+    open_packet_log();
+    if (len == 0 && !g_own && g_packets == INVALID_HANDLE_VALUE) return TRUE;
     int port = len == 0 ? GAME_PORT : len < sizeof(text) ? atoi(text) : 0;
     HMODULE sockets = GetModuleHandleA("wsock32.dll");
     if (port < 1024 || port > 65535 || !sockets) return FALSE;
@@ -272,12 +348,50 @@ static BOOL use_other_port(void)
            redirect(theirs[2], (DWORD)(ULONG_PTR)recvfrom_there);
 }
 
+/* --- A dial-up connection where there is none --- */
+
+#define FAKE_LINE ((HRASCONN)(ULONG_PTR)0x0BC0DEu)
+
+typedef DWORD (APIENTRY *lines_fn)(LPRASCONNA, LPDWORD, LPDWORD);
+
+/* Never called: it has rasapi32 loaded with us, so it is there to be changed */
+static volatile lines_fn g_keep_rasapi = RasEnumConnectionsA;
+
+static DWORD APIENTRY one_line(LPRASCONNA lines, LPDWORD bytes, LPDWORD count)
+{
+    if (!bytes || !count) return ERROR_INVALID_PARAMETER;
+    *count = 1;
+    if (!lines || *bytes < sizeof(lines->dwSize) + sizeof(lines->hrasconn))
+        return ERROR_INSUFFICIENT_BUFFER;
+    lines->hrasconn = FAKE_LINE;
+    return 0;
+}
+
+static DWORD APIENTRY line_connected(HRASCONN line, LPRASCONNSTATUSA status)
+{
+    if (line != FAKE_LINE || !status) return ERROR_INVALID_HANDLE;
+    status->rasconnstate = RASCS_Connected;
+    status->dwError = 0;
+    return 0;
+}
+
+static BOOL use_modem(void)
+{
+    char text[2];
+    if (GetEnvironmentVariableA("OPENBC_GAME_MODEM", text, sizeof(text)) != 1 ||
+        text[0] != '1')
+        return TRUE;
+    return g_keep_rasapi != NULL &&
+           replace("rasapi32.dll", "RasEnumConnectionsA", (DWORD)(ULONG_PTR)one_line) &&
+           replace("rasapi32.dll", "RasGetConnectStatusA", (DWORD)(ULONG_PTR)line_connected);
+}
+
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(self);
-    if (!use_no_draw()) return FALSE;
+    if (!use_no_draw() || !use_modem()) return FALSE;
 
     /* For tests: how is the game with Windows' own clocks? */
     char speed[8];
@@ -299,6 +413,9 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     g_read_counter(&v);
     g_count_base = v.QuadPart;
     g_tick_base = GetTickCount64();
+    char at[12];
+    DWORD given = GetEnvironmentVariableA("OPENBC_GAME_START", at, sizeof(at));
+    if (given && given < sizeof(at)) g_start = openbc_game_start(at);
 
     if (!replace("kernel32.dll", "GetTickCount", (DWORD)(ULONG_PTR)steady_tick_count)) return FALSE;
     if (!replace("winmm.dll", "timeGetTime", (DWORD)(ULONG_PTR)steady_time)) return FALSE;
@@ -315,5 +432,5 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
     if (!use_other_port()) return FALSE;
 
     /* winmm must stay loaded: keep a real use of it in the import table */
-    return timeGetTime() >= START_MS;
+    return timeGetTime() >= GAME_START_MS;
 }

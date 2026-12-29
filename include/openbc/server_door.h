@@ -25,6 +25,15 @@ void bc_refuse_at_door(const bc_addr_t *from, u32 key, u8 reason);
 /* Put out somebody who has a seat; it is free again when the client has left. */
 void bc_boot_peer(int slot, u8 reason);
 
+/* Throws a player out of a game under way, as the original's host does: all are told,
+ * and the player goes when their client says goodbye, or with its silence. */
+void bc_throw_out(int slot);
+
+/* The owner's order: throws out the player of this name, '_' standing for a space
+ * and '?' for a character that is not printable ASCII.
+ * False if nobody of that name has a seat. */
+bool bc_boot_by_name(const char *name);
+
 /* Somebody has left: go on acknowledging their goodbye, in case an answer is lost. */
 void bc_remember_leaver(const bc_addr_t *addr, u32 key);
 

@@ -1,6 +1,7 @@
 {
   "name": "CardHybrid",
   "species_id": 12,
+  "data_checksum": 28448,
   "faction": "Cardassian",
   "hull_hp": 11000.0,
   "radius": 4.597,
@@ -27,6 +28,7 @@
     10.0
   ],
   "phasers_single": false,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 3,
@@ -35,7 +37,11 @@
   "tractor_beams": 2,
   "max_repair_points": 40.0,
   "num_repair_teams": 3,
+  "sensor_range": 2600.0,
   "torpedo_types": [
     4
+  ],
+  "torpedo_store": [
+    200
   ]
 }

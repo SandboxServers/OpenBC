@@ -1,4 +1,5 @@
 #include "openbc/server_door.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
@@ -184,8 +185,58 @@ void bc_boot_peer(int slot, u8 reason)
     const u8 boot[2] = { reason, (u8)bc_player_id_of(&g_player_ids, slot) };
     bc_queue_system(slot, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
     bc_flush_peer(slot);
+    bc_let_go_beams(slot);
     g_peers.peers[slot].state = PEER_REFUSED;
     g_peers.peers[slot].state_time = bc_ms_now();
+}
+
+void bc_throw_out(int slot)
+{
+    if (slot < 1 || slot >= BC_MAX_PLAYERS) return;
+    /* The others hear of it too, and take the player off their lists. */
+    const u8 boot[2] = { BC_BOOT_BY_HOST, (u8)bc_player_id_of(&g_player_ids, slot) };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (i != slot && g_peers.peers[i].state >= PEER_WAITING)
+            bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+    }
+    bc_boot_peer(slot, BC_BOOT_BY_HOST);
+}
+
+/* Whether that is how the name can be typed: '_' for a space, '?' for what no
+ * keyboard has. */
+static bool typed_as(const char *name, const char *typed)
+{
+    while (*name && (*name == *typed || (*name == ' ' && *typed == '_') ||
+                     (*typed == '?' && ((u8)*name < 0x20 || (u8)*name > 0x7e)))) {
+        name++;
+        typed++;
+    }
+    return !*name && !*typed;
+}
+
+bool bc_boot_by_name(const char *name)
+{
+    int found = 0, like_it = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *peer = &g_peers.peers[i];
+        if (peer->state < PEER_WAITING || peer->state == PEER_REFUSED) continue;
+        if (strcmp(peer->name, name) == 0) {        /* no two have the same */
+            found = i;
+            like_it = 1;
+            break;
+        }
+        if (typed_as(peer->name, name)) {
+            found = i;
+            like_it++;
+        }
+    }
+    if (like_it > 1)
+        LOG_WARN("net", "\"%s\" may be any of %d players: nobody was thrown out", name,
+                 like_it);
+    if (like_it != 1) return false;
+    LOG_INFO("net", "slot=%d %s thrown out by the owner", found, g_peers.peers[found].name);
+    bc_throw_out(found);
+    return true;
 }
 
 void bc_waiting_tick(u32 now_ms)

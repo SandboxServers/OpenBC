@@ -93,6 +93,7 @@ Options:
   -m <mode>          Game mode
   --password <text>  Ask players for this password (default: none)
   --banlist <path>   Who may not join (default: banlist.txt), see below
+  --console          Take commands typed into the server: players, kick NAME
   --system <n>       Star system index 1-9 (default: 1)
   --max <n>          Seats, one of them the server's own (default: 9)
   --time-limit <n>   Time limit in minutes
@@ -101,12 +102,14 @@ Options:
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
+  --keep-wrecks      Never remove a wreck early or delay a newcomer, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
   --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating
+  --no-lan           Leave the LAN query port 6500 alone
   --log-level <lvl>  quiet|error|warn|info|debug|trace (default: info)
   --log-file <path>  Also write log to file
   -q / -v / -vv      Shorthand for quiet / debug / trace
@@ -193,7 +196,7 @@ docs/          Design documents and protocol reference
 | NIF parser | Custom (V3.1 only) | ~2-3K LOC minimal parser |
 | UI | Custom LCARS (on bgfx) | Purpose-built Star Trek UI |
 | Physics | Custom (~500 LOC) | BC has no gravity/terrain/ragdoll |
-| Scripting | Lua 5.4 (sandboxed) | Modding tier between TOML config and C DLLs |
+| Scripting (planned) | Lua 5.4 (sandboxed) | Modding tier between TOML config and C DLLs |
 | Dev tools | Dear ImGui (cimgui) | Debug overlays, NIF inspector |
 
 ## Protocol Analysis
@@ -258,7 +261,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 - [Ship Death Lifecycle](docs/game-systems/ship-death-lifecycle.md) -- Destruction sequence, delete-player animation, respawn
 - [PythonEvent Wire Format](docs/wire-formats/pythonevent-wire-format/) -- Factory IDs, event types, subsystem and explosion events
 
-**Modding:**
+**Modding** (mostly planned, each page says what works today):
 - [Getting Started](docs/modding/getting-started.md) -- Overview: TOML config, Lua scripting, C DLL development
 - [DLL Module Guide](docs/modding/dll-module-guide.md) -- Writing C module DLLs, building, replacing stock systems
 - [Lua Scripting Guide](docs/modding/lua-scripting-guide.md) -- Sandbox API reference, examples, resource limits
@@ -271,7 +274,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 
 ## Contributing
 
-Contributions are welcome. The most useful things right now:
+Contributions are welcome, and are accepted under the license below. The most useful things right now:
 
 - **Testing**: Connect stock BC 1.1 clients, report connection issues or protocol mismatches
 - **Cross-platform testing**: Build and test on macOS, different Linux distributions
@@ -323,4 +326,8 @@ Star Trek, Bridge Commander, and related marks are trademarks of CBS Studios and
 
 ## License
 
-TBD -- License will be selected before the first tagged release.
+Copyright (C) 2026 the OpenBC contributors.
+
+OpenBC is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text is in [LICENSE](LICENSE).
+
+Code from other projects keeps its own license, see [LICENSE-THIRD-PARTY](LICENSE-THIRD-PARTY). The license covers OpenBC's own work only: it gives no rights to Star Trek: Bridge Commander, its files or its names, which belong to their owners.

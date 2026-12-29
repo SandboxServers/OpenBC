@@ -1,6 +1,7 @@
 {
   "name": "Keldon",
   "species_id": 11,
+  "data_checksum": 49406,
   "faction": "Cardassian",
   "hull_hp": 6000.0,
   "radius": 2.4849,
@@ -27,6 +28,7 @@
     5.0
   ],
   "phasers_single": true,
+  "pulses_single": false,
   "can_cloak": false,
   "has_tractor": true,
   "torpedo_tubes": 2,
@@ -35,7 +37,11 @@
   "tractor_beams": 2,
   "max_repair_points": 20.0,
   "num_repair_teams": 2,
+  "sensor_range": 800.0,
   "torpedo_types": [
     5
+  ],
+  "torpedo_store": [
+    300
   ]
 }

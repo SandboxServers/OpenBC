@@ -82,6 +82,9 @@ def memory(pid):
         kernel.CloseHandle(wintypes.HANDLE(handle))
 
 
+LONGEST_STAY = 86400 - 600      # a bot plays a day at most, and one to be cut off has 600 s more
+
+
 def players(port):
     reply = query(port)
     found = re.search(r"\\numplayers\\(\d+)", reply or "")
@@ -101,6 +104,10 @@ def main():
                     help="seconds a group plays before it leaves")
     ap.add_argument("--lose", type=float, default=0.03, help="of packets, on the bad link")
     a = ap.parse_args()
+    if not 3 <= a.stay[0] <= a.stay[1] <= LONGEST_STAY:
+        ap.error(f"--stay: from 3 (a bot flies after 1.5) to {LONGEST_STAY} seconds, the least first")
+    if not 1 <= a.round <= 254:
+        ap.error("--round: from 1 to 254 minutes")
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
     exe = lambda name: os.path.abspath(os.path.join(
@@ -126,7 +133,7 @@ def main():
     server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
-                     "--time-limit", str(a.round), "--restart-after", "5",
+                     "--time-limit", str(a.round), "--restart-after", "5", "--tick-report",
                      "--log-file", path("server.log"))
     groups, samples, started, killed, asked, wave = [], [], time.time(), 0, 0, 0
     link_port, late = a.port + 500, None

@@ -4,7 +4,7 @@
 **Severity**: MEDIUM (duplicate explosion visuals on bystander clients; not a desync, but a parity gap)
 **Status**: NOT FIXED — emission-site audit required.
 **Affected Systems**: Server-side explosion emission, beam/torpedo kill handlers, explosion relay
-**Verified Against**: STBC.exe live decompile (FUN_00595C60, FUN_006A02A0, FUN_006A1E70), Pass 1 host-event-emission catalog 2026-05-29
+**Verified Against**: STBC.exe live decompile (SendExplosions, RequestObjHandler, NewPlayerInGameHandler), Pass 1 host-event-emission catalog 2026-05-29
 
 ---
 
@@ -16,13 +16,13 @@ client-originated 0x29 to other peers (`server_dispatch.c:1236`). Stock STBC.exe
 does NOT emit 0x29 from any per-tick combat path. The **only** stock emission sites
 are the two catch-up paths:
 
-1. `MultiplayerGame__RequestObjHandler @ 0x006A02A0` — sends all attached
+1. `MultiplayerGame__RequestObjHandler` — sends all attached
    explosions to a peer requesting object state (object-recovery flow).
-2. `NewPlayerInGameHandler @ 0x006A1E70` — sends all attached explosions to a
+2. `NewPlayerInGameHandler` — sends all attached explosions to a
    newly joined peer during the initial-join roster sync.
 
-Both go through the single emit function `DamageableObject__SendExplosions_0x29 @
-FUN_00595C60`, sent unreliably to a SPECIFIC peer's session (not to a group).
+Both go through the single emit function `DamageableObject__SendExplosions_0x29`,
+sent unreliably to a SPECIFIC peer's session (not to a group).
 
 Stock per-tick explosion damage replicates via opcode **0x1C StateUpdate** (subsystem
 health round-robin) and via the **0x02/0x03 ObjCreate** initial damageable-object
@@ -54,7 +54,7 @@ before the 0x29 was sent. But the duplicate visuals are observably wrong vs stoc
 
 ### Stock binary anchors (Pass 1, byte-anchored)
 
-**Function**: `DamageableObject__SendExplosions_0x29 @ FUN_00595C60`
+**Function**: `DamageableObject__SendExplosions_0x29`
 
 This is the SOLE function in stock STBC.exe that emits opcode 0x29 on the wire. It
 walks the per-DamageableObject attached-explosions list (`object+0x13C`, with count
@@ -62,7 +62,7 @@ at `+0x140`), serializing each explosion as:
 
 ```
 [0x29]                      opcode
-[u32 originatorObjectID]    via FUN_006CF930
+[u32 originatorObjectID]
 [CV4 position]              compressed 4-byte vec3
 [CF16 radius]               compressed 16-bit float
 [CF16 damageRate]           compressed 16-bit float
@@ -73,14 +73,14 @@ send to a specific peer's session (NOT to a group).
 
 The two callers, both catch-up paths:
 
-| Caller | Address | When invoked |
-|--------|---------|--------------|
-| `MultiplayerGame__RequestObjHandler` | 0x006A02A0 | Peer requests object state via opcode 0x1E |
-| `NewPlayerInGameHandler` | 0x006A1E70 | New peer completes join handshake (opcode 0x2A) |
+| Caller | When invoked |
+|--------|--------------|
+| `MultiplayerGame__RequestObjHandler` | Peer requests object state via opcode 0x1E |
+| `NewPlayerInGameHandler` | New peer completes join handshake (opcode 0x2A) |
 
-There is no per-tick emission in stock. `WeaponHitHandler @ 0x005AF010`,
-`ApplyWeaponDamage @ 0x005AF420`, `DoDamage @ FUN_00594020`, and
-`ProcessDamage @ FUN_00593E50` do NOT emit 0x29. Per-tick explosion damage volumes are
+There is no per-tick emission in stock. `WeaponHitHandler`,
+`ApplyWeaponDamage`, `DoDamage`, and
+`ProcessDamage` do NOT emit 0x29. Per-tick explosion damage volumes are
 applied locally; they replicate to other peers via:
 
 - Subsystem HP changes → opcode 0x1C StateUpdate round-robin
@@ -137,7 +137,7 @@ case BC_OP_EXPLOSION: {
 ```
 
 This relays client-originated 0x29 to other peers. Per Pass 1, **stock host does not
-relay 0x29** — the stock receive handler `Explosion_Net @ FUN_006A0080` is LOCAL-ONLY
+relay 0x29** — the stock receive handler `Explosion_Net` is LOCAL-ONLY
 (no SendToGroup). Note however that under Pass 1's framing, clients don't routinely
 ORIGINATE 0x29 either; 0x29 is server-originated only. If clients are sending 0x29 in
 OpenBC's current setup, that's a separate audit question (likely an artifact of
@@ -156,10 +156,10 @@ clients echoing server-sent 0x29 back, or a mod behavior).
 — Section 3 ("Explosion / Death Path Catalog"):
 
 > **Opcode 0x29 Explosion is ONLY sent during catch-up replay**, never as per-tick
-> combat damage. The TWO callers of FUN_00595C60 are:
-> 1. `MultiplayerGame__RequestObjHandler @ 0x006A02A0` — sends all attached
+> combat damage. The TWO callers of SendExplosions are:
+> 1. `MultiplayerGame__RequestObjHandler` — sends all attached
 >    explosions to a peer requesting object state.
-> 2. `NewPlayerInGameHandler @ 0x006A1E70` — sends all attached explosions to a
+> 2. `NewPlayerInGameHandler` — sends all attached explosions to a
 >    newly joined peer.
 
 ---

@@ -8,5 +8,6 @@
   "lifetime": 8.0,
   "damage_radius_factor": 0.2,
   "net_type_id": 15,
+  "wire_kind": 1,
   "script": "RomulanCannon"
 }

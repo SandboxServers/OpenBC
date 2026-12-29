@@ -26,12 +26,16 @@
 #include "openbc/track.h"
 #include "server_track.h"
 #include "server_updates.h"
+#include "server_tel.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+
+/* The shortest time between two sendings of the game's state to one player */
+#define STATE_AGAIN_MS 5000u
 
 #ifdef _WIN32
 #  include <windows.h>
@@ -59,6 +63,9 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
 
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
+    /* Who waits for the next round is neither counted nor named, as on the original. */
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state == PEER_WAITING) g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
@@ -74,7 +81,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         i32 id = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
-            if (g_peers.peers[i].state == PEER_EMPTY || its <= above) continue;
+            if (g_peers.peers[i].state == PEER_EMPTY ||
+                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
@@ -153,6 +161,23 @@ int find_peer_by_object(i32 object_id)
     if (peer_slot >= BC_MAX_PLAYERS) return -1;
     if (!g_peers.peers[peer_slot].has_ship) return -1;
     return peer_slot;
+}
+
+/* A lost ship while it burns down. */
+static bool is_wreck(const bc_peer_t *p)
+{
+    return !p->has_ship && p->ship.dying_time > 0.0f;
+}
+
+/* Whose ship something has hit: one in play, or a wreck still burning. -1 if neither. */
+static int find_hit_ship(i32 object_id)
+{
+    int slot = find_peer_by_object(object_id);
+    if (slot >= 0) return slot;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (is_wreck(&g_peers.peers[i]) && g_peers.peers[i].ship.object_id == object_id)
+            return i;
+    return -1;
 }
 
 f32 bc_powered_efficiency(const bc_ship_state_t *ship,
@@ -252,6 +277,9 @@ void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count)
 
     for (int i = 0; i < count; i++) {
         if (events[i].subsys_index >= BC_MAX_SUBSYSTEMS) continue;
+        TEL("repair.event", slot, TEL_N("system", events[i].subsys_index),
+            TEL_N("completed", events[i].kind == BC_REPAIR_EVT_COMPLETED),
+            TEL_N("health", ship->subsystem_hp[events[i].subsys_index]));
         u8 evt[21];
         int len = bc_build_python_obj_ptr_event(
             evt, sizeof(evt),
@@ -280,6 +308,14 @@ static bool same_team_slots(int a_slot, int b_slot)
     return a == b;
 }
 
+/* Whether a team is the one of the ship in a seat. Nobody shares no team, and the
+ * starbase's seat, past the players', is on none: whoever hurts it scores. */
+static bool on_ships_team(u8 team, int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && team != BC_TEAM_NONE &&
+           g_player_teams[slot] == team;
+}
+
 static f32 class_damage_modifier(const bc_ship_class_t *attacker_cls,
                                  const bc_ship_class_t *target_cls)
 {
@@ -302,6 +338,7 @@ static void clear_target_damage_ledger(int target_slot)
 {
     if (target_slot < 0 || target_slot >= BC_SHIP_SLOTS) return;
     memset(g_damage_ledger[target_slot], 0, sizeof(g_damage_ledger[target_slot]));
+    memset(g_gone_damage[target_slot], 0, sizeof(g_gone_damage[target_slot]));
 }
 
 static void record_damage_ledger(int attacker_slot, int target_slot,
@@ -329,15 +366,49 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
     g_damage_ledger[target_slot][attacker_slot].hull_damage += hull_damage;
 }
 
-static void end_game_locked(i32 reason, const char *why)
+/* What a torpedo does whose player has left, kept under their number as what they did
+ * before is (bc_door's leaving). */
+static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hull)
 {
-    if (g_game_ended) return;
+    if (target_slot <= 0 || target_slot >= BC_SHIP_SLOTS) return;
+    if (g_team_mode && on_ships_team(g_gone_scores[number].team_id, target_slot)) {
+        bc_ff_record(shields + hull);
+        shields = -shields;
+        hull = -hull;
+    }
+    g_gone_damage[target_slot][number] += shields + hull;
+}
+
+static void send_end_game(i32 reason)
+{
     u8 eg[8];
     int eglen = bc_build_end_game(eg, sizeof(eg), reason);
     if (eglen > 0) bc_send_to_all(eg, eglen, true);
+}
+
+static void end_game_locked(i32 reason, const char *why)
+{
+    if (g_game_ended) return;
+    send_end_game(reason);
     g_game_ended = true;
     g_accept_new_players = false;
+    TEL("round.end", -1, TEL_N("reason", reason), TEL_S("why", why ? why : "?"),
+        TEL_N("game_time", g_game_time));
     LOG_INFO("game", "EndGame: reason=%d (%s)", (int)reason, why ? why : "?");
+}
+
+/* The end, as the original's scripts say it: every time they find reason to, after the
+ * end too (a limit a later kill still finds reached, measured in three runs; the
+ * starbase's loss after the clock ran out, read from Mission5's script). The round stays
+ * over, and the clock to the next round goes on. */
+static void end_or_say_again(i32 reason, const char *why)
+{
+    if (!g_game_ended) {
+        end_game_locked(reason, why);
+        return;
+    }
+    send_end_game(reason);
+    LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
 void bc_check_time_limit(void)
@@ -350,7 +421,7 @@ void bc_check_time_limit(void)
 
 void bc_end_round(i32 reason, const char *why)
 {
-    end_game_locked(reason, why);
+    end_or_say_again(reason, why);
 }
 
 /* --- Friendly-fire tracking (Issue #203) --- */
@@ -407,9 +478,24 @@ static void broadcast_team_scores(void)
     }
 }
 
+bool bc_mission_limit_rules(void)
+{
+    if (!strstr(g_map_name, "Mission5") || !g_use_score_limit) return false;
+    g_use_score_limit = false;
+    return true;
+}
+
 static void check_limit_after_kill(void)
 {
-    if (g_game_ended || g_frag_limit <= 0 || bc_server_ships_dying()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying()) return;
+
+    /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
+     * only: it has no score limit, and nothing of the attackers counts. */
+    if (strstr(g_map_name, "Mission5")) {
+        if (g_team_kills[1] >= g_frag_limit)
+            end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
+        return;
+    }
 
     i32 threshold = g_use_score_limit
                   ? (i32)(g_frag_limit * 10000)
@@ -432,27 +518,102 @@ static void check_limit_after_kill(void)
                 break;
             }
         }
+        /* The original never takes a player off its list, so one who has left can
+         * still be the one who reaches the limit. */
+        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+            const bc_gone_score_t *gone = &g_gone_scores[id];
+            if (gone->listed &&
+                (g_use_score_limit ? gone->score : gone->kills) >= threshold)
+                reached = true;
+        }
     }
 
     if (reached) {
-        end_game_locked(g_use_score_limit
-                      ? BC_END_REASON_SCORE_LIMIT
-                      : BC_END_REASON_FRAG_LIMIT,
-                        g_use_score_limit ? "score_limit" : "frag_limit");
+        /* The other missions say "score limit reached" for a limit of kills too. */
+        end_or_say_again(BC_END_REASON_SCORE_LIMIT,
+                     g_use_score_limit ? "score_limit" : "frag_limit");
     }
 }
 
 static i32 g_base_deaths;      /* how often the starbase has died this round */
 
+/* Entries the kill message takes. The original writes it into 256 bytes, which is what
+ * 29 fill; further players are told of one by one. */
+#define SCORE_CHANGE_ENTRIES 29
+
+/* The slot of a player of this name, or -1. */
+static int seat_of_name(const char *name)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && name[0] != '\0' &&
+            strcmp(g_peers.peers[i].name, name) == 0)
+            return i;
+    return -1;
+}
+
+/* Points for what was done by players who have left since. The original gives them to
+ * the player number that did it. Ours keeps a score by name (JOIN-22), so whoever is
+ * back gets them on the number they have now, marked in late[], and whoever is not has
+ * them kept for when they are. Adds to extra[] those who are told under an old number. */
+static void credit_the_gone(int victim_slot, bool late[BC_MAX_PLAYERS],
+                            bc_score_entry_t *extra, int *extra_count)
+{
+    for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+        i32 delta = (i32)(g_gone_damage[victim_slot][id] / 10.0f);
+        if (delta == 0) continue;
+
+        bc_gone_score_t *gone = &g_gone_scores[id];
+        const int back = seat_of_name(gone->name);
+        u8 team = gone->team_id;
+        if (back > 0) {
+            g_player_scores[back] += delta;
+            late[back] = true;
+            if (g_player_teams[back] < 2) team = g_player_teams[back];
+            sync_peer_score_slot(back);
+        } else {
+            gone->score += delta;
+            for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+                bc_reconnect_score_t *saved = &g_reconnect_scores[i];
+                if (saved->valid && strcmp(saved->name, gone->name) == 0)
+                    saved->score += delta;
+            }
+            extra[*extra_count].player_id = id;
+            extra[(*extra_count)++].score = gone->score;
+        }
+        if (g_team_mode && team < 2) g_team_scores[team] += delta;
+    }
+}
+
+/* The score of one player that the kill message had no room for. */
+static void tell_score(i32 player_id)
+{
+    const int slot = bc_player_slot_of(&g_player_ids, player_id);
+    const bc_gone_score_t *gone = &g_gone_scores[player_id];
+    const i32 kills = slot >= 0 ? g_player_kills[slot] : gone->kills;
+    const i32 deaths = slot >= 0 ? g_player_deaths[slot] : gone->deaths;
+    const i32 score = slot >= 0 ? g_player_scores[slot] : gone->score;
+    u8 msg[32];
+    int len = g_team_mode
+        ? bc_build_score_init(msg, sizeof(msg), player_id, kills, deaths, score,
+                              slot >= 0 ? g_player_teams[slot] : gone->team_id)
+        : bc_build_score(msg, sizeof(msg), player_id, kills, deaths, score);
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
 /* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
 static bool g_losing_a_leaver;
 
-static void process_ship_kill(int killer_slot, int victim_slot)
+/* killer_gone: the player number of a killer who has left, whose torpedo arrived
+ * afterwards; 0 otherwise. The original names that number and counts the kill. */
+static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
 {
-    /* The original's dedicated host is not sent its own end of the round, so it goes on
-     * counting: who leaves with a ship after it still has one death more, and everybody
-     * is told (measured, three pairs). Other losses after the end are not measured. */
-    if (g_game_ended && !g_losing_a_leaver) return;
+    /* A kill after the end of the round counts, and everybody is told. The original's
+     * scripts stop scoring once they are sent the end, which its dedicated host is not
+     * sent: measured of who leaves with a ship (three pairs) and of a torpedo still in
+     * the air. Mission5's script is the exception: when the starbase dies it marks the game
+     * over itself, whether or not the round had ended before, and from then on counts no
+     * loss at all, of who leaves with a ship neither. */
+    if (g_base_lost) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
@@ -472,10 +633,26 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         }
     }
 
+    bc_gone_score_t *gone = killer_gone ? &g_gone_scores[killer_gone] : NULL;
+    if (gone) {
+        has_killer = true;
+        killer_player_id = killer_gone;
+    }
+
     i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
+    if (base) g_base_lost = true;
     sync_peer_score_slot(victim_slot);
 
-    if (has_killer) {
+    if (gone) {
+        if (!g_team_mode || !on_ships_team(gone->team_id, victim_slot)) {
+            gone->kills++;
+            if (g_team_mode && gone->team_id < 2) g_team_kills[gone->team_id]++;
+            for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+                bc_reconnect_score_t *saved = &g_reconnect_scores[i];
+                if (saved->valid && strcmp(saved->name, gone->name) == 0) saved->kills++;
+            }
+        }
+    } else if (has_killer) {
         bool award_frag = true;
         if (g_team_mode && same_team_slots(killer_slot, victim_slot))
             award_frag = false;
@@ -490,16 +667,19 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         g_team_kills[1]++;
     }
 
-    bc_score_entry_t extra[BC_MAX_PLAYERS];
+    /* Everybody who can have a part: who is here and every number that has been. */
+    bc_score_entry_t extra[BC_MAX_PLAYERS + BC_LAST_PLAYER_ID + 1];
     int extra_count = 0;
+    bool late[BC_MAX_PLAYERS] = { false };
+    credit_the_gone(victim_slot, late, extra, &extra_count);
+    for (int i = 0; gone && i < extra_count; i++)    /* told as the killer */
+        if (extra[i].player_id == killer_gone) extra[i--] = extra[--extra_count];
 
     for (int attacker = 1; attacker < BC_MAX_PLAYERS; attacker++) {
         f32 total_damage = g_damage_ledger[victim_slot][attacker].shield_damage +
                            g_damage_ledger[victim_slot][attacker].hull_damage;
-        if (fabsf(total_damage) < 0.001f) continue;
-
-        i32 delta = (i32)(total_damage / 10.0f);
-        if (delta == 0) continue;
+        i32 delta = fabsf(total_damage) < 0.001f ? 0 : (i32)(total_damage / 10.0f);
+        if (delta == 0 && !late[attacker]) continue;
 
         g_player_scores[attacker] += delta;
         sync_peer_score_slot(attacker);
@@ -511,8 +691,7 @@ static void process_ship_kill(int killer_slot, int victim_slot)
 
         if (!has_killer || attacker != killer_slot) {
             i32 player_id = bc_player_id_of(&g_player_ids, attacker);
-            if (bc_is_valid_player_id(player_id) &&
-                extra_count < BC_MAX_PLAYERS) {
+            if (bc_is_valid_player_id(player_id)) {
                 extra[extra_count].player_id = player_id;
                 extra[extra_count].score = g_player_scores[attacker];
                 extra_count++;
@@ -520,21 +699,37 @@ static void process_ship_kill(int killer_slot, int victim_slot)
         }
     }
 
-    i32 killer_kills = has_killer ? g_player_kills[killer_slot] : 0;
-    i32 killer_score = has_killer ? g_player_scores[killer_slot] : 0;
+    for (int attacker = 1; bc_tel_on && attacker < BC_MAX_PLAYERS; attacker++) {
+        const bc_damage_ledger_entry_t *did = &g_damage_ledger[victim_slot][attacker];
+        if (did->shield_damage == 0.0f && did->hull_damage == 0.0f && !late[attacker]) continue;
+        TEL("score.part", attacker, TEL_OTHER(victim_slot),
+            TEL_N("shield_damage", did->shield_damage), TEL_N("hull_damage", did->hull_damage),
+            TEL_N("score", g_player_scores[attacker]), TEL_N("late", late[attacker]));
+    }
 
-    if (has_killer) sync_peer_score_slot(killer_slot);
+    i32 killer_kills = gone ? gone->kills : has_killer ? g_player_kills[killer_slot] : 0;
+    i32 killer_score = gone ? gone->score : has_killer ? g_player_scores[killer_slot] : 0;
+
+    if (has_killer && !gone) sync_peer_score_slot(killer_slot);
     sync_peer_score_slot(victim_slot);
 
     /* killer_id=0 is valid for environmental/self-destruct kills. */
-    u8 sc[128];
+    u8 sc[256];
     int slen = bc_build_score_change(sc, sizeof(sc),
                                       has_killer ? killer_player_id : 0,
                                       killer_kills, killer_score,
                                       victim_player_id, victim_deaths,
-                                      extra, extra_count);
+                                      extra, extra_count < SCORE_CHANGE_ENTRIES
+                                                 ? extra_count : SCORE_CHANGE_ENTRIES);
     if (slen > 0) bc_send_to_all(sc, slen, true);
+    for (int i = SCORE_CHANGE_ENTRIES; i < extra_count; i++)
+        tell_score(extra[i].player_id);
 
+    TEL("kill", has_killer && !gone ? killer_slot : -1, TEL_OTHER(victim_slot),
+        TEL_N("killer_kills", killer_kills), TEL_N("killer_score", killer_score),
+        TEL_N("victim_deaths", victim_deaths), TEL_N("team0_score", g_team_scores[0]),
+        TEL_N("team1_score", g_team_scores[1]), TEL_N("team0_kills", g_team_kills[0]),
+        TEL_N("team1_kills", g_team_kills[1]));
     if (g_team_mode) broadcast_team_scores();
     clear_target_damage_ledger(victim_slot);
     check_limit_after_kill();
@@ -556,15 +751,14 @@ static void send_team_chat(int sender_slot, const u8 *payload, int len)
     }
 }
 
-/* A trial, off unless OPENBC_CLEAR_WRECK is set. A new ship can meet its seat's last
- * wreck still burning on another's screen (docs/validation/world-consistency.md), on
- * the original too:
+/* A new ship can meet its seat's last wreck still burning on another's screen
+ * (docs/validation/world-consistency.md), on the original too:
  * - under the same number (a newcomer counts its ships afresh) its creation is ignored
  *   there, and the ship is never seen. A client destroys a deleted object only some
- *   time after the message, so this wreck goes when the seat is given out;
+ *   time after the message, so this wreck goes once the newcomer passed the checks;
  * - appearing where the wreck is, it is pushed off and stays wrong for minutes. The
  *   others are told to delete the wreck before they hear of the new ship.
- * The original does neither. */
+ * The original does neither; --keep-wrecks is its way. */
 #define WRECK_LATE 3.0f         /* seconds; a viewer may hear of the death that late */
 
 static struct {
@@ -575,49 +769,292 @@ static struct {
     u32       told;             /* bit per seat: who had the ship when it was lost */
 } g_wrecks[BC_SHIP_SLOTS];
 
-static bool clear_wreck_wanted(void)
+/* Removals begun and not yet queued for everybody. They are kept apart from the wrecks:
+ * the seat's next loss must not overwrite them. */
+#define WRECKS_OWED (2 * BC_SHIP_SLOTS)
+static struct { i32 object_id; u32 told; } g_owed[WRECKS_OWED];
+static int g_owed_next;         /* the one given up when all are taken */
+
+/* What a burning wreck puts on the repair list when its explosion ends, kept apart
+ * too: the seat's next ship can be lost while this one still burns. */
+static struct {
+    i32 object_id;              /* the wreck */
+    f32 burns;                  /* seconds of the explosion left */
+    i32 repair_obj;             /* its Repair System */
+    i32 late[2];                /* what goes on the list */
+    int late_count;             /* 0: free */
+    bool ended;                 /* burned out, being told */
+    u32 owed[2];                /* of each of them: bit per seat still to get it */
+} g_late[WRECKS_OWED];
+static int g_late_next;         /* the one given up when all are taken */
+
+/* The wreck that was still burning when a seat was given out. */
+static i32 g_due[BC_MAX_PLAYERS];
+
+/* A removal must never take the room a ship's creation needs: it waits for plenty. */
+#define ROOM_ENTRIES 16
+#define ROOM_BYTES   4096
+
+/* Queue the removals for whoever is still owed them. A player with little room is left
+ * for the next tick, without the warning that queueing would give. */
+/* A stock client does not always drop a ship it has been told of: seen still listed
+ * minutes and a round later, on the original's server too. A new connection numbers its
+ * ships from the start again, and one that meets such a leftover is ignored, its parts'
+ * numbers naming the leftover's: a torpedo from it then crashes that client. Leftovers are
+ * born at round restarts. So when a seat is given out, and at a restart, whoever was given
+ * one of its ships is told to delete it, which does nothing where it is gone already. */
+#define SEAT_SHIPS 64           /* past that the highest numbers are let go: a new
+                                 * connection comes to the lowest ones first */
+static struct { i32 id[SEAT_SHIPS]; int count; } g_used[BC_SHIP_SLOTS];
+static u32 g_held[BC_SHIP_SLOTS][SEAT_SHIPS];       /* who was given it, a bit a player */
+static u64 g_old[BC_MAX_PLAYERS][BC_SHIP_SLOTS];    /* viewer, seat: entries to send */
+
+static void send_old_removals(void)
 {
-    static int wanted = -1;
-    if (wanted < 0) wanted = getenv("OPENBC_CLEAR_WRECK") != NULL;
-    return wanted;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        for (int s = 0; s < BC_SHIP_SLOTS; s++)
+            for (int k = 0; k < SEAT_SHIPS && g_old[i][s]; k++) {
+                if (!(g_old[i][s] >> k & 1u)) continue;
+                if (p->state >= PEER_IN_GAME) {
+                    u8 msg[8];
+                    int len = bc_build_destroy_obj(msg, sizeof(msg), g_used[s].id[k]);
+                    if (p->reliable_out.count + ROOM_ENTRIES > BC_RELIABLE_MAX_ENTRIES ||
+                        p->reliable_out.bytes + ROOM_BYTES > BC_RELIABLE_MAX_BYTES ||
+                        len <= 0 || !bc_queue_reliable(i, msg, len))
+                        break;
+                }
+                g_old[i][s] &= ~((u64)1 << k);
+            }
+    }
+}
+
+/* Whoever was given one of the seat's ships is to delete it, but for one number. */
+static void remove_old_ships(int slot, i32 but, bool own_too)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if ((i == slot && !own_too) || g_peers.peers[i].state < PEER_IN_GAME) continue;
+        for (int k = 0; k < g_used[slot].count; k++) {
+            if (g_used[slot].id[k] == but || !(g_held[slot][k] >> i & 1u)) continue;
+            g_held[slot][k] &= ~(1u << i);
+            g_old[i][slot] |= (u64)1 << k;
+        }
+    }
+    send_old_removals();
+}
+
+/* A ship of this number is about to be announced from the seat. */
+static void note_ship_number(int slot, i32 object_id)
+{
+    int k = 0;
+    while (k < g_used[slot].count && g_used[slot].id[k] != object_id) k++;
+    if (k == g_used[slot].count) {
+        if (g_used[slot].count < SEAT_SHIPS) {
+            g_used[slot].count++;
+        } else {
+            k = 0;                                  /* the highest of those kept */
+            for (int h = 1; h < SEAT_SHIPS; h++)
+                if (g_used[slot].id[h] > g_used[slot].id[k]) k = h;
+            if (g_used[slot].id[k] < object_id) return;
+        }
+        g_used[slot].id[k] = object_id;
+        g_held[slot][k] = 0;
+    }
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        g_old[i][slot] &= ~((u64)1 << k);
+        if (g_peers.peers[i].state >= PEER_IN_GAME) g_held[slot][k] |= 1u << i;
+    }
+}
+
+/* A player has been sent the ship the seat flies now, on joining or on asking. */
+void bc_note_ship_held(int viewer, int slot)
+{
+    for (int k = 0; k < g_used[slot].count; k++)
+        if (g_used[slot].id[k] == g_peers.peers[slot].ship.object_id)
+            g_held[slot][k] |= 1u << viewer;
+}
+
+void bc_forget_ship_numbers(void)
+{
+    memset(g_used, 0, sizeof(g_used));
+    memset(g_old, 0, sizeof(g_old));
+    memset(g_held, 0, sizeof(g_held));
+}
+
+static void send_owed_removals(void)
+{
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        if (!g_owed[w].told) continue;
+        u8 msg[8];
+        int len = bc_build_destroy_obj(msg, sizeof(msg), g_owed[w].object_id);
+        if (len <= 0) continue;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            const bc_peer_t *p = &g_peers.peers[i];
+            if ((g_owed[w].told >> i & 1u) &&
+                (p->state < PEER_IN_GAME ||
+                 (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                  p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                  bc_queue_reliable(i, msg, len))))
+                g_owed[w].told &= ~(1u << i);
+        }
+    }
+}
+
+/* Nothing more is said of a wreck's repairs. */
+static void forget_late_repairs(i32 object_id)
+{
+    for (int l = 0; l < WRECKS_OWED; l++)
+        if (g_late[l].object_id == object_id) g_late[l].late_count = 0;
 }
 
 static void delete_wreck(int slot, const char *why)
 {
-    u8 msg[8];
-    int len = bc_build_destroy_obj(msg, sizeof(msg), g_wrecks[slot].object_id);
-    if (len <= 0) return;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if ((g_wrecks[slot].told >> i & 1u) &&
-            (g_peers.peers[i].state < PEER_IN_GAME || bc_queue_reliable(i, msg, len)))
-            g_wrecks[slot].told &= ~(1u << i);
+    bc_updates_drop_wreck(g_wrecks[slot].object_id);
     LOG_INFO("game", "slot=%d wreck 0x%X removed for the others (%s), %.1f s early",
              slot, (unsigned)g_wrecks[slot].object_id, why,
              g_wrecks[slot].gone - WRECK_LATE - g_game_time);
-    /* Whoever could not be told is tried again at the next occasion. */
-    if (!g_wrecks[slot].told) g_wrecks[slot].object_id = 0;
+    int w = 0;
+    while (w < WRECKS_OWED && g_owed[w].told) w++;
+    if (w == WRECKS_OWED) w = g_owed_next++ % WRECKS_OWED;
+    g_owed[w].object_id = g_wrecks[slot].object_id;
+    g_owed[w].told = g_wrecks[slot].told;
+    forget_late_repairs(g_wrecks[slot].object_id);
+    g_wrecks[slot].object_id = 0;
+    send_owed_removals();
+}
+
+void bc_wrecks_tick(void)
+{
+    send_owed_removals();
+    send_old_removals();
 }
 
 void bc_forget_seat_wrecks(int slot)
 {
     for (int w = 0; w < BC_SHIP_SLOTS; w++) g_wrecks[w].told &= ~(1u << slot);
+    for (int w = 0; w < WRECKS_OWED; w++) {
+        g_owed[w].told &= ~(1u << slot);
+        g_late[w].owed[0] &= ~(1u << slot);
+        g_late[w].owed[1] &= ~(1u << slot);
+    }
+    memset(g_old[slot], 0, sizeof(g_old[slot]));
+    for (int s = 0; s < BC_SHIP_SLOTS; s++)             /* a new player has been given none */
+        for (int k = 0; k < SEAT_SHIPS; k++) g_held[s][k] &= ~(1u << slot);
+    g_due[slot] = g_wrecks[slot].gone > g_game_time ? g_wrecks[slot].object_id : 0;
+}
+
+f32 bc_seat_wreck_seconds(int slot)
+{
+    if (!g_clear_wrecks || !g_wrecks[slot].object_id) return 0.0f;
+    f32 left = g_wrecks[slot].gone - g_game_time;
+    return left > 0.0f ? left : 0.0f;
 }
 
 void bc_clear_seat_wreck(int slot)
 {
-    if (clear_wreck_wanted() && g_wrecks[slot].object_id &&
-        g_wrecks[slot].gone > g_game_time)
+    /* Due if it burns now, or did when the seat was given out: a screen that lags may
+     * still have it after the checks. */
+    i32 wreck = 0;
+    if (g_clear_wrecks && g_wrecks[slot].object_id &&
+        (g_wrecks[slot].gone > g_game_time || g_wrecks[slot].object_id == g_due[slot])) {
+        wreck = g_wrecks[slot].object_id;
         delete_wreck(slot, "seat given out");
+    }
+    if (g_clear_wrecks) {
+        bc_updates_drop_seat_wrecks(slot);  /* its numbers are being deleted */
+        remove_old_ships(slot, wreck, false);
+    }
+    g_due[slot] = 0;
 }
 
-static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cls)
+/* A removal still owed under a ship's number would delete the ship itself. */
+static void forget_owed(i32 object_id)
 {
-    if (!clear_wreck_wanted() || !g_wrecks[slot].object_id ||
-        g_wrecks[slot].gone <= g_game_time)
-        return;
+    for (int w = 0; w < WRECKS_OWED; w++)
+        if (g_owed[w].object_id == object_id) g_owed[w].told = 0;
+}
+
+/* Before a ship is announced. */
+static void clear_wreck_under(int slot, i32 object_id, bc_vec3_t pos,
+                              const bc_ship_class_t *cls)
+{
+    if (!g_clear_wrecks) return;
+    forget_owed(object_id);
+    send_owed_removals();
+    send_old_removals();
+    note_ship_number(slot, object_id);
+
+    if (!g_wrecks[slot].object_id || g_wrecks[slot].gone <= g_game_time) return;
     if (bc_vec3_len(bc_vec3_sub(pos, g_wrecks[slot].pos)) <
         (g_wrecks[slot].radius + cls->radius) * 1.25f)
         delete_wreck(slot, "in the new ship's place");
+    forget_owed(object_id);     /* whoever had no room for it just now goes without */
+}
+
+/* When a wreck's explosion ends the original puts its Warp Core and then its Shield
+ * Generator on the repair list, unless they are on it: in recordings of deaths of
+ * three ship types, also of a player who has left by then. Kept with the wreck, as
+ * the player's slot may be empty by that time. */
+static void note_late_repairs(int slot, const bc_ship_class_t *cls, f32 burns)
+{
+    static const char *const types[2] = { "power", "shield" };
+    const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+
+    int l = 0;
+    while (l < WRECKS_OWED && g_late[l].late_count) l++;
+    if (l == WRECKS_OWED) l = g_late_next++ % WRECKS_OWED;
+    g_late[l].object_id = ship->object_id;
+    g_late[l].burns = burns;
+    g_late[l].ended = false;
+    g_late[l].repair_obj = ship->repair_subsys_obj_id;
+    g_late[l].late_count = 0;
+    for (int t = 0; t < 2; t++)
+        for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {
+            if (strcmp(cls->subsystems[i].type, types[t]) != 0) continue;
+            if (!bc_repair_listed(ship, (u8)i))
+                g_late[l].late[g_late[l].late_count++] = ship->subsys_obj_id[i];
+            break;
+        }
+}
+
+/* Who has no room for one is sent it on a later tick, the others only once. */
+static void send_late_repairs(int l)
+{
+    u32 still = 0;
+    for (int i = 0; i < g_late[l].late_count; i++) {
+        u8 evt[17];
+        int len = bc_build_python_subsystem_event(
+            evt, sizeof(evt), BC_EVENT_ADD_TO_REPAIR,
+            g_late[l].late[i], g_late[l].repair_obj);
+        for (int v = 1; v < BC_MAX_PLAYERS; v++) {
+            const bc_peer_t *p = &g_peers.peers[v];
+            if (!(g_late[l].owed[i] >> v & 1u)) continue;
+            if (len <= 0 || p->state < PEER_IN_GAME ||
+                (p->reliable_out.count + ROOM_ENTRIES <= BC_RELIABLE_MAX_ENTRIES &&
+                 p->reliable_out.bytes + ROOM_BYTES <= BC_RELIABLE_MAX_BYTES &&
+                 bc_queue_reliable(v, evt, len)))
+                g_late[l].owed[i] &= ~(1u << v);
+        }
+        still |= g_late[l].owed[i];
+    }
+    if (!still) g_late[l].late_count = 0;
+}
+
+void bc_wrecks_burn_out(f32 dt)
+{
+    for (int l = 0; l < WRECKS_OWED; l++) {
+        if (!g_late[l].late_count) continue;
+        if (!g_late[l].ended) {
+            g_late[l].burns -= dt;
+            if (g_late[l].burns > 0.0f) continue;
+            g_late[l].ended = true;
+            u32 in_game = 0;
+            for (int v = 1; v < BC_MAX_PLAYERS; v++)
+                if (g_peers.peers[v].state >= PEER_IN_GAME) in_game |= 1u << v;
+            g_late[l].owed[0] = g_late[l].owed[1] = in_game;
+        }
+        send_late_repairs(l);
+    }
 }
 
 /* A ship was destroyed, by the ship of killer_slot or, with -1, by nobody. As on a
@@ -626,7 +1063,7 @@ static void clear_wreck_under(int slot, bc_vec3_t pos, const bc_ship_class_t *cl
  * explosion, and the next ship replaces this one. Its client brings that (no server
  * respawn). Until it has burned down, clients keep getting its health. */
 static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before,
-                      int killer_slot)
+                      int killer_slot, i32 killer_gone, const char *why)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
 
@@ -636,7 +1073,8 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     u8 expl[25];
     int len = bc_build_python_exploding_event(
         expl, sizeof(expl), 0, peer->ship.object_id,
-        killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0, seconds);
+        killer_gone ? killer_gone
+        : killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0, seconds);
     if (len > 0) bc_send_to_all(expl, len, true);
 
     g_wrecks[slot].object_id = peer->ship.object_id;
@@ -648,17 +1086,22 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_DATA("class", cls->name), TEL_S("why", why),
+        TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
+        TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
     peer->respawn_timer = 0.0f;
     peer->respawn_class = -1;
     bc_ship_start_dying(&peer->ship, cls, seconds);
-    process_ship_kill(killer_slot, slot);
+    process_ship_kill(killer_slot, killer_gone, slot);
     generate_damage_events(slot, hp_before, cls);
 
     bc_repair_event_t gone[BC_MAX_SUBSYSTEMS];
     int count = 0;
     bc_repair_drop_destroyed(&peer->ship, gone, BC_MAX_SUBSYSTEMS, &count);
     bc_send_repair_events(slot, gone, count);
+
+    note_late_repairs(slot, cls, seconds);
 }
 
 static void reset_round_for_restart(void)
@@ -669,7 +1112,13 @@ static void reset_round_for_restart(void)
     memset(g_team_scores, 0, sizeof(g_team_scores));
     memset(g_team_kills, 0, sizeof(g_team_kills));
     memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
+    memset(g_late, 0, sizeof(g_late));
+    bc_updates_drop_wreck(-1);
+    memset(g_owed, 0, sizeof(g_owed));
+    memset(g_due, 0, sizeof(g_due));
+    /* g_used stays: a new connection meets its numbers again */
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
@@ -695,6 +1144,7 @@ static void reset_round_for_restart(void)
 
     bc_torpedo_mgr_init(&g_torpedoes);
     memset(g_holes, 0, sizeof(g_holes));
+    g_base_lost = false;
     g_peers.peers[BC_BASE_SLOT].has_ship = false;
     bc_server_ships_start();
 
@@ -733,7 +1183,11 @@ static void start_new_round(void)
         if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
     }
     reset_round_for_restart();
+    /* Every ship of the round is gone, and a client can keep one anyway, on the
+     * original's server too: after the restart message, so it has cleared its own. */
+    for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0, true);
     bc_server_ships_tell_all();
+    TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time
@@ -797,22 +1251,28 @@ static const bc_projectile_def_t *peer_torpedo(const bc_peer_t *peer)
 
 typedef enum { WEAPON_PHASERS, WEAPON_TORPEDO } weapon_kind_t;
 
-static void apply_weapon_damage(int shooter_slot, int target_slot,
-                                f32 damage, f32 damage_radius,
-                                bc_vec3_t from, bc_vec3_t local_hit,
-                                weapon_kind_t kind)
+/* step_end, for a torpedo: where its step from `from` ended. Returns the damage it
+ * flies on with. */
+static f32 apply_weapon_damage(int shooter_slot, int target_slot,
+                               f32 damage, f32 damage_radius,
+                               bc_vec3_t from, bc_vec3_t local_hit,
+                               weapon_kind_t kind, bool past_shields,
+                               const bc_vec3_t *step_end, i32 gone_number)
 {
     const char *weapon = kind == WEAPON_TORPEDO ? "torpedo" : "phasers";
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive || damage <= 0.0f) return;
+    /* A burning ship is still hit, and only that: no points, events or second death. */
+    bool wreck = is_wreck(target);
+    if ((!wreck && (!target->has_ship || !target->ship.alive)) || damage <= 0.0f)
+        return 0.0f;
 
     const bc_ship_class_t *shooter_cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
     const bc_ship_class_t *target_cls =
         bc_registry_get_ship(&g_registry, target->class_index);
-    if (!target_cls) return;
+    if (!target_cls) return 0.0f;
 
     /* Snapshot HP before damage for PythonEvent generation + score ledger */
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -826,10 +1286,13 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
         bc_shot_t shot = {
-            from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
-            damage_radius, kind == WEAPON_TORPEDO,
+            from, step_end ? *step_end : bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)),
+            damage,
+            damage_radius, kind == WEAPON_TORPEDO, past_shields,
         };
-        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
+        /* A torpedo that meets nothing after all flies on as it was. */
+        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits))
+            return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
@@ -849,16 +1312,45 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
     }
 
+    if (bc_tel_on) {
+        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
+            TEL_N("damage", damage), TEL_N("radius", damage_radius),
+            TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
+            TEL_N("local_x", local_hit.x), TEL_N("local_y", local_hit.y),
+            TEL_N("local_z", local_hit.z), TEL_N("at_x", hits.at.x),
+            TEL_N("at_y", hits.at.y), TEL_N("at_z", hits.at.z), TEL_N("facing", hits.facing),
+            TEL_N("counts_shields", hits.shields), TEL_N("counts_hull", hits.hull),
+            TEL_N("shields_before", shield_before),
+            TEL_N("shields_after", total_shields(&target->ship)),
+            TEL_N("hull_before", hull_before), TEL_N("hull_after", target->ship.hull_hp),
+            TEL_N("hull_shape", target_cls->hull.known), TEL_N("killed", !target->ship.alive),
+            TEL_N("past_shields", past_shields),
+            TEL_S("surface", !target_cls->hull.known ? "no hull shape"
+                             : hits.facing >= 0 ? "shield" : "hull"));
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
+            if (hp_snap[i] == target->ship.subsystem_hp[i]) continue;
+            const bc_subsystem_def_t *part = bc_ship_own_part(target_cls, i);
+            TEL("damage.system", target_slot, TEL_OTHER(shooter_slot), TEL_N("index", i),
+                TEL_DATA("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
+                TEL_N("after", target->ship.subsystem_hp[i]));
+        }
+    }
+
     LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
               peer_name(shooter_slot), peer_name(target_slot), hits.shields, hits.hull);
     if (target_cls->hull.known)     /* as the original's pilot writes a hit down */
         LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
                   "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
                   damage, hits.facing, hits.hull);
-    if (shooter_cls)                  /* none if the shooter has left since */
+    if (wreck) return hits.flies_on;
+
+    /* Whose torpedo comes in just after they rejoined has no ship yet. */
+    if (!gone_number)
         record_damage_ledger(shooter_slot, target_slot,
                              shooter_cls, target_cls,
                              hits.shields, hits.hull);
+    else if (gone_number)
+        record_gone_damage(gone_number, target_slot, hits.shields, hits.hull);
 
     /* A lost ship gets its events below, after the explosion and the score. */
     if (target->ship.alive)
@@ -873,12 +1365,14 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
                  damage, target->ship.hull_hp);
     }
 
-    if (target->ship.alive) return;
+    if (target->ship.alive) return hits.flies_on;
 
     LOG_INFO("combat", "%s destroyed by %s from %s",
-             peer_name(target_slot), weapon, peer_name(shooter_slot));
+             peer_name(target_slot), weapon,
+             gone_number ? g_gone_scores[gone_number].name : peer_name(shooter_slot));
 
-    lose_ship(target_slot, target_cls, hp_snap, shooter_slot);
+    lose_ship(target_slot, target_cls, hp_snap, shooter_slot, gone_number, weapon);
+    return hits.flies_on;
 }
 
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
@@ -932,6 +1426,9 @@ static bc_vec3_t seen_from_ship(const bc_ship_state_t *ship, bc_vec3_t point)
  * A stock client sends StartFiring when it opens fire and StopFiring when it
  * lets go, and nothing in between, so the server works out the damage. */
 
+/* Telemetry: what the last beam_meets() came to. */
+static const char *g_beam_missed;
+
 /* A beam hurts whatever it meets first: the target, another ship or, with -1, a rock.
  * aim becomes the point on that ship. */
 static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3_t *aim)
@@ -941,16 +1438,27 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     i32 id;
     int slot = target_slot;
     if (nearest_ship(shooter_slot, from, to, &id, &point))
-        slot = find_peer_by_object(id);
-    if (bc_world_stops(&g_world, from, point, true, &rock)) return -1;
+        slot = find_hit_ship(id);
+    g_beam_missed = "reached";
+    if (bc_world_stops(&g_world, from, point, true, &rock)) {
+        g_beam_missed = "a body is in the way";
+        return -1;
+    }
+    if (!bc_combat_beam_reaches(from, point)) {
+        g_beam_missed = "out of reach";
+        return -1;
+    }
     if (slot >= 0 && slot != target_slot)
         *aim = seen_from_ship(&g_peers.peers[slot].ship, point);
     return slot;
 }
 
+static const bool NONE_PAST[BC_MAX_PHASER_BANKS];
+
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
-                              const f32 hits[BC_MAX_PHASER_BANKS])
+                              const f32 hits[BC_MAX_PHASER_BANKS],
+                              const bool past_shields[BC_MAX_PHASER_BANKS])
 {
     const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
     const bc_ship_class_t *cls =
@@ -958,12 +1466,23 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
     if (!cls) return;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
         if (hits[bank] <= 0.0f) continue;
-        bc_vec3_t from = bc_combat_bank_position(shooter, cls, bank);
         bc_vec3_t aim = shooter->phaser_aim;
+        bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank, bc_combat_ship_to_world(
+            &g_peers.peers[target_slot].ship, aim));
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
+        TEL("phaser.damage", shooter_slot, TEL_OTHER(slot), TEL_N("bank", bank),
+            TEL_N("wanted", target_slot), TEL_N("damage", hits[bank]),
+            TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
+            TEL_N("aim_x", aim.x), TEL_N("aim_y", aim.y), TEL_N("aim_z", aim.z),
+            TEL_N("missed", slot < 0), TEL_S("why", g_beam_missed),
+            TEL_N("range", bc_vec3_dist(from, bc_combat_ship_to_world(
+                &g_peers.peers[slot < 0 ? target_slot : slot].ship, aim))),
+            TEL_N("max_range", BC_PHASER_MAX_RANGE),
+            TEL_N("charge", shooter->phaser_charge[bank]), TEL_N("level", shooter->phaser_level));
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
-                            bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS);
+                            bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
+                            past_shields[bank], NULL, 0);
     }
 }
 
@@ -972,16 +1491,18 @@ static void release_phasers(int shooter_slot)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     i32 target_id = shooter->ship.phaser_target_id;
-    int target_slot = target_id >= 0 ? find_peer_by_object(target_id) : -1;
+    int target_slot = target_id >= 0 ? find_hit_ship(target_id) : -1;
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
     if (target && target->object_id != target_id) target = NULL;
 
     f32 hits[BC_MAX_PHASER_BANKS];
+    bool past[BC_MAX_PHASER_BANKS];
+    bc_combat_release_past_shields(&shooter->ship, past);
     bc_combat_phaser_release(&shooter->ship,
                              bc_registry_get_ship(&g_registry, shooter->class_index),
                              target, hits);
-    if (target) apply_phaser_hits(shooter_slot, target_slot, hits);
+    if (target) apply_phaser_hits(shooter_slot, target_slot, hits, past);
 }
 
 void bc_phaser_aim_at(int slot, i32 target_id)
@@ -1017,6 +1538,13 @@ static void note_tractor_stop(int peer_slot)
     if (ship->tractor_target_id < 0) return;
     bc_tractor_release(ship);
     LOG_INFO("combat", "%s releases the tractor beam", peer_name(peer_slot));
+}
+
+void bc_let_go_beams(int slot)
+{
+    if (!g_peers.peers[slot].has_ship) return;
+    bc_phaser_aim_at(slot, -1);
+    note_tractor_stop(slot);
 }
 
 typedef struct { int holder_slot; i32 target_id; } tractor_line_t;
@@ -1061,6 +1589,9 @@ void bc_tractor_hold_step(int slot, f32 dt)
         return;
     }
     bc_tractor_tick(ship, cls, &target->ship, target_cls, dt, tractor_blocked, &line);
+    TEL("tractor.hold", slot, TEL_OTHER(target_slot), TEL_N("beam", ship->tractor_beam),
+        TEL_N("target_speed", target->ship.speed), TEL_N("x", target->ship.pos.x),
+        TEL_N("y", target->ship.pos.y), TEL_N("z", target->ship.pos.z));
 }
 
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
@@ -1081,7 +1612,7 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
 
-    int target_slot = find_peer_by_object(ev.target_id);
+    int target_slot = find_hit_ship(ev.target_id);
     if (target_slot < 0 || target_slot == peer_slot) {
         release_phasers(peer_slot);
         return;
@@ -1138,9 +1669,11 @@ static void note_system_switch(int peer_slot, const u8 *payload, int len)
         release_phasers(peer_slot);
     /* A weapon group has no name of its own: use its first weapon's. */
     const bc_ss_entry_t *e = &cls->ser_list.entries[entry];
-    int named = e->hp_index < cls->subsystem_count ? e->hp_index : e->child_hp_index[0];
+    const bc_subsystem_def_t *named = bc_ship_own_part(cls, e->hp_index);
+    if (!named && e->child_count > 0)
+        named = bc_ship_own_part(cls, e->child_hp_index[0]);
     LOG_INFO("combat", "%s switches %s %s", peer_name(peer_slot),
-             cls->subsystems[named].name, on ? "on" : "off");
+             named ? named->name : "a system", on ? "on" : "off");
 }
 
 void bc_phaser_hold_step(int shooter_slot, f32 dt)
@@ -1153,10 +1686,11 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
-    int target_slot = find_peer_by_object(shooter->ship.phaser_target_id);
+    int target_slot = find_hit_ship(shooter->ship.phaser_target_id);
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
-    if (!cls || !target || !target->alive ||
+    /* A dying ship is still held: the original's banks let go of what is gone, not dead. */
+    if (!cls || !target || (!target->alive && !is_wreck(&g_peers.peers[target_slot])) ||
         target->object_id != shooter->ship.phaser_target_id ||
         !bc_cloak_can_fire(&shooter->ship)) {
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
@@ -1177,42 +1711,56 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
-        apply_phaser_hits(shooter_slot, target_slot, hits);
+        apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
 }
 
 /* --- Torpedo callbacks, called from bc_torpedo_tick() --- */
 
-void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
-                    void *user_data)
+f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                   void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(ship_id);
-    if (slot < 0) return;
+    int slot = find_hit_ship(ship_id);
+    if (slot < 0) return 0.0f;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
     bool traced = cls && cls->hull.known;
 
-    /* Without a hull shape, a ship that was not aimed at is hit where the torpedo met
-     * it, and one that was, where it was aimed. */
+    /* With a hull shape the hit is judged along the step that made it, so what gets
+     * through the shields reaches the hull when the torpedo does. Without one, a ship
+     * that was not aimed at is hit where the torpedo met it, and one that was, where
+     * it was aimed. */
     bc_vec3_t local = torpedo->aim;
     if (traced || ship_id != torpedo->target_id) local = seen_from_ship(ship, point);
-    if (traced) point = bc_vec3_sub(point, bc_vec3_scale(torpedo->dir, 0.05f));
-    apply_weapon_damage(torpedo->shooter_slot, slot, torpedo->damage,
-                        torpedo->damage_radius, point, local, WEAPON_TORPEDO);
+    /* Whose it is when they have left: the player number, never the seat, which may be
+     * somebody else's by now. Who is back under the same name has it (JOIN-22). */
+    int shooter = torpedo->shooter_slot;
+    i32 gone = 0;
+    const i32 number = torpedo->shooter_number;
+    if (shooter == 0 && bc_is_valid_player_id(number) && g_gone_scores[number].listed) {
+        const int back = seat_of_name(g_gone_scores[number].name);
+        if (back > 0) shooter = back;
+        else gone = number;
+    }
+    return apply_weapon_damage(shooter, slot, torpedo->damage,
+                               torpedo->damage_radius, traced ? torpedo->from : point,
+                               local, WEAPON_TORPEDO, false,
+                               traced ? &torpedo->pos : NULL, gone);
 }
 
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(target_id);
+    int slot = find_hit_ship(target_id);
     if (slot < 0) return false;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    /* A respawned ship is not the one that was fired at. */
-    if (!g_peers.peers[slot].has_ship || !ship->alive ||
-        ship->object_id != target_id)
+    /* A respawned ship is not the one that was fired at. A dying one is homed on. */
+    bool there = is_wreck(&g_peers.peers[slot]) ||
+                 (g_peers.peers[slot].has_ship && ship->alive);
+    if (!there || ship->object_id != target_id)
         return false;
     out->point = bc_combat_ship_to_world(ship, aim);
     out->vel = ship->vel;
@@ -1246,7 +1794,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        if (i == shooter_slot || !p->has_ship || !p->ship.alive) continue;
+        if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, p->class_index);
         if (!cls) continue;
@@ -1295,7 +1843,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     bc_peer_t *victim = &g_peers.peers[victim_slot];
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
-    if (!cls || !victim->has_ship || !victim->ship.alive) return false;
+    if (!cls) return false;
+    bool wreck = is_wreck(victim);
+    if (!wreck && (!victim->has_ship || !victim->ship.alive)) return false;
     if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -1303,6 +1853,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
 
     f32 dmg = bc_combat_apply_collision(&victim->ship, cls, force,
                                         points, point_count);
+    TEL("collision.damage", victim_slot, TEL_N("force", force),
+        TEL_N("contacts", point_count), TEL_N("damage", dmg),
+        TEL_N("hull", victim->ship.hull_hp));
     if (dmg <= 0.0f) return false;
 
     /* A hole at each point of contact: the harder per point, the wider, 0.1 to 0.5. */
@@ -1319,9 +1872,9 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     LOG_INFO("combat", "Collision: %s took %.1f damage, %d contact(s) (hull=%.1f)",
              peer_name(victim_slot), dmg, point_count, victim->ship.hull_hp);
 
-    if (victim->ship.alive) return true;
+    if (wreck || victim->ship.alive) return true;
 
-    lose_ship(victim_slot, cls, hp_snap, -1);
+    lose_ship(victim_slot, cls, hp_snap, -1, 0, "collision");
     LOG_INFO("combat", "%s destroyed in collision", peer_name(victim_slot));
     return true;
 }
@@ -1338,11 +1891,12 @@ static void scuttle(int slot)
     memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
     bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
     peer->ship.alive = false;
-    lose_ship(slot, cls, hp_snap, -1);
+    lose_ship(slot, cls, hp_snap, -1, 0, g_losing_a_leaver ? "player left" : "self-destruct");
 }
 
-/* The torpedoes of who leaves fly on and hurt, but earn nobody anything: the seat may
- * have somebody else in it when they arrive. */
+/* The torpedoes of who leaves fly on, and are taken off the seat, which may have
+ * somebody else in it when they arrive: each keeps its player's number, and what it
+ * does is that number's (bc_torpedo_hit). */
 void bc_lose_leaving_ship(int slot)
 {
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
@@ -1371,7 +1925,7 @@ bool bc_world_step(int slot, f32 dt)
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
-        lose_ship(slot, cls, hp_snap, -1);
+        lose_ship(slot, cls, hp_snap, -1, 0, "flew into a body");
         return false;
     }
 
@@ -1386,7 +1940,7 @@ bool bc_world_step(int slot, f32 dt)
         return true;
     }
     LOG_INFO("combat", "%s burned up", peer_name(slot));
-    lose_ship(slot, cls, hp_snap, -1);
+    lose_ship(slot, cls, hp_snap, -1, 0, "burned up");
     return false;
 }
 
@@ -1417,7 +1971,7 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     }
     if (!sender_is_target) return "ignored: the other ship reports this one";
 
-    int target_slot = find_peer_by_object(cev->target_object_id);
+    int target_slot = find_hit_ship(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
                     ? find_peer_by_object(cev->source_object_id) : -1;
     if (target_slot < 0) return "ignored: unknown ship";
@@ -1469,6 +2023,9 @@ static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
         LOG_WARN("game", "slot=%d failed to parse CollisionEffect", peer_slot);
         return;
     }
+    TEL("collision.report", peer_slot, TEL_N("force", cev.collision_force),
+        TEL_N("contacts", cev.contact_count), TEL_N("target_object", cev.target_object_id),
+        TEL_N("source_object", cev.source_object_id));
     if (!bc_track_active()) {
         apply_collision_report(peer_slot, peer, &cev);
         return;
@@ -1548,18 +2105,18 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
     if (!cls->can_cloak || !ship->alive) return;
 
     if (su->cloaked != ship->cloak_said) {
+        bool never_began = false;
         if (!su->cloaked) {
-            bc_cloak_stop(ship);
-            ship->cloak_waiting = false;
+            never_began = !bc_cloak_cancel(ship);
         } else if (bc_cloak_disabled(ship, cls)) {
             /* The owner's bit is the device's switch, which goes on whatever its state.
              * As on the original: the others are told, the shields stay as they are,
              * and the ship cloaks once the device is repaired (bc_cloak_resume). */
             ship->cloak_requested = ship->cloak_said = ship->cloak_waiting = true;
+            ship->cloak_began = false;
             announce_switch(system_of_type(ship, cls, "cloak"), true);
             return;
-        } else if (!bc_cloak_start(ship, cls)) {
-            /* Still decloaking. */
+        } else if (!bc_cloak_ask(ship, cls)) {
             LOG_DEBUG("game", "slot=%d cloak refused (state=%d)",
                       peer_slot, ship->cloak_state);
             return;
@@ -1567,7 +2124,9 @@ static void apply_owner_cloak(int peer_slot, bc_peer_t *peer,
         ship->cloak_requested = ship->cloak_said = su->cloaked;
         announce_switch(system_of_type(ship, cls, "cloak"), su->cloaked);
         /* Back already if the server saw the cloak end before the owner said so. */
-        if (su->cloaked || bc_cloak_shields_active(ship))
+        /* A cloak still to start switches them off when it does (main loop). */
+        if (su->cloaked ? !ship->cloak_pending
+                        : !never_began && bc_cloak_shields_active(ship))
             bc_cloak_switches_shields(ship, cls, !su->cloaked);
         LOG_DEBUG("game", "slot=%d %s", peer_slot,
                   su->cloaked ? "cloaking" : "decloaking");
@@ -1606,9 +2165,9 @@ static void make_name_unique(int slot)
     char asked[sizeof(peer->name)], number[8];
     snprintf(asked, sizeof(asked), "%s", peer->name);
     for (int n = 1; name_taken(slot, peer->name); n++) {
-        /* The others are told 27 characters of a name: the number has to be in them. */
+        /* A name at its longest keeps all its letters and takes one digit more. */
         int digits = snprintf(number, sizeof(number), "%d", n % 1000);
-        snprintf(peer->name, sizeof(peer->name), "%.*s%s", 27 - digits, asked, number);
+        snprintf(peer->name, sizeof(peer->name), "%.*s%s", (int)sizeof(peer->name) - 1 - digits, asked, number);
         peer->renamed = true;
     }
     if (peer->renamed)
@@ -1631,7 +2190,8 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                                       const u8 *payload, int payload_len)
 {
     /* A burning ship still drifts, and its client still says where. */
-    if (g_registry_loaded && (peer->has_ship || peer->ship.dying_time > 0.0f)) {
+    if (peer->state != PEER_REFUSED && g_registry_loaded &&
+        (peer->has_ship || peer->ship.dying_time > 0.0f)) {
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, peer->class_index);
         bc_state_update_t su;
@@ -1664,6 +2224,25 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                           "slot=%d StateUpdate non-finite float dropped",
                           peer_slot);
                 return;
+            }
+            /* Every whole position a client sends carries a checksum of its ship's
+             * figures, and the original's host throws out a player whose does not fit
+             * its own. Ours knows the figure per class; a class without one, as of a
+             * mod, is not checked. */
+            if (su.has_data_checksum && cls) {
+                if (su.data_checksum != peer->data_checksum_seen) {
+                    peer->data_checksum_seen = su.data_checksum;
+                    LOG_DEBUG("state", "slot=%d ship data checksum 0x%04x, species %u",
+                              peer_slot, (unsigned)su.data_checksum,
+                              (unsigned)cls->species_id);
+                }
+                if (cls->data_checksum && su.data_checksum != cls->data_checksum) {
+                    LOG_WARN("state", "slot=%d flies a %s with changed figures "
+                             "(0x%04x, not 0x%04x): thrown out", peer_slot, cls->name,
+                             (unsigned)su.data_checksum, (unsigned)cls->data_checksum);
+                    bc_throw_out(peer_slot);
+                    return;
+                }
             }
             /* The server's copy flies after this, see bc_ship_follow_tick() */
             f32 time = su.game_time;
@@ -1797,7 +2376,131 @@ static bool names_anothers(int peer_slot, const u8 *payload, int len)
     return true;
 }
 
-static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
+/* The ship a player had before the present one: a late message may still name it. */
+static u32 g_earlier_ship[BC_MAX_PLAYERS];
+
+/* Every ship there is or was just now: players', the ones before, wrecks, the server's. */
+static bool a_ships_number(u32 id)
+{
+    if (!id) return false;
+    if (bc_server_ship_slot((i32)id) >= 0) return true;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (id == (u32)g_peers.peers[i].object_id ||
+            id == (u32)g_peers.peers[i].ship.object_id || id == g_earlier_ship[i])
+            return true;
+    for (int i = 0; i < BC_SHIP_SLOTS; i++)
+        if (id == (u32)g_wrecks[i].object_id) return true;
+    return false;
+}
+
+/* A ship's systems are numbered close above it. A range rather than the data's list, so
+ * that a ship whose numbering the data does not say is not refused. */
+static u32 system_numbers(void)
+{
+    int last = 0x3f;                            /* no stock ship needs more */
+    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++) {
+        int one = bc_ship_last_part(&g_registry.ships[i]);
+        if (one > last) last = one;
+    }
+    return (u32)last + 1;
+}
+
+/* A state message must name a system of a ship, the sender's or another's. */
+static bool states_no_system(int peer_slot, const u8 *payload, int len)
+{
+    if (payload[0] != BC_OP_SUBSYS_STATUS || len < 17) return false;
+    u32 id = (u32)payload[13] | (u32)payload[14] << 8 |
+             (u32)payload[15] << 16 | (u32)payload[16] << 24;
+    if (!a_ships_number(id)) {
+        u32 range = system_numbers();
+        for (u32 below = 1; below < range && below < id; below++)
+            if (a_ships_number(id - below)) return false;
+    }
+    if (first_drop(peer_slot, payload[0]))
+        LOG_WARN("cheat", "slot=%d sent 0x%02X naming no system of a ship, "
+                 "dropped (said once)", peer_slot, payload[0]);
+    return true;
+}
+
+/* A shot is passed on only if it names a weapon of its kind, on the sender's ship or on
+ * the one before it. Where that cannot be known, the shot passes. */
+typedef struct {
+    u32 ship;                                   /* 0: nothing known */
+    int count;
+    u32 number[BC_MAX_SUBSYSTEMS];
+    const char *type[BC_MAX_SUBSYSTEMS];
+} numbered_ship_t;
+
+static numbered_ship_t g_before[BC_MAX_PLAYERS];
+
+/* Whether the data says how a client numbers this ship's systems. A mod's may not, and
+ * then ours are a guess. */
+static bool numbers_known(const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (!e->part) return false;
+        for (int c = 0; c < e->child_count; c++)
+            if (!e->child_part[c]) return false;
+    }
+    return cls->ser_list.count > 0;
+}
+
+static void note_numbers(const bc_peer_t *peer, numbered_ship_t *out)
+{
+    const bc_ship_class_t *cls;
+    memset(out, 0, sizeof(*out));
+    if (!g_registry_loaded || !peer->ship.object_id || peer->class_index < 0) return;
+    out->ship = (u32)peer->ship.object_id;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls || !numbers_known(cls)) return;
+    out->count = cls->subsystem_count < BC_MAX_SUBSYSTEMS ? cls->subsystem_count
+                                                          : BC_MAX_SUBSYSTEMS;
+    for (int i = 0; i < out->count; i++) {
+        out->number[i] = (u32)peer->ship.subsys_obj_id[i];
+        out->type[i] = cls->subsystems[i].type;
+    }
+}
+
+/* 1: that number is such a weapon; 0: it is something else of the ship; -1: not its. */
+static int is_weapon(const numbered_ship_t *s, u32 id, const char *kind)
+{
+    if (id == s->ship) return 0;
+    for (int i = 0; i < s->count; i++)
+        if (s->number[i] == id) return strcmp(s->type[i], kind) == 0;
+    return -1;
+}
+
+static bool names_no_weapon(int peer_slot, const u8 *payload, int len)
+{
+    const char *kind;
+    numbered_ship_t now;
+    switch (payload[0]) {
+    case BC_OP_TORPEDO_FIRE: kind = "torpedo_tube"; break;
+    case BC_OP_PULSE_FIRE:   kind = "pulse_weapon"; break;
+    default: return false;
+    }
+    if (len < 5) return false;
+    note_numbers(&g_peers.peers[peer_slot], &now);
+    if (!now.count) return false;
+
+    u32 id = (u32)payload[1] | (u32)payload[2] << 8 |
+             (u32)payload[3] << 16 | (u32)payload[4] << 24;
+    int is = is_weapon(&now, id, kind);
+    if (is == 1) return false;
+    if (is < 0 && g_before[peer_slot].count && is_weapon(&g_before[peer_slot], id, kind) == 1)
+        return false;
+
+    if (first_drop(peer_slot, payload[0])) {
+        LOG_WARN("cheat", "slot=%d sent 0x%02X with 0x%08X, not a weapon of its ship, "
+                 "dropped (said once)", peer_slot, payload[0], id);
+    }
+    return true;
+}
+
+static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg);
+
+static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
 
@@ -1823,13 +2526,20 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
-    if (!bc_event_message_is_stock(payload, payload_len)) {
+    if (!bc_event_message_is_stock(payload, payload_len) ||
+        !bc_message_is_whole(payload, payload_len)) {
         if (first_drop(peer_slot, opcode))
             LOG_WARN("cheat", "slot=%d sent 0x%02X (len=%d) as no stock game does, "
                      "dropped (said once)", peer_slot, opcode, payload_len);
         return;
     }
     if (names_anothers(peer_slot, payload, payload_len)) return;
+    if (states_no_system(peer_slot, payload, payload_len)) return;
+    if (names_no_weapon(peer_slot, payload, payload_len)) return;
+    /* A shot names its firer's player, who is scored for it: the sender, as every
+     * stock client says. */
+    if ((opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE) && payload_len > 5)
+        msg->payload[5] = (u8)bc_player_id_of(&g_player_ids, peer_slot);
 
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
@@ -1891,10 +2601,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * double-count; if the client never sends 0x06 this block simply does
          * not fire (no regression).
          *
-         * OPEN (needs live trace verification): the relative frequency of
-         * client- vs server-originated 0x06, and whether bystanders need a
-         * server-re-originated OBJECT_EXPLODING in the fallback-kill case or
-         * self-trigger the death visual from the hull-zero StateUpdate. */
+         * A stock client never sends it: only the host raises the event and tells
+         * the others (read from the original's source). The original's host takes
+         * one that arrives as it is, and its script gives the named player the kill.
+         * We do so only where our own record has a hit of theirs on that ship. */
         bc_exploding_event_t expl_ev;
         if (!g_game_ended &&
             bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
@@ -1927,6 +2637,14 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     if (killer_slot > 0 &&
                         g_peers.peers[killer_slot].state < PEER_LOBBY)
                         killer_slot = -1;
+                    /* Nor to one who never touched it: two players could hand
+                     * each other a round by saying they died. */
+                    if (killer_slot > 0) {
+                        const bc_damage_ledger_entry_t *did =
+                            &g_damage_ledger[victim_slot][killer_slot];
+                        if (did->shield_damage + did->hull_damage <= 0.0f)
+                            killer_slot = -1;
+                    }
                 }
 
                 /* Retire the victim ship before scoring so the server-side
@@ -1944,7 +2662,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                                          : "someone gone",
                          self_destruct ? " [self-destruct]" : "");
 
-                process_ship_kill(killer_slot, victim_slot);
+                process_ship_kill(killer_slot, 0, victim_slot);
             }
         }
         break;
@@ -2001,25 +2719,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         break;
 
     case BC_OP_START_WARP:
-        if (g_registry_loaded && peer->has_ship) {
-            /* Verify warp drive subsystem is alive */
-            const bc_ship_class_t *cls =
-                bc_registry_get_ship(&g_registry, peer->class_index);
-            if (cls) {
-                bool warp_alive = false;
-                for (int si = 0; si < cls->subsystem_count; si++) {
-                    if (strcmp(cls->subsystems[si].type, "warp_drive") == 0) {
-                        warp_alive = (peer->ship.subsystem_hp[si] > 0.0f);
-                        break;
-                    }
-                }
-                if (!warp_alive) {
-                    LOG_WARN("cheat", "slot=%d warp with dead drive, dropped",
-                             peer_slot);
-                    break;
-                }
-            }
-        }
+        /* As the original's host: passed on without a look at the drive. That it is
+         * working is for the player's own helm to see to (HelmMenuHandlers.py). */
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
@@ -2029,6 +2730,13 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             ? bc_registry_get_ship(&g_registry, peer->class_index) : NULL;
         if (cls && bc_parse_torpedo_type_change(payload, payload_len, &slot) &&
             slot < BC_MAX_AMMO_TYPES) {
+            /* Only a kind the ship carries. */
+            if (cls->torpedo_types[slot] == 0) {
+                if (first_drop(peer_slot, opcode))
+                    LOG_WARN("cheat", "slot=%d chose a torpedo type its ship lacks, "
+                             "dropped (said once)", peer_slot);
+                break;
+            }
             bc_combat_switch_torpedo_type(&peer->ship, cls, slot);
             LOG_INFO("combat", "%s loads torpedo type %d",
                      peer_name(peer_slot), slot);
@@ -2127,7 +2835,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     (bc_vec3_t){ev.vel_x, ev.vel_y, ev.vel_z});
 
                 int target_slot = ev.has_target
-                                ? find_peer_by_object(ev.target_id) : -1;
+                                ? find_hit_ship(ev.target_id) : -1;
                 const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
                     : bc_registry_get_ship(&g_registry,
                                            g_peers.peers[target_slot].class_index);
@@ -2172,7 +2880,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         {
             const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
-            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_PHASER_BANKS];
+            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
             if (now - *paid < shot_ms) {
                 LOG_WARN("cheat", "slot=%d pulses fired too fast, damage skipped",
@@ -2213,13 +2921,42 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                      "rejecting", peer_slot);
             break;
         }
-        if (have_ship_blob && g_registry_loaded) {
-            const bc_ship_class_t *asked =
-                bc_registry_find_ship(&g_registry, bhdr.species_id);
+        /* The original builds no object a second time, and passes such a message on to
+         * nobody (PhysicsObjectClass::CreateFromNetBuffer). A ship that has been lost
+         * keeps its number while it burns. */
+        if (have_ship_blob && (peer->has_ship || peer->ship.dying_time > 0.0f) &&
+            bhdr.object_id == peer->object_id) {
+            if (first_drop(peer_slot, opcode))
+                LOG_WARN("cheat", "slot=%d created a ship it has, dropped (said once)",
+                         peer_slot);
+            break;
+        }
+        if (have_ship_blob) {
+            const bc_ship_class_t *asked = g_registry_loaded
+                ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+            /* Only a ship the game has: with no data, one of the game's own numbers.
+             * A mod's ship is in the server's data. */
+            if (g_registry_loaded ? !asked
+                                  : bhdr.species_id < 1 || bhdr.species_id > 45) {
+                LOG_WARN("cheat", "slot=%d chose species %d, which the game lacks, "
+                         "rejecting", peer_slot, bhdr.species_id);
+                break;
+            }
             if (asked && asked->server_only) {
                 LOG_WARN("cheat", "slot=%d chose a %s, which no player flies, rejecting",
                          peer_slot, asked->name);
                 break;
+            }
+            if (asked) {
+                /* The two names, found whole above, and then the systems */
+                int at = 3 + 44;
+                at += 1 + payload[at];
+                at += 1 + payload[at];
+                if (!bc_ship_spawn_state_is_sound(asked, payload + at, payload_len - at)) {
+                    LOG_WARN("cheat", "slot=%d ship created with systems a %s has not, "
+                             "rejecting", peer_slot, asked->name);
+                    break;
+                }
             }
         }
         if (header_ok) {
@@ -2258,17 +2995,26 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
             peer->spawn_len = payload_len;
+        } else {
+            LOG_WARN("game", "slot=%d ship message of %d bytes is not kept: who joins later "
+                     "will not see this ship", peer_slot, payload_len);
+            peer->spawn_len = 0;
         }
 
         /* Track current ship object ownership.
          * ObjCreateTeam can introduce a new object_id on respawn, so use
          * the blob header ID when available (fallback: slot-derived ship ID). */
         if (have_ship_blob) {
+            /* The original keeps damage by ship: what was done to one that was
+             * replaced without dying counts for nobody. */
+            if (peer->object_id != bhdr.object_id)
+                clear_target_damage_ledger(peer_slot);
             peer->object_id = bhdr.object_id;
         } else {
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);
         }
+        forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
 
         /* Initialize server-side ship state from the ship blob */
         if (g_registry_loaded && opcode == BC_OP_OBJ_CREATE_TEAM &&
@@ -2281,6 +3027,8 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 /* Clients tell their team by a message of its own (0x41) before the
                  * ship; the byte in the create is their player number. */
                 u8 team_id = own_number;
+                g_earlier_ship[peer_slot] = (u32)peer->ship.object_id;
+                note_numbers(peer, &g_before[peer_slot]);
                 bc_ship_init(&peer->ship, cls, cidx,
                              bhdr.object_id,
                              (u8)peer_slot, team_id);
@@ -2288,6 +3036,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
                 peer->class_index = cidx;
                 peer->has_ship = true;
+                peer->data_checksum_seen = 0;
                 bc_updates_new_ship(peer_slot);
                 memset(peer->last_fire_time, 0, sizeof(peer->last_fire_time));
                 memset(peer->last_torpedo_time, 0, sizeof(peer->last_torpedo_time));
@@ -2305,11 +3054,19 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         const bc_ship_class_t *appearing = have_ship_blob && g_registry_loaded
             ? bc_registry_find_ship(&g_registry, bhdr.species_id) : NULL;
+        if (appearing)      /* its number may be that of a ship still burning */
+            bc_updates_drop_wreck(bhdr.object_id);
         if (appearing)
-            clear_wreck_under(peer_slot,
+            clear_wreck_under(peer_slot, bhdr.object_id,
                               (bc_vec3_t){ bhdr.pos_x, bhdr.pos_y, bhdr.pos_z },
                               appearing);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
+        /* The original tells a player who has not said "ready" too, and tells again
+         * when they do. */
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (i != peer_slot && g_peers.peers[i].state == PEER_LOBBY &&
+                bc_queue_reliable(i, payload, payload_len) && appearing)
+                bc_note_ship_held(i, peer_slot);    /* to be taken away later */
         if (have_ship_blob) {
             /* The original names every new ship to everyone, its owner too; who
              * lacks it asks for it with a 0x1E. */
@@ -2368,9 +3125,13 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
             bc_queue_reliable(peer_slot, mi, mi_len);
         }
 
-        /* Scores and existing ships.  Once per join: a repeated 0x2A must not
-         * create the same ships twice on the client. */
-        if (first_join) bc_send_late_join_state(peer_slot);
+        /* Scores and existing ships. A repeated "ready" gets them again, as from the
+         * original, which sets no limit; ours does, so that one client cannot keep
+         * the server sending them. */
+        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
+            peer->state_sent_ms = bc_ms_now();
+            bc_send_late_join_state(peer_slot, !first_join);
+        }
 
         /* DeletePlayerUI (0x17) with new-player event code.
          * Adds the player to the engine's internal player list, which
@@ -2492,7 +3253,10 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (owner_slot > 0 && g_peers.peers[owner_slot].spawn_len > 0 &&
             g_peers.peers[owner_slot].ship.object_id == requested_id) {
             /* Object exists -- resend its cached ObjCreateTeam */
+            bc_stel_why("asked for by number");
             bc_send_ship_as_it_is(peer_slot, owner_slot);
+            bc_stel_why(NULL);
+            bc_note_ship_held(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",
                      peer_slot, (unsigned)requested_id, owner_slot);
         } else {
@@ -2552,7 +3316,26 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
     return false;
 }
 
-void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
+/* A whole game message, put together if it came in parts. */
+static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
+{
+    if (!bc_tel_on) {
+        do_game_message(peer_slot, msg);
+        return;
+    }
+    int opcode = msg->payload_len > 0 ? msg->payload[0] : -1;
+    const char *name = opcode >= 0 ? bc_opcode_name((u8)opcode) : NULL;
+    int state = g_peers.peers[peer_slot].state;
+    TEL("game.in", peer_slot, TEL_N("opcode", opcode), TEL_N("len", msg->payload_len),
+        TEL_N("state", state), TEL_S("name", name ? name : ""),
+        TEL_BYTES("bytes", msg->payload, msg->payload_len));
+    u64 began = bc_us_now();
+    do_game_message(peer_slot, msg);
+    TEL("game.handled", peer_slot, TEL_N("opcode", opcode), TEL_S("name", name ? name : ""),
+        TEL_N("took_us", bc_us_now() - began));
+}
+
+static void handle_packet(const bc_addr_t *from, u8 *data, int len)
 {
     /* Update peer timestamp if known */
     int slot = bc_peers_find(&g_peers, from);
@@ -2568,11 +3351,13 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
     if (!bc_transport_parse(data, len, &pkt)) {
         /* Not what is in it: it may be somebody's password. */
         LOG_DEBUG("net", "Transport parse failed: len=%d", len);
+        TEL("net.packet.bad", slot, TEL_N("len", len));
         return;
     }
 
     /* Trace-log incoming packet after decryption */
     bc_log_packet_trace(&pkt, slot, "RECV");
+    bc_stel_packet_in(slot, from, &pkt, len);
 
     if (slot < 0 && bc_door_packet(from, &pkt)) return;
 
@@ -2653,6 +3438,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
             /* Flag bit 1: this acknowledges a message below type 0x32, which
              * are numbered separately from game messages. */
             bc_peer_t *peer = &g_peers.peers[slot];
+            bc_stel_ack(slot, tmsg);
             bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
                             tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
@@ -2736,7 +3522,7 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
                     const u8 *name_start = tmsg->payload + 8;
                     int name_bytes = tmsg->payload_len - 8;
                     int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < 30; k += 2) {
+                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
                         u8 lo = name_start[k];
                         u8 hi = name_start[k + 1];
                         if (lo == 0 && hi == 0) break;
@@ -2777,4 +3563,30 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot, false);
     }
+}
+
+/* --- Set from outside the game --- */
+
+void bc_set_condition(int slot, int hp_index, f32 value)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &peer->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    f32 max = 0.0f;
+    if (!cls || !ship->alive || !bc_ship_part(cls, hp_index, &max)) return;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
+    value = fminf(fmaxf(value, 0.0f), max);
+    if (hp_index == bc_ship_hull_index(cls)) bc_ship_set_hull_hp(ship, cls, value);
+    else ship->subsystem_hp[hp_index] = value;
+    bc_combat_check_lost(ship, cls);
+    if (ship->alive) generate_damage_events(slot, hp_snap, cls);
+    else lose_ship(slot, cls, hp_snap, -1, 0, "lab order");
+}
+
+void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
+{
+    handle_packet(from, data, len);
+    bc_stel_done();
 }

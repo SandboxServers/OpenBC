@@ -52,7 +52,7 @@
         ]
       },
       {
-        "name": "Starboard Impulse",
+        "name": "Star Impulse",
         "max_condition": 2400.0,
         "part": 17,
         "position": [
@@ -142,7 +142,7 @@
         ]
       },
       {
-        "name": "Starboard Warp",
+        "name": "Star Warp",
         "max_condition": 4000.0,
         "part": 19,
         "position": [

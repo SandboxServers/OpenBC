@@ -5,6 +5,8 @@
 #include "openbc/game_events.h"
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
+#include "openbc/handshake.h"
+#include "ship_systems.h"
 
 #include <math.h>
 #include <string.h>
@@ -17,7 +19,7 @@
 /* Minimal ObjCreateTeam with parseable ship blob header. */
 static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_id)
 {
-    u8 blob[64];
+    u8 blob[256];
     memset(blob, 0, sizeof(blob));
     blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;   /* a ship */
     {
@@ -26,7 +28,8 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     }
     blob[8] = 1; /* species_id */
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
-                                       blob, 21);
+                                       blob,
+                                       test_ship_systems(blob, (int)sizeof(blob)));
 }
 
 static int build_owner_stateupdate(i32 object_id,
@@ -95,7 +98,7 @@ TEST(stateupdate_downstream_is_server_shaped)
 
     /* Ensure both peers have ships so the 10 Hz lane broadcaster is active. */
     {
-        u8 spawn_a[96], spawn_b[96];
+        u8 spawn_a[320], spawn_b[320];
         int len_a = build_synthetic_spawn(spawn_a, sizeof(spawn_a), 0, 0);
         int len_b = build_synthetic_spawn(spawn_b, sizeof(spawn_b), 1, 1);
         CHECK(len_a > 0);
@@ -186,6 +189,75 @@ cleanup:
     }
 }
 
+/* A whole position as a client sends it: with the checksum of its ship's figures. */
+static bool send_figures(bc_test_client_t *c, i32 ship, f32 time, u16 checksum)
+{
+    u8 fields[24], msg[64];
+    bc_buffer_t fb;
+    bc_buf_init(&fb, fields, sizeof(fields));
+    if (!bc_buf_write_f32(&fb, 0.0f) || !bc_buf_write_f32(&fb, 0.0f) ||
+        !bc_buf_write_f32(&fb, 0.0f) || !bc_buf_write_bit(&fb, true) ||
+        !bc_buf_write_u16(&fb, checksum)) return false;
+    int len = bc_build_state_update(msg, sizeof(msg), ship, time, BC_DIRTY_POSITION_ABS,
+                                    fields, (int)fb.pos);
+    return len > 0 && test_client_send_unreliable(c, msg, len);
+}
+
+/* The stock Akira's figures; one of them changed gives another sum. */
+#define SA_AKIRA     0xfb37
+
+TEST(a_ship_with_changed_figures_is_thrown_out)
+{
+    bc_test_server_t srv;
+    bc_test_client_t a, b;
+    bool failed = false;
+    bool net_up = false, srv_up = false, a_up = false, b_up = false;
+
+    memset(&srv, 0, sizeof(srv));
+    memset(&a, 0, sizeof(a));
+    memset(&b, 0, sizeof(b));
+
+    CHECK(bc_net_init());           net_up = true;
+    CHECK(test_server_start(&srv, SA_PORT + 1, SA_MANIFEST)); srv_up = true;
+    CHECK(test_client_connect(&a, SA_PORT + 1, "SA_A", 0, SA_GAME_DIR)); a_up = true;
+    CHECK(test_client_connect(&b, SA_PORT + 1, "SA_B", 1, SA_GAME_DIR)); b_up = true;
+    test_client_drain(&a, 300);
+    test_client_drain(&b, 300);
+
+    u8 spawn[320];
+    int len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
+    CHECK(len > 0 && test_client_send_reliable(&a, spawn, len));
+    Sleep(250);
+
+    CHECK(send_figures(&a, bc_make_ship_id(0), 1.0f, SA_AKIRA));
+    test_client_drain(&a, 500);
+    test_client_drain(&b, 100);
+    CHECK(a.boot_reason == 0);
+
+    CHECK(send_figures(&a, bc_make_ship_id(0), 2.0f, SA_AKIRA ^ 1));
+    for (int i = 0; i < 100 && !(a.boot_reason && a.number < 16 &&
+                                 b.thrown_out[a.number]); i++) {
+        test_client_drain(&a, 50);
+        test_client_drain(&b, 50);
+    }
+    CHECK(a.boot_reason == BC_BOOT_BY_HOST);
+    CHECK(b.boot_reason == 0);
+    CHECK(a.number < 16 && b.thrown_out[a.number] == BC_BOOT_BY_HOST);
+
+cleanup:
+    if (b_up) test_client_disconnect(&b);
+    if (a_up) test_client_disconnect(&a);
+    Sleep(100);
+    if (srv_up) test_server_stop(&srv);
+    if (net_up) bc_net_shutdown();
+
+    if (failed) {
+        test_fail++;
+        return;
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(stateupdate_downstream_is_server_shaped);
+    RUN(a_ship_with_changed_figures_is_thrown_out);
 TEST_MAIN_END()

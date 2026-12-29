@@ -157,6 +157,11 @@ int obc_module_path_validate(const char *path)
 static const obc_engine_api_t *s_api_self;
 static const obc_server_cfg_t *s_cfg;
 
+const obc_engine_api_t *obc_module_api_current(void)
+{
+    return s_api_self;
+}
+
 /* --- Event system --- */
 
 static int wrap_event_subscribe(const char *event_name,
@@ -581,7 +586,7 @@ void obc_module_api_build(obc_engine_api_t *api, const obc_server_cfg_t *cfg)
     s_cfg = cfg;
     s_api_self = api;
 
-    api->api_version = 1;
+    api->api_version = OBC_API_VERSION;
 
     /* Event system */
     api->event_subscribe   = wrap_event_subscribe;
@@ -710,8 +715,15 @@ int obc_module_loader_init(obc_module_loader_t *loader,
             memcpy(&load_fn, &sym, sizeof(load_fn));
         }
         if (!load_fn) {
-            LOG_ERROR("module", "Module '%s' missing entry point '%s': %s",
-                      mcfg->name, OBC_MODULE_ENTRY_SYMBOL, dl_error());
+            char why[256];
+            snprintf(why, sizeof(why), "%s", dl_error());
+            if (dl_sym(handle, "obc_module_load"))
+                LOG_ERROR("module", "Module '%s' was built for an older server: build it "
+                          "again with this one's headers (API version %d)",
+                          mcfg->name, OBC_API_VERSION);
+            else
+                LOG_ERROR("module", "Module '%s' missing entry point '%s': %s",
+                          mcfg->name, OBC_MODULE_ENTRY_SYMBOL, why);
             dl_close(handle);
             goto fail;
         }

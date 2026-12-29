@@ -3,17 +3,18 @@
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define ID_PORT_BASE   29884
+#define ID_PORT_BASE   29834
 #define MANIFEST_PATH  "tests/fixtures/manifest.json"
 #define GAME_DIR       "tests/fixtures/"
 
 /* Minimal ship blob header accepted by bc_parse_ship_blob_header(). */
-static const u8 MIN_SHIP_BLOB[] = {
+static u8 MIN_SHIP_BLOB[256] = {     /* made whole before use */
     0x08, 0x80, 0x00, 0x00, /* blob prefix */
     0xFF, 0xFF, 0xFF, 0x3F, /* object_id = 0x3FFFFFFF */
     0x01,                   /* species_id */
@@ -182,7 +183,7 @@ TEST(objcreate_owner_spoof_is_rejected)
     bool c1_ok = false;
     int fail = 0;
     const int port = ID_PORT_BASE + 1;
-    const char *log_path = "server_test_29885.log";
+    const char *log_path = "server_test_29835.log";
 
     bc_test_server_t srv;
     bc_test_client_t c0, c1;
@@ -214,12 +215,16 @@ TEST(objcreate_owner_spoof_is_rejected)
     test_client_drain(&c0, 300);
     test_client_drain(&c1, 300);
 
+    const int min_len = test_ship_systems(MIN_SHIP_BLOB,
+                                          (int)sizeof(MIN_SHIP_BLOB));
+    CHECK(min_len > 0);
+
     /* Owner spoof: sender is slot 0, payload claims owner slot 1. */
     {
-        u8 spawn[128];
+        u8 spawn[320];
         int len = bc_build_object_create_team(spawn, sizeof(spawn), 1, 0,
                                               MIN_SHIP_BLOB,
-                                              (int)sizeof(MIN_SHIP_BLOB));
+                                              min_len);
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&c0, spawn, len));
     }
@@ -229,10 +234,10 @@ TEST(objcreate_owner_spoof_is_rejected)
 
     /* Valid spawn should still relay normally after the rejected spoof. */
     {
-        u8 spawn[128];
+        u8 spawn[320];
         int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 0,
                                               MIN_SHIP_BLOB,
-                                              (int)sizeof(MIN_SHIP_BLOB));
+                                              min_len);
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&c0, spawn, len));
     }
@@ -244,12 +249,17 @@ TEST(objcreate_owner_spoof_is_rejected)
         CHECK(msg != NULL);
     }
 
-    /* The third byte is the sender's number: the host's (1) is replaced. */
+    /* The third byte is the sender's number: the host's (1) is replaced. It is a new
+     * ship, as a ship is only made once. */
     {
-        u8 spawn[128];
+        u8 spawn[320];
+        MIN_SHIP_BLOB[4] = 0x00;                /* object_id = 0x40000000 */
+        MIN_SHIP_BLOB[5] = 0x00;
+        MIN_SHIP_BLOB[6] = 0x00;
+        MIN_SHIP_BLOB[7] = 0x40;
         int len = bc_build_object_create_team(spawn, sizeof(spawn), 0, 1,
                                               MIN_SHIP_BLOB,
-                                              (int)sizeof(MIN_SHIP_BLOB));
+                                              min_len);
         CHECK(len > 0);
         CHECK(test_client_send_reliable(&c0, spawn, len));
     }

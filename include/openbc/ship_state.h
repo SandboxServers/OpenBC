@@ -5,8 +5,12 @@
 #include "openbc/ship_data.h"
 
 /* Maximum weapon banks/tubes per ship */
-#define BC_MAX_PHASER_BANKS   16
-#define BC_MAX_TORPEDO_TUBES   8
+#define BC_MAX_PHASER_BANKS   96   /* phasers and pulse cannons together */
+#define BC_MAX_TORPEDO_TUBES  32
+
+/* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
+ * in the original). */
+#define BC_CLOAK_TICK         0.33f
 
 /* Cloak states */
 #define BC_CLOAK_DECLOAKED    0
@@ -22,12 +26,16 @@
 #define BC_SHIELD_LEFT    4
 #define BC_SHIELD_RIGHT   5
 
+/* How often a game asks for the power of each system of the ship it flies, seconds. */
+#define BC_DRAW_INTERVAL 0.33f
+#define BC_DRAW_FRAME    (1.0f / 60.0f)
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
     u8         owner_slot;
     u8         team_id;
-    char       player_name[32];
+    char       player_name[34];      /* BC_PLAYER_NAME_SIZE */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
@@ -67,7 +75,10 @@ typedef struct {
     bool       cloak_requested;  /* what the others are shown */
     bool       cloak_said;       /* last cloak bit accepted from the owner */
     bool       cloak_waiting;    /* asked to cloak with a disabled device */
+    bool       cloak_began;      /* the cloak last asked for has started */
     f32        cloak_timer;
+    bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
+    f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 
     /* Shield-delay window during cloak transitions (Issue #192).
      * Stock defers the shield-active state change by ShieldDelay (1.0s) on both
@@ -78,6 +89,7 @@ typedef struct {
     f32        shield_delay_timer;     /* seconds remaining; 0 = no pending change */
     u8         shield_delay_pending;   /* shield-active state to apply when timer expires */
     u8         shield_active_now;      /* current (effective) shield-active state */
+    u8         shields_seen;           /* whether weapons meet them: as of the last charge */
 
     /* Weapons */
     f32        phaser_charge[BC_MAX_PHASER_BANKS];
@@ -121,6 +133,7 @@ typedef struct {
 
     /* Power efficiency (computed per-frame by reactor tick) */
     f32        efficiency[BC_SS_MAX_ENTRIES];  /* 0.0-1.0 per powered entry */
+    f32 since_drawn[BC_SS_MAX_ENTRIES];  /* own ship: since each system asked */
 
     /* Systems */
     bool       alive;
@@ -134,6 +147,7 @@ typedef struct {
      * allocation range (ship object ID + per-subsystem offsets). */
     i32        subsys_obj_id[BC_MAX_SUBSYSTEMS];
     i32        repair_subsys_obj_id;  /* the repair subsystem's object ID (-1 if none) */
+    u32        instance;              /* telemetry: this ship's number, never used again */
 } bc_ship_state_t;
 
 /* Initialize a ship state from registry class data.
@@ -189,6 +203,9 @@ void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 d
  * from the ship data, or the next free number where the data has none. Must be called after bc_ship_init(). */
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
+
+/* No system of such a ship has a number further above the ship's own than this. */
+int bc_ship_last_part(const bc_ship_class_t *cls);
 
 /* Serialize ship state into an ObjectCreateTeam ship blob.
  * Returns bytes written, or -1 on error. */

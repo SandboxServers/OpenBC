@@ -1,7 +1,9 @@
+#define TEST_CAN_SPLIT
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/access.h"
 #include "openbc/handshake.h"
+#include "openbc/gamespy.h"
 #include "openbc/reliable.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/game_builders.h"
@@ -9,14 +11,27 @@
 #include "openbc/server_door.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
+#include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
+#include "openbc/telemetry.h"
+
+#ifdef _WIN32
+#define SD_SERVER "build\\openbc-server.exe"
+#define popen  _popen
+#define pclose _pclose
+#else
+#define SD_SERVER "build/openbc-server"
+#endif
 
 /*
  * Coming and going, with the server's own code in this process, so that 45 seconds
  * need not pass. The last two cases need the real program.
  */
 
-#define SD_SERVER_PORT 29985
-#define SD_PORT        29986
+#define SD_SERVER_PORT test_part_port(29985)
+#define SD_PORT        ((u16)test_part_port(29986))
+#define SD_LAN_PORT    test_part_port(29987)
+#define SD_TEL         "test_door_tel.jsonl"
 #define SD_MANIFEST    "tests/fixtures/manifest.json"
 #define SD_GAME_DIR    "tests/fixtures/"
 
@@ -187,6 +202,21 @@ done:
     close_server();
 }
 
+/* Whether the file has a row of this event that holds this. */
+static bool told(const char *path, const char *event, const char *held)
+{
+    static char line[4096];
+    char name[64];
+    bool found = false;
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    snprintf(name, sizeof(name), "\"event\":\"%s\"", event);
+    while (!found && fgets(line, sizeof(line), f))
+        found = strstr(line, name) != NULL && strstr(line, held) != NULL;
+    fclose(f);
+    return found;
+}
+
 TEST(full_server_says_so)
 {
     static got_t got;
@@ -195,6 +225,12 @@ TEST(full_server_says_so)
     int i;
     ASSERT(open_server(1));
     ASSERT(open_guest(&a) && open_guest(&b));
+    const bc_tel_config_t tel = {
+        .sink = "file:" SD_TEL, .run = "r", .machine = "m", .scene = "s",
+        .build = "b", .source = "server", .key = "k",
+    };
+    remove(SD_TEL);
+    ASSERT(bc_tel_start(&tel));
     ask_in(&a, 1);
     CHECK(g_peers.peers[1].state == PEER_CHECKSUMMING);
 
@@ -212,6 +248,10 @@ TEST(full_server_says_so)
     CHECK(got.m[2].body[4] > BC_MAX_PLAYERS);    /* nobody else's */
     CHECK(g_peers.count == 2);
     b.dir = got.m[1].body[3];
+    bc_tel_stop(3000);
+    /* one player on one seat: the server's own entry takes none of them */
+    CHECK(told(SD_TEL, "player.connect", "\"seats_taken\":1,"));
+    CHECK(told(SD_TEL, "player.refused", "\"seats_taken\":1,"));
 
     /* Lost: told again after a second, until it is acknowledged */
     bc_door_tick(now + 500);
@@ -247,6 +287,8 @@ TEST(full_server_says_so)
     ask_in(&b, 3);
     CHECK(g_peers.count == 3);
 done:
+    bc_tel_stop(3000);
+    remove(SD_TEL);
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
     close_server();
@@ -309,6 +351,28 @@ done:
     close_server();
 }
 
+/* Asked by the server browser, the original names and counts only who is in. */
+TEST(who_waits_is_not_told_to_the_browser)
+{
+    guest_t a;
+    bc_addr_t nobody = { htonl(0x7F000001), htons(9) };
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    g_accept_new_players = false;
+    ask_in(&a, 1);
+    CHECK(g_peers.peers[1].state == PEER_WAITING);
+    bc_handle_gamespy(&g_socket, &nobody, (const u8 *)"\\status\\", 8);
+    CHECK(g_info.numplayers == 0);
+    for (int i = 0; i < g_info.player_count; i++)
+        CHECK(strcmp(g_info.player_names[i], g_peers.peers[1].name) != 0);
+    g_peers.peers[1].state = PEER_IN_GAME;
+    bc_handle_gamespy(&g_socket, &nobody, (const u8 *)"\\status\\", 8);
+    CHECK(g_info.numplayers == 1);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 TEST(between_rounds_refused_after_45_seconds)
 {
     static got_t got;
@@ -354,6 +418,38 @@ TEST(player_who_comes_again_replaces_the_old_one)
     Sleep(2100);
     ask_in(&a, 2);
     CHECK(g_peers.count == 2 && g_peers.peers[1].connect_key == 0x01010102);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* Leaving and asking again at once, as a player does who comes straight back. The
+ * original's own host is harmed by that within 15 s; ours ends each time with one
+ * entry for them and nothing else. */
+TEST(player_who_comes_straight_back_ten_times_leaves_one_entry)
+{
+    guest_t a;
+    int slot = 1, entries;
+    ASSERT(open_server(8));
+    ASSERT(open_guest(&a));
+    ask_in(&a, 1);
+    for (int round = 2; round <= 11; round++) {
+        a.dir = (u8)(slot + 1);
+        say_goodbye(&a, a.dir);
+        take_packets();
+        CHECK(g_peers.count == 1);
+        a.dir = BC_DIR_INIT;
+        /* Ignored for the first 2 s, a limit of ours; the game goes on asking. */
+        for (int tries = 0; tries < 12 && g_peers.count == 1; tries++) {
+            ask_in(&a, (u8)round);
+            if (g_peers.count == 1) Sleep(250);
+        }
+        entries = 0;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (g_peers.peers[i].state != PEER_EMPTY) { entries++; slot = i; }
+        CHECK(entries == 1 && g_peers.count == 2);
+        CHECK(g_peers.peers[slot].connect_key == (0x01010100u | (u32)round));
+    }
 done:
     bc_socket_close(&a.sock);
     close_server();
@@ -646,6 +742,276 @@ done:
     close_server();
 }
 
+/* Whether a server answers a LAN query sent to this port. It is asked for as long
+ * as the harness waits for a server, or for a second when no answer is expected. */
+static bool answers_on(u16 port, int tries)
+{
+    const bc_addr_t at = { htonl(0x7F000001), htons(port) };
+    const u8 query[] = "\\status\\";
+    u8 buf[512];
+    bc_addr_t from;
+    bc_socket_t s;
+    bool said = false;
+    if (!bc_socket_open(&s, 0)) return false;
+    for (int i = 0; i < tries && !said; i++) {
+        bc_socket_send(&s, &at, query, sizeof(query) - 1);
+        Sleep(100);
+        said = bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0;
+    }
+    bc_socket_close(&s);
+    return said;
+}
+
+/* --no-lan leaves the LAN query port to others. Tried on a port of this test's own
+ * (--lan-port), as other servers on the machine may hold 6500. */
+TEST(no_lan_leaves_the_query_port_alone)
+{
+    bc_test_server_t srv;
+    bc_socket_t mine;
+    char number[8];
+    memset(&srv, 0, sizeof(srv));
+    CHECK(bc_net_init());
+    snprintf(number, sizeof(number), "%d", SD_LAN_PORT);
+    g_test_server_args[0] = "--lan-port";
+    g_test_server_args[1] = number;
+
+    g_test_server_lan = true;       /* without the flag it is answered there */
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(answers_on((u16)SD_LAN_PORT, 50));
+    test_server_stop(&srv);
+
+    g_test_server_lan = false;      /* with it the port stays free for another */
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+    CHECK(bc_socket_open_at(&mine, htonl(0x7F000001), (u16)SD_LAN_PORT));
+    bc_socket_close(&mine);
+    CHECK(!answers_on((u16)SD_LAN_PORT, 10));
+done:
+    g_test_server_lan = false;
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
+/* Whether the server, given these, says this and ends by itself. Should it start
+ * after all, this waits and the runner's limit ends it. */
+static bool refuses(const char *args, const char *says)
+{
+    char command[256], line[512];
+    bool said = false;
+    snprintf(command, sizeof(command),
+             SD_SERVER " --no-master --bind 127.0.0.1 --no-log-file %s 2>&1", args);
+    FILE *p = popen(command, "r");
+    if (!p) return false;
+    while (fgets(line, sizeof(line), p))
+        if (strstr(line, says)) said = true;
+    return pclose(p) != 0 && said;
+}
+
+TEST(a_lan_port_that_is_none_is_refused)
+{
+    ASSERT(refuses("-p 29989 --lan-port bad", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 0", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 72036", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --lan-port 6500x", "1 to 65535"));
+}
+
+/* Every other number on the command line is refused the same way. */
+TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
+{
+    static const struct { const char *args, *says; } wrong[] = {
+        { "-p x", "-p wants" },               { "-p 0", "-p wants" },
+        { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
+        { "--max 10", "--max wants" },        { "--max 8x", "--max wants" },
+        { "--system 0", "--system wants" },   { "--system 10", "--system wants" },
+        { "--time-limit 0", "--time-limit wants" },
+        { "--time-limit 255", "--time-limit wants" },
+        { "--frag-limit ten", "--frag-limit wants" },
+        { "--frag-limit 256", "--frag-limit wants" },
+        { "--restart-after -1", "--restart-after wants" },
+    };
+    for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        char args[128];
+        snprintf(args, sizeof(args), "-p 29989 %s", wrong[i].args);
+        ASSERT(refuses(args, wrong[i].says));
+    }
+}
+
+/* A mistyped option must not be passed over: one of them keeps a server unlisted. (None
+ * of these is a mistyped --no-master, and refuses() gives the real one in front.) */
+TEST(an_unknown_option_or_one_without_its_value_is_refused)
+{
+    ASSERT(refuses("-p 29989 --colision", "unknown option --colision, did you mean --collision?"));
+    ASSERT(refuses("-p 29989 --zebra", "unknown option --zebra (see --help)"));
+    ASSERT(refuses("-p 29989 stray", "unknown option stray"));
+    ASSERT(refuses("-p 29989 --password", "--password wants a value"));
+    ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
+    ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
+    ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
+    /* Taken as the password, not as the option: the run ends at the bad port after it. */
+    ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
+    ASSERT(refuses("-p 29989 --pasword=sesame", "unknown option --pasword, did you mean --password?"));
+    ASSERT(!refuses("-p 29989 --pasword=sesame", "sesame"));
+}
+
+/* Which of the [[modules]] is at fault, and not a line inside a text of several lines. */
+TEST(a_warning_names_the_right_line_of_several_that_look_alike)
+{
+    static const char *const says[] = {
+        "test_door_lines.toml line 1: gamespy wants a section, [gamespy], and is passed over",
+        "line 8: [game].difficulty is not used yet",
+        "line 14: [modules].dll is not of the kind it takes",
+    };
+    FILE *f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("gamespy = false\n[server]\nmotd = \"\"\"\n[game]\ndifficulty = 9\n\"\"\"\n"
+          "[game]\ndifficulty = 2\n"
+          "[[modules]]\nname = \"a\"\ndll = \"a.so\"\n[[modules]]\nname = \"b\"\ndll = 23\n", f);
+    fclose(f);
+    size_t i = 0;
+    while (i < sizeof(says) / sizeof(says[0]) &&
+           refuses("-p 29989 --config test_door_lines.toml --lan-port bad", says[i]))
+        i++;
+    f = fopen("test_door_lines.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[modules]\nname = \"a\"\n", f);
+    fclose(f);
+    bool single = refuses("-p 29989 --config test_door_lines.toml --lan-port bad",
+                          "line 1: [modules] wants [[modules]] sections");
+    remove("test_door_lines.toml");
+    ASSERT_EQ_INT((int)(sizeof(says) / sizeof(says[0])), (int)i);
+    ASSERT(single);
+}
+
+/* Warned about with its line, and passed over. The bad --lan-port ends the run after
+ * the file has been read. */
+TEST(what_the_file_holds_that_is_no_setting_is_named_with_its_line)
+{
+    static const char *const says[] = {
+        "test_door_odd.toml line 2: [game].colision_damage is no setting and is passed "
+        "over, did you mean collision_damage?",
+        "line 3: [game].friendly_fire = false changes nothing",
+        "line 4: [game].difficulty is not used yet",
+        "line 6: [gamespy].enabled is not of the kind it takes",
+        "line 7: [gmespy] is no section and is passed over, did you mean gamespy?",
+    };
+    FILE *f = fopen("test_door_odd.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[game]\ncolision_damage = true\nfriendly_fire = false\ndifficulty = 2\n"
+          "[gamespy]\nenabled = \"no\"\n[gmespy]\n", f);
+    fclose(f);
+    size_t i = 0;
+    while (i < sizeof(says) / sizeof(says[0]) &&
+           refuses("-p 29989 --config test_door_odd.toml --lan-port bad", says[i]))
+        i++;
+    remove("test_door_odd.toml");
+    ASSERT_EQ_INT((int)(sizeof(says) / sizeof(says[0])), (int)i);
+}
+
+/* The port is the LAN query port's, which only a server that leaves that one alone may
+ * not take: so the refusal shows the file's setting was followed. */
+TEST(gamespy_switched_off_in_the_file_is_off)
+{
+    static const char *const files[] = { "[gamespy]\nenabled = false\n",
+                                         "[gamespy]\nlan_discovery = false\n" };
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen("test_door_quiet.toml", "w");
+        ASSERT(f != NULL);
+        fputs(files[i], f);
+        fclose(f);
+        bool refused = refuses("-p 6500 --config test_door_quiet.toml", "takes it");
+        remove("test_door_quiet.toml");
+        ASSERT(refused);
+    }
+}
+
+TEST(no_log_file_holds_against_a_file_named_in_server_toml)
+{
+    FILE *f = fopen("test_door_log.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[server]\nlog_file = \"test_door_log.log\"\n", f);
+    fclose(f);
+    remove("test_door_log.log");
+    /* refuses() gives --no-log-file; this run ends after the log would be open. */
+    bool refused = refuses("--no-lan -p 6500 --config test_door_log.toml", "takes it");
+    f = fopen("test_door_log.log", "r");
+    bool written = f != NULL;
+    if (f) fclose(f);
+    remove("test_door_log.log");
+    remove("test_door_log.toml");
+    ASSERT(refused);
+    ASSERT(!written);
+}
+
+static const obc_engine_api_t *g_connected_api;
+
+static void note_connected(const obc_engine_api_t *api, obc_event_ctx_t *ctx)
+{
+    (void)ctx;
+    g_connected_api = api;
+}
+
+/* A module's handler calls through the table it is handed: it has to be there. */
+TEST(a_module_hears_of_a_connection_with_the_engines_table)
+{
+    static obc_module_loader_t loader;
+    static obc_server_cfg_t cfg;
+    guest_t a = NO_GUEST;
+    obc_config_defaults(&cfg);
+    g_connected_api = NULL;
+    obc_event_bus_init();
+    CHECK(obc_module_loader_init(&loader, &cfg) == 0);
+    CHECK(obc_event_subscribe(OBC_EVENT_PLAYER_CONNECTED, note_connected, 0) == 0);
+    CHECK(open_server(2));
+    CHECK(open_guest(&a));
+    ask_in(&a, 1);
+    CHECK(g_connected_api == &loader.api);
+done:
+    obc_module_loader_shutdown(&loader);
+    obc_event_bus_shutdown();
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* The ends of the ranges, and no limit at all, are taken. */
+TEST(settings_at_the_ends_of_their_ranges_are_taken)
+{
+    static const char *const args[] = { "--max", "9", "--system", "9", "--time-limit", "-1",
+                                        "--frag-limit", "254" };
+    bc_test_server_t srv;
+    memset(&srv, 0, sizeof(srv));
+    CHECK(bc_net_init());
+    memcpy(g_test_server_args, args, sizeof(args));
+    CHECK(test_server_start(&srv, SD_PORT, SD_MANIFEST));
+done:
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    test_server_stop(&srv);
+    bc_net_shutdown();
+}
+
+TEST(a_wrong_number_in_the_file_is_refused)
+{
+    FILE *f = fopen("test_door_bad.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[game]\nsystem = 12\n", f);
+    fclose(f);
+    bool refused = refuses("-p 29989 --config test_door_bad.toml",
+                           "test_door_bad.toml: [game].system = 12");
+    remove("test_door_bad.toml");
+    ASSERT(refused);
+}
+
+/* On its defaults the server would have no password. */
+TEST(a_file_that_is_not_there_or_cannot_be_read_is_refused)
+{
+    ASSERT(refuses("-p 29989 --config test_door_none.toml", "no file test_door_none.toml"));
+    ASSERT(refuses("-p 29989 --config tests", "not starting with tests"));
+}
+
+TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
+{
+    ASSERT(refuses("--no-lan -p 6500", "takes it"));
+}
+
 TEST_MAIN_BEGIN()
     RUN(wrong_password_is_told_nothing_but_to_go);
     RUN(banned_by_either_address);
@@ -654,11 +1020,26 @@ TEST_MAIN_BEGIN()
     RUN(refused_player_can_try_again);
     RUN(between_rounds_a_player_waits);
     RUN(between_rounds_refused_after_45_seconds);
+    RUN(who_waits_is_not_told_to_the_browser);
     RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);
     RUN(silent_player_is_dropped_after_45_seconds);
+    RUN(no_lan_leaves_the_query_port_alone);
+    RUN(a_lan_port_that_is_none_is_refused);
+    RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
+    RUN(a_wrong_number_in_the_file_is_refused);
+    RUN(a_file_that_is_not_there_or_cannot_be_read_is_refused);
+    RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);
+    RUN(settings_at_the_ends_of_their_ranges_are_taken);
+    RUN(an_unknown_option_or_one_without_its_value_is_refused);
+    RUN(what_the_file_holds_that_is_no_setting_is_named_with_its_line);
+    RUN(a_warning_names_the_right_line_of_several_that_look_alike);
+    RUN(gamespy_switched_off_in_the_file_is_off);
+    RUN(no_log_file_holds_against_a_file_named_in_server_toml);
+    RUN(a_module_hears_of_a_connection_with_the_engines_table);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);
 #endif

@@ -8,7 +8,7 @@
  * Covers:
  *   - Relay-only opcodes: StopFiringAt, ClientEvent, TorpTypeChange
  *   - Absorbed opcodes: PythonEvent2 (C->S only, not relayed)
- *   - Warp anti-cheat: alive relay
+ *   - Warp start relay, from a player with a ship
  *   - RequestObj
  *   - TeamMessage relay
  *   - Graceful disconnect (transport 0x06)
@@ -20,11 +20,12 @@
 #include "openbc/game_builders.h"
 #include "openbc/game_events.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 #include <stdio.h>
 #include <string.h>
 
 /* --- Configuration --- */
-#define OC_PORT         29950
+#define OC_PORT         29840
 #define OC_MANIFEST     "tests/fixtures/manifest.json"
 #define OC_GAME_DIR     "tests/fixtures/"
 #define OC_TIMEOUT      2000
@@ -38,7 +39,7 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     /* Minimum: opcode(1) + owner(1) + team(1) + blob.
      * Blob must be >= 16 bytes for the server to parse the ship header.
      * Format: [prefix:4][object_id:i32][species_id:u8][pos:3xf32] = 21 bytes */
-    u8 blob[64];
+    u8 blob[256];
     memset(blob, 0, sizeof(blob));
     /* the class of a ship */
     blob[0] = 0x08; blob[1] = 0x80; blob[2] = 0x00; blob[3] = 0x00;
@@ -49,7 +50,8 @@ static int build_synthetic_spawn(u8 *buf, int buf_size, u8 owner_slot, u8 team_i
     blob[8] = 1;
     /* pos_x, pos_y, pos_z (f32 LE) = (0, 0, 0) */
     /* Already zeroed */
-    int blob_len = 21;
+    int blob_len = test_ship_systems(blob, (int)sizeof(blob));
+    if (blob_len < 0) return -1;
 
     return bc_build_object_create_team(buf, buf_size, owner_slot, team_id,
                                         blob, blob_len);
@@ -157,13 +159,13 @@ static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 }
 
 /* ======================================================================
- * Warp anti-cheat
+ * Warp
  * ====================================================================== */
 
-static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
+static void start_warp_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 {
-    /* Newly-connected client has max HP, so StartWarp should relay */
-    u8 payload[32];
+    /* A has a ship by now: what the server keeps of it must not stand in the way. */
+    u8 payload[64];
     int len = test_event_message(payload, BC_OP_START_WARP, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
 
@@ -198,7 +200,7 @@ static void request_obj_found_resends_spawn(bc_test_client_t *cA,
 {
     /* Client A must first send ObjCreateTeam so the server caches its spawn.
      * First joiner = internal slot 1, game_slot 0, ship = bc_make_ship_id(0). */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(cA, spawn, spawn_len));
@@ -286,15 +288,15 @@ static void graceful_disconnect_removes_peer(void)
     bc_test_server_t srv2;
     bc_test_client_t cA, cB;
 
-    CHECK(test_server_start(&srv2, OC_PORT + 10, OC_MANIFEST));
+    CHECK(test_server_start(&srv2, OC_PORT + 1, OC_MANIFEST));
 
-    if (!test_client_connect(&cA, OC_PORT + 10, "DiscoA", 0, OC_GAME_DIR)) {
+    if (!test_client_connect(&cA, OC_PORT + 1, "DiscoA", 0, OC_GAME_DIR)) {
         test_server_stop(&srv2);
         CHECK(false);
         return;
     }
 
-    if (!test_client_connect(&cB, OC_PORT + 10, "DiscoB", 0, OC_GAME_DIR)) {
+    if (!test_client_connect(&cB, OC_PORT + 1, "DiscoB", 0, OC_GAME_DIR)) {
         test_client_disconnect(&cA);
         test_server_stop(&srv2);
         CHECK(false);
@@ -306,7 +308,7 @@ static void graceful_disconnect_removes_peer(void)
 
     /* Client A must have a ship for the server to tell of its end.
      * First joiner = internal slot 1, game_slot 0. */
-    u8 spawn[64];
+    u8 spawn[320];
     int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
     CHECK(spawn_len > 0);
     CHECK(test_client_send_reliable(&cA, spawn, spawn_len));
@@ -369,6 +371,19 @@ int main(void)
     test_client_drain(&clientA, 500);
     test_client_drain(&clientB, 500);
 
+    /* A has a ship, as a player in a game has: what the server checks of a ship it
+     * checks only then. */
+    u8 spawn[320];
+    int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
+    if (spawn_len <= 0 || !test_client_send_reliable(&clientA, spawn, spawn_len)) {
+        printf("SETUP FAILED: client A's ship\n");
+        test_client_disconnect(&clientB);
+        test_client_disconnect(&clientA);
+        test_server_stop(&srv);
+        return 1;
+    }
+    test_client_drain(&clientB, 500);
+
     /* Relay tests */
 #define RUN2(fn) do { \
     int before = g_fail; \
@@ -390,7 +405,7 @@ int main(void)
     RUN2(client_event_dropped);
     RUN2(python_event2_absorbed);
     RUN2(torp_type_change_relay);
-    RUN2(start_warp_alive_relays);
+    RUN2(start_warp_relays);
     RUN1(request_obj_gone_gets_no_answer, &clientB);
     RUN2(request_obj_found_resends_spawn);
     RUN2(team_message_relay);

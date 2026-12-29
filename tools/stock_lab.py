@@ -18,7 +18,9 @@ pictures handed over, surfaces locked (only when drawn), turns of its loop.
 LAB holds the folders "dedi" and "client".
 """
 import argparse
+import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -30,8 +32,24 @@ from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+# Files a traced game writes into its own folder, and what each is kept as.
+TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
+# No window minimized, the host's neither: a drawn game that is, does not get on at the
+# main menu (no tick, so no press) and a drawn host does not answer the search for it.
+SHOWN = False
+
+
+def fine_time(fields):
+    """A drawn game that went through the main menu reckons in single precision from
+    then on: the time of its pilot's lines moves in steps of 128 s. Such a line gets
+    the time it was read instead, a fraction of a second late."""
+    try:
+        if float(fields[1]) % 128 == 0:
+            fields[1] = "%.3f" % game_clock.now()
+    except ValueError:
+        pass
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
 
 
@@ -54,15 +72,116 @@ def hold(folder, name="lab.lock"):
     return lock
 
 
+def start_with_us(command, **how):
+    """Start a program that does not outlive this one, nor does what it starts itself: a
+    game left over would go on in a folder whose lock is free again. Returns the process
+    and what to close when it has ended; on Windows a job that ends all in it when the last
+    handle on it goes, as it does when this program is killed."""
+    if os.name != "nt":                 # only the tests run here
+        return subprocess.Popen(command, **how), None
+    import ctypes
+    from ctypes import wintypes
+
+    class Limits(ctypes.Structure):     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", wintypes.DWORD),
+                    ("sizes", ctypes.c_size_t * 2), ("active", wintypes.DWORD),
+                    ("affinity", ctypes.c_size_t), ("classes", wintypes.DWORD * 2),
+                    ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    kernel.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int,
+                                               ctypes.c_void_p, wintypes.DWORD)
+    kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    resume = ctypes.WinDLL("ntdll").NtResumeProcess
+    resume.argtypes = (wintypes.HANDLE,)
+
+    job = kernel.CreateJobObjectW(None, None)
+    limits = Limits(flags=0x2000)                           # kill on job close
+    if not job or not kernel.SetInformationJobObject(job, 9, ctypes.byref(limits),
+                                                     ctypes.sizeof(limits)):
+        why = ctypes.WinError(ctypes.get_last_error())
+        if job:
+            kernel.CloseHandle(job)
+        raise why
+    process = None
+    try:
+        # It waits until it is in the job, or what it starts at once would not be.
+        process = subprocess.Popen(command, creationflags=0x4, **how)  # suspended
+        if not kernel.AssignProcessToJobObject(job, int(process._handle)) or \
+                resume(int(process._handle)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    except BaseException:
+        if process:
+            process.kill()      # it may not be in the job yet
+        kernel.CloseHandle(job)
+        raise
+    return process, lambda: kernel.CloseHandle(job)
+
+
+def capturing(launcher):
+    """Whether the games are to keep the step trace and the packet log: a file
+    data/capture.on among the programs, which a farm sends on with them, or the
+    two variables."""
+    if launcher and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                                "data", "capture.on")):
+        return True
+    return os.environ.get("OPENBC_PILOT_TRACE") == "1" \
+        or bool(os.environ.get("OPENBC_PACKET_LOG"))
+
+
+STARTS = {}     # game -> where its clock began, each time it was started (clock_start)
+
+
+def applied_start(text):
+    """Where the helper begins the clock for this text: openbc_game_start of
+    steady_clock/game_start.h, which takes 60000 for what it cannot use."""
+    text = str(text)
+    if not text or len(text) > 11 or text.strip("0123456789") or int(text) > 600000:
+        return 60000
+    return max(int(text), 60000)
+
+
+def clock_start(launcher, game):
+    """The milliseconds at which this game's clock is to begin, None for the helper's
+    own 60000. OPENBC_GAME_START names them for every game. Else a file data/start.draw
+    among the programs, which a farm sends on with them, has them drawn, each game its
+    own; a run is repeated by writing into it what its run.json says under
+    "game start ms", which is what the helper applies (applied_start). None, and nothing
+    recorded, where the game keeps Windows' own clocks."""
+    # as clock_dll.c reads it: one character, whatever it is
+    if len(os.environ.get("OPENBC_CLOCK_KEEP_ALL", "")) == 1:
+        return None
+    given = os.environ.get("OPENBC_GAME_START")
+    if not given:
+        asked = launcher and os.path.join(os.path.dirname(os.path.abspath(launcher)),
+                                          "data", "start.draw")
+        if not asked or not os.path.exists(asked):
+            return None
+        with open(asked, encoding="utf-8") as f:
+            text = f.read().strip()
+        again = json.loads(text).get(game, []) if text else []
+        turn = len(STARTS.get(game, []))
+        given = again[turn] if turn < len(again) else \
+            random.SystemRandom().randint(60000, 600000)
+    at = applied_start(given)
+    STARTS.setdefault(game, []).append(at)
+    return at
+
+
 class StockGame:
     """One running copy of the game."""
 
-    def __init__(self, folder, options, log, launcher=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.settings = settings or {}  # lines of options.cfg for as long as it runs
+        self.were = {}
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
         self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
@@ -80,7 +199,8 @@ class StockGame:
         self.what = ("Host" if self.role == "dedi" else
                      f"Player {options[options.index('-Name') + 1]}")
         self.window = Window(self.exe, FIRST_WINDOW + slot, self.what,
-                             minimize=self.role == "dedi" or MINIMIZE)
+                             minimize=not SHOWN and (self.role == "dedi" or MINIMIZE),
+                             behind=SHOWN)
         self.together = [self]          # the games to listen to while waiting for one
         if self.role == "dedi":
             self.doing("running", "ORIGINAL")
@@ -92,7 +212,18 @@ class StockGame:
 
     def __enter__(self):
         self.lock = hold(self.folder)
-        for name in ("pilot.cfg", "orders.cfg"):
+        try:
+            self.begin()
+        except BaseException:           # no __exit__ follows: the folder is free again
+            try:
+                self.put_back()
+            finally:
+                self.lock.close()
+            raise
+        return self
+
+    def begin(self):
+        for name in ("pilot.cfg", "orders.cfg") + tuple(TRACES):
             path = os.path.join(self.folder, name)
             for wait in range(100):     # the game before may still be closing
                 try:
@@ -115,17 +246,30 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.orders.get("join") and "-Name" in self.options:
+            with open(path, "rb") as f:
+                named = with_player_name(f.read(),
+                                         self.options[self.options.index("-Name") + 1])
+            write_whole(path, named)
+        if self.settings:
+            self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+        if capturing(self.launcher):
+            self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
         environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
-        self.process = subprocess.Popen(start + [self.exe] + self.options,
-                                        cwd=self.folder, env=environment)
+            at = clock_start(self.launcher, self.what)
+            if at is not None:
+                environment["OPENBC_GAME_START"] = str(at)
+            if capturing(self.launcher):
+                environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
+        self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
+                                                  cwd=self.folder, env=environment)
         self.began = time.monotonic()
-        return self
 
     def __exit__(self, *_):
         self.ended = time.monotonic()
@@ -142,11 +286,43 @@ class StockGame:
         else:               # only the tests run here, and have no launcher in between
             self.process.kill()
         self.process.wait()
-        self.keep_device()
-        if getattr(self, "lock", None):
-            self.lock.close()
-        self.log.close()
-        self.track.close()
+        if getattr(self, "let_go", None):
+            self.let_go()
+        try:
+            self.keep_device()
+            self.put_back()
+        finally:                # the game has ended, whatever becomes of its settings
+            try:
+                self.keep_traces()      # before the folder is another runner's to use
+            finally:
+                if getattr(self, "lock", None):
+                    self.lock.close()
+                self.log.close()
+                self.track.close()
+
+    def keep_traces(self):
+        """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
+        for name, kind in TRACES.items():
+            path = os.path.join(self.folder, name)
+            for wait in range(100):     # the game may not have let go of it yet
+                try:
+                    if os.path.exists(path):
+                        os.replace(path, path + ".kept")
+                    # also what an earlier try renamed and could not move
+                    if os.path.exists(path + ".kept"):
+                        shutil.move(path + ".kept", os.path.splitext(self.log.name)[0] + kind)
+                    break
+                except PermissionError:
+                    if wait == 99:
+                        print(f"kept in the game's folder, still held: {path}")
+                        break
+                    time.sleep(0.2)
+
+    def put_back(self):
+        """The lines set for this game, as they were; the rest is the game's to write."""
+        if self.were:
+            set_options(os.path.join(self.folder, "options.cfg"), self.were, self.settings)
+            self.were = {}
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""
@@ -238,6 +414,7 @@ class StockGame:
         if found and min(found) > self.next:
             self.next = min(found)      # more came than the file holds
         while self.next in found:
+            fine_time(found[self.next])
             new.append(found[self.next])
             self.log.write("\t".join(found[self.next]) + "\n")
             self.track_line(found[self.next])
@@ -279,6 +456,51 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      ["-Dedicated", "-Mission", mission]
                      + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
+
+
+def write_whole(path, data):
+    """The file with these bytes, in one step: it is never left cut short."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+    os.replace(path + ".new", path)
+
+
+def with_player_name(options, name):
+    """options.cfg with this player's name. A game joining through the menus takes it from
+    there, not from -Name, and a farm's copy of the game comes without it."""
+    line = b"Player Name-" + name.encode("utf-16-le") + b"\r\n"
+    found = re.search(rb"(?m)^Player Name-[^\n]*\n", options)
+    if found:
+        return options[:found.start()] + line + options[found.end():]
+    head = re.search(rb"(?m)^\[Multiplayer Options\]\r?\n", options)
+    if head:
+        return options[:head.end()] + line + options[head.end():]
+    return options + b"[Multiplayer Options]\r\n" + line
+
+
+def set_options(path, settings, wrote=None):
+    """Set lines of a game's options file, each named by what it begins with, and say what
+    they held. Every line has to be there once; else the file is left as it was.
+    With wrote, what was set before: a line still holding exactly that is replaced as a
+    whole, even where a byte of it is that of a line's end."""
+    with open(path, "rb") as f:
+        data = f.read()
+    were = {}
+    for start, value in settings.items():
+        line = rb"(?m)^(" + re.escape(start) + rb")([^\r\n]*)"
+        found = re.findall(line, data)
+        if len(found) != 1:
+            raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
+        were[start] = found[0][1]
+        if wrote and start in wrote:
+            exact = rb"(?m)^(" + re.escape(start) + rb")" + re.escape(wrote[start]) \
+                    + rb"(?=\r\n|\n|\Z)"
+            if len(re.findall(exact, data)) == 1:
+                data = re.sub(exact, lambda m, value=value: m.group(1) + value, data)
+                continue
+        data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
+    write_whole(path, data)
+    return were
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",

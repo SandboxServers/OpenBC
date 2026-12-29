@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Tests of the runner of the original game, with no game: what a half-written file of
 the pilot's gives, and that closing ends the game whatever goes wrong."""
+import json
 import os
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_lab import StockGame, hold                        # noqa: E402
+import stock_lab                                                  # noqa: E402
+from stock_lab import StockGame, hold, start_with_us, set_options  # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
                   "-", "0"])
@@ -86,6 +88,69 @@ def one_game_to_a_folder(folder):
     return True
 
 
+def free(folder):
+    try:
+        hold(folder).close()
+    except RuntimeError:
+        return False
+    return True
+
+
+def failed_start_frees_the_folder(folder):
+    """A game that could not be started does not keep its folder."""
+    g = game(folder)            # there is no options.cfg to read
+    try:
+        with g:
+            return False
+    except FileNotFoundError:
+        pass
+    finally:
+        g.log.close()
+        g.track.close()
+    return free(g.folder)
+
+
+def lost_settings_free_the_folder(folder):
+    """Nor does one whose settings are gone when it ends."""
+    g = game(folder)
+    g.lock = hold(g.folder)
+    g.device = b"Display Device=a card"
+    g.process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        g.end()
+        return False
+    except FileNotFoundError:
+        pass
+    return free(g.folder) and g.log.closed and g.track.closed
+
+
+def failed_starts_leave_no_handle(_):
+    """What is made for a program that then can't be started is closed again."""
+    if os.name != "nt":
+        return True
+    import ctypes
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+
+    def handles():
+        n = ctypes.c_ulong()
+        kernel.GetProcessHandleCount(ctypes.c_void_p(kernel.GetCurrentProcess()),
+                                     ctypes.byref(n))
+        return n.value
+
+    def fails():
+        try:
+            start_with_us(["no such program"])
+        except FileNotFoundError:
+            return
+        raise AssertionError("it started")
+    fails()                             # what the first call loads stays
+    before = handles()
+    for _ in range(50):
+        fails()
+    return handles() - before < 25
+
+
 def keeps_device(folder):
     """A game not drawn leaves the copy's display setting as it found it."""
     g = game(folder)
@@ -101,6 +166,43 @@ def keeps_device(folder):
                             b"Display Depth|32\r\n")
 
 
+RUNNER = """
+import subprocess, sys, time
+sys.path.insert(0, sys.argv[1])
+from stock_lab import start_with_us
+starts = "import subprocess, sys, time;" \\
+         "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);" \\
+         "print(p.pid, flush=True); time.sleep(60)"
+kept = start_with_us([sys.executable, "-c", starts], stdout=subprocess.PIPE, text=True)
+print(kept[0].pid, kept[0].stdout.readline().strip(), flush=True)
+time.sleep(60)
+"""
+
+
+def ends_with_its_runner(folder):
+    """A runner that is killed takes its game along, and what the launcher started."""
+    if os.name != "nt":
+        return True                     # the games run on Windows only
+    import ctypes
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    path = os.path.join(folder, "runner.py")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(RUNNER)
+    tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
+    runner = subprocess.Popen([sys.executable, path, tools], stdout=subprocess.PIPE, text=True)
+    pids = [int(x) for x in runner.stdout.readline().split()]
+    handles = [ctypes.c_void_p(kernel.OpenProcess(0x100000, False, pid)) for pid in pids]
+    lived = [kernel.WaitForSingleObject(h, 0) == 0x102 for h in handles]
+    runner.kill()
+    runner.wait()
+    ended = [kernel.WaitForSingleObject(h, 5000) == 0 for h in handles]
+    for h in handles:
+        kernel.CloseHandle(h)
+    runner.stdout.close()
+    return len(pids) == 2 and all(h.value for h in handles) and all(lived) and all(ended)
+
+
 def state_now(folder):
     """The state it is in is told without waiting: the last one it reported."""
     g = game(folder)
@@ -114,10 +216,106 @@ def state_now(folder):
     return not before and flying and not gone
 
 
+def put_back_is_exact(folder):
+    """A written value with the byte of a line's end in it leaves nothing behind; a
+    line the game has rewritten since still goes back."""
+    path = os.path.join(folder, "options.cfg")
+    had = b"Game Name-M\x00y\x00\r\nB|2\r\n"
+    with open(path, "wb") as f:
+        f.write(had)
+    wrote = {b"Game Name-": "\u010a".encode("utf-16-le")}
+    were = set_options(path, wrote)
+    set_options(path, were, wrote)
+    with open(path, "rb") as f:
+        exact = f.read() == had
+    with open(path, "wb") as f:
+        f.write(had.replace(b"M\x00y\x00", b"g\x00"))
+    set_options(path, were, wrote)
+    with open(path, "rb") as f:
+        return exact and f.read() == had
+
+
+def failed_restore_frees_the_folder(folder):
+    """A start that fails, and whose settings then can't be put back, lets the folder go."""
+    g = game(folder)
+
+    def no(*_):
+        raise OSError("full")
+
+    g.begin, g.put_back = no, no
+    try:
+        with g:
+            return False
+    except OSError:
+        pass
+    finally:
+        g.log.close()
+        g.track.close()
+    return free(g.folder)
+
+
+def clock_starts(folder):
+    """No start unless one is asked for; drawn ones are each game's own, within the
+    helper's bounds, and are flown again from what was recorded."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    os.environ.pop("OPENBC_GAME_START", None)
+    stock_lab.STARTS.clear()
+    if stock_lab.clock_start(launcher, "Host") is not None or stock_lab.STARTS:
+        return False
+    os.mkdir(os.path.join(folder, "data"))
+    asked = os.path.join(folder, "data", "start.draw")
+    open(asked, "w").close()
+    chance = stock_lab.random.SystemRandom
+    draws = iter((70000, 80000, 90000))     # not the system's chance: it may repeat
+    stock_lab.random.SystemRandom = lambda: type("D", (), {"randint": lambda self, a, b: next(draws)})()
+    try:
+        drawn = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    finally:
+        stock_lab.random.SystemRandom = chance
+    record = {k: list(v) for k, v in stock_lab.STARTS.items()}
+    with open(asked, "w", encoding="utf-8") as f:
+        json.dump(record, f)
+    stock_lab.STARTS.clear()
+    again = [stock_lab.clock_start(launcher, g) for g in ("Host", "Player A", "Host")]
+    return again == drawn == [70000, 80000, 90000]
+
+
+def clock_starts_as_applied(folder):
+    """What is recorded is what the helper does: its bounds, its fallback, or nothing."""
+    launcher = os.path.join(folder, "openbc-play.exe")
+    kept = {k: os.environ.pop(k, None) for k in ("OPENBC_GAME_START", "OPENBC_CLOCK_KEEP_ALL")}
+    stock_lab.STARTS.clear()
+    try:
+        got = []
+        for text in ("700000", "90000ms", "5", "600000", " 90000"):
+            os.environ["OPENBC_GAME_START"] = text
+            got.append(stock_lab.clock_start(launcher, "Host"))
+        if got != [60000, 60000, 60000, 600000, 60000] or stock_lab.STARTS != {"Host": got}:
+            return False
+        stock_lab.STARTS.clear()
+        os.environ["OPENBC_GAME_START"] = "90000"
+        os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
+        return stock_lab.clock_start(launcher, "Host") is None and not stock_lab.STARTS
+    finally:
+        stock_lab.STARTS.clear()
+        for name, value in kept.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
-             ("one game to a folder", one_game_to_a_folder)]
+             ("one game to a folder", one_game_to_a_folder),
+             ("a failed start frees the folder", failed_start_frees_the_folder),
+             ("lost settings free the folder", lost_settings_free_the_folder),
+             ("failed starts leave no handle", failed_starts_leave_no_handle),
+             ("settings go back exactly", put_back_is_exact),
+             ("a failed restore frees the folder", failed_restore_frees_the_folder),
+             ("a killed runner takes its game along", ends_with_its_runner),
+             ("a game's clock start is drawn and repeated", clock_starts),
+             ("the start recorded is the one applied", clock_starts_as_applied)]
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

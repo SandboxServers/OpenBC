@@ -3,6 +3,21 @@
  * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's
  * part itself, started with "--as-game" and the like. */
 #include "test_util.h"
+#include "../tools/steady_clock/game_start.h"
+
+TEST(a_start_is_taken_only_within_its_bounds)
+{
+    ASSERT_EQ_INT(openbc_game_start(NULL), 60000);
+    ASSERT_EQ_INT(openbc_game_start(""), 60000);
+    ASSERT_EQ_INT(openbc_game_start("60000"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("412345"), 412345);
+    ASSERT_EQ_INT(openbc_game_start("600000"), 600000);
+    ASSERT_EQ_INT(openbc_game_start("59999"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("600001"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("99999999999999999999"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("-90000"), 60000);
+    ASSERT_EQ_INT(openbc_game_start("90000ms"), 60000);
+}
 
 #ifndef _WIN32
 TEST(launcher_is_for_windows_only)
@@ -11,6 +26,7 @@ TEST(launcher_is_for_windows_only)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_start_is_taken_only_within_its_bounds);
     RUN(launcher_is_for_windows_only);
 TEST_MAIN_END()
 #else
@@ -21,6 +37,7 @@ TEST_MAIN_END()
 #include <mmsystem.h>
 #include <ddraw.h>
 #include <d3d.h>
+#include <ras.h>
 #include <stdbool.h>
 
 enum { TICK = 1, TIME = 2, COUNTER = 4 };
@@ -46,6 +63,16 @@ static int as_game(void)
     if (!half_second(GetTickCount() - tick) || !half_second(timeGetTime() - time) ||
         !half_second(counter_ms() - counter)) return 99;
     return fresh;
+}
+
+/* 0 if every clock begins at about OPENBC_GAME_START */
+static int as_late_game(void)
+{
+    double at = atof(getenv("OPENBC_GAME_START"));
+    double clocks[3] = { GetTickCount(), timeGetTime(), counter_ms() };
+    for (int i = 0; i < 3; i++)
+        if (clocks[i] < at || clocks[i] >= at + 15000.0) return i + 1;
+    return 0;
 }
 
 /* Opens the game's port and talks to itself there, and says which one it really was */
@@ -198,6 +225,35 @@ static int as_renderer(void)
     return 0;
 }
 
+/* Asks for a dial-up connection the way the game does: 0 when one is connected */
+static int as_dialling_game(void)
+{
+    typedef DWORD (APIENTRY *lines_fn)(LPRASCONNA, LPDWORD, LPDWORD);
+    typedef DWORD (APIENTRY *status_fn)(HRASCONN, LPRASCONNSTATUSA);
+    HMODULE ras = LoadLibraryA("RASAPI32.DLL");
+    if (!ras) return 2;
+    FARPROC found[2] = { GetProcAddress(ras, "RasEnumConnectionsA"),
+                         GetProcAddress(ras, "RasGetConnectStatusA") };
+    lines_fn lines;
+    status_fn state;
+    memcpy(&lines, &found[0], sizeof(lines));
+    memcpy(&state, &found[1], sizeof(state));
+    RASCONNA line;
+    DWORD bytes = sizeof(line), count = 0;
+    memset(&line, 0, sizeof(line));
+    line.dwSize = sizeof(line);
+    if (lines(&line, &bytes, &count) != 0) return 3;
+    for (DWORD i = 0; i < count && i < 1; i++) {
+        RASCONNSTATUSA status;
+        memset(&status, 0, sizeof(status));
+        status.dwSize = sizeof(status);
+        if (state(line.hrasconn, &status) == 0 && status.dwError == 0 &&
+            status.rasconnstate == RASCS_Connected)
+            return 0;
+    }
+    return 1;
+}
+
 static int launch(const char *options, const char *game_options)
 {
     static char self[MAX_PATH], folder[MAX_PATH], command[4 * MAX_PATH];
@@ -224,6 +280,18 @@ static int launch(const char *options, const char *game_options)
 TEST(clocks_start_near_zero_and_keep_time)
 {
     ASSERT_EQ_INT(launch("", "--as-game"), TICK | TIME | COUNTER);
+}
+
+TEST(a_game_can_be_given_another_start)
+{
+    SetEnvironmentVariableA("OPENBC_GAME_START", "412345");
+    int result = launch("", "--as-late-game");
+    SetEnvironmentVariableA("OPENBC_GAME_START", NULL);
+    ASSERT_EQ_INT(result, 0);
+    SetEnvironmentVariableA("OPENBC_GAME_START", "700000");     /* too late: as none */
+    result = launch("", "--as-game");
+    SetEnvironmentVariableA("OPENBC_GAME_START", NULL);
+    ASSERT_EQ_INT(result, TICK | TIME | COUNTER);
 }
 
 TEST(performance_counter_can_be_left_alone)
@@ -276,21 +344,35 @@ TEST(the_game_can_run_without_drawing)
     ASSERT_EQ_INT(step, 0);
 }
 
+TEST(the_game_can_be_told_it_is_on_a_modem)
+{
+    SetEnvironmentVariableA("OPENBC_GAME_MODEM", "1");
+    int on = launch("", "--as-dialling-game");
+    SetEnvironmentVariableA("OPENBC_GAME_MODEM", NULL);
+    ASSERT_EQ_INT(on, 0);
+    ASSERT(launch("", "--as-dialling-game") != 0);     /* this PC has no modem */
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--as-dialling-game") == 0) return as_dialling_game();
     if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
     if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
+    if (argc == 2 && strcmp(argv[1], "--as-late-game") == 0) return as_late_game();
     if (argc == 2 && strcmp(argv[1], "--as-server") == 0) return as_server();
     if (argc == 3 && strcmp(argv[1], "--exit-with") == 0)
         return strcmp(argv[2], "4 2") == 0 ? 42 : 1;
+    RUN(a_start_is_taken_only_within_its_bounds);
     RUN(clocks_start_near_zero_and_keep_time);
+    RUN(a_game_can_be_given_another_start);
     RUN(performance_counter_can_be_left_alone);
     RUN(all_clocks_can_be_left_alone);
     RUN(game_options_and_exit_code_pass_through);
     RUN(the_game_can_have_another_port);
     RUN(the_game_can_run_without_drawing);
     RUN(game_time_can_run_faster_than_real_time);
+    RUN(the_game_can_be_told_it_is_on_a_modem);
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;
 }

@@ -14,7 +14,10 @@ typedef struct {
     f32  radius;
     f32  hull, shields;           /* as far as seen, 0-1; 1 if not */
     bool enemy;
+    bool in_nebula;               /* it or we are in one */
 } bot_contact_t;
+
+#define BOT_KNOWN 32              /* ships a captain's sensors remember */
 
 /* What the ship knows of its own state. A part not known is negative. */
 typedef struct {
@@ -39,13 +42,16 @@ typedef struct {
     f32 rate;                     /* how often it does something of choice; 1 = usual */
     int style;                    /* 0 and 1, after the two fighters of a recorded battle */
     f32 range;                    /* the distance this move fights at */
-    f32 throttle;                 /* and the part of full speed */
+    f32 pace;                     /* 0-1: how fast, among people, see share_of_speed() */
     bool powered;                 /* this ship's sliders have been set */
     f32 shields_were;             /* their sum at the last look, to notice a hit */
     f32 daring;                   /* 0 careful to 1 reckless, the captain's temper */
     f32 look_sec;                 /* until it looks again for the best target */
+    bool finishes;                /* stays on a target until it is down, see pick() */
+    f32 far_sec;                  /* how long that target has been out of reach */
     bot_move_t move;
     f32 move_sec;                 /* left of this move */
+    f32 age_sec;                  /* and how long it has been going */
     f32 choice_sec;               /* until the next thing of choice */
     f32 threat_sec;               /* left of the alarm over incoming torpedoes */
     f32 broke_off_sec;            /* until it may break off again */
@@ -55,6 +61,11 @@ typedef struct {
     bc_vec3_t side;               /* which way this move goes round */
     i32 target_id;                /* 0 = none */
     int move_count;               /* moves begun, for the log */
+    struct {
+        i32 id;
+        f32 sec;                  /* since its identification began */
+    } known[BOT_KNOWN];
+    int known_next;
 } bot_mind_t;
 
 void bot_mind_init(bot_mind_t *m, u32 seed, f32 rate);
@@ -69,6 +80,9 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from);
 int bot_mind_roll(bot_mind_t *m, int n);
 
 const char *bot_move_name(bot_move_t move);
+
+/* Tells telemetry of a manoeuvre begun since the count was `before`. */
+void bot_mind_tell(const bot_mind_t *m, int slot, const char *who, int before);
 
 /* Decide, fly and fire for dt seconds. Returns the ship gone for, or NULL. */
 const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,

@@ -3,10 +3,11 @@
 #include "openbc/opcodes.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_state.h"
+#include "ship_systems.h"
 
 #include <string.h>
 
-#define RESTART_PORT   29882
+#define RESTART_PORT   29832
 #define MANIFEST_PATH  "tests/fixtures/manifest.json"
 #define GAME_DIR       "tests/fixtures/"
 
@@ -102,13 +103,14 @@ cleanup:
 static bool spawn_and_ask(bc_test_client_t *owner, bc_test_client_t *other,
                           i32 own_id, i32 asked_id, bool *answered)
 {
-    u8 blob[21], msg[64];
+    u8 blob[256], msg[320];
     i32 cls = 0x00008008;
     memset(blob, 0, sizeof(blob));
     memcpy(blob, &cls, 4);
     memcpy(blob + 4, &own_id, 4);
     blob[8] = 3;
-    int len = bc_build_object_create_team(msg, sizeof(msg), 0, 0, blob, sizeof(blob));
+    int len = bc_build_object_create_team(msg, sizeof(msg), 0, 0, blob,
+                                          test_ship_systems(blob, (int)sizeof(blob)));
     if (len <= 0 || !test_client_send_reliable(owner, msg, len)) return false;
     if (!saw_opcode_within(other, BC_OP_OBJ_CREATE_TEAM, 2000)) return false;
     test_client_drain(other, 300);
@@ -149,9 +151,40 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* A second create for a ship that is there reaches nobody; a new number still does. */
+TEST(a_ship_is_created_once)
+{
+    bool srv_ok = false, a_ok = false, b_ok = false, answered = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a, b;
+
+    CHECK(bc_net_init());
+    CHECK(test_server_start(&srv, RESTART_PORT - 16, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&a, RESTART_PORT - 16, "Owner", 0, GAME_DIR));
+    a_ok = true;
+    CHECK(test_client_connect(&b, RESTART_PORT - 16, "Other", 1, GAME_DIR));
+    b_ok = true;
+    test_client_drain(&b, 250);
+
+    i32 first = bc_make_ship_id(0);
+    CHECK(spawn_and_ask(&a, &b, first, first, &answered) && answered);
+    CHECK(!spawn_and_ask(&a, &b, first, first, &answered));
+    CHECK(spawn_and_ask(&a, &b, first + 64, first + 64, &answered) && answered);
+
+cleanup:
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 #undef CHECK
 
 TEST_MAIN_BEGIN()
     RUN(restart_requires_host_slot);
     RUN(a_lost_ships_number_brings_no_other);
+    RUN(a_ship_is_created_once);
 TEST_MAIN_END()

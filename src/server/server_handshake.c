@@ -13,8 +13,10 @@
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
 #include "openbc/log.h"
 #include "server_updates.h"
+#include "server_tel.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,6 +169,8 @@ void bc_start_checksums(int slot)
 /* Identities are kept as they came: three bytes of flags and number, then
  * [wire slot][ip:4][name utf-16, ends with a zero]. */
 #define IDENTITY_HEAD 3
+/* In what is told: [player][address:4], then the name */
+#define IDENTITY_NAME 5
 
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
@@ -176,10 +180,11 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
 
     memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
-    if (body[len - 2] != 0 || body[len - 1] != 0) {
-        body[len++] = 0;
-        body[len++] = 0;
-    }
+    /* The name, two bytes a letter, goes out ended whatever came in */
+    int end = IDENTITY_NAME;
+    while (end + 1 < len && (body[end] != 0 || body[end + 1] != 0)) end += 2;
+    body[end] = body[end + 1] = 0;
+    len = end + 2;
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
@@ -273,11 +278,11 @@ void bc_torpedo_launched(int index, int shooter_slot)
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
-    if (!system || len > (int)sizeof(t->system) || !bc_is_valid_player_id(number))
-        return;
+    if (!bc_is_valid_player_id(number)) return;
+    t->shooter_number = (u8)number;     /* whose it is, also when they have left */
+    if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
-    t->shooter_number = (u8)number;
     t->shooter_ship = shooter->ship.object_id;
 }
 
@@ -335,7 +340,7 @@ static void send_holes(int peer_slot)
 
 /* Bring a joining client up to date: current scores, then every ship already
  * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
-void bc_send_late_join_state(int peer_slot)
+void bc_send_late_join_state(int peer_slot, bool listed)
 {
     /* Send join score sync.
      * FFA: one SCORE (0x37) per active player.
@@ -344,8 +349,8 @@ void bc_send_late_join_state(int peer_slot)
         int sent = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             /* A new player is not on the list yet, so gets no score of their own.
-             * One who came back does. */
-            if (i == peer_slot && g_player_kills[i] == 0 &&
+             * One who came back does, and so does one who says "ready" again. */
+            if (i == peer_slot && !listed && g_player_kills[i] == 0 &&
                 g_player_deaths[i] == 0 && g_player_scores[i] == 0) continue;
             if (g_peers.peers[i].state >= PEER_IN_GAME) {
                 i32 player_id = bc_player_id_of(&g_player_ids, i);
@@ -412,7 +417,10 @@ void bc_send_late_join_state(int peer_slot)
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
+            bc_stel_why("joined: ship as it is");
             bc_send_ship_as_it_is(peer_slot, i);
+            bc_stel_why(NULL);
+            bc_note_ship_held(peer_slot, i);
             LOG_DEBUG("handshake", "slot=%d forwarding spawn from slot %d (%d bytes)",
                       peer_slot, i, other->spawn_len);
         }
@@ -421,6 +429,9 @@ void bc_send_late_join_state(int peer_slot)
     send_torpedoes(peer_slot);
     send_holes(peer_slot);
 }
+
+/* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
+static u32 g_seat_held;
 
 static void send_settings_and_gameinit(int peer_slot)
 {
@@ -556,6 +567,15 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
 {
     if (g_peers.peers[slot].state == PEER_EMPTY) return;
 
+    u64 trace;
+    u32 conn;
+    bc_tel_cause_get(&trace, &conn);        /* a timeout has no packet to say who */
+    bc_tel_cause(trace, bc_stel_conn(slot));
+    TEL("player.leave", slot, TEL_N("timed_out", timed_out),
+        TEL_WHO("name", g_peers.peers[slot].name), TEL_N("state", g_peers.peers[slot].state),
+        TEL_N("score", g_peers.peers[slot].score), TEL_N("kills", g_peers.peers[slot].kills),
+        TEL_N("deaths", g_peers.peers[slot].deaths));
+    bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */
@@ -564,6 +584,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         if (len > 0) bc_relay_to_others(slot, left, len, true);
     }
     bc_lose_leaving_ship(slot);
+    bc_updates_keep_wreck(slot);
 
     /* Preserve score/team entries for reconnect by player name. */
     g_player_scores[slot] = g_peers.peers[slot].score;
@@ -574,12 +595,21 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     if (g_peers.peers[slot].state >= PEER_IN_GAME && bc_is_valid_player_id(number)) {
         g_gone_scores[number] = (bc_gone_score_t){
             true, g_player_kills[slot], g_player_deaths[slot], g_player_scores[slot],
-            g_player_teams[slot] };
+            g_player_teams[slot], "" };
+        snprintf(g_gone_scores[number].name, sizeof(g_gone_scores[number].name),
+                 "%s", g_peers.peers[slot].name);
     }
 
-    /* Clear any pending damage ledger entries tied to this slot. */
+    /* What the leaver did to others is kept under their number; the rest of what is
+     * tied to this slot goes. */
+    const bool numbered = g_peers.peers[slot].state >= PEER_IN_GAME &&
+                          bc_is_valid_player_id(number);
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
+    memset(g_gone_damage[slot], 0, sizeof(g_gone_damage[slot]));
     for (int t = 0; t < BC_SHIP_SLOTS; t++) {
+        if (numbered && t != slot)
+            g_gone_damage[t][number] += g_damage_ledger[t][slot].shield_damage +
+                                        g_damage_ledger[t][slot].hull_damage;
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -633,11 +663,16 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         return;
     }
 
+    f32 burning[BC_MAX_PLAYERS] = { 0.0f };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) burning[i] = bc_seat_wreck_seconds(i);
+
     /* The seats the server list shows are the seats there are. */
     slot = g_peers.count - 1 >= g_info.maxplayers
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now());
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now(), burning);
     if (slot < 0) {
+        TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
+            TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
         bc_refuse_at_door(from, key, BC_BOOT_SERVER_FULL);
@@ -655,10 +690,17 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
+    bc_tel_ship(slot, 0);       /* whoever sat here before had a ship, this one has none */
+    bc_stel_connect(slot);
+    TEL("player.connect", slot, TEL_WHO("from", addr_str), TEL_N("key", key),
+        TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
+
     bc_forget_seat_wrecks(slot);
+    g_seat_held &= ~(1u << slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
+    for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;
@@ -666,8 +708,8 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     g_peers.peers[slot].kills = 0;
     g_peers.peers[slot].deaths = 0;
 
-    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d)",
-             addr_str, slot, g_peers.count - 1, g_info.maxplayers);
+    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d), connect key %u",
+             addr_str, slot, g_peers.count - 1, g_info.maxplayers, key);
 
     /* Session stats: connection */
     g_stats.total_connections++;
@@ -690,7 +732,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         pi.wire_id   = player_id;
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
-        obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
+        obc_event_fire(obc_module_api_current(), OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
     }
 
     /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
@@ -714,6 +756,7 @@ static void reject_checksum(int peer_slot, u8 opcode, const char *text)
     int len = bc_file_refusal_build(msg, sizeof(msg), opcode, text);
 
     g_stats.boots_checksum++;
+    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_DATA("what", text));
     LOG_INFO("handshake", "slot=%d refused: %s %s", peer_slot,
              opcode == BC_OP_VERSION_MISMATCH ? "not version" : "wrong file", text);
     if (len > 0) bc_queue_reliable(peer_slot, msg, len);
@@ -726,6 +769,8 @@ void bc_handle_checksum_response(int peer_slot,
                                  const bc_transport_msg_t *msg)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
+    TEL("checksum.response", peer_slot, TEL_N("round", peer->checksum_round),
+        TEL_N("final", peer->state == PEER_CHECKSUMMING_FINAL), TEL_N("len", msg->payload_len));
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */
@@ -748,9 +793,31 @@ void bc_handle_checksum_response(int peer_slot,
             reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, "Scripts/Multiplayer");
             return;
         }
+        if (!g_no_checksum && g_manifest_loaded &&
+            g_manifest.dir_count > BC_MANIFEST_MULTIPLAYER) {
+            /* The original sends the player its own copy of a file that differs. We
+             * have no game files to send, so it is refused like any other. */
+            char path[3 * BC_MANIFEST_MAX_NAME];
+            bc_checksum_result_t result = bc_checksum_final_validate(
+                msg->payload, msg->payload_len,
+                &g_manifest.dirs[BC_MANIFEST_MULTIPLAYER], path, sizeof(path));
+            if (result != CHECKSUM_OK) {
+                LOG_WARN("handshake", "slot=%d round 0xFF FAILED: %s", peer_slot,
+                         bc_checksum_result_name(result));
+                reject_checksum(peer_slot, BC_OP_SYS_CHECKSUM_FAIL, path);
+                return;
+            }
+        }
         LOG_DEBUG("handshake", "slot=%d checksum round 0xFF validated "
                   "(%d files, %d subdirs, dir=0x%08X)",
                   peer_slot, resp.file_count, resp.subdir_count, resp.dir_hash);
+        if (bc_seat_wreck_seconds(peer_slot) > 0.0f) {
+            if (!(g_seat_held >> peer_slot & 1u))
+                LOG_INFO("handshake", "slot=%d waits %.1f s for the seat's wreck to go",
+                         peer_slot, bc_seat_wreck_seconds(peer_slot));
+            g_seat_held |= 1u << peer_slot;
+            return;
+        }
         send_settings_and_gameinit(peer_slot);
         return;
     }
@@ -820,5 +887,17 @@ void bc_handle_checksum_response(int peer_slot,
             bc_flush_peer(peer_slot);
         }
         peer->state = PEER_CHECKSUMMING_FINAL;
+    }
+}
+
+void bc_seat_wait_tick(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS && g_seat_held; i++) {
+        if (!(g_seat_held >> i & 1u)) continue;
+        if (g_peers.peers[i].state == PEER_CHECKSUMMING_FINAL) {
+            if (bc_seat_wreck_seconds(i) > 0.0f) continue;
+            send_settings_and_gameinit(i);
+        }
+        g_seat_held &= ~(1u << i);      /* started, or gone meanwhile */
     }
 }

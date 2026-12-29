@@ -21,7 +21,7 @@
 /* --- Session statistics types --- */
 
 typedef struct {
-    char name[32];
+    char name[BC_PLAYER_NAME_SIZE];
     u32  connect_time;      /* GetTickCount() when connected */
     u32  disconnect_time;   /* GetTickCount() when left (0 = still connected) */
 } player_record_t;
@@ -87,6 +87,7 @@ extern bc_world_t          g_world;
 extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
 extern bool        g_collision_dmg;
+extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
 extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
@@ -102,6 +103,7 @@ extern bool        g_accept_new_players;
 extern bool        g_dedi_listed;        /* "Dedicated Server" in the query's players */
 
 extern bool             g_game_ended;
+extern bool             g_base_lost;
 
 #define BC_TEAM_NONE 0xFF
 
@@ -134,7 +136,7 @@ typedef struct {
 
 typedef struct {
     bool valid;
-    char name[32];
+    char name[BC_PLAYER_NAME_SIZE];
     i32 score;
     i32 kills;
     i32 deaths;
@@ -159,9 +161,14 @@ typedef struct {
     bool listed;
     i32  kills, deaths, score;
     u8   team_id;
+    char name[BC_PLAYER_NAME_SIZE];  /* whom to give it to, if they come back */
 } bc_gone_score_t;
 
 extern bc_gone_score_t g_gone_scores[BC_LAST_PLAYER_ID + 1];
+
+/* What players who have since left did to each ship, by player number. The original
+ * keeps damage by number and never drops it, so they are credited when it dies. */
+extern f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
 
 extern bc_manifest_t    g_manifest;
 extern bool             g_manifest_loaded;

@@ -12,7 +12,7 @@ measured only when asked for, with --ship 30 and a grid of its own: 40 48 96.
 Writes ships/*/hull.json: the box around the hull in the ship's own frame (right,
 forward, up), and which cells of a grid laid over it the hull passes through. "runs"
 has one text a layer, lowest first; its cells go right, then forward (see packed).
-With the points, on grids under 96 cells across, "surface" has for each filled cell of a layer three digits more: where
+With the points, "surface" has for each filled cell of a layer three digits more: where
 in the cell a point of the hull is, in sixteenths.
 The boxes of the shield bubbles are measured apart (shield_box.py); those a file
 already has are kept.
@@ -71,8 +71,7 @@ def main():
         shape = {"low": boxes[species][0], "high": boxes[species][1], "cells": cells,
                  "filled": ["".join(found[parts * z + n] for n in range(parts))
                             for z in range(cells[2])]}
-        # From 96 cells across the middle of a cell does as well as a point in it
-        if cells[0] < 96 and any(key[0] == species for key in points):
+        if any(key[0] == species for key in points):
             surface = []
             for z in range(cells[2]):
                 text = ""

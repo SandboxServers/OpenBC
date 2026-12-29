@@ -1,4 +1,5 @@
 #include "openbc/ship_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/combat.h"
@@ -18,6 +19,8 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->object_id = object_id;
     ship->owner_slot = owner_slot;
     ship->team_id = team_id;
+    ship->instance = bc_tel_next_ship();
+    bc_tel_ship(owner_slot, ship->instance);
     ship->alive = true;
     ship->phaser_target_id = -1;
     ship->tractor_target_id = -1;
@@ -26,6 +29,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     /* Spawn decloaked with shields active. shield_delay_timer = 0 (no pending
      * change), so bc_cloak_shields_active() returns shield_active_now. */
     ship->shield_active_now = 1;
+    ship->shields_seen = 1;
     ship->shield_delay_pending = 1;
     ship->shield_delay_timer = 0.0f;
 
@@ -40,7 +44,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     }
     /* Initialize container HP slots from serialization list.
      * Entry-level containers (e.g. "Torpedoes", "Phasers") and their
-     * children (e.g. "Port Impulse", "Starboard Impulse") may have
+     * children (e.g. "Port Impulse", "Star Impulse") may have
      * hp_index values beyond subsystem_count -- these are virtual slots
      * allocated by load_serialization_list() for subsystem groups that
      * don't map 1:1 to a flat subsystem.  Without this, children default
@@ -89,6 +93,7 @@ void bc_ship_init(bc_ship_state_t *ship,
         ship->power_time[i] = -1.0f;
         ship->subsys_enabled[i] = true;
         ship->efficiency[i] = 1.0f;
+        ship->since_drawn[i] = 0.0f;
     }
 
     /* Phaser intensity: default MEDIUM */
@@ -109,6 +114,10 @@ void bc_ship_shuffle_clocks(bc_ship_state_t *ship)
         ship->phaser_look[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
         ship->phaser_drain[i] = (f32)rand() / (f32)RAND_MAX * BC_BEAM_STEP_SEC;
     }
+    /* The cloaking device's too, from a draw made already: one more would shift all
+     * later chance. */
+    ship->cloak_clock = ship->phaser_drain[BC_MAX_PHASER_BANKS - 1] / BC_BEAM_STEP_SEC *
+                        BC_CLOAK_TICK;
 }
 
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
@@ -236,11 +245,26 @@ static void assign_part(bc_ship_state_t *ship, bool used[256], bool named_pass,
     if ((part != 0) != named_pass) return;
     if (part == 0) {
         part = 1;
-        while (used[part]) part++;
+        while (used[part] && part < 255) part++;
+        if (used[part]) return;                 /* the loader lets no such ship through */
     }
     used[part] = true;
     if (hp_index >= 0 && hp_index < BC_MAX_SUBSYSTEMS)
         ship->subsys_obj_id[hp_index] = ship->object_id + part;
+}
+
+int bc_ship_last_part(const bc_ship_class_t *cls)
+{
+    const bc_ss_list_t *sl = &cls->ser_list;
+    int last = sl->total_hp_slots > cls->subsystem_count ? sl->total_hp_slots
+                                                         : cls->subsystem_count;
+    for (int i = 0; i < sl->count; i++) {       /* those without a number fill the gaps */
+        const bc_ss_entry_t *e = &sl->entries[i];
+        if (e->part > last) last = e->part;
+        for (int c = 0; c < e->child_count; c++)
+            if (e->child_part[c] > last) last = e->child_part[c];
+    }
+    return last;
 }
 
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,

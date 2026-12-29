@@ -211,6 +211,7 @@
     "max_damage_distance": 100.0,
     "weapon_id": 1,
     "projectile": "FusionBolt",
+    "cooldown_time": 0.3,
     "forward": [
       0.0,
       1.0,
@@ -257,6 +258,7 @@
     "max_damage_distance": 100.0,
     "weapon_id": 2,
     "projectile": "FusionBolt",
+    "cooldown_time": 0.3,
     "forward": [
       0.0,
       1.0,

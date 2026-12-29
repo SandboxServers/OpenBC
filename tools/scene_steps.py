@@ -124,6 +124,7 @@ def judge(job):
 
 def said(grades, step):
     short = {"MATCHED": "M", "INCONCLUSIVE": "I", "DIFFERENT": "D", "NO COMPARISON": "N",
+             "TO BE CONFIRMED": "C",
              "too few": "F"}
     parts = []
     for server in SERVERS:

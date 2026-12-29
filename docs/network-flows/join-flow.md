@@ -112,7 +112,13 @@ The server tells the client what is wrong and does nothing else: the client show
 - **0x23** `[0x23][length:u16][version]`: the version string's hash in round 0 differs; the
   text is the server's own version, `60`
 
-OpenBC also refuses a client that lacks a file (0x22). The original compares only the files both have.
+OpenBC also refuses a client that lacks a file (0x22). The original compares only the files both have,
+which lets a player take a compiled script away and put a source file in its place; staying strict is
+decided (2026-12-28).
+
+After the four rounds comes one more (round 0xFF) for `Scripts/Multiplayer`, folders and all. There the
+original sends the player its own copy of a file that differs or is lacking, and lets in one that has
+more files. OpenBC has no game files to send and refuses with 0x22 (decided 2026-12-28).
 
 ---
 

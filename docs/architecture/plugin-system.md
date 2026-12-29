@@ -1,5 +1,8 @@
 # Plugin System Architecture
 
+> **Status: Planned, mostly not built** (checked 2026-12-29). The loader for module DLLs is real. The stock game is not made of
+> modules: its rules are in `src/server` and `src/shared/game`, and nothing asks a module.
+
 OpenBC's game functionality is delivered through a modular DLL plugin system. The stock game's combat, scoring, movement, power, repair -- ALL game logic -- lives in DLLs loaded via TOML config. The stock DLLs are not special. They use the exact same API as mod DLLs. A total conversion mod replaces any stock module and the engine doesn't know the difference.
 
 ## Design Principle: Eat Our Own Dogfood
@@ -49,7 +52,8 @@ Engine startup:
   2. Resolve DLL paths
   3. For each module (in config order):
      a. LoadLibrary / dlopen
-     b. Lookup "obc_module_load" symbol
+     b. Lookup the "obc_module_load" symbol (exported as obc_module_load_2: a module
+        built before the ship structures last changed is refused)
      c. Call obc_module_load(api, self)
      d. If it returns nonzero, log error and abort
 
@@ -107,7 +111,7 @@ The `obc_engine_api_t` struct has an `api_version` field. Modules check this on 
 
 ```c
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) {
+    if (api->api_version < OBC_API_VERSION) {
         return -1;  // Incompatible engine version
     }
     // ... register handlers ...

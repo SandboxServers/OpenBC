@@ -39,7 +39,7 @@ CHANGES = {
 }
 EXTRA_FROM = "ships/Hardpoints/akira.pyc"
 THIRD = "127.0.0.3"
-ASKS, REFUSALS = 0x20, (0x22, 0x23)
+ASKS_KEY, REFUSALS = "0x20", (0x22, 0x23)
 # What must be there on both sides before two runs can be called the same.
 NEEDED = ("change", "changed", "changed said", "changed sent", "browser", "again said",
           "again sent", "browser again")
@@ -76,6 +76,13 @@ def changed(scripts, kind):
         put(before)
 
 
+def settled(row):
+    """Whether a report says how the join ended. "no game" does not: the pilot says it
+    before it has tried, and while it waits."""
+    return (row[2] == "state" and row[3] == "flying" or
+            row[2] == "told" and row[3].startswith("Disconnected"))
+
+
 def sent(messages, since):
     """What the server sent the third client from `since` on: how many messages of each
     kind, and the refusals whole."""
@@ -87,6 +94,47 @@ def sent(messages, since):
         if data[0] in REFUSALS:
             refused.append(data.hex())
     return {"kinds": dict(sorted(kinds.items())), "refused": sorted(set(refused))}
+
+
+def answered(table, a, start, path):
+    """The original asks the player before it gives them its file. Press the button, see
+    what comes of it, and join once more with what that left on the disk."""
+    found = table.found
+
+    def held():                     # None: there is no such file, as for --change missing
+        if not os.path.exists(path):
+            return None
+        with open(path, "rb") as f:
+            return f.read()
+
+    offered = held()
+    began = time.time()
+    gamma = start("Gamma", THIRD, a.third, "client", VORCHA, "0 -15 0")
+    found["shown"] = bool(gamma.wait(lambda f: f[2] == "dialog" and f[3] == "shown", 40))
+    table.watch(30)                     # unanswered
+    found["before the answer"] = news(gamma, began)
+    pressed = time.time()
+    gamma.order(dialog=a.answer)
+    table.watch(40)
+    gamma.poll()
+    found["dialog"] = [f[3:] for f in gamma.lines if f[2] == "dialog"]
+    found["after the answer"] = news(gamma, pressed)
+    found["browser"] = browser(a.port)
+    found["sent"] = sent(wire_view.messages(table.path("wire.tsv")), began)
+    gamma.__exit__()
+    table.games.remove(gamma)
+    found["file written"] = held() != offered
+    table.watch(75)                     # the original holds an address for a while
+    later = time.time()
+    again = start("Gamma-again", "127.0.0.4", a.third, "client", VORCHA, "0 -15 0")
+    found["shown again"] = bool(again.wait(
+        lambda f: f[2] == "dialog" and f[3] == "shown" or
+        f[2] == "state" and f[3] == "flying", 60)) and any(
+        f[2] == "dialog" for f in again.lines)
+    table.watch(10)
+    again.poll()
+    found["again said"] = news(again, later)
+    found["browser again"] = browser(a.port)
 
 
 def scene(table, a):
@@ -101,7 +149,7 @@ def scene(table, a):
     def join(what, log):
         began = time.time()
         gamma = start(log, THIRD, a.third, "client", VORCHA, "0 -15 0")
-        gamma.wait(lambda f: f[2] == "state" and f[3] in ("no game", "flying"), 60)
+        gamma.wait(settled, 60)
         table.watch(20)                 # a refused one takes up to 15 s to go
         gamma.poll()
         found[f"{what} said"] = news(gamma, began)
@@ -115,6 +163,11 @@ def scene(table, a):
     table.watch(5)
     with changed(os.path.join(a.third, "client", "scripts"), a.change) as path:
         found["changed"] = os.path.relpath(path, a.third).replace(os.sep, "/")
+        if a.answer:
+            found["answer"] = a.answer
+            answered(table, a, start, path)
+            end(table)
+            return
         join("changed", "Gamma")
     table.watch(45)                     # the seat of one who was ended comes free
     join("again", "Gamma-again")
@@ -130,9 +183,47 @@ def names(answer):
     return sorted(v for k, v in (answer or {}).items() if k.startswith("player_"))
 
 
+# What a run with an answer to the box has to hold, on both sides.
+ANSWERED = ("change", "answer", "shown", "dialog", "before the answer", "after the answer",
+            "sent", "file written", "shown again", "again said", "browser",
+            "browser again")
+
+
+def answer_differences(stock, ours):
+    lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
+             for what in ANSWERED if what not in run]
+    for who, run in (("original", stock), ("ours", ours)):
+        if not run.get("shown"):
+            lines.append(f"{who}: no box was shown")
+        # One who came again and ended before anything was told says nothing of either.
+        if not run.get("shown again") and not any(
+                e[1] == "told" or e[1:] == ["state", "flying"]
+                for e in run.get("again said", [])):
+            lines.append(f"{who}: nothing came of coming again")
+    for what in ("change", "answer", "shown", "dialog", "file written", "shown again",
+                 "sent"):
+        if stock.get(what) != ours.get(what):
+            lines.append(f"{what}\n  original {stock.get(what)}\n  ours     {ours.get(what)}")
+    for what in ("before the answer", "after the answer", "again said"):
+        a, b = outcome(stock.get(what, [])), outcome(ours.get(what, []))
+        if a != b:
+            lines.append(f"{what}\n  original {a}\n  ours     {b}")
+    for what in ("browser", "browser again"):
+        a, b = names(stock.get(what)), names(ours.get(what))
+        if a != b:
+            lines.append(f"{what}\n  original {a}\n  ours     {b}")
+    return lines
+
+
 def differences(stock, ours):
+    if "answer" in stock or "answer" in ours:
+        return answer_differences(stock, ours)
     lines = [f"{who}: no {what}" for who, run in (("original", stock), ("ours", ours))
              for what in NEEDED if not run.get(what)]
+    for who, run in (("original", stock), ("ours", ours)):
+        for what in ("changed sent", "again sent"):
+            if ASKS_KEY not in (run.get(what) or {}).get("kinds", {}):
+                lines.append(f"{who}: {what}: no file check was asked")
     for what in ("changed said", "again said"):
         a, b = outcome(stock.get(what, [])), outcome(ours.get(what, []))
         if a != b:
@@ -160,6 +251,8 @@ def main():
     ap.add_argument("--bin", default="build-win")
     ap.add_argument("--server", choices=("ours", "stock"))
     ap.add_argument("--change", choices=tuple(CHANGES))
+    ap.add_argument("--answer", choices=("OK", "Cancel"),
+                    help="press this in the box the original shows before it gives a file")
     ap.add_argument("--port", type=int, default=22101)
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--out")

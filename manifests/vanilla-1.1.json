@@ -598,6 +598,193 @@
       ],
       "subdirs": [
       ]
+    },
+    {
+      "index": 4,
+      "path": "scripts/Multiplayer",
+      "filter": "*.pyc",
+      "recursive": true,
+      "dir_name_hash": "0x8794D13F",
+      "files": [
+        {
+          "filename": "MissionMenusShared.pyc",
+          "name_hash": "0x2C11712D",
+          "content_hash": "0x86CE738F"
+        },
+        {
+          "filename": "MissionShared.pyc",
+          "name_hash": "0x67A4C085",
+          "content_hash": "0x5961A782"
+        },
+        {
+          "filename": "Modifier.pyc",
+          "name_hash": "0x0825A729",
+          "content_hash": "0xACFF33C7"
+        },
+        {
+          "filename": "MultiplayerGame.pyc",
+          "name_hash": "0xCB1F8D37",
+          "content_hash": "0xA55B9C31"
+        },
+        {
+          "filename": "MultiplayerMenus.pyc",
+          "name_hash": "0x44AF0748",
+          "content_hash": "0xDA19FA3E"
+        },
+        {
+          "filename": "SpeciesToShip.pyc",
+          "name_hash": "0x1F4130E9",
+          "content_hash": "0xF5575071"
+        },
+        {
+          "filename": "SpeciesToSystem.pyc",
+          "name_hash": "0xC5DE8AE5",
+          "content_hash": "0x09DC0E74"
+        },
+        {
+          "filename": "SpeciesToTorp.pyc",
+          "name_hash": "0xFC53F27B",
+          "content_hash": "0x8D19ADF2"
+        },
+        {
+          "filename": "__init__.pyc",
+          "name_hash": "0xE9DD9FA2",
+          "content_hash": "0x6F451F7D"
+        }
+      ],
+      "subdirs": [
+        {
+          "name": "Episode",
+          "name_hash": "0x83C82BA5",
+          "files": [
+            {
+              "filename": "Episode.pyc",
+              "name_hash": "0x712E2686",
+              "content_hash": "0xB2393DC7"
+            },
+            {
+              "filename": "__init__.pyc",
+              "name_hash": "0xE9DD9FA2",
+              "content_hash": "0x9BA78D80"
+            }
+          ],
+          "subdirs": [
+            {
+              "name": "Mission1",
+              "name_hash": "0x88D63ABC",
+              "files": [
+                {
+                  "filename": "Mission1.pyc",
+                  "name_hash": "0x415BD938",
+                  "content_hash": "0xDEA7083A"
+                },
+                {
+                  "filename": "Mission1Menus.pyc",
+                  "name_hash": "0x0240516C",
+                  "content_hash": "0xC1338EE9"
+                },
+                {
+                  "filename": "Mission1Name.pyc",
+                  "name_hash": "0x6359818B",
+                  "content_hash": "0x5C4753CB"
+                },
+                {
+                  "filename": "__init__.pyc",
+                  "name_hash": "0xE9DD9FA2",
+                  "content_hash": "0x4D5389FF"
+                }
+              ],
+              "subdirs": []
+            },
+            {
+              "name": "Mission2",
+              "name_hash": "0x587DA208",
+              "files": [
+                {
+                  "filename": "Mission2.pyc",
+                  "name_hash": "0x88EAB037",
+                  "content_hash": "0xE682F39E"
+                },
+                {
+                  "filename": "Mission2Menus.pyc",
+                  "name_hash": "0xEA32CDE7",
+                  "content_hash": "0x1E148B65"
+                },
+                {
+                  "filename": "Mission2Name.pyc",
+                  "name_hash": "0xA6FEE294",
+                  "content_hash": "0x412604FD"
+                },
+                {
+                  "filename": "__init__.pyc",
+                  "name_hash": "0xE9DD9FA2",
+                  "content_hash": "0x4D5589FF"
+                }
+              ],
+              "subdirs": []
+            },
+            {
+              "name": "Mission3",
+              "name_hash": "0x72ED3851",
+              "files": [
+                {
+                  "filename": "Mission3.pyc",
+                  "name_hash": "0xA4FC6415",
+                  "content_hash": "0x8F8AE4CF"
+                },
+                {
+                  "filename": "Mission3Menus.pyc",
+                  "name_hash": "0x58F3F034",
+                  "content_hash": "0x35D57A18"
+                },
+                {
+                  "filename": "Mission3Name.pyc",
+                  "name_hash": "0x13423EDD",
+                  "content_hash": "0x4A06C9EF"
+                },
+                {
+                  "filename": "__init__.pyc",
+                  "name_hash": "0xE9DD9FA2",
+                  "content_hash": "0x4D5789FF"
+                }
+              ],
+              "subdirs": []
+            },
+            {
+              "name": "Mission5",
+              "name_hash": "0x16F2E8DA",
+              "files": [
+                {
+                  "filename": "Mission5.pyc",
+                  "name_hash": "0x6DF64B1C",
+                  "content_hash": "0xA3B354B1"
+                },
+                {
+                  "filename": "Mission5Menus.pyc",
+                  "name_hash": "0x9D0B4F3D",
+                  "content_hash": "0x66136A0B"
+                },
+                {
+                  "filename": "Mission5Name.pyc",
+                  "name_hash": "0x7B27230B",
+                  "content_hash": "0x70C46783"
+                },
+                {
+                  "filename": "StarbaseAI.pyc",
+                  "name_hash": "0x67D443E2",
+                  "content_hash": "0x28066B97"
+                },
+                {
+                  "filename": "__init__.pyc",
+                  "name_hash": "0xE9DD9FA2",
+                  "content_hash": "0x4D5B89FF"
+                }
+              ],
+              "subdirs": []
+            }
+          ]
+        }
+      ]
     }
   ]
 }

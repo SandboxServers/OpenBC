@@ -34,11 +34,25 @@ bool bc_ship_write_health(bc_buffer_t *fb, const bc_ship_state_t *ship,
 int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls, u8 *buf, int size);
 
+/* Whether the state of a ship's systems, as a create carries it after the names, is
+ * all there for this class and every setting in it is one the game has. */
+bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len);
+
 /* Tick the reactor/power simulation: generate power, distribute to consumers,
  * compute efficiency ratios. Call once per frame. */
+/* What the reactor makes in one second as it is now: nothing when it is disabled. */
+f32 bc_ship_power_made(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
+
 void bc_ship_power_tick(bc_ship_state_t *ship,
                         const bc_ship_class_t *cls,
                         f32 dt);
+
+/* The same for a ship the caller flies, as a player's own game has it: a system gets
+ * the part of its demand the conduits and batteries can still meet, and works at that. */
+void bc_ship_power_own_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt);
+
+/* Engines that are whole and switched on, but got no power this tick. */
+bool bc_ship_engines_starved(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 /* Apply remote power allocation values from an incoming StateUpdate (0x1C)
  * subsystem block (dirty flag 0x20) to server ship state.

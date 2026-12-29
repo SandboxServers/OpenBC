@@ -109,6 +109,8 @@ typedef struct {
     f32 game_time;
     u8  dirty;
     f32 pos_x, pos_y, pos_z;   /* valid when dirty & 0x01 */
+    bool has_data_checksum;    /* a client's whole position carries one */
+    u16  data_checksum;        /* of the figures of its ship's subsystems */
     f32 delta_x, delta_y, delta_z; /* valid when dirty & 0x02 */
     f32 fwd_x, fwd_y, fwd_z;   /* valid when dirty & 0x04 */
     f32 up_x,  up_y,  up_z;    /* valid when dirty & 0x08 */
@@ -150,6 +152,10 @@ bool bc_parse_collision_effect(const u8 *payload, int len,
  * bad message would crash every game it is passed on to. True for messages that carry no
  * event; false for kinds a stock client never sends. */
 bool bc_event_message_is_stock(const u8 *payload, int len);
+
+/* Whether a chat message, a team choice or a ship's create holds all it says it does.
+ * True for any other message. */
+bool bc_message_is_whole(const u8 *payload, int len);
 
 /* Parse ship blob header from ObjCreateTeam payload.
  * blob points to the serialized data AFTER [opcode][owner][team].
