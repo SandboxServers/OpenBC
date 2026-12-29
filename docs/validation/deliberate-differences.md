@@ -9,11 +9,11 @@ difference. Defects of the original that are not copied are in
 
 | Id | Difference | Original | OpenBC | Decided by | Reason | Record |
 |---|---|---|---|---|---|---|
-| DIFF-01 | A returning player's score | New player number, score starts at zero | Kept by name | Steve, 2026-12-27 | The original's scripts say it was meant to be kept | JOIN-22 |
-| DIFF-02 | A hardpoint file the player lacks | Compares only files both have, lets the player in | Refused | Steve, 2026-12-28 | The original's way lets a player delete a `.pyc` and supply a `.py` unseen | JOIN-06 |
-| DIFF-03 | A changed file in `Scripts/Multiplayer` | Offers its own copy (OK or Cancel) | Refused, naming the file | Steve, 2026-12-28 | We ship no game files to offer | JOIN-20 |
-| DIFF-04 | Joining after a round has ended | Closed until the operator starts the host anew | Newcomers wait while the results are shown and come in with the next round | Steve, 2026-12-28 | A dedicated server should not have to be restarted to fill its seats | END-17, JOIN-09, original-defects.md |
-| DIFF-05 | Bans | The address the client states | Also the address its packets come from | Steve, 2026-12-28 | A client can state any address | JOIN-13 |
+| DIFF-01 | A returning player's score | New player number, score starts at zero | Kept by name | the owner, 2026-12-27 | The original's scripts say it was meant to be kept | JOIN-22 |
+| DIFF-02 | A hardpoint file the player lacks | Compares only files both have, lets the player in | Refused | the owner, 2026-12-28 | The original's way lets a player delete a `.pyc` and supply a `.py` unseen | JOIN-06 |
+| DIFF-03 | A changed file in `Scripts/Multiplayer` | Offers its own copy (OK or Cancel) | Refused, naming the file | the owner, 2026-12-28 | We ship no game files to offer | JOIN-20 |
+| DIFF-04 | Joining after a round has ended | Closed until the operator starts the host anew | Newcomers wait while the results are shown and come in with the next round | the owner, 2026-12-28 | A dedicated server should not have to be restarted to fill its seats | END-17, JOIN-09, original-defects.md |
+| DIFF-05 | Bans | The address the client states | Also the address its packets come from | the owner, 2026-12-28 | A client can state any address | JOIN-13 |
 | DIFF-15 | Settings (0x00), GameInit (0x01) and UISettings (0x16) sent by a player | The connected host seems to act on them (read in the source, not tried) | Dropped | OpenBC takeover (coordinating session), 2026-12-28 | Obeying would let any player change the game for all | messages-host-only-from-player; `tests/test_relay_shapes.c` (work/kind16-fixture 9d73192) |
 
 ## Open
