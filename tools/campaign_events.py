@@ -18,7 +18,7 @@ BACK = 60       # seconds: a join this soon after a leave may get the seat just 
 BURN = 9        # seconds a destroyed ship is still exploding
 AT_ONCE = 1     # seconds apart for two deaths to count as at the same moment
 EVENTS = (("deaths", "1 deaths"), ("new_class", "2 respawn in another class"),
-          ("cloaks", "3 cloaks"), ("longest_cloak", "3 longest cloak, s"),
+          ("cloaks", "3 cloaks (battery empty: not seen)"),
           ("repairs", "4 systems repaired"), ("tow_repair", "5 tractor during repair"),
           ("leave_shooting", "6 left with torpedoes just fired"),
           ("seat_reused", "7 joins soon after a leave"),
@@ -40,7 +40,7 @@ class Count:
         lost = {}           # name -> (ship id, size) of the ship it was destroyed in
         names = {}          # ship id -> name
         parts, sizes = {}, {}
-        cloaked = {}        # name -> since when
+        cloaked = set()     # who has its cloak on
         towing = {}         # name -> [target, a repair seen meanwhile]
         repaired = {}       # name -> when last
         players, known = None, {}
@@ -69,7 +69,7 @@ class Count:
                     left += [t for number in players if number not in now]
                     for number, name in players.items():
                         if number not in now:       # its cloak ends unsaid
-                            cloaked.pop(name, None)
+                            cloaked.discard(name)
                 players = now
                 known.update((name, number) for number, name in now.items())
             elif kind in ("size", "radius") and len(p) > 5:
@@ -79,8 +79,6 @@ class Count:
                 if " - " in name:       # a piece of a wreck
                     continue
                 names[ship] = name
-                if name in cloaked:     # only as long as the ship is seen at all
-                    n["longest_cloak"] = max(n["longest_cloak"], round(t - cloaked[name]))
                 size = sizes.get(ship)
                 # A leaver's ship blows up too, and looks no different: not a death.
                 if is_dead and not dead.get(ship) and (
@@ -89,7 +87,7 @@ class Count:
                     n["together"] += died is not None and t - died <= AT_ONCE
                     died = t
                     lost[name] = (ship, size)
-                    cloaked.pop(name, None)
+                    cloaked.discard(name)
                 elif not is_dead and name in lost and ship != lost[name][0] and size:
                     n["new_class"] += lost.pop(name)[1] not in (None, size)
                 dead[ship] = is_dead
@@ -110,11 +108,10 @@ class Count:
                 name = p[3]
                 gear = dict(x.split("=", 1) for x in p[4].split(" ") if "=" in x)
                 if "1" in gear.get("cloak", "0000")[1:3]:     # asking is not enough
-                    if name not in cloaked:
-                        cloaked[name] = t
-                        n["cloaks"] += 1
+                    n["cloaks"] += name not in cloaked
+                    cloaked.add(name)
                 else:
-                    cloaked.pop(name, None)
+                    cloaked.discard(name)
                 if gear.get("tractor", "/0").endswith("/1"):
                     towing.setdefault(name, [gear.get("target"), False])
                 elif name in towing:
