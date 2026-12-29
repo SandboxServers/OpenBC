@@ -62,7 +62,7 @@ questions. `tools/telemetry/store/schema.sql` is the schema.
 | Detail of a flight in `openbc.keep` (`tier` 2) | until removed by hand |
 | Sums by minute (`tick_minute`, `event_minute`) | always |
 
-A flight is put in `openbc.keep` by hand (`INSERT INTO openbc.keep (run, why) VALUES (...)`),
+A flight is put in `openbc.keep` by hand (`sh cap.sh keep RUN "why"`, which waits for a running cleanup),
 or by the store itself when `flights.result` says `crash` or `difference` or a verdict names
 it as not passed. The store takes at most 300 GB: the oldest detail goes first. It takes
 no rows while its disk has less than 200 GB free; `SELECT stopped FROM openbc.store_now`

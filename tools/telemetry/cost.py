@@ -72,18 +72,23 @@ def fight(args, out, state, sink):
          os.path.join(ROOT, "manifests", "vanilla-1.1.json"), "--log-file", log,
          "--tick-report", *tel],
         cwd=out, env=env, stdout=subprocess.DEVNULL, creationflags=OWN_GROUP)
-    time.sleep(1)
-    ships = ["galaxy", "sovereign", "akira", "vorcha", "warbird", "ambassador", "nebula", "keldon"]
-    subprocess.run(
-        [os.path.join(args.bins, "openbc-bot.exe"), "--join", "127.0.0.77:22999", "--from",
-         "127.0.0.78", "--count", str(args.bots), "--mind", "7", "--ship",
-         ",".join(ships[:args.bots]), "--data", data, "--answers",
-         os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"), "--duration",
-         str(args.seconds)],      # the bots stay quiet: what is measured is the server
-        cwd=out, env=env, stdout=subprocess.DEVNULL, creationflags=QUIET, check=False)
-    time.sleep(2)
-    server.send_signal(signal.CTRL_BREAK_EVENT)
-    server.wait(30)
+    try:
+        time.sleep(1)
+        ships = ["galaxy", "sovereign", "akira", "vorcha", "warbird", "ambassador", "nebula", "keldon"]
+        subprocess.run(
+            [os.path.join(args.bins, "openbc-bot.exe"), "--join", "127.0.0.77:22999", "--from",
+             "127.0.0.78", "--count", str(args.bots), "--mind", "7", "--ship",
+             ",".join(ships[:args.bots]), "--data", data, "--answers",
+             os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"), "--duration",
+             str(args.seconds)],      # the bots stay quiet: what is measured is the server
+            cwd=out, env=env, stdout=subprocess.DEVNULL, creationflags=QUIET, check=False)
+        time.sleep(2)
+        server.send_signal(signal.CTRL_BREAK_EVENT)
+        server.wait(30)
+    finally:
+        if server.poll() is None:
+            server.kill()           # an interrupted run leaves no server on the port
+            server.wait(30)
     cpu, peak = process_cost(server)
     with open(log, encoding="utf-8", errors="replace") as f:
         text = f.read()

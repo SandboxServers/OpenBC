@@ -31,7 +31,9 @@ def sources():
 
 
 def events_in(text):
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    # comments of both kinds say nothing; texts in quotes stay as they are
+    text = re.sub(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|/\*.*?\*/|//[^\n]*""",
+                  lambda m: m[1] or "", text, flags=re.S)
     return {name for pattern in NAMED for found in re.finditer(pattern, text)
             for name in found.groups() if name}
 

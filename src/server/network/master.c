@@ -79,7 +79,7 @@ static void send_heartbeat_entry(bc_master_entry_t *entry, u16 game_port,
                        game_port, closing ? "\\statechanged\\1" : "");
 
     bc_socket_send(sock, &entry->addr, (const u8 *)buf, len);
-    TEL("master.heartbeat", -1, TEL_S("master", entry->hostname), TEL_N("closing", closing),
+    TEL("master.heartbeat", -1, TEL_WHO("master", entry->hostname), TEL_N("closing", closing),
         TEL_N("len", len));
 }
 

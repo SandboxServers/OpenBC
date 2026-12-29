@@ -530,9 +530,10 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     learn_health(b, me);
     const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
                                                 count, dt, emit, b);
-    if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
+    if (b->mind.move_count > moves)
         TEL("bot.move", b->net.slot, TEL_WHO("bot", b->net.name), TEL_N("move", b->mind.move),
             TEL_S("name", bot_move_name(b->mind.move)), TEL_N("seconds", b->mind.move_sec));
+    if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
         b->shown_move = (int)b->mind.move;
         LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
     }
@@ -641,6 +642,7 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
         b->shown_state = b->net.state;
     }
     if (b->net.state != BOT_IN_GAME) return;
+    bc_tel_cause(0, 0);
     if (b->flying) fly(b, now, dt);
     else if (b->spawn_due && (i32)(now - b->spawn_at_ms) >= 0) spawn(b, now);
     bot_client_update(&b->net, now);      /* send what was just queued */
@@ -775,6 +777,11 @@ static bool parse_int(const char *s, int lo, int hi, int *out)
     return true;
 }
 
+static void stop_telemetry(void)
+{
+    bc_tel_stop(1000);
+}
+
 int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
@@ -865,6 +872,7 @@ int main(int argc, char **argv)
 
     bc_log_init(level, NULL);
     if (bc_tel_start(&tel)) LOG_INFO("bot", "Telemetry goes to %s", tel.sink);
+    atexit(stop_telemetry);             /* also on the exits of a failed start */
     if (!bc_registry_load_dir(&g_reg, g_data)) {
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;

@@ -46,6 +46,19 @@ check "and for its producer" 2 "SELECT sum(rows) FROM openbc.producer_minute WHE
 ask "ALTER TABLE openbc.events DELETE WHERE run = 'twice' SETTINGS mutations_sync = 1"
 for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'twice'"; done
 
+# One that died: it last said 10 rows told, and 2 arrived.
+ask "INSERT INTO openbc.events (ts, run, source, event, proc, seq, n) VALUES
+     (now64(6) - INTERVAL 1 HOUR, 'died', 'server', 'producer.start', 5, 1, map()),
+     (now64(6) - INTERVAL 1 HOUR, 'died', 'server', 'telemetry.heartbeat', 5, 0, map('told', 10))"
+ask "INSERT INTO openbc.events (ts, run, source, event, proc, seq) VALUES
+     (now64(6) - INTERVAL 1 HOUR, 'died', 'server', 'log', 5, 2)"
+check "a lost tail of one gone silent is counted" 8 "SELECT rows_missing FROM openbc.producer_health WHERE run = 'died'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'died' SETTINGS mutations_sync = 1"
+for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'died'"; done
+
+sh cap.sh keep by-hand "a test"
+check "a flight can be kept by hand" 1 "SELECT count() FROM openbc.keep WHERE run = 'by-hand'"
+
 sh cap.sh
 check "old detail is gone" 0 "SELECT count() FROM openbc.events WHERE run = 'old' AND event IN ('tick', 'ship.state')"
 check "old events stay" 20000 "SELECT count() FROM openbc.events WHERE run = 'old'"
@@ -72,6 +85,18 @@ ask "INSERT INTO openbc.dropping SELECT * REPLACE (toUInt8(tier - 2) AS tier) FR
 saved=$(ask "SELECT count() FROM openbc.events WHERE tier >= 2")
 sh cap.sh >/dev/null
 check "a cut-short run saves nothing twice" "$saved" "SELECT count() FROM openbc.events WHERE tier >= 2"
+# The writer of the rescue refused, as a full disk refuses it.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('full', 'test')"
+fill 20 full; fill 19 nobody
+cp cap.sh cap.whole
+sed 's/INSERT INTO openbc.events SELECT/INSERT INTO openbc.no_room SELECT/' cap.whole > cap.sh
+sh cap.sh >/dev/null 2>&1
+cp cap.whole cap.sh
+check "what cannot be saved stays" 40000 "SELECT count() FROM openbc.events WHERE run = 'full'"
+check "and a day with nothing kept still goes" 20000 "SELECT count() FROM openbc.events WHERE run = 'nobody'"
+check "with nothing left in between" 0 "SELECT count() FROM openbc.dropping"
+ask "ALTER TABLE openbc.events DELETE WHERE run IN ('full', 'nobody') SETTINGS mutations_sync = 1"
+for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run = 'full'"; done
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"

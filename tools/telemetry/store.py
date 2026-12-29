@@ -20,6 +20,14 @@ import urllib.request
 BATCH = 8 * 1024 * 1024         # bytes of rows in one insert
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):      # the password goes to the store and nowhere else
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def config(path):
     path = path or os.environ.get("OPENBC_TELEMETRY_STORE")
     if not path:
@@ -36,7 +44,7 @@ def post(store, query, body=b"", **settings):
         body, head["Content-Encoding"] = gzip.compress(body, 1), "gzip"
     request = urllib.request.Request(url, data=body, headers=head, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=120) as answer:
+        with OPENER.open(request, timeout=120) as answer:
             return answer.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         raise SystemExit(f"the store refused: {error.read().decode('utf-8', 'replace')[:800]}")
@@ -88,7 +96,8 @@ def main(argv=None):
 
     store = config(args.config)
     if args.command == "ask":
-        print(post(store, args.query, default_format="PrettyCompactMonoBlock"), end="")
+        print(post(store, args.query, default_format="PrettyCompactMonoBlock",
+                   wait_end_of_query=1), end="")       # a query that fails part way fails
         return 0
     given = dict(x.split("=", 1) for x in args.set)
     for path in args.files:

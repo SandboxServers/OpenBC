@@ -134,6 +134,19 @@ TEST(what_never_arrives_is_counted)
     for (int i = 0; i < 100; i++) TEL("flood", -1, TEL_N("i", i));
     bc_tel_stop(200);
     ASSERT(bc_tel_dropped() >= 100);
+    /* A refused connection is slow on some systems: the sender may still be at it, and
+     * a new start waits for it to end. */
+    int waits = 0;
+    while (!start(false, 0) && waits++ < 1000) {
+#ifdef _WIN32
+        Sleep(10);
+#else
+        usleep(10000);
+#endif
+    }
+    ASSERT(waits < 1000 && bc_tel_on);
+    bc_tel_stop(3000);
+    remove(FILE_OUT);
 }
 
 /* A shot stays its shooter's ship after the seat has another, and a trace taken up
