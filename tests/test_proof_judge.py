@@ -13,8 +13,10 @@ import stock_controls as grader
 def test_drawn_baseline():
     about = {"machine": "this-pc", "no_draw": None, "speed": None, "scene": "nosuch 1 0",
              "machine trusted": False, "pictures": {"alpha": 64.0, "server": 12.0},
-             "halt ms": {"alpha": 5000}}
-    assert "no limit for halts" in grader.drawn_baseline(about)
+             "halt ms": {"alpha": grader.HALT_MS}}
+    assert "halts up to" in grader.drawn_baseline(about)
+    assert grader.drawn_baseline({**about, "halt ms": {"alpha": grader.HALT_MS + 1}}) is None
+    assert grader.drawn_baseline({**about, "halt ms": {}}) is None
     assert grader.untrusted(about) is None
     for change in ({"pictures": {"alpha": 40.0}}, {"pictures": None}, {"machine": "laptop"},
                    {"no_draw": "64"}, {"speed": "4"}, {"spoiled": "x"}):

@@ -1590,13 +1590,16 @@ def outside_limit(about):
 
 
 PICTURES = 55       # a drawn game below this in its middle second did not keep up
+# The longest halt a run may show for a scene speed-limits.json says nothing of, wherever
+# a run is let in by its own halts: the drawn baseline here, farm.py's release.
+HALT_MS = 500
 
 
 def drawn_baseline(about):
     """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
     everything else is judged against: no machine stands above this one to judge it, so
-    each run shows for itself that it kept up, by its frame rate and, where its scene
-    has one, the limit for halts."""
+    each run shows for itself that it kept up, by its frame rate and by its halts, held
+    to its scene's limit or to HALT_MS: a middle frame rate hides a single stop."""
     if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
             or about.get("speed") or spoiled(about):
         return None
@@ -1607,9 +1610,7 @@ def drawn_baseline(about):
     reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
     scene = str(about.get("scene", "")).split(" ")[0]
     with open(LIMITS, encoding="utf-8") as f:
-        limit = json.load(f).get(scene, {}).get("halt_ms")
-    if not limit:
-        return reason + ", the scene has no limit for halts"
+        limit = json.load(f).get(scene, {}).get("halt_ms", HALT_MS)
     halts = [h for h in (about.get("halt ms") or {}).values() if h is not None]
     if not halts or max(halts) > limit:
         return None
