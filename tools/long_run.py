@@ -105,6 +105,19 @@ def in_game(process, out, seconds=60.0):
         time.sleep(0.2)
 
 
+def round_limit(minutes):
+    """--round as our server takes it: it wants -1, not 0, for a round with no end."""
+    return str(minutes or -1)
+
+
+def captain_flying(a, i, stay):
+    """How captain i fights: by its own mind, or in a siege at the starbase.  Without a mind
+    a bot fires no pulses unless told, and some ships have little else."""
+    if a.siege and i % 4 != 3:                  # every fourth defends
+        return ("--behavior", "attack", "--target", "Starbase", "--weapons", "full")
+    return ("--mind", str(a.seed * 1000 + i * 100 + stay))
+
+
 def base_seen(log):
     """Where a client's log last had the starbase, or None."""
     at = None
@@ -368,7 +381,7 @@ class Watcher:
         if self.siege:
             target = "Starbase"
         if self.towing:             # the beam holds only near and in the arc: stay on them
-            how, target = "attack", "nearest"
+            how, target = "attack", target if self.siege else "nearest"
         # Holding its course at full speed is its way of breaking off.
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
         # And one thing done by hand; what was switched on is mostly switched off again.
@@ -521,7 +534,7 @@ def run(a):
         server = program("openbc-server", "server.out", "-p", str(a.port), "--no-master",
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
-                     "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
+                     "--time-limit", round_limit(a.round), "--restart-after", "10", "--tick-report",
                      "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
@@ -722,9 +735,7 @@ def run(a):
                         "--data", data, "--answers",
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
-                        *(("--behavior", "attack", "--target", "Starbase")
-                          if a.siege and i % 4 != 3 else
-                          ("--mind", str(a.seed * 1000 + i * 100 + stays[i]))),
+                        *captain_flying(a, i, stays[i]),
                         "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", start_at(i),
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
