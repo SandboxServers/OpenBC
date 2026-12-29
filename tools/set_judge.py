@@ -2,7 +2,7 @@
 """Ours against the original, one scene, as two sets of runs.
 
     python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
-                             [--first OUR_RUN...]
+                             [--first RUN_OF_THE_FIRST_SET...]
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -11,8 +11,9 @@ over the whole set it is also asked how often: of every event, and of every numb
 originals fall into two clear groups (Fisher's exact test, both counts written out).
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
 many readings a few fall under it by chance. A second
-set is new runs of ours: with --first naming the first ones, one that holds any of them is
-NO COMPARISON. Else, where the original itself does both
+set is new runs of ours: with --first naming the first set's runs, both sides, one whose ours holds any of
+its ours is NO COMPARISON. The originals may be the same ones; how many are is said, since
+an odd one among them weighs in both sets. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
 Whether a client at alert 0 tells the others that its shields went down goes by the
@@ -167,6 +168,18 @@ def repeated(first, ours):
     return None
 
 
+def shared(first, originals):
+    """What the verdict says of the originals the two sets share."""
+    def keys(folder):
+        return {os.path.normcase(os.path.realpath(folder)), grader.recording(folder)} - {None}
+    theirs = [f for f in first if grader.load(f)[1].get("server") == "stock"]
+    if not theirs:
+        return "how many originals the first set shares is not known: none of its own named"
+    before = set().union(*map(keys, theirs))
+    return (f"{sum(bool(keys(f) & before) for f in originals)} of the {len(originals)} "
+            f"originals were in the first set too, which had {len(theirs)}")
+
+
 def mixed_machines(scene, theirs, ours):
     """Why the two sets cannot be told apart by this scene, None if they can. theirs and
     ours are the runs' run.json."""
@@ -217,7 +230,8 @@ def main():
     for line in open_:
         print(f"undecided by how often: {line}")
     print(f"{word}: {len(originals)} originals, {len(ours)} ours, "
-          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items()))
+          + ", ".join(f"{n} {k}" for k, n in collections.Counter(verdicts).items())
+          + (f"; {shared(first, originals)}" if first else ""))
 
 
 if __name__ == "__main__":

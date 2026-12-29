@@ -88,6 +88,9 @@ def test_unlike():
         shutil.copytree(a, copy)
         assert "not a second set" in set_judge.repeated([a], [d, copy])
         assert set_judge.judge([e], [a, d], first=[a])[0] == set_judge.NO_COMPARISON
+        x, y, z = (run(n, server="stock") for n in "xyz")
+        assert set_judge.shared([a, x, y], [x, y, z]).startswith("2 of the 3 originals")
+        assert "not known" in set_judge.shared([a], [x])
 
 
 def test_returner():
