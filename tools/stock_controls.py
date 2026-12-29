@@ -52,6 +52,10 @@ KINDS = {"shields": dict(SHIELDS_OFF, **{
     # The same announcement, but no step of these names what has to happen.
     "lowphasers": dict(SHIELDS_OFF, **{"kept back": {}}),
     "blindbeam": dict(SHIELDS_OFF, **{"kept back": {}})}
+# The same chance the other way round: Beta looks at Alpha, which is then shot at. Kept
+# back, the hits go to the hull on both servers, else the rear shield drains.
+KINDS["repairs"] = KINDS["repairqueue"] = {"do": "alert 0", "screen": "beta", "of": "Alpha",
+                                           "power": 1, "kept back": {}}
 
 
 class BotSeat:
