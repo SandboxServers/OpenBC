@@ -100,6 +100,9 @@ def judge(originals, ours, one_run=12):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""
+    why = unlike(originals, ours)
+    if why:
+        return (NO_COMPARISON, [NO_COMPARISON] * len(ours), [(why, len(ours))], [], [])
     verdicts, seen = [], collections.Counter()
     ref = originals[:one_run]
     for i, run in enumerate(ours):
@@ -122,6 +125,11 @@ def judge(originals, ours, one_run=12):
             seen.update(set(lines[:6]))
     loaded = [[grader.load(f) for f in side] for side in (originals, ours)]
     scene = scenes.find(loaded[0][0][1]["scene"])
+    # A returner's kept score is permitted, and is read past here as between two runs.
+    for steps, about in loaded[1]:
+        if about.get("server") == "ours":
+            grader.past_returns(steps, [x for x, _ in loaded[0]],
+                                scene["setup"].get("limits"))
     values = [[group_judge.values_of(steps, about, scene, folder)
                for (steps, about), folder in zip(side, folders)]
               for side, folders in zip(loaded, (originals, ours))]
@@ -131,6 +139,20 @@ def judge(originals, ours, one_run=12):
     if mixed:
         word, open_ = UNDECIDED, [mixed] + open_
     return (word, verdicts, seen.most_common(4), differs, open_)
+
+
+def unlike(originals, ours):
+    """Why the two sets may not be counted together, None if they may. compare() looks at
+    the runs it is given; how often is counted over every one."""
+    same = grader.twice(originals + ours)
+    if same:
+        return f"a run is given twice: {same[0]} | {same[1]}"
+    about = [grader.load(folder)[1] for folder in originals + ours]
+    for key in grader.ALIKE_RUNS:
+        values = {grader.said(x, key) for x in about}
+        if len(values) > 1:
+            return f"not the same {key}: " + " | ".join(sorted(values))
+    return None
 
 
 def mixed_machines(scene, theirs, ours):

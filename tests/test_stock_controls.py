@@ -490,6 +490,11 @@ def test_what_stops():
         with contextlib.redirect_stdout(io.StringIO()):
             assert stock_controls.broke(judged, again[:2], "a", "b") == stock_controls.TO_CONFIRM
             assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
+        # nor one of a machine that was not judged fit to fly it
+        with open(os.path.join(again[2], "run.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(runs[0], **{"machine trusted": False}), f)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
 
 def test_capture():
