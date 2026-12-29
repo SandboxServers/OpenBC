@@ -6,7 +6,7 @@
 
 A server of two seats with one player in it. race: two more clients start at once.
 halfway: a second one starts, and its program is ended as soon as the server has answered
-its connect; another comes 5 s after that, and once more 60 s after it. steps.json has
+its connect; another comes --after seconds (5) after that, and once more 60 s after it. steps.json has
 what each client said, and what the server browser was told. LAB3 is another lab, for
 the third client's copy. Loopback only.
 """
@@ -79,8 +79,8 @@ def scene(table, a):
         gone(beta)                  # which also takes what it last reported
         found["Beta had said"] = news(beta, time.time() - 60)
         found["browser after Beta went"] = browser(a.port)
-        table.watch(5)
-        for what in ("Gamma 5 s later", "Gamma a minute later"):
+        table.watch(a.after)
+        for what in (f"Gamma {a.after:g} s later", "Gamma a minute later"):
             began = time.time()
             gamma = start("Gamma", "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
             settle(what, gamma, began)
@@ -99,6 +99,9 @@ def main():
     ap.add_argument("--server", choices=("ours", "stock"), required=True)
     ap.add_argument("--scene", choices=("race", "halfway"), required=True)
     ap.add_argument("--port", type=int, default=22101)
+    ap.add_argument("--after", type=float, default=5,
+                    help="halfway: seconds until the next one tries, to find when "
+                         "the seat comes free")
     ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
