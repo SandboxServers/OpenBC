@@ -93,12 +93,12 @@ function spark(values, cls, label, bad) {
   });
   return `<svg class="spark" viewBox="0 0 ${w} 22" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><line x1="0" x2="${w}" y1="21.8" y2="21.8" vector-effect="non-scaling-stroke"/>${h}</svg>`;
 }
-// The fights in the air and the seats of a machine. On this PC the games themselves are
-// counted, drawn or not: its worker has one number of seats for both. What a machine has beyond its seats waits there and is next.
+// The fights in the air and the seats of a machine. This PC's are its flights of the queues, those flown without the
+// scheduler too. What a machine has beyond its seats waits there and is next.
 function seatsOf(m) {
-  const s = m.name === 'this-pc' && S.flights?.slots, had = (m.flying || 0) + (m.next || 0);
-  const on = s ? s.drawn.taken + s.undrawn.taken : m.flying, next = s ? Math.max(0, had - on) : m.next || 0;
-  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [s && s.drawn.taken && `${s.drawn.taken} of them drawn`, next && `${next} next`].filter(Boolean).join(', ')};
+  const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run');
+  const on = s ? fly.length : m.flying || 0, next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
+  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`].filter(Boolean).join(', ')};
 }
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
 const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
@@ -116,7 +116,7 @@ function capPanel() {
   const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
   const idle = [];
   if (silentFarm()) body += `<p class="bad">▲ The scheduler hands out nothing: no machine has had an answer for ${dur(silentFarm())}.</p>`;
-  if (!S.farm) { const h = seatsOf({name: 'this-pc'}); body += row('here', h.on, h.of, false, h.more); }
+  if (!S.farm?.machines.some(m => m.name === 'this-pc')) { const h = seatsOf({name: 'this-pc'}); if (h.on || !S.farm) body += row('here', h.on, h.of, false, h.more); }
   for (const m of S.farm?.machines || []) {
     if (silentFarm()) break;
     const h = seatsOf(m), lost = now() - m.heard > 180, camp = m.campaign.live;
