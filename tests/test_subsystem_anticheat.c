@@ -32,7 +32,7 @@
  * Configuration
  * ====================================================================== */
 
-#define AC_PORT          29895
+#define AC_PORT          29838
 #define AC_TIMEOUT       1000
 #define AC_MANIFEST      "tests/fixtures/manifest.json"
 #define AC_GAME_DIR      "tests/fixtures/"

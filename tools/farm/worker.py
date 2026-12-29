@@ -28,6 +28,9 @@ import wire
 
 SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
 AT_ONCE = 3             # requests for the game at the same time
+BOT_SEATS = 70          # fights of bots count from here: no lab, port 22600 + seat
+BOTS = 2                # of them at once, unless worker.json says otherwise
+THIRD_SEATS = 100       # a seat's second lab, for a third client: its number and this
 MOST = 20               # fights at once: the farm's labs are first_lab .. first_lab+19
 
 
@@ -98,9 +101,20 @@ class Tree:
 SPARE_PORTS = range(22700, 22800)
 
 
+def under_wine():
+    """Whether this Windows Python runs under Wine or Proton."""
+    return os.name == "nt" and hasattr(ctypes.windll.ntdll, "wine_get_version")
+
+
 def end_leftovers(folder):
     """End every process whose program lies in this folder of ours: a game that outlived
-    its fight, as happens under Proton. Returns their names."""
+    its fight. Returns their names.
+
+    Not under Wine: the seats' programs are hard links to one file, and Wine can name
+    another seat's path for a process, so that every fight's games were ended with one
+    seat's. A game left there only holds a port, and each try takes a free one."""
+    if under_wine():
+        return []
     under = os.path.normcase(os.path.abspath(folder)) + os.sep
     ended = []
     if os.name != "nt":
@@ -547,8 +561,13 @@ class Worker(lane.WorkerLane):
         self.checking.join(wait)        # most are over at once
 
     def waiting_mb(self):
-        return sum(os.path.getsize(x) for x in
-                   glob.glob(self.path("results", "*", "*.zip"))) / 1e6
+        size = 0
+        for path in glob.glob(self.path("results", "*", "*.zip")):
+            try:
+                size += os.path.getsize(path)
+            except FileNotFoundError:       # just handed over and cleared away
+                pass
+        return size / 1e6
 
     def tidy(self, keep=3):
         """Drop old programs and tools, and the files only they named. The labs hold
@@ -636,6 +655,12 @@ class Worker(lane.WorkerLane):
 
     def command(self, job, tools, programs, lab, number, out):
         """What is run, made here from the job's checked values: our own runner only."""
+        if job["runner"] == "bots":
+            seed, count, seconds, ships = wire.BOTS.fullmatch(job["mark"]).groups()
+            return [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", "bot_fight.py"),
+                    "--bin", programs, "--out", out, "--port", str(self.ports[number]),
+                    "--seed", seed, "--count", count, "--seconds", seconds,
+                    "--ships", ",".join(ships.split())]
         runner = "stock_world.py" if job["runner"] == "world" else "stock_controls.py"
         argv = [self.python, "-E", "-s", "-B", os.path.join(tools, "tools", runner), lab,
                 "--scene", job["scene"], "--server", job["server"],
@@ -689,6 +714,12 @@ class Worker(lane.WorkerLane):
             finally:
                 tree.kill(process)      # nothing a fight started outlives it
 
+    def takes_third(self, job, tools):
+        if job["runner"] != "scene" or job["other"] != "client":
+            return False
+        scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
+        return wire.needs_third(((scenes or {}).get(job["scene"]) or [{}])[-1])
+
     def check_mark(self, job, tools):
         """The tools have the very version of the scene the job is for."""
         scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
@@ -738,15 +769,20 @@ class Worker(lane.WorkerLane):
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
-            lab = self.lab(number, job["game"])
+            bots = job["runner"] == "bots"
+            lab = None if bots else self.lab(number, job["game"])
+            # Gamma, while Beta is still there, plays from a second lab of this seat
+            third = self.lab(number + THIRD_SEATS, job["game"]) \
+                if not bots and self.takes_third(job, tools) else None
             for attempt in (1, 2, 3):
                 out = os.path.join(results, f"try{attempt}")
                 shutil.rmtree(out, ignore_errors=True)
-                turn = self.turn(job["draw"])
+                turn = None if bots else self.turn(job["draw"])
                 while turn and not turn.acquire(timeout=1):
                     if stop.is_set():
                         return
-                slot = self.gate.take(undrawn=not job["draw"]) if self.gate else None
+                slot = self.gate.take(undrawn=not job["draw"]) \
+                    if self.gate and not bots else None
                 began = time.time()
                 if self.take_port(number) is None:
                     if slot:
@@ -755,16 +791,22 @@ class Worker(lane.WorkerLane):
                         turn.release()
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
-                self.takes_off(ident, True)
+                if not bots:
+                    self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
                          f"{len(self.aloft) - 1} beside")
                 try:
-                    rc = self.run_once(self.command(job, tools, programs, lab, number, out),
+                    argv = self.command(job, tools, programs, lab, number, out)
+                    if third:
+                        argv = argv + ["--third", third]
+                    rc = self.run_once(argv,
                                        self.environment(job), tools, out + ".console", stop,
                                        60 * job["minutes"])
                 finally:
-                    beside = self.takes_off(ident, False)
+                    beside = None if bots else self.takes_off(ident, False)
                     self.clear(number)
+                    if third:
+                        self.clear(number + THIRD_SEATS)
                     with self.counting:     # ended: what still holds it, port_free sees
                         self.ports.pop(number, None)
                     if slot:
@@ -929,17 +971,23 @@ class Worker(lane.WorkerLane):
                 self.log(f"could not tidy the cache: {error}")
         self.check_when_due()
         why = self.paused()
-        drawn = sum(r["draw"] for r in self.fights())
+        games = [r for r in self.fights() if not r.get("bots")]
+        drawn = sum(r["draw"] for r in games)
         if self.config["show"]:     # between fights too: a locked screen takes no more
             keep_screen_on(not on_battery())
-        room = MOST - len(self.fights())    # the labs, for both kinds together
+        room = MOST - len(games)    # the labs, for both kinds together
         free_drawn = 0
         if not why and self.config["drawn"] > drawn and can_draw_now():
             free_drawn = max(0, min(self.config["drawn"] - drawn, room))
         free = 0 if why else max(0, min(self.config["slots"] + (self.ahead() if self.config["slots"] else 0)
-                                            - (len(self.fights()) - drawn),
+                                            - (len(games) - drawn),
                                         room - free_drawn))
-        said = {"fields": wire.FIELDS, "free": free,
+        seats = self.config.get("bots")
+        if seats is None:       # a worker for drawn fights only takes none
+            seats = BOTS if self.config["slots"] else 0
+        free_bots = 0 if why else max(0, min(seats, 20)
+                                      - (len(self.fights()) - len(games)))
+        said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
@@ -969,14 +1017,15 @@ class Worker(lane.WorkerLane):
                 thread.start()
                 continue
             taken = {r["lab"] for r in self.running.values()}
-            number = free_seat(self.config["first_lab"], taken)
+            bots = job["runner"] == "bots"
+            number = free_seat(BOT_SEATS if bots else self.config["first_lab"], taken)
             if number is None:
                 self.log(f"{job['id']}: no seat is free; the job's lease will run out")
                 continue
             stop = threading.Event()
             thread = threading.Thread(target=self.fly, args=(job, number, stop), daemon=True)
             self.running[job["id"]] = {"thread": thread, "lab": number, "stop": stop,
-                                       "draw": job["draw"], "speed": job["speed"]}
+                                       "draw": job["draw"], "speed": job["speed"], "bots": bots}
             thread.start()
         return why
 
@@ -995,7 +1044,8 @@ class Worker(lane.WorkerLane):
         if wrong:
             self.log("cannot fly: " + "; ".join(wrong))
         self.log(f"{self.config['name']} asks {self.config['scheduler']}, "
-                 f"{self.config['slots']} fights at once")
+                 f"{self.config['slots']} fights at once"
+                 + (", under Wine: leftover games are not ended" if under_wine() else ""))
         said = object()
         ended = threading.Event()
         telemetry.Telemetry(self.folder, self.scheduler, self.flying_now, ended).start()

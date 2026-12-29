@@ -276,8 +276,30 @@ A flight that did not fly (exit 1) or counts neither way at speed (exit 3) is fl
 up to three tries, each kept in its own folder (`-again1`, `-again2`). Without `--lists`
 any scene and a speed up to 4 may be submitted, for proving one.
 
+A job whose pilot (`tools/stock_pilot/Local.py`) is not the one the references were flown
+with is refused: its runs could not be held against them. One that is meant to try a new
+pilot says so, `--new-pilot` or `OPENBC_NEW_PILOT=1`, and its runs belong in no table.
+
 `run.json` of each run gets `machine`, `machine info` (system, processors, memory, disk,
 days up) and `machine trusted`.
+
+## Fights of bots only
+
+Our server and `openbc-bot --mind`, no game client. Such a job needs no copy of the game,
+no screen and no game seat, and no trust: every machine takes it that our programs run on,
+two at once unless its `worker.json` says `"bots"` otherwise.
+
+    python tools/farm/farm.py bots --state S --bin PROGRAMS --out FOLDER TAG --seeds 1-12
+        [--against OTHER_PROGRAMS] [--count 4] [--ships galaxy,warbird,sovereign,vorcha]
+        [--seconds 170] [--owner NAME] [--priority N] [--wait]
+
+The server reads the manifest and data of the worktree that hands the job in. With
+`--against` every seed is flown with both builds on one machine. Each fight's folder gets
+`server.log`, `bot.log` and `run.json`. There is no way to pass other words to the server
+or the bots: a job is data.
+
+A scene whose third player joins while the second is still there is flown like any other:
+the worker makes a second lab for the seat, and the runner is given it as `--third`.
 
 ## A new machine is not yet trusted
 

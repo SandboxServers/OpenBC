@@ -44,6 +44,19 @@ class BotProof(unittest.TestCase):
         verdict, lines = self.judge(self.runs("client", 16), self.runs("bot", 16))
         self.assertEqual(verdict, group_judge.MATCHED, lines)
 
+    def test_without_the_starbase_nothing_is_matched(self):
+        client, bot = self.runs("client", 16), self.runs("bot", 16)
+
+        def blind(folder):
+            own = {"the run is valid": ("", "yes")}
+            if folder == bot[0]:
+                own[group_judge.NO_BASE] = ("", "yes")
+            return own, {"other": os.path.basename(folder).rstrip("0123456789"), "scene": "s"}, {}
+        with mock.patch.object(bot_proof, "values", blind):
+            verdict, lines = bot_proof.judge(client, bot)
+        self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
+        self.assertIn(group_judge.NO_BASE, lines[-1])
+
     def test_invalid_on_both_sides(self):
         verdict, lines = self.judge(self.runs("client", 0), self.runs("bot", 0))
         self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
@@ -63,6 +76,17 @@ class BotProof(unittest.TestCase):
         with mock.patch.object(group_judge, "twice", lambda f: None):
             verdict, lines = self.judge(empty, self.runs("bot", 16))
         self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
+
+    def test_a_spoiled_run_has_no_values(self):
+        about = {"scene": "s", "spoiled": "its game was ended from outside"}
+        with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)):
+            self.assertIsNone(bot_proof.values("anywhere"))
+
+    def test_a_run_outside_its_limit_has_no_values(self):
+        about = {"scene": "s", "speed": 4}
+        with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)), \
+                mock.patch.object(bot_proof.grader, "outside_limit", lambda a: "halted"):
+            self.assertIsNone(bot_proof.values("anywhere"))
 
     def test_one_folder_twice(self):
         client, bot = self.runs("client", 16), self.runs("bot", 16)

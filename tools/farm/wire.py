@@ -3,6 +3,7 @@ signed, how two machines agree on a key, and how files are passed on by their ha
 
 Python's standard library only. Nothing here opens a socket.
 """
+import contextlib
 import glob
 import tempfile
 import hashlib
@@ -28,7 +29,9 @@ HASH = re.compile(r"[0-9a-f]{64}")
 SERVERS = ("stock", "ours")
 OTHERS = ("client", "bot")
 # tools/stock_controls.py, tools/stock_world.py and tools/campaign_session.py
-RUNNERS = ("scene", "world", "campaign")
+RUNNERS = ("scene", "world", "campaign", "bots")
+# "bots SEED COUNT SECONDS SHIP...": all a fight of bots takes (tools/bot_fight.py)
+BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
 SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK"}
@@ -213,12 +216,41 @@ def write_json(path, value):
     write_bytes(path, json.dumps(value, indent=1).encode())
 
 
-def read_json(path, default=None):
+@contextlib.contextmanager
+def locked(path, wait=30.0):
+    """One writer of a file at a time, across programs: who reads it to write it back
+    holds this meanwhile. A lock older than wait was left by one that died."""
+    lock, until = path + ".lock", time.time() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except (FileExistsError, PermissionError):     # held, or just being removed
+            try:
+                if time.time() - os.path.getmtime(lock) > wait:
+                    os.remove(lock)
+            except OSError:
+                pass
+            if time.time() > until:
+                raise
+            time.sleep(0.02)
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return default
+        yield
+    finally:
+        os.remove(lock)
+
+
+def read_json(path, default=None):
+    for attempt in range(50):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return default
+        except PermissionError:     # it is just being replaced, on Windows
+            if attempt == 49:
+                raise
+            time.sleep(0.05)
 
 
 def trust_path(state, name, kind):
@@ -455,10 +487,28 @@ def for_worker(job, fields):
     return {k: v for k, v in job.items() if k in fields}
 
 
+def kind_of(job):
+    """What a machine takes a job as: "bots", else whether it is drawn."""
+    return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
+
+
+def needs_third(setup):
+    """Whether somebody joins while Beta's client is still there, which takes a third copy
+    of the game: a lab has two, so a second lab is made for the seat."""
+    beta = True
+    for step in setup.get("steps", []):
+        words = step["do"].split()
+        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
+            beta = words[0] == "join"
+        elif words[:2] == ["join", "Gamma"] and beta:
+            return True
+    return False
+
+
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,
-            "mark": re.compile(r"[a-z0-9 _-]{0,48}"), "server": SERVERS,
+            "mark": re.compile(r"[a-z0-9 _-]{0,200}"), "server": SERVERS,
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": re.compile(r"[A-Za-z0-9 ._()+-]{0,80}"),
@@ -491,6 +541,10 @@ def check_job(job):
         if job["scene"] != "campaign" or job["mark"] or job["speed"] != 1 or job["draw"] \
                 or job["tap"] or job["link"]:
             raise ValueError("not a job for campaign_session.py")
+    elif job["runner"] == "bots":
+        if job["scene"] != "bots" or not BOTS.fullmatch(job["mark"]) or job["server"] != "ours" \
+                or job["speed"] != 1 or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+            raise ValueError("not a job for bot_fight.py")
     elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
                 or job["link"]:
