@@ -34,7 +34,10 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 
 ## Working on a check
 
-1. Set it to `In progress` and say in `evidence` what is known.
+1. Set it to `In progress` and say in `evidence` what is known. Say in `summary`, in one
+   plain sentence or two, what was found and what is still open, for a reader who does not
+   know the project: no check ids, file or folder names, at most 200 letters. Every check
+   that is not `Open` needs one. Keep `evidence` as full as before.
 2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.

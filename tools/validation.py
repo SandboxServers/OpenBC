@@ -137,6 +137,24 @@ def closure_problems(checks, closures, exists):
     return out
 
 
+# What a reader who does not know the project cannot use: file and folder names
+JARGON = re.compile(r"\.(py|c|h|cpp|md|csv|tsv|json|log|exe|txt|cfg|ini)\b|\\|fights-|\w/\w+\.")
+SUMMARY_LENGTH = 200
+
+
+def summary_problems(check, ids):
+    """What is wrong with a check's summary: the plain words a person reads first."""
+    name, summary = check["id"], field(check, "summary").strip()
+    if not summary:
+        return [] if check["status"] == "Open" else [f"{name}: {check['status']} needs a summary"]
+    out = []
+    if len(summary) > SUMMARY_LENGTH:
+        out.append(f"{name}: a summary is at most {SUMMARY_LENGTH} letters")
+    if JARGON.search(summary) or any(re.search(rf"\b{re.escape(i)}\b", summary) for i in ids):
+        out.append(f"{name}: a summary names no check, file or folder")
+    return out
+
+
 def problems(checks, runs, exists=os.path.exists, closures=()):
     """What is wrong with the records, one line each."""
     out = []
@@ -195,6 +213,7 @@ def problems(checks, runs, exists=os.path.exists, closures=()):
             out.append(f"{c['id']}: {c['hook']} is gone")
         if c["status"] != "Open" and not c["evidence"].strip():
             out.append(f"{c['id']}: {c['status']} needs evidence")
+        out += summary_problems(c, {other["id"] for other in checks})
         # A pair that differed counts against the others like it.
         most = max((len(pairs) for alike, pairs in matched[c["id"]].items()
                     if alike not in differed[c["id"]]
