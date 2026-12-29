@@ -40,7 +40,7 @@ void bc_ship_init(bc_ship_state_t *ship,
     }
     /* Initialize container HP slots from serialization list.
      * Entry-level containers (e.g. "Torpedoes", "Phasers") and their
-     * children (e.g. "Port Impulse", "Starboard Impulse") may have
+     * children (e.g. "Port Impulse", "Star Impulse") may have
      * hp_index values beyond subsystem_count -- these are virtual slots
      * allocated by load_serialization_list() for subsystem groups that
      * don't map 1:1 to a flat subsystem.  Without this, children default

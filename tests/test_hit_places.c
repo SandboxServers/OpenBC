@@ -342,7 +342,7 @@ TEST(pods_and_nacelles_are_hit_at_their_place)
 {
     const bc_ship_class_t *cls = ship_named("Sovereign");
     static bc_ship_state_t ship;
-    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Starboard Warp");
+    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Star Warp");
     ASSERT(port >= cls->subsystem_count && star >= cls->subsystem_count);
 
     /* From above onto the port nacelle */
@@ -618,7 +618,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
             const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
             if (!bc_ship_part(cls, i, &max)) continue;
             bool hurt = i == hull || (ss && (strcmp(ss->name, "Port Warp") == 0 ||
-                                             strcmp(ss->name, "Starboard Warp") == 0 ||
+                                             strcmp(ss->name, "Star Warp") == 0 ||
                                              strcmp(ss->name, "Aft Tractor 2") == 0));
             ASSERT(fabsf(max - target.subsystem_hp[i] - (hurt ? lost : 0.0f)) < 0.1f);
         }
