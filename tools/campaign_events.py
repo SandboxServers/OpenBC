@@ -28,7 +28,8 @@ EVENTS = (("deaths", "1 deaths"), ("new_class", "2 respawn in another class"),
           ("together", "8 deaths at the same moment"),
           ("join_burning", "9 joins during an explosion"),
           ("restarts", "10 round restarts lived through"),
-          ("score_back", "11 score given back"))
+          ("score_back", "11 score given back"),
+          ("team_changes", "11 team changes, in team games"))
 
 
 class Count:
@@ -50,6 +51,7 @@ class Count:
         left, died = [], None
         fought = False
         fresh = []          # (player number, when) of names that came back
+        side = {}           # name -> the team it was last on
         for line in lines:
             p = line.rstrip("\n").split("\t")
             if len(p) < 4:
@@ -128,6 +130,11 @@ class Count:
                 tables = [dict(x.split(":") for x in table.split(",") if ":" in x)
                           for table in p[3].split(" ")]
                 some = any(v != "0" for table in tables[:2] for v in table.values())
+                for number, team in (tables[3] if len(tables) > 3 else {}).items():
+                    name = (players or {}).get(number)
+                    if name and name != "Unknown":
+                        n["team_changes"] += side.get(name, team) != team
+                        side[name] = team
                 if fought and not some:
                     n["restarts"] += 1
                 fought = some

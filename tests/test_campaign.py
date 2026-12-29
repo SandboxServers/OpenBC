@@ -347,6 +347,19 @@ def a_battery_is_run_empty_under_the_cloak():
             and count.n["emptied"] == 1)
 
 
+def a_change_of_sides_is_seen():
+    def row(t, *fields):
+        return "\t".join(["1", str(t), *fields])
+
+    def scores(t, teams):
+        return row(t, "scores", " ".join(["2:0", "2:0", "2:0", teams]))
+
+    count = campaign_events.Count()
+    count.client([row(1, "players", "2:Second"), scores(1, "2:0"), row(2, "players", "1:Unknown"),
+                  row(30, "players", "3:Second"), scores(31, "2:0,3:1"), scores(32, "2:0,3:1")])
+    return count.n["team_changes"] == 1
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -392,7 +405,8 @@ def main():
             ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
-            ("a battery is run empty", a_battery_is_run_empty_under_the_cloak())]
+            ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
+            ("a change of sides is seen", a_change_of_sides_is_seen())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

@@ -209,6 +209,7 @@ class Original:
         os.environ["OPENBC_GAME_ADDRESS"] = "127.0.0.1"
         orders = dict(system=1, seats=getattr(a, "seats", SEATS), time=a.round or -1,
                       frags=-1, survey=0)
+        orders["mission"] = getattr(a, "mission", "Mission1")
         kept = dict(os.environ)
         if a.bare:
             # Drawn, the clocks its own, the pilot only as far as starting the game. The
@@ -287,15 +288,19 @@ class Watcher:
         stock_lab.MINIMIZE = True
         log = path(f"{name.lower()}{number if number > 1 else ''}.log")
         launcher = os.path.join(a.bin, "openbc-play.exe")
+        # In a team game whoever comes and goes is on the other side each time it is back.
+        team = {}
+        if getattr(a, "mission", "Mission1") != "Mission1":
+            team["team"] = number % 2 if name == "Second" else 0
         if getattr(a, "menus", False):
             # From the main menu, as a player: each connect has its own number then, while
             # every -Client start sends the same one.
             os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
             self.game = stock_lab.StockGame(os.path.join(lab or a.watch, copy), ["-Name", name],
-                                            log, launcher, join="1", ship=3, at=at, do="hold")
+                                            log, launcher, join="1", ship=3, at=at, do="hold", **team)
         else:
             self.game = stock_lab.client(lab or a.watch, log, launcher, name=name, copy=copy,
-                                         ship=3, at=at, do="hold")
+                                         ship=3, at=at, do="hold", **team)
         self.game.together = [self.game]
         self.game.__enter__()
         try:
@@ -407,6 +412,8 @@ def parser():
     ap.add_argument("--slots", metavar="FOLDER")
     ap.add_argument("--original", metavar="LAB")
     ap.add_argument("--second", metavar="LAB")
+    ap.add_argument("--mission", default="Mission1", choices=("Mission1", "Mission2", "Mission3"),
+                    help="Mission2 and 3 are team games: sides by seat")
     ap.add_argument("--bare", action="store_true",
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
@@ -463,6 +470,7 @@ def run(a):
                      "--bind", "127.0.0.1", "--max", str(SEATS + 1), "--data", data,
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", str(a.round), "--restart-after", "10", "--tick-report",
+                     "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
     seats = [None] * captains       # (process, output, when its line is cut, stay)
@@ -526,6 +534,10 @@ def run(a):
     why = "the hours are up"
     quiet, quiet_stays = None, 0
 
+    def side(seat):
+        """Which side a captain's seat is on, in a team game."""
+        return () if a.mission == "Mission1" else ("--team", str(seat % 2))
+
     def seat_quiet():
         """A captain with its weapons off, seated before anybody: the original's server
         numbers its torpedoes from the first seat's numbers, and has crashed on a torpedo
@@ -538,7 +550,7 @@ def run(a):
             "--answers", os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
             "--name", f"Cap{SEATS}", "--from", f"127.0.0.{SEATS + 1}",
             "--mind", str(a.seed * 1000 + 900 + quiet_stays), "--rate", str(a.rate),
-            "--deck", "--weapons", "none", "--respawn", "5", "--pos", "0,0,20",
+            "--deck", "--weapons", "none", "--respawn", "5", "--pos", "0,0,20", *side(SEATS - 1),
             "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
             "--duration", str(int(a.hours * 3600) + 900))
         quiet = (proc, path(tag + ".out"))
@@ -629,7 +641,7 @@ def run(a):
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
                         "--mind", str(a.seed * 1000 + i * 100 + stays[i]),
-                        "--rate", str(a.rate), "--deck", "--respawn", "5",
+                        "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},"
                                  f"{chance.randint(-10, 10)}",
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
