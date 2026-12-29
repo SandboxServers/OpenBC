@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-08
 
 > [!WARNING]
-> **Different. This is not final.** openbc-server is known to differ here. What follows is the proof so far.
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
 **How it is known:** Measured in paired games, not complete.
 
@@ -39,3 +39,11 @@ Two replayed clients (not game windows: openbc-replay saying what original clien
 | 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
 | 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
 | 2026-12-28 | ready held back, then said twice |  | work/m1-host, 028740e | Different | at the first ready the other ship's main battery is lower on ours; before it and at the second ready ours sends less |
+
+## What changed since
+
+- b0de579 server.toml is held to the command line's ranges, and a wrong file starts nothing
+- 9d1766b A newcomer is not started in a seat whose wreck still burns
+- 2c001f8 Host removal: the order "boot NAME" on both hosts, and the scene hostboot (HOST-12)
+- fd9d7f9 Console: answers go through the log's queue at every level
+- no control characters in any log line

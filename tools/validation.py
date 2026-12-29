@@ -170,6 +170,36 @@ def summary_problems(check, ids):
 COMMIT_FROM = "2026-12-29"
 
 
+def release_problems(releases, checks):
+    """releases.csv: one row for each check of a release, written by validation_pages.py."""
+    wrong, seen, commits = [], set(), {}
+    ids = {c["id"] for c in checks}
+    for r in releases:
+        where = f"releases.csv {r.get('release')} {r.get('check')}"
+        if None in r or any(v is None for v in r.values()) or set(r) != set(validation_pages.COLUMNS):
+            wrong.append(f"{where}: its columns are not {', '.join(validation_pages.COLUMNS)}")
+            continue
+        if (r["release"], r["check"]) in seen:
+            wrong.append(f"{where}: twice")
+        seen.add((r["release"], r["check"]))
+        if r["check"] not in ids:
+            wrong.append(f"{where}: no such check")
+        # the status of the release, not of today: a check may be reopened later
+        if r["status"] not in validation_pages.CLOSED:
+            wrong.append(f"{where}: {r['status']!r} is not a closed status")
+        if r["standing"] != "holds":
+            wrong.append(f"{where}: standing is {r['standing']!r}, not holds")
+        if not re.fullmatch(r"[0-9a-f]{12}", r["commit"]):
+            wrong.append(f"{where}: commit {r['commit']!r} is not 12 hex digits")
+        elif commits.setdefault(r["release"], r["commit"]) != r["commit"]:
+            wrong.append(f"{where}: a release has one commit")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["date"]):
+            wrong.append(f"{where}: date {r['date']!r} is not YYYY-MM-DD")
+        if r["status"] == "Matched" and not r["recorded_proof"].strip():
+            wrong.append(f"{where}: a matched check names its recorded proof")
+    return wrong
+
+
 def git(*words):
     try:
         return subprocess.run(["git", "-C", ROOT, *words], capture_output=True, text=True)
@@ -555,6 +585,7 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    wrong += release_problems(validation_pages.table("releases.csv"), checks)
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():

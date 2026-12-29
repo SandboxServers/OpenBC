@@ -2,7 +2,10 @@
 
 **This is not an all-clear:** 270 of 344 checks are not closed.
 
-0 are final and 20 are ready for the next release, read against commit fa86ae7d.
+0 are final and 20 are ready for the next release.
+
+Whether a result still holds is a **snapshot** of commit fa86ae7d, not of today. Code changed since then is not in it until `tools/validation.py report` runs again.
+
 There is no release yet, so nothing is final.
 
 | State | Meaning |
@@ -10,7 +13,7 @@ There is no release yet, so nothing is final.
 | Final | Confirmed on the release named on its page. |
 | Prefinal | Closed, and still holds. Ready for the next release. |
 | To renew | Closed, but code it rests on has changed. It has to be shown again before a release. |
-| Different | openbc-server is known to differ here. |
+| Different | openbc-server differs here, or a later flight disagreed with the result. |
 | Inconclusive | Tried, and the evidence does not settle it. |
 | In progress | Part of it is shown. Not final. |
 | Open | Not looked at yet. |
