@@ -1,5 +1,8 @@
 # Module API Reference
 
+> **Status: Partly built** (checked 2026-12-29). The table is real. The timer functions are NULL, `ship_kill` and
+> `ship_respawn` only log a warning, and `game_mode_id` is always 0.
+
 Complete reference for the `obc_engine_api_t` struct passed to every module during load and available in every event handler.
 
 ## API Table Structure

@@ -1,5 +1,8 @@
 # Event System
 
+> **Status: Partly built** (checked 2026-12-29). The event bus is real and tested, but the game fires one event only,
+> `player_connected`, without the API, and looks at no answer to it.
+
 The event bus is the central communication mechanism in OpenBC. All game logic executes in response to events. Modules subscribe to events during load and the engine dispatches events as they occur.
 
 ## Event Handler Signature

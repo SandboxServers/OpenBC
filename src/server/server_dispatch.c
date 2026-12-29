@@ -2365,7 +2365,12 @@ static bool a_ships_number(u32 id)
 
 /* A ship's systems are numbered close above it. A range rather than the data's list, so
  * that a ship whose numbering the data does not say is not refused. */
-#define SYSTEM_NUMBERS 0x40u
+static u32 system_numbers(void)
+{
+    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++)
+        if (g_registry.ships[i].subsystem_count >= 0x40) return BC_MAX_SUBSYSTEMS + 1;
+    return 0x40;                                /* no stock ship needs more */
+}
 
 /* A state message must name a system of a ship, the sender's or another's. */
 static bool states_no_system(int peer_slot, const u8 *payload, int len)
@@ -2373,9 +2378,11 @@ static bool states_no_system(int peer_slot, const u8 *payload, int len)
     if (payload[0] != BC_OP_SUBSYS_STATUS || len < 17) return false;
     u32 id = (u32)payload[13] | (u32)payload[14] << 8 |
              (u32)payload[15] << 16 | (u32)payload[16] << 24;
-    if (!a_ships_number(id))
-        for (u32 below = 1; below < SYSTEM_NUMBERS && below < id; below++)
+    if (!a_ships_number(id)) {
+        u32 range = system_numbers();
+        for (u32 below = 1; below < range && below < id; below++)
             if (a_ships_number(id - below)) return false;
+    }
     if (first_drop(peer_slot, payload[0]))
         LOG_WARN("cheat", "slot=%d sent 0x%02X naming no system of a ship, "
                  "dropped (said once)", peer_slot, payload[0]);
@@ -2832,7 +2839,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         {
             const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
-            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_PHASER_BANKS];
+            u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
             if (now - *paid < shot_ms) {
                 LOG_WARN("cheat", "slot=%d pulses fired too fast, damage skipped",
@@ -2947,6 +2954,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (payload_len <= (int)sizeof(peer->spawn_payload)) {
             memcpy(peer->spawn_payload, payload, (size_t)payload_len);
             peer->spawn_len = payload_len;
+        } else {
+            LOG_WARN("game", "slot=%d ship message of %d bytes is not kept: who joins later "
+                     "will not see this ship", peer_slot, payload_len);
+            peer->spawn_len = 0;
         }
 
         /* Track current ship object ownership.

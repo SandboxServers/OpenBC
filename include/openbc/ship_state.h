@@ -5,8 +5,8 @@
 #include "openbc/ship_data.h"
 
 /* Maximum weapon banks/tubes per ship */
-#define BC_MAX_PHASER_BANKS   16
-#define BC_MAX_TORPEDO_TUBES   8
+#define BC_MAX_PHASER_BANKS   96   /* phasers and pulse cannons together */
+#define BC_MAX_TORPEDO_TUBES  32
 
 /* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
  * in the original). */

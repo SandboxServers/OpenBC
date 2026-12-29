@@ -1,5 +1,10 @@
 # TOML Configuration Reference
 
+> **Status: Partly built** (checked 2026-12-29). `server.toml` and `[[modules]]` with a `dll` are real. Read and then
+> ignored: `mode_file`, `mod_packs`, `difficulty`, `respawn_time`, and in `[gamespy]`
+> `enabled` and `lan_discovery`. Not built: Lua modules, game mode and mission files,
+> mod manifests, event handlers in TOML and the stock modules with their settings.
+
 Complete reference for all TOML configuration files used by OpenBC.
 
 ## Server Configuration: `server.toml`

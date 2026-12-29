@@ -55,10 +55,21 @@ def test_a_part_as_a_ship_file_makes_it():
                     "Gun.SetCharge(100000000000000000000.0, -2)\n"), text
 
 
+def test_branches_and_loops_come_back():
+    # for x in many: / if x and y: Go() / else: break
+    ops = [op(120, 45), op(101, 0), op(100, 0), op(127, 1), op(114, 32), op(90, 1),
+           op(101, 1), op(111, 4), op(1), op(101, 2),
+           op(111, 11), op(1), op(101, 3), op(131, 0), op(1), op(110, 2),
+           op(1), op(80), op(113, 9), op(87), op(100, 1), op(83)]
+    text = read(pyc(ops, (0, None), ("many", "x", "y", "Go")))
+    assert text == ("for x in many:\n\tif (x and y):\n\t\tGo()\n"
+                    "\telse:\n\t\tbreak\n"), text
+
+
 def test_what_cannot_be_said_is_marked_and_the_rest_kept():
-    ops = [op(100, 0), op(111, 0), op(101, 0), op(131, 0), op(1), op(100, 0), op(83)]
+    ops = [op(86), op(101, 0), op(131, 0), op(1), op(100, 0), op(83)]
     text = read(pyc(ops, (None,), ("Go",)))
-    assert "# not read: 111" in text and "Go()" in text, text
+    assert text == "# not read: 86\nGo()\n", text
 
 
 def test_another_pythons_file_is_refused():
