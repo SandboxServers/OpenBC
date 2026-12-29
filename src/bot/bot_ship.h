@@ -59,6 +59,8 @@ typedef struct {
     bc_vec3_t home;               /* centre of the circle */
     bool dodging, dodge_ahead;    /* too near a ship; it is in front */
     bc_vec3_t dodge;              /* the way clear of it */
+    bool near_known;              /* the place on a station's hull last found, */
+    bc_vec3_t near_point, near_from, near_station;     /* from where, and of which */
     bc_vec3_t sent_abs;           /* last absolute position sent */
     bot_behavior_t behavior;
     int weapons;                  /* BOT_PHASERS | BOT_TORPEDOES | BOT_PULSES */
@@ -134,7 +136,9 @@ typedef struct {
  * overlap and describes the push in *hit. On a new contact it is the difference
  * of their velocities, by the other's share of the mass. While they stay in
  * contact, which *touching keeps from call to call, it is a slight push apart
- * that grows with dt. Ships whose hulls have been surveyed meet as those. */
+ * that grows with dt, by the time gone by, so that a slowed bot gets out as fast as any
+ * other; the force told is that of one of a stock client's frames at most. Ships whose
+ * hulls have been surveyed meet as those. */
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit);
 

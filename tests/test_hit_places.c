@@ -111,6 +111,50 @@ TEST(a_bank_without_a_size_has_the_games_default)
                                                 hit, BC_MAX_SUBSYSTEMS), 1);
 }
 
+/* A beam leaves a bank at the point of its arc that faces the target. The yardsticks
+ * are a Sovereign's beams at a Vor'cha in the original's hit log (scene underfire):
+ * dead ahead they met the rear shield on the centre line; once the Vor'cha had turned,
+ * what bled through met the hull 0.435 to the side. From the arc's middle they met the
+ * shield 0.13 to the side and the hull 0.48 and 0.39. (The shield point the original
+ * logs for a turned ship is shifted by a fault of its own, so the hull's is asked.) */
+TEST(a_beam_leaves_the_arc_where_it_faces_the_target)
+{
+    const bc_ship_class_t *vorcha = ship_named("Vorcha"), *sov = ship_named("Sovereign");
+    static bc_ship_state_t shooter, target;
+    static const struct { f32 ahead_x, ahead_y, met_x, met_y; bool open; } SEEN[] = {
+        { 0.0f, 1.0f, 0.0f, -3.142f, false }, { 0.323f, 0.946f, 0.435f, -0.557f, true },
+    };
+    for (size_t k = 0; k < sizeof(SEEN) / sizeof(*SEEN); k++) {
+        bc_ship_init(&shooter, sov, 0, bc_make_ship_id(0), 0, 0);
+        bc_ship_init(&target, vorcha, 1, bc_make_ship_id(1), 1, 1);
+        bc_ship_place(&shooter, 0.0f, -15.0f, 0.0f);
+        target.fwd = (bc_vec3_t){ SEEN[k].ahead_x, SEEN[k].ahead_y, 0.0f };
+        if (SEEN[k].open) memset(target.shield_hp, 0, sizeof(target.shield_hp));
+        bc_vec3_t aim = bc_combat_ship_to_world(
+            &target, vorcha->subsystems[bc_ship_hull_index(vorcha)].position);
+        int banks = 0;
+        for (int i = 0, bank = 0; i < sov->subsystem_count; i++) {
+            if (strcmp(sov->subsystems[i].type, "phaser") != 0) continue;
+            if (strcmp(sov->subsystems[i].name, "Dorsal Phaser 2") == 0 ||
+                strcmp(sov->subsystems[i].name, "Dorsal Phaser 3") == 0) {
+                bc_vec3_t from = bc_combat_beam_start(&shooter, sov, bank, aim), at;
+                bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
+                int facing;
+                ASSERT(bc_combat_strike(&target, vorcha, from,
+                                        bc_vec3_add(aim, bc_vec3_scale(way, 10.0f)),
+                                        &facing, &at) ==
+                       (SEEN[k].open ? BC_STRIKE_HULL : BC_STRIKE_SHIELD));
+                printf("    met %.3f %.3f %.3f\n", at.x, at.y, at.z);
+                ASSERT(fabsf(at.x - SEEN[k].met_x) < 0.02f);
+                ASSERT(fabsf(at.y - SEEN[k].met_y) < 0.02f);
+                banks++;
+            }
+            bank++;
+        }
+        ASSERT_EQ_INT(banks, 2);
+    }
+}
+
 /* A Vor'cha's bolts from astern on a Sovereign, along a stretch of hull they almost
  * graze: the original's hit log has them 0.300 behind the middle of the ship, 0.030 to
  * each side. The lines are the server's own, from a flight of the scene. */
@@ -549,8 +593,8 @@ static outcome_t fight(void)
         for (charge += dt; charge >= 0.33f; charge -= 0.33f)
             bc_combat_charge_tick(&shooter, vorcha, 1.0f, 0.33f);
         if (hits[bank] > 0.0f) {
-            bc_shot_t beam = { bc_combat_bank_position(&shooter, vorcha, bank),
-                               bc_combat_ship_to_world(&target, shooter.phaser_aim),
+            bc_vec3_t at = bc_combat_ship_to_world(&target, shooter.phaser_aim);
+            bc_shot_t beam = { bc_combat_beam_start(&shooter, vorcha, bank, at), at,
                                hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
                                false, false };
             bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(beam.to, beam.from));
@@ -649,8 +693,8 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
                 bc_combat_phaser_release(&shooter, vorcha, &target, hits);
             for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
                 if (hits[bank] <= 0.0f) continue;
-                bc_vec3_t from = bc_combat_bank_position(&shooter, vorcha, bank);
                 bc_vec3_t aim = bc_combat_ship_to_world(&target, shooter.phaser_aim);
+                bc_vec3_t from = bc_combat_beam_start(&shooter, vorcha, bank, aim);
                 bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
                 bc_shot_t shot = { from, bc_vec3_add(aim, bc_vec3_scale(way, 10.0f)),
                                    hits[bank], bc_combat_bank_hit_radius(vorcha, bank),
@@ -741,6 +785,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
 
 TEST_MAIN_BEGIN()
     RUN(load_registry);
+    RUN(a_beam_leaves_the_arc_where_it_faces_the_target);
     RUN(a_grazing_bolt_stops_where_the_originals_does);
     RUN(a_measured_hulls_plane_is_not_followed_past_its_cells);
     RUN(every_bank_has_its_ships_beam_size);

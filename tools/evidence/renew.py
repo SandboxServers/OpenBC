@@ -6,6 +6,7 @@ judge() holds the runs that came back against them, pair by pair, and writes eac
 renewals.tsv, from which the verdicts read what holds again."""
 import collections
 import csv
+import functools
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import time
 
+import group_judge
 import history
 import scatter
 import scenes
@@ -21,7 +23,9 @@ import stock_controls
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
-TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours']
+MOST = 30       # originals named for a job: a command line holds no endless list
+TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
+MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 ALIKE = ('pilot', 'helper', 'client_scripts', 'speed', 'capture')
 
 
@@ -62,7 +66,7 @@ def alerts(current):
     return bool(scene) and any('alert' in step['do'].split() for step in scene[-1]['steps'])
 
 
-def references(recorded, current, speed, takes=gradable):
+def references(recorded, current, speed, takes=gradable, drawn=True):
     """The runs of the original of this scene at this speed that are alike among
     themselves, the largest such set, and what they share. Those flown without the packet
     capture go first while there are enough of them: the grader holds only like against
@@ -78,11 +82,28 @@ def references(recorded, current, speed, takes=gradable):
         return [], {}
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
     key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
+    # those flown as ours will be, drawn or not, go first, and alone where there are enough:
+    # a drawn original that is silent at a join makes an otherwise equal pair inconclusive
+    names = sorted(names, key=lambda n: bool(recorded.runs[n].get('no_draw')) == drawn)
+    same = [n for n in names if bool(recorded.runs[n].get('no_draw')) != drawn]
+    if len(same) >= PAIRS:
+        names = same
     if alerts(current):     # some of each kind, to hold each run of ours against its own
         names = sorted(names, key=lambda n: not stock_controls.silent_at_alert_0(recorded.runs[n]))
         each = [[n for n in names if stock_controls.silent_at_alert_0(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
         names = each[0] + each[1] + [n for n in names if n not in each[0] + each[1]]
     return names, dict(zip(ALIKE, key))
+
+
+def one_kind(recorded, found):
+    """An alert scene flies ours and originals on one kind of machine: (the Windows the
+    farm's job names, the references of that kind). The kind that already has three on
+    disk, else the one with more of them, for the round's originals to fill up."""
+    silent = [n for n in found if stock_controls.silent_at_alert_0(recorded.runs[n])]
+    other = [n for n in found if n not in silent]
+    if min(len(silent), PAIRS) >= min(len(other), PAIRS):
+        return 'Windows-10-', silent
+    return 'Windows-11-', other
 
 
 def tools_of(check, records):
@@ -102,11 +123,14 @@ def plan(judge, renew, shared):
         if not job:
             current = scenes.name_of(name, scenes.SCENES[name][-1])
             speed, drawn = how_to_fly(name, shared)
-            found, same = references(judge.recorded, current, speed)
+            found, same = references(judge.recorded, current, speed, drawn=drawn)
+            system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found)
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
-                                'references': found[:PAIRS * (2 if alerts(current) else 1)], 'fly with': same, 'checks': [], 'ships': set(),
+                                'references': found[:MOST], 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
+            if system:
+                job['system'] = system
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]
         job['ships'].update(entry.get('ships', ()))
@@ -177,7 +201,77 @@ def machine_of(folder):
         return None
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of):
+def values_in(folders, version):
+    """The grader's readings of each of those runs that counts."""
+    read = scatter.Values()
+    return [got[0] for got in (read.of(f, 0, version) for f in folders) if got]
+
+
+def one_end(theirs, ours, tolerance):
+    """The numbers in which every run of ours lies at one end of the originals: at or beyond
+    what a quarter of them reach, where that is further from their middle than the scene's
+    tolerance. Each run of ours passes there on its own; together they may not."""
+    found = []
+    for name in dict.fromkeys(k for run in theirs for k in run):
+        kind = next(run[name][0] for run in theirs if name in run)
+        seen = sorted(run[name][1] for run in theirs if name in run)
+        mine = [run[name][1] for run in ours if name in run]
+        if not kind or len(seen) < MANY or len(mine) < len(ours):
+            continue
+        room = group_judge.room(kind, tolerance)
+        quarter = len(seen) // 4
+        low, middle, high = seen[quarter], seen[len(seen) // 2], seen[-1 - quarter]
+        if high - middle > room and min(mine) >= high or middle - low > room and max(mine) <= low:
+            found.append(name)
+    return found
+
+
+def place(originals, ours, version, read=values_in):
+    """What the table says of where ours lie among many originals; a note, no verdict."""
+    if len(originals) < MANY or len(ours) < PAIRS:
+        return ''
+    theirs, mine = read(originals, version), read(ours, version)
+    scene = scenes.find(version)
+    if len(theirs) < MANY or len(mine) < PAIRS or not scene:
+        return ''
+    found = one_end(theirs, mine, scene.get('tolerance', {}))
+    if not found:
+        return ''
+    return (f'all {len(mine)} of ours at one end of {len(theirs)} originals in {len(found)} readings, '
+            f'such as {found[0]}').replace('\t', ' ')
+
+
+def set_of(job, build, folders, like, lab_of, takes=gradable):
+    """(originals, ours) on file that the set judge can hold against each other: ours from
+    the folders given, flown with the job's marks on builds that like() says are as good as
+    the one renewed."""
+    want = job.get('fly with') or {}
+    found = {}
+    for folder in folders:
+        try:
+            with open(os.path.join(folder, 'run.json'), encoding='utf-8') as f:
+                about = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if about.get('server') == 'ours' and about.get('scene') == job['version'] \
+                and about.get('rc') in (None, 0) and all(str(about.get(k)) == v for k, v in want.items()) \
+                and like(about.get('openbc_build'), build) and takes(folder):
+            found.setdefault(canon(folder), folder)
+    return [lab_of(name) for name in job['references']], list(found.values())[-MOST:]
+
+
+def judge_set(originals, ours, out):
+    """set_judge.py's word on the two sets, all it said kept in the file out."""
+    done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'set_judge.py'), *originals,
+                           '--against', *ours], capture_output=True, text=True, errors='replace', check=False,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(done.stdout + done.stderr)
+    said = done.stdout.strip().splitlines()
+    return said[-1] if done.returncode == 0 and said else f'the set judge failed, see {out}'
+
+
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
@@ -205,34 +299,49 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                 if canon(path) not in done:
                     runs[about.get('scene')].append(path)
     lines = []
+    takes = functools.lru_cache(maxsize=None)(takes)
     for job in plan_['jobs']:
-        # originals flown in the same round go before older ones: same machine, pilot and helper
-        # (an earlier round in the same folder may have flown them with other marks)
-        stock = sorted(s for s in flown.get(job['version'], [])
-                       if all(marks[s].get(k) == v for k, v in (job.get('fly with') or {}).items()))
-        seen = bool(stock)
-        stock = [s for s in stock if takes(s)]      # an original outside its limit judges nothing
-        if len(stock) < PAIRS:
-            older = [lab_of(name) for name in job['references']]
-            seen = seen or bool(older)
-            stock += [s for s in older if takes(s)]
-        none = 'REFERENCE INVALID' if seen else 'NO COMPARISON'
+        among, at = {}, {}      # build -> its originals, the lines of its runs
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
-            kin = stock
+            # originals flown in the same round go before older ones: same machine. Only those
+            # with the marks this run of ours really had: where a helper or pilot is not to be
+            # had the farm flies others than 'fly with', and an earlier round in the same folder
+            # may have flown yet others
+            like = [s for s in sorted(flown.get(job['version'], [])) if marks[s] == marks[path]]
+            stock = [s for s in like if takes(s)]       # outside its limit it judges nothing
+            older = [lab_of(name) for name in job['references']]
+            # the job's references are of 'fly with': beside other marks they are no use
+            fit = [o for o in older if o not in stock and takes(o)] \
+                if all(marks[path].get(k) == v for k, v in (job.get('fly with') or {}).items()) else []
+            none = 'REFERENCE INVALID' if like or older else 'NO COMPARISON'
             if alerts(job['version']):      # only runs of the same kind of machine compare
-                older = [lab_of(name) for name in job['references']]
-                kin = [s for s in stock + [o for o in older if o not in stock and takes(o)]
-                       if machines.get(s, machine_of(s)) == machines[path]]
+                kin = [s for s in stock + fit if machines.get(s, machine_of(s)) == machines[path]]
+            else:
+                kin = stock + fit
             first = kin[i % len(kin)] if kin else None
             # the grader confirms a difference only with another run of ours of the same build
             again = sorted(next((same for (scene, _), same in ours.items()
                                  if scene == job['version'] and path in same), []))
-            verdict = compared(first, path, [s for s in kin if s != first][:PAIRS - 1],
+            # all of them: a figure the original has two values of (the mates score) can show
+            # only one of them in three runs, and ours with the other then reads as different
+            verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
-                          'verdict': verdict, 'stock': first or '', 'ours': path})
+                          'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
+            among.setdefault(labels[path], kin)
+            at.setdefault(labels[path], []).append(lines[-1])
+        for label, some in at.items():
+            note = placed(among[label], ours[job['version'], label], job['version'])
+            for line in some:
+                line['note'] = note
     if lines:
         new = not os.path.exists(table)
+        if not new:     # a table from before the notes: its heading gets the new column
+            with open(table, encoding='utf-8', newline='') as f:
+                head, rest = f.readline(), f.read()
+            if head.rstrip('\r\n').split('\t') == TABLE[:-1]:
+                with open(table, 'w', encoding='utf-8', newline='') as f:
+                    f.write('\t'.join(TABLE) + '\n' + rest)
         with open(table, 'a', encoding='utf-8', newline='') as f:
             out = csv.DictWriter(f, TABLE, delimiter='\t', lineterminator='\n')
             if new:

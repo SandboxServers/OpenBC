@@ -118,7 +118,7 @@ def round_limit(minutes):
 def captain_flying(a, i, stay):
     """How captain i fights: by its own mind, or in a siege at the starbase.  Without a mind
     a bot fires no pulses unless told, and some ships have little else."""
-    if a.siege and i % 4 != 3:                  # every fourth defends
+    if a.siege:                                 # nobody defends
         return ("--behavior", "attack", "--target", "Starbase", "--weapons", "full")
     return ("--mind", str(a.seed * 1000 + i * 100 + stay))
 
@@ -341,7 +341,7 @@ class Watcher:
         # In a team game whoever comes and goes is on the other side each time it is back.
         team = {}
         if getattr(a, "mission", "Mission1") != "Mission1":
-            team["team"] = number % 2 if name == "Second" else 0
+            team["team"] = number % 2 if name == "Second" and not self.siege else 0
         if getattr(a, "menus", False):
             # From the main menu, as a player: each connect has its own number then, while
             # every -Client start sends the same one.
@@ -385,13 +385,16 @@ class Watcher:
         """One new order, as a captain of no great subtlety would give it."""
         how = chance.choices(("attack", "phasers", "torpedoes", "hold"),
                              (55, 15, 10, 20))[0]
+        if self.siege:          # at the starbase and nothing else: no cloak, no breaking off
+            self.game.acts += 1
+            self.game.order(do="attack", target="Starbase", ship=chance.randint(1, SPECIES),
+                            act=f"{self.game.acts} fly 100")
+            return
         if self.soak and self._soak_on(chance):
             return
         target = chance.choice(captains + ["nearest"])
-        if self.siege:
-            target = "Starbase"
         if self.towing:             # the beam holds only near and in the arc: stay on them
-            how, target = "attack", target if self.siege else "nearest"
+            how, target = "attack", "nearest"
         # Holding its course at full speed is its way of breaking off.
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
         # And one thing done by hand; what was switched on is mostly switched off again.
@@ -559,7 +562,8 @@ def run(a):
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
     think_at = 0.0          # and when it gets its next order
-    doom_at = time.time() + chance.uniform(*FIRST_DOOM)
+    # A siege is to keep every ship it has on the starbase.
+    doom_at = math.inf if a.siege else time.time() + chance.uniform(*FIRST_DOOM)
     tow_at = math.inf
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
@@ -615,7 +619,7 @@ def run(a):
     def side(seat):
         """Which side a captain's seat is on, in a team game."""
         if a.mission == "Mission5":          # few defend, so that the starbase can fall
-            return ("--team", str(int(seat % 4 == 3)))
+            return ("--team", str(int(seat % 4 == 3 and not a.siege)))
         return () if a.mission == "Mission1" else ("--team", str(seat % 2))
 
     base = []                   # where the starbase is, once a client has said
@@ -628,7 +632,13 @@ def run(a):
         if a.mission == "Mission5" and not base:
             seen = base_seen(path("watcher.log"))
             base.extend([seen] if seen else [])
-        if base:
+        if base and a.siege:
+            # Some 45 off the rim of the saucer, which reaches 102 from the middle.
+            turn = chance.uniform(0, 2 * math.pi)
+            x, y, z = (round(base[0][0] + 150 * math.cos(turn)),
+                       round(base[0][1] + 150 * math.sin(turn)),
+                       round(base[0][2] + chance.uniform(-10, 40)))
+        elif base:
             out = 2 if seat % 4 == 3 else 1          # the defenders further out
             x, y, z = (round(at + d * out) for at, d in
                        zip(base[0], (x + (30 if x >= 0 else -30), y, z)))
@@ -686,7 +696,7 @@ def run(a):
                 seconds += 1
                 second = Watcher(a, path, seconds, a.second, "Second", "127.0.0.21",
                                  "20 90 0")
-                second_at = now + chance.uniform(*SECOND)
+                second_at = math.inf if a.siege else now + chance.uniform(*SECOND)
                 second.quitting = None
                 tally.hour["second joins"] += 1
             elif second and (second.game.process.poll() is not None or second.dropped()):
@@ -719,6 +729,8 @@ def run(a):
             if second and second.quitting is None and now >= think_at:
                 second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]]
                                + ([f"Cap{SEATS}"] if quiet else []))
+                if a.siege and watcher:
+                    watcher.command(chance, [])
                 think_at = now + chance.uniform(*THINK)
             if failed >= HOPELESS:
                 why = f"{failed} joins failed one after another"
@@ -740,6 +752,8 @@ def run(a):
                     stays[i] += 1
                     stay = chance.randint(*a.stay)
                     cut = chance.random() < CUT
+                    if a.siege:             # there to the end
+                        stay, cut = int(a.hours * 3600) + 900, False
                     tag = f"seat{i + 1}-{stays[i]:04d}"
                     proc = program(
                         "openbc-bot", tag + ".out", "--join", f"127.0.0.1:{a.port}",

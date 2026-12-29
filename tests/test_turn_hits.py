@@ -41,6 +41,9 @@ class TurnHits(unittest.TestCase):
                          "DIFFERENT")
         self.assertEqual(turn_hits.verdict({"stock": stock, "ours": [4.1]})[0], "TOO FEW")
 
+    def test_a_folder_counts_once(self):
+        self.assertEqual(len(turn_hits.once(["x", "x/", "./x", "y"])), 2)
+
 
 if __name__ == "__main__":
     done = unittest.main(exit=False).result

@@ -100,6 +100,9 @@ def judge(originals, ours, one_run=12):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""
+    why = unlike(originals, ours)
+    if why:
+        return (NO_COMPARISON, [NO_COMPARISON] * len(ours), [(why, len(ours))], [], [])
     verdicts, seen = [], collections.Counter()
     ref = originals[:one_run]
     for i, run in enumerate(ours):
@@ -122,15 +125,51 @@ def judge(originals, ours, one_run=12):
             seen.update(set(lines[:6]))
     loaded = [[grader.load(f) for f in side] for side in (originals, ours)]
     scene = scenes.find(loaded[0][0][1]["scene"])
+    # A returner's kept score is permitted, and is read past here as between two runs.
+    for steps, about in loaded[1]:
+        if about.get("server") == "ours":
+            grader.past_returns(steps, [x for x, _ in loaded[0]],
+                                scene["setup"].get("limits"))
     values = [[group_judge.values_of(steps, about, scene, folder)
                for (steps, about), folder in zip(side, folders)]
               for side, folders in zip(loaded, (originals, ours))]
     differs, open_ = often(*values, scene.get("tolerance", {}))
+    there = list(grader.present(scene, True))
+    kinds = grader.world_check.kinds_of(scene)
+    bot = loaded[0][0][1].get("other") == "bot"
+    lack = [[why[0] for f in side for why in [grader.world_check.gaps(f, there, bot, kinds)] if why]
+            for side in (originals, ours)]
+    # A record ours lacks more often than the original does is a finding of its own.
+    if len(lack[1]) * len(originals) > len(lack[0]) * len(ours):
+        open_ = open_ + [f"records with a gap: original {len(lack[0])} of {len(originals)}, "
+                         f"ours {len(lack[1])} of {len(ours)}: {lack[1][0]}"]
     word = word_of(verdicts, differs, open_)
+    said = seen.most_common(4)
+    if lack[0]:
+        used = len(ref)
+        short = [why for why in lack[0] if any(why.endswith(f) for f in ref)]
+        if short and used - len(short) >= grader.world_check.LEFT \
+                and len(short) * grader.world_check.OUT_OF <= used:
+            said.append((f"left out of the world check: {len(short)} of {used} originals, "
+                         f"for a gap in their records: {short[0]}", len(short)))
     mixed = mixed_machines(scene, *[[about for _, about in side] for side in loaded])
     if mixed:
         word, open_ = UNDECIDED, [mixed] + open_
-    return (word, verdicts, seen.most_common(4), differs, open_)
+    return (word, verdicts, said, differs, open_)
+
+
+def unlike(originals, ours):
+    """Why the two sets may not be counted together, None if they may. compare() looks at
+    the runs it is given; how often is counted over every one."""
+    same = grader.twice(originals + ours)
+    if same:
+        return f"a run is given twice: {same[0]} | {same[1]}"
+    about = [grader.load(folder)[1] for folder in originals + ours]
+    for key in grader.ALIKE_RUNS:
+        values = {grader.said(x, key) for x in about}
+        if len(values) > 1:
+            return f"not the same {key}: " + " | ".join(sorted(values))
+    return None
 
 
 def mixed_machines(scene, theirs, ours):

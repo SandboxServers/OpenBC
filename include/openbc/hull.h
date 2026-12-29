@@ -25,6 +25,10 @@ typedef struct {
 } bc_hull_pose_t;
 bool bc_hulls_touch(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *point);
 
+/* The place on a ship's hull nearest to a point, and how far off it is. Only for a
+ * class whose hull shape is in the data. */
+f32 bc_hull_nearest(const bc_hull_pose_t *ship, bc_vec3_t from, bc_vec3_t *point);
+
 /* Set the damage_point of every system. One that lies outside the hull is hurt where
  * the way from it to the middle of the ship first meets the hull. Where the survey is
  * too coarse to tell, it stays at its position. */

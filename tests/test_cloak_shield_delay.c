@@ -102,6 +102,48 @@ TEST(decloak_grace_window)
 }
 
 /* A hit just after a cloak started reaches the hull. */
+/* The original's rule: an idle device looks at its switch every 0.33 s, at a phase of
+ * its own, so over many ships the start lies evenly in 0 to 0.33 s after. */
+TEST(a_switched_on_cloak_starts_at_the_devices_next_tick)
+{
+    const bc_ship_class_t *cls = find_cloaker();
+    ASSERT(cls != NULL);
+    enum { SHIPS = 3000, THIRDS = 3 };
+    int in[THIRDS] = { 0 };
+    static bc_ship_state_t ship;
+    for (int i = 0; i < SHIPS; i++) {
+        bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 0, 0);
+        bc_ship_shuffle_clocks(&ship);
+        ASSERT(bc_cloak_ask(&ship, cls));
+        ASSERT(ship.cloak_state == BC_CLOAK_DECLOAKED && bc_cloak_shields_active(&ship));
+        f32 waited = 0.0f;
+        while (!bc_cloak_device_tick(&ship, cls, 0.001f)) {
+            waited += 0.001f;
+            ASSERT(waited < 0.35f);
+        }
+        ASSERT(ship.cloak_state == BC_CLOAK_CLOAKING && !bc_cloak_shields_active(&ship));
+        int third = (int)(waited / (BC_CLOAK_TICK / THIRDS));
+        in[third < THIRDS ? third : THIRDS - 1]++;
+    }
+    for (int k = 0; k < THIRDS; k++)
+        ASSERT(in[k] > SHIPS / THIRDS * 8 / 10 && in[k] < SHIPS / THIRDS * 12 / 10);
+
+    /* Switched off before the tick: no trace. Death before it: no cloak. */
+    for (int dies = 0; dies < 2; dies++) {
+        bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 0, 0);
+        ASSERT(bc_cloak_ask(&ship, cls));
+        if (dies) ship.alive = false;
+        else ASSERT(!bc_cloak_stop(&ship));
+        for (int i = 0; i < 100; i++) ASSERT(!bc_cloak_device_tick(&ship, cls, 0.01f));
+        ASSERT(ship.cloak_state == BC_CLOAK_DECLOAKED && bc_cloak_shields_active(&ship));
+    }
+
+    /* One still coming down goes up again at once. */
+    bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 0, 0);
+    ASSERT(bc_cloak_start(&ship, cls) && bc_cloak_stop(&ship));
+    ASSERT(bc_cloak_ask(&ship, cls) && ship.cloak_state == BC_CLOAK_CLOAKING);
+}
+
 TEST(damage_gate_respects_the_cloak)
 {
     const bc_ship_class_t *cls = find_cloaker();
@@ -124,5 +166,6 @@ TEST_MAIN_BEGIN()
     RUN(spawn_shields_active);
     RUN(cloak_takes_the_shields_at_once);
     RUN(decloak_grace_window);
+    RUN(a_switched_on_cloak_starts_at_the_devices_next_tick);
     RUN(damage_gate_respects_the_cloak);
 TEST_MAIN_END()

@@ -135,7 +135,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*cloak.*', 'cloak'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
-    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
+    (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
@@ -198,6 +198,15 @@ GROUPS = {
     'Full match acceptance': ['*'],
     'Interactions': ['*'],
 }
+
+# Single checks that judge more than their group: they compare points or kills that fire or a
+# ram brought, and who gets how many turns on which hit did what (the mates score has two values
+# by whether a torpedo or a phaser ends the warp core).
+FIGHT = ['weapons', 'torpedo', 'hits', 'damage', 'shields', 'power', 'shipdata']
+CHECKS = {check: FIGHT for check in (
+    'HOST-08', 'JOIN-21', 'MODE-02', 'MODE-03', 'MODE-05', 'MODE-06', 'MODE-07', 'MODE-08', 'MODE-11',
+    'END-04', 'END-06', 'END-07', 'END-08', 'END-10', 'END-11', 'END-13')}
+CHECKS.update({check: FIGHT + ['collision'] for check in ('END-02', 'END-05')})
 
 
 def of_function(name, path):
