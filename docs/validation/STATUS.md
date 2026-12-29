@@ -2,25 +2,27 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**70 of 344 checks are closed.** 644 runs are on record.
+**71 of 344 checks are closed.** 653 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 7 | 15 | 7 |  | 1 |  |  | 5 |
+| M1 Host compatibility | 35 | 2 | 19 | 7 |  | 1 |  |  | 6 |
 | M2 World consistency | 102 | 7 | 55 |  | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 14 | 20 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 58 | 24 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **117** | **154** | **11** | **42** | **2** | **1** | **10** | **7** |
+| **All** | **344** | **112** | **158** | **11** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| HOST-02 | Bind default and custom port, restart immediately, repeat with port occupied | 880e766 | tools/stock_host.py --scene ports, three pairs (ports4 to ports6), and the default port 22101 in the defaults runs: both answer on the port they are given, not after being ended, and again when started at once (ours in 1 s, the original in 8 to 10). With the port held by another program ours ends with exit code 1; the original stays running, holds some other port and answers nothing on the one asked for. Proposed, not set: different on purpose (a fault of the original is not copied) |  |
+| HOST-09 | Poll before ready, playing, full, debrief, resetting and empty | 880e766 | tools/stock_host.py --scene states, three pairs (states2 to states4, ours with --restart-after 0): empty, choosing a ship, flying, full (a newcomer is refused alike) and round over give the same answers (maximum players aside: the lab's seat limit does not reach the original's list). After the host restarts, the original still says debriefing and admits nobody; ours says open playing and admits (DIFF-04) |  |
 | JOIN-06 | Use known incompatible, missing and extra content fixtures | 4b2a0b3 | One player in, a second with one change under its scripts (tools/stock_files.py, fights-m1-files), three pairs of each. A changed ship script or hardpoint file: refused alike, the same text. An extra file: let in on both. A hardpoint file missing: the original lets the player in and flying (it compares only files both have), ours refuses. Deliberate, the owner 2026-12-28: the original's way lets a player delete a .pyc and supply a .py unseen. Not tried: a missing file of another folder. Not shown by the extra and missing runs: the rejoin with the file as it was; the original asked no file check of the same address about 45 s after its flying client was ended, and was watched only some 20 s then (the tool took the startup "no game" for an outcome; fixed) |  |
 | JOIN-08 | Delay ready while others join, then send it and repeat once | 17b53c6 | Two replayed clients (not game windows: openbc-replay saying what original clients said, tools/stock_ready.py), whole messages and how they came. The first holds back "ready", the second joins and makes a ship, then the first says ready, and again 15 s later. Three pairs on 17b53c6 (fights-m1-ready7/jr1 to jr3) and three with collisions off (col1 to col3): alike before and at the first ready, and at the second ready ours now sends the whole state again as the original does (at most every 5 s, a limit of ours; the original has none). Two things differ at the second ready: the two score messages come in the other order (each is one player's own record; effect on a client not tested), and the original sends the new-player notice (0x17) to the one who said ready twice. Read from its source: its host adds a ready player to the lists NoMe and Forward each time without looking, so after a second ready that player is listed twice (MultiplayerGame.cpp#ReceiveClientReadyMessage, TGNetGroup::AddPlayerToGroup). From the source, not flown: that player alone is affected from then on. What others send is relayed to them twice (shots and events handled twice on their screen), and their own relayed messages come back to them, because a relay takes the sender off the list once; others see nothing of it. Not copied (DIFF-16). The sources say a stock client says ready once. Beside it: with two replayed players the original's browser answer also lists "Dedicated Server", ours does not (HOST-06) |  |
 | JOIN-09 | Connect during loading, debrief and reset then cancel or wait | 6bab3c2 | Stock clients on a round of two minutes (tools/stock_wait.py, fights-m1-wait). One who joins while the results are shown waits and is timed out after 45 s on both, same text, three pairs; ours listed the waiting player in the server browser and the original did not (fixed, 6bab3c2, pairs ws4 to ws6 flown after). With a restart, three pairs: the original dedicated host times the waiting player out all the same, and also one who joins afresh from another address after the restart; ours lets both in. The source agrees: the end of a round closes the door to new players and only StartMission opens it, which a dedicated host runs once. The restart was called by the lab's pilot on the host; a dedicated server has no button for it. Deliberate, the same decision as END-17 (2026-12-28; docs/validation/original-defects.md): ours lets newcomers wait only while the results are shown and takes them with the next round. Not tried: joining while the host loads, cancelling the wait, a playing host |  |
@@ -49,6 +51,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | Build | What is known | Issue |
 |---|---|---|---|---|
+| HOST-04 | Start with master unavailable, restore it, shut down normally and abruptly | 880e766 | The original (lab copy, master 127.0.0.1): heartbeat at start and every 300 s, with port 0; it answers the browser without a master. Ours (tools/host_master.py in unshare -rn, a stand-in master away for the first 101 s): listed by the next retry 30 s after the master came, then every 300 s, 'statechanged' on a normal end, nothing after a kill, registered again at once on a restart, browser answered 140 of 140. Not measured: what the original sends on a normal shutdown |  |
 | HOST-05 | Query basic, info, rules, players and combined status on each lobby transition | 2b93227 | Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09) |  |
 | HOST-06 | Query after slot holes, rename, same names, respawn and departure | 2b93227 | Three pairs (q8 to q10): two of one name (the second gets a 1), the first leaving, another taking the free seat: count, names and order the same, and Dedicated Server gone from the first player on. Respawn not flown; the answer holds no scores or teams |  |
 | HOST-07 | Advertise every system, game type, password state and finite or unlimited time | ccdd4f8 | All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) |  |
@@ -133,6 +136,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---|---|---|
 | LAB-04 | Compare pilot with manual play and clock assistance off | Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s and gives other results (run own1, own2). Ready: scene manual and stock_controls.py --manual, see README. To do: a person at the controls (the owner), and the same within hours of a restart |  |
 | LAB-06 | Record stock dedicated menu and clean client controls from launch to debrief | Every option, value and default from the scripts: stock-menus.md. From a cold start through the game's own LAN browser (movies, Multiplayer, Join Game, LAN, Start Query, the game, Start, a ship, flying), three times each on the original and on ours (tools/stock_join.py, fights-20261227-join j5 to j7). The row listed is the same, 0/8 players included (j9; ours said 0/5 until the default became eight players). Not on our server: a boot by the host (HOST-12; the password and the ban list are there, HOST-11 and JOIN-13). To do: the host's menus and the debrief on a running game, in one sitting with LAB-04: sitting.md |  |
+| HOST-01 | Boot stock dedicated and OpenBC with defaults, no clients and no operator input | No clients, no operator (tools/stock_host.py --scene defaults, fights-m1-host, one pair of 11 min and two of 90 s): mission, capacity 8, no players but the host, no time or score limit, open playing, the same at start and end on both. Names differ (the lab's option 'My Game', ours 'OpenBC Server'), a setting. Processor: the original 9 to 26 percent of one core, ours under 1. Not measured: the original's own default system (the lab's pilot picks one) |  |
+| HOST-03 | Discover by LAN broadcast, direct IP and isolated master list independently | LAN search from the original client's menus finds each server and lists mission, ping and players (tools/stock_join.py, fights-m1-menutime, three pairs); joining by address is what every lab flight does. Ours registers with a stand-in master (HOST-04). Not tried: the original client reading a master's list, refresh, duplicates, a stale entry going away |  |
 | HOST-08 | Run limit 2 in score and kill modes, repeat both unlimited | All four values byte for byte in three pairs each (s, k, u and q8 to q10): 20000, 2, -2 and -1, so the client is given the same to label. That the round ends at these limits is for the END checks. Mission5 with a limit of 7 kills and 10 minutes: all 102 browser answers the same, both say fraglimit 7 and timelimit 10, three pairs (fights-m1-mission5, q1 to q3) |  |
 | HOST-12 | Boot in lobby and combat, then rejoin. Check whether bans exist on dedicated | Bans exist on the original's dedicated server, through banlist.txt (JOIN-13). Ours takes --banlist. Not done: boot by the host, which our server has no way to order |  |
 | JOIN-01 | Join first, middle and last seats then attempt one extra | Staged fight empty_then_full: a server for 3 takes 2 of 4 bots. Not compared with the original. With two seats the original and ours both take two clients and turn the third away (d2 to d4) (d2 to d4: the text is 'Disconnected: Too many players.' on both) |  |
@@ -318,15 +323,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| mission5-q2 | HOST-08 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
-| mission5-q3 | HOST-08 | 2026-12-28 | work/m1-host, 3e06e8f | Matched | all 102 answers the same |
-| leave-aq1-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-ak1-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dq1-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dk1-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-rq1-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-aq2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-ak2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dq2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dk2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-rq2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
@@ -338,3 +334,12 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | leave-dk4-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dk5-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dk6-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
+| defaults1 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
+| defaults2 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
+| defaults3 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
+| ports4 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
+| ports5 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
+| ports6 | HOST-02 | 2026-12-28 | work/m1-host, 880e766 | Different | ours exits 1 with the port taken, the original runs on unheard |
+| states2 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
+| states3 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
+| states4 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
