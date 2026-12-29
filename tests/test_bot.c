@@ -495,7 +495,7 @@ TEST(attackers_keep_clear_of_all_ships)
 TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
-    char whom[32];
+    char whom[34];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
