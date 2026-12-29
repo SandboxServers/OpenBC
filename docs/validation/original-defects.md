@@ -34,6 +34,7 @@ is to do what the original does; whatever is decided otherwise is a deviation.
 | A game dies on a system-state message addressed to its own ship's number instead of a system's: the weapons display reads a source that is not there. Forced 3 of 3 runs. The original's host passes it on from any player | `WeaponsDisplay::Update` | Not passed on |
 | A computer player may use a ship that was deleted, and crash | scripts | Mission5 only |
 | The host adds a player to its recipient lists (`NoMe`, `Forward`) at every "ready" without looking whether they are on them, so after a second "ready" group messages reach that player twice, and their own relayed messages come back to them (a relay removes one entry only, `TGSortedList::Delete`). Others are not affected. Seen: the second new-player notice; the rest read from the source | `MultiplayerGame.cpp`, `ReceiveClientReadyMessage`; `TGNetGroup.h`, `AddPlayerToGroup` | Not copied (DIFF-16). A stock client says ready once |
+| A player who left and joins again through the menus within 15 s says a new connect key, and the host deletes their old entry while its own removal of it is still to come (inferred). Seen in three runs: the player list fills with some 19 bogus entries, the returning game crashed twice and once got in after 27 s. After 16 s: clean | `TGNetwork.cpp`, `ReceiveMessages` | Ours takes them at once (DIFF-10) |
 
 About 380 functions of the reference are not proven to be the original's to the byte; its
 authors compared 314 of them with the original by running both.
