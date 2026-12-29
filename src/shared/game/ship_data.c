@@ -324,7 +324,8 @@ static void finish_tubes(bc_ship_class_t *ship)
         const bc_subsystem_def_t *tube = &ship->subsystems[i];
         if (strcmp(tube->type, "torpedo_tube") != 0) continue;
         int ready = tube->max_ready > 1 ? tube->max_ready : 1;
-        ship->torpedo_burst += ready;
+        if (ready > 255) ready = 255;       /* and so no sum of them is too large */
+        if (ship->torpedo_burst < 255) ship->torpedo_burst += ready;
         if (tube->reload_delay > 0.0f) a_second += (f32)ready / tube->reload_delay;
     }
     if (ship->torpedo_burst < 8) ship->torpedo_burst = 8;

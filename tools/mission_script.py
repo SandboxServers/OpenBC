@@ -78,10 +78,32 @@ def starbase(files, tree):
         if len(name) != 2:
             return None
         with contextlib.suppress(Unreadable):
-            for n in reversed(files.tree(name[0]).body):
-                if isinstance(n, ast.Assign) and dotted(n.targets[0]) == name[1:]:
-                    return n.value.value if isinstance(n.value, ast.Constant) else None
+            body = files.tree(name[0]).body
+            given = [n for n in body if gives(n, name[1])]
+            if given and isinstance(given[-1], ast.Assign) and isinstance(
+                    given[-1].value, ast.Constant) and dotted(given[-1].targets[0]) == name[1:]:
+                return given[-1].value.value
         return None
+
+    def gives(node, name):
+        """Does this statement, or one within it, give the name a value?"""
+        return not isinstance(node, (ast.FunctionDef, ast.ClassDef)) and any(
+            isinstance(n, ast.Name) and n.id == name and isinstance(n.ctx, (ast.Store, ast.Del))
+            for n in ast.walk(node))
+
+    def either(*ways):
+        """One of these runs, and nobody can say which: what they leave different is not
+        known afterwards."""
+        before, after = dict(words), []
+        for body in ways:
+            words.clear()
+            words.update(before)
+            follow(body)
+            after.append(dict(words))
+        words.clear()
+        for name in {n for a in after for n in a}:
+            left = {a.get(name) for a in after}
+            words[name] = left.pop() if len(left) == 1 else None
 
     def follow(body, trying=False):
         """In a try, what cannot be found ends it: gives False."""
@@ -90,10 +112,16 @@ def starbase(files, tree):
                 t = node.test
                 known = isinstance(t, ast.Compare) and isinstance(t.ops[0], ast.Eq) and (
                     word(t.left) is not None) and word(t.comparators[0]) is not None
-                if not known or word(t.left) == word(t.comparators[0]):
-                    follow(node.body)
-                if not known or word(t.left) != word(t.comparators[0]):
-                    follow(node.orelse)
+                if not known:
+                    either(node.body, node.orelse)
+                else:
+                    follow(node.body if word(t.left) == word(t.comparators[0])
+                           else node.orelse)
+            elif isinstance(node, (ast.For, ast.While)):
+                for name in {n.id for n in ast.walk(node) if isinstance(n, ast.Name)
+                             and isinstance(n.ctx, ast.Store)}:
+                    words[name] = None
+                either(node.body, node.orelse)
             elif isinstance(node, ast.Try):
                 if not follow(node.body, True):
                     for handler in node.handlers:
@@ -106,6 +134,9 @@ def starbase(files, tree):
             else:
                 ships.extend(word(c.args[0]) for c in calls(node) if c.args and
                              dotted(c.func)[-1:] == ["CreateShip"])
+                for n in ast.walk(node):
+                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                        words[n.id] = None
         return True
 
     maker = function(tree, "CreateStarbase")

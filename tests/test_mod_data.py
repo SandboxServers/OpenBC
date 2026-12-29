@@ -364,6 +364,53 @@ def test_a_map_is_read():
     assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
 
 
+def test_a_map_has_the_name_the_game_gives_it():
+    def ring(name="Ring", more=""):
+        text = WRITTEN["Systems/Ring/Ring.py"].replace('"Ring"', f'"{name}"')
+        return made({**WRITTEN, "Systems/Ring/Ring.py": text.replace(
+            "\tRing_S.Initialize(pSet)\n", f"\tRing_S.Initialize(pSet)\n{more}")})
+    assert ring("The Ring")[1]["maps/system-1.json"]["name"] == "The Ring"
+    planets = ('\tfor i in range(%d):\n\t\tpPlanet = App.Planet_Create(9.0, "a.nif")\n'
+               '\t\tpSet.AddObjectToSet(pPlanet, "More %%d" %% i)\n')
+    assert len(ring(more=planets % 125)[1]["maps/system-1.json"]["bodies"]) == 128
+    for (report, found), why in ((ring("R" * 64), "its name is too long"),
+                                 (ring("R\xe9ng"), "more than plain letters"),
+                                 (ring(more=planets % 126), "129 planets, suns and asteroids")):
+        assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_a_slot_that_cannot_be_is_not_counted_up_to():
+    at = "ships/Hardpoints/HeronHP.py"
+    text = WRITTEN[at]
+    assert "SetMaxTorpedoes(1, 5)" in text, text
+    for wrong in ("1000000000, 5", "4, 5", "-1, 5", "1.5, 5", "1, 5000000"):
+        report, found = made({**WRITTEN, at: text.replace("SetMaxTorpedoes(1, 5)",
+                                                          f"SetMaxTorpedoes({wrong})")})
+        assert "ships/heron/ship.json" not in found, (wrong, report)
+
+
+def test_which_starbase_is_not_guessed():
+    head = "def CreateStarbase():\n"
+    make = "\tpBase = loadspacehelper.CreateShip(%s, None, \"Base\", \"\")\n"
+    for body, base in (('\ts = "Heron"\n\tif Shared.g_x:\n\t\ts = "Tower"\n' + make % "s", None),
+                       ('\tif Shared.g_x:\n\t\ts = "Tower"\n\telse:\n\t\ts = "Heron"\n'
+                        + make % "s", None),
+                       ('\ts = "Heron"\n\tif Shared.g_x:\n\t\tt = 1\n' + make % "s", "Heron"),
+                       ('\ts = "Heron"\n\ts = Shared.Which()\n' + make % "s", None),
+                       ('\ts = "Heron"\n\tfor s in ("Tower", "Heron"):\n\t\tpass\n'
+                        + make % "s", None),
+                       ('\ts = "Tower"\n\tif s == "Tower":\n\t\ts = "Heron"\n' + make % "s",
+                        "Heron")):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {"Mission.py": head + body, "Shared.py": "g_x = 1\n"})
+            files = Files(os.path.join(folder, "scripts"))
+            try:
+                found = mod_data.mission_script.starbase(files, files.tree("Mission"))
+            except Unreadable:
+                found = None
+            assert found == base, (body, found)
+
+
 def test_a_list_from_folders():
     report, found = made(FOLDERS)
     numbers = {n: found[f"ships/{n}/ship.json"]["species_id"]
