@@ -1058,6 +1058,11 @@ static u32 g_senders;
 
 u32 bc_tel_senders(void) { return g_senders; }
 
+bool bc_tel_modded(void)
+{
+    return g_modded;
+}
+
 bool bc_tel_start(const bc_tel_config_t *c)
 {
     if (!bc_tel_on && g_ring && atomic_load(&g_done)) reap();   /* it ended late */
