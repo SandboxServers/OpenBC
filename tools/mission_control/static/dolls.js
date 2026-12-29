@@ -54,53 +54,61 @@ const out = (href, text) => /^https:\/\/github\.com\//.test(href) ? `<a href="${
 
 /* ---- what each level says when it is the innermost one that is open ---- */
 function goalCore(t) {
-  return legend() + S.records.milestones.map(m => group(to([m.id]), `${m.id} ${esc(m.title)}`, `Done when: ${t.done_when[m.id] || 'not written down'}.`, t.cells.filter(c => c[1] === m.id))).join('');
+  return legend() + S.records.milestones.map(m => group(to([m.id]), `${m.id} ${esc(m.title)}`, `${t.done_when[m.id] || ''}.`, t.cells.filter(c => c[1] === m.id))).join('');
 }
 function mileCore(t, id) {
   const cells = t.cells.filter(c => c[1] === id), areas = [...new Set(cells.map(c => c[5]))];
-  return `<p class="dim">${cells.length} checks in ${areas.length} areas: ${inWords(cells)}.</p>` + legend()
+  return legend()
     + areas.map(a => group(to([id, a]), esc(a), t.areas[a], cells.filter(c => c[5] === a))).join('');
 }
 function areaCore(t, id, area) {
   const cells = sorted(t.cells.filter(c => c[1] === id && c[5] === area));
-  return `<p class="dim">${cells.length} checks: ${inWords(cells)}.</p>` + cells.map(c =>
-    row(to([id, area, c[0]]), stands(c), `<b>${esc(c[0])}</b> ${esc(c[4])}`, `<b>${esc(c[2])}.</b> ${esc(c[6])}`, '')).join('');
+  return cells.map(c =>
+    row(to([id, area, c[0]]), stands(c), `<b>${esc(c[0])}</b> ${esc(c[4])}`, esc(c[6]), '')).join('');
 }
+// What only some readers want stands behind one line that says what it is.
+const fold = (key, title, body) => body ? det('fold:' + location.hash + key, 'fold', `<span>${title}</span>`, body) : '';
+// A long text: its first sentence or two, the rest on request.
+function brief(key, text) {
+  if (text.length < 260) return words(text);
+  const cut = text.slice(0, 240), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '));
+  return `<div class="words"><p>${esc(end > 80 ? text.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…')}</p></div>${fold(key, 'Read all of it', words(text))}`;
+}
+const verdict = (sq, name, text, more) => `<div class="verdict"><i class="sq ${sq}"></i><div><b>${esc(name)}</b><p>${esc(text)}</p>${more ? `<p class="dim">${more}</p>` : ''}</div></div>`;
 function checkCore(path) {
   const c = fetched({check: path[2]});
   if (waiting(c)) return waiting(c);
-  const last = c.changes[c.changes.length - 1], variants = [...new Set(c.runs.map(r => r.variant))];
-  const part = (title, body) => body ? `<h3>${title}</h3>${body}` : '';
-  const line = r => r.actual || r.first_difference || 'nothing was written down';
-  return `<div class="verdict"><i class="sq ${stands(['', '', c.status, c.finding])}"></i><div><b>${esc(c.status)}</b> <span class="dim">${esc(c.meaning)}.</span><p>${esc(c.why)}</p>
-      <p class="dim">${last ? `In this state since ${day(last.at)}. ` : ''}${c.main === c.status ? 'main says the same.' : c.main ? `main still says “${esc(c.main)}”: this newer record is not merged yet.` : 'main does not have this check yet.'}</p></div></div>
-    ${part('What has to come out', `<p class="words">${esc(c.expect)}</p>`)}
-    ${part('What is known', c.known ? words(c.known) : '<p class="quiet">Nothing is written down yet.</p>')}
-    ${c.proof ? part(`The proof: ${esc(c.way || c.proof.way)}`, words(c.proof.proof)) : ''}
-    ${c.finding ? part('The difference', `<p class="words">${esc(c.finding_means)}.${c.build ? ` Build ${esc(c.build)}.` : ''}</p>`) : ''}
-    ${part(`Runs on record: ${c.runs.length}`, c.runs.length ? variants.map(v => `${variants.length > 1 || v ? `<p class="dim" style="margin-top:8px">${esc(v || 'no variant named')}</p>` : ''}${c.runs.filter(r => r.variant === v).map(r => row(to([...path, r.key]), RUNSQ[r.status] || 'open', `<b>${esc(r.key)}</b> ${esc(r.status)}`, esc(line(r)), esc(r.date))).join('')}`).join('')
-      : `<p class="quiet">None. ${c.proof ? 'The proof above stands in for them.' : c.status === 'Open' ? 'Nobody has worked on it yet.' : 'What is known comes from the text above.'}</p>`)}
-    ${c.rules.length ? part('What the original\'s code decides here', c.rules.map(r => `<div class="row"><span class="grow words">${esc(r.rule)}<span class="why" style="display:block">Ours: ${esc({same: 'the same', differs: 'different', unread: 'there, not compared yet'}[r.decides] || (r.there === 'not-ours' ? 'the player\'s game decides it, not the server' : r.there || 'not said'))}${r.remark ? '. ' + esc(r.remark) : ''}</span></span></div>`).join('')) : ''}
-    ${part('How it got here', c.changes.slice().reverse().map(x => `<div class="row"><span class="num faint">${day(x.at)}</span><span class="grow words"><b>${esc(x.status)}</b>${x.finding ? ` (${esc(x.finding)})` : ''}<span class="why" style="display:block">${esc(x.why)} · ${out(repoUrl() + '/commit/' + x.commit, x.commit)}</span></span></div>`).join(''))}
-    ${part('Where to look', [c.ref && `original: ${out(c.reference + c.ref, c.source || c.ref)}`, c.hook && `ours: ${out(`${repoUrl()}/blob/${c.commit}/${c.hook}`, c.hook)}`, c.issue && `issue ${out(`${repoUrl()}/issues/${c.issue}`, '#' + c.issue)}`, c.remark && esc(c.remark)].filter(Boolean).map(x => `<p class="words">${x}</p>`).join(''))}`;
+  const variants = [...new Set(c.runs.map(r => r.variant))];
+  const runRow = r => row(to([...path, r.key]), RUNSQ[r.status] || 'open', `<b>${esc(r.status)}</b> <span class="faint">${esc(r.key)}</span>`, `<span class="one" style="display:block">${esc(r.actual || r.first_difference)}</span>`, '');
+  const tally = l => Object.entries(l.reduce((n, r) => ((n[r.status] = (n[r.status] || 0) + 1), n), {})).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
+  const todo = /\b(?:To do|Not yet|Still to do|Left to do)\s*:\s*(.+?)(?:\. |\.?$)/.exec(c.known);
+  return verdict(stands(['', '', c.status, c.finding]), c.status, c.why, c.main && c.main !== c.status ? `main still says “${esc(c.main)}”.` : '')
+    + `<h3>It passes when</h3><p class="words">${esc(c.expect)}</p>`
+    + (todo ? `<h3>Still to do</h3><p class="words">${esc(todo[1][0].toUpperCase() + todo[1].slice(1))}</p>` : '')
+    + `<h3>What we know</h3>${c.known ? brief('known', c.known) : '<p class="quiet">Nothing yet.</p>'}`
+    + (c.runs.length ? `<h3>Test runs</h3>${c.runs.length <= 4 ? c.runs.map(runRow).join('') : variants.map(v => { const l = c.runs.filter(r => r.variant === v); return fold('v' + v, `${esc((v || 'Runs').replace(/-/g, ' '))} <span class="dim">${esc(tally(l))}</span>`, l.map(runRow).join('')); }).join('')}` : '')
+    + '<div class="folds">' + (c.proof ? fold('proof', 'The proof', words(c.proof.proof)) : '')
+    + fold('rules', `What the original's code decides <span class="dim">${c.rules.length}</span>`, c.rules.map(r => `<div class="row"><span class="grow words">${esc(r.rule)}<span class="why" style="display:block">Ours: ${esc({same: 'the same', differs: 'different', unread: 'there, not compared yet'}[r.decides] || (r.there === 'not-ours' ? 'the player\'s game decides this' : r.there || 'not said'))}</span></span></div>`).join(''))
+    + fold('past', `How it got here <span class="dim">${c.changes.length}</span>`, c.changes.slice().reverse().map(x => `<div class="row"><span class="num faint">${day(x.at)}</span><span class="grow words"><b>${esc(x.status)}</b><span class="why" style="display:block">${esc(x.why)} ${out(repoUrl() + '/commit/' + x.commit, x.commit)}</span></span></div>`).join(''))
+    + fold('where', 'Code and links', [c.ref && `Original: ${out(c.reference + c.ref, c.source || c.ref)}`, c.hook && `Ours: ${out(`${repoUrl()}/blob/${c.commit}/${c.hook}`, c.hook)}`, c.issue && `Issue ${out(`${repoUrl()}/issues/${c.issue}`, '#' + c.issue)}`, c.remark && esc(c.remark)].filter(Boolean).map(x => `<p class="words">${x}</p>`).join('')) + '</div>';
 }
 function runCore(path) {
   const r = fetched({check: path[2], run: path[3]});
   if (waiting(r)) return waiting(r);
-  const part = (title, text) => text ? `<h3>${title}</h3>${words(text)}` : '';
   const setup = [['date', r.date], ['original', r.reference_build], ['our build', r.openbc_build], ['mission', r.mission], ['map', r.system], ['ships', r.ships], ['players', r.peers], ['network', r.network], ['scene', r.scene], ['recording', r.named]].filter(x => x[1]);
-  const steps = !me.signed_in ? signText('the recordings') : !r.recordings ? '<p class="quiet">The recording this run names is not on this PC any more, or is named in a way this page cannot follow.</p>'
-    : r.steps.length ? r.steps.map((s, i) => row(to([...path, 'step ' + (i + 1)]), '', `${i + 1}. ${esc(s.what)}`, r.of.map((o, k) => `${esc(SERVER[o.server] || o.name)}: ${esc(s.answers[k] ?? 'never got here')}`).join(' · '), '')).join('') : '<p class="quiet">This recording has no steps, only files.</p>';
+  const unlike = s => new Set(s.answers).size > 1;
+  const steps = !me.signed_in ? signText('the recording') : !r.recordings ? '<p class="quiet">Its recording is not on this PC.</p>'
+    : r.steps.length ? r.steps.map((s, i) => row(to([...path, 'step ' + (i + 1)]), '', `${i + 1}. ${esc(s.what)}`, unlike(s) ? '≠ ' + r.of.map((o, k) => `${esc(SERVER[o.server] || o.name)}: ${esc(s.answers[k] ?? 'never got here')}`).join(', ') : '', unlike(s) ? '' : esc(s.answers[0]))).join('') : '<p class="quiet">It has files, but no steps.</p>';
   const files = me.signed_in ? (r.folders || []).map((f, i) => f.files.map(n => row(to([...path, `file ${i + 1} ${n}`]), '', esc(n), `${esc(SERVER[f.server] || '')} ${esc(f.name)}`, '')).join('')).join('') : '';
-  return `<div class="verdict"><i class="sq ${RUNSQ[r.status] || 'open'}"></i><div><b>${esc(r.status)}</b> <p>${esc(r.meaning)}</p></div></div>
-    ${part('What came out', r.actual)}${part('The first difference', r.first_difference)}${part('What was made of it', r.decision)}
-    ${part('What was put in', r.inputs)}${part('What was expected', r.expected)}${part('How far apart is still the same', r.tolerance)}
-    ${part('The scene that was flown', r.scene_about)}
-    <h3>How it was set up</h3><dl class="setup">${setup.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-    <h3>Step by step</h3>${steps}${files ? det('files:' + path.join('/'), '', '<div class="row dim">The recording\'s own files ▸</div>', files) : ''}`;
+  const more = [['What went in', r.inputs], ['What was expected', r.expected], ['How far apart still counts as the same', r.tolerance], ['The scene', r.scene_about]].filter(x => x[1]);
+  return verdict(RUNSQ[r.status] || 'open', r.status, r.meaning, '')
+    + (r.actual ? `<h3>What happened</h3>${brief('actual', r.actual)}` : '') + (r.first_difference ? `<h3>First difference</h3>${brief('first', r.first_difference)}` : '') + (r.decision ? `<h3>What we made of it</h3>${brief('decision', r.decision)}` : '')
+    + `<h3>Step by step</h3>${steps}<div class="folds">`
+    + fold('setup', 'How it was set up', more.map(([k, v]) => `<h3>${k}</h3>${words(v)}`).join('') + `<dl class="setup">${setup.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`)
+    + fold('files', 'Raw files', files) + '</div>';
 }
 function stepCore(path) {
-  if (!me.signed_in) return signText('the recordings');
+  if (!me.signed_in) return signText('the recording');
   const file = /^file (\d+) (.+)$/.exec(path[4]);
   if (file) {
     const f = fetched({check: path[2], run: path[3], of: file[1] - 1, file: file[2]});
@@ -109,12 +117,14 @@ function stepCore(path) {
   const s = fetched({check: path[2], run: path[3], step: parseInt(path[4].slice(5), 10) - 1});
   if (waiting(s)) return waiting(s);
   const cols = s.of.map((o, i) => `<th>${esc(SERVER[o.server] || 'recording')}${s.of.length > 2 ? ' ' + (i + 1) : ''}</th>`).join('');
-  return `<p class="words">The pilot was told “${esc(s.what)}”. ${s.of.map((o, i) => `${esc(SERVER[o.server] || o.name)}: ${esc(s.answers[i] || 'no answer')}${s.seconds[i] === null ? '' : ` after ${s.seconds[i]} s`}`).join('; ')}.</p>
-    ${s.of.length > 1 ? '<p class="dim">≠ marks values that are not written alike. That alone is no fault: the original also varies between its own runs, and the run\'s verdict above allows for it.</p>' : ''}
-    ${s.screens.map(w => `<h3>What ${esc(w.who)}'s screen had at the end of it</h3><div class="scroll"><table class="steptable"><thead><tr><th></th>${cols}</tr></thead><tbody>${w.rows.filter(r => r.slice(1).some(Boolean)).map(r => {
-      const unlike = new Set(r.slice(1)).size > 1;
-      return `<tr class="${unlike ? 'unlike' : ''}"><td>${unlike ? '≠ ' : ''}${esc(r[0])}</td>${r.slice(1).map(v => `<td class="num" style="white-space:normal">${esc(v || '–')}</td>`).join('')}</tr>`;
-    }).join('')}</tbody></table></div>`).join('')}`;
+  const grid = rows => `<div class="scroll"><table class="steptable"><thead><tr><th></th>${cols}</tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td class="num" style="white-space:normal">${esc(v || '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const all = s.screens.map(w => ({who: w.who, rows: w.rows.filter(r => r.slice(1).some(Boolean))})), pair = s.of.length > 1;
+  const unlike = r => new Set(r.slice(1)).size > 1, off = all.reduce((n, w) => n + w.rows.filter(unlike).length, 0), total = all.reduce((n, w) => n + w.rows.length, 0);
+  if (!pair) return `<h3>“${esc(s.what)}”</h3>` + all.map(w => `<h3>${esc(w.who)}'s screen</h3>${grid(w.rows)}`).join('');
+  return `<h3>“${esc(s.what)}”: ${off ? `${off} of ${total} values differ` : `all ${total} values are the same`}</h3>`
+    + (off ? '<p class="dim">Small gaps are normal: the original also varies from run to run.</p>' : '')
+    + all.map(w => w.rows.some(unlike) ? `<h3>${esc(w.who)}'s screen</h3>${grid(w.rows.filter(unlike))}` : '').join('')
+    + '<div class="folds">' + fold('same', `What is the same <span class="dim">${total - off}</span>`, all.map(w => `<h3>${esc(w.who)}'s screen</h3>${grid(w.rows.filter(r => !unlike(r)))}`).join('')) + '</div>';
 }
 
 /* ---- the boxes around it ---- */
@@ -128,10 +138,10 @@ function levels(t, path) {
   if (id) all.push(['Check', id, cell ? cell[4] : '', cell ? cell[2] : '']);
   if (run) {
     const r = kept.get(`${me.signed_in}|${new URLSearchParams({check: id, run})}`);
-    all.push(['Run', run, 'One time this was tried: the same thing done on the original and on ours, or on one of them.', r?.status || '']);
+    all.push(['Run', run, 'One try, on the original and on ours.', r?.status || '']);
   }
-  if (step) all.push(step.startsWith('file ') ? ['File', step.replace(/^file \d+ /, ''), 'What the test tools wrote down during this run, as it is.', '']
-    : ['Step', step.slice(5), 'One order to the test pilot, and what every player\'s screen had when it was carried out.', '']);
+  if (step) all.push(step.startsWith('file ') ? ['File', step.replace(/^file \d+ /, ''), 'As the test tools wrote it.', '']
+    : ['Step', step.slice(5), 'One order to the test pilot, and what each screen showed after it.', '']);
   return all;
 }
 // The names of the dolls beside the open one, in the order the level above lists them.

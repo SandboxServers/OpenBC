@@ -2,6 +2,7 @@
     python tests/test_mission_control.py
 Each alarm is shown both ways: the trouble raises it, and the same state without the trouble
 does not."""
+import contextlib
 import copy
 import http.client
 import io
@@ -18,7 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, evidence, flights, history, machines, records, repo, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -499,6 +500,52 @@ class Build(unittest.TestCase):
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
 
+class Campaign(unittest.TestCase):
+    TEXT = ('start\tpair\tscene\tverdict\n1\tp1\tkill\tDIFFERENT\n2\tp2\tkill\tNO COMPARISON\n# refused\tp2\n'
+            '# 3 stopped: x\nstart\tscene\tpair\tverdict\tverdict_all\n4\tram\tp3\tINCONCLUSIVE\tMATCHED\n')
+
+    def test_refused_pairs_are_no_results_and_each_part_has_its_columns(self):
+        rows, refused = machines.pairs_of(self.TEXT)
+        self.assertEqual([(r['pair'], r['scene'], r['verdict']) for r in rows], [('p1', 'kill', 'DIFFERENT'), ('p3', 'ram', 'INCONCLUSIVE')])
+        self.assertEqual((refused, rows[1]['verdict_all']), (1, 'MATCHED'))
+
+    def test_as_the_campaigns_own_reader(self):
+        try:
+            import campaign
+        except ImportError:
+            self.skipTest('campaign.py cannot be loaded here')
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'campaign.tsv')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(self.TEXT)
+            self.assertEqual(machines.pairs_of(self.TEXT)[0], campaign.rows(path))
+
+
+class Views(unittest.TestCase):
+    def make(self, text):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for name, what in (('view.py', text), ('a.js', 'x')):
+            with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+                f.write(what)
+        return os.path.join(d, 'view.py')
+
+    def test_a_view_and_the_limits_of_one(self):
+        good = "ID='extra'\nLABEL='Extra'\nROUTES={'/api/extra/x': lambda q, s: {'s': s}}\nSTATIC={'/extra.js': 'a.js'}\n"
+        self.assertEqual(views.load(self.make(good))['id'], 'extra')
+        for bad in (good.replace('/api/extra/x', '/api/state'), good.replace("'a.js'", "'../a.js'"), good.replace("'/extra.js'", "'/app.js'"),
+                    good.replace("'a.js'", "'view.py'")):
+            with self.assertRaises(ValueError):
+                views.load(self.make(bad))
+
+    def test_a_broken_one_hides_no_other(self):
+        good = "ID='extra'\nLABEL='Extra'\n"
+        c = type('C', (), {'views': [self.make('1/0'), self.make(good.replace('extra', 'state')), self.make(good)]})
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIn('extra', views.find(c, web.OWN))
+            self.assertNotIn('state', views.find(c, web.OWN))
+
+
 class Dolls(unittest.TestCase):
     """Goal, milestone, area, check, run, step: each with its words and its evidence."""
 
@@ -530,15 +577,15 @@ class Dolls(unittest.TestCase):
         self.assertEqual(top['done_when'], {'M5': 'Every mode'})
         self.assertEqual(top['meaning'], {'In progress': 'Part of it, see'})
         self.assertTrue(top['areas']['Death, scoring and next round'])
-        self.assertIn('has not been held against the original', top['cells'][0][6])
+        self.assertIn('Not yet tested against the original', top['cells'][0][6])
         self.assertEqual(self.of.run('END-1', 'a1', True)['scene_about'], 'One kill')
 
     def test_why_for_each_state(self):
         row = lambda **k: dict({'status': 'Open', 'finding': '', 'evidence': '', 'build': ''}, **k)
-        self.assertIn('Nobody', evidence.why(row(), [], None))
+        self.assertIn('Not started', evidence.why(row(), [], None))
         self.assertIn('messages of both servers', evidence.why(row(status='Proven'), [], {'way': 'packets'}))
         read = {'status': 'Inconclusive', 'evidence': 'lab: x; read from the logs, not by the grader'}
-        self.assertIn('not judged by the grader', evidence.why(row(status='In progress'), [read], None))
+        self.assertIn('was graded', evidence.why(row(status='In progress'), [read], None))
         for status in ('Matched', 'Excluded', 'Deviation', 'Inconclusive', 'Different', 'In progress'):
             self.assertTrue(evidence.why(row(status=status), [{'status': 'Matched'}], None), status)
 

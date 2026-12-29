@@ -207,7 +207,15 @@ dl.setup dd { overflow-wrap: anywhere; }
 .squares a.sq { display: block; }
 @media (max-width: 600px) {
   .doll { padding: 8px; }
-  .doll:not(.core) > .about { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .doll .doll { margin: 6px -5px -4px; }
   .squares { gap: 5px; } .squares .sq { width: 15px; height: 15px; }
 }
+/* Outer dolls say only who they are and one line of it; opened, they say the rest. */
+.doll:not(.core) > .about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.core h3 { font-size: 12px; color: var(--ink2); font-weight: 600; margin: 14px 0 3px; }
+.folds { margin-top: 16px; }
+.fold { border-top: 1px solid var(--line); }
+.fold > summary { padding: 8px 4px; cursor: pointer; color: var(--ink); list-style: none; }
+.fold > summary::before { content: '+ '; color: var(--ink3); display: inline-block; width: 16px; }
+.fold[open] > summary::before { content: '– '; }
+.fold > .body { padding: 0 4px 10px 20px; }

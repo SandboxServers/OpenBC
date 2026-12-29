@@ -14,13 +14,15 @@ import time
 import traceback
 import urllib.parse
 
-from . import auth as authmod
+from . import auth as authmod, views
 from .actions import Refused
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/app.css': ('app.css', 'text/css')}
+OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -125,6 +127,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if url.path == '/api/me':
             return self.say(200, {'signed_in': bool(signed), 'token': signed['token'] if signed else None,
                                   'has_code': app.auth.has_code()})
+        if url.path == '/api/views':
+            return self.say(200, [{'id': v['id'], 'label': v['label'],
+                                   'files': [u for u in v['static'] if u.endswith(('.js', '.css'))]}
+                                  for v in app.views.values()])
+        for v in app.views.values():
+            if url.path in v['static']:
+                file, kind = v['static'][url.path]
+                try:
+                    with open(file, 'rb') as f:
+                        return self.send(200, f.read(), kind)
+                except OSError:
+                    break
+            if url.path in v['routes']:
+                try:
+                    got = v['routes'][url.path]({k: x[0] for k, x in query.items()}, bool(signed))
+                except Exception:
+                    traceback.print_exc()           # the log has it; the page only that it failed
+                    return self.say(500, {'error': f'{v["label"]} could not answer'})
+                return self.say(200, got if signed else scrub(got)) if got is not None else self.say(404, {'error': 'not on record'})
         if url.path == '/api/evidence':
             asked = {k: v[0] for k, v in query.items()}
             case, key, of = asked.get('check', ''), asked.get('run'), app.board.evidence
@@ -207,6 +228,7 @@ class App:
         self.config, self.board, self.auth, self.actions = config, board, auth, actions
         self.networks = [ipaddress.ip_network(n) for n in config.networks]
         self.lock, self.kept, self.done = threading.Lock(), {}, {}
+        self.views = views.find(config, OWN)
 
     def first_time(self, once):
         """Every action carries an id of its own; a request sent again does nothing."""

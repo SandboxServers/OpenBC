@@ -16,9 +16,7 @@ from .flights import read_json
 from .repo import run
 
 FOLDER = 'docs/validation/'
-GOAL = ('OpenBC\'s server should play like the original dedicated server of 2002, so that nobody at an original '
-        'client can tell the two apart. Each way in which they could differ is written down as one check. A check '
-        'is closed once it is shown to match, shown to be out of reach, or different on purpose.')
+GOAL = 'Nobody playing should be able to tell our server from the original. Each way they could differ is one check.'
 AREAS = {
     'Evidence and instrumentation': 'Whether the test tools can be believed: they must notice a difference, and must not pass when something is missing.',
     'Coverage reconciliation': 'Whether the list of checks is complete: the original\'s functions, messages and menus held against it.',
@@ -60,11 +58,11 @@ WAYS = {
 # What can be read of a recording that has no steps, or beside them.
 FILES = ('console.txt', 'steps.json', 'run.json', 'compared.txt', 'compared-all.txt', 'server.out', 'result.txt')
 OF_A_RUN = {
-    'Matched': 'This run came out as on the original, within what the original varies by itself.',
-    'Different': 'This run did not come out as on the original.',
-    'Inconclusive': 'This run does not count for or against: the comparison could not settle it.',
-    'In progress': 'This run covers a part of the check.',
-    'Deviation': 'This run shows a difference that is wanted.',
+    'Matched': 'Came out as on the original.',
+    'Different': 'Came out differently from the original.',
+    'Inconclusive': 'The comparison could not settle it.',
+    'In progress': 'Covers only a part of the check.',
+    'Deviation': 'Different, on purpose.',
 }
 
 
@@ -97,38 +95,39 @@ def ungraded(r):
 
 
 def why(row, runs, closure):
-    """One sentence: what puts this check into its state. Said from the records, not judged."""
-    status, finding, build = row['status'], (row.get('finding') or '').strip(), row.get('build') or 'a build'
+    """One short sentence or two: what puts this check into its state. Said from the
+    records, not judged. The rest is for whoever opens it."""
+    status, finding, build = row['status'], (row.get('finding') or '').strip(), row.get('build') or 'an earlier build'
     n = {}
     for r in runs:
         n[r['status']] = n.get(r['status'], 0) + 1
-    count = ', '.join(f'{n[k]} {w}' for k, w in (('Matched', 'as the original'), ('Different', 'different'),
-                                                ('Deviation', 'different on purpose'), ('In progress', 'covering a part'),
-                                                ('Inconclusive', 'inconclusive')) if n.get(k))
-    ran = f'{many(len(runs), "run")} on record: {count}.' if runs else ''
-    by_hand = sum(ungraded(r) for r in runs)
-    if by_hand:
-        ran += f' {by_hand} of them {"was" if by_hand == 1 else "were"} read from the logs and not judged by the grader, so {"it does" if by_hand == 1 else "they do"} not count towards closing it, whatever came out.'
-    if status == 'Open':
-        return ' '.join(x for x in ('Nobody has worked on it yet.', 'There is a first note.' if row.get('evidence') else '', ran) if x)
-    if status == 'Matched':
-        return f'It came out as on the original often enough to count. {ran}'.strip()
-    if status == 'Proven':
-        way = WAYS.get((closure or {}).get('way'), '')
-        return f'Shown without paired games: {way}.' if way else 'Shown another way than by paired games.'
-    if status == 'Excluded':
-        return 'It cannot come up in a game on a dedicated server.'
-    if status == 'Deviation':
-        return f'Ours does this differently on purpose. {ran}'.strip()
-    if status == 'Inconclusive':
-        return f'It was tried, and what came out does not settle it. {ran}'.strip()
-    said = {'seen': f'A difference was seen with {build} and is not fixed yet.',
-            'fixed': f'A difference is fixed since {build}, but the fix has not been held against the original yet.',
-            'checked': f'A difference was fixed and, with {build}, held against the original; the rest of the check is still to do.',
-            }.get(finding, 'A difference is confirmed.' if status == 'Different' else
-                  'Its runs match so far, but the records do not call the whole check done.' if n.get('Matched', 0) == len(runs) > 0 else
-                  'A part of it is known; that is not enough to close it.')
-    return f'{said} {ran or "No run of it is on record."}'
+    graded = len(runs) - sum(ungraded(r) for r in runs)
+    fixed = {
+        'Open': 'Not started.' + (' There is a first note.' if row.get('evidence') else ''),
+        'Matched': f'Matches the original in {many(n.get("Matched", 0), "run")}.',
+        'Proven': f'Proven: {WAYS.get((closure or {}).get("way"), "shown without paired games")}.',
+        'Excluded': 'Cannot happen on a dedicated server.',
+        'Deviation': 'Different on purpose.',
+        'Inconclusive': 'Tried, but the result settles nothing.'}
+    if status in fixed:
+        return fixed[status]
+    if finding == 'seen':
+        return f'Differs from the original in {build}. Not fixed yet.'
+    if finding == 'fixed':
+        return f'Fixed in {build}. Not yet tested against the original.'
+    if finding == 'checked':
+        return f'The fix in {build} was tested against the original. The rest of the check is still open.'
+    if status == 'Different':
+        return 'Differs from the original.'
+    if not runs:
+        return 'Partly known. No test runs yet.'
+    if not graded:
+        return f'Partly tested. None of its {many(len(runs), "run")} was graded, so none counts yet.'
+    if n.get('Matched', 0) == len(runs):
+        return f'Matches in {many(len(runs), "run")} so far, but the check is not finished.'
+    parts = [f'{n[k]} {w}' for k, w in (('Matched', 'matching'), ('Different', 'different'), ('Deviation', 'different on purpose'),
+                                       ('In progress', 'partial'), ('Inconclusive', 'inconclusive')) if n.get(k)]
+    return f'Partly tested: {many(len(runs), "run")}, {", ".join(parts)}.'
 
 
 def server_of(folder):
@@ -155,7 +154,7 @@ def seen_by(screen):
         at = ship.get('at')
         out[f'{name}: destroyed'] = {'0': 'no', '1': 'yes'}.get(str(ship.get('dead')), str(ship.get('dead', '')))
         out[f'{name}: hull'] = number(str(ship.get('hull', '')))
-        out[f'{name}: shields'] = str(ship.get('shields', '')).replace(',', ', ')
+        out[f'{name}: shields'] = re.sub(r'\.0+(?=,|$)', '', str(ship.get('shields', ''))).replace(',', ', ')
         out[f'{name}: place'] = ', '.join(f'{x:.1f}' for x in at) if isinstance(at, list) and \
             all(isinstance(x, (int, float)) for x in at) else ''
         out[f'{name}: settings'] = str(ship.get('gear', ''))
@@ -309,8 +308,7 @@ class Evidence:
         scene = (r.get('scene') or '').split()
         about = next((s.get('about', '') for s in self.data['scenes'].get(scene[0], [])
                       if len(scene) > 1 and str(s.get('version')) == scene[1]), '') if scene else ''
-        out = dict({k: v for k, v in r.items() if k not in ('evidence', 'key')}, key=key, meaning='This run was read from its logs and not judged by the grader, so it does not count '
-                   'towards closing the check, whatever came out.' if ungraded(r) else OF_A_RUN.get(r['status'], ''),
+        out = dict({k: v for k, v in r.items() if k not in ('evidence', 'key')}, key=key, meaning='Read from the logs, not graded, so it does not count yet.' if ungraded(r) else OF_A_RUN.get(r['status'], ''),
                    named=r['evidence'], scene_about=about, recordings=len(folders))
         if signed:
             steps = self.steps(folders)
