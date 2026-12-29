@@ -74,7 +74,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'handle_game_message: case .*', 'messages'),
     (r'handle_game_message', SHARED),
     # named by their owners (2026-12-28)
-    (r'is_weapon|names_no_weapon|first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
+    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
     (r'bc_handle_packet', 'transport'),
@@ -86,7 +86,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_send_ship_as_it_is', 'join transport ships updates'),
     (r'bc_server_ships_tell_all', 'ai ships updates'),
     (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
-    (r'numbers_known|note_numbers', 'ships updates wrecks'),
+    (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'messages weapons torpedo'),
     (r'bc_combat_apply_shot', 'hits damage'),
     (r'shield_weapon', 'shields damage'),
     (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),

@@ -188,6 +188,11 @@ def case_judging(repo, base):
             asked.append((first, sorted(more)))
             return "MATCHED"
 
+        class Nothing:
+            recorded = recordings.Recordings([folder])
+            records = Records([], [])
+        more = renew.extra(Nothing, [], ["shields:5", "deaths:3:4"], folder)
+        assert [(j["scene"], j["ours"], j["originals"]) for j in more] == [("shields", 5, 3), ("deaths", 3, 4)], more
         lines = renew.judge_runs(jobs, folder, table, str, compared)
         assert [x["verdict"] for x in lines] == ["MATCHED"] and asked == [("a", ["b", "c"])], (lines, asked)
         assert renew.judge_runs(jobs, folder, table, str, compared) == []
@@ -215,6 +220,9 @@ def case_tried_and_work():
     tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign"})
     assert tried["weapon fired"] == {"Vorcha: phasers", "Sovereign: torpedoes"}, tried
     assert tried["players"] == {"2"} and tried["map"] == {"3"}, tried
+    scene["steps"] += [{"do": "ship Beta 1"}, {"do": "order Beta phasers Alpha"}]
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign", 1: "Akira"})
+    assert tried["ship"] == {"Vorcha", "Sovereign", "Akira"} and "Akira: phasers" in tried["weapon fired"], tried
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "compared.txt"), "w", encoding="utf-8") as f:
             f.write("DIFFERENT: one pair")
@@ -233,6 +241,13 @@ def case_orphans():
     found = work.orphans([run("stock"), run("ours"), run("ours", "q")])
     assert (found["runs"], found["orphans"], found["why"]) == (2, 1, {"pilot": 1}), found
     assert work.orphans([run("ours")])["orphans"] == 1
+
+
+def case_blind():
+    """A scene that looks at nothing, and a look word nobody reads."""
+    defined = {"a": [{"steps": [{"do": "x"}]}], "b": [{"steps": [{"do": "y", "look": "hurt shields"}]}]}
+    assert atlas.checks_nothing(defined) == ["a"]
+    assert atlas.unread_words(defined, 'if "hurt" in look:') == [("b", "y", "shields")]
 
 
 def case_every_function_has_an_area():
@@ -259,7 +274,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
