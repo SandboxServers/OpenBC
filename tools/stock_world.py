@@ -34,6 +34,7 @@ class Table:
         self.a, self.system, self.seats = a, system, seats
         self.games, self.server, self.dedi, self.found = [], None, None, {}
         self.words = []                     # more of our server's command line
+        self.settings = None                # of the original host, lines of its options
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
         stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, True
 
@@ -52,7 +53,8 @@ class Table:
         if a.server == "stock":
             orders = {"seats": self.seats} if self.seats else {}
             self.dedi = self.start(stock_lab.dedi(a.lab, self.path("server.log"),
-                                                  a.launcher, self.system, **orders))
+                                                  a.launcher, self.system,
+                                                  settings=self.settings, **orders))
             if not self.dedi.state("hosting", 60):
                 self.__exit__()
                 raise SystemExit("the original server did not start")

@@ -108,12 +108,14 @@ def start_with_us(command, **how):
 class StockGame:
     """One running copy of the game."""
 
-    def __init__(self, folder, options, log, launcher=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.settings = settings or {}  # lines of options.cfg for as long as it runs
+        self.were = {}
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
         self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
@@ -146,6 +148,7 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
+            self.put_back()
             self.lock.close()
             raise
         return self
@@ -174,6 +177,8 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.settings:
+            self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
         if os.environ.get("OPENBC_PILOT_TRACE") == "1":
             self.orders.update(trace=1, often=1)
@@ -208,6 +213,7 @@ class StockGame:
             self.let_go()
         try:
             self.keep_device()
+            self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
             if getattr(self, "lock", None):
                 self.lock.close()
@@ -221,6 +227,12 @@ class StockGame:
             path = os.path.join(self.folder, name)
             if os.path.exists(path):
                 shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
+
+    def put_back(self):
+        """The lines set for this game, as they were; the rest is the game's to write."""
+        if self.were:
+            set_options(os.path.join(self.folder, "options.cfg"), self.were)
+            self.were = {}
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""
@@ -360,6 +372,23 @@ def write_whole(path, data):
     with open(path + ".new", "wb") as f:
         f.write(data)
     os.replace(path + ".new", path)
+
+
+def set_options(path, settings):
+    """Set lines of a game's options file, each named by what it begins with, and say what
+    they held. Every line has to be there once; else the file is left as it was."""
+    with open(path, "rb") as f:
+        data = f.read()
+    were = {}
+    for start, value in settings.items():
+        line = rb"(?m)^(" + re.escape(start) + rb")([^\r\n]*)"
+        found = re.findall(line, data)
+        if len(found) != 1:
+            raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
+        were[start] = found[0][1]
+        data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
+    write_whole(path, data)
+    return were
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",

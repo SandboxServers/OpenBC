@@ -107,6 +107,7 @@ static bool run(u16 port, bool with_option, int *count, int *worst)
         ok = true;
     }
     if (cli_ok) test_client_disconnect(&cli);
+    else bc_socket_close(&cli.sock);
     test_server_stop(&srv);
     g_test_server_args[0] = g_test_server_args[1] = NULL;
     remove(ORDERS);
@@ -152,7 +153,12 @@ TEST(the_starbase_takes_orders_too)
     bool in = up && test_client_connect(&cli, LAB_PORT + 3, "Watcher", 0, GAME_DIR);
     if (in) {
         watch(&cli, 500);
-        write_orders("1 condition Starbase 0 Sensor_Array\n");
+        /* After a line too long to be an order. */
+        static char orders[512];
+        memset(orders, 'x', 300);
+        memcpy(orders, "1 ", 2);
+        strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n");
+        write_orders(orders);
         watch(&cli, 3000);
         test_client_disconnect(&cli);
     }

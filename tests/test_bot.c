@@ -227,6 +227,40 @@ TEST(every_manoeuvre_begun_is_told_once)
     ASSERT_EQ_INT(told, 2);
 }
 
+/* With no torpedoes to fire, loaded tubes keep nobody on an attack run. */
+TEST(a_run_without_torpedoes_turns_away_when_it_arrives)
+{
+    ASSERT(load_ships());
+    static bot_ship_t s;
+    bot_mind_t mind;
+    said_t said = { 0, 0, 0 };
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+    memset(&s, 0, sizeof(s));
+    s.behavior = BOT_ATTACK;
+    s.weapons = BOT_PHASERS;
+    bot_ship_init(&s, cls, 3, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    bot_mind_init(&mind, 5, 0.0f);
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = cls;
+    c.ship.pos = bc_vec3_add(s.st.pos, bc_vec3_scale(s.st.fwd, 10.0f));
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.radius = bot_hull_reach(cls);
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    mind.move = MOVE_RUN;
+    mind.move_sec = 30.0f;
+    mind.age_sec = 5.0f;
+    mind.range = 100.0f;
+    int moves = mind.move_count;
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    ASSERT(mind.move_count > moves);
+}
+
 TEST(a_mind_is_the_same_from_the_same_seed)
 {
     ASSERT(load_ships());
@@ -488,7 +522,7 @@ TEST(attackers_keep_clear_of_all_ships)
 TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
-    char whom[32];
+    char whom[34];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
@@ -1819,6 +1853,7 @@ TEST(orders_fly_turn_switch_and_fire_as_told)
     ASSERT(!TOLD("fire primary 1"));            /* nobody selected */
     ASSERT(!TOLD("turn 10 0 0"));               /* pitch is not done */
     ASSERT(!TOLD("fly -50"));
+    ASSERT(!TOLD("power Shield_Generator 1e30") && !TOLD("power Shield_Generator -0.5"));
     ASSERT(!TOLD("target Gamma"));
     ASSERT(!TOLD("dance"));
     ASSERT(TOLD("fly 50"));
@@ -1907,6 +1942,16 @@ TEST(orders_go_on_looking_for_the_nearest)
     two[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 0, 10.0f, 0 });
     bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
     ASSERT(strcmp(o.target, "Gamma") == 0);
+    ASSERT(bot_orders_do(&o, s, "aim Sensor_Array", two, 2, 3, hear, &said));
+    ASSERT(bot_orders_do(&o, s, "do phasers Alpha", two, 2, 3, hear, &said));
+    ASSERT(s->aim_sub == -1);
+    two[0].name = "Thirty_three_letters_of_a_name_xx";
+    ASSERT(strlen(two[0].name) == 33);
+    ASSERT(bot_orders_do(&o, s, "target Thirty_three_letters_of_a_name_xx", two, 2, 3,
+                         hear, &said));
+    ASSERT(strcmp(o.target, two[0].name) == 0);
+    two[0].name = "Alpha";
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", two, 2, 3, hear, &said));
     bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
     ASSERT(strcmp(o.target, "Alpha") == 0);
     bot_orders_new_ship(&o);
@@ -1998,6 +2043,7 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 TEST_MAIN_BEGIN()
     RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(every_manoeuvre_begun_is_told_once);
+    RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
