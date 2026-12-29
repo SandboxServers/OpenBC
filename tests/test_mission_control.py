@@ -2,6 +2,8 @@
     python tests/test_mission_control.py
 Each alarm is shown both ways: the trouble raises it, and the same state without the trouble
 does not."""
+import collections
+import concurrent.futures
 import contextlib
 import copy
 import http.client
@@ -12,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -394,6 +397,55 @@ class Door(unittest.TestCase):
         self.assertTrue(os.path.exists(limit))
         self.post('/api/signout', {}, Cookie=cookie, **{'X-Token': token})
         self.assertEqual(self.post('/api/act', act, Cookie=cookie, **{'X-Token': token})[0], 403)
+
+    def test_a_refusal_arrives_whatever_was_sent_with_it(self):
+        """Closing with something unread makes Windows reset the connection, and the answer is lost."""
+        cookie, token = self.sign_in()
+        ours = {'Origin': 'http://' + self.host, 'Content-Type': 'application/json'}
+        signed = {**ours, 'Cookie': cookie, 'X-Token': token}
+        long, short = {'fill': 'x' * 10000}, {'fill': 'x' * 3000}
+        asks = {'name': ('POST', '/api/act', long, {**signed, 'Host': 'evil.example'}, 403),
+                'origin': ('POST', '/api/act', long, {**signed, 'Origin': 'http://evil.example'}, 403),
+                'type': ('POST', '/api/act', long, {**signed, 'Content-Type': 'text/plain'}, 403),
+                'size': ('POST', '/api/act', long, signed, 400),
+                'token': ('POST', '/api/act', short, {**signed, 'X-Token': 'no'}, 403),
+                'sign-in': ('POST', '/api/act', short, ours, 403),
+                'no such action': ('POST', '/api/none', short, signed, 404),
+                'a page asked for with a body': ('GET', '/api/none', long, {}, 404),
+                'another method': ('PUT', '/api/act', long, signed, 501)}
+
+        def late(method, path, body, headers):
+            """The body comes in two parts, some time after the head: the server must wait for it."""
+            data = json.dumps(body).encode()
+            head = {'Host': self.host, **headers, 'Content-Length': len(data)}
+            with socket.create_connection(self.server.server_address, timeout=8) as c:
+                c.sendall((f'{method} {path} HTTP/1.0\r\n' + ''.join(f'{k}: {v}\r\n' for k, v in head.items()) + '\r\n').encode())
+                for part in (data[:900], data[900:]):
+                    time.sleep(.03)
+                    c.sendall(part)
+                time.sleep(.03)
+                return int(c.recv(100).split()[1])
+
+        def often(name):
+            method, path, body, headers, want = asks[name]
+            got = collections.Counter()
+            for i in range(300):
+                try:
+                    got[late(method, path, body, headers) if i % 15 == 0 else self.ask(method, path, body, headers)[0]] += 1
+                except OSError as e:
+                    got[type(e).__name__] += 1
+            return name, dict(got), {want: 300}
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            done = list(pool.map(often, asks))
+        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done})
+
+    def test_a_body_that_never_comes_holds_nobody_up(self):
+        for size in ('9999', '99999999999', '-5', 'x'):
+            with socket.create_connection(self.server.server_address, timeout=8) as c:
+                began = time.monotonic()
+                c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
+                self.assertIn(b' 403 ', c.recv(100))
+                self.assertLess(time.monotonic() - began, 5)
 
     def test_no_path_of_this_pc_without_sign_in(self):
         data = self.ask('GET', '/api/state')[1]
