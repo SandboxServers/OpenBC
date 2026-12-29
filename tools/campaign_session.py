@@ -147,6 +147,10 @@ def main(argv=None):
     # with nothing found: each host then has some for both servers.
     keep_traffic = a.session % 3 == 0
     facts["traffic kept"] = keep_traffic
+    # Back within seconds is what the original's server does not survive: one of our
+    # sessions in four tries it, the rest wait as the original's must (long_run.RETURN).
+    quick = server == "ours" and a.session % 4 == 1
+    facts["returns"] = "quick" if quick else "after 20 s or more"
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -177,6 +181,8 @@ def main(argv=None):
         options += ["--second", labs[1]]
     if quiet:
         options += ["--quiet"]
+    if quick:
+        options += ["--quick-returns"]
     if a.bare:
         if server != "original":
             print("cannot start: --bare is of the original's server")

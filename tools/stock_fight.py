@@ -16,6 +16,7 @@ import json
 import os
 import random
 import shutil
+import subprocess
 import sys
 import time
 
@@ -24,6 +25,18 @@ import long_run                                                             # no
 
 
 FROZEN = 30     # seconds without a frame: the server's game stands still
+
+
+def ours(a, path):
+    """Our server, as the long run starts it."""
+    with open(path("server.out"), "w", encoding="utf-8") as out:
+        return subprocess.Popen(
+            [os.path.join(a.bin, "openbc-server.exe"), "-p", str(a.port), "--no-master",
+             "--bind", "127.0.0.1", "--max", str(long_run.SEATS + 1),
+             "--data", os.path.join(a.bin, "data", "vanilla-1.1"),
+             "--manifest", os.path.join(long_run.ROOT, "manifests", "vanilla-1.1.json"),
+             "--log-file", path("server.log"), "--track", path("server.tsv")],
+            cwd=long_run.ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
 
 def main():
@@ -36,6 +49,11 @@ def main():
     ap.add_argument("--hours", type=float, default=3.0)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--bare", action="store_true", help="see long_run.py")
+    ap.add_argument("--apart", type=float, default=0.0,
+                    help="seconds between one client's start and the next")
+    ap.add_argument("--ours", action="store_true", help="on our server instead")
+    ap.add_argument("--menus", action="store_true",
+                    help="clients join through the menus, each with its own connect number")
     a = ap.parse_args()
     labs = []                                   # (lab folder, its client's folder)
     for spec in a.labs.split(","):
@@ -57,8 +75,8 @@ def main():
     names = [f"Stock{i + 1}" for i in range(len(labs))]
     clients = [None] * len(labs)
     joins, lost, think = [0] * len(labs), [0] * len(labs), [0.0] * len(labs)
-    due = [0.0] * len(labs)
     start = time.time()
+    due = [start + a.apart * i for i in range(len(labs))]
     said, why, server = 0.0, "the hours are up", None
     frames, moved = -1, 0.0         # the size of the server's frame log, and when it grew
 
@@ -74,21 +92,23 @@ def main():
         with open(path("summary.json.new"), "w", encoding="utf-8") as f:
             json.dump({"flown seconds": round(time.time() - start), "ended": ended,
                        "clients": len(labs), "bots": 0, "bare": a.bare,
+                       "server": "ours" if a.ours else "original", "apart": a.apart,
+                       "menus": a.menus,
                        "joins": sum(joins), "clients lost": sum(lost)}, f)
         os.replace(path("summary.json.new"), path("summary.json"))
 
     os.environ["OPENBC_GAME_PORT"] = str(a.port)
     long_run.stock_lab.MINIMIZE = True
     try:
-        server = long_run.Original(a, path)
+        server = ours(a, path) if a.ours else long_run.Original(a, path)
         while time.time() - start < a.hours * 3600:
             now = time.time()
             if server.poll() is not None:
                 why = f"the server ended with {server.returncode}"
                 break
-            # A game that runs writes its frames a second at a time.
-            size = os.path.getsize(path("server.frames")) \
-                if os.path.exists(path("server.frames")) else 0
+            # A game that runs writes its frames a second at a time; ours writes its track.
+            seen = path("server.tsv" if a.ours else "server.frames")
+            size = os.path.getsize(seen) if os.path.exists(seen) else 0
             if size != frames:
                 frames, moved = size, now
             elif now - moved > FROZEN:
@@ -112,11 +132,12 @@ def main():
                     keep(lab, copy, f"{names[i].lower()}-{joins[i]}.rpt")
                     print(f"{names[i]} lost after {now - start:.0f} s", flush=True)
                     game.leave()
-                    clients[i], due[i] = None, now + 10
+                    clients[i], due[i] = None, now + long_run.RETURN
                 elif now >= think[i]:
                     game.command(chance, [n for n in names if n != names[i]])
                     think[i] = now + chance.uniform(*long_run.THINK)
-            server.game.poll()
+            if not a.ours:
+                server.game.poll()
             if now - said >= 60:
                 tell("")
                 said = now
@@ -124,7 +145,7 @@ def main():
     finally:
         long_run.close_all([c.leave for c in clients if c]
                            + ([server.kill] if server else []), every=True)
-        if server:
+        if server and not a.ours:
             keep(labs[0][0], "dedi", "dedi.rpt")
         tell(why)
     print(why, f"after {time.time() - start:.0f} s", flush=True)
