@@ -15820,5 +15820,27 @@
       {"do": "warpbutton", "watch": 25, "answer": "done", "look": "", "events": []},
       {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}
     ]
+  }],
+  "warpfire1": [{
+    "version": 1,
+    "about": "A warp under fire, somebody joining while it goes on, and a second warp with a new ship: whether shields, hull and scores end alike for all, and where the late player sees the ship.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -60 0", "team": 1, "senses": 1}, "Gamma": {"ship": 5, "at": "200 0 0", "team": 1, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 5.0, "shield": 8.0},
+    "tolerance_from": "Not measured; three runs of the original give the scatter.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "course", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 25, "answer": "joined", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "course", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 10, "answer": "waited", "look": "", "events": []}
+    ]
   }]
 }
