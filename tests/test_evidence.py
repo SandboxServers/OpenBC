@@ -719,6 +719,8 @@ def case_review_of_238():
     assert body(off) == body(off.replace("a();", "c();"))
     assert areas.of_function("bot_mind_tick", "src/bot/bot_mind.c") == ["bot"]
     assert areas.of_function("main", "src/bot/replay.c") == [areas.NOTHING]
+    assert "hits" in areas.of_function("is_wreck", "src/server/server_dispatch.c")
+    assert "round" in areas.of_function("take", "src/server/server_mode.c")
     with tempfile.TemporaryDirectory() as folder:
         os.makedirs(os.path.join(folder, "a"))
         with open(os.path.join(folder, "a", "run.json"), "w", encoding="utf-8") as f:
