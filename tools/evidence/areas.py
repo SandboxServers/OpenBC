@@ -23,6 +23,8 @@ FILES = {
     'src/server/event_bus.c': [NOTHING],
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
+    'src/server/script/*': [NOTHING],           # runs a mod's scripts; none in a stock game
+    'src/server/server_mode.c': ['scoring', 'round', 'ai', 'join'],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
@@ -91,7 +93,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_send_ship_as_it_is', 'join transport ships updates'),
     (r'bc_server_ships_tell_all', 'ai ships updates'),
     (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
-    (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'messages weapons torpedo'),
+    (r'numbers_known|note_numbers|is_weapon|names_no_weapon|system_numbers', 'messages weapons torpedo'),
     (r'bc_combat_apply_shot', 'hits damage'),
     (r'shield_weapon', 'shields damage'),
     (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),

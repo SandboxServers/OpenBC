@@ -10,6 +10,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
@@ -18,7 +19,6 @@
 #include "openbc/cipher.h"
 #include "openbc/gamespy.h"
 #include "openbc/manifest.h"
-#include "openbc/json_parse.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "openbc/ship_state.h"
@@ -218,37 +218,6 @@ static int players_present(void)
     return n;
 }
 
-static bool read_small_text_file(const char *path, char *out, size_t out_size)
-{
-    if (!path || !out || out_size < 2) return false;
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return false;
-    size_t n = fread(out, 1, out_size - 1, fp);
-    fclose(fp);
-    out[n] = '\0';
-    return n > 0;
-}
-
-static bool mode_is_team_from_file(const char *path, const char *map_name,
-                                   bool *out_team_mode)
-{
-    char json_text[2048];
-    if (!read_small_text_file(path, json_text, sizeof(json_text))) return false;
-
-    json_value_t *root = json_parse(json_text);
-    if (!root) return false;
-
-    bool found = false;
-    const char *script = json_string(json_get(root, "script"));
-    if (script && map_name && strcmp(script, map_name) == 0) {
-        if (out_team_mode) *out_team_mode = json_bool(json_get(root, "teams"));
-        found = true;
-    }
-
-    json_free(root);
-    return found;
-}
-
 /* Precedence: command line, then environment, then server.toml. */
 static const char *told_as(const char *arg, const char *env, const char *file)
 {
@@ -265,28 +234,6 @@ static int by_size(const void *a, const void *b)
 {
     u32 x = *(const u32 *)a, y = *(const u32 *)b;
     return (x > y) - (x < y);
-}
-
-static bool mode_is_team(const char *map_name)
-{
-    static const char *gamemode_files[] = {
-        "data/vanilla-1.1/gamemodes/deathmatch.json",
-        "data/vanilla-1.1/gamemodes/team-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/faction-deathmatch.json",
-        "data/vanilla-1.1/gamemodes/defenders-vs-attackers.json"
-    };
-
-    bool team_mode = false;
-    for (size_t i = 0; i < sizeof(gamemode_files) / sizeof(gamemode_files[0]); i++) {
-        if (mode_is_team_from_file(gamemode_files[i], map_name, &team_mode))
-            return team_mode;
-    }
-
-    /* Fallback for custom/non-standard packs that don't ship gamemode JSON. */
-    if (!map_name) return false;
-    return strstr(map_name, "Mission2") != NULL ||
-           strstr(map_name, "Mission3") != NULL ||
-           strstr(map_name, "Mission5") != NULL;
 }
 
 static void stop_telemetry(void)
@@ -518,10 +465,7 @@ int main(int argc, char **argv)
 
     /* Apply parsed settings to globals */
     g_map_name = map;
-    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
-        LOG_WARN("init", "Mission5 has no score limit: a limit counts the defenders' kills");
     g_max_players = max_players;
-    g_team_mode = mode_is_team(g_map_name);
     g_accept_new_players = true;
     g_game_ended = false;
     g_game_time = 0.0f;
@@ -815,6 +759,12 @@ int main(int argc, char **argv)
                      "whatever is on it", g_system_index);
     }
 
+    /* What the mission is, by the data if that says so */
+    bc_mode_load(data_is_dir ? data_path : NULL);
+    g_team_mode = bc_mode()->teams;
+    if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
+        LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");
+
     if (track_path && !bc_track_open(track_path)) {
         LOG_ERROR("init", "Cannot write track file: %s", track_path);
         bc_log_shutdown();
@@ -892,7 +842,8 @@ int main(int argc, char **argv)
      * Verified from stock trace + live client: Type column shows mapname,
      * Game Info panel shows system. */
     snprintf(g_info.mapname, sizeof(g_info.mapname), "%s",
-             bc_gamespy_mission_name(g_map_name, g_team_mode));
+             bc_mode()->short_name[0] ? bc_mode()->short_name
+                                      : bc_gamespy_mission_name(g_map_name, g_team_mode));
     if (g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",

@@ -160,7 +160,7 @@ static int place_of(py_vm *vm, py_val list, py_val v)
     return -1;
 }
 
-static py_val take(py_vm *vm, py_seq *l, int at)
+static py_val taken_out(py_vm *vm, py_seq *l, int at)
 {
     if (at < 0 || at >= l->n) return py_raise(vm, "IndexError", "pop index out of range");
     py_val v = l->v[at];
@@ -175,7 +175,7 @@ FN(list_remove)
 {
     ARGS(1, 1);
     int i = place_of(vm, self, arg[0]);
-    return i < 0 || !take(vm, SEQ(self), i).kind ? NUL : NONE;
+    return i < 0 || !taken_out(vm, SEQ(self), i).kind ? NUL : NONE;
 }
 FN(list_pop)
 {
@@ -183,7 +183,7 @@ FN(list_pop)
     if (n) WANT(0, PY_INT);
     int at = n ? arg[0].u.i : -1;
     if (at < 0 && at >= -SEQ(self)->n) at += SEQ(self)->n;
-    return take(vm, SEQ(self), at);
+    return taken_out(vm, SEQ(self), at);
 }
 FN(list_count)
 {
