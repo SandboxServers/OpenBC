@@ -394,24 +394,55 @@ static const known_key_t KEYS[] = {
 };
 #define KEY_COUNT (sizeof(KEYS) / sizeof(KEYS[0]))
 
-/* The line of the file that names a section (key NULL) or a key in one, 0 if it is
- * written some way this does not follow, as in an inline table. */
-static int line_of(const char *text, const char *section, const char *key)
+/* Follows one line of the file as far as it matters for finding a section: whether it
+ * ends inside a string of several lines, and how many brackets are open. */
+static void scan_line(const char *p, char *quote, int *depth)
 {
-    char in[64] = "";
-    int line = 0;
+    while (*p && *p != '\n') {
+        if (*quote) {                   /* inside a string of several lines */
+            if (*quote == '"' && *p == '\\' && p[1] && p[1] != '\n') { p += 2; continue; }
+            if (p[0] == *quote && p[1] == *quote && p[2] == *quote) { *quote = 0; p += 3; }
+            else p++;
+        } else if (*p == '#') {
+            return;
+        } else if (*p == '"' || *p == '\'') {
+            const char c = *p;
+            if (p[1] == c && p[2] == c) { *quote = c; p += 3; continue; }
+            for (p++; *p && *p != '\n' && *p != c; p++)
+                if (c == '"' && *p == '\\' && p[1] && p[1] != '\n') p++;
+            if (*p == c) p++;
+        } else {
+            if (*p == '[' || *p == '{') (*depth)++;
+            else if ((*p == ']' || *p == '}') && *depth > 0) (*depth)--;
+            p++;
+        }
+    }
+}
+
+/* The line of the file that names a section (key NULL) or a key in one, 0 if it is
+ * written some way this does not follow, as in an inline table. Of [[modules]], which
+ * comes several times, `entry` says which one; -1 elsewhere. */
+static int line_of(const char *text, const char *section, const char *key, int entry)
+{
+    char in[64] = "", quote = 0;
+    int line = 0, depth = 0, nth = -1;
     for (const char *p = text; p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
         line++;
-        p += strspn(p, " \t");
-        if (*p == '[') {
-            const char *from = p + strspn(p, "[ \t\"'");
+        const bool starts = !quote && !depth;  /* not the middle of a value */
+        const char *at = p + strspn(p, " \t");
+        scan_line(p, &quote, &depth);
+        if (!starts) continue;
+        if (*at == '[') {
+            const char *from = at + strspn(at, "[ \t\"'");
             size_t n = strcspn(from, "] \t\"'\r\n");
             snprintf(in, sizeof(in), "%.*s", (int)n, from);
-            if (!key && strcmp(in, section) == 0) return line;
+            if (strcmp(in, section) != 0) continue;
+            if (at[1] == '[') nth++;
+            if (!key && (entry < 0 || nth == entry)) return line;
             continue;
         }
-        if (!key || strcmp(in, section) != 0) continue;
-        const char *from = *p == '"' || *p == '\'' ? p + 1 : p;
+        if (!key || strcmp(in, section) != 0 || (entry >= 0 && nth != entry)) continue;
+        const char *from = *at == '"' || *at == '\'' ? at + 1 : at;
         if (strncmp(from, key, strlen(key)) != 0) continue;
         from += strlen(key);
         from += strspn(from, " \t\"'");
@@ -420,10 +451,10 @@ static int line_of(const char *text, const char *section, const char *key)
     return 0;
 }
 
-static void warn_at(const char *text, const char *section, const char *key,
-                    const char *what, const char *meant)
+static void warn_entry(const char *text, const char *section, int entry, const char *key,
+                       const char *what, const char *meant)
 {
-    const int line = line_of(text, section, key);
+    const int line = line_of(text, section, key, entry);
     fprintf(stderr, "config: warning: %s", g_reading);
     if (line) fprintf(stderr, " line %d", line);
     if (!key) fprintf(stderr, ": [%s] %s", section, what);
@@ -431,6 +462,12 @@ static void warn_at(const char *text, const char *section, const char *key,
     else fprintf(stderr, ": %s %s", key, what);
     if (meant) fprintf(stderr, ", did you mean %s?", meant);
     fprintf(stderr, "\n");
+}
+
+static void warn_at(const char *text, const char *section, const char *key,
+                    const char *what, const char *meant)
+{
+    warn_entry(text, section, -1, key, what, meant);
 }
 
 static bool has_type(const toml_table_t *table, const char *key, key_type_t type)
@@ -451,7 +488,8 @@ static bool has_type(const toml_table_t *table, const char *key, key_type_t type
     return true;
 }
 
-static void check_keys(const toml_table_t *table, const char *section, const char *text)
+static void check_keys(const toml_table_t *table, const char *section, int entry,
+                       const char *text)
 {
     const char *names[KEY_COUNT];
     size_t count = 0;
@@ -466,11 +504,11 @@ static void check_keys(const toml_table_t *table, const char *section, const cha
             if (strcmp(KEYS[k].section, section) == 0 && strcmp(KEYS[k].name, key) == 0)
                 known = &KEYS[k];
         if (!known)
-            warn_at(text, section, key, "is no setting and is passed over",
-                    bc_nearest(key, names, count));
+            warn_entry(text, section, entry, key, "is no setting and is passed over",
+                       bc_nearest(key, names, count));
         else if (!has_type(table, key, known->type))
-            warn_at(text, section, key, "is not of the kind it takes and is passed over",
-                    NULL);
+            warn_entry(text, section, entry, key,
+                       "is not of the kind it takes and is passed over", NULL);
     }
 }
 
@@ -496,13 +534,24 @@ static void check_known(const toml_table_t *root, const char *text)
                 warn_at(text, "", name, "stands before every section and is passed over",
                         NULL);
         } else if (strcmp(name, "modules") == 0) {
-            for (int m = 0; array && m < toml_array_len((toml_array_t *)array); m++) {
+            const int entries = array ? toml_array_len((toml_array_t *)array) : 0;
+            bool wrong = !array;
+            for (int m = 0; m < entries; m++) {
                 const toml_table_t *module =
                     toml_array_table((toml_array_t *)array, m);
-                if (module) check_keys(module, name, text);
+                if (module) check_keys(module, name, m, text);
+                else wrong = true;
             }
+            if (wrong)
+                warn_at(text, table ? name : "", table ? NULL : name,
+                        "wants [[modules]] sections and is passed over", NULL);
         } else if (table) {
-            check_keys(table, name, text);
+            check_keys(table, name, -1, text);
+        } else {
+            /* gamespy = false, say, would otherwise leave the server listed */
+            char what[64];
+            snprintf(what, sizeof(what), "wants a section, [%s], and is passed over", name);
+            warn_at(text, array ? name : "", array ? NULL : name, what, NULL);
         }
     }
 }
