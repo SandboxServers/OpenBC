@@ -829,17 +829,11 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     f32 damage = shot->damage, radius = shot->damage_radius;
     if (!target->alive || damage <= 0.0f) return false;
 
-    bc_strike_t strike;
-    if (shot->past_shields) {
-        /* A hull hit where the beam meets the bubble, out in front of the hull: the
-         * hull loses it and as a rule no system is near enough to. */
-        bc_vec3_t a = world_to_ship(target, bc_vec3_sub(shot->from, target->pos));
-        bc_vec3_t b = world_to_ship(target, bc_vec3_sub(shot->to, target->pos));
-        strike = bc_shield_trace(cls, a, b, &at) >= 0 || bc_hull_trace(cls, a, b, &at)
-               ? BC_STRIKE_HULL : BC_STRIKE_NONE;
-    } else {
-        strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
-    }
+    bc_strike_t strike = bc_combat_strike(target, cls, shot->from, shot->to, &facing, &at);
+    /* Gone past the shields, it is a hull hit at the point the beam ends: where it
+     * meets the bubble, out in front of the hull, as a rule near no system; on the
+     * hull itself where the facing is down or the beam starts inside the bubble. */
+    if (shot->past_shields && strike == BC_STRIKE_SHIELD) strike = BC_STRIKE_HULL;
     if (strike == BC_STRIKE_NONE) return false;
     hits->at = at;
     hits->facing = strike == BC_STRIKE_SHIELD ? facing : -1;

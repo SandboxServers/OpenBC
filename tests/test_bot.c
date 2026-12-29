@@ -200,6 +200,40 @@ TEST(no_manoeuvre_flips_from_tick_to_tick)
     ASSERT_EQ_INT(quick, 0);
 }
 
+/* With no torpedoes to fire, loaded tubes keep nobody on an attack run. */
+TEST(a_run_without_torpedoes_turns_away_when_it_arrives)
+{
+    ASSERT(load_ships());
+    static bot_ship_t s;
+    bot_mind_t mind;
+    said_t said = { 0, 0, 0 };
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+    memset(&s, 0, sizeof(s));
+    s.behavior = BOT_ATTACK;
+    s.weapons = BOT_PHASERS;
+    bot_ship_init(&s, cls, 3, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    bot_mind_init(&mind, 5, 0.0f);
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = cls;
+    c.ship.pos = bc_vec3_add(s.st.pos, bc_vec3_scale(s.st.fwd, 10.0f));
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.radius = bot_hull_reach(cls);
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    mind.move = MOVE_RUN;
+    mind.move_sec = 30.0f;
+    mind.age_sec = 5.0f;
+    mind.range = 100.0f;
+    int moves = mind.move_count;
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    ASSERT(mind.move_count > moves);
+}
+
 TEST(a_mind_is_the_same_from_the_same_seed)
 {
     ASSERT(load_ships());
@@ -461,7 +495,7 @@ TEST(attackers_keep_clear_of_all_ships)
 TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
-    char whom[32];
+    char whom[34];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
@@ -471,6 +505,32 @@ TEST(orders_name_players_with_spaces)
     ASSERT(!bot_parse_order("Bot attack Ann", "Bot2", &did, whom));
     ASSERT(!bot_parse_order("Bot evasive manuvers", "Bot", &did, whom));
     ASSERT(!bot_parse_order("", "Bot", &did, whom));
+}
+
+/* A ship that another has been put into gets out again, engines and all. */
+TEST(a_ship_inside_another_gets_out)
+{
+    ASSERT(load_ships());
+    static bot_ship_t s;
+    s = *galaxy_at(0.0f, 0.0f, 0.0f);
+    s.behavior = BOT_IDLE;
+    bot_obstacle_t it = { 0 };
+    it.pos = (bc_vec3_t){ 0.0f, 3.0f, 0.0f };
+    it.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+    it.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    it.cls = s.cls;
+    it.mass = s.cls->mass;
+    it.size = s.cls->radius;
+    it.radius = bot_hull_reach(s.cls);
+    bool touching = false;
+    int met = -1;
+    for (int i = 0; i < 600; i++) {             /* half a minute */
+        bot_impact_t hit;
+        bot_ship_fly(&s, NULL, 0.05f);
+        if (bot_ship_bump(&s, &it, &touching, 0.05f, &hit)) met = i;
+    }
+    ASSERT(!touching);
+    ASSERT(met >= 0 && met < 300);
 }
 
 /* Too close to turn towards at full speed. */
@@ -1009,6 +1069,11 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT_EQ_INT(ev.contact_count, 1);
     ASSERT(ev.contacts[0].dir_y > 120 && abs(ev.contacts[0].dir_x) < 3 &&
            abs(ev.contacts[0].dir_z) < 3);
+    /* How far out the hulls meet, not a figure for every ship: that decides what is
+     * reached. */
+    ASSERT(hit.reach > 0.0f && hit.reach <= galaxy.cls->radius);
+    ASSERT(fabsf((f32)ev.contacts[0].distance -
+                 hit.reach / galaxy.cls->radius * 255.0f) <= 1.0f);
     ASSERT(bot_build_collision(&galaxy, &hit, 1, msg, 25) < 0);
     ASSERT_EQ_INT(bot_build_collision(&galaxy, &hit, 2, msg, sizeof(msg)), 30);
     ASSERT(bc_parse_collision_effect(msg, 30, &ev));
@@ -1509,23 +1574,22 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
     pump(2500);
     CHECK(health(bot_ship) == 255);
 
-    /* Rammed once: hurt, still there. */
-    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
-    pump(2500);
-    CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
-    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
-
-    /* Takes orders from chat. Setting off scrapes it along Ann, which it reports
-     * itself: it is hurt though Ann says nothing. */
+    /* Takes orders from chat, first, while it surely has engines: a ram can take them
+     * all, and then it rightly stays where it is. Setting off scrapes it along Ann,
+     * which it reports itself: it is hurt though Ann says nothing. */
     {
         CHECK(ann_flies(ann_ship, bot_ship, 0.0f, 7.0f, 0.0f)); /* ahead of it */
         pump(2500);                 /* until the server's copy of the ship is there */
         int was = health_points(bot_ship, NULL);
         u8 msg[64];
         f32 x = rc_find_ship(&g_world, bot_ship)->pos[0];
+        f32 y = rc_find_ship(&g_world, bot_ship)->pos[1];
         int len = bc_build_chat(msg, sizeof(msg), 2, false, "circle");
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
-        WITHIN(5000, fabsf(rc_find_ship(&g_world, bot_ship)->pos[0] - x) > 1.0f);
+        /* Away from where it stood, whichever way: bouncing off Ann can turn it
+         * back across its own line. */
+        WITHIN(5000, hypotf(rc_find_ship(&g_world, bot_ship)->pos[0] - x,
+                            rc_find_ship(&g_world, bot_ship)->pos[1] - y) > 1.0f);
         WITHIN(2000, health_points(bot_ship, NULL) < was);
     }
 
@@ -1536,6 +1600,12 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
         pump(300);
     }
+
+    /* Rammed once: hurt, still there. */
+    CHECK(ann_rams_till_it_hurts(ann_ship, bot_ship, 3.5f, 400.0f));
+    pump(2500);
+    CHECK(health(bot_ship) < 255 && health(bot_ship) > 0);
+    CHECK(!rc_find_ship(&g_world, bot_ship)->exploding);
 
     /* Rammed to death: both ships go. It takes a few runs, each with time for the
      * server's copy of Ann's ship to fly it. */
@@ -1787,6 +1857,7 @@ TEST(orders_fly_turn_switch_and_fire_as_told)
     ASSERT(!TOLD("fire primary 1"));            /* nobody selected */
     ASSERT(!TOLD("turn 10 0 0"));               /* pitch is not done */
     ASSERT(!TOLD("fly -50"));
+    ASSERT(!TOLD("power Shield_Generator 1e30") && !TOLD("power Shield_Generator -0.5"));
     ASSERT(!TOLD("target Gamma"));
     ASSERT(!TOLD("dance"));
     ASSERT(TOLD("fly 50"));
@@ -1875,6 +1946,16 @@ TEST(orders_go_on_looking_for_the_nearest)
     two[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 0, 10.0f, 0 });
     bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
     ASSERT(strcmp(o.target, "Gamma") == 0);
+    ASSERT(bot_orders_do(&o, s, "aim Sensor_Array", two, 2, 3, hear, &said));
+    ASSERT(bot_orders_do(&o, s, "do phasers Alpha", two, 2, 3, hear, &said));
+    ASSERT(s->aim_sub == -1);
+    two[0].name = "Thirty_three_letters_of_a_name_xx";
+    ASSERT(strlen(two[0].name) == 33);
+    ASSERT(bot_orders_do(&o, s, "target Thirty_three_letters_of_a_name_xx", two, 2, 3,
+                         hear, &said));
+    ASSERT(strcmp(o.target, two[0].name) == 0);
+    two[0].name = "Alpha";
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", two, 2, 3, hear, &said));
     bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
     ASSERT(strcmp(o.target, "Alpha") == 0);
     bot_orders_new_ship(&o);
@@ -1965,6 +2046,7 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 
 TEST_MAIN_BEGIN()
     RUN(no_manoeuvre_flips_from_tick_to_tick);
+    RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
@@ -1978,6 +2060,7 @@ TEST_MAIN_BEGIN()
     RUN(ramming_something_alongside_does_not_circle_it);
     RUN(attackers_keep_clear_of_all_ships);
     RUN(orders_name_players_with_spaces);
+    RUN(a_ship_inside_another_gets_out);
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);

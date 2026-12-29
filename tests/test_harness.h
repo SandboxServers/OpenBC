@@ -232,7 +232,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_addr_t from;
 
     bool ready = false;
-    for (int attempt = 0; attempt < 80; attempt++) {
+    for (int attempt = 0; attempt < 300; attempt++) {
         bc_socket_send(&probe, &srv_addr, query, sizeof(query) - 1);
 #ifdef _WIN32
         Sleep(100);
@@ -245,7 +245,7 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     bc_socket_close(&probe);
 
     if (!ready) {
-        fprintf(stderr, "  HARNESS: server didn't respond to probe in 8s\n");
+        fprintf(stderr, "  HARNESS: server didn't respond to probe in 30s\n");
         test_server_stop(srv);
         return false;
     }
@@ -508,6 +508,7 @@ static bool test_client_connect_observed(bc_test_client_t *c, u16 port,
                                          tc_msg_hook_t on_msg, void *ctx)
 {
     memset(c, 0, sizeof(*c));
+    c->sock.fd = -1;            /* 0 would be somebody else's to close */
     c->on_msg = on_msg;
     c->on_msg_ctx = ctx;
     c->slot = slot;

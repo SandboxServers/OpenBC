@@ -16,11 +16,15 @@ second client is a third copy of the game in it, client2.
 """
 
 import argparse
+import contextlib
+import glob
 import hashlib
+import io
 import collections
 import json
 import locale
 import os
+import re
 import socket
 import shutil
 import subprocess
@@ -770,6 +774,7 @@ def run(a):
 # what the scene is about happened, and the numbers are the original's.
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
+TO_CONFIRM = "TO BE CONFIRMED"
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 def map_name(number):
     """What a game calls the map of that number: the last two are the campaign's."""
@@ -793,6 +798,13 @@ ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+
+
+def said(run, key):
+    """What a run says of one of ALIKE_RUNS or MAY_DIFFER, as it is held against others.
+    A link that only taps the packets, [0, 0], adds what no link adds."""
+    value = run.get(key)
+    return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
 # (see together). The original's own runs of a scene put a ship at rest in one place.
@@ -919,6 +931,8 @@ def from_starbase(steps, scene, folder):
                         break
                     continue
                 if ship["at"]:
+                    if not base:
+                        ship["no Starbase"] = True      # its place cannot be told
                     ship["at"] = base and [round(a - b, 3) for a, b in zip(ship["at"], base)]
                 if placing and name == who and side != who.lower():
                     ship["on its way"] = True
@@ -1011,9 +1025,12 @@ def paths(runs, i, side, name):
         off = apart(at, there)
         if off <= room:
             return None
-        far.append((off, off > spread + room))
-    return (f"{side} sees {name}'s path {min(far)[0]:.0f} from the original's: {at}",
-            all(sure for _, sure in far))
+        far.append((off, off > spread + room, there))
+    off, _, there = min(far)
+    axis = max(range(3), key=lambda k: abs(at[k] - there[k]))
+    way = ("+" if at[axis] > there[axis] else "-") + "xyz"[axis]
+    return (f"{side} sees {name}'s path {off:.0f} from the original's, towards {way}: {at}",
+            all(sure for _, sure, _ in far))
 
 
 def happened(event, before, s, side):
@@ -1190,16 +1207,19 @@ def with_systems(steps, folder):
     for step in steps:
         if step.get("ended") is None:       # an older recording: no telling which row
             continue
-        for side in [x for x in SCREENS if step.get(x) and x in views]:
+        for side in [x for x in SCREENS if step.get(x)]:
+            # A player who comes back may do so with another copy of the game: beta2.
+            mine = [v for v in views.values() if v.player == side.capitalize()]
             for name, ship in step[side]["ships"].items():
                 try:
                     number = int(ship["id"]) & 0xFFFFFFFF
                 except (TypeError, ValueError):
                     continue
-                for sample in reversed(views[side].ships.get((number, name), ())):
-                    if sample.t <= step["ended"] and sample.systems is not None:
-                        ship["systems"] = sample.systems
-                        break
+                last = [sample for view in mine
+                        for sample in view.ships.get((number, name), ())
+                        if sample.t <= step["ended"] and sample.systems is not None]
+                if last:
+                    ship["systems"] = max(last, key=lambda x: x.t).systems
     return steps
 
 
@@ -1246,7 +1266,28 @@ def grouped(amounts, room):
 SPREAD = 2
 
 
-def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
+KNOWN_DIFFERENCES = os.path.join(ROOT, "docs", "validation", "known-differences.json")
+
+
+def known_differences(scene):
+    """The differences of this scene that are open and recorded: each is one reading at one
+    step, with the value of ours and the original's it was found as."""
+    with open(KNOWN_DIFFERENCES, encoding="utf-8") as f:
+        return [d for d in json.load(f) if d["scene"] == scene]
+
+
+def recorded(differences, step, do, key, ours, amounts):
+    """Which recorded difference this reading is, None if it is another: nothing but that
+    step, that reading and those values count."""
+    for d in differences:
+        if (d["step"], d["do"], d["reading"], d["ours"]) == (step, do, key, ours) \
+                and all(min(d["original"]) <= x <= max(d["original"]) for x in amounts):
+            return d
+    return None
+
+
+def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differences=(),
+          found_known=None):
     """Hold the last of these runs against the others, which are the original's. Gives for
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
@@ -1315,7 +1356,11 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                         f"{int(any(near(ours, x, 0, room) for x in g))})" for g in groups)
                 alike = sum(near(ours, x, untouched, room) for x, untouched in known)
                 if not alike:
-                    numbers[0].append(line)
+                    d = recorded(differences, i, rule["do"], key, ours, amounts)
+                    if d:
+                        found_known.append(f"{d['check']}: {line}")
+                    else:
+                        numbers[0].append(line)
                 elif not settled and max(amounts) - min(amounts) > room:
                     if alike >= SPREAD:
                         within[key] += 1
@@ -1381,10 +1426,117 @@ def known(value):
     return value not in (None, "") and "None" not in str(value).split()
 
 
-def compare(one, two, more=(), name=None, calibrate=False):
+# One run of ours that differs may differ by chance: an original held against the other
+# originals does so too, on scenes whose outcome varies. So a difference is DIFFERENT only
+# when a second run of ours of the same build (--again) differs on the same reading in the
+# same direction, else TO BE CONFIRMED, which is never a match: fly 2 more. What no
+# original does by chance is DIFFERENT at once: a player or ship missing or one too many,
+# a message, the scores. An invalid run (a crash among the reasons) is NO COMPARISON as
+# before. Where the original differs from itself in more than 1 run of CHANCY, one run says
+# nothing and only group_judge.py judges.
+CHANCY = 5
+# Readings by name that are sure, and events.
+SURE = re.compile(r" sees (players|messages|ships there|kills|deaths|team|round|points)\b|"
+                  r" in every run$|'(\w+ (here|gone|new ship|alive|hears \w+|misses \w+|"
+                  r"(kills|deaths|points) [+-]?\w+)|round \w+)' did not happen on ours")
+
+
+PATH = re.compile(r"(.+'s path) \d+ from the original's, towards (\S+): ")
+
+
+def readings(found):
+    """{(step, reading): (way ours lies from the original, sure)} of what grade() calls
+    different, step by step."""
+    out = {}
+    for at, parts in enumerate(found):
+        for line in (line for wrong, _ in parts for line in wrong):
+            text = line.removeprefix("never on the original, whose runs differ: ")
+            way = "="
+            path = PATH.match(text)
+            if path:
+                text, way = path[1], path[2]
+            elif " | " in text:
+                left, ours = text.rsplit(" | ", 1)
+                text, known = left.split(": ", 1) if ": " in left else (left, "")
+                known, ours = known.removeprefix("original "), ours.removeprefix("ours ")
+                try:
+                    values = [float(x) for x in known.replace(" to ", " or ").split(" or ")]
+                    way = "+" if float(ours) > max(values) else \
+                          "-" if float(ours) < min(values) else "="
+                except ValueError:
+                    way = ours
+            out[at, text] = (way, bool(SURE.search(line)))
+    return out
+
+
+def recording(folder):
+    """What tells a recording from every other: its records' contents, which hold their
+    own times. A copy of a folder gives the same, under any name. None for a folder with
+    nothing in its records: two of those are not one recording."""
+    mark, held = hashlib.sha256(), False
+    names = ["run.json", "steps.json"] + sorted(
+        os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(folder), "*.tsv")))
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                content = f.read()
+            if content:
+                held = True
+                mark.update(name.encode() + b"\0" + content + b"\0")
+    return mark.hexdigest() if held else None
+
+
+def twice(folders):
+    """The first two folders that hold one recording, None if each is its own."""
+    seen = {}
+    for folder in folders:
+        keys = [os.path.normcase(os.path.realpath(folder))]
+        if os.path.isdir(folder):
+            content = recording(folder)
+            keys += [content] if content else []
+        for key in keys:
+            if key in seen:
+                return seen[key], folder
+        seen.update(dict.fromkeys(keys, folder))
+    return None
+
+
+def behind(about):
+    """Whether a run could not keep up with its speed, or nothing shows that it did."""
+    return about.get("kept up") is False or \
+        bool(about.get("speed") and about.get("kept up") is not True)
+
+
+def other_maps(runs, scene):
+    """The maps of these runs, if they are not the scene's."""
+    maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
+    return maps if maps != {map_name(scene["setup"]["map"])} else set()
+
+
+def unfit(steps, about, scene):
+    """Why a run cannot be held to the scene, None if it can: what compare() asks of
+    every run it judges, asked of one that is to confirm."""
+    if not about or not steps:
+        return "it did not finish, or wrote no record"
+    if about.get("records", 1) >= 3:
+        lacking = [key for key in NEEDED if not known(about.get(key))]
+        if lacking:
+            return "it does not say its " + ", ".join(lacking)
+    if behind(about):
+        return "it could not keep up with its speed, or nothing shows that it did"
+    why = outside_limit(about) or invalid(steps, scene, about.get("other") == "bot")
+    if why:
+        return why
+    maps = other_maps([steps], scene)
+    return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
+
+
+def compare(one, two, more=(), name=None, calibrate=False, again=()):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions."""
     names = [one, *more, two]
+    others = list(again)
     try:
         runs, about = zip(*map(load, names))
     except ValueError as error:
@@ -1395,10 +1547,11 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"valid run:    no\nNO COMPARISON: {why} ({one} | {two})")
         return NO_COMPARISON
 
-    if len(set(map(os.path.abspath, names))) < len(names):
-        return refuse("a run is given twice")
+    same = twice(names + others)    # a copy under another name is no second flight
+    if same:
+        return refuse(f"a run is given twice: {same[0]} | {same[1]}")
     for key in ALIKE_RUNS:
-        values = {str(x.get(key)) for x in about}
+        values = {said(x, key) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
     if any(x.get("records", 1) >= 3 for x in about):
@@ -1410,8 +1563,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if any(x.get("kept up") is False or (x.get("speed") and x.get("kept up") is not True)
-           for x in about if x):
+    if any(behind(x) for x in about if x):
         return refuse("a run could not keep up with its speed, or nothing shows that it did")
     outside = [f"{run}: {why}" for run, x in zip(names, about)
                if x and (why := outside_limit(x))]
@@ -1444,8 +1596,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
         why = invalid(steps, scene, about[0].get("other") == "bot")
         if why:
             return refuse(f"{why} in {folder}")
-    maps = {s[x]["map"] for steps in runs for s in steps for x in SCREENS if s.get(x)}
-    if maps != {map_name(scene["setup"]["map"])}:
+    maps = other_maps(runs, scene)
+    if maps:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
@@ -1472,12 +1624,54 @@ def compare(one, two, more=(), name=None, calibrate=False):
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    differences = known_differences((name or about[0]["scene"]).split()[0])
+    # Before grading ours: how often an original differs from the other originals.
+    originals, odd = runs[:-1], 0
+    picks = range(min(len(originals), 12))
+    if len(originals) >= 3:
+        for i in picks:
+            rest = originals[:i] + originals[i + 1:]
+            with contextlib.redirect_stdout(io.StringIO()):
+                odd += bool(readings(grade(rules, scene.get("tolerance", {}),
+                                           rest + [originals[i]], there,
+                                           names[:i] + names[i + 1:-1] + [names[i]],
+                                           {}, collections.Counter())))
+        print(f"an original differs from the others in {odd} of {len(picks)}")
+    # What is recorded as known neither needs confirming nor confirms.
+    mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
+                          collections.Counter(), differences, []))
+    confirmed = {key for key, (_, sure) in mine.items() if sure}
+    for run in others:
+        try:
+            steps, x = load(run)
+        except (OSError, ValueError) as error:
+            print(f"note: {run} cannot confirm: a record cannot be read: {error}")
+            continue
+        unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
+                       if said(x, k) != said(about[-1], k)] if about[0] else []
+        why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
+               unfit(steps, x, scene) if about[0] else
+               invalid(steps, scene, x.get("other") == "bot"))
+        if not why:
+            steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
+            if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
+                    and announced(steps, kind) != announced(runs[-1], kind):
+                why = "announced otherwise"
+        if why:
+            print(f"note: {run} cannot confirm: {why}")
+            continue
+        theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
+                                there, names[:-1] + [run], {}, collections.Counter(),
+                                differences, []))
+        confirmed |= {key for key, (way, _) in mine.items()
+                      if key in theirs and theirs[key][0] == way}
+
     first, done = None, 0
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
-    in_groups, within = {}, collections.Counter()
+    in_groups, within, open_ones = {}, collections.Counter(), []
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
-                                        in_groups, within)):
+                                        in_groups, within, differences, open_ones)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
         for part, n in zip(parts, count.values()):
             n[0] += bool(part[0])
@@ -1500,6 +1694,16 @@ def compare(one, two, more=(), name=None, calibrate=False):
         print(f"a match takes {ORIGINALS} runs of the original: give more with --scatter")
     verdict = (DIFFERENT if first else
                INCONCLUSIVE if few or any(n[1] for n in count.values()) else MATCHED)
+    if verdict == DIFFERENT and not confirmed:
+        verdict = TO_CONFIRM
+        print(f"{len(mine)} readings differ, none confirmed: give 2 more runs with --again")
+    elif verdict == DIFFERENT:
+        print(f"confirmed: {len(confirmed)} of {len(mine)} readings that differ")
+    if len(picks) >= 8 and odd * CHANCY > len(picks) and verdict != MATCHED and \
+            not any(sure for _, sure in mine.values()):
+        verdict = INCONCLUSIVE
+        print("the original differs from itself too often for one run to tell: "
+              "judge this scene with group_judge.py")
     # What each screen saw over the whole run, not only at the end of a step. It can
     # only take a match away.
     unlike = world_check.against_originals(names[:-1], names[-1],
@@ -1510,6 +1714,8 @@ def compare(one, two, more=(), name=None, calibrate=False):
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if open_ones:
+        notes.append("known differences, still open: " + "; ".join(open_ones))
     if within:
         notes.append(f"{sum(within.values())} readings within the original's own spread")
     if any(world_check.untimed(n) for n in names):
@@ -1576,9 +1782,11 @@ def main():
     ap.add_argument("--compare", nargs=2, metavar="RESULTS")
     ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
                     help="more runs on the first server, to see what it does alike every time")
+    ap.add_argument("--again", nargs="+", default=[], metavar="RESULTS",
+                    help="with --compare: further runs of ours, to confirm a difference")
     a = ap.parse_args()
     if a.compare:
-        return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate) == MATCHED else 1
+        return 0 if compare(*a.compare, a.scatter, a.scene, a.calibrate, a.again) == MATCHED else 1
     if not a.lab or not a.out:
         ap.error("LAB and --out are needed")
     if not slow_link.possible(a.lose / 100, a.burst):

@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,53 @@ def test_spoiled():
     """A run something outside it may have hit counts as not flown, at any speed."""
     assert stock_controls.outside_limit({"speed": None}) is None
     assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
+
+
+def test_ineligible_repeats():
+    """A copy, or a run that would not be judged, confirms nothing."""
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, n) for n in ("a", "b")]
+        for path in paths:
+            os.mkdir(path)
+            with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]")
+        assert stock_controls.twice(paths)
+    scene = scenes.SCENES["shields"][0]
+    there = stock_controls.map_name(scene["setup"]["map"])
+    steps = [{"alpha": {"map": there}}]
+    with mock.patch.object(stock_controls, "invalid", lambda *a: None):
+        unfit = stock_controls.unfit
+        assert unfit(steps, {"server": "ours"}, scene) is None
+        assert "wrote no record" in unfit([], {}, scene)
+        assert "keep up" in unfit(steps, {"speed": 4}, scene)
+        assert "keep up" in unfit(steps, {"kept up": False}, scene)
+        assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
+
+
+def test_path_reading():
+    """A path is one reading per screen and ship: the distance does not tell two apart."""
+    def read(n, way):
+        line = f"alpha sees Beta's path {n} from the original's, towards {way}: [1.0, 2.0, 3.0]"
+        return stock_controls.readings([(([line], []),)])
+
+    assert read(40, "+x") == read(41, "+x") != read(40, "-x")
+    assert list(read(40, "+x")) == [(0, "alpha sees Beta's path")]
+
+
+def test_known_differences():
+    """A recorded difference is named, and only that step, reading and pair of values."""
+    one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
+            "original": [94.12, 94.51], "ours": 100.0, "check": "SHIELD-05"}]
+    found = stock_controls.recorded
+    at = (9, "fire secondary 0", "Beta's system 31", 100.0, [94.51, 94.12])
+    assert found(one, *at) is one[0]
+    for i, other in ((0, 8), (1, "fire secondary 1"), (2, "Beta's system 30"), (3, 99.0),
+                     (4, [100.0, 94.12]), (4, [80.0])):
+        changed = list(at)
+        changed[i] = other
+        assert found(one, *changed) is None, changed
+    assert stock_controls.known_differences("shields")
+    assert not stock_controls.known_differences("controls")
 
 
 def test_telemetry_is_asked_for_by_a_file():
@@ -66,6 +114,15 @@ def test_systems():
         # A screen without the other ship's settings still has its systems.
         lacking = {("alpha", "Beta", "gear")}
         assert stock_controls.known_of(found, "alpha", lacking) == found
+        # A player who came back may run another copy of the game: its rows count,
+        # not the last ones of the game that left.
+        for stem, ms, systems in (("beta", 1000, "10|10,10"), ("beta2", 2500, "100|70,100")):
+            with open(os.path.join(folder, stem + ".tsv"), "w", encoding="utf-8") as f:
+                f.write(f"header\n{ms}\tstock:client\tship\t0x00000001\tAlpha\t-\t0\t0\t0"
+                        f"\t0\t100\t100,100,100,100,100,100\t{systems}\t-\n")
+        back = {"ended": 3.0, "alpha": None, "beta": {"ships": {"Alpha": {"id": "1"}}}}
+        stock_controls.with_systems([back], folder)
+        assert back["beta"]["ships"]["Alpha"]["systems"] == [100.0, 70.0, 100.0]
 
 
 FAKE_BOT = """
@@ -101,6 +158,56 @@ def test_bot_seat():
         finally:
             if process.poll() is None:
                 process.kill()
+
+
+def test_confirm():
+    """One run that differs is to be confirmed; a second that differs the same way makes
+    it DIFFERENT; what no original does by chance is DIFFERENT at once."""
+    def ammo(n):
+        return changed(SHIELDS, ship("Alpha", gear=f"ammo={n}"), sides=("alpha",))
+
+    for again, expect in (([], stock_controls.TO_CONFIRM), ([SHIELDS], stock_controls.TO_CONFIRM),
+                          ([ammo(3)], DIFFERENT), ([ammo(2)], DIFFERENT)):     # the same way will do
+        found = compare("shields", SHIELDS, ammo(2), again=again)
+        assert found == expect, (len(again), found, expect)
+    def way(ours):
+        line = f"alpha sees Beta's hull: original 50.0 | ours {ours}"
+        return stock_controls.readings([(([line], []),)])[0, "alpha sees Beta's hull"][0]
+
+    assert way(40.0) != way(60.0) and way(60.0) == way(70.0)
+    # what no original does by chance is sure from one run
+    for line, sure in (("alpha sees players: a | b", True), ("beta sees messages: a | b", True),
+                       ("alpha sees deaths: a | b", True),
+                       ("alpha: 'Beta gone' did not happen on ours", True),
+                       ("alpha does not see Beta's hull in every run", True),
+                       ("alpha: 'Beta shield 1 falls' did not happen on ours", False),
+                       ("alpha sees Alpha's ammo: 0 | 2", False)):
+        found = stock_controls.readings([(([line], []),)])
+        assert [s for _, s in found.values()] == [sure], line
+    # originals against originals: nothing to say but that
+    assert compare("shields", SHIELDS, SHIELDS, again=[]) == MATCHED
+
+
+def test_confirm_readings():
+    """Two runs off the same way confirm each other, whatever the two numbers are; a
+    difference already recorded as known confirms nothing else."""
+    def hull(**of):
+        steps = SHIELDS
+        for name, value in of.items():
+            # the last step only: earlier, hull events would differ too
+            steps = changed(steps, ship(name, hull=value), first=9)
+        return steps
+
+    assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
+    real = stock_controls.recorded
+    stock_controls.recorded = lambda d, step, do, key, *a: \
+        {"check": "KNOWN-01"} if d and key == "Alpha's hull" else None
+    try:
+        both = hull(Alpha=40.0, Beta=40.0)
+        found = compare("shields", SHIELDS, both, again=[hull(Alpha=40.0)])
+        assert found == stock_controls.TO_CONFIRM, found
+    finally:
+        stock_controls.recorded = real
 
 
 def play(name):
@@ -174,9 +281,9 @@ def play(name):
 
 
 def compare(name, original, ours, *more, about=None, said=None, calibrate=False, line=-1,
-            world=None, starbase=None):
+            world=None, starbase=None, again=None):
     """What the comparison says of these runs. Without more of the original's, two more are
-    like the first."""
+    like the first. Without again, a second run of ours is like the first, to confirm it."""
     runs = [original, ours, *(more or [original, original])]
     with tempfile.TemporaryDirectory() as folder:
         paths = [os.path.join(folder, str(i)) for i in range(len(runs))]
@@ -198,13 +305,25 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                             + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
+                f.write("\n" * i)       # each run is a recording of its own
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
                     json.dump(about(i), f)
+        twins = []
+        for n, steps in enumerate([ours] if again is None else again):
+            twins.append(shutil.copytree(paths[1], os.path.join(folder, f"again{n}")))
+            if again is not None:
+                with open(os.path.join(twins[-1], "steps.json"), "w", encoding="utf-8") as f:
+                    with open(os.path.join(paths[1], "steps.json"), encoding="utf-8") as g:
+                        stamps = json.load(g)
+                    json.dump([{**s, **{k: t[k] for k in ("began", "ended") if k in t}}
+                               for s, t in zip(steps, stamps)], f)
+            with open(os.path.join(twins[-1], "steps.json"), "a", encoding="utf-8") as f:
+                f.write("\n" * (len(runs) + n))     # a flight of its own, not a copy
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
-                                             None if about else name, calibrate)
+                                             None if about else name, calibrate, twins)
         if said is not None:
             said.append(out.getvalue().strip().split("\n")[line])
         return verdict
@@ -544,6 +663,10 @@ RECORDS = [     # name, run.json, verdict
     ("another reference build", record(reference_build="other"), NO_COMPARISON),
     ("another client build", record(client_build="other"), NO_COMPARISON),
     ("another slow link", record(link=[50, 90]), NO_COMPARISON),
+    ("only the original's packets tapped, with no delay",
+     lambda i: {**record()(i), "link": None if i == 1 else [0, 0]}, MATCHED),
+    ("and a link that loses packets is another link",
+     lambda i: {**record()(i), "link": None if i == 1 else [0, 0, 5.0]}, NO_COMPARISON),
     ("both at speed, in time and within the limit", fast(), MATCHED),
     ("at speed, no halt recorded on either side", fast(halt=None), NO_COMPARISON),
     ("at speed, both halted too long", fast(halt=751), NO_COMPARISON),
@@ -911,6 +1034,13 @@ def main():
     test_telemetry_is_asked_for_by_a_file()
     test_systems()
     test_bot_seat()
+    test_known_differences()
+    results.append(True)
+
+    test_ineligible_repeats()
+    test_path_reading()
+    test_confirm()
+    test_confirm_readings()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

@@ -20,19 +20,20 @@ LEAST = 12
 
 
 def values(folder):
-    """(values, run.json, scene) of one run, None if there is no record of it."""
+    """(values, run.json, scene) of one run, None if there is no record of it or it
+    counts neither way (outside_limit: spoiled, halted, too slow)."""
     try:
         steps, about = grader.load(folder)
     except (OSError, ValueError):
         return None
-    if not about or not steps:
+    if not about or not steps or grader.outside_limit(about):
         return None
     scene = scenes.find(about["scene"])
     wide = dict(scene, steps=[dict(rule, look=LOOK) for rule in scene["steps"]])
     bot = about.get("other") == "bot"
     if not bot:     # so that both are asked the same of the run, without Beta's screen
         steps = [{**step, "beta": None} for step in steps]
-    out = group.values_of(steps, dict(about, other="bot"), wide)
+    out = group.values_of(steps, dict(about, other="bot"), wide, folder)
     return out, about, scene
 
 
@@ -49,7 +50,7 @@ def judge(client, bot):
         for folder in folders:
             found = values(folder)
             if not found:
-                lines.append(f"left out: {folder}: no record")
+                lines.append(f"left out: {folder}: no record, or it counts neither way")
             elif number == 0 and found[0]["the run is valid"][1] != "yes":
                 lines.append(f"left out: {folder}: not a valid run")
             else:
@@ -68,6 +69,8 @@ def judge(client, bot):
             any(a.get("other") != "bot" for _, a, _ in groups[1]):
         return group.NO_COMPARISON, ["NO COMPARISON: clients first, then --against bots"]
     reference, judged = ([v for v, _, _ in g] for g in groups)
+    blind = group.without_base([[(about.get("scene"), v) for v, about, _ in g]
+                                for g in groups])
     counts = f"{len(judged)} runs with a bot against {len(reference)} with a client"
     if min(len(judged), len(reference)) < LEAST:
         return group.TOO_FEW, lines + [f"TOO FEW: {counts}, {LEAST} are the least of each"]
@@ -77,6 +80,9 @@ def judge(client, bot):
     counts += f" ({len(reference)} and {valid} valid)"
     if verdict == group.MATCHED and valid < LEAST:
         return group.NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
+    if verdict == group.MATCHED and blind:
+        return group.NO_COMPARISON, lines + [f"NO COMPARISON: {group.NO_BASE} in "
+                                             f"{len(blind)} runs: {counts}"]
     lines += [f"  {name}: p {p:.4f}: {group.shown(column[:len(reference)])} | "
              f"{group.shown(column[len(reference):])}"
              for p, name, column in found[:12] if p <= 0.05]

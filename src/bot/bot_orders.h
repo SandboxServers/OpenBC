@@ -22,7 +22,7 @@ typedef struct {
     f32  throttle;              /* part of full speed, set by "fly" */
     f32  turn;                  /* part of the fastest turn, to the right */
     f32  yaw;                   /* how fast it turns now, radians a second */
-    char target[32];            /* who is selected */
+    char target[34];            /* who is selected */
     char doing[12];             /* "attack", "phasers", "torpedoes", "pulse"; "" = hold */
     bool primary, secondary;    /* the fire keys held down */
     bool nearest;               /* the "do" goes for whoever is nearest */

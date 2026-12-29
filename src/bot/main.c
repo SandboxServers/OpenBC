@@ -66,7 +66,7 @@ typedef struct {
     u32  died_ms[RC_MAX_SHIPS];     /* 0 = alive */
     int  made[RC_MAX_SHIPS];        /* the ship that is the time of */
     int  follow_id;           /* number of the player who gave the order, or -1 */
-    char target[32];          /* only this player's ship, if set */
+    char target[34];          /* only this player's ship, if set */
     int  power;               /* all power sliders, percent; 0 = as they are */
     int  shown_hull;          /* last hull percentage printed */
     bot_state_t shown_state;
@@ -127,7 +127,7 @@ static bool is_our_slot(int slot)
 static void on_chat(bot_t *b, const u8 *payload, int len)
 {
     bc_chat_event_t ev;
-    char text[64], whom[32];
+    char text[sizeof(ev.message)], whom[34];
     bot_behavior_t behavior;
     if (!bc_parse_chat_message(payload, len, &ev)) return;
     int sender = (int)ev.sender_id;
@@ -584,7 +584,19 @@ static void read_orders(bot_t *b, u32 now)
     char line[256];
     while (!g_stop && fgets(line, sizeof(line), f)) {
         char *end = strchr(line, '\n'), *words;
-        if (!end) break;
+        if (!end) {
+            if (strlen(line) < sizeof(line) - 1) break;     /* not all written yet */
+            /* Longer than any order: passed over, or it would hold up all after it. */
+            int ch;
+            while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
+            if (ch == EOF) break;
+            long no = strtol(line, &words, 10);
+            if (words == line || no <= g_order_done) continue;
+            g_order_done = no;
+            printf("order %ld failed\n", no);
+            fflush(stdout);
+            continue;
+        }
         *end = '\0';
         if (end > line && end[-1] == '\r') end[-1] = '\0';
         long n = strtol(line, &words, 10);
@@ -640,7 +652,8 @@ static void fly(bot_t *b, u32 now, f32 dt)
             (s->exploding && now - b->died_ms[i] > s->burn_ms)) continue;
         around[count++] = as_obstacle(b, s, now);
     }
-    bot_ship_look_out(&b->ship, around, count);
+    /* A pilot under orders does not dodge of its own. */
+    if (!g_orders) bot_ship_look_out(&b->ship, around, count);
     if (g_orders) {
         bot_seen_t seen[RC_MAX_SHIPS];
         learn_health(b, me);
