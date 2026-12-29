@@ -77,7 +77,7 @@ const liveRuns = () => battleRuns().filter(r => r.live && r.ships !== 0);
 const toRun = r => '#battle/' + encodeURIComponent(r.run);
 const server = r => r.server === 'ours' ? 'the OpenBC server' : 'the original server';
 const gist = () => { const n = k => S.alarms.filter(a => a.kind === k).length; return S.starting.length ? 'Still waking up.' : n('you') ? `${plural(n('you'), 'thing')} for you to decide or do.` : n('broken') ? `${plural(n('broken'), 'thing')} broken.` : 'All is well.'; };
-const kind = r => r.scene === 'campaign' ? 'A long match' : r.scene ? `Test: ${r.scene.replace(/[-_]/g, ' ')}` : 'A test battle';
+const kind = r => r.scene === 'campaign' ? 'A long match' : r.scene ? `Test: ${esc(r.scene.replace(/[-_]/g, ' '))}` : 'A test battle';
 const counts = r => [r.ships != null && plural(r.ships, 'ship'), r.hits != null && `${r.hits.toLocaleString()} hits`, r.lost != null && (r.lost ? `${plural(r.lost, 'ship')} destroyed` : 'no ship destroyed')].filter(Boolean).join(' · ');
 // The battle of the front page: one that is on, or the newest that can be seen again. It stays while it can.
 function battleOf() {
@@ -140,7 +140,7 @@ function tactical() {
 }
 function closeness() {
   const r = S.records; if (!r) return panel('lc-close', 'Progress · Original game', 'records', '<p>The records have not arrived yet.</p>');
-  const t = outline(), n = s => t.cells.filter(c => s.includes(c[2])).length, same = t && t.cells.length === r.checks && n(CLOSED) === r.closed;       // told apart only when both are of one version
+  const t = outline(), n = s => t.cells.filter(c => s.includes(c[2])).length, same = t && t.commit === (r.commit || '').slice(0, 7) && t.cells.length === r.checks && n(CLOSED) === r.closed;       // told apart only when both are of one version
   const parts = same ? [[n(['Matched', 'Proven']), 'proven or matched'], [n(['Excluded']), 'outside the project’s scope'], [n(['Deviation']), 'different on purpose']] : [];
   return panel('lc-close', 'Progress · Original game', 'records', `<p class="lc-big"><b class="num">${r.closed}</b> of ${r.checks} questions answered</p>
     <div class="lc-strip" aria-hidden="true">${(same ? parts.map(p => p[0]) : [r.closed]).map(x => `<i style="width:${100 * x / r.checks}%"></i>`).join('')}</div>
@@ -198,7 +198,7 @@ function sync() {
 }
 
 /* ---------- guide and tour ---------- */
-const fold_ = (q, a) => `<details class="fold"><summary><span>${q}</span></summary><div class="body"><p>${a}</p></div></details>`;
+const fold_ = (q, a) => `<details class="fold" data-k="guide:${q}"><summary><span>${q}</span></summary><div class="body"><p>${a}</p></div></details>`;
 const shut = '<button type="button" class="lc-act calm" data-shut>Close</button>';
 function guide() {
   const d = $('#guide'), repo = repoUrl();

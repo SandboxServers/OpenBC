@@ -3,8 +3,8 @@ whether the server or that player's line was slow just then.
 
 What a player saw is only told by our own bots: where each ship was by the last word they
 had of it. Their rows and the server's are set beside each other by the machine's clock, so
-both must have run on one machine. Rows can be missing from the store (a sender that gets no
-answer keeps them in a file for later): where either side has a hole, nothing is compared.
+both must have run on one machine. Rows can be missing from the store (dropped, or kept in a
+file for later, where the sender's build does that): where either side has a hole, nothing is compared.
 """
 import bisect
 import collections
@@ -67,20 +67,24 @@ def waits(rows, gaps=(), least=500):
     """When no phaser of a ship could fire, and why not: [from, to, {why: how many}] in ms.
 
     Only changes are told, so a phaser whose last answer was "may" may still do. None could for
-    certain when every one was asked and the last answer of each was no. Stretches that touch a
-    gap in the record are left out: the yes may be what is missing."""
+    certain when every one was asked and the last answer of each was no. After a gap in the
+    record nothing is known until each has answered again: the yes may be what is missing."""
     out, ships = [], collections.defaultdict(list)
     for r in rows:
         ships[int(r[1])].append((int(r[0]), int(float(r[2])), r[4]))
     for told in ships.values():
         banks, last, since, i = {b for _, b, _ in told}, {}, None, 0
+        before = told[0][0]
         while i < len(told):
             at = told[i][0]
+            if any(a < at and b > before for a, b in gaps):
+                last, since = {}, None
+            before = at
             while i < len(told) and told[i][0] - at <= 20:          # one search goes from phaser to phaser
                 last[told[i][1]] = told[i][2]
                 i += 1
             if 'may' in last.values():
-                if since and at - since[0] >= least and not any(a < at and b > since[0] for a, b in gaps):
+                if since and at - since[0] >= least:
                     out.append([since[0], at, since[1]])
                 since = None
             elif not since and len(last) == len(banks):
@@ -116,16 +120,18 @@ def between(rounds, end):
     return [[a, end if b is None else b] for a, b in out]
 
 
-def compare(view, true, heard, ms, pauses=()):
+def compare(view, true, heard, ms, pauses=(), first_word=None):
     """Both sides at the end of every stretch, by ship: [time, x, y, z, fx, fy, fz, distance, speed, cloaked].
-    The distance is None where one side is not on record."""
+    The distance is None where one side is not on record. With first_word, the moment in seconds the
+    flight began, the time is the wall clock's since then, as battle.py has it for the original.
+    Where the server told of no ship at all there is no clock, and None in its place."""
     by_b = collections.defaultdict(dict)
     for o, b, gone, exploding, *v in view:
         by_b[int(b)][int(o)] = None if float(gone) else (bool(float(exploding)), [float(x) for x in v])
     truth, clock = collections.defaultdict(dict), []
     for o, b, ship, at, game, alive, dying, cloak, speed, *v in true:
         truth[int(o)][int(b)] = (int(at), int(ship), float(alive) > 0 and not float(dying) > 0, float(cloak) > 0, float(speed), [float(x) for x in v])
-        clock.append((int(at), float(game)))
+        clock.append((int(at), float(game) if first_word is None else int(at) / 1000 - first_word))
     clock = sorted(set(clock))
     ats = [c[0] for c in clock]
     heard, ships, now, last = {int(r[0]) for r in heard}, collections.defaultdict(list), {}, {}
@@ -133,7 +139,7 @@ def compare(view, true, heard, ms, pauses=()):
         c = clock[max(0, bisect.bisect_right(ats, at) - 1)]
         return round(c[1] + (at - c[0]) / 1000, 2)
     if not clock or not heard:
-        return {}, [], game
+        return {}, [], game if clock else None
     holes = []
     first, end = min(heard), max(heard)
 
@@ -152,7 +158,10 @@ def compare(view, true, heard, ms, pauses=()):
         for o, seen in list(now.items()):
             t = truth[o].get(b)
             if t:
-                last[o] = t[1]
+                before, last[o] = last.get(o, t[1]), t[1]
+                if before != t[1] and o not in by_b.get(b, {}):       # the number is another ship's now, and nobody saw that one yet
+                    del now[o]
+                    continue
             if seen is None or o not in last:
                 continue
             exploding, v = seen
@@ -262,9 +271,14 @@ class Seen:
             true, ticks = pool.submit(ask, TRUE, 'ship.state', **span), pool.submit(ask, TICKS, 'tick', **span)
             fire = [pool.submit(ask, FIRE, 'fire.decision', 'bot', who=f'proc = {w[0]} AND slot = {w[1]}', **span) for w in players[conn]]
             fired = pool.submit(ask, FIRE, 'fire.decision', who=f"ship IN ({', '.join(map(str, sorted(mine[conn])))})", **span)
+            head = pool.submit(rows, battle.HEAD.format(run=run)).result()[0]
             pauses = between(pool.submit(ask, ROUNDS).result(), b)
             line = pool.submit(ask, LINE, 'msg.ack', conns=conn, **span)
-            seen, holes, game = compare([r for v in view for r in v.result()], true.result(), [r for h in heard for r in h.result()], ms, pauses)
+            seen, holes, game = compare([r for v in view for r in v.result()], true.result(), [r for h in heard for r in h.result()], ms, pauses,
+                                        float(head['first']) if battle.by_wall(head) else None)
+            if not game:                                    # the server's rows of this stretch are missing: nothing to set beside it
+                return dict(out, by=by, clocks=True, step=ms / 1000, ships=[], holes=[], between=[], server=[], line=[],
+                            fire={'pilot': firing([], [], None), 'server': firing([], [], None)}, own=summary({}, [], []), others=summary({}, [], []))
             quiet = [[b * ms, b * ms + ms] for b in sorted(set(range(a // ms + 1, b // ms)) - {int(r[0]) for h in heard for r in h.result()})]
             fire = {'pilot': firing(sorted((r for f in fire for r in f.result()), key=lambda r: int(r[0])), quiet + pauses, game),
                     'server': firing(fired.result(), silences([int(r[0]) for r in ticks.result()], a, b) + pauses, game)}

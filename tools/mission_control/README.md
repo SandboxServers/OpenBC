@@ -155,9 +155,10 @@ before that. A program that stopped without an end may have lost rows nobody can
 `producer_health`, `producers`, `growth`, `kept_check`, `lost_by_session`, `store_forecast` and `store_now` once a minute.
 
 Two things are kept apart: *lost*, dropped for good and reported by the program itself, and *waiting or lost*,
-holes in the numbering. A sender that gets no answer from the store writes its rows to a file on its machine,
-and they arrive when that is loaded. The report of a loss can lie in such a file too.
-How many rows went to a file is shown where the program tells it (`spooled_in_all` in its heartbeat). More than 5 % of either in a flight of the last hour is an
+holes in the numbering. What a sender does when the store gives no answer depends on its build. The one in
+`src/shared/telemetry` tries a batch a few times, then drops it and counts it as lost; nothing of it can be loaded
+later. Builds that keep a file for that case tell so (`spooled_in_all` in their heartbeat): the page shows how many
+rows went there, and they arrive when the file is loaded. A program told to write to a file from the start sends nothing. More than 5 % of either in a flight of the last hour is an
 alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
 
 ## Through a player's eyes

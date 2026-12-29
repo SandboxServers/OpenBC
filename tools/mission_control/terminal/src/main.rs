@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 const HELP: &str = "mission-terminal [ADDRESS] [--picture FILE.svg [WIDTHxHEIGHT]]
 
-  ADDRESS     where mission control answers (127.0.0.1:8790)
+  ADDRESS     where mission control answers (127.0.0.1:8791)
   --picture   draw one picture into a file and end
 
   up, down    choose a session      c   next colour      q   end";
@@ -20,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{HELP}");
         return Ok(());
     }
-    let mut address = "127.0.0.1:8790".to_string();
+    let mut address = "127.0.0.1:8791".to_string();
     let mut picture: Option<(String, u16, u16)> = None;
     let mut i = 0;
     while i < args.len() {
@@ -65,8 +65,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let begin = Instant::now();
     let end = loop {
         if let Ok(mut s) = shared.lock() {
-            if s.0.is_some() {
-                screen.state = s.0.take();
+            if let Some(state) = s.0.take() {
+                screen.take(state);
             }
             screen.trouble = s.1.clone();
         }

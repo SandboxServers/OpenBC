@@ -90,6 +90,14 @@ def look(path, ask=telemetry.ask_store):
 HEAD = ("SELECT any(server) AS server, any(scene) AS scene, any(machine) AS machine, any(build) AS build, "
         'toUnixTimestamp64Milli(min(ts)) / 1000 AS first, toUnixTimestamp64Milli(max(ts)) / 1000 AS last, max(game_time) AS game '
         "FROM openbc.events WHERE event = 'ship.state' AND source = 'server' AND run = '{run}' FORMAT JSON")
+
+
+def by_wall(head):
+    """Whether a flight goes by the wall clock from its first word, not by game time: the
+    original's watcher tells no game time that could be used."""
+    return head['server'] != 'ours' or not float(head['game'])
+
+
 SHIP = "if(ship > 0, ship, toUInt32(n['object']))"
 OF = "FROM openbc.events WHERE event = '{event}' AND source = 'server' AND run = '{run}' AND {t} > {since}"
 TRACK = (f"SELECT {SHIP} AS k, floor({{t}} / {{step}}) AS b, any(slot) AS slot, anyIf(s['class'], s['class'] != '') AS class, "
@@ -322,7 +330,7 @@ class Battles:
             head = rows(HEAD.format(run=run))[0]
             if not head['server']:
                 return {'none': True}
-            original = head['server'] != 'ours' or not float(head['game'])
+            original = by_wall(head)
             first, last = float(head['first']), float(head['last'])
             ends = rows(ENDS % quoted([run]))
             over = bool(ends and int(ends[0]['ended'])) or time.time() - last > SILENT

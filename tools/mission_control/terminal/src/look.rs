@@ -19,6 +19,14 @@ pub struct Screen {
     pub colour: usize,
 }
 impl Screen {
+    /// A new picture. The one chosen stays chosen, wherever it stands now; when it is gone, the place does.
+    pub fn take(&mut self, new: State) {
+        let old = self.state.as_ref().and_then(|s| s.sessions.get(self.chosen)).map(|s| s.name.clone());
+        if let Some(i) = old.and_then(|name| new.sessions.iter().position(|s| s.name == name)) {
+            self.chosen = i;
+        }
+        self.state = Some(new);
+    }
     pub fn step(&mut self, by: i32) {
         let n = self.state.as_ref().map_or(0, |s| s.sessions.len()) as i32;
         if n > 0 {
@@ -81,7 +89,7 @@ pub fn draw(f: &mut Frame, s: &mut Screen) {
         radar(f, up, state, s, tube);
         side(f, down, state, s, tube);
     }
-    let keys = if let Some(t) = &s.trouble { Span::styled(format!(" No answer now ({t}); this picture is old. "), Style::new().bg(RED).fg(Color::Black)) } else { Span::styled(" up/down choose   c colour   q end", Style::new().fg(glow(tube, 0.5))) };
+    let keys = if let Some(t) = &s.trouble { Span::styled(format!(" No answer now ({t}); this picture is old. "), Style::new().bg(RED).fg(Color::Black)) } else if let Some(late) = state.late { Span::styled(format!(" The last report is {} old, and so is this picture. ", span(late)), Style::new().bg(YELLOW).fg(Color::Black)) } else { Span::styled(" up/down choose   c colour   q end", Style::new().fg(glow(tube, 0.5))) };
     f.render_widget(Paragraph::new(keys), foot);
 }
 
@@ -93,13 +101,16 @@ fn alarms(f: &mut Frame, at: Rect, state: &State, tube: (u8, u8, u8)) {
     let loud: Vec<_> = state.alarms.iter().filter(|a| a.0 != "watch").collect();
     let watch = state.alarms.len() - loud.len();
     let title = match (loud.len(), watch) {
+        _ if state.late.is_some() => "As it was at the last report".to_string(),
         (0, 0) => "All is well".to_string(),
         (0, w) => format!("All is well, {w} worth a look"),
         (n, 0) => format!("{n} need attention"),
         (n, w) => format!("{n} need attention, {w} worth a look"),
     };
     let room = at.width.saturating_sub(16) as usize;
-    let lines: Vec<Line> = if loud.is_empty() {
+    let lines: Vec<Line> = if loud.is_empty() && state.late.is_some() {
+        vec![Line::from("  Not known how things are now.")]
+    } else if loud.is_empty() {
         vec![Line::from("  Nothing is broken and nothing waits for you.")]
     } else {
         loud.iter().take(4).map(|(k, t)| {
@@ -248,4 +259,22 @@ pub fn svg(b: &Buffer) -> String {
         }
     }
     out + "</svg>"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(names: &[&str]) -> State {
+        let sessions = names.iter().map(|n| Session { name: n.to_string(), state: String::new(), quiet: 0.0, activity: vec![], flying: 0 }).collect();
+        State { late: None, alarms: vec![], sessions, flights: vec![], waiting: 0, machines: vec![], hours: vec![], closed: None }
+    }
+    #[test]
+    fn who_is_chosen_stays_chosen() {
+        let mut s = Screen { state: Some(state(&["Beta", "Delta"])), chosen: 1, ..Default::default() };
+        s.take(state(&["Alpha", "Beta", "Delta"]));
+        assert_eq!(s.chosen, 2);
+        s.take(state(&["Alpha", "Beta", "Echo"]));
+        assert_eq!(s.chosen, 2);
+    }
 }

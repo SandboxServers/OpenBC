@@ -33,7 +33,7 @@ def class_at(lines, n):
     """The classes that line n of a Python file stands in, outermost first, each with a dot."""
     out, depth = '', None
     for line in reversed(lines[:n]):
-        if not line.strip():
+        if not line.strip() or line.lstrip().startswith('#'):        # neither ends a function, wherever it stands
             continue
         here = len(line) - len(line.lstrip())
         if depth is None:
@@ -50,10 +50,11 @@ def class_at(lines, n):
 def changes(patch, text=None):
     """A patch's changes: (file, function) -> the marks of what was changed there. What
     stands outside every function (imports, lists) is left out. text(commit, file) gives a Python
-    file's lines, so that methods of the same name in two classes are two functions."""
-    out, path, kind, where, texts, commit, lines, at = {}, None, None, None, {}, None, [], 0
+    file's lines, so that methods of the same name in two classes are two functions; what is
+    taken out is looked up in the file before, text(commit + '^', file)."""
+    out, path, kind, where, texts, commit, lines, at, old, was = {}, None, None, None, {}, None, [], 0, [], 0
 
-    def full(name):
+    def full(name, lines, at):
         inside = class_at(lines, at) if name and lines else ''
         return name if not name or inside.endswith(f'{name}.') else inside + name
 
@@ -71,16 +72,19 @@ def changes(patch, text=None):
             path = line.rsplit(' b/', 1)[-1]
             kind = os.path.splitext(path)[1]
             path, where, inside = path if kind in CODE else None, None, False
-            lines = text(commit, path) if text and kind == '.py' else []
+            lines, old = [text(c, path) if text and commit and kind == '.py' else [] for c in (commit, f'{commit}^')]
         elif path and line.startswith('@@ '):
             close()
             m, inside = HUNK.match(line), True
-            at = int(re.search(r'\+(\d+)', line)[1])
-            where = full(named(m[1], kind)) if m else None
-            at -= 1
+            was, at = (int(n) for n in re.match(r'@@ -(\d+)\S* \+(\d+)', line).groups())
+            where = full(named(m[1], kind), *((old, was) if old else (lines, at))) if m else None      # git names it from the file before
+            was, at = was - 1, at - 1
         elif path and inside and line[:1] in ('+', '-'):
-            at += line[0] == '+'
-            where = full(named(line[1:], kind)) or where       # a function that is new or renamed
+            if line[0] == '+':
+                at += 1
+            else:
+                was += 1
+            where = full(named(line[1:], kind), *((old, was) if line[0] == '-' and old else (lines, at))) or where       # a function that is new or renamed
             if line[1:].strip():
                 texts.setdefault(where, []).append(line)
     close()
@@ -156,7 +160,7 @@ class Clashes:
             if re.fullmatch(r'commit [0-9a-f]{40,64}', line):
                 commit = line[7:]
             elif line.startswith('diff --git ') and line.endswith('.py'):
-                want.append((commit, line.rsplit(' b/', 1)[-1]))
+                want += [(c, line.rsplit(' b/', 1)[-1]) for c in (commit, f'{commit}^')]
         if not want:
             return {}
         done = subprocess.run(['git', 'cat-file', '--batch'], cwd=self.config.repo, capture_output=True, timeout=60, check=True,
