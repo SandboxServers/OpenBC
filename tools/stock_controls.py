@@ -637,7 +637,8 @@ def run(a):
                 booted.__exit__()
                 left.append(booted.crashes())
                 games.remove(booted)
-                answer = "booted" if asked == "done" and out else "not booted"
+                step["list after"] = out[3] if out else None
+                answer = booted_answer(asked, step["list after"], said)
             elif words[0] == "host":        # for the host's pilot, or ours' lab orders
                 if a.server != "ours":
                     answer = dedi.act(" ".join(words[1:]))
@@ -920,6 +921,14 @@ def number(s, name):
         if who == name:
             return int(n)
     return None
+
+
+def booted_answer(asked, players, said):
+    """Did the right player leave? The host's order was taken, the one who stays is still
+    listed without the other, and the other's own game was told it was put out."""
+    right = (asked == "done" and players is not None and "Alpha" in players
+             and any("boot reason 4" in line for line in said))
+    return "booted" if right else "not booted"
 
 
 def present(scene, everyone=False):
