@@ -622,6 +622,17 @@ def register(state, args):
             "tools": store.add(tools_files(ROOT)), "game": game}
 
 
+def mark_modded(state, records, mod, lab):
+    """These jobs are of a modded game, the copy in lab: its files are kept beside the
+    stock game's and go only to the machines that hold the mod."""
+    if not (mod and lab):
+        raise ValueError("--mod and --game go together")
+    game = wire.Store(os.path.join(state, "store")).add(game_files(lab))
+    for record in records:
+        record["job"].update(mod=mod, game=game)
+        wire.check_job(record["job"])
+
+
 def would_be(state, game, programs, scenes_flown):
     """What run.json would say, of all the grader wants alike, for a fight of these
     programs on the game copy the workers fetch: {key: value or, for scene, {scene: it}}."""
@@ -1014,7 +1025,9 @@ def main(argv=None):
             arg("--drawn", action="store_true"),
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
-                help="flown with another pilot than the references': not for the tables"))
+                help="flown with another pilot than the references': not for the tables"),
+            arg("--mod", default="", help="a mod's label: only machines that hold it fly these"),
+            arg("--game", help="with --mod: the lab that has the modded game"))
     command("check", state, *flown, arg("tag"),
             arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
             arg("--runs", type=int, default=1, help="flights of each, a server"),
@@ -1113,6 +1126,8 @@ def main(argv=None):
                             link, tap,
                             a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
         wish_system(records, a.system)
+        if a.mod or a.game:
+            mark_modded(a.state, records, a.mod, a.game)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:

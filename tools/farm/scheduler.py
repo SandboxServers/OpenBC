@@ -581,7 +581,8 @@ class Farm(lane.SchedulerLane):
         fly beside a drawn one, and beside one of a scene, as that machine has shown it
         can; games: the most drawn games at once, counted game by game, not flight."""
         def one_port(mark):     # its master server, or the LAN search, has one a machine
-            return mark.split()[0] if mark.split()[0] in ("join", "host") else None
+            first = mark.split()[:1]        # an ordinary fight has no mark at all
+            return first[0] if first and first[0] in ("join", "host") else None
         if job["runner"] == "check" and one_port(job["mark"]) and any(
                 r["state"] == "leased" and r["worker"] == worker
                 and one_port(r["job"]["mark"]) == one_port(job["mark"])
