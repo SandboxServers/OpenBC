@@ -184,14 +184,39 @@ TEST(test_load_str_int_range_validation)
         "[master]\n"
         "heartbeat_interval = 0\n";
 
-    ASSERT(obc_config_load_str(toml, &cfg) == true);
+    ASSERT(obc_config_load_str(toml, &cfg) == false);
 
-    /* Invalid values must be rejected and defaults preserved. */
+    /* Refused, and what was wrong is not taken. */
+    ASSERT(cfg.refused);
     ASSERT_EQ_INT(22101, (int)cfg.port);
     ASSERT_EQ_INT(1, cfg.system);        /* system=0 rejected (range 1..9) */
     ASSERT_EQ_INT(1, cfg.difficulty);
     ASSERT_EQ_INT(10, cfg.respawn_time);
     ASSERT_EQ_INT(60, cfg.heartbeat_interval);
+}
+
+/* Each on its own: any one of them stops the server. */
+TEST(test_every_wrong_number_refuses_the_file)
+{
+    static const char *const wrong[] = {
+        "[server]\nport = 0\n",           "[server]\nmax_players = 10\n",
+        "[server]\nmax_players = 0\n",    "[game]\nsystem = 10\n",
+        "[game]\ntime_limit = 0\n",       "[game]\ntime_limit = 255\n",
+        "[game]\nfrag_limit = 256\n",     "[game]\nrestart_after = -1\n",
+        "[game]\ntime_limit = \"10\"\n", "[game]\nfrag_limit = 2.5\n",
+        "[game]\ntime_limit = ten\n",
+    };
+    for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
+        obc_server_cfg_t cfg;
+        obc_config_defaults(&cfg);
+        ASSERT(!obc_config_load_str(wrong[i], &cfg));
+        ASSERT(cfg.refused);
+    }
+    obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(obc_config_load_str("[server]\nmax_players = 9\n[game]\ntime_limit = -1\n"
+                               "frag_limit = 254\nrestart_after = 0\n", &cfg));
+    ASSERT(!cfg.refused);
 }
 
 TEST(test_load_str_int_range_valid_boundaries)
@@ -527,6 +552,7 @@ int main(void)
     RUN(test_a_long_password_is_kept_whole);
     RUN(test_load_str_game_section);
     RUN(test_load_str_int_range_validation);
+    RUN(test_every_wrong_number_refuses_the_file);
     RUN(test_load_str_int_range_valid_boundaries);
     RUN(test_load_str_data_section);
     RUN(test_load_str_gamespy_section);
