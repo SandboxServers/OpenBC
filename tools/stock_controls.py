@@ -1206,6 +1206,13 @@ def invalid(steps, scene, bot=False):
         # That nobody died or won is a result, not a failed order.
         if step["answer"] != rule["answer"] and not step["answer"].startswith("never"):
             return f"the order '{what}' was not carried out: {step['answer']}"
+    # A game under another name is nobody to any reading.
+    for name in sorted({n for there in present(scene) for n in there}):
+        screens = [x for x in SCREENS if x != name.lower() and any(s.get(x) for s in steps)] \
+            or [name.lower()]
+        lists = [s[x]["players"] for s in steps for x in screens if s.get(x)]
+        if lists and not any(p.partition(":")[2] == name for l in lists for p in l.split(",")):
+            return f"{name} never appears in a player list under that name"
     return None
 
 
