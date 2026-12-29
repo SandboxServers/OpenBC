@@ -1113,7 +1113,7 @@ def test_damaged_list_and_shared_room():
         said = []
         w.scheduler.ask = lambda method, path, body=b"", **more: said.append(
             json.loads(body)) or b'{"jobs": [], "cancel": []}'
-        w.config.update(slots=20, drawn=2)
+        w.config.update(slots=worker.MOST, drawn=2)
         real, worker.can_draw_now = worker.can_draw_now, lambda: True
         try:
             w.once()
@@ -2245,6 +2245,31 @@ def test_old_queue_and_alarm():
         s.broken, s.fault = scheduler.BROKEN, "a: KeyError('runner')"
         s.watch()
         assert "KeyError" in s.alarm and "ALARM" in report.alarm_line(s.folder)
+
+
+def test_seats_change():
+    """The number of seats changes while fights hold some; a fight at speed counts as
+    three."""
+    s = worker.Seats(2)
+    assert s.acquire(0) and s.acquire(0) and not s.acquire(0)
+    s.limit = 3
+    assert s.acquire(0) and not s.acquire(0)
+    s.limit = 1
+    s.release()
+    s.release()
+    assert not s.acquire(0), "over the limit until enough have ended"
+    s.release()
+    assert s.acquire(0)
+    with tempfile.TemporaryDirectory() as t:
+        f = scheduler.Farm(os.path.join(t, "s"), lambda x: None)
+        for n in range(4):
+            job = {**JOB, "id": f"f{n}", "speed": 4, "draw": False}
+            f.queue[job["id"]] = {"job": job, "name": job["id"], "out": t, "pin": None,
+                                  "owner": "o", "priority": 0, "group": None,
+                                  "state": "queued", "worker": None, "rc": None,
+                                  "note": "", "submitted": 0}
+        out = f.poll("a", {"free": 7, "running": []})
+        assert len(out["jobs"]) == 2, "7 seats hold two fights at speed"
 
 
 def test_third_client():
