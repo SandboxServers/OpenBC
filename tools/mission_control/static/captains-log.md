@@ -677,14 +677,18 @@ If you run a server: a wrong setting is now refused with a message that says whi
 
 > Known and still open: a ship that's rammed and then shot at is lost later here than on the original in 11 of 16 fights; there it's 3 of 12. The finer hulls brought us closer, not all the way. And in one scene with a ship that has just decloaked, a tractor beam takes less harm here than it should.
 
-## pr 245 | open | 2026-12-29T13:37Z | Parting shots
+## pr 245 | merged | 2026-12-29T15:40Z | Parting shots
 = Hits reach the systems behind the hull as in the original, and a torpedo still earns you the kill if you leave before it lands.
 
-Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands and the kill is yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
+Picture a captain who fires one last torpedo and logs off. It crosses the dark, finds its mark, and the target is gone. Who gets the kill? The original says the one who fired it. Our server said nobody did. Now the torpedo remembers its captain, in team games too. Come back under the same name before it lands, even with no new ship yet, and the kill and its points are yours. Whoever takes your empty seat gets nothing, however innocently they look at the scoreboard.
 
 Last time we admitted that a tractor beam got off too lightly on a ship that had just decloaked. Our finer hulls were to blame: hits were ending at a point too deep inside the ship. Now a hit ends where we measured the hull, and that tractor beam suffers exactly as much as it does in the original.
 
-The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you.
+The computer pilots lost a privilege as well. Shoot up their reactor and they slow down and reload late, just like you. Their cloak runs on real power now, too. When that runs out they appear in front of everybody, and fight on.
+
+If you run a server on a busy Windows machine: when it stops, it no longer loses the last lines of its black box.
+
+> A near miss, for honesty's sake: the first version of the new hit point could put a hit beside the hull, and about one torpedo in forty would have flown through the starbase without a scratch. The review caught it before anybody had to play it.
 
 > The night watch compared 79 scenes with the original. 50 matched. Six came out different, and in two of those the culprit was our own test. It's humbling to put the exam on trial and find it guilty.
 
