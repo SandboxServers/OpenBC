@@ -305,7 +305,9 @@ class Watcher:
         speed = 100 if how == "hold" else chance.randrange(30, 101, 10)
         # And one thing done by hand; what was switched on is mostly switched off again.
         what = chance.random()
-        if self.cloaked and what < 0.4:
+        if how == "hold":           # one deed an order, and this one's must be the speed
+            deed = f"fly {speed}"
+        elif self.cloaked and what < 0.4:
             deed, self.cloaked = "cloak 0", False
         elif self.towing and what < 0.6:
             deed, self.towing = "tow 0", False
