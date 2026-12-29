@@ -39,7 +39,7 @@ by a keyed hash, and log lines are told by their format only, without what was f
 The key is random for each run unless you set one. With `personal` on, they are told as
 they are, including chat. A connect password is never told.
 
-It takes room: see the figures in [cost.md](cost.md).
+It takes room: about 11 MB a minute for a game of two ships, to a file, and more with more.
 
 ## What it costs the server
 
