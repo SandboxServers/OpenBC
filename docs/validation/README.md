@@ -42,6 +42,8 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
 2. Run it on both servers, with the lab scenes (`tools/stock_controls.py`), staged fights
    or a replay. See [staged-fights.md](../guides/staged-fights.md).
 3. Add a line to runs.csv for each pair of runs, whatever came out, and for each variant.
+   From 2026-12-29 `openbc_build` names the commit flown with (`none` for a run of the
+   original alone), so commit before flying.
    Always fill in the builds, `mission`, `system` (the map, on both servers) and `ships`;
    `pair` and, from its `run.json`, `scene`, `data`, `pilot`, `helper` and `records`.
    `reference_build` and `client_build` name the original server and client, with the
