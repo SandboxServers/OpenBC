@@ -5,8 +5,9 @@
 
 RUN is a run folder of stock_controls.py for a scene roster1..roster4: the original's,
 ours on the last batch and ours on the new one, three or more of each per scene. A
-reading (hull, a shield face, a system's health; at one step) differs when every one of
-our runs lies beyond every one of the original's. Each ship's part of a scene is the
+reading (hull, a shield face, a system's health; at one step) differs when three in four
+of our runs (all of three) lie beyond every one of the original's on the same side: with
+many runs, a difference most of them show is not hidden by one that does not. Each ship's part of a scene is the
 steps during which it is Beta. Exit 1 if any ship is worse or mixed.
 """
 import argparse
@@ -83,7 +84,7 @@ def blocks(steps, scene):
 
 
 def differing(original, ours, block):
-    """{(step, reading): (the original's values, ours)} where ours all lie beyond."""
+    """{(step, reading): (the original's values, ours)} where enough of ours lie beyond."""
     found = {}
     for i in block:
         theirs = [readings(r, i) for r in original]
@@ -93,7 +94,9 @@ def differing(original, ours, block):
             g = [m[key] for m in mine if key in m]
             if len(o) < len(theirs) or len(g) < len(mine):
                 continue
-            if max(min(o) - max(g), min(g) - max(o)) > SLACK[key.split()[1]]:
+            slack = SLACK[key.split()[1]]
+            beyond = max(sum(x < min(o) - slack for x in g), sum(x > max(o) + slack for x in g))
+            if 4 * beyond >= 3 * len(g):
                 found[i, key] = (o, g)
     return found
 

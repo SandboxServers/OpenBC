@@ -53,6 +53,14 @@ def main():
         results.append(list(new) == [(0, "Alpha part 1.0")])
         if not results[-1]:
             print("parts", list(new))
+        # Six of eight runs show it: two that do not may not hide it. Five do not count.
+        for runs_hurt, wanted_words in ((6, ["worse", "same"]), (5, ["same", "same"])):
+            eight = [run(root, "e%d_%d" % (runs_hurt, n),
+                         ("95.00" if n < runs_hurt else "99.60", "90.00")) for n in range(8)]
+            found = [word for _, word, *_ in roster_table.table(original, original, eight)]
+            results.append(found == wanted_words)
+            if not results[-1]:
+                print(runs_hurt, "of eight", found)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
