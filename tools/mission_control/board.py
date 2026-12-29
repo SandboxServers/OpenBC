@@ -7,6 +7,10 @@ import time
 from . import alarms, flights, history, machines, procs, records, repo, scoreboard, sessions
 
 
+class NotYet(Exception):
+    """What this source builds on is not read yet: no fault, look again shortly."""
+
+
 class Source:
     def __init__(self, name, label, every, read, stale=None):
         self.name, self.label, self.every, self.read = name, label, every, read
@@ -18,6 +22,9 @@ class Source:
         try:
             data = self.read()
             self.data, self.at, self.error = data, time.time(), None
+        except NotYet:
+            self.took = self.every - 2.0        # try again in two seconds, not in a whole turn
+            return
         except Exception as e:      # shown on the page; what was read before stays, with its age
             said = f'{type(e).__name__}: {e} {getattr(e, "stderr", "") or ""}'.strip()[:300]
             if said != self.error:  # the log keeps what the page forgets once it reads again
@@ -66,13 +73,13 @@ class Board:
 
     def read_flights(self):
         if not self.processes:
-            raise RuntimeError('the running programs are not read yet')
+            raise NotYet()
         return self.flights.look(self.processes, self.by_name['sessions'].data or [])
 
     def read_unshipped(self):
         branches, listed = self.by_name['repo'].data, self.by_name['pulls'].data
         if not branches or not listed:
-            raise RuntimeError('the branches and pull requests are not read yet')
+            raise NotYet()
         # A dozen calls of git: only again when a branch or a pull request's head has moved.
         key = (tuple((b['name'], b['commit']) for b in branches['local']),
                tuple((p['number'], p['state'], p['head']) for p in listed['pulls']), int(time.time() // 3600))

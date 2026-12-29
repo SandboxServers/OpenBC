@@ -17,7 +17,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, config, flights, history, records, repo, sessions, web  # noqa: E402
+from mission_control import actions, alarms, auth, config, flights, history, records, repo, sessions, web  # noqa: E402, board
 
 NOW = 1_800_000_000.0
 
@@ -397,6 +397,17 @@ class VanishedBranch(unittest.TestCase):
             self.assertEqual(repo.unshipped(type('C', (), {'repo': '.'}), [branch], []), [])
         finally:
             repo.run = kept
+
+
+class Waiting(unittest.TestCase):
+    def test_waiting_for_another_source_is_not_a_fault(self):
+        def not_yet():
+            raise board.NotYet()
+        source = board.Source('x', 'x', 90, not_yet)
+        source.turn()
+        self.assertIsNone(source.error)
+        self.assertEqual(source.at, 0.0)
+        self.assertLess(source.every - source.took, 5)
 
 
 if __name__ == '__main__':
