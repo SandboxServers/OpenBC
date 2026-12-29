@@ -413,6 +413,11 @@ A shot at a hard-turning ship lands about 65 degrees round the hull from where t
 itself has it, on both servers alike: the host's copy turns that late. On still ships the
 same measure gives 2.8 degrees on both.
 
+The check is matched by the three pairs not drawn (worst halt 221 ms). The drawn pairs agree
+in the result but do not count until flown again on a quieter PC: five of their six runs
+halted for 575 to 909 ms, and what goes over 500 ms in a scene without a limit of its own
+is left out, at any speed.
+
 Our log counts from its start, so its hits are put on the PC's clock by the moment the
 shooter pressed fire and the server logged the StartFiring. The first ship's row in the
 track, used at first, is up to 0.2 s late and made ours look that much later.
