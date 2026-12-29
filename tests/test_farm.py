@@ -204,9 +204,10 @@ with open(os.path.join(out, "run.json"), "w") as f:
     json.dump({"argv": a, "no_draw": os.environ.get("OPENBC_NO_DRAW"),
                "speed": os.environ.get("OPENBC_GAME_SPEED")}, f)
 print("flown")
-if get("--scene") == "deaths":
+scene = get("--scene") if "--scene" in a else ""
+if scene == "deaths":
     time.sleep(60)
-sys.exit({"ram": 3, "arcs": 1}.get(get("--scene"), 0))
+sys.exit({"ram": 3, "arcs": 1}.get(scene, 0))
 '''
 
 
@@ -1972,6 +1973,36 @@ def test_show():
             w.config["show"] = show
             argv = w.command({**JOB, "draw": draw}, "t", "p", "lab", 60, "out")
             assert ("--minimize" in argv) is small, (show, draw)
+
+
+def test_bot_fights():
+    """A fight of bots takes no lab, game seat or pictures, goes to a machine nobody has
+    tried, and only as many at once as it offers."""
+    with Round() as r:
+        out = os.path.join(r.tmp, "out")
+        marks = {"tools": r.farm.store.add({"tools/bot_fight.py": RUNNER.encode()}),
+                 "game": r.marks["game"]}
+        builds = [("a", r.marks["programs"], "one"), ("b", r.marks["programs"], "two")]
+        records = farm.make_bot_jobs("p", range(1, 4), out, marks, builds)
+        assert [x["name"] for x in records[:3]] == ["p1-bots-a", "p1-bots-b", "p2-bots-a"]
+        assert records[0]["group"] == records[1]["group"] != records[2]["group"]
+        folder, _ = r.join(newcomer=True)
+        w = worker.Worker(folder)
+        farm.hand_in(r.state, records)
+        w.once()
+        leased = [x for x in r.farm.queue.values() if x["state"] == "leased"]
+        assert len(leased) == worker.BOTS, "its own limit, though it has game seats"
+        assert all(x["bots"] and x["lab"] >= worker.BOT_SEATS for x in w.running.values())
+        assert r.until(w, lambda q: len(q) == 6 and
+                       all(x["state"] == "done" for x in q.values())), r.queue()
+        assert not os.path.exists(os.path.join(folder, "labs")), "no game copy"
+        argv = wire.read_json(os.path.join(out, "p1-bots-a", "run.json"))["argv"]
+        assert argv[argv.index("--seed") + 1] == "1"
+        assert argv[argv.index("--ships") + 1] == "galaxy,warbird,sovereign,vorcha"
+        job = records[0]["job"]
+        for wrong in ({"mark": "bots 1 4 170 ../x"}, {"mark": "bots 1 4 170"},
+                      {"mark": "bots 1 99 170 galaxy"}, {"server": "stock"}, {"draw": True}):
+            assert raises(wire.check_job, {**job, **wrong}), wrong
 
 
 def main():
