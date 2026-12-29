@@ -71,6 +71,7 @@ TEST(answers_wait_for_nobody_and_carry_no_escape_codes)
     bool listed = bc_console_do("players");
     for (int i = 0; i < 2000; i++) bc_console_do("help");     /* far more than a pipe holds */
     const bool unknown = !bc_console_do("kick N\x1b[2Jobody");
+    LOG_WARN("t", "%s", "\xc3\xa9t\xc3\x9b \xe9t\xe9 \xc2\x9b\x85|");     /* letters stay, codes go */
     const bool last = !bc_console_do("kick Last");
     const u64 took = bc_us_now() - began;
 
@@ -91,12 +92,20 @@ TEST(answers_wait_for_nobody_and_carry_no_escape_codes)
     ASSERT(listed && unknown && last);
     ASSERT(took < 2000000);             /* nobody was reading */
     ASSERT(strstr(got, "player ?[31mEvil??\n") != NULL);
-    ASSERT(strstr(got, "nobody here is called N?[2Jobody\n") != NULL);
+    ASSERT(strstr(got, "no one player is called N?[2Jobody\n") != NULL);
     ASSERT(strstr(got, "called Last\n") != NULL);
+    ASSERT(strstr(got, "\xc3\xa9t\xc3\x9b \xe9t\xe9 ") != NULL && strstr(got, "?|\n") != NULL);
+    ASSERT(strstr(got, "\xc2\x9b") == NULL);
     ASSERT(strchr(got, 0x1b) == NULL && strchr(got, '\r') == NULL);
 
     ASSERT(bc_console_do("kick ?[31mEvil??"));             /* typed as it was shown */
     ASSERT_EQ_INT(peer->state, PEER_REFUSED);
+
+    /* a space at the end is shown as what can be typed for it */
+    peer->state = PEER_LOBBY;
+    snprintf(peer->name, sizeof(peer->name), "Ali ce ");
+    ASSERT(!bc_console_do("kick Ali ce "));
+    ASSERT(bc_console_do("kick Ali ce_"));
 }
 
 TEST_MAIN_BEGIN()

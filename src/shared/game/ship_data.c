@@ -400,6 +400,20 @@ static bool parts_loop(const bc_ship_class_t *ship)
     return false;
 }
 
+/* A system stands in the list once: a client has it once, and each time in the list would
+ * take another of the ship's 255 numbers. */
+static bool listed_twice(const bc_ship_class_t *ship, int hp_index, bool listed[])
+{
+    if (listed[hp_index]) {
+        fprintf(stderr, "ship_data: '%s' lists the system '%s' twice\n",
+                ship->name, ship->subsystems[hp_index].name);
+        s_over = true;
+        return true;
+    }
+    listed[hp_index] = true;
+    return false;
+}
+
 static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *arr)
 {
     bc_ss_list_t *sl = &ship->ser_list;
@@ -416,6 +430,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
     /* Next available HP slot for containers not in the flat subsystem array */
     int next_hp_slot = ship->subsystem_count;
     bool part_used[256] = { false };
+    bool listed[BC_MAX_SUBSYSTEMS] = { false };
 
     for (size_t i = 0; i < n; i++) {
         const json_value_t *entry_obj = json_array_get(arr, i);
@@ -431,6 +446,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
         int parent_hp = ename ? find_subsys_by_name(ship, ename) : -1;
         f32 parent_max;
         if (parent_hp >= 0) {
+            if (listed_twice(ship, parent_hp, listed)) break;
             /* Use the flat subsystem's max_condition as the canonical value
              * (HP is initialized from the flat array in bc_ship_init, so the
              * serializer must use the same denominator). */
@@ -497,6 +513,7 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                 int cidx = cname ? find_subsys_by_name(ship, cname) : -1;
                 f32 cmax;
                 if (cidx >= 0) {
+                    if (listed_twice(ship, cidx, listed)) break;
                     cmax = ship->subsystems[cidx].max_condition;
                     /* Record the (real) parent's hp_index on the child subsystem. */
                     ship->subsystems[cidx].parent_idx = parent_hp;

@@ -54,7 +54,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots", "senses")
+         "shots", "senses", "alter")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -569,6 +569,9 @@ def Pilot():
     if pShip.IsDead() or pShip.IsDying():
         State("dead")
         return
+    if Order("alter", "") and not g_bPlaced > 1:
+        g_bPlaced = 2
+        Alter(pShip, Order("alter", ""))
     State("flying")
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
@@ -1211,6 +1214,37 @@ def Banks(pShip):
         "%.4f %.4f %.4f" % (vAhead.x, vAhead.y, vAhead.z), string.join(lLine, " "),
         "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage(),
         "up %.4f %.4f %.4f" % (vUp.x, vUp.y, vUp.z))
+    # What lights a bank's arc on the weapons display: the target in its arc and
+    # range, asked as the game's ConditionInPhaserFiringArc asks it. In the order
+    # of the banks above.
+    pTarget = pShip.GetTarget()
+    if pTarget is None or App.IsNull(pTarget):
+        return
+    vTarget = pTarget.GetWorldLocation()
+    lLit = []
+    for i in range(pSystem.GetNumChildSubsystems()):
+        pBank = App.PhaserBank_Cast(pSystem.GetChildSubsystem(i))
+        if pBank is not None and not App.IsNull(pBank):
+            lLit.append("%s=%d" % (pBank.GetName(), pBank.CanHit(vTarget)))
+    Log("lit", pShip.GetName(), pTarget.GetName(), string.join(lLit, ","))
+
+
+# With the order "alter", one figure of this copy's ship is changed once it flies, as a
+# changed data file would have it, after the host has checked the files.
+def Alter(pShip, sWhat):
+    if sWhat == "shields":
+        pKind = pShip.GetShields().GetProperty()
+        fWas = pKind.GetMaxShields(0)
+        pKind.SetMaxShields(0, fWas * 2.0)
+    elif sWhat == "engine":
+        pKind = pShip.GetImpulseEngineSubsystem().GetProperty()
+        fWas = pKind.GetMaxSpeed()
+        pKind.SetMaxSpeed(fWas * 2.0)
+    else:
+        pKind = pShip.GetPowerSubsystem().GetProperty()
+        fWas = pKind.GetMainBatteryLimit()
+        pKind.SetMainBatteryLimit(fWas * 2.0)
+    Log("altered", sWhat, "%.2f" % fWas)
 
 
 def Distance(pA, pB):
@@ -1342,6 +1376,12 @@ def Face(pShip, pOther):
     pShip.UpdateNodeOnly()
 
 
+# Stands for the menu a button's handler is called by: the handler only passes it on.
+class NoMenu:
+    def CallNextHandler(self, pEvent):
+        pass
+
+
 # One thing a player can do, done as the game's own keys and menus do it.
 #   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
 #   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
@@ -1357,6 +1397,14 @@ def Face(pShip, pOther):
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
+#   end                the host only: the round is over, as at a limit
+#   boot NAME          the host only: that player is put out, as by its menu
+#   cycle next|prev|nearest|clear             the target keys
+#   warp NAME|off      the helm's Intercept button, in-system warp and all
+#   probe              the science menu's Launch Probe button (greyed out in
+#                      multiplayer, which this goes past: for mods and the lab)
+#   course             Set Course: the map's system and then the set in it, as clicks
+#   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
@@ -1413,6 +1461,24 @@ def Act(pShip, sWhat, lArgs):
                 pOther.GetHull().SetCondition(string.atof(lArgs[1]))
                 return "done"
         return "no ship"
+    if sWhat == "boot":                 # the host only: what its menu's Boot button does
+        pList = App.g_kUtopiaModule.GetNetwork().GetPlayerList()
+        for i in range(pList.GetNumPlayers()):
+            pPlayer = pList.GetPlayerAtIndex(i)
+            if not pPlayer.IsDisconnected() and pPlayer.GetName().GetCString() == lArgs[0]:
+                pTop = App.TopWindow_GetTopWindow()
+                pWindow = pTop.FindMainWindow(App.MWT_MULTIPLAYER)
+                pEvent = App.TGPlayerEvent_Create()
+                pEvent.SetEventType(App.ET_PLAYER_BOOT_EVENT)
+                pEvent.SetDestination(App.MultiplayerWindow_Cast(pWindow))
+                pEvent.SetPlayerID(pPlayer.GetNetID())
+                App.g_kEventManager.AddEvent(pEvent)
+                return "done"
+        return "no player"
+    if sWhat == "end":                  # the host only: the round is over, as at a limit
+        import Multiplayer.MissionShared
+        Multiplayer.MissionShared.EndGame(Multiplayer.MissionShared.END_TIME_UP)
+        return "done"
     if sWhat == "condition":            # ship, value, system name: for the host
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
@@ -1460,6 +1526,69 @@ def Act(pShip, sWhat, lArgs):
         pShip.SetTargetAngularVelocityDirect(vTurn)
     elif sWhat == "target":
         pShip.SetTarget(lArgs[0])
+    elif sWhat == "cycle":              # the target keys: next, prev, nearest, clear
+        import TacticalInterfaceHandlers
+        if lArgs[0] == "next" or lArgs[0] == "prev":
+            TacticalInterfaceHandlers.CycleTarget(lArgs[0] == "next")
+        elif lArgs[0] == "nearest":
+            TacticalInterfaceHandlers.TargetAttacker(pShip, 0)
+        elif lArgs[0] == "clear":
+            pShip.SetTarget(None)
+        else:
+            return "unknown"
+    elif sWhat == "probe":              # the science menu's Launch Probe button
+        import Bridge.ScienceMenuHandlers
+        iWere = pShip.GetSensorSubsystem().GetNumProbes()
+        Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
+        Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
+    elif sWhat == "course" or sWhat == "warpbutton":
+        pButton = App.SortedRegionMenu_GetWarpButton()
+        if sWhat == "course":
+            pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+            pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+            pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+            pCourse = pHelm.GetSubmenuW(pNames.GetString("Set Course"))
+            App.g_kLocalizationManager.Unload(pNames)
+            # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
+            sModule = pShip.GetContainingSet().GetRegionModule()
+            pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
+            sSystem = "MRegion" + sModule[-1]
+            if pNames.HasString(sSystem):
+                pName = pNames.GetString(sSystem)
+            else:
+                pName = App.TGString()
+                pName.SetString(sSystem)
+            pSystem = pCourse.GetSubmenuW(pName)
+            App.g_kLocalizationManager.Unload(pNames)
+            Log("course menu", sModule, sSystem, pName.GetCString(), pCourse.GetNumChildren(),
+                pSystem is not None)
+            if pSystem is None or App.IsNull(pSystem):
+                return "no such system"
+            bWas = pSystem.IsOpenable()
+            pSystem.SendActivationEvent()
+            Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
+            # An entry that opens a list is followed by a click on the set in it.
+            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(pShip.GetContainingSet().GetName()))
+            if pSet is not None and not App.IsNull(pSet):
+                pSet.SendActivationEvent()
+                Log("course set", pShip.GetContainingSet().GetName(), "warp armed", pButton.IsEnabled())
+        else:
+            if not pButton.IsEnabled():
+                return "disabled"
+            pButton.SendActivationEvent()
+        Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
+    elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
+        import MissionLib
+        if lArgs[0] == "off":
+            MissionLib.SetPlayerAI("Helm", None)
+            return "done"
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                import AI.Player.InterceptTarget
+                MissionLib.SetPlayerAI("Helm",
+                                       AI.Player.InterceptTarget.CreateAI(pShip, pOther))
+                return "done"
+        return "no such ship"
     elif sWhat == "aim":
         pTarget = App.ShipClass_Cast(pShip.GetTarget())
         if pTarget is None:
@@ -1583,6 +1712,17 @@ def Scores():
     sScores = string.join(lAll, " ")
     if sScores != g_sScores:
         g_sScores = sScores
+        # A long one is cut by Log(): then each table is said first, in parts that fit,
+        # as "table", which table, and a part of it that ends where the next begins.
+        if len(sScores) > 180:
+            for i in range(len(lAll)):
+                sPart = ""
+                for sOne in string.split(lAll[i], ","):
+                    if len(sPart) + len(sOne) > 180:
+                        Log("table", i, sPart)
+                        sPart = ""
+                    sPart = sPart + sOne + ","
+                Log("table", i, sPart)
         Log("scores", sScores)
 
 

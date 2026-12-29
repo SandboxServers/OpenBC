@@ -110,6 +110,7 @@ static int smoke_spawn(smoke_proc_t *proc, const char *config,
  * Returns exit code, or -1 on timeout/error. */
 static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
 {
+    /* The exit code; -1: still running after the time given; -3: a signal ended it. */
 #ifdef _WIN32
     DWORD result = WaitForSingleObject(proc->hProcess, (DWORD)timeout_ms);
     if (result == WAIT_TIMEOUT) {
@@ -135,7 +136,7 @@ static int smoke_wait(smoke_proc_t *proc, int timeout_ms)
         if (w > 0) {
             if (WIFEXITED(status))
                 return WEXITSTATUS(status);
-            return -1;
+            return -3;
         }
         usleep(50000); /* 50 ms */
         elapsed += 50;

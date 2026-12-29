@@ -10,6 +10,7 @@
  */
 #include "test_util.h"
 #include "openbc/ship_data.h"
+#include "openbc/ship_state.h"
 #include "openbc/json_parse.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -164,41 +165,37 @@ TEST(reactor_entry_format_is_power)
     }
 }
 
-/* Write a synthetic registry JSON whose serialization tree exceeds
- * BC_MAX_SUBSYSTEMS.  The ship has ZERO real subsystems, so every
- * serialization entry is a synthetic container that consumes a fresh HP slot.
- * With (BC_MAX_SUBSYSTEMS + 8) parent entries the loader must refuse the ship,
- * and never emit hp_index == BC_MAX_SUBSYSTEMS on the way. */
-static const char *write_oversized_registry(void)
+/* Load a registry of one ship with so many systems in groups of 32. They are in the list
+ * only, so each takes a fresh slot, and nothing else about the ship is out of the ordinary:
+ * neither the groups nor what is in one come near their own limits. */
+static bool load_ship_with(bc_game_registry_t *reg, int systems)
 {
-    static const char *path = "test_oversized_ship.json";
+    const char *path = "test_oversized_ship.json";
     FILE *f = fopen(path, "wb");
-    if (!f) return NULL;
-
-    fputs("{ \"ships\": [ { \"name\": \"oversized\", \"species_id\": 999,\n", f);
-    fputs("  \"serialization_list\": [\n", f);
-    int n = BC_MAX_SUBSYSTEMS + 8; /* deliberately over the slot pool */
-    for (int i = 0; i < n; i++) {
-        /* Each entry has a unique name not present in (empty) subsystems, so it
-         * is synthetic and demands a new HP slot. */
-        fprintf(f,
-            "    { \"name\": \"synth_%d\", \"format\": \"base\", \"max_condition\": 100.0 }%s\n",
-            i, (i + 1 < n) ? "," : "");
+    if (!f) return false;
+    fputs("{ \"ships\": [ { \"name\": \"full\", \"species_id\": 9,\n"
+          "  \"serialization_list\": [\n", f);
+    for (int i = 0; i < systems; i++) {
+        bool group = i % 32 == 0, last = i % 32 == 31 || i + 1 == systems;
+        fprintf(f, "%s{ \"name\": \"synth_%d\", \"format\": \"base\", \"max_condition\": 100.0%s",
+                i % 32 > 1 || (group && i) ? ", " : "", i, group ? ", \"children\": [" : " }");
+        if (last) fputs("] }\n", f);
     }
     fputs("  ] } ] }\n", f);
     fclose(f);
-    return path;
+    bool ok = bc_registry_load(reg, path);
+    remove(path);
+    return ok;
 }
 
 TEST(oversized_tree_is_refused)
 {
-    const char *path = write_oversized_registry();
-    ASSERT(path != NULL);
-
     static bc_game_registry_t reg;      /* too large for the stack on Windows */
-    bool ok = bc_registry_load(&reg, path);
-    remove(path);
-    ASSERT(!ok);
+    ASSERT(load_ship_with(&reg, BC_MAX_SUBSYSTEMS));    /* just fits */
+    ASSERT(reg.loaded);
+    ASSERT_EQ(reg.ships[0].ser_list.total_hp_slots, BC_MAX_SUBSYSTEMS);
+
+    ASSERT(!load_ship_with(&reg, BC_MAX_SUBSYSTEMS + 1));
     ASSERT(!reg.loaded);
 
     /* What was read before that still points nowhere outside its arrays. */
@@ -209,6 +206,42 @@ TEST(oversized_tree_is_refused)
         ASSERT(sl->entries[i].hp_index >= 0);
         ASSERT(sl->entries[i].hp_index < BC_MAX_SUBSYSTEMS);
     }
+}
+
+/* The same systems named again and again would use up a ship's numbers, and the search
+ * for a free one would never end. */
+TEST(a_system_is_listed_once)
+{
+    static bc_game_registry_t reg;
+    static bc_ship_state_t ship;
+    const char *path = "test_repeated_system.json";
+    for (int times = 1; times <= 13; times += 12) {
+        FILE *f = fopen(path, "wb");
+        ASSERT(f != NULL);
+        fputs("{ \"ships\": [ { \"name\": \"again\", \"species_id\": 9, \"subsystems\": [\n", f);
+        for (int i = 0; i < 21; i++)
+            fprintf(f, "  { \"name\": \"part_%d\", \"type\": \"hull\", \"max_condition\": 100.0 }%s\n",
+                    i, i < 20 ? "," : "");
+        fputs("  ], \"serialization_list\": [\n", f);
+        for (int t = 0; t < times; t++) {
+            fprintf(f, "%s  { \"name\": \"part_0\", \"format\": \"base\", \"children\": [", t ? ",\n" : "");
+            for (int i = 1; i < 21; i++) fprintf(f, "%s{ \"name\": \"part_%d\" }", i > 1 ? ", " : "", i);
+            fputs("] }", f);
+        }
+        fputs("  ] } ] }\n", f);
+        fclose(f);
+        bool ok = bc_registry_load(&reg, path);
+        remove(path);
+        ASSERT_EQ(ok, times == 1);
+        ASSERT_EQ(reg.ships[0].ser_list.count, 1);
+    }
+
+    /* And with such a list all the same, giving the numbers out ends. */
+    bc_ss_list_t *sl = &reg.ships[0].ser_list;
+    for (int i = 1; i < 13; i++) sl->entries[i] = sl->entries[0];
+    sl->count = 13;
+    bc_ship_assign_subsystem_ids(&ship, &reg.ships[0]);
+    ASSERT(ship.subsys_obj_id[0] > 0);
 }
 
 /* === Registry-wide regression guards (cover ALL loaded ships) ===
@@ -367,6 +400,7 @@ TEST_MAIN_BEGIN()
     RUN(children_are_the_right_mounts);
     RUN(reactor_entry_format_is_power);
     RUN(oversized_tree_is_refused);
+    RUN(a_system_is_listed_once);
     RUN(all_ships_hp_index_in_range);
     RUN(nesting_matches_authored_tree);
     RUN(ship_folders_match_manifest_order);
