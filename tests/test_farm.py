@@ -1235,6 +1235,22 @@ def test_no_seat_by_caps_or_pause_is_told():
         assert "caps.json" in r.farm.stuck(record)
 
 
+def test_no_undrawn_seat_is_told():
+    """A machine that says it has no seats takes no undrawn job; one that says nothing of
+    its seats counts as before, and drawn jobs have seats of their own."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={"slots": 0})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        assert "no seat" in r.farm.stuck(record)
+        drawn = {**record, "job": {**record["job"], "draw": True}}
+        assert "no seat" not in r.farm.never("kitchen", drawn)
+        r.farm.machines["kitchen"]["info"] = {}
+        assert not r.farm.stuck(record)
+
+
 def test_stuck_jobs_are_told():
     """A job no machine will take says why: in the status, and to whoever hands it in. A
     wish for a system is one such reason, and full seats are none."""
@@ -1279,7 +1295,10 @@ def test_renewal_draws_starts():
     runs = renew.wanted({"jobs": [{**job, "scene": "mates"}, {**job, "scene": "ram"}]},
                         {"mates"})
     assert [(x["scene"], x["starts"], x["helper"]) for x in runs] == \
-        [("mates", True, None)] * 2 + [("ram", False, "had")] * 2
+        [("mates", True, None)] * 4 + [("ram", False, "had")] * 2
+    assert [x["server"] for x in runs[:4]] == ["ours"] + ["stock"] * 3
+    more = renew.wanted({"jobs": [{**job, "scene": "mates", "originals": 12}]}, {"mates"})
+    assert sum(x["server"] == "stock" for x in more) == 12
 
 
 def test_dry_run_names_each_helper():

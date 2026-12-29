@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
 import argparse
+import collections
+import contextlib
+import io
 import json
 import os
 import sys
@@ -410,7 +413,7 @@ def a_battery_is_run_empty_under_the_cloak():
 
 
 def a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one():
-    a = argparse.Namespace(siege=True, seed=1)
+    a = argparse.Namespace(siege=True, seed=1, finish=False)
     attacker = long_run.captain_flying(a, 0, 1)
     fourth = long_run.captain_flying(a, 3, 1)          # nobody defends in a siege
     a.siege = False
@@ -540,6 +543,20 @@ def every_kind_of_session_comes_up_and_pairs():
             and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
 
 
+def half_the_sessions_captains_finish():
+    """About half of a host's sessions, on both servers, and the captains are told so."""
+    said = collections.Counter()
+    for session in range(72):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            campaign_session.main(["--host", "somebody", "--session", str(session), "--plan"])
+        facts = json.loads(out.getvalue())
+        said[facts["server"], facts["captains finish"]] += 1
+    a = long_run.parser().parse_args(["--bin", "b", "--out", "o", "--finish"])
+    return (len(said) == 4 and 24 <= said["ours", True] + said["original", True] <= 48
+            and long_run.captain_flying(a, 1, 2)[-1] == "--finish")
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -599,7 +616,8 @@ def main():
             ("a siege fires all it has, and no limit is -1",
              a_siege_captain_fires_all_it_has_and_no_limit_is_minus_one()),
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
-            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs())]
+            ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),
+            ("half the sessions' captains finish", half_the_sessions_captains_finish())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
