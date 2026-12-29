@@ -81,6 +81,26 @@ EXPLAINED = {
         "original and 5 of 12 of ours (forensics, 2026-12-28)",
 }
 
+def sentence(cause):
+    """A cause in words a person reads once."""
+    kind, _, rest = cause.partition(": ")
+    spread = " (within the original's spread)"
+    if rest.endswith(spread):
+        return sentence(cause.removesuffix(spread)) + ", inside the original's own spread"
+    whose = ""
+    for tail, said in ((" as the other sees it", ", as the other player sees it"),
+                       (" on its own screen", ", on the player's own screen")):
+        if rest.endswith(tail):
+            rest, whose = rest[:-len(tail)], said
+    if rest.startswith("event "):
+        return f"'{rest[6:]}' did not happen on ours"
+    text = next((said for start, said in QUANTITY if rest.startswith(start)),
+                f"'{rest}' differs")
+    if kind == "order of events":
+        whose += ", right again a step later"
+    return text + whose
+
+
 # Who has a difference and how it stands, as the streams have said: (cause, scene) ->
 # (the stream's name in shared/status, one plain sentence). Nobody's word is guessed.
 NEW_SCENE = "Chance in when the scene reads; combat is to make it wait, then both fly again."
