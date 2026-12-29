@@ -1,0 +1,17 @@
+# Engineering and resource accounting
+
+[All checks](../README.md) > Engineering and resource accounting
+
+| Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
+|---|---|---|---|---|---|---|---|---|
+| Engineering and resource accounting |  |  | 1 |  |  | 3 | 3 | 7 |
+
+| Check | State | How it is known | What it says |
+|---|---|---|---|
+| [POWER-02](../checks/POWER-02.md) | To renew | Measured in paired games | Draining and refilling the batteries matches the original, tried with one ship type. |
+| [POWER-01](../checks/POWER-01.md) | In progress | Measured in paired games, not complete | With every system at full demand, power drains and recovers alike. Single systems and damaged generators are untried. |
+| [POWER-04](../checks/POWER-04.md) | In progress | Measured in paired games, not complete | Power sliders at four settings are reported the same. The extremes, reordering and their effect on the ship are untried. |
+| [POWER-05](../checks/POWER-05.md) | In progress | Measured in paired games, not complete | Switching shields off, changing their power and switching on looks the same, also to a newcomer. Power demand reports are not checked. |
+| [POWER-03](../checks/POWER-03.md) | Open | Not looked at | Join halfway through depletion, then wait for periodic power reports |
+| [POWER-06](../checks/POWER-06.md) | Open | Not looked at | Use available presets, priorities and emergency transfers under insufficient capacity |
+| [POWER-07](../checks/POWER-07.md) | Open | Not looked at | Cross each disabled threshold just above, equal and below then repair through it |

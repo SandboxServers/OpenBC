@@ -1,0 +1,38 @@
+# MOTION-04: Other players are told, and see, a turning or stopping ship as close to its own place as on the original, and a shot at a turning ship lands alike.
+
+[All checks](../README.md) > [Helm and host simulation](../categories/helm-and-host-simulation.md) > MOTION-04
+
+> [!WARNING]
+> **To renew, not final.** This check matches the original in paired games, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
+
+**How it is known:** Measured in paired games.
+
+## What is checked
+
+**Do:** Fly circles, sharp turns and abrupt stops, then stop sending input
+
+**It passes when:** Compare owner, host and observer trajectory, lag, extrapolation, settling and hit location
+
+## Proof
+
+tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, MATCHED by the tool against limits from the original runs' own spread (turn_hits.py likewise for where hits land): told turning median/95% original 1.40/3.01, ours 1.25/2.68; straight 0.47/1.12, 0.31/1.06; speed change 0.83/1.45, 0.78/1.34; stopped 0.62/1.22, 0.50/0.93. Seen turning 1.65/2.86, 1.65/2.63. Silent owner: scene silentflight, alike. Hit location: scene turnhits, tools/turn_hits.py, 3 runs a server each: undrawn at 40-90 ms 4.1 s behind the turn on both (worst halt 221 ms): matched by these three pairs. The drawn pairs agree (3.9 and 4.0 s) but do not count: five of their six runs halted 575 to 909 ms, over the 500 ms a scene without a limit is allowed, and all on a PC not trusted for measuring. To fly again on a trusted one
+
+**Test or tool:** tests/test_world_convergence.c
+
+## Paired runs
+
+| Date | Variant | Scene | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|
+| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours |
+| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.2 s before on the original, 4.1 s on ours |
+| 2026-12-29 | turnhits slow line | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours (first read as 4.0, without the way to the server on the slowed line) |
+| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 4.0 s before on the original, 4.1 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
+| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 3.9 s before on the original, 4.0 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
+| 2026-12-29 | turnhits drawn | turnhits 1 ad381202 | 0caec49 c6d08f239383 | Inconclusive | A shot on the circling ship lands on its nose of 3.9 s before on the original, 4.0 s on ours. The result agrees, but the pair does not count: its games halted over 500 ms (575 to 909 across the three pairs) |
+
+## What changed since
+
+- c30d4f0 Weapons meet the shields as of their last charge
+- 6ddb7df A bot's damaged plant slows its ship as it slows a player's
+- 33308c3 Telemetry: PR 240's other ten, and one line in the log at the end
+- c777764 A ship whose figures were changed is thrown out, as on the original (JOIN-14)

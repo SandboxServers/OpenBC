@@ -1,0 +1,23 @@
+# Transport and endurance
+
+[All checks](../README.md) > Transport and endurance
+
+| Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
+|---|---|---|---|---|---|---|---|---|
+| Transport and endurance |  |  |  |  |  | 3 | 10 | 13 |
+
+| Check | State | How it is known | What it says |
+|---|---|---|---|
+| [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost packets ours now delivers new ships as fast as the original. Duplicates and reordering are not tried. |
+| [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | A silent client of 36 seconds is treated alike. Longer silences and a client that never confirms are untried. |
+| [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
+| [NET-01](../checks/NET-01.md) | Open | Not looked at | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat |
+| [NET-03](../checks/NET-03.md) | Open | Not looked at | Exercise large valid join and death bursts with fragment loss and reorder |
+| [NET-04](../checks/NET-04.md) | Open | Not looked at | Pause one receiver while newer unreliable samples and reliable actions accumulate |
+| [NET-05](../checks/NET-05.md) | Open | Not looked at | At maximum humans cause two deaths during join while one peer lags |
+| [NET-06](../checks/NET-06.md) | Open | Not looked at | Repeat duel and respawn with 80 and 180 ms RTT, jitter, 1 and 3 percent loss, then short outage |
+| [NET-07](../checks/NET-07.md) | Open | Not looked at | Soak multiple rounds through wrap, long empty interval, mass reconnect and shutdown |
+| [NET-09](../checks/NET-09.md) | Open | Recorded notes, no paired runs | Not tested: a client whose network port changes in mid-match; the original goes on knowing it. |
+| [NET-11](../checks/NET-11.md) | Open | Recorded notes, no paired runs | Not compared yet: which keep-alive messages each side sends when nothing happens. |
+| [NET-12](../checks/NET-12.md) | Open | Recorded notes, no paired runs | Not tested: the four kinds of repair event, each with its own sender and timing. |
+| [NET-13](../checks/NET-13.md) | Open | Recorded notes, no paired runs | Not searched yet: two message types that nothing appears to send or read. |

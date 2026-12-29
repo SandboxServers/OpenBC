@@ -39,6 +39,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenes                                               # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+import validation_pages                                     # noqa: E402
+
 HOME = os.path.join(ROOT, "docs", "validation")
 REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
              "778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/")
@@ -568,6 +570,15 @@ def main():
             current = False
         if not current:
             wrong.append(f"{name} is out of date: run tools/validation.py report")
+    # the pages of the checks: written after STATUS.md, held against the records
+    if command == "report":
+        validation_pages.refresh()
+        validation_pages.write_pages()
+    else:
+        old = validation_pages.out_of_date()
+        if old:
+            wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
+                         "run tools/validation.py report")
     for line in wrong:
         print(line)
     cannot = collections.defaultdict(list)     # one line for each reason, not for each run
