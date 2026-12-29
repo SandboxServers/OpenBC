@@ -246,6 +246,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', kind if kind.startswith('font/') else kind + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        self.send_header('Vary', 'Accept-Encoding')     # caches between may keep it, packed or not
         if packed:
             self.send_header('Content-Encoding', 'gzip')
         for k, v in web.HEADERS:
