@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools",
                                 "forensics"))
 import divergence  # noqa: E402
+import flight  # noqa: E402
 import runs  # noqa: E402
 import view  # noqa: E402
 
@@ -115,6 +116,20 @@ class Page(unittest.TestCase):
                     del os.environ["OPENBC_FORENSICS"]
                 else:
                     os.environ["OPENBC_FORENSICS"] = old
+
+
+class Recorder(unittest.TestCase):
+    def test_steps_begin_together_on_the_pictures_clock(self):
+        reference = [{"began": 100.0, "ended": 110.0}, {"began": 110.0, "ended": 130.0}]
+        slower = [{"began": 500.0, "ended": 512.0}, {"began": 512.0, "ended": 540.0}]
+        to_picture, starts, length = flight.clock(slower, reference)
+        self.assertEqual((starts, length), ([0.0, 10.0], 30.0))
+        self.assertEqual([to_picture(t) for t in (498.0, 500.0, 512.0, 515.0)],
+                         [-2.0, 0.0, 10.0, 13.0])
+
+    def test_who_is_put_beside_the_starbase(self):
+        steps = [{"what": "beta beside Starbase 0 250 0"}, {"what": "do hold"}]
+        self.assertEqual(flight.placed(steps), ["Beta"])
 
 
 if __name__ == "__main__":

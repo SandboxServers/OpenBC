@@ -109,6 +109,40 @@ def regraded(query, signed):
     return {"at": at, "note": "graded anew, places beside the starbase", "changed": changed}
 
 
-ROUTES = {"/api/forensics/causes": causes, "/api/forensics/run": one,
+def find(name):
+    """The folder of a run by its short name, from the sweep's index."""
+    index, _ = read("index.json")
+    if index:
+        for path, entry in index["runs"].items():
+            if short(path) == name:
+                return path, entry, index["runs"]
+    return None, None, None
+
+
+def flight_record(query, signed):
+    """A run of ours and one of the original on one clock. Recordings: signed in only."""
+    if not signed:
+        return {"error": "sign in to read the recordings"}
+    path, entry, index = find(query.get("run", ""))
+    if not path:
+        return None
+    import flight
+    import runs                 # the grader's rules, for which originals are alike
+    others = runs.originals_for(entry, index) if entry["why_not"] is None else []
+    wanted = query.get("with", "")
+    other = next((o for o in others if short(o) == wanted), others[-1] if others else None)
+    try:
+        out = {"run": short(path), "note": flight.NOTE, "originals": [short(o) for o in others],
+               "ours": flight.record(path, other), "original": None}
+        if other:
+            out["with"], out["original"] = short(other), flight.record(other)
+    except (OSError, ValueError, KeyError, IndexError) as error:
+        return {"error": f"this run's records cannot be read: {type(error).__name__}"}
+    return out
+
+
+ROUTES = {"/api/forensics/flight": flight_record,
+          "/api/forensics/causes": causes, "/api/forensics/run": one,
           "/api/forensics/regraded": regraded}
-STATIC = {"/forensics.js": "static/forensics.js", "/forensics.css": "static/forensics.css"}
+STATIC = {"/forensics.js": "static/forensics.js", "/forensics-flight.js": "static/flight.js",
+          "/forensics.css": "static/forensics.css"}

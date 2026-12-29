@@ -1,3 +1,8 @@
 .fx-lead { font-size: 16px; margin-bottom: 8px; }
 .fx-lines { overflow-wrap: anywhere; font-size: 13px; }
 .fx-lines td:first-child { width: 40%; }
+.fx-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.fx-bar input[type=range] { flex: 1; min-width: 160px; }
+.fx-canvas { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--card2); }
+.fx-shield { display: inline-block; width: 6px; margin-right: 1px; background: var(--blue); vertical-align: bottom; }
+.fx-bar select { background: var(--card2); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }

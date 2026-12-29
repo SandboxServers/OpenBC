@@ -76,14 +76,27 @@
           first['unclear before'].map(s => `<p class="fx-lines"><b>Step ${s.step + 1}, ${esc(s.do)}</b><br>${s.lines.map(esc).join('<br>')}</p>`).join(''));
       } else body += signText('what differs');
     }
+    body += `<p><a href="${link(run)}/fly">▶ Watch this flight, ours over the original</a></p>`;
     body += `<p class="faint">Verdict of the grader: ${esc(f.verdict)}, against ${f.originals} run${f.originals === 1 ? '' : 's'} of the original. Judged ${age(got.judged)} ago.</p>`;
     return panel('', named(run), null, body);
   }
 
-  addView('forensics', () => {
-    const rest = location.hash.split('/')[1];
+  function asked() {
+    const [, rest, what] = location.hash.split('/');
     let run = null;
     try { run = rest && decodeURIComponent(rest); } catch {}
-    return run ? single(run) : all();
+    return [run, what];
+  }
+
+  // The picture lives outside the page's string: flight.js fills the empty div.
+  addView('forensics', () => {
+    const [run, what] = asked();
+    if (!run) return all();
+    if (what !== 'fly') return single(run);
+    return panel('', named(run), null, `<p><a href="${link(run)}">← what differs</a></p>` +
+      (me.signed_in ? `<div id="fx-flight" data-run="${esc(run)}"></div>` : signText('the recordings')));
+  }, () => {
+    const box = document.querySelector('#fx-flight');
+    if (box && window.fxFlight) window.fxFlight(box, box.dataset.run, runs[box.dataset.run]);
   });
 }
