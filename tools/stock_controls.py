@@ -2014,9 +2014,10 @@ def unfit(steps, about, scene, folder=None):
     return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
 
 
-def compare(one, two, more=(), name=None, calibrate=False, again=()):
+def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None):
     """Hold a run on our server against one on the original, and more of the original's.
-    To calibrate, the second is a run on the original too, made under other conditions."""
+    To calibrate, the second is a run on the original too, made under other conditions.
+    found: a dict to take what was read as different, {(step, reading): way}."""
     names = [one, *more, two]
     others = list(again)
     try:
@@ -2140,6 +2141,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     # What is recorded as known neither needs confirming nor confirms.
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
                           collections.Counter(), differences, []))
+    if found is not None:
+        found.update({key: way for key, (way, _) in mine.items()})
     confirmed = {key for key, (_, sure) in mine.items() if sure}
     for run in others:
         try:
