@@ -58,6 +58,10 @@ static const char *const k_names[WC_CLIENTS] = { "Ann", "Bob", "Cat" };
  * R system lost, H health of ship 0. */
 static struct { char seq[256]; int n; } g_story[WC_CLIENTS];
 
+/* Ship 0's hull as Bob was told it, each new value from whole on as it came. A
+ * burning hull holds a value for one step only, and one pump may take in two. */
+static struct { int v[16], n; bool after_the_explosion; } g_burn;
+
 /* "Add to repair list" as each player was told: the damaged system and the
  * repair system whose list it goes on. A client drops it if either is wrong. */
 static struct { i32 system[64], repair[64]; int n; } g_repairs[WC_CLIENTS];
@@ -102,6 +106,13 @@ static void on_message(void *ctx, const u8 *msg, int len)
     const rc_ship_t *first = rc_find_ship(&g_lab.w[i], zero);
     if (first && first->cloak_bit == 1 && g_switches[i].n == 0)
         g_switches[i].update_first = true;
+    if (i == 1 && first && first->entry_seen[0] && g_burn.n < 16) {
+        int hull = first->entry_cond[0][0];
+        if (hull != (g_burn.n ? g_burn.v[g_burn.n - 1] : 255)) {
+            if (g_burn.n == 0) g_burn.after_the_explosion = first->exploding;
+            g_burn.v[g_burn.n++] = hull;
+        }
+    }
 }
 
 /* --- Lab control --- */
@@ -110,6 +121,7 @@ static bool lab_start(void)
 {
     memset(&g_lab, 0, sizeof(g_lab));
     memset(g_story, 0, sizeof(g_story));
+    memset(&g_burn, 0, sizeof(g_burn));
     memset(g_repairs, 0, sizeof(g_repairs));
     memset(g_let_go, 0, sizeof(g_let_go));
     memset(g_switches, 0, sizeof(g_switches));
@@ -762,10 +774,10 @@ TEST(collision_death_is_told_like_stock)
     memset(g_story, 0, sizeof(g_story));
 
     CHECK(test_client_send_reliable(&g_lab.c[0], hit, (int)sizeof(hit)));
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0x1C);
-    CHECK(seen(1, 0)->exploding);
-    EVENTUALLY(seen(1, 0)->entry_cond[0][0] == 0);
-    CHECK(seen(1, 0)->present);
+    EVENTUALLY(g_burn.n > 0 && g_burn.v[g_burn.n - 1] == 0);
+    CHECK(g_burn.after_the_explosion && g_burn.v[0] == 0x1C);
+    for (int i = 1; i < g_burn.n; i++) CHECK(g_burn.v[i] < g_burn.v[i - 1]);
+    CHECK(seen(1, 0)->exploding && seen(1, 0)->present);
 
     for (int i = 0; i < 2; i++) {
         const char *s = strchr(g_story[i].seq, 'X');
