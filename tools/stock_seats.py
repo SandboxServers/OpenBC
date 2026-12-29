@@ -2,11 +2,12 @@
 """The race for the last seat, on either server.
 
     python tools/stock_seats.py LAB --third LAB3 --launcher openbc-play.exe --bin build-win \\
-        --server ours|stock --scene race|halfway --out DIR [--port PORT]
+        --server ours|stock --scene race|halfway|twice --out DIR [--port PORT]
 
 A server of two seats with one player in it. race: two more clients start at once.
 halfway: a second one starts, and its program is ended as soon as the server has answered
-its connect; another comes --after seconds (5) after that, and once more 60 s after it. steps.json has
+its connect; another comes --after seconds (5) after that, and once more 60 s after it. twice: every packet through the relay arrives twice; the second player quits and
+another takes the seat. steps.json has
 what each client said, and what the server browser was told. LAB3 is another lab, for
 the third client's copy. Loopback only.
 """
@@ -58,7 +59,21 @@ def scene(table, a):
     if not start("Alpha", "127.0.0.1", a.lab, "client", VORCHA, "0 0 0").state("flying", 60):
         raise SystemExit("the first player did not get in")
     table.watch(5)
-    if a.scene == "race":
+    if a.scene == "twice":          # every packet arrives twice, the connect too
+        began = time.time()
+        beta = start("Beta", "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
+        settle("Beta", beta, began)
+        table.watch(5)
+        found["browser with both"] = browser(a.port)
+        beta.act("quit", 3)
+        table.watch(10)
+        gone(beta)
+        found["browser after Beta quit"] = browser(a.port)
+        began = time.time()         # no second entry of Beta's may hold the seat
+        gamma = start("Gamma", "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
+        settle("Gamma", gamma, began)
+        found["browser, Gamma"] = browser(a.port)
+    elif a.scene == "race":
         began = time.time()
         beta = start("Beta", "127.0.0.2", a.lab, "client2", SOVEREIGN, "0 15 0")
         gamma = start("Gamma", "127.0.0.3", a.third, "client", VORCHA, "0 -15 0")
@@ -97,7 +112,7 @@ def main():
     ap.add_argument("--launcher", required=True)
     ap.add_argument("--bin", default="build-win")
     ap.add_argument("--server", choices=("ours", "stock"), required=True)
-    ap.add_argument("--scene", choices=("race", "halfway"), required=True)
+    ap.add_argument("--scene", choices=("race", "halfway", "twice"), required=True)
     ap.add_argument("--port", type=int, default=22101)
     ap.add_argument("--after", type=float, default=5,
                     help="halfway: seconds until the next one tries, to find when "
@@ -106,7 +121,8 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     with Table(a, 3, seats=2) as table:
-        with slow_link.Link(a.port + 500, a.port, 0, 0, record=table.path("wire.tsv")):
+        with slow_link.Link(a.port + 500, a.port, 0, 0, record=table.path("wire.tsv"),
+                            dup=1.0 if a.scene == "twice" else 0.0):
             os.environ["OPENBC_GAME_PORT"] = str(a.port + 500)
             scene(table, a)
 
