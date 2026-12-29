@@ -743,6 +743,7 @@ def sound(steps, scene):
                          and int(ship["player"]) != number(s, name))
                 if old or other:
                     ship.update(dict.fromkeys(FIELDS))
+                    ship.pop("systems", None)
     return steps
 
 
@@ -851,6 +852,8 @@ def about_field(key):
         return name, "at"
     if "shield" in what:
         return name, "shields"
+    if what.startswith("system "):
+        return name, "systems"
     return name, "hull" if what == "hull" else "gear"
 
 
