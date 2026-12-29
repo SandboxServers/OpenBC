@@ -24,6 +24,7 @@
 
 /* How often a game asks for the power of each system of the ship it flies, seconds. */
 #define BC_DRAW_INTERVAL 0.33f
+#define BC_DRAW_FRAME    (1.0f / 60.0f)
 
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
