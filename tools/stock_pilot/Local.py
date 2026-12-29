@@ -160,15 +160,25 @@ def Told():
         Log("told", sNew)
 
 
+# What the file last said, apart from the orders in force: the pilot takes some back.
+g_dFile = {}
+g_sPressed = ""                         # the "dialog" already pressed
+
+
 def ReadOrders():
-    global g_dOrders
+    global g_dOrders, g_dFile, g_sPressed
     App.g_kConfigMapping.LoadConfigFile("orders.cfg")
     dNew = {}
     for sWord in WORDS:
         if App.g_kConfigMapping.HasValue("Pilot Orders", sWord):
             dNew[sWord] = App.g_kConfigMapping.GetStringValue("Pilot Orders", sWord)
-    if dNew != g_dOrders:
-        g_dOrders = dNew
+    if dNew != g_dFile:
+        g_dFile = dNew
+        g_dOrders = dNew.copy()
+        if dNew.get("dialog", "") != g_sPressed:
+            g_sPressed = ""             # changed or gone: it may be pressed again
+        else:
+            g_dOrders["dialog"] = ""
         Log("orders", dNew)
         TryAct()
 
@@ -193,7 +203,7 @@ def Buttons(pPane, lFound):
 
 
 def Dialog():
-    global g_sDialog
+    global g_sDialog, g_sPressed
     pTop = App.TopWindow_GetTopWindow()
     if pTop is None or App.IsNull(pTop):
         return
@@ -211,6 +221,7 @@ def Dialog():
     for sName, pButton in lFound:
         if sWant and string.lower(sName) == sWant:
             Log("dialog", "pressed", sName)
+            g_sPressed = g_dOrders["dialog"]
             g_dOrders["dialog"] = ""
             pButton.SendActivationEvent()
             return
