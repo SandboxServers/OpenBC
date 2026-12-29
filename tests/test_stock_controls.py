@@ -177,6 +177,18 @@ def test_past_returns():
     assert stock_controls.past_returns(ours, [theirs + original])
     assert [s["alpha"]["scores"] for s in ours[4:]] == [s["alpha"]["scores"] for s in original]
 
+    # The first look at the new round may already show what was earned in it: a count
+    # below the carried one says the round is new, and so does a round that was over
+    for scores, state in (("2:0,3:0,4:0 2:0,3:0,4:0 2:0,4:1500", None),
+                          ("2:0,3:0,4:1 2:0,3:0,4:1 2:0,4:1500", "over")):
+        fresh = step(scores, "2:Alpha,4:Beta")
+        ours = run("2:0,3:0,4:0 2:1,3:1,4:1 4:0") + [copy.deepcopy(fresh)]
+        original = theirs + [copy.deepcopy(fresh)]
+        if state:
+            ours[3]["alpha"]["state"] = original[3]["alpha"]["state"] = "round over"
+        assert stock_controls.past_returns(ours, [original])
+        assert ours[4] == original[4], scores
+
     # A bot's name comes back like any other, and its row is still read past when it is gone
     def bot(back):
         return [step("2:0,4:0 2:0,4:1 ", "2:Alpha,4:Gamma"),

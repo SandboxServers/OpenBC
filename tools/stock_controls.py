@@ -1445,6 +1445,7 @@ def past_returns(ours, originals, limits=None):
             last, old = None, {}            # number; returner's number -> old row, theirs
             numbers = [None] * len(originals)       # the number each original last showed
             left = {}                       # earlier number -> its row when the next took over
+            over = False                    # whether the round was over when last seen
             for i, step in enumerate(ours):
                 s = step.get(side)
                 if not s:
@@ -1454,6 +1455,21 @@ def past_returns(ours, originals, limits=None):
                 numbers = [m or was for m, was in zip(here, numbers)]
                 now = tally(s)                      # the old number's row stays in the table
                 n = number(s, name)
+                # A new round empties the table, and there is nothing left to take off.
+                # The first look may already show what was earned since: the round was
+                # over before, or a kill or death count is below what is carried.
+                again = over and s.get("state") != "round over"
+                over = s.get("state") == "round over"
+                if again:
+                    left.clear()
+                for who, (row, theirs) in list(old.items()):
+                    listed = any(who in now[kind] for kind in OWN_SCORES)
+                    if again or listed and (
+                            not any(now[kind].get(who, 0) for kind in OWN_SCORES)
+                            or any(who in now[kind] and now[kind][who] < row[kind]
+                                   for kind in ("kills", "deaths"))):
+                        old[who] = dict.fromkeys(OWN_SCORES, 0), theirs
+                        left.clear()
                 if n and last and n != last:
                     # The last row, and what reached an earlier number since: a payment
                     # for damage can come after its player has gone and come back.
@@ -1472,11 +1488,6 @@ def past_returns(ours, originals, limits=None):
                         old.pop(n, None)
                 last = n or last
                 for who, (row, theirs) in old.items():
-                    if (any(who in now[kind] for kind in OWN_SCORES)
-                            and not any(now[kind].get(who, 0) for kind in OWN_SCORES)):
-                        row = dict.fromkeys(OWN_SCORES, 0)
-                        old[who] = row, theirs
-                        left.clear()
                     # A kind with nothing left is dropped where no original lists the number
                     drop = {kind for kind in OWN_SCORES
                             if not any(x and m in tally(x)[kind]
