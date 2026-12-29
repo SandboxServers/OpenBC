@@ -1830,7 +1830,7 @@ TEST(orders_aim_at_a_pod_or_nacelle)
     alpha.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 30.0f));
     alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
     alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
-    said_t hull = { 0, 0, 0 }, pod = { 0, 0, 0 };
+    said_t hull = { 0, 0, 0 };
     ASSERT(bot_orders_do(&o, s, "target Alpha", &alpha, 1, 3, hear, &hull));
     ASSERT(bot_orders_do(&o, s, "aim Star_Warp", &alpha, 1, 3, hear, &hull));
     ASSERT(s->aim_sub >= 0);
