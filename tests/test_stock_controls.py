@@ -5,6 +5,7 @@ import copy
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -21,6 +22,41 @@ world_check.WHOLE = dict.fromkeys(world_check.WHOLE, 4)
 from stock_controls import DIFFERENT, INCONCLUSIVE, MATCHED, NO_COMPARISON  # noqa: E402
 
 NUMBERS = {"Alpha": 2, "Beta": 3}
+
+
+FAKE_BOT = """
+import os, sys, time
+seen = 0
+while True:
+    with open(sys.argv[1]) as f:
+        lines = f.read().splitlines()
+    for line in lines[seen:]:
+        number, words = line.split(" ", 1)
+        print("chatter")
+        print("order", number, "failed" if words == "fly x" else "done", flush=True)
+        if words == "quit":
+            sys.exit(0)
+    seen = len(lines)
+    time.sleep(0.05)
+"""
+
+
+def test_bot_seat():
+    """What the scene tells Beta's seat reaches a bot, and its answer comes back."""
+    with tempfile.TemporaryDirectory() as top:
+        orders, output = (os.path.join(top, x) for x in ("beta.orders", "bot.out"))
+        open(orders, "w").close()
+        with open(output, "w") as out:
+            process = subprocess.Popen([sys.executable, "-c", FAKE_BOT, orders], stdout=out)
+        seat = stock_controls.BotSeat(process, orders, output)
+        try:
+            assert seat.act("fly 50") == "done"
+            assert seat.act("fly x") == "failed"
+            assert seat.quit() and process.returncode == 0
+            assert seat.act("fly 0", 1) == "no answer"
+        finally:
+            if process.poll() is None:
+                process.kill()
 
 
 def play(name):
@@ -749,6 +785,9 @@ def main():
         write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
+
+    test_bot_seat()
+    results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
