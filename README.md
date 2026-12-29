@@ -94,7 +94,7 @@ Options:
   --password <text>  Ask players for this password (default: none)
   --banlist <path>   Who may not join (default: banlist.txt), see below
   --console          Take commands typed into the server: players, kick NAME
-  --system <n>       Star system index 1-9 (default: 1)
+  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)
   --max <n>          Seats, one of them the server's own (default: 9)
   --time-limit <n>   Time limit in minutes
   --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
@@ -262,6 +262,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 - [PythonEvent Wire Format](docs/wire-formats/pythonevent-wire-format/) -- Factory IDs, event types, subsystem and explosion events
 
 **Modding** (mostly planned, each page says what works today):
+- [Modded games](tools/README.md) -- `tools/mod_data.py` makes the server's data from an installed modded game; not there yet: what a mod's special weapons do beyond their plain damage, and missions with ships the computer flies
 - [Getting Started](docs/modding/getting-started.md) -- Overview: TOML config, Lua scripting, C DLL development
 - [DLL Module Guide](docs/modding/dll-module-guide.md) -- Writing C module DLLs, building, replacing stock systems
 - [Lua Scripting Guide](docs/modding/lua-scripting-guide.md) -- Sandbox API reference, examples, resource limits

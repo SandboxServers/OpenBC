@@ -588,8 +588,8 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
             *drain -= BC_BEAM_STEP_SEC;
             f32 at = was + dt - *drain;         /* when, in this beam's time */
             if (!*firing || at <= BC_BEAM_CHARGE_SEC) continue;
-            *charge -= ss->discharge_rate * BC_BEAM_STEP_SEC *
-                       (ship->phaser_level == 0 ? 0.35f : 1.0f);
+            /* Not by the bank's own discharge rate, which the original never asks for */
+            *charge -= BC_BEAM_STEP_SEC * (ship->phaser_level == 0 ? 0.35f : 1.0f);
             if (*charge <= 0.0f) {              /* that was the end of it */
                 *charge = 0.0f;
                 *firing = false;
@@ -884,6 +884,12 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
               1.0f);
 }
 
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt)
+{
+    hits->shields = shields_lost > 0.0f ? damage : 0.0f;
+    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) : 0.0f;
+}
+
 /* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
  * from within the bubble, only above a tenth. */
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
@@ -1122,6 +1128,12 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
 
 /* --- Cloaking device --- */
 
+/* The stock game's, unless the data has another. */
+static f32 cloak_time(const bc_ship_state_t *ship)
+{
+    return ship->cloak_time > 0.0f ? ship->cloak_time : BC_CLOAK_TRANSITION_TIME;
+}
+
 /* Find the cloaking subsystem index, or -1 */
 static int find_cloak_subsys(const bc_ship_class_t *cls)
 {
@@ -1156,8 +1168,8 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 
     /* One that is still coming down goes up again from where it got to. */
     ship->cloak_timer = ship->cloak_state == BC_CLOAK_DECLOAKING
-                      ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
-                      : BC_CLOAK_TRANSITION_TIME;
+                      ? cloak_time(ship) - ship->cloak_timer
+                      : cloak_time(ship);
     ship->cloak_state = BC_CLOAK_CLOAKING;
     ship->cloak_began = true;
 
@@ -1190,8 +1202,8 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
 
     /* One that is still going up comes down from where it got to. */
     ship->cloak_timer = ship->cloak_state == BC_CLOAK_CLOAKING
-                      ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
-                      : BC_CLOAK_TRANSITION_TIME;
+                      ? cloak_time(ship) - ship->cloak_timer
+                      : cloak_time(ship);
     ship->cloak_state = BC_CLOAK_DECLOAKING;
     TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
         TEL_N("timer", ship->cloak_timer), TEL_S("why", "stop"));
@@ -1237,7 +1249,7 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
         /* Energy failure: if cloak can't get enough power, force decloak */
         if (cloak_efficiency < BC_CLOAK_ENERGY_THRESHOLD) {
             ship->cloak_state = BC_CLOAK_DECLOAKING;
-            ship->cloak_timer = BC_CLOAK_TRANSITION_TIME;
+            ship->cloak_timer = cloak_time(ship);
         }
         break;
     case BC_CLOAK_DECLOAKING:
@@ -1253,7 +1265,8 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
             /* Issue #192: defer the shield re-enable by ShieldDelay (1.0s).
              * The ship is now fully visible but shields stay down for the first
              * ~1.0s of visibility (grace window). */
-            ship->shield_delay_timer = BC_CLOAK_SHIELD_DELAY;
+            ship->shield_delay_timer = ship->cloak_shield_delay > 0.0f
+                                     ? ship->cloak_shield_delay : BC_CLOAK_SHIELD_DELAY;
             ship->shield_delay_pending = 1;  /* shields go ON after the delay */
         }
         break;

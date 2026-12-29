@@ -796,6 +796,23 @@ TEST(a_box_of_no_size_is_refused)
     ASSERT(!bc_hull_box_ok(none, odd));
 }
 
+/* A mod's ship has no hull shape. What goes through its shield counts there and at the hull
+ * again, as it does for a stock ship. */
+TEST(a_hit_without_a_hull_shape_counts_in_full)
+{
+    static const struct { f32 damage, shields_lost; bool hurt; f32 shields, hull; } HITS[] = {
+        { 100.0f, 100.0f, false, 100.0f,   0.0f },      /* the shield stops it */
+        { 100.0f,  60.0f, true,  100.0f,  40.0f },      /* it goes through */
+        { 100.0f,   0.0f, true,    0.0f, 100.0f },      /* there is none, or no hull is left */
+        { 100.0f,   0.0f, false,   0.0f,   0.0f },      /* it did nothing */
+    };
+    for (size_t i = 0; i < sizeof(HITS) / sizeof(HITS[0]); i++) {
+        bc_hits_t hits = { 0 };
+        bc_combat_count_hit(&hits, HITS[i].damage, HITS[i].shields_lost, HITS[i].hurt);
+        ASSERT(hits.shields == HITS[i].shields && hits.hull == HITS[i].hull);
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -825,4 +842,5 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);
+    RUN(a_hit_without_a_hull_shape_counts_in_full);
 TEST_MAIN_END()

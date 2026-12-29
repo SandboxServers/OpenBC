@@ -18,9 +18,10 @@
  * manifest with only four leaves that last check unjudged. */
 #define BC_MANIFEST_MAX_DIRS       5
 #define BC_MANIFEST_MULTIPLAYER    4
-#define BC_MANIFEST_MAX_FILES    256
-#define BC_MANIFEST_MAX_SUBDIRS    8
-#define BC_MANIFEST_MAX_SUB_FILES 128
+/* The original has 51 ship files. A large mod has several hundred, and dozens of missions. */
+#define BC_MANIFEST_MAX_FILES    512
+#define BC_MANIFEST_MAX_SUBDIRS   64
+#define BC_MANIFEST_MAX_SUB_FILES 512
 
 #define BC_MANIFEST_MAX_NAME      64
 
@@ -36,7 +37,7 @@ typedef struct {
 typedef struct {
     char                name[BC_MANIFEST_MAX_NAME];
     u32                 name_hash;
-    bc_manifest_file_t  files[BC_MANIFEST_MAX_SUB_FILES];
+    bc_manifest_file_t *files;          /* file_count of them, allocated */
     int                 file_count;
 } bc_manifest_subdir_t;
 
@@ -59,10 +60,18 @@ typedef struct {
     int               dir_count;
 } bc_manifest_t;
 
+/* Give back what a manifest holds. Loading does so first, so a manifest has to be all
+ * zero or loaded before it is loaded into. */
+void bc_manifest_free(bc_manifest_t *manifest);
+
 /* Load a manifest from a JSON file on disk.
  * Returns true on success, fills 'manifest'.
  * On failure, returns false and prints error to stderr. */
 bool bc_manifest_load(bc_manifest_t *manifest, const char *path);
+
+/* Whether players' multiplayer scripts can be checked with it. Lists made by our tool
+ * until the end of 2026 lack them. */
+bool bc_manifest_has_multiplayer(const bc_manifest_t *manifest);
 
 /* Print a summary of the loaded manifest (for startup diagnostics). */
 void bc_manifest_print_summary(const bc_manifest_t *manifest);

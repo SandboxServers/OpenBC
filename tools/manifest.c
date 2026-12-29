@@ -125,17 +125,19 @@ static void json_end_arr(json_writer_t *w)
 typedef struct {
     int         index;
     const char *path;
+    const char *asked_as;   /* the same to a client; its hash minds the capital */
     const char *filter;
     bool        recursive;
 } checksum_dir_t;
 
 static const checksum_dir_t CHECKSUM_DIRS[] = {
-    { 0, "scripts",          "App.pyc",      false },
-    { 1, "scripts",          "Autoexec.pyc", false },
-    { 2, "scripts/ships",    "*.pyc",        true  },
-    { 3, "scripts/mainmenu", "*.pyc",        false },
+    { 0, "scripts",             "scripts",             "App.pyc",      false },
+    { 1, "scripts",             "scripts",             "Autoexec.pyc", false },
+    { 2, "scripts/ships",       "scripts/ships",       "*.pyc",        true  },
+    { 3, "scripts/mainmenu",    "scripts/mainmenu",    "*.pyc",        false },
+    { 4, "scripts/Multiplayer", "Scripts/Multiplayer", "*.pyc",        true  },
 };
-#define NUM_CHECKSUM_DIRS 4
+#define NUM_CHECKSUM_DIRS 5
 
 /* Check if a filename matches a filter pattern (simple: "*" or exact match) */
 static bool match_filter(const char *filename, const char *filter)
@@ -147,15 +149,15 @@ static bool match_filter(const char *filename, const char *filter)
     return strcmp(filename, filter) == 0;
 }
 
-/* Hash files in a directory, write JSON */
-static void hash_directory_files(json_writer_t *w, const char *dirpath,
+/* Hash files in a directory, write JSON. How many there were, those further in not counted. */
+static int hash_directory_files(json_writer_t *w, const char *dirpath,
                                   const char *filter, bool recursive)
 {
     DIR *d = opendir(dirpath);
-    if (!d) return;
+    if (!d) return 0;
 
     struct dirent *ent;
-    bool has_files = false;
+    int found = 0;
     bool has_subdirs = false;
 
     /* First pass: files */
@@ -184,11 +186,10 @@ static void hash_directory_files(json_writer_t *w, const char *dirpath,
                 json_key_str(w, "content_hash", "ERROR");
             }
             json_end_obj(w);
-            has_files = true;
+            found++;
         }
     }
     json_end_arr(w);
-    (void)has_files;
 
     /* Second pass: subdirectories (if recursive) */
     json_begin_arr(w, "subdirs");
@@ -217,6 +218,7 @@ static void hash_directory_files(json_writer_t *w, const char *dirpath,
     (void)has_subdirs;
 
     closedir(d);
+    return found;
 }
 
 /* --- Command implementations --- */
@@ -266,6 +268,16 @@ static int cmd_generate(int argc, char **argv)
         return 1;
     }
 
+    /* A list without one of them would leave it unchecked, and nobody would know. */
+    for (int i = 0; i < NUM_CHECKSUM_DIRS; i++) {
+        char dirpath[1024];
+        struct stat st;
+        snprintf(dirpath, sizeof(dirpath), "%s/%s", game_dir, CHECKSUM_DIRS[i].path);
+        if (stat(dirpath, &st) == 0 && S_ISDIR(st.st_mode)) continue;
+        fprintf(stderr, "Error: there is no folder '%s'\n", dirpath);
+        return 1;
+    }
+
     FILE *fp = fopen(output, "w");
     if (!fp) {
         fprintf(stderr, "Error: cannot open '%s' for writing\n", output);
@@ -290,6 +302,7 @@ static int cmd_generate(int argc, char **argv)
     /* Directories */
     json_begin_arr(&w, "directories");
 
+    const char *empty = NULL;
     for (int i = 0; i < NUM_CHECKSUM_DIRS; i++) {
         const checksum_dir_t *cd = &CHECKSUM_DIRS[i];
 
@@ -301,9 +314,9 @@ static int cmd_generate(int argc, char **argv)
         json_key_str(&w, "path", cd->path);
         json_key_str(&w, "filter", cd->filter);
         json_key_bool(&w, "recursive", cd->recursive);
-        json_key_hex(&w, "dir_name_hash", string_hash(cd->path));
+        json_key_hex(&w, "dir_name_hash", string_hash(cd->asked_as));
 
-        hash_directory_files(&w, dirpath, cd->filter, cd->recursive);
+        if (!hash_directory_files(&w, dirpath, cd->filter, cd->recursive)) empty = cd->path;
 
         json_end_obj(&w);
     }
@@ -314,6 +327,12 @@ static int cmd_generate(int argc, char **argv)
     fprintf(fp, "\n");
     fclose(fp);
 
+    if (empty) {
+        fprintf(stderr, "Error: no compiled scripts (.pyc) in '%s/%s': start the game once, "
+                "it makes them\n", game_dir, empty);
+        remove(output);
+        return 1;
+    }
     printf("Manifest written to %s\n", output);
     return 0;
 }
