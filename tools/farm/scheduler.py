@@ -453,8 +453,8 @@ class Farm(lane.SchedulerLane):
             return "it flies no client checks"
         if record.get("third") and not self.machines.get(worker, {}).get("third"):
             return "it cannot seat a third client"
-        if wire.for_worker(job, self.machines.get(worker, {}).get("fields")
-                           or FIRST_FIELDS) is None:
+        fields = self.machines.get(worker, {}).get("fields")    # unsaid until it asks again
+        if fields and wire.for_worker(job, fields) is None:
             return "its worker is too old for what the job asks"
         if not self.system_suits(worker, record):
             return f"the job wants {record['system']}"
@@ -641,6 +641,10 @@ class Farm(lane.SchedulerLane):
             free[False] -= (FAST_SEATS - 1) * sum(
                 r["state"] == "leased" and r["worker"] == worker and r["job"].get("speed", 1) > 1
                 and not r["job"].get("draw") for r in self.queue.values())
+            # A fight at speed that was given more seats than there are flies alone.
+            if any(r["state"] == "leased" and r["worker"] == worker and r.get("alone")
+                   for r in self.queue.values()):
+                free = {False: 0, True: 0, "bots": 0}
             while True:
                 # A machine with nothing to fly takes one fight at speed however few
                 # seats it has: its worker lets that one fly alone.
@@ -653,9 +657,13 @@ class Farm(lane.SchedulerLane):
                 if not record:
                     break
                 job = record["job"]
-                free[wire.kind_of(job)] -= \
-                    FAST_SEATS if wire.kind_of(job) is False and job.get("speed", 1) > 1 else 1
-                record.update(state="leased", worker=worker, heard=now, started=int(now))
+                fast = wire.kind_of(job) is False and job.get("speed", 1) > 1
+                alone = fast and free[False] < FAST_SEATS
+                free[wire.kind_of(job)] -= FAST_SEATS if fast else 1
+                record.update(state="leased", worker=worker, heard=now, started=int(now),
+                              alone=alone)
+                if alone:
+                    free = {False: 0, True: 0, "bots": 0}
                 record["had"] = sorted({*record.get("had", []), worker})
                 for other in self.queue.values():       # its group comes to the same
                     if record.get("group") and other.get("group") == record["group"]:

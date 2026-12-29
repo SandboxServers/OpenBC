@@ -74,7 +74,7 @@ machine to fewer flights at once without touching it; it is read at every poll.
 
 `slots` is read again while the worker runs: raise or lower it in `worker.json` and no
 restart is needed. Not from or to 0: that takes a restart. An undrawn fight at speed counts as three; a machine with fewer seats than that
-takes one when nothing else flies on it. What flies with more beside
+takes one when nothing else flies on it, and nothing beside it. What flies with more beside
 it than the machine was qualified with is marked as not from a trusted machine. When the
 machine is then judged good with more, `farm.py release NAME --state S` (`--dry-run`
 first) trusts what flew below that count, run by run, where its halts are within the limit.
