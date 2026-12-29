@@ -357,14 +357,15 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         m->side = across(m, way);
         return;
     }
+    bool loaded = (s->weapons & BOT_TORPEDOES) && bot_ship_volley_ready(s);
     /* An attack run that has arrived turns away rather than closing further, once
      * it has no volley left to fire. */
     if (m->move == MOVE_RUN && under_way && dist < m->range * 0.7f &&
-        (s->in_volley || !bot_ship_volley_ready(s))) over = true;     /* fire first */
+        (s->in_volley || !loaded)) over = true;                 /* fire first */
     /* A loaded volley brings the nose round. */
     if ((m->move == MOVE_SWEEP || m->move == MOVE_PASS) && under_way &&
         dist < TORPEDO_REACH &&
-        !s->in_volley && bot_ship_volley_ready(s))
+        !s->in_volley && loaded)
         begin(m, MOVE_RUN, some(m, 6.0f, 12.0f));
     if (!over) return;
 

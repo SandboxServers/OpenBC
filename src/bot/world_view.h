@@ -34,7 +34,7 @@ typedef struct {
     u8   owner;
     u8   team;                    /* 0xFF when created by 0x02 (no team byte) */
     u8   species;
-    char name[32];                /* player name from the spawn message */
+    char name[34];                /* player name from the spawn message */
     f32  pos[3];
     f32  base[3];                 /* last absolute position; 0x02 offsets from it */
     f32  max_x;                   /* furthest +X ever shown, to catch overshoot */

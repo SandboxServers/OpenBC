@@ -115,7 +115,7 @@ void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count);
 /* What a player says in the chat: "ram", or "Bot2 ram" for one bot only, or
  * "Bot2 attack Ann". False if it is no order for the bot of this name. */
 bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
-                     char whom[32]);
+                     char whom[34]);
 bool bot_parse_behavior(const char *word, bot_behavior_t *out);
 bool bot_same_word(const char *a, const char *b);      /* but for upper and lower case */
 

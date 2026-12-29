@@ -460,12 +460,12 @@ bool bot_parse_behavior(const char *word, bot_behavior_t *out)
 }
 
 bool bot_parse_order(const char *text, const char *own_name, bot_behavior_t *behavior,
-                     char whom[32])
+                     char whom[34])
 {
-    char word[32], arg[32];
+    char word[32], arg[32];         /* whom: the longest name a server gives */
     whom[0] = '\0';
     /* What follows the order is a player's name, which may have spaces in it. */
-    int words = sscanf(text, "%31s %31s %31[^\r\n]", word, arg, whom);
+    int words = sscanf(text, "%31s %31s %33[^\r\n]", word, arg, whom);
     if (words < 1 || (words > 1 && !bot_same_word(word, own_name))) return false;
     for (size_t end = strlen(whom); end > 0 && isspace((unsigned char)whom[end - 1]); )
         whom[--end] = '\0';
