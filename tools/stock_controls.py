@@ -864,9 +864,11 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # What has to be the same in the runs held against each other: what was flown, with what
 # and against which original. NEEDED of it has to be there as well, or two runs that lack
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
-# does not matter here; the original's random seed is not known at all.
+# does not matter here; the original's random seed is not known at all. "game start ms": whether
+# the games' clocks began at values drawn apart or all at the helper's one: with them apart
+# a shield just switched off stops nothing, on the original too (29 Dec, repairs 5).
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture", "mod")
+              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
@@ -876,6 +878,8 @@ def said(run, key):
     """What a run says of one of ALIKE_RUNS or MAY_DIFFER, as it is held against others.
     A link that only taps the packets, [0, 0], adds what no link adds."""
     value = run.get(key)
+    if key == "game start ms":      # each run draws its own values
+        return "drawn apart" if value else "None"
     return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
