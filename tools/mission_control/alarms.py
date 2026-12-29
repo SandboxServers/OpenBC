@@ -66,21 +66,30 @@ def of_sessions(snap, now):
                         s['last'], 'sessions')
 
 
+def standstill(snap, now):
+    """For how long the scheduler has written no status, 0 while it does: it writes one every few seconds."""
+    written = (snap.get('farm') or {}).get('written')
+    return now - written if written and now - written > 120 else 0
+
+
 def of_machines(snap, now):
     farm = snap.get('farm')
     if not farm:
         return
-    if farm.get('written') and now - farm['written'] > 120:
-        yield alarm('broken', 'scheduler', 'The scheduler has stopped writing',
-                    f'its status is {ago(now - farm["written"])} old; no machine gets work', farm['written'], 'fleet')
+
+    def error():
+        said = farm.get('refused')
+        return f'; its last error: {said["said"]}' if said and now - said['at'] < 300 else ''
+    old = standstill(snap, now)
+    if old:                     # flights may go on: only what is told of them has stopped
+        yield alarm('broken', 'scheduler', 'The figures of the test machines stand still',
+                    f'the scheduler last wrote them {ago(old)} ago; it has stopped or cannot write{error()}', farm['written'], 'fleet')
         return                  # what it says of the machines is as old
     silent = [now - m['heard'] for m in farm['machines']]
     hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
     if hush:
-        said = farm.get('refused')
-        said = f'; its last error: {said["said"]}' if said and now - said['at'] < 300 else ''
         yield alarm('broken', 'handsout', 'The scheduler hands out nothing',
-                    f'it runs, but no machine has had an answer for {ago(min(silent))}{said}', now - min(silent), 'fleet')
+                    f'it runs, but no machine has had an answer for {ago(min(silent))}{error()}', now - min(silent), 'fleet')
     for m in farm['machines']:
         name = m['name']
         if hush:
@@ -113,7 +122,10 @@ def of_flights(snap, now):
     f = snap.get('flights')
     if not f:
         return
+    old = standstill(snap, now)
     for q in f['queues']:
+        if old and q.get('where') == 'farm':        # they may have landed long ago, nobody was told
+            continue
         for j in q['jobs']:
             limit = max(3 * j['typical'], 600)
             if j['state'] == 'run' and j['elapsed'] > limit:
@@ -121,7 +133,7 @@ def of_flights(snap, now):
                             f'{ago(j["elapsed"])}, usually {ago(j["typical"])}', now - j['elapsed'], 'tests')
     running = [j for q in f['queues'] for j in q['jobs'] if j['state'] == 'run' and j['elapsed'] > 1200]
     newest = max((r['end'] for r in f['recent']), default=0)
-    if running and newest and now - newest > 1200:
+    if running and newest and now - newest > 1200 and not old:
         yield alarm('watch', 'nothing-ends', f'No flight has ended for {ago(now - newest)}',
                     'while some have been flying longer than that', newest, 'tests')
     recent = [r for r in f['recent'] if now - r['end'] < 1800]

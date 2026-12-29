@@ -97,6 +97,17 @@ class Alarms(unittest.TestCase):
         snap['farm']['written'] = NOW - 600
         snap['farm']['machines'][0]['heard'] = NOW - 600
         self.assertEqual(keys(snap), {'scheduler'})
+        snap['farm']['refused'] = {'at': NOW - 5, 'said': "KeyError('worker')"}
+        self.assertIn("KeyError('worker')", alarms.look(snap, NOW)[0]['detail'])
+        self.assertNotIn('KeyError', json.dumps(web.public(dict(snap, alarms=alarms.look(snap, NOW)))))
+
+    def test_old_figures_make_no_flight_of_the_farm_too_long(self):
+        for where, old, found in (('farm', 3, True), ('farm', 600, False), ('this-pc', 600, True)):
+            snap = quiet()
+            snap['farm']['written'] = NOW - old
+            snap['flights']['queues'][0]['where'] = where
+            snap['flights']['queues'][0]['jobs'][0].update(elapsed=2000)
+            self.assertEqual(any(k.startswith('stuck:') for k in keys(snap)), found, (where, old))
 
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))
@@ -1570,7 +1581,7 @@ class Designs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
-        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const silentFarm = ', 'const kindLines = ')]
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ')]
         script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
