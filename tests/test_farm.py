@@ -1157,6 +1157,17 @@ def test_caps():
             record["thread"].join(30)
 
 
+def test_old_helper():
+    """A helper from before the service-account fix goes to no Windows machine that joined."""
+    with Round() as r:
+        for n, text in enumerate((b"MZ old", b"MZ _wcsnicmp")):
+            mark = r.farm.store.add({"openbc-clock.dll": text})
+            r.farm.machines["mars"] = {"info": {"system": "Windows-2019Server"}}
+            assert r.farm.cannot_start("mars", {"programs": mark}) is (n == 0)
+            r.farm.machines["mars"] = {"info": {"system": "Linux-6"}}
+            assert not r.farm.cannot_start("mars", {"programs": mark})
+
+
 def test_desktop_script_order():
     """What runs as administrator runs from a folder nobody else can write to."""
     with open(os.path.join(ROOT, "tools", "farm", "desktop.ps1"), encoding="utf-8") as f:
