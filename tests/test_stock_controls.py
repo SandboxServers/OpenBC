@@ -473,7 +473,7 @@ def test_what_stops():
     ran = {"openbc_build": "a", "games crashed": 1, "server": "ours"}
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
-            json.dump(dict(record()(1), **ran, **{"kept up": False}), f)
+            f.write(json.dumps(dict(record()(1), **ran, **{"kept up": False})))
         with contextlib.redirect_stdout(io.StringIO()):
             assert stock_controls.broke([record()(0), dict(record()(1), **ran)], [folder],
                                         "a", "b") == stock_controls.TO_CONFIRM
@@ -484,7 +484,7 @@ def test_what_stops():
         for n, (build, server) in enumerate((("b", "ours"), ("a", "stock"), ("a", "ours"))):
             os.mkdir(os.path.join(folder, str(n)))
             with open(os.path.join(folder, str(n), "run.json"), "w", encoding="utf-8") as f:
-                json.dump(dict(runs[0], openbc_build=build, server=server), f)
+                f.write(json.dumps(dict(runs[0], openbc_build=build, server=server)))
         again = [os.path.join(folder, str(n)) for n in range(3)]
         judged = [runs[1], runs[0]]
         with contextlib.redirect_stdout(io.StringIO()):
@@ -492,7 +492,7 @@ def test_what_stops():
             assert stock_controls.broke(judged, again, "a", "b") == DIFFERENT
         # nor one of a machine that was not judged fit to fly it
         with open(os.path.join(again[2], "run.json"), "w", encoding="utf-8") as f:
-            json.dump(dict(runs[0], **{"machine trusted": False}), f)
+            f.write(json.dumps(dict(runs[0], **{"machine trusted": False})))
         with contextlib.redirect_stdout(io.StringIO()):
             assert stock_controls.broke(judged, again, "a", "b") == stock_controls.TO_CONFIRM
 
@@ -666,11 +666,11 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                     f.write("1000\tstock:client\tship\t0x3FFFFFFF\tStarbase\t-\t"
                             + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
-                json.dump(steps, f)
+                f.write(json.dumps(steps))
                 f.write("\n" * i)       # each run is a recording of its own
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
-                    json.dump(about(i), f)
+                    f.write(json.dumps(about(i)))
         twins = []
         for n, steps in enumerate([ours] if again is None else again):
             twins.append(shutil.copytree(paths[1], os.path.join(folder, f"again{n}")))
@@ -1178,7 +1178,21 @@ def scene_by_itself(name):
                         starbase=middle) == MATCHED]
 
 
+def case(at):
+    """The verdict on the at-th of CASES and then ALTERED, for a process of the pool."""
+    _, scene, original, ours, more, _ = (CASES + ALTERED)[at]
+    return compare(scene, original, ours, *more)
+
+
 def main():
+    # A hundred scenes and the cases take minutes in a row
+    with ProcessPoolExecutor(4) as together:
+        ahead = together.map(case, range(len(CASES) + len(ALTERED)))
+        scenes_ahead = together.map(scene_by_itself, scenes.SCENES)
+        return checks(ahead, scenes_ahead)
+
+
+def checks(verdicts, by_scene):
     results = []
 
     def check(name, got, want):
@@ -1192,10 +1206,8 @@ def main():
     test_early_end()
     test_round_over()
     test_events_some_originals_show()
-    for name, scene, original, ours, more, want in CASES:
-        check(name, compare(scene, original, ours, *more), want)
-    for name, scene, original, ours, more, want in ALTERED:
-        check(name, compare(scene, original, ours, *more), want)
+    for (name, *_, want), got in zip(CASES + ALTERED, verdicts):
+        check(name, got, want)
     for name, got, want in starbases(results):
         check(name, got, want)
     helped = record()
@@ -1247,11 +1259,10 @@ def main():
     check("what was seen takes no difference away",
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
-    with ProcessPoolExecutor(4) as together:        # a hundred scenes take minutes in a row
-        for name, whole, idle in together.map(scene_by_itself, scenes.SCENES):
-            check(f"{name}: all that has to happen does", whole, MATCHED)
-            if idle is not None:
-                check(f"{name}: no step may come to nothing on both", idle, [])
+    for name, whole, idle in by_scene:
+        check(f"{name}: all that has to happen does", whole, MATCHED)
+        if idle is not None:
+            check(f"{name}: no step may come to nothing on both", idle, [])
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
     for server, want in (("stock", MATCHED), ("ours", NO_COMPARISON)):
         check(f"calibrating against a run of {server}",
