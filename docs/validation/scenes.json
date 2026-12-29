@@ -11970,5 +11970,211 @@
     }
    ]
   }
+ ],
+ "probe1": [
+  {
+   "version": 1,
+   "about": "SENSE-03, the probe half: a Sovereign (range 2400, identification within 1200) comes to 1500 from a Sovereign at rest, launches a probe (range 1000, so identification within 500) toward it and is put 6000 away before anything is identified. Predicted from the source: the other ship is not seen from 6000 until the probe is within 1000 of it; then it is visible to the far ship, and known once the probe is within 500. What the other player's game shows of the probe is read too.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 6000 0",
+     "team": 0,
+     "senses": 1
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 100 -1500 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "probe",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beside Beta 0 -6000 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "about": "SENSE-03, the probe half. Version 1 showed that a probe stays where it is launched. A Sovereign launches one at rest and goes 6000 away; the other ship, never near it before, is then put at distances from the probe (its range 1000, identification within 500). Predicted from the source: seen by the far ship at 800 but not known, known after 4 s at 400, still seen at 1500 because it is known outside a nebula. A second ship's game is read for the probe.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 6000 0",
+     "team": 0,
+     "senses": 1
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "probe",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "place 0 -6000 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta place 0 1500 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta place 0 800 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta place 0 1100 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta place 0 400 0",
+     "watch": 12,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta place 0 1500 0",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
