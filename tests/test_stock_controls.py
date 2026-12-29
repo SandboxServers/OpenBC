@@ -6,6 +6,7 @@ import io
 import json
 import math
 import os
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -45,6 +46,41 @@ def test_systems():
         found = stock_controls.measured(step, "alpha", "hurt")
         assert found["Beta's system 1"] == ("system", 40.0, 100.0)
         assert not stock_controls.measured(step, "alpha", "gear")
+
+
+FAKE_BOT = """
+import os, sys, time
+seen = 0
+while True:
+    with open(sys.argv[1]) as f:
+        lines = f.read().splitlines()
+    for line in lines[seen:]:
+        number, words = line.split(" ", 1)
+        print("chatter")
+        print("order", number, "failed" if words == "fly x" else "done", flush=True)
+        if words == "quit":
+            sys.exit(0)
+    seen = len(lines)
+    time.sleep(0.05)
+"""
+
+
+def test_bot_seat():
+    """What the scene tells Beta's seat reaches a bot, and its answer comes back."""
+    with tempfile.TemporaryDirectory() as top:
+        orders, output = (os.path.join(top, x) for x in ("beta.orders", "bot.out"))
+        open(orders, "w").close()
+        with open(output, "w") as out:
+            process = subprocess.Popen([sys.executable, "-c", FAKE_BOT, orders], stdout=out)
+        seat = stock_controls.BotSeat(process, orders, output)
+        try:
+            assert seat.act("fly 50") == "done"
+            assert seat.act("fly x") == "failed"
+            assert seat.quit() and process.returncode == 0
+            assert seat.act("fly 0", 1) == "no answer"
+        finally:
+            if process.poll() is None:
+                process.kill()
 
 
 def play(name):
@@ -853,6 +889,7 @@ def main():
 
     test_spoiled()
     test_systems()
+    test_bot_seat()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

@@ -62,7 +62,7 @@ SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c \
                 $(MODULE_LOADER_SRC)
 
-BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c
+BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
 BOT_SRC      := src/bot/main.c $(BOT_LIB_SRC)
 REPLAY_SRC   := src/bot/replay.c src/bot/bot_client.c
 

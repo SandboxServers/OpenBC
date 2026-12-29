@@ -69,6 +69,12 @@ class BotProof(unittest.TestCase):
         with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)):
             self.assertIsNone(bot_proof.values("anywhere"))
 
+    def test_a_run_outside_its_limit_has_no_values(self):
+        about = {"scene": "s", "speed": 4}
+        with mock.patch.object(bot_proof.grader, "load", lambda f: ([{}], about)), \
+                mock.patch.object(bot_proof.grader, "outside_limit", lambda a: "halted"):
+            self.assertIsNone(bot_proof.values("anywhere"))
+
     def test_one_folder_twice(self):
         client, bot = self.runs("client", 16), self.runs("bot", 16)
         verdict, lines = self.judge(client + client[:1], bot)

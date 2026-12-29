@@ -671,7 +671,7 @@ static void fire_torpedo(bot_ship_t *s, const bot_target_t *target,
         t->fired = s->torpedo_fired = s->weapon_time;
         if (s->store[s->st.torpedo_type] > 0) s->store[s->st.torpedo_type]--;
         for (int place = 0; place < tube_holds(ss); place++) {
-            if (t->reload[place] > 0.0f) continue;
+            if (t->reload[place] >= 0.0f) continue;     /* 0: just begun */
             t->reload[place] = 0.0f;
             break;
         }

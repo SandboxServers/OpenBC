@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, builds, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, sessions
+from . import alarms, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -43,6 +43,7 @@ class Board:
         self.config = config
         self.processes = {}
         self.unshipped_of = (None, [])
+        self.clashes = clashes.Clashes(config)
         self.host = machines.Host(config)
         self.sessions = sessions.Sessions(config)
         self.flights = flights.Flights(config)
@@ -62,6 +63,7 @@ class Board:
             ('repo', 'the branches', 60, lambda: repo.look(config), 300),
             ('pulls', 'the pull requests', 120, lambda: repo.pulls(config), 600),
             ('unshipped', 'the work not in a pull request', 90, self.read_unshipped, 450),
+            ('clashes', 'the changes that meet', 120, self.read_clashes, 600),
             ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
@@ -107,6 +109,12 @@ class Board:
         if key != self.unshipped_of[0]:
             self.unshipped_of = (key, repo.unshipped(self.config, branches['local'], listed['pulls']))
         return self.unshipped_of[1]
+
+    def read_clashes(self):
+        branches = self.by_name['repo'].data
+        if not branches:
+            raise NotYet()
+        return self.clashes.look(branches['local'])
 
     def handover(self):
         """What changed since the owner last looked."""
