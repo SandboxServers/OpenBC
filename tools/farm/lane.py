@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import time
+import zlib
 
 import wire
 
@@ -41,6 +42,16 @@ def told(said):
     if isinstance(said.get("last"), list):
         out["last"] = [str(x)[:200] for x in said["last"][-5:]]
     return out
+
+
+def session_id(worker, number):
+    """c-HOST-N, at most 32 letters as a job's id is: a long name is cut, never the number,
+    and a checksum of the whole name keeps two that begin alike apart."""
+    ident = f"c-{worker}-{number}"
+    if len(ident) <= 32:
+        return ident
+    tail = f"-{zlib.crc32(worker.encode()):08x}-{number}"
+    return f"c-{worker[:30 - len(tail)]}{tail}"
 
 
 def glimpse(path, default):
@@ -88,7 +99,7 @@ class SchedulerLane:
             return [], end
         counts = wire.read_json(self.path("campaign-next.json"), {})
         number = counts.get(worker, 0)
-        job = {"id": f"c-{worker}-{number}"[:32], "runner": "campaign", "scene": "campaign",
+        job = {"id": session_id(worker, number), "runner": "campaign", "scene": "campaign",
                "mark": "", "server": "ours", "other": "client", "speed": 1, "seed": 0,
                "minutes": 240, "switches": [], "draw": False, "tap": False, "link": {},
                "session": number, "build": build["name"],
