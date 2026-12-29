@@ -1439,6 +1439,7 @@ def readings(found):
             if " | " in text:
                 left, ours = text.rsplit(" | ", 1)
                 text, known = left.split(": ", 1) if ": " in left else (left, "")
+                known, ours = known.removeprefix("original "), ours.removeprefix("ours ")
                 try:
                     values = [float(x) for x in known.replace(" to ", " or ").split(" or ")]
                     way = "+" if float(ours) > max(values) else \
@@ -1541,6 +1542,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    differences = known_differences((name or about[0]["scene"]).split()[0])
     # Before grading ours: how often an original differs from the other originals.
     originals, odd = runs[:-1], 0
     picks = range(min(len(originals), 12))
@@ -1553,8 +1555,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
                                            names[:i] + names[i + 1:-1] + [names[i]],
                                            {}, collections.Counter())))
         print(f"an original differs from the others in {odd} of {len(picks)}")
+    # What is recorded as known neither needs confirming nor confirms.
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
-                          collections.Counter()))
+                          collections.Counter(), differences, []))
     confirmed = {key for key, (_, sure) in mine.items() if sure}
     for run in others:
         steps, x = load(run)
@@ -1571,7 +1574,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
             print(f"note: {run} cannot confirm: {why}")
             continue
         theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
-                                there, names[:-1] + [run], {}, collections.Counter()))
+                                there, names[:-1] + [run], {}, collections.Counter(),
+                                differences, []))
         confirmed |= {key for key, (way, _) in mine.items()
                       if key in theirs and theirs[key][0] == way}
 
@@ -1579,7 +1583,6 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
     in_groups, within, open_ones = {}, collections.Counter(), []
-    differences = known_differences((name or about[0]["scene"]).split()[0])
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
                                         in_groups, within, differences, open_ones)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))
