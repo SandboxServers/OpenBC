@@ -9,6 +9,7 @@
 #include "bot/bot_ship.h"
 #include "bot/bot_mind.h"
 #include "bot/bot_orders.h"
+#include "openbc/hull.h"
 #include "openbc/combat.h"
 #include "openbc/opcodes.h"
 #include "bot/world_view.h"
@@ -1173,6 +1174,38 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT(ev.contacts[0].dir_x * ev.contacts[1].dir_x < 0);
 }
 
+/* The Starbase's sphere is several times its hull: held off by the sphere, an attacker
+ * stops 170 from its middle and no bot ever comes near it. */
+TEST(an_attacker_comes_close_to_a_stations_hull)
+{
+    static bot_ship_t galaxy;
+    bot_obstacle_t base;
+    bc_vec3_t point;
+    const bc_ship_class_t *station;
+
+    ASSERT(load_ships());
+    station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.size = station->radius;
+    base.mass = station->mass;
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_hull_pose_t pose = { station, base.pos, base.fwd, base.up };
+
+    galaxy = *galaxy_at(300.0f, 0.0f, 20.0f);
+    galaxy.behavior = BOT_ATTACK;
+    for (int tick = 0; tick < 1800; tick++) {
+        bot_ship_look_out(&galaxy, &base, 1);
+        bot_ship_fly(&galaxy, &base, 0.1f);
+        ASSERT(bc_hull_nearest(&pose, galaxy.st.pos, &point) > 8.0f);
+    }
+    f32 off = bc_hull_nearest(&pose, galaxy.st.pos, &point);
+    ASSERT(off < 60.0f);
+}
+
 /* Ships are far from round: an Akira over a Galaxy is met far closer than one behind it.
  * That touches it 5.5 away on the original. */
 TEST(hulls_meet_as_hulls)
@@ -2167,6 +2200,7 @@ TEST_MAIN_BEGIN()
     RUN(being_rammed_pushes_the_bot_away);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
+    RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);

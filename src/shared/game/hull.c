@@ -505,6 +505,33 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
         if (!bit(outside, n)) set_bit(h->solid, n);
 }
 
+f32 bc_hull_nearest(const bc_hull_pose_t *ship, bc_vec3_t from, bc_vec3_t *point)
+{
+    const bc_hull_shape_t *h = &ship->cls->hull;
+    bc_vec3_t local = seen_from(ship, bc_vec3_sub(from, ship->pos));
+    bc_vec3_t near = { 0.0f, 0.0f, 0.0f };
+    f32 best = -1.0f;
+    int count = h->cells[0] * h->cells[1] * h->cells[2];
+    for (int cell = 0; cell < count; cell++) {
+        if (h->filled[cell / 8] == 0) {
+            cell |= 7;
+            continue;
+        }
+        if (!filled(h, cell)) continue;
+        bc_vec3_t p = filled_middle(h, cell);
+        bc_vec3_t d = bc_vec3_sub(p, local);
+        f32 off = bc_vec3_dot(d, d);
+        if (best >= 0.0f && off >= best) continue;
+        best = off;
+        near = p;
+    }
+    bc_vec3_t at = bc_vec3_scale(bc_vec3_cross(ship->fwd, ship->up), near.x);
+    at = bc_vec3_add(at, bc_vec3_scale(ship->fwd, near.y));
+    at = bc_vec3_add(at, bc_vec3_scale(ship->up, near.z));
+    *point = bc_vec3_add(ship->pos, at);
+    return best > 0.0f ? sqrtf(best) : 0.0f;
+}
+
 /* The corners of one hull in the solid of the other: how many, and the sum of their
  * places, seen from the other. */
 static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *sum)

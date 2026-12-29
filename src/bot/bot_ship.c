@@ -241,6 +241,23 @@ static void approach_speed(bot_ship_t *s, f32 wanted, f32 dt)
     s->st.speed = fmaxf(s->st.speed + diff, 0.0f);      /* at 125 % past class speed */
 }
 
+/* The way from this ship to another and how much of it is the other: the sphere it is
+ * met as. A station's sphere is far larger than the station, which hangs in the middle
+ * of it (the Starbase: 139 across the radius, its hull as near as 22), so there it is
+ * the way to the nearest of its hull. */
+static bc_vec3_t way_to(const bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
+{
+    if (o->cls && o->cls->max_speed <= 0.0f && o->cls->hull.known) {
+        bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
+        bc_vec3_t point;
+        bc_hull_nearest(&its, s->st.pos, &point);
+        *body = 0.0f;
+        return bc_vec3_sub(point, s->st.pos);
+    }
+    *body = o->radius;
+    return bc_vec3_sub(o->pos, s->st.pos);
+}
+
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
 {
     bool was = s->dodging;
@@ -248,12 +265,13 @@ void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
     s->dodging = false;
     if (s->behavior != BOT_ATTACK) return;
     for (int i = 0; i < count; i++) {
-        bc_vec3_t way = bc_vec3_sub(others[i].pos, s->st.pos);
+        f32 body;
+        bc_vec3_t way = way_to(s, &others[i], &body);
         f32 dist = bc_vec3_len(way);
         if (dist < 0.01f) continue;
         bc_vec3_t vel = bc_vec3_sub(bc_vec3_scale(s->st.fwd, s->st.speed), others[i].vel);
         f32 closing = bc_vec3_dot(vel, way) / dist;
-        f32 gap = dist - others[i].radius - bot_hull_reach(s->cls) -
+        f32 gap = dist - body - bot_hull_reach(s->cls) -
                   fmaxf(closing, 0.0f) * DODGE_LOOK_SEC;
         f32 least = DODGE_GAP + (was ? DODGE_CLEAR : 0.0f);
         if (gap >= least || (s->dodging && gap >= nearest)) continue;
@@ -305,8 +323,9 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
         if (!target) break;
         aim = target->pos;
         /* Never faster than the ship can still brake from. */
-        f32 left = bc_vec3_dist(aim, s->st.pos) - target->radius -
-                   bot_hull_reach(s->cls) -
+        f32 body;
+        bc_vec3_t way = way_to(s, target, &body);
+        f32 left = bc_vec3_len(way) - body - bot_hull_reach(s->cls) -
                    (s->behavior == BOT_COME ? COME_GAP : ATTACK_GAP);
         if (left > 0.0f)
             wanted = fminf(s->cls->max_speed, sqrtf(2.0f * s->cls->max_accel * left));
