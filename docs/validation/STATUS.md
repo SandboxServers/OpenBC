@@ -295,6 +295,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | Stream | Rules | Not there | Decides differently | Unread | Same | Flown on both | Agreed |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | combat | 40 | 9 | 36 | 1 | 1 |  |  |
+| engineering | 4 |  |  | 3 |  |  |  |
 | messages | 18 | 1 | 9 | 2 | 7 | 3 | 2 |
 
 ### High priority, not settled
