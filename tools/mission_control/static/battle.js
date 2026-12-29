@@ -51,19 +51,20 @@ function battleMount() {
   if (pick.dataset.of !== bare) { pick.innerHTML = opts; pick.dataset.of = bare; pick.value = want; }
   if (!box.dataset.on) { box.dataset.on = 1; battleHands(box); if (B.d && B.run === want) battleFill(); }
   if (B.run !== want || B.as !== me.signed_in) battleLoad(want);         // names need a sign-in: asked anew after one
+  else if (!B.d && B.error && Date.now() > B.again) battleLoad(want);
   if (!bframe) bframe = requestAnimationFrame(battleLoop);
 }
 async function battleLoad(run) {
   const as = me.signed_in;
   Object.assign(B, {run, as, whole: 0, d: null, error: '', follow: null, asked: Date.now()});
-  $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = '';
+  $('#bsay').textContent = 'Reading the flight out of the store…'; $('#bships').innerHTML = $('#bmore').innerHTML = $('#btags').innerHTML = $('#bwhat').innerHTML = ''; $('#bships').dataset.was = '';
   $('#bpick').value = run;
   try {
     const d = await api('api/battle?run=' + encodeURIComponent(run));
     if (B.run !== run || B.as !== as) return;
     battleTake(d); B.live = d.live; B.t = d.live ? B.end : B.start; B.play = d.live || !still();
     battleView3(); battleFill();
-  } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; $('#bsay').textContent = 'This flight cannot be shown: ' + e.message; } }
+  } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; B.again = Date.now() + 10000; $('#bsay').textContent = 'This flight cannot be shown: ' + e.message; } }
 }
 function battleTake(d) {
   B.d = d; B.shot = new Map();
@@ -98,7 +99,7 @@ async function battleMoreRows() {
     });
     for (const k of ['hits', 'marks', 'shots', 'landed']) { const have = new Set(B.d[k].slice(-300).map(String)), more = m[k].filter(r => !have.has(String(r))); B.d[k].push(...more); m[k] = more; }
     m.shots.forEach(s => B.shot.set(s[1], {from: s[2], path: [[s[0], s[4], s[5], s[6]]], end: null}));
-    battlePaths(m); battleEnds(); battleLine();
+    battlePaths(m); battleEnds(); B.d.live = m.live; battleLine();
   } catch { /* the next turn asks again; the age on the page tells how old this is */ }
 }
 
@@ -134,7 +135,7 @@ function battleLoop(ms) {
   if (document.hidden || ms - blast < 30) return;
   const dt = Math.min(.1, (ms - blast) / 1000); blast = ms;
   if (!B.d) return;
-  if (B.d.live && Date.now() - B.asked > 2000) battleMoreRows();
+  if (!B.d.over && Date.now() - B.asked > (B.d.live ? 2000 : 15000)) battleMoreRows();       // silent is not over: rows may come again
   const was = B.t;
   if (B.play && !B.seek) {
     if (B.live) { const to = B.end - 1; B.t = Math.abs(to - B.t) > 12 ? to : B.t + dt * Math.max(.2, 1 + (to - B.t) * .15); }
@@ -219,11 +220,11 @@ const bar = (v, c) => `<span class="bbar"><i style="width:${v ?? 0}%;background:
 function battleCards() {
   const html = B.d.players.map(p => {
     const mine = B.d.ships.filter(s => s.player === p.key), s = mine.find(x => shipAt(x, B.t)) || mine.filter(x => x.rows[0]?.[0] <= B.t).pop() || mine[0], q = shipAt(s, B.t), c = hueOf(s.key), lost = B.d.marks.some(m => m[1] === 'ship.lost' && m[2] === s.key && m[0] <= B.t);
-    if (!q) return `<button type="button" class="bship away" data-k="${s.key}" data-f="bc${s.key}"><b><i style="background:${c}"></i>${esc(shipName(s))}</b><span class="dim">${lost ? '✕ lost' : B.t < s.rows[0]?.[0] ? 'not here yet' : 'gone'}</span></button>`;
+    if (!q) return `<button type="button" class="bship away" data-k="${s.key}" data-f="bc${s.key}"><b><i style="background:${c}"></i>${esc(shipName(s))}</b><span class="dim">${p.who ? esc(p.who) + ' · ' : ''}${lost ? '✕ lost' : B.t < s.rows[0]?.[0] ? 'not here yet' : 'gone'}</span></button>`;
     const sys = Object.entries(systemsAt(s.key, B.t)).filter(([n, v]) => v < 100 && n !== 'Hull').sort((a, b) => a[1] - b[1]), off = sys.filter(x => x[1] <= 0).length;
     return `<button type="button" class="bship ${B.follow === s.key ? 'on' : ''}" data-k="${s.key}" data-f="bc${s.key}" aria-pressed="${B.follow === s.key}"><b><i style="background:${c}"></i>${esc(shipName(s))}</b><span class="num">${q.dying > 0 ? 'burning' : `hull ${Math.round(q.hull)} %`}</span>
       ${bar(q.hull, c)}<span class="faces" role="img" aria-label="shields: ${FACE.map((f, i) => `${f} ${Math.round(q.shields[i] ?? 0)} %`).join(', ')}">${FACE.map((f, i) => `<span><i style="height:${q.shields[i] ?? 0}%"${q.shields[i] < 25 ? ' class="low"' : ''}></i><em>${f}</em></span>`).join('')}</span>
-      <span class="dim sys">${q.cloak > 0 ? 'cloaked · ' : ''}${sys.length ? `${off ? `${off} system${off > 1 ? 's' : ''} out · ` : ''}worst: ${esc(sys[0][0])} ${Math.round(sys[0][1])} %` : 'every system whole'}</span></button>`;
+      <span class="dim sys">${p.who ? esc(p.who) + ' · ' : ''}${q.cloak > 0 ? 'cloaked · ' : ''}${sys.length ? `${off ? `${off} system${off > 1 ? 's' : ''} out · ` : ''}worst: ${esc(sys[0][0])} ${Math.round(sys[0][1])} %` : 'every system whole'}</span></button>`;
   }).join('');
   const box = $('#bships'); if (box.dataset.was === html) return; const f = document.activeElement?.dataset?.f; box.innerHTML = html; box.dataset.was = html; if (f?.startsWith('bc')) box.querySelector(`[data-f="${f}"]`)?.focus();
 }
@@ -245,9 +246,9 @@ function battleFill() {
     h += said('Where the shields were hit', `<div class="scroll"><table class="bface"><thead><tr><th></th>${FACE.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${f.map(([k, v]) => `<tr><th><i style="background:${hueOf(+k)}"></i>${esc(nameOf(+k))}</th>${v.map(x => `<td class="num"><span class="hb" style="width:${100 * x / top}%"></span>${big(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
   }
   if (d.tick.rows.length) h += said('The server’s time for a tick', battleTicks(d));
-  if (d.net.length) h += said('Each player’s line', `<div class="scroll"><table><thead><tr><th>player</th><th>sent to them</th><th>came from them</th><th>answer, usual</th><th>95 of 100 within</th><th>sent again</th></tr></thead><tbody>${d.net.map(n => `<tr><td>${n.slot}${d.ships.find(s => s.slot === n.slot) ? ` <span class="dim">${esc(d.ships.find(s => s.slot === n.slot).class)}</span>` : ''}</td><td class="num">${n.out == null ? '–' : (n.out * 8 / 1000 / d.long).toFixed(1) + ' kbit/s'}</td><td class="num">${n.in == null ? '–' : (n.in * 8 / 1000 / d.long).toFixed(1) + ' kbit/s'}</td><td class="num">${n.rtt == null ? '–' : Math.round(n.rtt) + ' ms'}</td><td class="num">${n.rtt95 == null ? '–' : Math.round(n.rtt95) + ' ms'}</td><td class="num">${n.resent ?? '–'}</td></tr>`).join('')}</tbody></table></div><p class="faint">Rates are over the whole flight. An answer waits for the other side’s next tick.</p>`);
+  if (d.net.length) h += said('Each player’s line', `<div class="scroll"><table><thead><tr><th>player</th><th>sent to them</th><th>came from them</th><th>answer, usual</th><th>95 of 100 within</th><th>sent again</th></tr></thead><tbody>${d.net.map(n => `<tr><td>${n.slot}${d.ships.find(s => s.slot === n.slot) ? ` <span class="dim">${esc(d.ships.find(s => s.slot === n.slot).class)}</span>` : ''}</td><td class="num">${n.bytes_out == null ? '–' : (n.bytes_out * 8 / 1000 / d.long).toFixed(1) + ' kbit/s'}</td><td class="num">${n.bytes_in == null ? '–' : (n.bytes_in * 8 / 1000 / d.long).toFixed(1) + ' kbit/s'}</td><td class="num">${n.rtt == null ? '–' : Math.round(n.rtt) + ' ms'}</td><td class="num">${n.rtt95 == null ? '–' : Math.round(n.rtt95) + ' ms'}</td><td class="num">${n.resent ?? '–'}</td></tr>`).join('')}</tbody></table></div><p class="faint">Rates are over the whole flight. An answer waits for the other side’s next tick.</p>`);
   if (d.words.length) { const top = d.words[0][1]; h += said('What the messages were', `<div class="bwords">${d.words.map(([n, b, c]) => `<span>${esc(n)}</span><span class="track"><i style="width:${Math.max(.4, 100 * b / top)}%"></i></span><span class="num">${big(b)} bytes</span><span class="num dim">${big(c)} times</span>`).join('')}</div>`); }
-  if (d.cut) h += none('This flight told more than is read at once: the latest part of its shots or hits is missing here.');
+  if (d.cut.length) h += none(`This flight told more than is read at once. The latest part is missing of its ${d.cut.join(', ')}.`);
   $('#bmore').innerHTML = h;
 }
 function battleTicks(d) {
