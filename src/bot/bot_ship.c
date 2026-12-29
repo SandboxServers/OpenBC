@@ -421,6 +421,18 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     f32 size = bc_vec3_len(s->push);
     s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
                           : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+
+    /* The spin of a blow turns the ship until the engines have stopped it. */
+    size = bc_vec3_len(s->spin);
+    if (size <= 0.0f) return;
+    bc_vec3_t by = bc_vec3_scale(s->spin, dt);
+    s->st.fwd = bc_vec3_normalize(bc_vec3_turned(s->st.fwd, by));
+    s->st.up = bc_vec3_turned(s->st.up, by);
+    s->st.up = bc_vec3_normalize(bc_vec3_sub(
+        s->st.up, bc_vec3_scale(s->st.fwd, bc_vec3_dot(s->st.up, s->st.fwd))));
+    step = s->cls->max_angular_accel * engines * dt;
+    s->spin = size > step ? bc_vec3_scale(s->spin, (size - step) / size)
+                          : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
 typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
@@ -498,6 +510,11 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (*touching) s->apart = bc_vec3_add(s->apart, change);
     else s->push = bc_vec3_add(s->push, change);
     *touching = true;
+    /* A push off the middle turns the ship too, as the server's bounce has it. */
+    if (s->cls->rotational_inertia > 0.0f)
+        s->spin = bc_vec3_add(s->spin, bc_vec3_scale(
+            bc_vec3_cross(bc_vec3_scale(toward, far), change),
+            s->cls->mass / s->cls->rotational_inertia));
     hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;
