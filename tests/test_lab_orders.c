@@ -198,7 +198,7 @@ TEST(the_starbase_takes_orders_too)
     remove(TRACK);
     ASSERT(in);
     ASSERT(hull > 2.0f && hull < 3.5f);     /* 6000 of 220000 */
-    ASSERT_EQ(g_listed, 1);             /* a destroyed system is announced as well */
+    ASSERT_EQ(g_listed, 2);     /* the sensors, destroyed, and the hull */
 }
 
 TEST(a_server_that_announces_itself_takes_no_orders)
