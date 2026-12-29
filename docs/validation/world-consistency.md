@@ -353,20 +353,20 @@ by 0.01 (95 of 100 under 0.21). No slowed line or clock is counted, nor the 6 s 
 ship appears or the lab's pilot puts it somewhere else (both servers are still gliding
 there about 3 s later, which no game does).
 
-Units, median / 95 of 100 / worst, only scene and ship types that both servers flew, each
+Units, median / 95 of 100 / worst (the "matched" table the tool prints), only scene and ship types that both servers flew, each
 weighted alike:
 
 | Told | Original | OpenBC |
 |---|---|---|
 | straight | 0.47 / 1.11 / 5 | 0.31 / 1.05 / 3 |
-| turning | 1.41 / 3.01 / 5 | 1.25 / 2.68 / 4 |
+| turning | 1.40 / 3.01 / 5 | 1.25 / 2.68 / 4 |
 | changing speed | 0.83 / 1.45 / 4 | 0.78 / 1.34 / 4 |
 | just stopped | 0.62 / 1.22 / 2 | 0.50 / 0.93 / 1 |
 | in contact | 0.50 / 0.88 / 2 | 0.49 / 0.84 / 1 |
 
 | Seen | Original | OpenBC |
 |---|---|---|
-| straight | 0.89 / 2.52 / 600 | 0.79 / 2.45 / 286 |
+| straight | 0.89 / 2.53 / 600 | 0.79 / 2.45 / 286 |
 | turning | 1.65 / 2.86 / 51 | 1.65 / 2.63 / 49 |
 | changing speed | 1.25 / 3.36 / 32 | 1.25 / 3.34 / 32 |
 | just stopped | 1.94 / 3.65 / 21 | 1.88 / 3.72 / 1359 |
@@ -383,8 +383,12 @@ Told while turning, by ship (median / 95):
 
 - A position is told 0.09 s behind the ship on the original and 0.07 s on ours (median,
   moving; 95 of 100 within 0.36 and 0.35), and seen 0.24 s behind on both.
-- The largest "seen" numbers were not looked into one by one. A thrown new ship (above)
-  is one known source of them.
+- The largest "seen" numbers, ours hundreds of units (looked through by the evidence
+  session, 2026-12-29): of 2,029 runs of ours at speed 1 on a clean line, three have a ship
+  at rest or in contact that far off, all of builds of 2026-12-27: u1-match (1,384; the
+  documented thrown new ship, above), d3-match (476) and m3-evening (698), where the watcher
+  keeps the ship far off while its owner sits at its start. No newer run shows it. The cause
+  in the last two was not looked into. Five more runs have one straight sample of 140 to 180.
 - Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
   tapped, so they are in "seen" only. Alone, three runs a server, turning: original 1.50 /
   2.29, ours 1.21 / 1.54.

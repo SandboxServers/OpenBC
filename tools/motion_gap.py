@@ -17,6 +17,9 @@ The control is the owner's own report, held against the same rows. It is what th
 itself is worth, and it sets the small shift between the two clocks of each run. A run
 whose control is bad is left out and counted.
 
+The last table matches like with like, which the two columns above it do not: only a motion,
+scene and species with enough samples on both servers, each weighted alike on both.
+
 Told apart by what the owner's ship was doing: straight, turning, changing speed, just
 stopped, at rest, and in contact (another ship near), and by the ship's species.
 """
@@ -349,6 +352,39 @@ def line(values):
                                          percent_of(values, 0.95), max(values))
 
 
+CELL = 20               # samples a server needs for a motion, scene and species to be matched
+
+
+def matched(used, about):
+    """{doing: (cells, {server: [(miss, weight)]})}: like held against like. A cell, one
+    motion of one species in one scene, counts as much on both servers."""
+    cells = collections.defaultdict(lambda: {"stock": [], "ours": []})
+    for run, _, _, samples in used:
+        server, scene = about[run][0], about[run][1]
+        for _, kind, doing, miss, _, _ in samples:
+            if doing != "at rest" and server in ("stock", "ours"):
+                cells[doing, scene, kind][server].append(miss)
+    out = {}
+    for (doing, _, _), by in cells.items():
+        least = min(len(v) for v in by.values())
+        if least < CELL:
+            continue
+        count, pooled = out.setdefault(doing, [0, {"stock": [], "ours": []}])
+        out[doing][0] += 1
+        for server, values in by.items():
+            pooled[server] += [(x, least / len(values)) for x in values]
+    return out
+
+
+def weighted(pairs, share):
+    total, sofar = sum(w for _, w in pairs), 0.0
+    for value, weight in sorted(pairs):
+        sofar += weight
+        if sofar >= share * total:
+            return value
+    return max(v for v, _ in pairs)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -404,6 +440,13 @@ def main():
         for name in sorted(groups):
             if len(groups[name]) >= 30:
                 print("%-32s %s" % (name, line(groups[name])))
+    print("\nmatched by motion, scene and species; median / 95% / worst")
+    print("%-18s %5s  %-24s %-24s" % ("", "cells", "stock", "ours"))
+    for doing, (count, pooled) in sorted(matched(used, about).items()):
+        print("%-18s %5d  %-24s %-24s" % ((doing, count) + tuple(
+            "%.2f / %.2f / %.2f" % (weighted(pooled[s], 0.5), weighted(pooled[s], 0.95),
+                                    max(v for v, _ in pooled[s]))
+            for s in ("stock", "ours"))))
     return 0
 
 
