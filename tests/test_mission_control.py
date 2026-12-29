@@ -4,6 +4,7 @@ Each alarm is shown both ways: the trouble raises it, and the same state without
 does not."""
 import copy
 import http.client
+import http.server
 import io
 import ipaddress
 import json
@@ -16,9 +17,10 @@ import threading
 import time
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, board, builds, config, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, builds, config, flights, history, records, repo, scoreboard, sessions, telemetry, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -182,8 +184,81 @@ class Folders(unittest.TestCase):
         self.actions.run('again', {'id': 'j1-1'}, 'test')
         got = dict(self.inbox())
         self.assertEqual(got['.pause']['machine'], 'alpha')
-        self.assertEqual(got['.cancel'], {'what': 'combat'})
+        self.assertEqual(got['.cancel'], 'combat')
         self.assertEqual(got['.again'], {'id': 'j1-1'})
+
+    def test_the_scheduler_itself_cancels(self):
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'farm'))
+        import scheduler
+        said = []
+        farm = scheduler.Farm(self.config.farm, said.append)
+        farm.queue = {'j1-0': {'name': 'ab1-ram', 'owner': 'combat', 'state': 'queued', 'job': {}},
+                      'j2-0': {'name': 'zz1-ram', 'owner': 'other', 'state': 'queued', 'job': {}}}
+        self.actions.run('cancel', {'what': 'combat'}, 'test')
+        farm.take_in()
+        self.assertEqual([r['state'] for r in farm.queue.values()], ['failed', 'queued'])
+        self.assertEqual(said, [])          # nothing set aside
+
+    def test_a_second_try_is_counted_from_its_own_folder(self):
+        out = os.path.join(self.dir, 'out')
+        for name, hours in (('s1', 1), ('s1-again1', 2)):
+            os.makedirs(os.path.join(out, name))
+            self.write(os.path.join(out, name), 'session.json', json.dumps({'server': 'ours', 'hours': hours}))
+            self.write(os.path.join(out, name), 'server.log', '')
+        record = {'job': {'runner': 'campaign'}, 'worker': 'alpha', 'state': 'done', 'out': out, 'name': 's1',
+                  'started': 1, 'ended': 9, 'folders': [os.path.join(out, 's1'), os.path.join(out, 's1-again1')]}
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': record}))
+        self.config.campaign_hosts = {'alpha': ['', '']}
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 2)
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': {k: v for k, v in record.items() if k != 'folders'}}))
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
+
+    def test_how_long_a_flight_took(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
+        os.makedirs(d)
+        now = time.time()
+        for name, at in (('first.log', now), ('console.txt', now + 100)):
+            self.write(d, name, '')
+            os.utime(os.path.join(d, name), (at, at))
+        (_, seconds, _), = flights.Recordings(self.config).look().values()
+        self.assertAlmostEqual(seconds, 100, delta=5)
+        os.utime(d)                         # as when a file is added after it
+        self.assertAlmostEqual(now, flights.began(d), delta=5)
+
+    def test_every_part_is_remembered_whatever_another_waits_for(self):
+        h = history.History(self.config)
+        snap = lambda at, **more: {'now': at, 'starting': ['x'], 'host': {'cpu': 5}, 'pulls': {'pulls': []}, **more}
+        one = {'pulls': [{'number': 1, 'state': 'open', 'title': 'first'}]}
+        alarm = [{'key': 'k', 'kind': 'broken', 'title': 'late'}]
+        h.note(snap(1000.0, alarms=[]))
+        h.note(snap(1100.0, alarms=alarm, pulls=one))       # the first pull request there ever was
+        self.assertEqual([e['text'] for e in h.events()], ['PR #1 opened: first'])
+        with h.open() as db:
+            self.assertEqual(db.execute("select count(*) from sample where name='cpu'").fetchone()[0], 2)
+        h.note(snap(1700.0, alarms=[], pulls=one))          # that source never came: go on without it
+        h.note(snap(1800.0, alarms=alarm, pulls=one))
+        self.assertEqual(h.events()[0]['text'], 'late')
+
+    def test_the_passcode_file_is_the_owners_alone(self):
+        path = os.path.join(self.dir, 'code.txt')
+        self.write(self.dir, 'code.txt', 'an older and longer passcode than the next one')
+        os.chmod(path, 0o644)
+        with auth.private(path) as f:
+            f.write('new')
+        self.assertEqual(flights.read_text(path), 'new')
+        if os.name == 'nt':
+            return                          # Windows has no such modes
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        door = auth.Auth(self.config.state)
+        door.sign_in(door.set_code(), 'x')
+        self.assertEqual({os.stat(p).st_mode & 0o777 for p in (door.code_path, door.sessions_path)}, {0o600})
+
+    def test_why_a_machine_is_paused_is_not_for_strangers(self):
+        m = {'name': 'alpha', 'by_hand': {'since': 5, 'why': SECRET}, 'waits': 'paused by hand: ' + SECRET, 'paused': None}
+        own = {'name': 'beta', 'by_hand': None, 'waits': SECRET, 'paused': SECRET}
+        got = web.public({'farm': {'machines': [m, own]}, 'alarms': []})
+        self.assertNotIn(SECRET, json.dumps(got))
+        self.assertEqual([x['waits'] for x in got['farm']['machines']], ['paused by hand', 'takes no new work'])
 
     def test_a_stopped_scheduler_is_told_nothing(self):
         self.farm['written'] = time.time() - 900
@@ -314,6 +389,23 @@ class Door(unittest.TestCase):
         auth.Auth(self.dir).set_code()              # as "passcode" does, in another process
         self.assertIsNone(self.door.check(cookie))
 
+    def test_a_sign_in_under_way_does_not_undo_a_new_passcode(self):
+        cookie, _ = self.sign_in()
+        real = auth.digest
+
+        def slow(code, salt):               # the passcode is changed while this one is checked
+            auth.digest = real
+            auth.Auth(self.dir).set_code()
+            return real(code, salt)
+        auth.digest = slow
+        try:
+            late, _ = self.door.sign_in(self.code, '203.0.113.7')
+        finally:
+            auth.digest = real
+        self.assertIsNone(self.door.check(cookie))
+        self.assertIsNone(self.door.check(f'{auth.COOKIE}={late}'))
+        self.assertIsNone(auth.Auth(self.dir).check(cookie))
+
     def test_who_is_let_in(self):
         def allowed(here, client, host):
             class Request:
@@ -400,6 +492,40 @@ class VanishedBranch(unittest.TestCase):
             repo.run = kept
 
 
+class Pulls(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        kept = repo.run
+        self.addCleanup(setattr, repo, 'run', kept)
+
+    def test_all_open_ones_are_listed(self):
+        def answer(command, where):
+            if command[0] != 'gh':
+                return ''
+            some = range(1, 41) if 'open' in command else range(41, 56)
+            return json.dumps([{'number': n, 'title': 't', 'headRefName': 'b', 'headRefOid': 'c', 'statusCheckRollup': [],
+                                'state': 'OPEN' if 'open' in command else 'MERGED'} for n in some])
+        repo.run = answer
+        got = repo.pulls(type('C', (), {'repo': '.'}))['pulls']
+        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 55))
+
+    def test_one_head_not_fetched_hides_no_other(self):
+        def git(*args):
+            return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('checkout', '-q', '-b', 'work/x')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        branch = {'name': 'work/x', 'ahead': 1, 'at': time.time(), 'unpushed': 1}
+        pull = lambda head: {'state': 'open', 'head': head, 'branch': 'other'}
+        config_ = type('C', (), {'repo': self.dir})
+        self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
+        self.assertEqual(len(repo.unshipped(config_, [branch], [pull('1' * 40)])), 1)
+
+
 class Waiting(unittest.TestCase):
     def test_waiting_for_another_source_is_not_a_fault(self):
         def not_yet():
@@ -428,6 +554,31 @@ class Telemetry(unittest.TestCase):
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_the_password_follows_no_redirect(self):
+        asked = []
+
+        class Elsewhere(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                asked.append(self.path)
+                self.rfile.read(int(self.headers.get('Content-Length') or 0))
+                self.send_response(302 if self.path == '/' else 200)
+                self.send_header('Location', '/other')
+                self.end_headers()
+
+            do_GET = do_POST
+
+            def log_message(self, *_):
+                pass
+        server = http.server.HTTPServer(('127.0.0.1', 0), Elsewhere)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        with open(self.path, 'w', encoding='utf-8') as f:
+            json.dump({'url': f'http://127.0.0.1:{server.server_address[1]}/', 'user': 'r', 'password': 'p'}, f)
+        with self.assertRaises(RuntimeError) as caught:
+            telemetry.look(self.path)
+        self.assertEqual((asked, str(caught.exception)), (['/'], 'the store answered 302'))
 
     def test_a_failure_names_neither_address_nor_password(self):
         def down(request, timeout):
@@ -470,9 +621,11 @@ class Build(unittest.TestCase):
         b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
         ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
+                         {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
         check = {'name': 's', 'checks': [{'at': time.time(), 'ok': True}]}
         got = b.look([check], ends, jobs, {'beta': 'camp-1'})
+        self.assertEqual((got['machines'].get('gamma'), got['machines']['alpha']['last']), (None, ''))   # the original's
         one = next(u for u in got['used'] if u['build'] == 'next 8f663ba')
         self.assertEqual((one['flying'], one['done'], one['recorded'], one['machines']), (1, 0, 1, ['alpha']))
         self.assertEqual(got['machines']['beta']['now'], ['camp-1'])

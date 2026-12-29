@@ -92,6 +92,10 @@ def fight(args, out, state, sink):
     spread = [tuple(map(int, x)) for x in re.findall(
         r"half under (\d+) us, 95% under (\d+), 99% under (\d+)", text)]
     lost = re.search(r"(\d+) events were lost", text)
+    # A run too short for its reports would show no ticks, none late, and so no cost.
+    if not minutes or len(minutes) < args.seconds // 60 or len(spread) != len(minutes):
+        raise SystemExit("%s was not measured: %d reports of a minute in %s"
+                         % (state, len(minutes), log))
     ticks = sum(m[0] for m in minutes)
     # of several minutes, the worst percentiles
     return {"state": state, "ticks": ticks,

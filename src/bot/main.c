@@ -333,11 +333,17 @@ static void track_world(void)
 
 /* Move a bot that nobody gave a place out of a planet, a sun or a rock. The whole row
  * is the step, so that no two bots end up in one place. */
+static bc_world_t g_map;         /* of the system being played; empty without data */
+
 static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
 {
-    static bc_world_t map;
-    if (b->placed || !bc_world_load(&map, g_data, system)) return;
-    for (int i = 0; i < 100 && !bc_world_is_free(&map, b->start, cls->radius); i++)
+    static int loaded;
+    if (loaded != system) {
+        loaded = system;
+        if (!bc_world_load(&g_map, g_data, system)) memset(&g_map, 0, sizeof(g_map));
+    }
+    if (b->placed) return;
+    for (int i = 0; i < 100 && !bc_world_is_free(&g_map, b->start, cls->radius); i++)
         b->start.x -= (f32)(g_bot_count * g_spacing);
 }
 
@@ -389,13 +395,18 @@ static void spawn(bot_t *b, u32 now)
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
     }
-    b->ship.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    for (u8 kind = 0; kind < BC_MAX_AMMO_TYPES; kind++)
+        b->ship.kinds[kind] = bc_registry_get_torpedo(&g_reg, cls, kind);
+    b->ship.torpedo = b->ship.kinds[0];
     memset(b->touching, 0, sizeof(b->touching));
     for (int i = 0; i < cls->subsystem_count; i++) {
         if (strcmp(cls->subsystems[i].type, "pulse_weapon") != 0) continue;
         const bc_projectile_def_t *bolt =
             bc_registry_find_projectile(&g_reg, cls->subsystems[i].projectile);
-        if (bolt) b->ship.pulse_speed = bolt->launch_speed;
+        if (bolt) {
+            b->ship.pulse_speed = bolt->launch_speed;
+            b->ship.pulse_lifetime = bolt->lifetime;
+        }
     }
     bot_mind_new_ship(&b->mind);
     b->cloak_told = false;
@@ -500,6 +511,9 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
+        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
+                       bc_world_in_nebula(&g_map, b->ship.st.pos,
+                                          b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;
         health_table(s, at.cls, &its_hull);
         c->hull = its_hull >= 0.0f ? its_hull / 100.0f : 1.0f;
@@ -517,6 +531,8 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
                                                 count, dt, emit, b);
     if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
+        TEL("bot.move", b->net.slot, TEL_WHO("bot", b->net.name), TEL_N("move", b->mind.move),
+            TEL_S("name", bot_move_name(b->mind.move)), TEL_N("seconds", b->mind.move_sec));
         b->shown_move = (int)b->mind.move;
         LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
     }
@@ -649,9 +665,13 @@ static void tell_view(bot_t *b)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         /* A view changes only when the host says something: told then, and whole. */
-        const u32 now_is = (u32)s->present | (u32)s->exploding << 1 | (u32)s->cloak_bit << 2 |
-                           (((u32)(s->transform_updates + s->health_updates) << 3) ^
-                           ((u32)s->made << 20));
+        u32 now_is = 2166136261u;       /* of what the row below says, so any change tells */
+        const f32 said[] = { (f32)s->present, (f32)s->exploding, (f32)s->cloak_bit,
+                             (f32)s->made, (f32)s->health_updates, (f32)s->transform_updates,
+                             s->pos[0], s->pos[1], s->pos[2], s->fwd[0], s->fwd[1], s->fwd[2],
+                             s->speed };
+        for (size_t k = 0; k < sizeof(said); k++)
+            now_is = (now_is ^ ((const u8 *)said)[k]) * 16777619u;
         if (b->told_view[i] == now_is) continue;
         b->told_view[i] = now_is;
         if (!s->present) {
@@ -988,6 +1008,9 @@ done:
     if (capture_file) fclose(capture_file);
     bc_track_close();
     bc_tel_stop(3000);
+    if (bc_tel_dropped())
+        LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
+                 (unsigned long long)bc_tel_dropped());
     bc_net_shutdown();
     return rc;
 }

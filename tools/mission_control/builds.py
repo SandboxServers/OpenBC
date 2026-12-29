@@ -147,7 +147,8 @@ class Builds:
                 seen(b, end)
         for j in (farm or {}).get('jobs', []):
             name = label(j.get('build'))
-            if not name:
+            # The original server's flights carry the label too, but do not fly our build.
+            if not name or j.get('server') != 'ours':
                 continue
             state = {'leased': 'flying', 'queued': 'waiting', 'done': 'done', 'failed': 'broke'}.get(j.get('state'))
             m = machines.setdefault(j.get('machine'), {'now': set(), 'last': '', 'at': 0}) if j.get('machine') else None
@@ -156,8 +157,7 @@ class Builds:
                 of(name)['machines'].add(j['machine'])
             if m and (j.get('ended') or 0) > m['at']:
                 m['at'], m['last'] = j['ended'], name
-            # The original server's flights fly the same harness but not our build.
-            if j.get('server') != 'ours' or not state:
+            if not state:
                 continue
             b = of(name)
             b[state] += 1

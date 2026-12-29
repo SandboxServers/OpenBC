@@ -1200,7 +1200,7 @@ def test_telemetry():
         out = os.path.join(tmp, "fight")
         wire.write_json(os.path.join(out, "run.json"), {
             "machine": "barn", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
-            "began": 900})
+            "began": 900, "rc": 1, "ended": 960})
         wire.write_json(os.path.join(state, "machines.json"), {
             "barn": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
         wire.write_json(os.path.join(state, "queue.json"), {"a-0": {
@@ -1357,6 +1357,7 @@ def test_campaign_worker():
             f.write(FAKE_SESSION)
         who = worker.Worker.__new__(worker.Worker)
         who.folder, who.running, who.live = tmp, {}, {}
+        who.ports, who.counting = {}, threading.Lock()
         who.python, who.config = sys.executable, {"name": "barn", "priority": "below",
                                                   "campaign": None, "slots": 2}
         who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
@@ -1661,6 +1662,79 @@ def test_export_names():
         with open(path, "wb") as f:
             f.write(data)
         assert stall_stack.exports(path) == [(0x20, "beta"), (0x30, "alpha")]
+
+
+def test_campaign_port_is_the_fights_table():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.held, who.counting = tmp, set(), threading.Lock()
+        who.log = lambda _: None
+        who.ports = {92: 22690}             # seat 92's own port is the lane's first
+        assert who.campaign_port() == 22691 == who.ports["campaign"]
+        assert who.take_port(91) != 22691
+        who.ports = {n: 22690 + n for n in range(10)}       # all the fights'
+        try:
+            assert not who.campaign_port()
+        except OSError as error:
+            assert "no port" in str(error) and "campaign" not in who.ports
+        else:
+            raise AssertionError("a port of the fights' was given away")
+
+
+def test_report_per_try():
+    """Each try has its own end and exit code; a recording without them says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folders = [os.path.join(tmp, x) for x in ("j", "j-again1", "old")]
+        for folder, about in zip(folders, ({"rc": 1, "ended": 100, "began": 60},
+                                           {"rc": 0, "ended": 200, "began": 150}, {})):
+            wire.write_json(os.path.join(folder, "run.json"), about)
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 0)
+        assert [(r["rc"], r["ended"], r["seconds"]) for r in rows] == \
+            [(1, 100, 40), (0, 200, 50), ("not known", "not known", None)], rows
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 150)
+        assert [r["ended"] for r in rows] == [200, "not known"], rows
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder = tmp
+        out = os.path.join(tmp, "try1")
+        wire.write_json(os.path.join(out, "run.json"), {})
+        open(out + ".console", "w").close()
+        who.pack(out, time.time(), 0, (3,))
+        about = wire.read_json(os.path.join(out, "run.json"))
+        assert about["rc"] == 3 and about["ended"] >= about["began"]
+
+
+def test_fight_gives_port_back():
+    """However a fight ends, its port is no longer taken; a try whose runner writes no
+    run.json gets one that says how it ended."""
+    for ends in (0, OSError("broke")):
+        with tempfile.TemporaryDirectory() as tmp:
+            who = worker.Worker.__new__(worker.Worker)
+            who.folder, who.counting, who.gate = tmp, threading.Lock(), None
+            who.ports, who.held, who.aloft = {}, set(), {}
+            who.log = lambda _: None
+            who.turn = lambda draw: None
+            who.unpack = lambda *_: tmp
+            who.check_mark = who.clear = lambda *_: None
+            who.lab = lambda *_: tmp
+            who.command = lambda job, tools, programs, lab, number, out: out
+            who.environment = lambda job: {}
+
+            def run_once(out, env, tools, console, stop, seconds, ends=ends):
+                assert who.ports == {40: 22640}, who.ports
+                open(console, "w").close()
+                if ends != 0:
+                    raise ends
+                return ends
+
+            who.run_once = run_once
+            who.fly({**wire.filled(dict(JOB)), "id": "j"}, 40, threading.Event())
+            assert who.ports == {}, who.ports
+            about = wire.read_json(os.path.join(tmp, "results", "j", "try1", "run.json"))
+            assert about["began"], about
+            assert (about.get("rc"), "ended" in about) == \
+                ((0, True) if ends == 0 else (None, False)), about
 
 
 def test_server_kit():

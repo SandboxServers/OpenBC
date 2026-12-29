@@ -2,10 +2,15 @@
 # Tries cap.sh and the guards on a second store beside the real one, and takes it away.
 # Run on the store's machine, from a folder holding setup.sh, cap.sh, server.xml, schema.sql.
 set -eu
-cd "$(dirname "$0")"
+# From a copy of its own: setup.sh writes the configuration a store's container reads.
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+cp "$here/setup.sh" "$here/cap.sh" "$here/server.xml" "$here/schema.sql" "$work/"
+chmod 755 "$work"
+cd "$work"
 export NAME=openbc-clickhouse-test PORT=18124
 fails=0
-trap 'sh setup.sh remove >/dev/null 2>&1 || true' EXIT
+trap 'sh setup.sh remove >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 sh setup.sh >/dev/null
 ask() {
     { cat secrets/admin; echo; } | docker exec -i "$NAME" sh -c 'read -r CLICKHOUSE_PASSWORD;
@@ -42,7 +47,9 @@ CAP_BYTES=$most sh cap.sh
 check "at the ceiling the oldest detail goes" 20000 "SELECT count() FROM openbc.events WHERE run = 'recent'"
 check "today's is left" 40000 "SELECT count() FROM openbc.events WHERE run = 'today'"
 CAP_BYTES=1 sh cap.sh >/dev/null
-check "a hard ceiling leaves only what is kept and today's events" 20000 "SELECT count() FROM openbc.events WHERE tier < 2"
+check "a hard ceiling leaves only what is kept" 0 "SELECT count() FROM openbc.events WHERE tier < 2"
+check "and says it can drop no more" 1 "SELECT over_cap FROM openbc.store_health ORDER BY ts DESC, over_cap DESC LIMIT 1"
+check "nothing is left in the dropping table" 0 "SELECT count() FROM openbc.dropping"
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"

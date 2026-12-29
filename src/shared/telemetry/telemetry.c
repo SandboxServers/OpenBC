@@ -76,13 +76,19 @@ static atomic_size_t  g_head, g_tail;
 static atomic_bool    g_stopping, g_done;
 static atomic_ullong  g_dropped;
 static atomic_ullong  g_undelivered;    /* given to the sender and not taken by the sink */
+static atomic_ullong  g_delivered;      /* numbered rows the sink has taken */
 static atomic_ullong  g_seq;
 static atomic_size_t  g_ring_peak;      /* most bytes waiting, since the last heartbeat */
 
 /* Which process this is: (proc, seq) names one event. Below 2^52, so that it survives
  * a reader that keeps numbers as doubles. */
 static u64    g_proc;
-static u64    g_root_pending, g_root_trace, g_root_seq;    /* the event a trace began with */
+static u64    g_root_pending;
+/* The event each recent trace began with: a shot resumes its trace for up to a minute. */
+#define ROOTS 65536
+static struct { u64 trace, seq; } g_roots[ROOTS];
+static int    g_shot_slot = -1;
+static u32    g_shot_ship;
 #define SLOTS 32
 static u32    g_ship_of[SLOTS], g_next_ship, g_next_shot, g_shot;
 static char   g_tags[512];
@@ -203,13 +209,13 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
     h.trace = g_trace;
     h.conn = g_conn;
     if (g_trace && g_trace == g_root_pending) {
-        g_root_trace = g_trace;
-        g_root_seq = h.seq;
+        g_roots[g_trace % ROOTS].trace = g_trace;
+        g_roots[g_trace % ROOTS].seq = h.seq;
         g_root_pending = 0;
-    } else if (g_trace && g_trace == g_root_trace) {
-        h.parent = g_root_seq;
+    } else if (g_trace && g_roots[g_trace % ROOTS].trace == g_trace) {
+        h.parent = g_roots[g_trace % ROOTS].seq;
     }
-    if (slot >= 0 && slot < SLOTS) h.ship = g_ship_of[slot];
+    if (slot >= 0 && slot < SLOTS) h.ship = slot == g_shot_slot ? g_shot_ship : g_ship_of[slot];
     h.shot = g_shot;
 
     u32 size = sizeof(h);
@@ -301,9 +307,16 @@ void bc_tel_ship(int slot, u32 ship)
     if (slot >= 0 && slot < SLOTS) g_ship_of[slot] = ship;
 }
 
-void bc_tel_shot(u32 shot)
+void bc_tel_shot(u32 shot, int slot, u32 ship)
 {
     g_shot = shot;
+    g_shot_slot = shot ? slot : -1;
+    g_shot_ship = ship;
+}
+
+u32 bc_tel_ship_of(int slot)
+{
+    return slot >= 0 && slot < SLOTS ? g_ship_of[slot] : 0;
 }
 
 /* A hash of the program that runs, so that a result can be tied to the very binary. */
@@ -357,6 +370,10 @@ static void tell_producer(const char *tags)
 
 u64 bc_tel_dropped(void)
 {
+    /* After the stop, whatever was told and has not arrived is lost: in the ring, in a
+     * batch, or in a send that is still waiting. */
+    if (!bc_tel_on && atomic_load(&g_stopping))
+        return atomic_load(&g_seq) - atomic_load(&g_delivered);
     return atomic_load(&g_dropped) + atomic_load(&g_undelivered);
 }
 
@@ -376,6 +393,7 @@ typedef struct {
     char  *data;
     size_t len, size;
     u32    rows;
+    u32    own;         /* of them, the program's own numbered rows */
 } buf_t;
 
 static void put(buf_t *b, const char *s, size_t n)
@@ -499,6 +517,7 @@ static void put_record(buf_t *b, const u8 *rec)
     }
     puts_(b, "}\n");
     b->rows++;
+    b->own++;
 }
 
 static bool ring_take(u8 *rec)
@@ -637,7 +656,7 @@ static void *sender(void *unused)
 {
     (void)unused;
     static u8 rec[RECORD_MAX];
-    buf_t b = { NULL, 0, 0, 0 };
+    buf_t b = { NULL, 0, 0, 0, 0 };
     u32 began = 0, stop_began = 0;
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
@@ -684,6 +703,7 @@ static void *sender(void *unused)
             b.rows++;
             beat = now;
             lag_us = 0;
+            sent_rows = sent_bytes = 0;     /* of each interval, as "seconds" is */
         }
         bool empty = atomic_load(&g_head) == atomic_load(&g_tail);
         if (stopping && empty && !said_end && !tries) {
@@ -697,6 +717,8 @@ static void *sender(void *unused)
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (deliver(&b)) {
                 sent_rows += b.rows;
+                atomic_fetch_add(&g_delivered, b.own);
+                b.own = 0;
                 sent_bytes += b.len;
                 b.len = 0;
                 b.rows = 0;
@@ -706,6 +728,7 @@ static void *sender(void *unused)
                 atomic_fetch_add(&g_undelivered, b.rows);
                 b.len = 0;
                 b.rows = 0;
+                b.own = 0;
                 tries = 0;
             } else {
                 sleep_ms(stopping ? 50 : 500);
@@ -715,7 +738,6 @@ static void *sender(void *unused)
             break;
         if (atomic_load(&g_head) == atomic_load(&g_tail)) sleep_ms(stopping ? 5 : 20);
     }
-    atomic_fetch_add(&g_undelivered, b.len ? b.rows : 0);     /* the limit came first */
     free(b.data);
     atomic_store(&g_done, true);
 #ifdef _WIN32
@@ -802,12 +824,15 @@ bool bc_tel_start(const bc_tel_config_t *c)
     atomic_store(&g_done, false);
     atomic_store(&g_dropped, 0);
     atomic_store(&g_undelivered, 0);
+    atomic_store(&g_delivered, 0);
     atomic_store(&g_seq, 0);
     atomic_store(&g_ring_peak, 0);
     g_trace = 0;
     g_conn = 0;
-    g_root_pending = g_root_trace = g_root_seq = 0;
+    g_root_pending = 0;
+    memset(g_roots, 0, sizeof(g_roots));
     g_shot = 0;
+    g_shot_slot = -1;
     const u64 which[3] = { g_start_wall_us, g_start_mono_us,
 #ifdef _WIN32
         GetCurrentProcessId()

@@ -16,7 +16,17 @@ BUILDS = ('SELECT toUnixTimestamp(ts) AS at, machine, build, kind, name, ok, sec
           'FROM openbc.builds ORDER BY ts DESC LIMIT 60 FORMAT JSON')
 
 
-def look(path, ask=urllib.request.urlopen):
+class Stay(urllib.request.HTTPRedirectHandler):
+    """No redirect is followed: it would take the account's password along."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+ask_store = urllib.request.build_opener(Stay).open
+
+
+def look(path, ask=ask_store):
     try:
         with open(path, encoding='utf-8-sig') as f:
             reader = json.load(f)

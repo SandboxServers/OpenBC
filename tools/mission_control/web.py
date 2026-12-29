@@ -71,6 +71,9 @@ def public(snap):
     for m, full in zip((out.get('farm') or {}).get('machines', []), (snap.get('farm') or {}).get('machines', [])):
         if full.get('by_hand'):
             m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': ''}
+        if full.get('by_hand') or full.get('paused'):   # the scheduler repeats the reason here
+            m['waits'] = 'paused by hand' if full.get('by_hand') else 'takes no new work'
+            m['paused'] = full.get('paused') and 'takes no new work'
     return out
 
 

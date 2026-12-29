@@ -11,7 +11,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | File | State | What is told | Still missing |
 |---|---|---|---|
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
-| src/bot/bot_mind.c | told | each move the bot's captain begins | choices of something to do, targets, why |
+| src/bot/bot_mind.c | todo | | choices of something to do, targets, why (moves are told by main.c) |
 | src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
 | src/bot/replay.c | todo | | start the telemetry; what was played when |

@@ -283,10 +283,23 @@ def number_parts(entries, parts):
         number_parts(entry.get("children", []), parts)
 
 
+def registered_only(text):
+    """The script without what it sets on properties the ship never takes: a ship has
+    only those its LoadPropertySet looks up, and a script may create more."""
+    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
+                                text.partition("def LoadPropertySet")[2]))
+    created = re.findall(r'^(\w+)\s*=\s*App\.\w+_Create\s*\(\s*"([^"]+)"\s*\)', text, re.M)
+    unused = {var for var, name in created if name not in registered}
+    unused -= {var for var, name in created if name in registered}
+    for var in unused:
+        text = re.sub(rf"^{var}\b.*$", "", text, flags=re.M)
+    return text
+
+
 def scrape_hardpoint(filepath):
     """Parse a single hardpoint .py file and extract all subsystems."""
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
-        text = f.read()
+        text = registered_only(f.read())
 
     subsystems = []
     name_to_prop = {}   # prop_name -> subsys dict (for serialization list building)
@@ -305,6 +318,15 @@ def scrape_hardpoint(filepath):
     for m in re.finditer(r"^(\w+)\.SetWeaponSystemType\(\1\.WST_PHASER\)", text, re.M):
         single = re.search(rf"^{m.group(1)}\.SetSingleFire\((\d+)\)", text, re.M)
         phasers_single = single is not None and single.group(1) != "0"
+    # And its pulse cannons?
+    pulses_single = False
+    for m in re.finditer(r"^(\w+)\.SetWeaponSystemType\(\1\.WST_PULSE\)", text, re.M):
+        single = re.search(rf"^{m.group(1)}\.SetSingleFire\((\d+)\)", text, re.M)
+        pulses_single = single is not None and single.group(1) != "0"
+    # How many torpedoes of each ammunition slot the ship carries.
+    carried = {int(slot): int(count) for slot, count in re.findall(
+        r"^\w+\.SetMaxTorpedoes\(\s*(\d+)\s*,\s*(\d+)\s*\)", text, re.M)}
+    torpedo_store = [carried.get(slot, 0) for slot in range(max(carried, default=-1) + 1)]
     # The torpedo of each ammunition slot, by script; main() turns it into its number.
     torpedo_scripts = [script.rsplit(".", 1)[-1] for _, script in sorted(
         (int(slot), script) for slot, script in re.findall(
@@ -326,18 +348,10 @@ def scrape_hardpoint(filepath):
         re.MULTILINE
     )
 
-    # A ship has only the properties its LoadPropertySet looks up; a script may
-    # create more (the shuttle's has a second repair system).
-    registered = set(re.findall(r'FindByName\(\s*"([^"]+)"',
-                                text.partition("def LoadPropertySet")[2]))
-
     for match in create_re.finditer(text):
         var_name = match.group(1)
         prop_type = match.group(2)
         prop_name = match.group(3)
-        if prop_name not in registered:
-            continue
-
         if prop_type not in PROP_TYPES:
             continue
 
@@ -435,6 +449,8 @@ def scrape_hardpoint(filepath):
                                    text)
                 if module:
                     subsys["projectile"] = module.group(1).split(".")[-1]
+                subsys["cooldown_time"] = parse_float(
+                    get_set("SetCooldownTime", "0.3"))           # the game's default
             if category == "phaser":
                 subsys["damage_radius_factor"] = parse_float(
                     get_set("SetDamageRadiusFactor", "0.25"))    # the game's default
@@ -510,6 +526,19 @@ def scrape_hardpoint(filepath):
                     parse_float(dir_m.group(3)),
                 ]
 
+            # The axis its firing arc is measured about sideways
+            right_m = re.search(
+                rf'^{re.escape(var_name)}Right\s*=\s*App\.TGPoint3\(\).*?'
+                rf'{re.escape(var_name)}Right\.SetXYZ\s*\(\s*([^,]+),\s*([^,]+),\s*([^)]+)\)',
+                text, re.MULTILINE | re.DOTALL
+            )
+            if right_m:
+                subsys["right"] = [
+                    parse_float(right_m.group(1)),
+                    parse_float(right_m.group(2)),
+                    parse_float(right_m.group(3)),
+                ]
+
         if category == "cloak":
             can_cloak = True
             subsys["cloak_strength"] = parse_float(get_set("SetCloakStrength", "0"))
@@ -579,6 +608,8 @@ def scrape_hardpoint(filepath):
         "max_angular_accel": max_angular_accel,
         "max_angular_velocity": max_angular_velocity,
         "phasers_single": phasers_single,
+        "pulses_single": pulses_single,
+        "torpedo_store": torpedo_store,
         "can_cloak": can_cloak,
         "has_tractor": has_tractor,
         "torpedo_tubes": torpedo_tubes,
@@ -616,8 +647,8 @@ def scrape_ships(scripts_dir):
         parts = {found: number for number, found in
                  enumerate(re.findall(r'FindByName\("([^"]+)"', loads), 1)}
         # Right only while no property that makes no system comes before the last
-        # system, which holds for these and not for every ship.
-        if species_id > 16:
+        # system, which holds for the freighter and those above it and not for every ship.
+        if species_id >= 16:
             number_parts(data["subsystems"], parts)
             number_parts(data["serialization_list"], parts)
 
@@ -638,6 +669,7 @@ def scrape_ships(scripts_dir):
             "shield_hp": data["shield_hp"],
             "shield_recharge": data["shield_recharge"],
             "phasers_single": data["phasers_single"],
+            "pulses_single": data["pulses_single"],
             "can_cloak": data["can_cloak"],
             "has_tractor": data["has_tractor"],
             "torpedo_tubes": data["torpedo_tubes"],
@@ -648,6 +680,7 @@ def scrape_ships(scripts_dir):
             "num_repair_teams": data["num_repair_teams"],
             "sensor_range": data["sensor_range"],
             "torpedo_scripts": data["torpedo_scripts"],
+            "torpedo_store": data["torpedo_store"],
             "power_output": data["power_output"],
             "main_battery_limit": data["main_battery_limit"],
             "backup_battery_limit": data["backup_battery_limit"],
@@ -1069,10 +1102,10 @@ def split_monolith(monolith_path, output_dir):
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "phasers_single", "can_cloak", "has_tractor",
+            "phasers_single", "pulses_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
             "max_repair_points", "num_repair_teams", "sensor_range",
-            "torpedo_types",
+            "torpedo_types", "torpedo_store",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)
@@ -1139,10 +1172,10 @@ def write_registry_dir(ships, projectiles, output_dir):
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
-            "phasers_single", "can_cloak", "has_tractor",
+            "phasers_single", "pulses_single", "can_cloak", "has_tractor",
             "torpedo_tubes", "phaser_banks", "pulse_weapons", "tractor_beams",
             "max_repair_points", "num_repair_teams", "sensor_range",
-            "torpedo_types",
+            "torpedo_types", "torpedo_store",
         ]
         ship_json = {k: ship[k] for k in identity_keys if k in ship}
         write_json(os.path.join(ship_dir, "ship.json"), ship_json)

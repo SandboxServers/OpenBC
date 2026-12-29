@@ -343,17 +343,23 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
         "group8", "group9", "group10", "group11", "group12", "group13", "group14",
         "group15",
     };
-    bc_tel_field_t f[BC_MAX_SUBSYSTEMS];
+    /* In as many rows as the systems need, each naming the ship. */
+    enum { ROW = 40 };
+    bc_tel_field_t f[ROW + 1];
     int n = 0, group = 0, slots = cls->ser_list.total_hp_slots;
     const bc_tel_field_t ship = TEL_SHIP(s->instance);
     f[n++] = ship;
     if (slots > BC_MAX_SUBSYSTEMS) slots = BC_MAX_SUBSYSTEMS;
-    for (int i = 0; i < slots && n < 60; i++) {
+    for (int i = 0; i < slots; i++) {
         const bc_subsystem_def_t *def = bc_ship_own_part(cls, i);
         const char *key = def && def->name[0] ? def->name
                         : group < 16 ? groups[group++] : "group";
         const bc_tel_field_t one = TEL_N(key, s->subsystem_hp[i]);
         f[n++] = one;
+        if (n == ROW + 1) {
+            bc_tel_emit("ship.systems", slot, f, n);
+            n = 1;
+        }
     }
     if (n > 1) bc_tel_emit("ship.systems", slot, f, n);
 }

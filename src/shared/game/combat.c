@@ -368,7 +368,9 @@ u32 bc_combat_release_past_shields(const bc_ship_state_t *ship)
     u32 past = 0;
     bool taken = false;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
-        if (!ship->phaser_firing[bank]) continue;
+        /* Still charging up, a beam has no target yet and does no damage step. */
+        if (!ship->phaser_firing[bank] ||
+            ship->phaser_lit[bank] <= BC_BEAM_CHARGE_SEC) continue;
         if (taken) past |= 1u << bank;
         taken = true;
     }

@@ -79,7 +79,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
 | `ship.lost` | server | a ship was destroyed | class, where, how long it burns |
 | `ship.state` | server | each tick, for each ship | motion, hull, shields, batteries, cloak, weapons |
-| `ship.systems` | server | each tick, for each ship | the health of every system, by name |
+| `ship.systems` | server | each tick, for each ship | the health of every system, by name; a ship with more than 40 tells them in two rows |
 | `ship.power` | server | once a second, for each ship | reactor, power made, batteries and conduits with their limits |
 | `power.system` | server | once a second, for each powered system | on, percent, draw, efficiency, health |
 | `repair.queue` | server | a ship's repair list changes | each system's place, whether a team works on it, health, rate |

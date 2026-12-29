@@ -72,7 +72,8 @@ when asked for by their own address.
   one address lock it for five minutes.
 - **Another site's page** cannot act or sign in: a request needs our own `Origin` and a JSON body,
   an action also the token of the sign-in, and a request under another host name is refused.
-- **A request sent twice** is done once: each action carries an id of its own.
+- **A request sent twice** is done once: each action carries an id of its own. The server remembers
+  the last 2000 and only while it runs, so one sent again after a restart would be done again.
 - **What this does not protect against:** it is plain HTTP. Whoever can listen on the home network
   can read the passcode as it is typed, or the cookie and token, and then act as you. Cookies are
   also not kept to one port: another web server on the same address would be sent ours. Keep it to
@@ -80,7 +81,9 @@ when asked for by their own address.
 
 ## The actions
 
-A fixed list (`actions.py`); every attempt is written to `actions.log`.
+A fixed list (`actions.py`); every one tried by somebody signed in is written to
+`actions.log`, with how it ended, and every sign-in. Requests turned away before that (no valid
+token, or the id of an earlier request) are not.
 
 | action | does | through |
 |---|---|---|
