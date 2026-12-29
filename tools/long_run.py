@@ -66,6 +66,7 @@ HOUR = ("hour", "start", "seconds", "memory MB", "handles", "listed", "stays",
         "errors", "kinds")
 SECOND = (90, 600)      # seconds the second client stays
 AWAY = (5, 60)          # and is away
+APART = 10              # seconds between first joins: at once, the original's server can stand still
 RETURN = 20             # seconds at least before anybody is back from the same address: within
                         # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
@@ -205,8 +206,9 @@ class Original:
             os.environ.pop("OPENBC_NO_DRAW", None)
             os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
             orders["bare"] = 1
-        self.game = stock_lab.dedi(
-            a.original, path("server.log"), os.path.join(a.bin, "openbc-play.exe"), **orders)
+        launcher = None if getattr(a, "no_launcher", False) \
+            else os.path.join(a.bin, "openbc-play.exe")
+        self.game = stock_lab.dedi(a.original, path("server.log"), launcher, **orders)
         self.game.together = [self.game]
         try:
             self.game.__enter__()
@@ -373,6 +375,9 @@ def parser():
                     help="the original's server with as little of ours in it as it needs")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
+    ap.add_argument("--apart", type=float, default=APART,
+                    help="seconds between the captains' first joins; 0: all at once, not on "
+                         "the original")
     ap.add_argument("--quick-returns", action="store_true",
                     help="players are back within seconds; not on the original")
     ap.add_argument("--floor", type=float, default=ENOUGH / 1e9, metavar="GB",
@@ -425,7 +430,7 @@ def run(a):
                      "--log-file", path("server.log"), "--track", path("server.tsv"))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
     seats = [None] * captains       # (process, output, when its line is cut, stay)
-    due = [time.time() + 1 + 2 * i for i in range(captains)]
+    due = [time.time() + 1 + a.apart * i for i in range(captains)]
     stays = [0] * captains
     lives = {}                      # seat -> the tracks of its stays, on the original
     watcher, watchers = None, 1
@@ -519,7 +524,7 @@ def run(a):
             if a.original:
                 server.watcher = watcher
             start = hour_start = time.time()
-            due = [start + 30 + 2 * i for i in range(captains)]
+            due = [start + 30 + a.apart * i for i in range(captains)]
             second_at = start + 15
         while time.time() - start < a.hours * 3600:
             now = time.time()

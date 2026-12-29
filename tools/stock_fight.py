@@ -39,6 +39,19 @@ def ours(a, path):
             cwd=long_run.ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
 
+def shut_in(route="/proc/net/route", route6="/proc/net/ipv6_route"):
+    """Nothing but loopback leads anywhere, as in a network namespace of its own. Where
+    that cannot be read, the answer is no."""
+    try:
+        with open(route, encoding="ascii") as f:
+            four = [line.split()[0] for line in f.readlines()[1:] if line.strip()]
+        with open(route6, encoding="ascii") as f:
+            six = [line.split()[-1] for line in f if line.strip()]
+    except (OSError, UnicodeError):
+        return False
+    return all(name == "lo" for name in four + six)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -54,7 +67,13 @@ def main():
     ap.add_argument("--ours", action="store_true", help="on our server instead")
     ap.add_argument("--menus", action="store_true",
                     help="clients join through the menus, each with its own connect number")
+    ap.add_argument("--no-launcher", action="store_true",
+                    help="nothing of ours in the server's process; only where nothing gets out "
+                         "(unshare -rn, loopback up), and with --bare --port 22101")
     a = ap.parse_args()
+    if a.no_launcher and not (a.bare and a.port == 22101 and not a.ours and shut_in()):
+        ap.error("--no-launcher needs --bare, --port 22101, the original and no route but "
+                 "loopback: its server would otherwise reach for the real master servers")
     labs = []                                   # (lab folder, its client's folder)
     for spec in a.labs.split(","):
         lab, copy = spec, ""
@@ -76,7 +95,7 @@ def main():
     clients = [None] * len(labs)
     joins, lost, think = [0] * len(labs), [0] * len(labs), [0.0] * len(labs)
     start = time.time()
-    due = [start + a.apart * i for i in range(len(labs))]
+    due = [0.0] * len(labs)
     said, why, server = 0.0, "the hours are up", None
     frames, moved = -1, 0.0         # the size of the server's frame log, and when it grew
 
@@ -94,6 +113,7 @@ def main():
                        "clients": len(labs), "bots": 0, "bare": a.bare,
                        "server": "ours" if a.ours else "original", "apart": a.apart,
                        "menus": a.menus,
+                       "launcher": not a.no_launcher,
                        "joins": sum(joins), "clients lost": sum(lost)}, f)
         os.replace(path("summary.json.new"), path("summary.json"))
 
@@ -101,6 +121,7 @@ def main():
     long_run.stock_lab.MINIMIZE = True
     try:
         server = ours(a, path) if a.ours else long_run.Original(a, path)
+        due = [time.time() + a.apart * i for i in range(len(labs))]     # from a server that is up
         while time.time() - start < a.hours * 3600:
             now = time.time()
             if server.poll() is not None:

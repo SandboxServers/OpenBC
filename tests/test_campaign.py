@@ -11,6 +11,7 @@ import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
 import long_run  # noqa: E402
+import stock_fight  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -241,6 +242,22 @@ def breaking_off_is_at_full_speed():
     return set(sent) == {"fly 100"}
 
 
+def only_a_shut_in_machine_runs_without_the_launcher():
+    """A route out, or routes that cannot be read, and the answer is no."""
+    head = "Iface\tDestination\tGateway\n"
+    with tempfile.TemporaryDirectory() as folder:
+        def put(name, text):
+            with open(os.path.join(folder, name), "w", encoding="ascii") as f:
+                f.write(text)
+            return os.path.join(folder, name)
+
+        none, out = put("none", head), put("out", head + "eth0\t00000000\t0100000A\n")
+        lo, far = put("lo", "0" * 32 + " 00 lo\n"), put("far", "0" * 32 + " 00 eth0\n")
+        shut = stock_fight.shut_in
+        return (shut(none, lo) and not shut(out, lo) and not shut(none, far)
+                and not shut(os.path.join(folder, "missing"), lo))
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -281,7 +298,9 @@ def main():
             ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
             ("a client that fails to start gives its fight slot back",
              failed_start_gives_back_its_slot()),
-            ("breaking off is at full speed", breaking_off_is_at_full_speed())]
+            ("breaking off is at full speed", breaking_off_is_at_full_speed()),
+            ("no launcher only where nothing gets out",
+             only_a_shut_in_machine_runs_without_the_launcher())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
