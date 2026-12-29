@@ -13,7 +13,7 @@ import time
 
 from . import telemetry
 
-NAME = re.compile(r'[\w.:+-]{1,160}')
+NAME = re.compile(r'[\w.:+/-]{1,160}')      # a farm flight is session/try
 FACES = ('front', 'rear', 'top', 'bottom', 'left', 'right')
 LIVE = 20               # seconds without a row after which a flight no longer counts as live
 SILENT = 6 * 3600         # a flight that never said it ended, and told nothing for so long, is over

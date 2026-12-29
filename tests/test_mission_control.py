@@ -27,7 +27,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -1012,6 +1012,79 @@ class Views(unittest.TestCase):
             os.environ.pop('OPENBC_TELEMETRY_STORE', None)
             if was is not None:
                 os.environ['OPENBC_TELEMETRY_STORE'] = was
+
+
+class SeenBy(unittest.TestCase):
+    """A ship flies 10 units a second along x; what is seen of it lies half a second behind."""
+
+    def rows(self, holes=(), late=.5):
+        view, true = [], []
+        for b in range(100):
+            at, x = b * 200 + 190, (b * .2 + .19) * 10
+            true.append([7, b, 70, at, 100 + at / 1000, 1, 0, 0, 10, x, 0, 0, 1, 0, 0])
+            if b not in holes:
+                view.append([7, b, 0, 0, x - 10 * late, 0, 0, 1, 0, 0])
+        return view, true, [[b] for b in range(100) if b not in holes]
+
+    def test_the_distance_is_taken_at_one_moment(self):
+        ships, holes, game = seen.compare(*self.rows(), 200)
+        self.assertEqual((list(ships), holes, game(1000)), ([70], [], 101.0))
+        self.assertTrue(all(abs(r[7] - 5.1) < .02 for r in ships[70][:-1]), ships[70][:3])
+        s = seen.summary(ships, [], [])
+        self.assertAlmostEqual(s['behind'], .51, 2)
+
+    def test_what_is_not_on_record_is_no_difference(self):
+        """Rows that wait in a file must not look like lag."""
+        view, true, heard = self.rows(holes=range(40, 60))
+        ships, holes, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual(holes, [[108.0, 112.0]])
+        self.assertFalse([r for r in ships[70] if 108.1 < r[0] < 111.9])
+        self.assertLess(max(r[7] for r in ships[70] if r[7] is not None), 5.2)
+        ships, _, _ = seen.compare(self.rows()[0], [r for r in true if not 40 <= r[1] < 60], self.rows()[2], 200)
+        self.assertTrue(all(r[7] is None for r in ships[70] if 108.3 < r[0] < 111.9))      # the server's side is missing
+        self.assertLess(max(r[7] for r in ships[70] if r[7] is not None), 7.2)
+        self.assertEqual(seen.compare([], [], [], 200)[:2], ({}, []))
+
+    def test_a_ship_that_is_gone_or_burns_is_not_compared(self):
+        view, true, heard = self.rows()
+        for r in view[50:]:
+            r[2:] = [1, 0, 0, 0, 0, 0, 0, 0]
+        for r in true[30:]:
+            r[6] = 1
+        ships, _, _ = seen.compare(view, true, heard, 200)
+        self.assertEqual((len(ships[70]), sum(r[7] is not None for r in ships[70])), (50, 30))
+
+    def test_between_two_rounds_nothing_is_compared(self):
+        """Players stop telling where they are there, and drift on: no lag."""
+        rounds = [['round.start', '0'], ['round.end', '5000'], ['round.start', '9000'], ['round.end', '15000']]
+        pauses = seen.between(rounds, 20000)
+        self.assertEqual(pauses, [[5000, 9000], [15000, 20000]])
+        ships, holes, _ = seen.compare(*self.rows(), 200, pauses)
+        self.assertEqual([r[0] for r in ships[70] if r[7] is not None][24:26], [105.0, 110.2])
+        self.assertEqual((holes, max(r[0] for r in ships[70] if r[7] is not None)), ([], 115.0))
+
+    def test_a_player_is_found_by_ship_and_time(self):
+        ships = [[1, 7, 0, 100, 11, 1, 'm'], [2, 7, 200, 300, 12, 1, 'm'], [3, 8, 0, 300, 13, 2, 'm']]     # number 7 is used again
+        own = [['90', 0, 7, 5, 95, ''], ['91', 0, 7, 205, 290, 'm'], ['92', 1, 8, 0, 300, 'other']]
+        got = seen.watchers(own, ships)
+        self.assertEqual({c: [(w[0], w[4]) for w in l] for c, l in got.items()}, {11: [(90, True)], 12: [(91, True)], 13: [(92, False)]})
+
+    def test_slowness_is_told_beside_the_moment(self):
+        server = [[t, 1.0, 31.0, 0.0, 'ships'] for t in range(20)]
+        server[9] = [9, 2.0, 3844.0, 0.0, 'flush']
+        line = [[t, 30, 0] for t in range(20)]
+        self.assertEqual(seen.was_slow(seen.slow(server, line, 10.5)), (True, False))
+        self.assertEqual(seen.was_slow(seen.slow(server, line, 15)), (False, False))
+        self.assertEqual(seen.slow([], [], 5), [None] * 6)
+        rows = {70: [[t + .5, 0, 0, 0, 1, 0, 0, 9.0 if t == 10 else 5.0 if t == 11 else .2, 6, 0] for t in range(20)]}
+        s = seen.summary(rows, server, line)
+        self.assertEqual([(m['at'], m['far'], m['was']) for m in s['moments']], [(10.5, 9.0, (True, False))])       # one moment, not its neighbour too
+
+    def test_nobody_asks_with_other_words(self):
+        s = seen.Seen('nowhere', None)
+        for run in ("x' OR 1", '', None, 'a b'):
+            self.assertIsNone(s.get(run))
+        self.assertTrue(battle.NAME.fullmatch('c-host-3/try1'))          # flights of the farm
 
 
 class Battle(unittest.TestCase):

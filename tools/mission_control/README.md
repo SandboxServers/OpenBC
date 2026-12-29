@@ -144,6 +144,19 @@ holes in the numbering. A sender that gets no answer from the store writes its r
 and they arrive when that is loaded. The report of a loss can lie in such a file too. More than 5 % of either in a flight of the last hour is an
 alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
 
+## Through a player's eyes
+
+On a battle's page, "Seen by" sets what one player saw beside what the server had at the same moment, and says
+whether the server or that player's line was slow just then. Served by `/api/seen?run=RUN&by=SHIP` (`seen.py`).
+
+- Two distances: other ships as the player saw them, and the player's own ship as the server had it.
+- Only our bots tell what they saw, and only the last word they had. A person's game moves ships on between words.
+- Both sides are set beside each other by the machine's clock, so not where bots and server ran on two machines.
+- Where rows are missing on either side nothing is compared: rows that wait in a file would look like lag.
+  Nor from a round's end to the next one's start, when players no longer tell where they are.
+- "Slow" is a tick over 33 ms or a pause over 100 ms; an answer over 150 ms or a message sent again, within the
+  two seconds before. It stands beside the difference and does not prove the cause.
+
 ## Battles
 
 `#battle`, or `#battle/RUN` for one flight: a flight drawn again from what the server told the store.

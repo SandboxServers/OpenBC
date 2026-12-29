@@ -20,7 +20,7 @@ from .actions import Refused
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
-         '/battle.js': ('battle.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
+         '/battle.js': ('battle.js', 'text/javascript'), '/seen.js': ('seen.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
 KINDS = {'.js': 'text/javascript', '.css': 'text/css'}
 FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
@@ -209,6 +209,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except (ValueError, RuntimeError) as e:
                 return self.say(502, {'error': str(e)[:200]})
             return self.say(200, got if signed else scrub(battle.public(got))) if got else self.say(404, {'error': 'this flight told of no ships'})
+        if url.path == '/api/seen':
+            if not app.board.seen:
+                return self.say(404, {'error': 'no telemetry store is set up'})
+            try:
+                by = query.get('by', [''])[0]
+                got = app.board.seen.get(query.get('run', [''])[0], int(by) if by.isascii() and by.isdigit() and len(by) < 12 else None)
+            except RuntimeError as e:
+                return self.say(502, {'error': str(e)[:200]})
+            return self.say(200, got) if got else self.say(404, {'error': 'this flight is not known'})
         if url.path == '/api/handover':
             if not signed:
                 return self.say(403, {'error': 'sign in to read what changed'})
