@@ -313,10 +313,20 @@ that do not merely run into the record's end:
 - The original's host sets the health flag on every state update it sends
   (`ShipClass::CreateUpdateMessage`), so health has the pace of the update itself
   (`IsUpdateDue`): distance, the target of the viewer's ship, and over modems the number
-  of players. Ours does the same, except that no host learns a target.
+  of players. Ours does the same but for the target, and that is no difference: the
+  original's host does not learn a client's target either (only a client reports a change,
+  `MultiplayerGame::ChangedTargetHandler`, and names the one it had before; in a recorded
+  battle ships under fire from afar came as rarely as all others).
 - Tapped runs, per second and by distance apart (below 170, 228, 343 units, beyond): the
   original told a viewer of another ship 10, 5.1, 2.0 and about 1.1 times (turns, bt1 and
   bt2), of the own ship always 10, health on every one. Ramming runs, close all along: 10 on
   both servers, own and other alike. A rate counted over a whole run is lower for a ship
   that was not there all of it.
 - `a_server_keeps_these_rates` holds every update about another ship to carry health.
+- In close ramming the original sends a position offset with 65 % of its updates about
+  another ship and the speed with 79 %, ours 18 % and 22 %. A watcher's copy is no worse
+  for it: in contact (centres under 9 apart on the owners' screens) and the second after,
+  its distance from the owner's own place was, original (6 runs) and ours (18 runs, build
+  ce1ba55): median 0.95 and 0.92, nine in ten within 1.36 and 1.33, worst 2.60 and 2.53
+  (fights-combat fh*-rammed; rows ten a second, the owner's place taken between two rows).
+  Each run has one contact of about 10 s; harder or longer contact was not flown.
