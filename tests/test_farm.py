@@ -2094,7 +2094,7 @@ def test_load_limits():
         rec("f4", "leased"), rec("f5", "leased")
         assert s.next_for("a", (False, True)) is None
         job = {**JOB, "draw": True, "speed": 1}
-        assert scheduler.too_slow(job, {"pictures": {"alpha": 65.0, "beta": 58.0}})
+        assert scheduler.too_slow(job, {"pictures": {"alpha": 59.0, "beta": 50.0}})
         assert not scheduler.too_slow(job, {"pictures": {"alpha": 65.0, "server": 3.0}})
         assert not scheduler.too_slow({**job, "draw": False}, {"pictures": {"alpha": 3.0}})
         assert scheduler.too_slow({**job, "speed": 4}, {"kept up": False})
