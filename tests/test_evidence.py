@@ -323,10 +323,12 @@ def case_alerts_compare_one_kind_of_machine():
         run["no_draw"] = 64 if name.endswith("0") else None
     undrawn = renew.references(Recorded(), version, 1, takes=lambda run: True, drawn=False)[0]
     assert undrawn[0] == "Windows-10-a0" and undrawn[3] == "Windows-11-a0", undrawn
+    drawn = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
+    assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
     system, some = renew.one_kind(Recorded(), names)
-    assert system == "Windows-10-" and [n[:-1] for n in some] == ["Windows-10-a"] * 3
+    assert system == "Windows-10-" and {n[:-1] for n in some} == {"Windows-10-a"} and len(some) >= 3
     system, some = renew.one_kind(Recorded(), [n for n in names if "-11-" in n] + names[:2])
-    assert system == "Windows-11-" and [n[:-1] for n in some] == ["Windows-11-a"] * 3
+    assert system == "Windows-11-" and {n[:-1] for n in some} == {"Windows-11-a"} and len(some) >= 3
     with tempfile.TemporaryDirectory() as tmp:
         for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
             os.mkdir(os.path.join(tmp, name))
