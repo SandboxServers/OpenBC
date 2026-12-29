@@ -127,7 +127,7 @@ static void usage(const char *prog)
         "  --banlist <path>   Addresses or host names that may not join, one to a line,\n"
         "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
-        "  --system <n>       Star system index 1-9 (default: 1)\n"
+        "  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9).\n"
         "                     With 1 there is still room for one player\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
@@ -872,11 +872,22 @@ int main(int argc, char **argv)
             return 1;
         }
         if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index))
+        {
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
+            bc_system_entry_t *map = &g_system_table[g_system_index];
+            if (!map->key || strcmp(map->key, g_world.name) != 0)
+                map->key = map->name = g_world.name;
+        }
         else
             LOG_WARN("init", "No data for map %d: ships and shots pass through "
                      "whatever is on it", g_system_index);
+    }
+
+    if (!g_system_table[g_system_index].key) {
+        LOG_ERROR("init", "There is no map %d", g_system_index);
+        bc_log_shutdown();
+        return 1;
     }
 
     /* What the mission is, by the data if that says so */

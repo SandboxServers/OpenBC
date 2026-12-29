@@ -94,7 +94,7 @@ Options:
   --password <text>  Ask players for this password (default: none)
   --banlist <path>   Who may not join (default: banlist.txt), see below
   --console          Take commands typed into the server: players, kick NAME
-  --system <n>       Star system index 1-9 (default: 1)
+  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)
   --max <n>          Seats, one of them the server's own (default: 9)
   --time-limit <n>   Time limit in minutes
   --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
