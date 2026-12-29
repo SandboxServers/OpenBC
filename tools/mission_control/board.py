@@ -4,7 +4,7 @@ travels with its age."""
 import threading
 import time
 
-from . import alarms, flights, history, machines, procs, records, repo, scoreboard, sessions
+from . import alarms, flights, history, machines, procs, records, telemetry, repo, scoreboard, sessions
 
 
 class NotYet(Exception):
@@ -62,6 +62,9 @@ class Board:
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
         )]
+        if config.telemetry:
+            self.sources.append(Source('telemetry', 'the telemetry store', 60,
+                                       lambda: telemetry.look(config.telemetry), 300))
         self.by_name = {s.name: s for s in self.sources}
 
     def read_processes(self):

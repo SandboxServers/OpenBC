@@ -29,6 +29,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `campaign_hosts` | `{machine: [ssh name or null, results folder]}`: the campaign scoreboard | none: no scoreboard |
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
+| `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
 | `owner_names` | what sessions call the owner when they wait for them | `you`, `the owner` only |
 | `session_folders`, `session_names` | which Claude sessions belong to the project | `OBC-wt-`, `OpenBC` |
 

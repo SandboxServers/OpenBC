@@ -4,6 +4,7 @@ Each alarm is shown both ways: the trouble raises it, and the same state without
 does not."""
 import copy
 import http.client
+import io
 import ipaddress
 import json
 import os
@@ -17,7 +18,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 
-from mission_control import actions, alarms, auth, board, config, flights, history, records, repo, sessions, web  # noqa: E402
+from mission_control import actions, alarms, auth, board, config, flights, history, records, repo, sessions, telemetry, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -408,6 +409,33 @@ class Waiting(unittest.TestCase):
         self.assertIsNone(source.error)
         self.assertEqual(source.at, 0.0)
         self.assertLess(source.every - source.took, 5)
+
+
+class Telemetry(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.path = os.path.join(self.dir, 'reader.json')
+        with open(self.path, 'w', encoding='utf-8') as f:
+            json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'hidden-word'}, f)
+
+    def test_a_full_store_is_an_alarm(self):
+        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1}
+        got = telemetry.look(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': [row]}).encode()))
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
+        self.assertTrue(web.public({'telemetry': got, 'alarms': []})['telemetry']['full'])    # also signed out
+        got['full'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
+        got['ours_bytes'] = 1
+        self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
+
+    def test_a_failure_names_neither_address_nor_password(self):
+        def down(request, timeout):
+            raise OSError('cannot reach store.invalid with hidden-word')
+        with self.assertRaises(RuntimeError) as caught:
+            telemetry.look(self.path, down)
+        self.assertNotIn('store.invalid', str(caught.exception))
+        self.assertNotIn('hidden-word', str(caught.exception))
 
 
 if __name__ == '__main__':
