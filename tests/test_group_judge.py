@@ -1,7 +1,9 @@
 """group_judge.py: the test on two groups of runs, on made-up values."""
 import os
 import random
+import shutil
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
@@ -60,6 +62,21 @@ class GroupJudge(unittest.TestCase):
 
     def test_what_a_pass_could_have_missed(self):
         self.assertEqual(group_judge.shows(12, 30), 4)
+
+    def test_one_recording_twice_is_refused(self):
+        with tempfile.TemporaryDirectory() as top:
+            a, b, copy = (os.path.join(top, x) for x in ("a", "b", "copy"))
+            for folder, text in ((a, "1"), (b, "2")):
+                os.mkdir(folder)
+                with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+                    f.write(text)
+            shutil.copytree(a, copy)
+            for reference, runs in (([a, a], [b]), ([a], [b, a]), ([a], [copy]),
+                                    ([a], [os.path.join(top, ".", "a")])):
+                verdict, lines = group_judge.judge(reference, runs)
+                self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
+                self.assertIn("twice", lines[0])
+            self.assertIsNone(group_judge.twice([a, b]))
 
     def test_the_reference_split_passes(self):
         draw = random.Random(3)

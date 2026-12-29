@@ -133,6 +133,15 @@ def main(argv=None):
     seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+    # A quiet captain holds the first seat (long_run.py), on both servers so that they
+    # compare. One of our sessions in three leaves it to whoever takes it, to try our
+    # server with a first seat that fires; those are not for the comparison.
+    quiet = server != "ours" or (a.session // 3 + a.session) % 3 != 0
+    facts["seating"] = "quiet first" if quiet else "first seat fires"
+    # What the captains sent and got is large, so one session in three keeps it even
+    # with nothing found: each host then has some for both servers.
+    keep_traffic = a.session % 3 == 0
+    facts["traffic kept"] = keep_traffic
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -161,8 +170,10 @@ def main(argv=None):
     second = labs[1:] and os.path.isfile(os.path.join(labs[1], "client", "stbc.exe"))
     if second:
         options += ["--second", labs[1]]
+    if quiet:
+        options += ["--quiet"]
     facts.update({"build": build, "undrawn": True, "speed": 1,
-                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1),
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet,
                   "round minutes": int(options[options.index("--round") + 1]),
                   "began": int(time.time())})
 
@@ -224,9 +235,10 @@ def main(argv=None):
         json.dump(now, f)
     facts.update({"flown seconds": round(time.time() - began), "ended": why,
                   "exit": status, "counts": total, "findings": findings})
+    facts["traffic kept"] = keep_traffic or bool(findings)
     say()
     try:
-        pack(a.out, bool(findings))
+        pack(a.out, facts["traffic kept"])
     except (OSError, RuntimeError, zipfile.BadZipFile) as error:
         facts["not packed"] = plain(str(error))
         say()

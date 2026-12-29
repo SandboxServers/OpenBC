@@ -132,10 +132,17 @@ int bc_world_sources(const bc_world_t *world)
     return world->body_count + world->nebula_count;
 }
 
-static bool in_nebula(const bc_nebula_t *n, const bc_ship_state_t *ship, f32 radius)
+static bool in_nebula(const bc_nebula_t *n, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < n->sphere_count; i++)
-        if (bc_vec3_dist(ship->pos, n->centre[i]) <= n->radius[i] + radius) return true;
+        if (bc_vec3_dist(pos, n->centre[i]) <= n->radius[i] + radius) return true;
+    return false;
+}
+
+bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+{
+    for (int i = 0; i < world->nebula_count; i++)
+        if (in_nebula(&world->nebulae[i], pos, radius)) return true;
     return false;
 }
 
@@ -148,7 +155,7 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
         *shields = n->shield_damage;
         *hull = n->hull_damage;
         if (*shields <= 0.0f && *hull <= 0.0f) return false;
-        return in_nebula(n, ship, cls->radius);
+        return in_nebula(n, ship->pos, cls->radius);
     }
 
     const bc_body_t *b = &world->bodies[source];

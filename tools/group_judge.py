@@ -33,6 +33,8 @@ at any speed. MATCHED never says the two are the same: it says from how many odd
 a difference would have shown.
 """
 import bisect
+import glob
+import hashlib
 import itertools
 import json
 import math
@@ -252,10 +254,40 @@ def shows(judged, reference):
                  if math.comb(judged, k) / math.comb(judged + reference, k) <= ALPHA), None)
 
 
+def recording(folder):
+    """What tells a recording from every other: its records' contents, which hold their
+    own times. A copy of a folder gives the same, under any name."""
+    mark = hashlib.sha256()
+    names = ["run.json", "steps.json"] + sorted(
+        os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(folder), "*.tsv")))
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                mark.update(name.encode() + b"\0" + f.read() + b"\0")
+    return mark.hexdigest()
+
+
+def twice(folders):
+    """The first two folders that hold one recording, None if each is its own."""
+    seen = {}
+    for folder in folders:
+        where = os.path.normcase(os.path.realpath(folder))
+        for key in (where, recording(folder) if os.path.isdir(folder) else where):
+            if key in seen:
+                return seen[key], folder
+        seen[where] = seen[recording(folder) if os.path.isdir(folder) else where] = folder
+    return None
+
+
 def judge(reference, runs):
     """(verdict, lines) of run folders held against reference folders, one scene on one
     server each."""
     lines = []
+    same = twice([*reference, *runs])
+    if same:    # counted twice it would weigh twice
+        return NO_COMPARISON, [f"NO COMPARISON: one recording is given twice: {same[0]} | "
+                               f"{same[1]}"]
     groups = []
     for number, folders in enumerate((reference, runs)):
         group = []

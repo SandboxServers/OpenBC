@@ -8,6 +8,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
@@ -215,7 +216,7 @@ TEST(a_joiner_is_told_of_the_starbase)
     ASSERT(base->has_ship);
     ASSERT_EQ(base->ship.object_id, 0x3fffffff);    /* the first of all */
     f32 off = bc_vec3_len(base->ship.pos);
-    ASSERT(off > 380.0f && off < 393.0f);
+    ASSERT(off > 381.0f && off < 421.0f);       /* one step past clear at most */
     ASSERT_EQ(bc_server_ship_slot(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(find_peer_by_object(0x3fffffff), BC_BASE_SLOT);
     ASSERT_EQ(sent(BC_OP_OBJ_CREATE, NULL), 1);
@@ -224,6 +225,33 @@ TEST(a_joiner_is_told_of_the_starbase)
     const u8 *system = bc_star_system_of(base, &len);
     ASSERT(system != NULL && len == 6 && memcmp(system, "Multi3", 6) == 0);
     mission1();
+}
+
+/* The original's starbase stands mostly on the negative side of all three axes: 164 runs
+ * of it gave a mean of -194 -186 -175 and 118 in that eighth; its walk, simulated,
+ * -186 on each axis and three in four. */
+TEST(the_starbase_walks_out_as_the_originals_does)
+{
+    enum { STARTS = 5000 };
+    f64 sum[3] = { 0.0, 0.0, 0.0 }, outward = 0.0;
+    int negative = 0;
+    srand(1);
+    for (int i = 0; i < STARTS; i++) {
+        bc_vec3_t at = bc_server_starbase_place();
+        f32 off = bc_vec3_len(at);
+        ASSERT(off > 381.0f && off < 421.0f);
+        sum[0] += at.x;
+        sum[1] += at.y;
+        sum[2] += at.z;
+        outward += off;
+        negative += at.x < 0.0f && at.y < 0.0f && at.z < 0.0f;
+    }
+    for (int k = 0; k < 3; k++) {
+        ASSERT(sum[k] / STARTS > -200.0);
+        ASSERT(sum[k] / STARTS < -170.0);
+    }
+    ASSERT(negative > STARTS * 70 / 100 && negative < STARTS * 80 / 100);
+    ASSERT(outward / STARTS > 385.0 && outward / STARTS < 391.0);
 }
 
 TEST(other_missions_have_no_starbase)
@@ -581,7 +609,7 @@ TEST(a_client_fires_only_what_is_its_own)
     bc_peer_t *p = &g_peers.peers[1];
     bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     const i32 mine = bc_make_ship_id(0), theirs = bc_make_ship_id(1);
-    int idx = bc_registry_find_ship_index(&g_registry, 5);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     bc_player_id_take(&g_player_ids, 1, 0);
     p->state = PEER_IN_GAME;
@@ -605,7 +633,9 @@ TEST(a_client_fires_only_what_is_its_own)
     for (int i = 0; i < 3; i++) {
         for (int own = 0; own < 2; own++) {
             u8 msg[64] = { KINDS[i] };
-            i32 id = (own ? mine : theirs) + 3;
+            /* a Vor'cha's beam system, its first torpedo tube and its first cannon */
+            i32 id = (own ? mine : theirs) + (KINDS[i] == BC_OP_TORPEDO_FIRE ? 10 :
+                                              KINDS[i] == BC_OP_PULSE_FIRE ? 7 : 4);
             int len = KINDS[i] == BC_OP_TORPEDO_FIRE ? 18 : 14;
             if (KINDS[i] == BC_OP_START_FIRING)
                 len = test_event_message(msg, KINDS[i], (u32)id);
@@ -1472,6 +1502,49 @@ TEST(who_has_left_can_reach_the_score_limit)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* The starbase fires at what its sensors show, and remembers nothing: an attacker
+ * out of range is passed over, and dropped again once it is out. */
+TEST(starbase_picks_only_targets_its_sensors_show)
+{
+    static bc_gunnery_t guns;
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&guns, 0, sizeof(guns));
+    memset(&g_world, 0, sizeof(g_world));
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    int base = bc_registry_find_ship_index(&g_registry, 30);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, base);
+    ASSERT(cls && cls->sensor_range == 12000.0f);
+
+    bc_peer_t *me = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&me->ship, cls, base, 0x3FFFFFFF, 0, 1);
+    bc_ship_assign_subsystem_ids(&me->ship, cls);
+    me->class_index = base;
+    me->has_ship = true;
+    int akira = bc_registry_find_ship_index(&g_registry, 1);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *t = &g_peers.peers[i];
+        bc_ship_init(&t->ship, bc_registry_get_ship(&g_registry, akira), akira,
+                     0x3FFFFFFF + i * 0x40000, (u8)i, 0);
+        t->class_index = akira;
+        t->has_ship = true;
+    }
+    g_peers.peers[1].ship.pos.y = 12001.0f;     /* just out */
+    g_peers.peers[2].ship.pos.y = 12000.0f;     /* just in */
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[1].ship.object_id);
+    bc_gunnery_add(&guns, BC_BASE_SLOT, g_peers.peers[2].ship.object_id);
+
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[2].ship.object_id);
+
+    g_peers.peers[2].ship.pos.y = 12001.0f;     /* fired at, but not kept in sight */
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, -1);
+
+    g_peers.peers[1].ship.pos.y = 100.0f;
+    bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+    ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+}
+
 /* The score is back as soon as the name is read, while the player still loads. */
 TEST(a_returner_who_is_still_loading_gets_the_points)
 {
@@ -1781,12 +1854,14 @@ TEST(a_leavers_points_count_for_one_team)
 
 TEST_MAIN_BEGIN()
     RUN(holes_are_sent_and_the_oldest_give_way);
+    RUN(starbase_picks_only_targets_its_sensors_show);
     RUN(a_lost_ship_is_not_marked);
     RUN(a_new_ship_has_no_holes);
     RUN(a_new_round_has_no_holes);
     RUN(a_torpedo_outlives_its_shooter);
     RUN(a_number_given_again_has_no_old_entry);
     RUN(a_joiner_is_told_of_the_starbase);
+    RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);
     RUN(a_new_round_makes_the_starbase_again);
     RUN(the_round_ends_with_the_starbase);

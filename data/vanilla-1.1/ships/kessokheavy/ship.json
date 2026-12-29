@@ -27,6 +27,7 @@
     12.0
   ],
   "phasers_single": false,
+  "pulses_single": false,
   "can_cloak": true,
   "has_tractor": false,
   "torpedo_tubes": 2,
@@ -38,5 +39,8 @@
   "sensor_range": 3500.0,
   "torpedo_types": [
     7
+  ],
+  "torpedo_store": [
+    260
   ]
 }

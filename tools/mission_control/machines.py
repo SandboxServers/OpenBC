@@ -61,31 +61,45 @@ def farm(config):
             'campaign_build': (campaign.get('build') or {}).get('name', '')}
 
 
+def pairs_of(text):
+    """(pairs, how many were refused) of campaign.tsv, as its own reader has them
+    (rows() of tools/campaign.py): each part of the file by the column names above it, and
+    without the pairs a "# refused" line takes back."""
+    said = [line.split('\t') for line in text.split('\n')]
+    refused = {p[1] for p in said if p[0] == '# refused' and len(p) > 1}
+    head, rows = [], []
+    for p in said:
+        if p[0] == 'start':
+            head = p
+        elif len(p) > 1 and not p[0].startswith('#'):
+            rows.append(dict(zip(head, p)))
+    return [r for r in rows if r.get('pair') not in refused], len(refused)
+
+
 def campaign(config, ps):
     """This PC's pairs campaign (tools/campaign.py) and its line per pair."""
     state = read_json(os.path.join(config.shared, 'campaign.state'), {}) or {}
     out = {'held': os.path.exists(os.path.join(config.shared, 'campaign.stop')),
            'alive': ps.get(state.get('pid'), {}).get('name', '').startswith('python'),
            'at': state.get('at', 0), 'pairs': state.get('pairs', 0), 'last': state.get('last', ''),
-           'stopped': state.get('stopped'), 'verdicts': {}, 'day': [], 'different': []}
-    try:
-        with open(os.path.join(config.shared, 'campaign.tsv'), encoding='utf-8', errors='replace') as f:
-            head = f.readline().rstrip('\n').split('\t')
-            rows = [dict(zip(head, line.rstrip('\n').split('\t'))) for line in f]
-    except OSError:
-        return out
-    now = time.time()
+           'stopped': state.get('stopped'), 'verdicts': {}, 'verdicts_all': {}, 'counted': 0, 'refused': 0,
+           'day': [], 'different': []}
+    rows, out['refused'] = pairs_of(read_text(os.path.join(config.shared, 'campaign.tsv')))
+    out['counted'], now = len(rows), time.time()
     for r in rows:
-        v = r.get('verdict', '')
-        out['verdicts'][v] = out['verdicts'].get(v, 0) + 1
-    for r in rows:
+        for key, column in (('verdicts', 'verdict'), ('verdicts_all', 'verdict_all')):
+            v = r.get(column) or ''
+            if v:
+                out[key][v] = out[key].get(v, 0) + 1
         try:
             start = float(r['start'])
         except (KeyError, ValueError):
             continue
+        # What all runs of the original say goes before what one of them said.
+        verdict = r.get('verdict_all') or r.get('verdict', '')
         if now - start < 86400:
-            out['day'].append([start, r.get('verdict', '')])
-        if r.get('verdict') == 'DIFFERENT':
+            out['day'].append([start, verdict])
+        if verdict == 'DIFFERENT':
             out['different'].append({'at': start, 'pair': r.get('pair'), 'scene': r.get('scene'),
                                      'code': r.get('code'), 'what': r.get('unusual', '')})
     out['different'] = sorted(out['different'], key=lambda r: -r['at'])[:40]

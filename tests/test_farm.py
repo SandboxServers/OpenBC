@@ -1200,7 +1200,7 @@ def test_telemetry():
         out = os.path.join(tmp, "fight")
         wire.write_json(os.path.join(out, "run.json"), {
             "machine": "barn", "halt ms": {"alpha": 90, "beta": 4000}, "fights beside": 7,
-            "began": 900})
+            "began": 900, "rc": 1, "ended": 960})
         wire.write_json(os.path.join(state, "machines.json"), {
             "barn": {"heard": 990, "info": {"computer": "SECRETBOX", "system": "Windows-11"}}})
         wire.write_json(os.path.join(state, "queue.json"), {"a-0": {
@@ -1357,6 +1357,7 @@ def test_campaign_worker():
             f.write(FAKE_SESSION)
         who = worker.Worker.__new__(worker.Worker)
         who.folder, who.running, who.live = tmp, {}, {}
+        who.ports, who.counting = {}, threading.Lock()
         who.python, who.config = sys.executable, {"name": "barn", "priority": "below",
                                                   "campaign": None, "slots": 2}
         who.unpack = lambda kind, mark: os.path.dirname(tools) if kind == "tools" else tmp
@@ -1661,6 +1662,65 @@ def test_export_names():
         with open(path, "wb") as f:
             f.write(data)
         assert stall_stack.exports(path) == [(0x20, "beta"), (0x30, "alpha")]
+
+
+def test_campaign_port_is_the_fights_table():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.held, who.counting = tmp, set(), threading.Lock()
+        who.log = lambda _: None
+        who.ports = {92: 22690}             # seat 92's own port is the lane's first
+        assert who.campaign_port() == 22691 == who.ports["campaign"]
+        assert who.take_port(91) != 22691
+
+
+def test_report_per_try():
+    """Each try has its own end and exit code; a recording without them says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folders = [os.path.join(tmp, x) for x in ("j", "j-again1", "old")]
+        for folder, about in zip(folders, ({"rc": 1, "ended": 100, "began": 60},
+                                           {"rc": 0, "ended": 200, "began": 150}, {})):
+            wire.write_json(os.path.join(folder, "run.json"), about)
+        rows = report.fights_of({"j": {"job": dict(JOB), "ended": 900, "rc": 0,
+                                       "worker": "box", "folders": folders}}, 0)
+        assert [(r["rc"], r["ended"], r["seconds"]) for r in rows] == \
+            [(1, 100, 40), (0, 200, 50), ("not known", "not known", None)], rows
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder = tmp
+        out = os.path.join(tmp, "try1")
+        wire.write_json(os.path.join(out, "run.json"), {})
+        open(out + ".console", "w").close()
+        who.pack(out, time.time(), 0, (3,))
+        about = wire.read_json(os.path.join(out, "run.json"))
+        assert about["rc"] == 3 and about["ended"] >= about["began"]
+
+
+def test_other_pilot_refused():
+    """A job flown with another pilot than the references' is queued only if it says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm_ = scheduler.Farm(tmp, lambda _: None)
+        old = farm_.store.add({scheduler.PILOT: b"references'\r\n"})
+        new = farm_.store.add({scheduler.PILOT: b"another\n"})
+        none = farm_.store.add({"tools/x.py": b"x"})
+        real = scheduler.REFERENCE_PILOT
+        scheduler.REFERENCE_PILOT = farm_.pilot_of(old)
+        try:
+            for ident, tools, said in (("a", old, {}), ("b", new, {}), ("c", none, {}),
+                                       ("d", new, {"new_pilot": True})):
+                farm_.add({"name": ident, "out": tmp, "pin": None, "owner": "o", "group": None,
+                           "job": {**JOB, "id": ident, "tools": tools, "programs": old,
+                                   "game": old, "mark": mark(JOB["scene"])}, **said})
+            states = {k: v["state"] for k, v in farm_.queue.items()}
+            assert states == {"a": "queued", "b": "failed", "c": "queued", "d": "queued"}, \
+                [(k, v["note"]) for k, v in farm_.queue.items()]
+            assert "not for the tables" in farm_.queue["b"]["note"]
+            for ident in ("b", "d"):    # handed in again, each as it was
+                farm_.queue[ident]["state"] = "failed"
+                farm_.order_again(ident)
+            again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
+            assert again == ["failed", "queued"], again
+        finally:
+            scheduler.REFERENCE_PILOT = real
 
 
 def test_server_kit():

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """What campaign.py counts from a run's logs: python tests/test_campaign.py"""
+import argparse
 import json
 import os
 import sys
@@ -9,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import threading  # noqa: E402
 
 import compare_drawn  # noqa: E402
+import long_run  # noqa: E402
 import stock_lab  # noqa: E402
 from campaign import (IN_A_ROW, Campaign, free, originals, rotation, rows, stats,  # noqa: E402
                       summary, take)
@@ -130,6 +132,28 @@ def refused_left_out():
         return [r["pair"] for r in rows(path)] == ["b"]
 
 
+def a_stop_ends_the_wait_without_flying():
+    """Stopped while a lab is taken: nothing is flown over the games there."""
+    import campaign as module
+
+    class Args:
+        farm, labs_root = None, "nowhere"
+
+    who = Campaign.__new__(Campaign)
+    who.a, who.stopping = Args(), lambda: "campaign.stop is there"
+    flew = []
+    real = module.free, module.subprocess.run
+    module.free = lambda lab: False
+    module.subprocess.run = lambda *a, **k: flew.append(a)
+    try:
+        who.fly(3, "ram", 1, "ours", "c1-ram")
+        return False
+    except RuntimeError as refusal:
+        return "not flown" in str(refusal) and not flew
+    finally:
+        module.free, module.subprocess.run = real
+
+
 def farm_needs_no_labs():
     """With --farm a flight's lab is its worker's: no lab of this PC is looked at."""
     import campaign as module
@@ -150,6 +174,33 @@ def farm_needs_no_labs():
     finally:
         module.free, module.time.sleep = real
     return flown == [(3, "ram")]
+
+
+def failed_start_gives_back_its_slot():
+    """A long run's watcher whose game does not start leaves no fight slot taken."""
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "fightslots.py"), "w", encoding="utf-8") as f:
+            f.write("held = []\n\ndef take(undrawn=False):\n    held.append(1)\n"
+                    "    return 1\n\ndef give(slot):\n    held.remove(slot)\n")
+
+        def fails(*_, **__):
+            raise OSError("no game")
+
+        kept, before, stock_lab.client = dict(os.environ), stock_lab.client, fails
+        sys.modules.pop("fightslots", None)
+        try:
+            long_run.Watcher(argparse.Namespace(slots=folder, port=1, watch=folder, bin=folder,
+                                                original=None),
+                             lambda name: os.path.join(folder, name))
+        except OSError:
+            return sys.modules["fightslots"].held == []
+        finally:
+            stock_lab.client = before
+            os.environ.clear()
+            os.environ.update(kept)
+            sys.path.remove(folder)
+            sys.modules.pop("fightslots", None)
+        return False
 
 
 def main():
@@ -188,7 +239,10 @@ def main():
             ("a lab with a game running is waited for", a_taken_lab_waits()),
             ("pairs that do not finish stop it", unfinished_pairs_stop_it()),
             ("refused pairs are left out", refused_left_out()),
-            ("with --farm no lab of this PC is looked at", farm_needs_no_labs())]
+            ("with --farm no lab of this PC is looked at", farm_needs_no_labs()),
+            ("a stop while a lab is taken flies nothing", a_stop_ends_the_wait_without_flying()),
+            ("a client that fails to start gives its fight slot back",
+             failed_start_gives_back_its_slot())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
