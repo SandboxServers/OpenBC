@@ -159,24 +159,33 @@ def unlike(originals, ours):
     return None
 
 
+def identities(folder):
+    """What one recording is, wherever it lies: its folder and its content."""
+    return {os.path.normcase(os.path.realpath(folder)), grader.recording(folder)} - {None}
+
+
 def repeated(first, ours):
     """Why ours are no second set beside the first set of ours, None if they are one. A set
-    that only grew repeats nothing: it has to hold up on recordings the first did not."""
-    same = first and grader.twice(list(first) + list(ours))
-    if same and same[0] in first and same[1] in ours:
-        return f"not a second set, it holds a run of the first: {same[0]} | {same[1]}"
+    that only grew repeats nothing: it has to hold up on recordings the first did not.
+    Each run of ours is held against each of the first: a run twice within one set says
+    nothing of whether another is in both."""
+    before = {}
+    for folder in first:
+        before.update(dict.fromkeys(identities(folder), folder))
+    for folder in ours:
+        for key in identities(folder):
+            if key in before:
+                return f"not a second set, it holds a run of the first: {before[key]} | {folder}"
     return None
 
 
 def shared(first, originals):
     """What the verdict says of the originals the two sets share."""
-    def keys(folder):
-        return {os.path.normcase(os.path.realpath(folder)), grader.recording(folder)} - {None}
     theirs = [f for f in first if grader.load(f)[1].get("server") == "stock"]
     if not theirs:
         return "how many originals the first set shares is not known: none of its own named"
-    before = set().union(*map(keys, theirs))
-    return (f"{sum(bool(keys(f) & before) for f in originals)} of the {len(originals)} "
+    before = set().union(*map(identities, theirs))
+    return (f"{sum(bool(identities(f) & before) for f in originals)} of the {len(originals)} "
             f"originals were in the first set too, which had {len(theirs)}")
 
 

@@ -84,6 +84,8 @@ def test_unlike():
         assert set_judge.repeated([a, b], [d, e]) is None
         assert set_judge.repeated([], [a]) is None
         assert "not a second set" in set_judge.repeated([a, b], [b, d])
+        # also behind a run the first set holds twice
+        assert "not a second set" in set_judge.repeated([a, a, b], [b, d])
         copy = os.path.join(top, "copy")
         shutil.copytree(a, copy)
         assert "not a second set" in set_judge.repeated([a], [d, copy])
