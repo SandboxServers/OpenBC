@@ -236,11 +236,13 @@ let causes = null;
 function wrongPanel() {
   if (!causes) return '';
   const list = causes.causes.filter(c => c.repeats.length);
+  const known = causes.causes.filter(c => !c.repeats.length && c.stream);
   const rows = list.map(c => {
     const n = c.repeats.map(s => c.newest[s]).filter(Boolean), sum = k => n.reduce((a, x) => a + x[k], 0);
     return `<a class="dollrow" href="#forensics" data-f="${esc('wrong:' + c.cause)}"><span class="grow">${esc(c.text)}<span class="why">${sum('showing')} of ${sum('flown')} runs of the scene${c.repeats.length > 1 ? 's' : ''} ${esc(c.repeats.join(' and '))} · ${c.stream ? `<b>${esc(c.stream)}</b>` : 'nobody named yet'}${c.state ? ': ' + esc(c.state) : ''}</span></span><span class="go">›</span></a>`;
   }).join('');
-  return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p class="quiet">Nothing repeats.</p>')
+  return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p>No difference repeats without an explanation.</p>')
+    + (known.length ? det('wrong:known', 'fold', `<span>${known.length} explained or waiting for new flights</span>`, known.map(c => `<p>${esc(c.text)}<span class="why" style="display:block"><b>${esc(c.stream)}</b>: ${esc(c.state)}</span></p>`).join('')) : '')
     + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
 }
 function sincePanel() {
