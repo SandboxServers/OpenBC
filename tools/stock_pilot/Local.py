@@ -1214,6 +1214,19 @@ def Banks(pShip):
         "%.4f %.4f %.4f" % (vAhead.x, vAhead.y, vAhead.z), string.join(lLine, " "),
         "on %d" % pSystem.IsOn(), "power %.2f" % pSystem.GetNormalPowerPercentage(),
         "up %.4f %.4f %.4f" % (vUp.x, vUp.y, vUp.z))
+    # What lights a bank's arc on the weapons display: the target in its arc and
+    # range, asked as the game's ConditionInPhaserFiringArc asks it. In the order
+    # of the banks above.
+    pTarget = pShip.GetTarget()
+    if pTarget is None or App.IsNull(pTarget):
+        return
+    vTarget = pTarget.GetWorldLocation()
+    lLit = []
+    for i in range(pSystem.GetNumChildSubsystems()):
+        pBank = App.PhaserBank_Cast(pSystem.GetChildSubsystem(i))
+        if pBank is not None and not App.IsNull(pBank):
+            lLit.append("%s=%d" % (pBank.GetName(), pBank.CanHit(vTarget)))
+    Log("lit", pShip.GetName(), pTarget.GetName(), string.join(lLit, ","))
 
 
 # With the order "alter", one figure of this copy's ship is changed once it flies, as a
@@ -1379,6 +1392,7 @@ def Face(pShip, pOther):
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 #   end                the host only: the round is over, as at a limit
+#   boot NAME          the host only: that player is put out, as by its menu
 #   cycle next|prev|nearest|clear             the target keys
 #   warp NAME|off      the helm's Intercept button, in-system warp and all
 def Act(pShip, sWhat, lArgs):
@@ -1437,6 +1451,20 @@ def Act(pShip, sWhat, lArgs):
                 pOther.GetHull().SetCondition(string.atof(lArgs[1]))
                 return "done"
         return "no ship"
+    if sWhat == "boot":                 # the host only: what its menu's Boot button does
+        pList = App.g_kUtopiaModule.GetNetwork().GetPlayerList()
+        for i in range(pList.GetNumPlayers()):
+            pPlayer = pList.GetPlayerAtIndex(i)
+            if not pPlayer.IsDisconnected() and pPlayer.GetName().GetCString() == lArgs[0]:
+                pTop = App.TopWindow_GetTopWindow()
+                pWindow = pTop.FindMainWindow(App.MWT_MULTIPLAYER)
+                pEvent = App.TGPlayerEvent_Create()
+                pEvent.SetEventType(App.ET_PLAYER_BOOT_EVENT)
+                pEvent.SetDestination(App.MultiplayerWindow_Cast(pWindow))
+                pEvent.SetPlayerID(pPlayer.GetNetID())
+                App.g_kEventManager.AddEvent(pEvent)
+                return "done"
+        return "no player"
     if sWhat == "end":                  # the host only: the round is over, as at a limit
         import Multiplayer.MissionShared
         Multiplayer.MissionShared.EndGame(Multiplayer.MissionShared.END_TIME_UP)
