@@ -247,7 +247,8 @@ def states(host, a):
 
 
 def altered(host, a):
-    """One stock ship, and one of which a figure is changed once it flies."""
+    """One stock ship, and one of which a figure is changed once it flies. The change
+    needs a pilot with the order "alter" (branch work/pilot-next)."""
     found = host.found
 
     def client(name, own, copy, ship, at, **orders):
@@ -294,6 +295,10 @@ def differences(stock, ours):
     if scene != ours.get("scene") or scene not in HELD:
         return [f"not two runs of one scene: {scene} and {ours.get('scene')}"]
     lines = []
+    if scene == "altered":
+        # A pilot without the order flies two stock ships, alike on both servers.
+        lines += [f"{who}: nothing was changed" for who, run in
+                  (("original", stock), ("ours", ours)) if not run.get("Beta changed")]
     for what in HELD[scene]:
         want, got = stock.get(what), ours.get(what)
         if want is None or got is None:

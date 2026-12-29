@@ -24,6 +24,9 @@ for scene, held in HELD.items():
     less = {k: v for k, v in run.items() if k != held[-1]}
     check(f"{scene}: gone from both is not passed", differences(less, dict(less)))
     check(f"{scene}: one differs", differences(run, {**run, held[0]: False}))
+plain = {"scene": "altered", **{what: True for what in HELD["altered"]}, "Beta changed": ""}
+check("a flight in which nothing was changed is not passed",
+      differences(plain, dict(plain)))
 late = {"scene": "states", **{what: {"got in": True, "seconds": 3} if "newcomer" in what
                               else True for what in HELD["states"]}}
 check("when a newcomer got in is not held against",
