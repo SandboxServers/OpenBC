@@ -47,6 +47,8 @@ typedef struct {
     f32 shields_were;             /* their sum at the last look, to notice a hit */
     f32 daring;                   /* 0 careful to 1 reckless, the captain's temper */
     f32 look_sec;                 /* until it looks again for the best target */
+    bool finishes;                /* stays on a target until it is down, see pick() */
+    f32 far_sec;                  /* how long that target has been out of reach */
     bot_move_t move;
     f32 move_sec;                 /* left of this move */
     f32 age_sec;                  /* and how long it has been going */

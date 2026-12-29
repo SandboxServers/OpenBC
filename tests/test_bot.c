@@ -2055,6 +2055,59 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
 #undef GOES_FOR
 }
 
+/* A captain who finishes a target leaves it only when it hides, keeps out of reach
+ * while another is near, or another is nearly down beside him. */
+TEST(a_captain_finishes_a_target_before_the_next)
+{
+    ASSERT(load_ships());
+    for (int finishes = 0; finishes < 2; finishes++) {
+        int left = 0;
+        for (u32 seed = 1; seed <= 10; seed++) {
+            bot_ship_t *s = galaxy_at(0, 0, 0);
+            bot_mind_t mind;
+            bot_mind_init(&mind, seed, 3.0f);
+            mind.finishes = finishes != 0;
+            bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+            bot_contact_t c[3];
+            memset(c, 0, sizeof(c));
+            for (int i = 0; i < 3; i++) {
+                c[i].ship.object_id = bc_make_ship_id(i + 1);
+                c[i].ship.cls = s->cls;
+                c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+                c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+                c[i].hull = c[i].shields = 1.0f;
+                c[i].enemy = true;
+            }
+            said_t said = { 0, 0, 0 };
+            i32 first = 0;
+#define TICK(y0, y1, y2) \
+    (s->st.pos = (bc_vec3_t){ 0, 0, 0 }, c[0].ship.pos = (bc_vec3_t){ 0, (y0), 0 }, \
+     c[1].ship.pos = (bc_vec3_t){ 0, (y1), 0 }, c[2].ship.pos = (bc_vec3_t){ (y2), 0, 0 }, \
+     bot_mind_tick(&mind, s, &self, c, 3, 0.1f, hear, &said)->ship.object_id)
+            first = TICK(50.0f, -50.0f, 60.0f);
+            for (int t = 0; t < 3000; t++)          /* five minutes */
+                left += TICK(50.0f, -50.0f, 60.0f) != first;
+            if (!finishes) continue;
+            ASSERT(left == 0);
+            int at = 0, other;
+            while (c[at].ship.object_id != first) at++;
+            other = (at + 1) % 3;
+            c[other].hull = 0.1f;                   /* nearly down, beside him */
+            c[other].shields = 0.0f;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != first);
+            c[other].hull = c[other].shields = 1.0f;
+            i32 next = mind.target_id;
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = c[i].ship.object_id == next;
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id != next);         /* out of sight */
+            for (int i = 0; i < 3; i++) c[i].ship.cloaked = false;
+        }
+        ASSERT(finishes ? left == 0 : left > 0);
+    }
+#undef TICK
+}
+
 /* A bot's cloak draws its power as a player's does. */
 TEST(a_bots_cloak_costs_it_power)
 {
@@ -2446,6 +2499,7 @@ TEST_MAIN_BEGIN()
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(a_captain_finishes_a_target_before_the_next);
     RUN(orders_fly_turn_switch_and_fire_as_told);
     RUN(orders_aim_at_a_pod_or_nacelle);
     RUN(orders_go_on_looking_for_the_nearest);
