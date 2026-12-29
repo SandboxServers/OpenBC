@@ -14862,5 +14862,549 @@
      }
     ]
    }
-  ]
+  ],
+  "lastshot": [{
+    "version": 1,
+    "about": "A hit that lands after the round has ended: Alpha sends a torpedo to Gamma, far off, and ends the round by killing Beta with the phasers, one kill being the limit. Beta and Gamma have their shields down and 100 hull left. What the tables say afterwards is read from the logs.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "30 25 0"}, "Gamma": {"ship": 5, "at": "0 150 0"}, "limits": {"frags": 1, "points": 0}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 12,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma alert 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta hull Beta 100",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "gamma hull Gamma 100",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "scores lost",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "As torpedokill 4 up to the second volley; then, with it in the air, the host ends the round as a limit does (its mission script's EndGame). Is the kill told after the end message, does the score change, what do the players' tables show? Read from the logs. Version 1 ended the round with a second kill, and killed nobody.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 3,
+   "about": "As 2, so that the kill comes after the end on both servers: in 2 the first volley could kill already. One volley at Alpha; the host ends the round, then leaves Alpha 100 hull while the torpedoes are in the air.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 4,
+   "about": "As 3, with two seconds after the host ends the round, so that both servers have told the end within that step.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastfrag": [{
+   "version": 1,
+   "about": "As lastshot 4, with a limit of one kill that nothing has reached when the host ends the round: the torpedo's kill then reaches it. The original's script would send the end a second time.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {"frags": 1, "points": 0}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 0",
+     "watch": 0,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 100",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha hears 54"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastbeam": [{
+   "version": 1,
+   "about": "Phasers held on Alpha when the host ends the round; then Alpha is left next to no hull. Does the held beam still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -25 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 20,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "lastram": [{
+   "version": 1,
+   "about": "Beta flies into Alpha, and the host ends the round before they meet, then leaves Alpha next to no hull. Does the collision still kill, and is it counted? Read from the logs.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -30 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fly 100",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "host end",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": [
+      "Alpha hears 56"
+     ]
+    },
+    {
+     "do": "host hull Alpha 1",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores lost messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

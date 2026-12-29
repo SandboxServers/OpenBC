@@ -489,4 +489,4 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | INT-03 | Leave with torpedoes in flight, and let another player take the seat before they hit | No hit, point or kill goes to the newcomer; the torpedoes do what they do on the original | [staged_fights.py](../../tools/staged_fights.py) | Open |
 | INT-04 | Join while two ships explode at once | The newcomer gets the right ships, scores and wrecks, and nothing twice | [staged_fights.py](../../tools/staged_fights.py) | Open |
 | INT-05 | Finish the repair of a critical system in the moment of a lethal hit | The same order of events, and the same survivor, over repeated runs | [staged_fights.py](../../tools/staged_fights.py) | Open |
-| INT-06 | Score the winning kill as the time limit runs out | The same winner, reason, points and next round | [staged_fights.py](../../tools/staged_fights.py) | Open |
+| INT-06 | Score the winning kill as the time limit runs out | The same winner, reason, points and next round | [test_late_join.c](../../tests/test_late_join.c) | In progress |
