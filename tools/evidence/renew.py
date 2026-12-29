@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 
+import group_judge
 import history
 import scatter
 import scenes
@@ -23,7 +24,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
 MOST = 30       # originals named for a job: a command line holds no endless list
-TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours']
+TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
+MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 ALIKE = ('pilot', 'helper', 'client_scripts', 'speed', 'capture')
 
 
@@ -199,7 +201,77 @@ def machine_of(folder):
         return None
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of):
+def values_in(folders, version):
+    """The grader's readings of each of those runs that counts."""
+    read = scatter.Values()
+    return [got[0] for got in (read.of(f, 0, version) for f in folders) if got]
+
+
+def one_end(theirs, ours, tolerance):
+    """The numbers in which every run of ours lies at one end of the originals: at or beyond
+    what a quarter of them reach, where that is further from their middle than the scene's
+    tolerance. Each run of ours passes there on its own; together they may not."""
+    found = []
+    for name in dict.fromkeys(k for run in theirs for k in run):
+        kind = next(run[name][0] for run in theirs if name in run)
+        seen = sorted(run[name][1] for run in theirs if name in run)
+        mine = [run[name][1] for run in ours if name in run]
+        if not kind or len(seen) < MANY or len(mine) < len(ours):
+            continue
+        room = group_judge.room(kind, tolerance)
+        quarter = len(seen) // 4
+        low, middle, high = seen[quarter], seen[len(seen) // 2], seen[-1 - quarter]
+        if high - middle > room and min(mine) >= high or middle - low > room and max(mine) <= low:
+            found.append(name)
+    return found
+
+
+def place(originals, ours, version, read=values_in):
+    """What the table says of where ours lie among many originals; a note, no verdict."""
+    if len(originals) < MANY or len(ours) < PAIRS:
+        return ''
+    theirs, mine = read(originals, version), read(ours, version)
+    scene = scenes.find(version)
+    if len(theirs) < MANY or len(mine) < PAIRS or not scene:
+        return ''
+    found = one_end(theirs, mine, scene.get('tolerance', {}))
+    if not found:
+        return ''
+    return (f'all {len(mine)} of ours at one end of {len(theirs)} originals in {len(found)} readings, '
+            f'such as {found[0]}').replace('\t', ' ')
+
+
+def set_of(job, build, folders, like, lab_of, takes=gradable):
+    """(originals, ours) on file that the set judge can hold against each other: ours from
+    the folders given, flown with the job's marks on builds that like() says are as good as
+    the one renewed."""
+    want = job.get('fly with') or {}
+    found = {}
+    for folder in folders:
+        try:
+            with open(os.path.join(folder, 'run.json'), encoding='utf-8') as f:
+                about = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if about.get('server') == 'ours' and about.get('scene') == job['version'] \
+                and about.get('rc') in (None, 0) and all(str(about.get(k)) == v for k, v in want.items()) \
+                and like(about.get('openbc_build'), build) and takes(folder):
+            found.setdefault(canon(folder), folder)
+    return [lab_of(name) for name in job['references']], list(found.values())[-MOST:]
+
+
+def judge_set(originals, ours, out):
+    """set_judge.py's word on the two sets, all it said kept in the file out."""
+    done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'set_judge.py'), *originals,
+                           '--against', *ours], capture_output=True, text=True, errors='replace', check=False,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(done.stdout + done.stderr)
+    said = done.stdout.strip().splitlines()
+    return said[-1] if done.returncode == 0 and said else f'the set judge failed, see {out}'
+
+
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
@@ -229,6 +301,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     lines = []
     takes = functools.lru_cache(maxsize=None)(takes)
     for job in plan_['jobs']:
+        among, at = {}, {}      # build -> its originals, the lines of its runs
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
             # originals flown in the same round go before older ones: same machine. Only those
             # with the marks this run of ours really had: where a helper or pilot is not to be
@@ -254,9 +327,21 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
-                          'verdict': verdict, 'stock': first or '', 'ours': path})
+                          'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
+            among.setdefault(labels[path], kin)
+            at.setdefault(labels[path], []).append(lines[-1])
+        for label, some in at.items():
+            note = placed(among[label], ours[job['version'], label], job['version'])
+            for line in some:
+                line['note'] = note
     if lines:
         new = not os.path.exists(table)
+        if not new:     # a table from before the notes: its heading gets the new column
+            with open(table, encoding='utf-8', newline='') as f:
+                head, rest = f.readline(), f.read()
+            if head.rstrip('\r\n').split('\t') == TABLE[:-1]:
+                with open(table, 'w', encoding='utf-8', newline='') as f:
+                    f.write('\t'.join(TABLE) + '\n' + rest)
         with open(table, 'a', encoding='utf-8', newline='') as f:
             out = csv.DictWriter(f, TABLE, delimiter='\t', lineterminator='\n')
             if new:

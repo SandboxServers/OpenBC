@@ -348,6 +348,30 @@ def case_alerts_compare_one_kind_of_machine():
         assert not renew.gradable(odd)
 
 
+def case_where_ours_lie_among_many_originals():
+    """Three runs of ours all at one end of the originals are noted, though each passes."""
+    theirs = [{"p": ("points", x), "h": ("hull", 50.0)} for x in [-1700] * 8 + [-1440] * 4]
+    high = [{"p": ("points", -1427), "h": ("hull", 50.0)}] * 3
+    spread = [{"p": ("points", x), "h": ("hull", 50.0)} for x in (-1700, -1440, -1700)]
+    assert renew.one_end(theirs, high, {}) == ["p"]
+    assert renew.one_end(theirs, spread, {}) == []
+    assert renew.place(["r"] * 11, ["o"] * 3, "s", read=lambda f, v: []) == ""
+
+
+def case_the_set_is_of_like_runs():
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, server, pilot, build in (("a", "ours", "p", "good"), ("b", "ours", "q", "good"),
+                                           ("c", "ours", "p", "old"), ("d", "stock", "p", "good")):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "pilot": pilot, "openbc_build": build}, f)
+        job = {"version": "s v", "fly with": {"pilot": "p"}, "references": ["r"]}
+        folders = [os.path.join(tmp, n) for n in "abcda"]
+        originals, ours = renew.set_of(job, "x", folders, lambda label, build: label == "good", str,
+                                       takes=lambda f: True)
+        assert originals == ["r"] and [os.path.basename(f) for f in ours] == ["a"], ours
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -568,7 +592,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
