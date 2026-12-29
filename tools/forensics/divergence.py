@@ -41,7 +41,8 @@ STEP = re.compile(r"(DIFFERS|unclear|same)\s+(.*)")
 VERDICTS = ("MATCHED", "DIFFERENT", "INCONCLUSIVE", "NO COMPARISON")
 PATH = re.compile(r"(\w+) sees (\w+)'s path (\d+) from the original's: (.*)")
 EVENT = re.compile(r"(\w+): '(.*)' did not happen on ours")
-VALUE = re.compile(r"(\w+) sees (.+?): (.*) \| (.*)")
+# the grader names the sides; its older files do not
+VALUE = re.compile(r"(\w+) sees (.+?): (?:original )?(.*?) \| (?:ours )?(.*)")
 
 START, ACTION, DECISION, NUMBER, ORDER, PASSED, SAW, UNKNOWN = (
     "start", "a client's action", "a server decision", "a number", "order of events",
