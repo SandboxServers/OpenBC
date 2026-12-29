@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """set_judge.py on made-up sets."""
+import json
 import os
 import sys
+import tempfile
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import set_judge                                                  # noqa: E402
@@ -59,8 +62,44 @@ def test_machines():
     assert set_judge.mixed_machines({"steps": [{"do": "do hold"}]}, [laptop], [node]) is None
 
 
+def test_unlike():
+    """Every recording counts in how often, so every one is held to what compare() asks."""
+    with tempfile.TemporaryDirectory() as top:
+        def run(name, **about):
+            folder = os.path.join(top, name)
+            os.mkdir(folder)
+            with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"scene": "controls 1 x", "pilot": "p", "run": name, **about}, f)
+            with open(os.path.join(folder, "alpha.log"), "w", encoding="utf-8") as f:
+                f.write(name)
+            return folder
+        a, b, other = run("a"), run("b"), run("c", pilot="q")
+        assert set_judge.unlike([a], [b]) is None
+        assert "given twice" in set_judge.unlike([a, a], [b])
+        assert "given twice" in set_judge.unlike([a], [a])
+        assert "not the same pilot" in set_judge.unlike([a, other], [b])
+
+
+def test_returner():
+    """A kept score is read past before anything is counted."""
+    steps = [{"what": "x"}]
+    scene = {"setup": {}, "steps": [{"do": "x"}]}
+    sides = {"o": {"server": "stock", "scene": "s"}, "u": {"server": "ours", "scene": "s"}}
+    with mock.patch.object(set_judge, "unlike", return_value=None), \
+            mock.patch.object(set_judge.grader, "compare", return_value=set_judge.MATCHED), \
+            mock.patch.object(set_judge.grader, "load",
+                              side_effect=lambda f: (list(steps), sides[f])), \
+            mock.patch.object(set_judge.scenes, "find", return_value=scene), \
+            mock.patch.object(set_judge.grader, "past_returns") as past, \
+            mock.patch.object(set_judge.group_judge, "values_of", return_value={}), \
+            mock.patch.object(set_judge, "mixed_machines", return_value=None):
+        set_judge.judge(["o"], ["u"])
+    assert past.call_count == 1 and past.call_args[0][1] == [steps]
+
+
 if __name__ == "__main__":
-    TESTS = (test_fisher, test_killphaser, test_often, test_two_groups, test_machines)
+    TESTS = (test_fisher, test_killphaser, test_often, test_two_groups, test_machines,
+             test_unlike, test_returner)
     for test in TESTS:
         test()
         print("ok ", test.__name__)

@@ -1896,7 +1896,7 @@ def broke(about, again, one, two):
             x = load(run)[1]
         except (OSError, ValueError):
             x = {}
-        if x and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
+        if x and not untrusted(x, run) and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
             like.append(x)
         else:
