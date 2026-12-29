@@ -58,6 +58,8 @@ def read(text):
         if line.startswith("          "):
             if steps:
                 word = line.strip()
+                if word.startswith("(apart"):       # a wanted difference, set aside
+                    continue
                 unclear = word.startswith("(unclear) ")
                 steps[-1]["unclear" if unclear else "wrong"].append(word.removeprefix("(unclear) "))
         elif head:
@@ -139,26 +141,63 @@ def signature(item, kind):
     return f"{kind}: {quantity}{whose if kind in (ACTION, PASSED, SAW, NUMBER) else ''}"
 
 
-def analyse(steps):
-    """The first step marked DIFFERS, classified."""
+def compared(quantity, look):
+    """Whether a step that looks at these things holds a quantity against the original."""
+    if quantity == "path":
+        return True
+    if quantity in ("hull", "fallen shields") or quantity.startswith("shield "):
+        return "hurt" in look
+    if quantity in ("kills", "deaths", "teams", "team kills") or "points" in quantity:
+        return "scores" in look
+    if quantity in ("messages", "players", "round"):
+        return quantity in look
+    if quantity == "ships there":
+        return "lost" in look
+    if quantity.startswith("place,"):
+        return "place" in look
+    return "gear" in look
+
+
+def inside(item):
+    """Whether our number lies between the original's lowest and highest. The grader still
+    counts it: it is near no single run of the original."""
+    try:
+        theirs = [float(x) for x in item["original"].split(" or ")]
+        return min(theirs) < float(item["ours"]) < max(theirs)
+    except (KeyError, ValueError):
+        return False
+
+
+def analyse(steps, looks=None):
+    """The first step marked DIFFERS, classified. looks: what each step looks at."""
     for number, step in enumerate(steps):
         if not step["wrong"]:
             continue
         items = [what(line) for line in step["wrong"]]
-        after = steps[number + 1]["wrong"] if number + 1 < len(steps) else None
-        later = {(o["screen"], o["ship"], o["quantity"]) for o in map(what, after or [])}
+        after = steps[number + 1] if number + 1 < len(steps) else None
+        later = {(o["screen"], o["ship"], o["quantity"]) for o in map(what, [
+            x.removeprefix("the original's own runs differ: ")
+            for x in (after["wrong"] + after["unclear"] if after else [])])}
         for item in items:
             item["kind"] = kind_of(item, step["do"], items)
-            # A value that is right again one step on came late or early.
+            if inside(item):
+                item["inside the original's spread"] = True
+            # A value that is right again one step on came late or early. Only a step
+            # that looks at it can say so.
             if after is not None and "event" not in item and item["kind"] != START \
+                    and looks and compared(item["quantity"], looks[number + 1]) \
                     and (item["screen"], item["ship"], item["quantity"]) not in later:
                 item["gone at the next step"] = True
         if all(i.get("gone at the next step") for i in items):
             for item in items:
                 item["kind"] = ORDER
-        lead = min(items, key=lambda i: FIRST.index(i["kind"]))
+        lead = min(items, key=lambda i: ("inside the original's spread" in i,
+                                         FIRST.index(i["kind"])))
+        cause = signature(lead, lead["kind"])
+        if "inside the original's spread" in lead:
+            cause += " (within the original's spread)"
         return {"step": number, "do": step["do"], "kind": lead["kind"],
-                "cause": signature(lead, lead["kind"]), "items": items,
+                "cause": cause, "items": items,
                 "differing steps": sum(bool(s["wrong"]) for s in steps),
                 "unclear before": [{"step": i, "do": s["do"], "lines": s["unclear"][:4]}
                                    for i, s in enumerate(steps[:number]) if s["unclear"]]}
@@ -173,6 +212,11 @@ def compare(ours, originals):
                 "originals": 0, "first": None, "notes": []}
     with contextlib.redirect_stdout(out):
         grader.compare(originals[0], ours, originals[1:])
+    try:
+        scene = grader.scenes.find(grader.load(ours)[1].get("scene", ""))
+        looks = [rule["look"].split() for rule in scene["steps"]]
+    except (ValueError, OSError):
+        looks = None
     verdict, refused, steps, notes = read(out.getvalue())
     return {"verdict": verdict, "refused": refused, "originals": len(originals),
-            "first": analyse(steps), "steps": steps, "notes": notes}
+            "first": analyse(steps, looks), "steps": steps, "notes": notes}

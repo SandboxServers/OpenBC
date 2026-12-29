@@ -49,7 +49,8 @@ class Reading(unittest.TestCase):
         steps = [{"do": do, "wrong": list(wrong), "unclear": []}]
         if after is not None:
             steps.append({"do": "next", "wrong": after, "unclear": []})
-        return [i["kind"] for i in divergence.analyse(steps)["items"]]
+        looks = [["hurt", "gear"]] * len(steps)
+        return [i["kind"] for i in divergence.analyse(steps, looks)["items"]]
 
     def test_kinds(self):
         path = "alpha sees Alpha's path 40 from the original's: [0, 1, 2]"
@@ -66,6 +67,20 @@ class Reading(unittest.TestCase):
         line = "alpha sees Beta's hull: 90 | 95"
         self.assertEqual(self.kinds(line, after=[]), [divergence.ORDER])
         self.assertEqual(self.kinds(line, after=[line]), [divergence.NUMBER])
+
+    def test_a_step_that_does_not_look_says_nothing(self):
+        steps = [{"do": "a", "wrong": ["alpha sees Beta's hull: 90 | 95"], "unclear": []},
+                 {"do": "b", "wrong": [], "unclear": []}]
+        found = divergence.analyse(steps, [["hurt"], ["gear"]])
+        self.assertEqual(found["kind"], divergence.NUMBER)
+
+    def test_inside_the_originals_spread_is_said(self):
+        steps = [{"do": "a", "wrong": ["alpha sees points of 2: 10 or 30 | 20"], "unclear": []}]
+        self.assertIn("spread", divergence.analyse(steps)["cause"])
+
+    def test_the_wanted_difference_is_not_one(self):
+        steps = divergence.read("DIFFERS x\n          (apart, JOIN-22) alpha sees scores: a | b\n")[2]
+        self.assertEqual(steps[0]["wrong"], [])
 
     def test_no_original_no_verdict(self):
         self.assertEqual(divergence.compare("x", [])["verdict"], "NO COMPARISON")
@@ -96,6 +111,12 @@ class Page(unittest.TestCase):
                          "A hull took other damage, as the other player sees it")
         self.assertEqual(view.sentence("a server decision: event deaths +N"),
                          "'deaths +N' did not happen on ours")
+
+    def test_once_is_not_repeating(self):
+        newest = {"a": {"showing": 1, "flown": 3}, "b": {"showing": 3, "flown": 3},
+                  "c": {"showing": 2, "flown": 16}, "d": {"showing": 2, "flown": 2}}
+        self.assertEqual(view.repeats("a number: hull", newest), ["b"])
+        self.assertEqual(view.repeats("x (within the original's spread)", newest), [])
 
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)

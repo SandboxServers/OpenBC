@@ -93,7 +93,8 @@ def grouped(results, index):
                              "showing": sum(f in cause["folders"] for f in here)}
         cause["newest"] = newest
         cause["still"] = any(n["showing"] for n in newest.values())
-    return dict(sorted(causes.items(), key=lambda c: (not c[1]["still"], -len(c[1]["folders"]))))
+    return dict(sorted(causes.items(), key=lambda c: (
+        not c[1]["still"], "spread" in c[0], -len(c[1]["folders"]))))
 
 
 def add(causes, name, folder, index, first):

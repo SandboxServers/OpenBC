@@ -53,6 +53,9 @@ QUANTITY = (("path", "A ship is not where the original had it"),
 def sentence(cause):
     """A cause in words a person reads once."""
     kind, _, rest = cause.partition(": ")
+    spread = " (within the original's spread)"
+    if rest.endswith(spread):
+        return sentence(cause.removesuffix(spread)) + ", inside the original's own spread"
     whose = ""
     for tail, said in ((" as the other sees it", ", as the other player sees it"),
                        (" on its own screen", ", on the player's own screen")):
@@ -62,7 +65,18 @@ def sentence(cause):
         return f"'{rest[6:]}' did not happen on ours"
     text = next((said for start, said in QUANTITY if rest.startswith(start)),
                 f"'{rest}' differs")
+    if kind == "order of events":
+        whose += ", right again a step later"
     return text + whose
+
+
+def repeats(cause, newest):
+    """The scenes on whose newest build a difference shows again and again: twice or more,
+    and in most of the runs, of three or more. Once is more likely chance."""
+    if "spread" in cause:
+        return []
+    return sorted(s for s, n in newest.items()
+                  if n["showing"] >= 2 and n["flown"] >= 3 and 2 * n["showing"] > n["flown"])
 
 
 def causes(query, signed):
@@ -75,7 +89,7 @@ def causes(query, signed):
         out.append({"cause": name, "text": sentence(name), "kind": name.partition(": ")[0],
                     "runs": len(runs), "still": cause["still"],
                     "scenes": cause["scenes"],
-                    "newest": cause["newest"],
+                    "newest": cause["newest"], "repeats": repeats(name, cause["newest"]),
                     "list": [{"run": short(f), "step": x["step"], "do": x["do"]} for f, x in runs]})
     return {"made": data["made"], "age": time.time() - at, "causes": out,
             "counts": data.get("counts", {})}

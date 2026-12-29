@@ -23,7 +23,8 @@
     const rows = c.list.slice(0, 40).map(r =>
       `<div class="row"><a class="grow one" href="${link(r.run)}">${named(r.run)}</a><span class="faint">step ${r.step + 1} · ${esc(r.do)}</span></div>`).join('');
     const more = c.list.length > 40 ? `<p class="quiet">and ${c.list.length - 40} more</p>` : '';
-    return det('fx:' + c.cause, 'fold', `${esc(c.text)} <span class="tag${c.still ? ' warn' : ''}">${c.still ? 'still there' : 'not on the newest build'}</span> <span class="dim">${c.runs} run${c.runs > 1 ? 's' : ''} · ${scenes(c.scenes)}</span>`,
+    const tag = c.repeats.length ? `<span class="tag warn">repeats in ${esc(c.repeats.join(', '))}</span>` : `<span class="tag">${c.still ? 'seen on a newest build, not repeating' : 'only on older builds'}</span>`;
+    return det('fx:' + c.cause, 'fold', `${esc(c.text)} ${tag} <span class="dim">${c.runs} run${c.runs > 1 ? 's' : ''} · ${scenes(c.scenes)}</span>`,
       `<p class="dim">Kind: ${esc(c.kind)}.</p><table><thead><tr><th>Scene</th><th>Newest build flown</th><th>Build</th></tr></thead><tbody>${newest}</tbody></table>${rows}${more}`);
   }
 
@@ -38,13 +39,14 @@
 
   function all() {
     if (!list) return panel('', 'Where ours first leaves the original', null, `<p class="quiet">${failed ? 'No sums yet: ' + esc(failed) : 'Loading…'}</p>`);
-    const still = list.causes.filter(c => c.still), gone = list.causes.filter(c => !c.still);
+    const still = list.causes.filter(c => c.repeats.length), gone = list.causes.filter(c => !c.repeats.length);
+    const places = still.reduce((n, c) => n + c.repeats.length, 0);
     const n = list.counts, total = Object.values(n).reduce((a, b) => a + b, 0);
     return panel('', 'Where ours first leaves the original', null,
-      `<p class="fx-lead">${still.length} kind${still.length === 1 ? '' : 's'} of difference still show on the newest builds flown.</p>
-       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago.</p>
+      `<p class="fx-lead">${places} difference${places === 1 ? '' : 's'} repeat${places === 1 ? 's' : ''} on the newest build flown of a scene.</p>
+       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
        <div class="folds">${still.map(cause).join('')}</div>
-       <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} kind${gone.length > 1 ? 's' : ''} only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
+       <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: once, by chance perhaps, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
 
   function item(i) {
