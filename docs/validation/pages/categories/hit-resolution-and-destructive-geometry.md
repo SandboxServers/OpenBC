@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [DAMAGE-01](../checks/DAMAGE-01.md) | Different | Measured in paired games, not complete | Hull damage falls as on the original, except that one hit after a ram goes a little deeper on ours, so the first kill then comes late more often. |
+| [DAMAGE-01](../checks/DAMAGE-01.md) | Different | Seen without a run of the original to compare with | Hull damage falls as on the original, except that one hit after a ram goes a little deeper on ours, so the first kill then comes late more often. |
 | [DAMAGE-03](../checks/DAMAGE-03.md) | In progress | Recorded notes, no paired runs | Our own test shows a destroyed part can be hit once more. Not compared with the original. |
 | [DAMAGE-06](../checks/DAMAGE-06.md) | In progress | Recorded notes, no paired runs | Exploding player ships hurt nobody, on the original as on ours. Only the siege starbase's explosion does damage, as the round ends; ours does not do that. |
 | [DAMAGE-08](../checks/DAMAGE-08.md) | In progress | Recorded notes, no paired runs | Systems outside the hull are now placed as on the original; after one ramming a rear tractor still ends worse on ours, cause unknown. |

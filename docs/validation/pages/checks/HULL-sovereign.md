@@ -24,4 +24,11 @@ Takes damage, dies, respawns: deaths and new ships the same, in three pairs (sce
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
 | <a id="run-y1-roster2-sovereign"></a>y1-roster2-sovereign<br><a id="run-y2-roster2-sovereign"></a>y2-roster2-sovereign<br><a id="run-y3-roster2-sovereign"></a>y3-roster2-sovereign | 2026-12-28 | roster scene | roster2 3 c59f4eb3 | 81d884e1922c | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | No hull, shield or system reading outside the original over more runs (tools/roster_table.py) |
+
+## Runs with no comparison
+
+These have no run of the original beside them. They show what was seen, not that it is the same.
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
 | <a id="run-a1-deaths"></a>a1-deaths<br><a id="run-a2-deaths"></a>a2-deaths<br><a id="run-a3-deaths"></a>a3-deaths | 2026-12-27 | takes damage, dies, respawns | deaths 1 a2e23536 | original 1.1 dedicated server | d751882 (bin26) | Matched | Deaths and new ships the same |

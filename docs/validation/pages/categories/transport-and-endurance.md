@@ -9,8 +9,8 @@
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost packets ours now delivers new ships as fast as the original. Duplicates and reordering are not tried. |
-| [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | A silent client of 36 seconds is treated alike. Longer silences and a client that never confirms are untried. |
-| [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
+| [NET-08](../checks/NET-08.md) | In progress | Seen without a run of the original to compare with | A silent client of 36 seconds is treated alike. Longer silences and a client that never confirms are untried. |
+| [NET-10](../checks/NET-10.md) | In progress | Seen without a run of the original to compare with | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
 | [NET-01](../checks/NET-01.md) | Open | Not looked at | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat |
 | [NET-03](../checks/NET-03.md) | Open | Not looked at | Exercise large valid join and death bursts with fragment loss and reorder |
 | [NET-04](../checks/NET-04.md) | Open | Not looked at | Pause one receiver while newer unreliable samples and reliable actions accumulate |

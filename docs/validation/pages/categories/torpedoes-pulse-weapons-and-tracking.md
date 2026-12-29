@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [ORD-01](../checks/ORD-01.md) | In progress | Measured in paired games, not complete | The chosen torpedo type is reported the same. Changing it during a reload, and other ships, are untried. |
+| [ORD-01](../checks/ORD-01.md) | In progress | Seen without a run of the original to compare with | The chosen torpedo type is reported the same. Changing it during a reload, and other ships, are untried. |
 | [ORD-05](../checks/ORD-05.md) | In progress | Recorded notes, no paired runs | Our own test shows torpedoes lead an accelerating target. Not compared with the original. |
 | [ORD-06](../checks/ORD-06.md) | In progress | Recorded notes, no paired runs | Read from the code only: ours stops homing when the target dies and the original does not. Not tried in a game. |
 | [ORD-02](../checks/ORD-02.md) | Open | Not looked at | Fire individual tubes, grouped salvo and skew if exposed, including partially ready tubes |

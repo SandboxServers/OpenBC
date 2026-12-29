@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games, not complete.
+**How it is known:** Seen without a run of the original to compare with.
 
 ## What is checked
 
@@ -23,7 +23,9 @@ Phasers held on a Sovereign without shields while the shooter's sensors go to 0 
 
 **Fixed or seen in:** e2a7a74
 
-## Paired runs
+## Runs with no comparison
+
+These have no run of the original beside them. They show what was seen, not that it is the same.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

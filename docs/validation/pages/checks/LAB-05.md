@@ -21,7 +21,9 @@ compare_battles.py --cut writes the recording up to the first lasting difference
 
 **Test or tool:** tools/stock_controls.py
 
-## Paired runs
+## Runs with no comparison
+
+These have no run of the original beside them. They show what was seen, not that it is the same.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
