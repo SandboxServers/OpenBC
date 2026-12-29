@@ -107,6 +107,7 @@ static bool run(u16 port, bool with_option, int *count, int *worst)
         ok = true;
     }
     if (cli_ok) test_client_disconnect(&cli);
+    else bc_socket_close(&cli.sock);
     test_server_stop(&srv);
     g_test_server_args[0] = g_test_server_args[1] = NULL;
     remove(ORDERS);
@@ -136,6 +137,40 @@ TEST(an_order_sets_that_system_and_tells_it_as_damage)
     ASSERT_EQ(g_listed, 2);
 }
 
+TEST(the_starbase_takes_orders_too)
+{
+    bc_test_server_t srv;
+    bc_test_client_t cli;
+    memset(&cli, 0, sizeof(cli));
+    memset(&g_shown, 0, sizeof(g_shown));
+    g_listed = 0;
+    remove(ORDERS);
+    ASSERT(bc_net_init());
+    g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
+    g_test_server_args[0] = "--lab-orders";
+    g_test_server_args[1] = ORDERS;
+    bool up = test_server_start(&srv, LAB_PORT + 3, MANIFEST_PATH);
+    bool in = up && test_client_connect(&cli, LAB_PORT + 3, "Watcher", 0, GAME_DIR);
+    if (in) {
+        watch(&cli, 500);
+        /* After a line too long to be an order. */
+        static char orders[512];
+        memset(orders, 'x', 300);
+        memcpy(orders, "1 ", 2);
+        strcpy(orders + 300, "\n2 condition Starbase 0 Sensor_Array\n");
+        write_orders(orders);
+        watch(&cli, 3000);
+        test_client_disconnect(&cli);
+    }
+    if (up) test_server_stop(&srv);
+    g_test_server_mission = NULL;
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    remove(ORDERS);
+    bc_net_shutdown();
+    ASSERT(in);
+    ASSERT_EQ(g_listed, 1);             /* a destroyed system is announced as well */
+}
+
 TEST(a_server_that_announces_itself_takes_no_orders)
 {
     /* The only master it may know is on this PC, should the refusal fail. */
@@ -154,5 +189,6 @@ TEST(a_server_that_announces_itself_takes_no_orders)
 TEST_MAIN_BEGIN()
     RUN(without_the_option_a_file_changes_nothing);
     RUN(an_order_sets_that_system_and_tells_it_as_damage);
+    RUN(the_starbase_takes_orders_too);
     RUN(a_server_that_announces_itself_takes_no_orders);
 TEST_MAIN_END()

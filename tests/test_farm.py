@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of tools/farm: who is let in, what a job may say, and a whole round over loopback
 with a stand-in for the fight runner."""
+import argparse
 import glob
 import json
 import os
@@ -310,6 +311,45 @@ def test_pairing():
             assert b"used----" in f.read()
         with open(os.path.join(folder, "worker.key"), encoding="ascii") as f:
             assert bytes.fromhex(f.read()) == r.farm.key("kitchen")
+
+
+def test_a_file_being_replaced_is_read_again():
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "queue.json")
+        wire.write_json(path, {"a": 1})
+        refused = []
+
+        def busy(*args, **kwargs):
+            if len(refused) < 2:
+                refused.append(args)
+                raise PermissionError(13, "Permission denied", path)
+            return open(*args, **kwargs)
+
+        wire.open = busy
+        try:
+            assert wire.read_json(path) == {"a": 1}
+        finally:
+            del wire.open
+        assert len(refused) == 2
+        assert wire.read_json(os.path.join(folder, "none.json"), 7) == 7
+
+
+def test_a_result_handed_over_while_counting():
+    with tempfile.TemporaryDirectory() as folder:
+        w = worker.Worker.__new__(worker.Worker)
+        w.folder = folder
+        for name, size in (("t-0", 3000000), ("t-1", 1000000)):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(bytes(size))
+        there = os.path.join(folder, "results", "t-1", "try1.zip")
+        gone = os.path.join(folder, "results", "t-2", "try1.zip")
+        real = worker.glob.glob
+        worker.glob.glob = lambda *args, **kwargs: [*real(*args, **kwargs), gone]
+        try:
+            assert os.path.exists(there) and w.waiting_mb() == 4
+        finally:
+            worker.glob.glob = real
 
 
 def test_round():
@@ -2002,8 +2042,29 @@ def test_bot_fights():
         assert argv[argv.index("--ships") + 1] == "galaxy,warbird,sovereign,vorcha"
         job = records[0]["job"]
         for wrong in ({"mark": "bots 1 4 170 ../x"}, {"mark": "bots 1 4 170"},
-                      {"mark": "bots 1 99 170 galaxy"}, {"server": "stock"}, {"draw": True}):
+                      {"mark": "bots 1 99 170 galaxy"},
+                      {"mark": "bots 1 9 170 galaxy"}, {"server": "stock"}, {"draw": True}):
             assert raises(wire.check_job, {**job, **wrong}), wrong
+
+
+def test_bot_fight_limits():
+    """No more bots than a server has seats; and no game copy is needed to hand them in."""
+    with Round() as r:
+        said = subprocess.run(
+            [sys.executable, "-B", os.path.join(farm.ROOT, "tools", "bot_fight.py"), "--bin",
+             r.tmp, "--out", r.tmp, "--port", "1", "--seed", "1", "--count", "9"],
+            capture_output=True, text=True, check=False)
+        assert said.returncode == 2 and "1 to 8" in said.stderr, said.stderr
+        binaries = os.path.join(r.tmp, "bin")
+        os.makedirs(binaries, exist_ok=True)
+        for name in ("openbc-server.exe", "openbc-bot.exe"):
+            with open(os.path.join(binaries, name), "wb") as f:
+                f.write(b"program")
+        assert not os.path.exists(os.path.join(r.state, "game.id"))
+        assert farm.bot_fights(argparse.Namespace(
+            state=r.state, bin=binaries, build="one", against="", against_build="", tag="p",
+            seeds="1", out=os.path.join(r.tmp, "out"), count=8, ships="galaxy", seconds=170,
+            owner="", priority=0, machine="", wait=False)) in (None, 0)
 
 
 def test_third_client():

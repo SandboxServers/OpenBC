@@ -30,15 +30,37 @@ def _unseen_of(folder, there, bot, kinds):
     return _unseen(folder, _parsed(folder), list(there), bot, pickle.loads(kinds))
 
 
-# against_originals hands what views_of gave to these two and to nothing else.
-world_check.views_of = lambda folder: folder
+# against_originals hands what views_of gave to these two and to nothing else. The grader's
+# reader of systems needs the records themselves, and gets them below.
+def _folder(folder):
+    return folder
+
+
+world_check.views_of = _folder
+_attach = getattr(grader, "with_systems", None)
+
+
+def _with_systems(steps, folder):
+    """grader.with_systems on the real records, once for steps that load() keeps."""
+    if any("systems" in ship for step in steps for side in grader.SCREENS
+           if step.get(side) for ship in step[side]["ships"].values()):
+        return steps
+    world_check.views_of = _parsed
+    try:
+        return _attach(steps, folder)
+    finally:
+        world_check.views_of = _folder
+
+
+if _attach:
+    grader.with_systems = _with_systems
 world_check.longest = _longest_of
 world_check.unseen = lambda folder, views, there, bot=False, kinds=None: \
     _unseen_of(folder, tuple(there), bot, pickle.dumps(kinds))
 grader.load = functools.lru_cache(maxsize=200)(grader.load)
 
 STEP = re.compile(r"(DIFFERS|unclear|same)\s+(.*)")
-VERDICTS = ("MATCHED", "DIFFERENT", "INCONCLUSIVE", "NO COMPARISON")
+VERDICTS = ("MATCHED", "DIFFERENT", "TO BE CONFIRMED", "INCONCLUSIVE", "NO COMPARISON")
 PATH = re.compile(r"(\w+) sees (\w+)'s path (\d+) from the original's: (.*)")
 EVENT = re.compile(r"(\w+): '(.*)' did not happen on ours")
 # the grader names the sides; its older files do not

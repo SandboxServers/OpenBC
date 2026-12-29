@@ -15,6 +15,7 @@
 #include "openbc/event_bus.h"
 #include "openbc/log.h"
 #include "server_updates.h"
+#include "server_tel.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -415,7 +416,9 @@ void bc_send_late_join_state(int peer_slot, bool listed)
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
+            bc_stel_why("joined: ship as it is");
             bc_send_ship_as_it_is(peer_slot, i);
+            bc_stel_why(NULL);
             bc_note_ship_held(peer_slot, i);
             LOG_DEBUG("handshake", "slot=%d forwarding spawn from slot %d (%d bytes)",
                       peer_slot, i, other->spawn_len);
@@ -563,6 +566,15 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
 {
     if (g_peers.peers[slot].state == PEER_EMPTY) return;
 
+    u64 trace;
+    u32 conn;
+    bc_tel_cause_get(&trace, &conn);        /* a timeout has no packet to say who */
+    bc_tel_cause(trace, bc_stel_conn(slot));
+    TEL("player.leave", slot, TEL_N("timed_out", timed_out),
+        TEL_WHO("name", g_peers.peers[slot].name), TEL_N("state", g_peers.peers[slot].state),
+        TEL_N("score", g_peers.peers[slot].score), TEL_N("kills", g_peers.peers[slot].kills),
+        TEL_N("deaths", g_peers.peers[slot].deaths));
+    bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */
@@ -658,6 +670,8 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
          ? -1
          : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now(), burning);
     if (slot < 0) {
+        TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
+            TEL_N("seats_taken", g_peers.count), TEL_N("seats", g_info.maxplayers));
         LOG_WARN("net", "Server full, refusing %s", addr_str);
         g_stats.boots_full++;
         bc_refuse_at_door(from, key, BC_BOOT_SERVER_FULL);
@@ -675,6 +689,11 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
             dst[b] = src[b];
     }
 
+    bc_tel_ship(slot, 0);       /* whoever sat here before had a ship, this one has none */
+    bc_stel_connect(slot);
+    TEL("player.connect", slot, TEL_WHO("from", addr_str), TEL_N("key", key),
+        TEL_N("seats_taken", g_peers.count), TEL_N("seats", g_info.maxplayers));
+
     bc_forget_seat_wrecks(slot);
     g_seat_held &= ~(1u << slot);
     clear_slot_score_state(slot);
@@ -688,8 +707,8 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     g_peers.peers[slot].kills = 0;
     g_peers.peers[slot].deaths = 0;
 
-    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d)",
-             addr_str, slot, g_peers.count - 1, g_info.maxplayers);
+    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d), connect key %u",
+             addr_str, slot, g_peers.count - 1, g_info.maxplayers, key);
 
     /* Session stats: connection */
     g_stats.total_connections++;
@@ -736,6 +755,7 @@ static void reject_checksum(int peer_slot, u8 opcode, const char *text)
     int len = bc_file_refusal_build(msg, sizeof(msg), opcode, text);
 
     g_stats.boots_checksum++;
+    TEL("checksum.refused", peer_slot, TEL_N("opcode", opcode), TEL_S("what", text));
     LOG_INFO("handshake", "slot=%d refused: %s %s", peer_slot,
              opcode == BC_OP_VERSION_MISMATCH ? "not version" : "wrong file", text);
     if (len > 0) bc_queue_reliable(peer_slot, msg, len);
@@ -748,6 +768,8 @@ void bc_handle_checksum_response(int peer_slot,
                                  const bc_transport_msg_t *msg)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
+    TEL("checksum.response", peer_slot, TEL_N("round", peer->checksum_round),
+        TEL_N("final", peer->state == PEER_CHECKSUMMING_FINAL), TEL_N("len", msg->payload_len));
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */

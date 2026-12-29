@@ -502,9 +502,8 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
 def bot_fights(a):
     """farm.py bots: hand them in, and with --wait wait for them."""
     store = wire.Store(os.path.join(a.state, "store"))
-    game = wire.read_json(os.path.join(a.state, "game.id"))      # named, never fetched
-    if not game:
-        raise ValueError("no game copy yet: farm.py game --from a lab")
+    # A job names a game; a fight of bots never fetches it, so none yet is an empty one.
+    game = wire.read_json(os.path.join(a.state, "game.id")) or store.add({})
     tools = store.add(tools_files(ROOT))
     folders = [("a", a.bin, a.build)]
     if a.against:

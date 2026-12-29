@@ -22,7 +22,8 @@ import stock_controls as grader     # noqa: E402
 LEAST_REFERENCE = 12    # runs of the original a scene is read from
 LEAST = 6               # runs of anything held against them
 ALPHA = 0.01
-MACHINE = re.compile(r'\b(node\d|laptop|mars)\b')
+NAMES = 'machines.txt'      # in the state folder, never in the repository: one machine a line
+UNKNOWN = 'not recorded'
 
 
 def p_more(k, n, j, m):
@@ -37,12 +38,28 @@ def speed_of(about):
     return float(about.get('speed') or 1)
 
 
-def conditions(name, about):
+def machine_names(state):
+    try:
+        with open(os.path.join(state, NAMES), encoding='utf-8') as f:
+            return [line.strip() for line in f if line.strip() and not line.startswith('#')]
+    except (OSError, TypeError):
+        return []
+
+
+def machine_of(name, about, names):
+    """The machine a run was flown on: as its own record says, else by a known machine's
+    name in its path, else not recorded."""
+    if about.get('machine'):
+        return str(about['machine'])
+    found = [m for m in names if re.search(r'(?<![\w])%s(?![\w])' % re.escape(m), name)]
+    return max(found, key=len) if found else UNKNOWN
+
+
+def conditions(name, about, names=()):
     """What may differ between runs without the scene being another."""
-    found = MACHINE.search(name)
     return {'speed': f'{speed_of(about):g}x', 'drawing': 'not drawn' if about.get('no_draw') else 'drawn',
             'other player': 'bot' if about.get('other') == 'bot' else 'game',
-            'machine': found.group(1) if found else 'this PC'}
+            'machine': machine_of(name, about, names)}
 
 
 class Values:
@@ -51,8 +68,11 @@ class Values:
     def __init__(self, state=None):
         self.path = os.path.join(state, 'values.pickle') if state else None
         self.kept, self.changed = {}, False
-        with open(grader.__file__, 'rb') as f:
-            self.mark = hashlib.sha1(f.read()).hexdigest()
+        mark = hashlib.sha1()
+        for module in (grader, group_judge, sys.modules[__name__]):
+            with open(module.__file__, 'rb') as f:
+                mark.update(f.read())
+        self.mark = mark.hexdigest()
         if self.path:
             try:
                 with open(self.path, 'rb') as f:
@@ -70,7 +90,7 @@ class Values:
                 steps, about = grader.load(folder)
                 found = None
                 if steps and about and not grader.outside_limit(about):
-                    values = group_judge.values_of(steps, about, scenes.find(version))
+                    values = group_judge.values_of(steps, about, scenes.find(version), folder)
                     if values['the run is valid'][1] == 'yes':
                         found = values, about
             except (ValueError, KeyError, IndexError, TypeError, OSError):
@@ -147,7 +167,7 @@ def nearest(behind, runs):
     return found
 
 
-def scene_report(name, version, reference, ours, behind):
+def scene_report(name, version, reference, ours, behind, names=()):
     """reference and ours: [(run name, commit or None, values, run.json)]; behind(commit)
     says how many changes of the game's code the target has that the commit had not."""
     tolerance = scenes.find(version).get('tolerance', {})
@@ -160,7 +180,9 @@ def scene_report(name, version, reference, ours, behind):
     for kind in ('speed', 'drawing', 'other player', 'machine'):
         groups = collections.defaultdict(list)
         for run in reference:
-            groups[conditions(run[0], run[3])[kind]].append(run[2])
+            group = conditions(run[0], run[3], names)[kind]
+            if group != UNKNOWN:        # what is not known is no condition to compare
+                groups[group].append(run[2])
         if len(groups) < 2:
             continue
         base = max(groups, key=lambda g: len(groups[g]))
@@ -173,7 +195,7 @@ def scene_report(name, version, reference, ours, behind):
 
 def report(git, builds, recorded, target, state=None, log=lambda text: None):
     """[scene_report] of every scene with enough runs of the original."""
-    values, counted = Values(state), {}
+    values, counted, names = Values(state), {}, machine_names(state)
 
     def behind(commit):
         if commit not in counted:
@@ -206,6 +228,6 @@ def report(git, builds, recorded, target, state=None, log=lambda text: None):
                 if c and (a.get('pilot'), a.get('client_scripts')) == key]
         ours = [(n, c, v, a) for c, n, v, a in nearest(behind, ours)]
         if len(reference) >= LEAST_REFERENCE:
-            found.append(scene_report(wanted[version], version, reference, ours if len(ours) >= LEAST else [], behind))
+            found.append(scene_report(wanted[version], version, reference, ours if len(ours) >= LEAST else [], behind, names))
     values.keep()
     return found

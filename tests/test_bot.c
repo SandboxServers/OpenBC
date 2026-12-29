@@ -19,6 +19,7 @@
 #include "openbc/handshake.h"
 #include "openbc/movement.h"
 #include "openbc/tractor.h"
+#include "openbc/telemetry.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -145,6 +146,119 @@ static said_t a_minute(int ship, u32 seed)
         bot_mind_tick(&mind, &s, &self, &other, 1, 0.05f, hear, &said);
     }
     return said;
+}
+
+/* Two captains close in with volleys ready: what they do, they do for a moment. Only a
+ * torpedo alarm or a shield to save cuts it short. */
+TEST(no_manoeuvre_flips_from_tick_to_tick)
+{
+    ASSERT(load_ships());
+    int quick = 0, passes = 0, runs = 0;
+    for (u32 seed = 1; seed <= 20; seed++) {
+        static bot_ship_t s[2];
+        static bot_mind_t mind[2];
+        said_t said = { 0, 0, 0 };
+        for (int k = 0; k < 2; k++) {
+            const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+            memset(&s[k], 0, sizeof(s[k]));
+            s[k].behavior = BOT_ATTACK;
+            s[k].weapons = BOT_PHASERS | BOT_TORPEDOES;
+            bot_ship_init(&s[k], cls, 3, bc_make_ship_id(k), (u8)k, 0,
+                          (bc_vec3_t){ 0.0f, 30.0f * (f32)k, 0.0f });
+            s[k].torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+            bot_mind_init(&mind[k], seed * 2u + (u32)k, 1.0f);
+        }
+        int count[2] = { 0, 0 };
+        f32 since[2] = { 0.0f, 0.0f };
+        for (int i = 0; i < 2400; i++) {            /* two minutes */
+            for (int k = 0; k < 2; k++) {
+                const bot_ship_t *o = &s[1 - k];
+                bot_contact_t c = { 0 };
+                c.ship.object_id = o->st.object_id;
+                c.ship.cls = o->cls;
+                c.ship.pos = o->st.pos;
+                c.ship.fwd = o->st.fwd;
+                c.ship.up = o->st.up;
+                c.ship.vel = bc_vec3_scale(o->st.fwd, o->st.speed);
+                c.radius = bot_hull_reach(o->cls);
+                c.hull = c.shields = 1.0f;
+                c.enemy = true;
+                bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+                bot_mind_tick(&mind[k], &s[k], &self, &c, 1, 0.05f, hear, &said);
+                if (mind[k].move_count == count[k]) continue;
+                bot_move_t now = mind[k].move;
+                bool urgent = now == MOVE_EVADE || now == MOVE_SHIELD;
+                if (count[k] > 0 && !urgent && (f32)i * 0.05f - since[k] < 1.0f) quick++;
+                passes += now == MOVE_PASS;
+                runs += now == MOVE_RUN;
+                count[k] = mind[k].move_count;
+                since[k] = (f32)i * 0.05f;
+            }
+        }
+    }
+    printf("(runs %d, passes %d, quick %d) ", runs, passes, quick);
+    ASSERT(passes > 20 && runs > 20);
+    ASSERT_EQ_INT(quick, 0);
+}
+
+TEST(every_manoeuvre_begun_is_told_once)
+{
+    const bc_tel_config_t c = { .sink = "file:bot_moves.jsonl", .run = "r", .source = "bot" };
+    static char text[32768];
+    bot_mind_t m;
+    memset(&m, 0, sizeof(m));
+    remove("bot_moves.jsonl");
+    ASSERT(bc_tel_start(&c));
+    bot_mind_tell(&m, 1, "one", 0);             /* nothing begun yet */
+    m.move = 0;                                 /* the first, whatever its kind */
+    m.move_count = 1;
+    bot_mind_tell(&m, 1, "one", 0);
+    bot_mind_tell(&m, 1, "one", 1);             /* still the same one */
+    m.move_count = 2;                           /* the same kind again */
+    bot_mind_tell(&m, 1, "one", 1);
+    bc_tel_stop(3000);
+    FILE *f = fopen("bot_moves.jsonl", "rb");
+    ASSERT(f != NULL);
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    remove("bot_moves.jsonl");
+    int told = 0;
+    for (const char *p = text; (p = strstr(p, "\"event\":\"bot.move\"")) != NULL; p++) told++;
+    ASSERT_EQ_INT(told, 2);
+}
+
+/* With no torpedoes to fire, loaded tubes keep nobody on an attack run. */
+TEST(a_run_without_torpedoes_turns_away_when_it_arrives)
+{
+    ASSERT(load_ships());
+    static bot_ship_t s;
+    bot_mind_t mind;
+    said_t said = { 0, 0, 0 };
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, 3);
+    memset(&s, 0, sizeof(s));
+    s.behavior = BOT_ATTACK;
+    s.weapons = BOT_PHASERS;
+    bot_ship_init(&s, cls, 3, bc_make_ship_id(0), 0, 0, (bc_vec3_t){ 0, 0, 0 });
+    s.torpedo = bc_registry_get_torpedo(&g_reg, cls, 0);
+    bot_mind_init(&mind, 5, 0.0f);
+    bot_contact_t c = { 0 };
+    c.ship.object_id = bc_make_ship_id(1);
+    c.ship.cls = cls;
+    c.ship.pos = bc_vec3_add(s.st.pos, bc_vec3_scale(s.st.fwd, 10.0f));
+    c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+    c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    c.radius = bot_hull_reach(cls);
+    c.hull = c.shields = 1.0f;
+    c.enemy = true;
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    mind.move = MOVE_RUN;
+    mind.move_sec = 30.0f;
+    mind.age_sec = 5.0f;
+    mind.range = 100.0f;
+    int moves = mind.move_count;
+    bot_mind_tick(&mind, &s, &self, &c, 1, 0.05f, hear, &said);
+    ASSERT(mind.move_count > moves);
 }
 
 TEST(a_mind_is_the_same_from_the_same_seed)
@@ -408,7 +522,7 @@ TEST(attackers_keep_clear_of_all_ships)
 TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
-    char whom[32];
+    char whom[34];
     ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
     ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
@@ -956,6 +1070,11 @@ TEST(collision_reports_match_a_stock_client)
     ASSERT_EQ_INT(ev.contact_count, 1);
     ASSERT(ev.contacts[0].dir_y > 120 && abs(ev.contacts[0].dir_x) < 3 &&
            abs(ev.contacts[0].dir_z) < 3);
+    /* How far out the hulls meet, not a figure for every ship: that decides what is
+     * reached. */
+    ASSERT(hit.reach > 0.0f && hit.reach <= galaxy.cls->radius);
+    ASSERT(fabsf((f32)ev.contacts[0].distance -
+                 hit.reach / galaxy.cls->radius * 255.0f) <= 1.0f);
     ASSERT(bot_build_collision(&galaxy, &hit, 1, msg, 25) < 0);
     ASSERT_EQ_INT(bot_build_collision(&galaxy, &hit, 2, msg, sizeof(msg)), 30);
     ASSERT(bc_parse_collision_effect(msg, 30, &ev));
@@ -1734,6 +1853,7 @@ TEST(orders_fly_turn_switch_and_fire_as_told)
     ASSERT(!TOLD("fire primary 1"));            /* nobody selected */
     ASSERT(!TOLD("turn 10 0 0"));               /* pitch is not done */
     ASSERT(!TOLD("fly -50"));
+    ASSERT(!TOLD("power Shield_Generator 1e30") && !TOLD("power Shield_Generator -0.5"));
     ASSERT(!TOLD("target Gamma"));
     ASSERT(!TOLD("dance"));
     ASSERT(TOLD("fly 50"));
@@ -1761,6 +1881,82 @@ TEST(orders_fly_turn_switch_and_fire_as_told)
     ASSERT(strcmp(o.doing, "attack") == 0 && strcmp(o.target, "Alpha") == 0);
     ASSERT(o.throttle == 0.0f);
 #undef TOLD
+}
+
+/* A pod is aimed at like any system, and the shots go to its place. */
+TEST(orders_aim_at_a_pod_or_nacelle)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t alpha = { .name = "Alpha" };
+    alpha.ship.object_id = bc_make_ship_id(1);
+    alpha.ship.cls = s->cls;
+    alpha.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 30.0f));
+    alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+    alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    said_t hull = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "target Alpha", &alpha, 1, 3, hear, &hull));
+    ASSERT(bot_orders_do(&o, s, "aim Star_Warp", &alpha, 1, 3, hear, &hull));
+    ASSERT(s->aim_sub >= 0);
+    ASSERT(bot_orders_do(&o, s, "aim Port_Impulse", &alpha, 1, 3, hear, &hull));
+    int port = s->aim_sub;
+    ASSERT(port >= 0);
+    static bot_ship_t was;
+    was = *s;
+    said_t said[2] = { { 0, 0, 0 }, { 0, 0, 0 } };
+    for (int k = 0; k < 2; k++) {
+        *s = was;
+        s->aim_sub = k ? port : -1;
+        s->weapons = BOT_PHASERS;
+        s->phaser_range = 1000.0f;
+        for (int i = 0; i < 20; i++)
+            bot_ship_fire(s, &alpha.ship, 0.05f, hear, &said[k]);
+    }
+    ASSERT(said[0].count > 0 && said[1].count > 0);
+    ASSERT(said[0].sum != said[1].sum);
+}
+
+/* "nearest" is whoever is nearest now, not when the order came. */
+TEST(orders_go_on_looking_for_the_nearest)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t two[2] = { { .name = "Alpha" }, { .name = "Gamma" } };
+    for (int i = 0; i < 2; i++) {
+        two[i].ship.object_id = bc_make_ship_id(i + 1);
+        two[i].ship.cls = s->cls;
+        two[i].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 30.0f + 30.0f * i, 0, 0 });
+        two[i].ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+        two[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+    }
+    said_t said = { 0, 0, 0 };
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", NULL, 0, 3, hear, &said));
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    two[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 0, 10.0f, 0 });
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
+    ASSERT(bot_orders_do(&o, s, "aim Sensor_Array", two, 2, 3, hear, &said));
+    ASSERT(bot_orders_do(&o, s, "do phasers Alpha", two, 2, 3, hear, &said));
+    ASSERT(s->aim_sub == -1);
+    two[0].name = "Thirty_three_letters_of_a_name_xx";
+    ASSERT(strlen(two[0].name) == 33);
+    ASSERT(bot_orders_do(&o, s, "target Thirty_three_letters_of_a_name_xx", two, 2, 3,
+                         hear, &said));
+    ASSERT(strcmp(o.target, two[0].name) == 0);
+    two[0].name = "Alpha";
+    ASSERT(bot_orders_do(&o, s, "do attack nearest", two, 2, 3, hear, &said));
+    bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
+    ASSERT(strcmp(o.target, "Alpha") == 0);
+    bot_orders_new_ship(&o);
+    bot_orders_tick(&o, s, two, 2, 0.05f, hear, &said);
+    ASSERT(strcmp(o.target, "Gamma") == 0);
 }
 
 /* Its time up, a bot says goodbye and is not left to be timed out, and its ship
@@ -1845,6 +2041,9 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(no_manoeuvre_flips_from_tick_to_tick);
+    RUN(every_manoeuvre_begun_is_told_once);
+    RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
@@ -1881,6 +2080,8 @@ TEST_MAIN_BEGIN()
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(orders_fly_turn_switch_and_fire_as_told);
+    RUN(orders_aim_at_a_pod_or_nacelle);
+    RUN(orders_go_on_looking_for_the_nearest);
     RUN(a_bot_leaves_when_its_time_is_up);
     RUN(a_ship_without_engines_drifts_to_a_stop);
     RUN(the_last_torpedo_goes_though_a_volley_is_two);

@@ -4,6 +4,8 @@
 #include "openbc/types.h"
 #include "openbc/transport.h"
 
+#include <stdarg.h>
+
 /*
  * Server logging system -- leveled output with timestamps and optional file.
  *
@@ -30,6 +32,11 @@ void bc_log_shutdown(void);
 
 /* Core log function. Filtered by level threshold set in bc_log_init(). */
 void bc_log(bc_log_level_t level, const char *tag, const char *fmt, ...);
+
+/* Told of every line of `level` and worse, whatever the console shows. */
+typedef void (*bc_log_hook_t)(bc_log_level_t level, const char *tag, const char *fmt,
+                              va_list args);
+void bc_log_set_hook(bc_log_hook_t hook, bc_log_level_t level);
 
 /* Convenience macros */
 #define LOG_ERROR(tag, ...) bc_log(LOG_ERROR, tag, __VA_ARGS__)

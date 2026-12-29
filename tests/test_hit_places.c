@@ -178,7 +178,7 @@ TEST(lines_meet_the_hulls_where_the_original_says)
 {
     FILE *f = fopen("tests/fixtures/hull_lines.txt", "r");
     ASSERT(f != NULL);
-    int species, lines = 0, met = 0, wrong = 0, far = 0;
+    int species, lines = 0, met = 0, wrong = 0, astray = 0;
     f32 near_hull = 0.0f;
     bc_vec3_t from, to;
     char part[16];
@@ -196,15 +196,15 @@ TEST(lines_meet_the_hulls_where_the_original_says)
         bc_vec3_t way = bc_vec3_sub(to, from);
         f32 off = bc_vec3_dist(at, bc_vec3_add(from, bc_vec3_scale(way, strtof(part, NULL))));
         met++;
-        if (off > 0.2f) far++;
+        if (off > 0.2f) astray++;
         if (off <= 0.05f) near_hull += 1.0f;
     }
     fclose(f);
     printf("    %d lines: %d met by one only, %d of %d over 0.2 off, %.0f%% within 0.05\n",
-           lines, wrong, far, met, 100.0f * near_hull / (f32)met);
+           lines, wrong, astray, met, 100.0f * near_hull / (f32)met);
     ASSERT(lines > 800);
     ASSERT(wrong * 100 < lines * 1);
-    ASSERT(far * 100 < met * 2);
+    ASSERT(astray * 100 < met * 2);
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
@@ -342,7 +342,7 @@ TEST(pods_and_nacelles_are_hit_at_their_place)
 {
     const bc_ship_class_t *cls = ship_named("Sovereign");
     static bc_ship_state_t ship;
-    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Starboard Warp");
+    int port = slot_named(cls, "Port Warp"), star = slot_named(cls, "Star Warp");
     ASSERT(port >= cls->subsystem_count && star >= cls->subsystem_count);
 
     /* From above onto the port nacelle */
@@ -618,7 +618,7 @@ TEST(a_beam_from_astern_hurts_both_nacelles)
             const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
             if (!bc_ship_part(cls, i, &max)) continue;
             bool hurt = i == hull || (ss && (strcmp(ss->name, "Port Warp") == 0 ||
-                                             strcmp(ss->name, "Starboard Warp") == 0 ||
+                                             strcmp(ss->name, "Star Warp") == 0 ||
                                              strcmp(ss->name, "Aft Tractor 2") == 0));
             ASSERT(fabsf(max - target.subsystem_hp[i] - (hurt ? lost : 0.0f)) < 0.1f);
         }

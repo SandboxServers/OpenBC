@@ -29,6 +29,20 @@ def first_time(path):
     return int(line.split("\t")[0]) if line.endswith("\n") else None
 
 
+def stay_name(name, at, begun):
+    """The name of the stay a captain or the second client was in at a time (ms), or the
+    name as it is."""
+    found = re.fullmatch(r"Cap([1-8])|Second[0-9]*", name)    # Second1: its name was taken
+    if not found or (not found[1] and not begun.get("second")):
+        return name
+    seat = int(found[1]) if found[1] else "second"
+    stay = max(sum(t <= at for t in begun.get(seat, ())) - 1, 0)
+    if found[1]:
+        return alias(seat, stay)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    return "Second" + letters[stay // 26] + letters[stay % 26]
+
+
 def copy(path, to, begun):
     """A track, whole lines only, each captain's name that of the stay it was then in: a
     captain who comes back uses the same ship numbers again."""
@@ -39,11 +53,8 @@ def copy(path, to, begun):
             if not line.endswith("\n"):
                 continue
             field = line.split("\t")
-            found = len(field) > 4 and re.fullmatch(r"Cap([1-8])", field[4])
-            if found:
-                seat = int(found[1])
-                stay = sum(t <= int(field[0]) for t in begun.get(seat, ()))
-                field[4] = alias(seat, max(stay - 1, 0))
+            if len(field) > 4:
+                field[4] = stay_name(field[4], int(field[0]), begun)
             out.write("\t".join(field))
 
 
@@ -53,12 +64,8 @@ def copy_log(path, to, begun):
             open(to, "w", encoding="latin-1", newline="\n") as out:
         for line in f:
             field = line.split("\t")
-            found = len(field) > 15 and field[2] == "ship" \
-                and re.fullmatch(r"Cap([1-8])", field[3])
-            if found and line.endswith("\n"):
-                seat = int(found[1])
-                stay = sum(t <= float(field[1]) * 1000 for t in begun.get(seat, ()))
-                field[3] = alias(seat, max(stay - 1, 0))
+            if len(field) > 15 and field[2] == "ship" and line.endswith("\n"):
+                field[3] = stay_name(field[3], float(field[1]) * 1000, begun)
                 line = "\t".join(field)
             out.write(line)
 
@@ -82,6 +89,14 @@ def main():
             if t is not None:
                 stays.append((seat, len(begun.setdefault(seat, [])), path))
                 begun[seat].append(t)
+    # The second client's games, one a stay: second.log, second2.log, ...
+    games = {}
+    for path in glob.glob(os.path.join(a.run, "second*.log")):
+        with open(path, encoding="latin-1") as f:
+            field = f.readline().split("\t")
+        if len(field) > 2:
+            games[path] = float(field[1]) * 1000
+    begun["second"] = sorted(games.values())
     copy(os.path.join(a.run, "server.tsv"), os.path.join(a.to, "server.tsv"), begun)
     for seat, stay, path in stays:
         name = alias(seat, stay).lower()
@@ -95,6 +110,8 @@ def main():
         with open(seen, "rb") as f:
             theirs = b"\t" in f.readline()
         if theirs:
+            if seen in games:
+                name = stay_name("Second", games[seen], begun).lower() + ".log"
             copy_log(seen, os.path.join(a.to, name), begun)
     return subprocess.run([sys.executable, "-B",
                            os.path.join(os.path.dirname(os.path.abspath(__file__)),

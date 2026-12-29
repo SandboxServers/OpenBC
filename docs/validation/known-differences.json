@@ -1,0 +1,5 @@
+[
+ {"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
+  "original": [94.1, 95.3], "ours": 100.0, "check": "SHIELD-05",
+  "why": "our hull trace answers 0.04 deeper than the original's at one sharp edge, which leaves the Star Warp part out of the leak's reach"}
+]

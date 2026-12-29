@@ -8,6 +8,7 @@ import subprocess
 
 import areas
 import csource
+import telemetry_off
 
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
@@ -71,7 +72,8 @@ class Git:
         return found
 
     def changed(self, a, b):
-        """What differs between two builds: {(kind, name): path}. A body that only moved to
+        """What differs between two builds: {(kind, name): [paths]}; files can have functions
+        of the same name. A body that only moved to
         another file is not a change, nor is a changed comment, layout or type."""
         was_at, now_at = self.tree(a), self.tree(b)
         differ = [p for p in was_at.keys() | now_at.keys() if was_at.get(p) != now_at.get(p)]
@@ -82,7 +84,7 @@ class Git:
             was, now = old.get(key, set()), new.get(key, set())
             if sorted(d for _, d in was) != sorted(d for _, d in now):
                 gone = {d for _, d in was} ^ {d for _, d in now}
-                found[key] = sorted([p for p, d in was | now if d in gone] or [p for p, _ in now or was])[0]
+                found[key] = sorted({p for p, d in was | now if d in gone} or {p for p, _ in now or was})
         return found
 
     def commits(self, a, b):
@@ -121,7 +123,7 @@ def _own_code():
     """A digest of the code that decides what a change is: what was worked out by another
     version of it is worked out again."""
     mark = hashlib.sha1()
-    for module in (areas, csource):
+    for module in (areas, csource, telemetry_off):
         with open(module.__file__, 'rb') as f:
             mark.update(f.read())
     with open(__file__, 'rb') as f:
@@ -177,11 +179,14 @@ class Changes:
             ahead = self.git.commits(build, target)
             behind = self.git.commits(target, build)
             found = []
-            for key, path in sorted(changed.items()):
+            for key, paths in sorted(changed.items()):
                 new = [c for c in ahead if key in self.git.touched(c['commit'])]
                 gone = [] if new else [c for c in behind if key in self.git.touched(c['commit'])]
-                found.append({'kind': key[0], 'name': key[1], 'path': path,
-                              'areas': self.areas_of(key, path, target),
+                areas_hit = {a for p in paths for a in self.areas_of(key, p, target)}
+                if len(areas_hit) > 1:
+                    areas_hit.discard(areas.NOTHING)
+                found.append({'kind': key[0], 'name': key[1], 'path': paths[-1],
+                              'areas': sorted(areas_hit),
                               'direction': 'missing' if gone else 'new',
                               'commits': [c['commit'][:7] for c in new or gone]})
             self.subjects.update({c['commit'][:7]: c['subject'] for c in ahead + behind})
@@ -197,7 +202,7 @@ class Changes:
             found = [c for c in found if not (c['kind'] == 'data' and areas.ship_of(c['path'])
                                               and areas.ship_of(c['path']) not in ships)]
         hit = [c for c in found if c['areas'] != [areas.NOTHING]
-               and ('*' in judged or judged & set(c['areas']))]
+               and (judged & set(c['areas']) or '*' in judged and c['areas'] != ['bot'])]
         shared = [c for c in found if areas.SHARED in c['areas'] and c not in hit]
         return hit, shared
 

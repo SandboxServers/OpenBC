@@ -17,6 +17,8 @@ let top_ = null, topOf = '';
 const kept = new Map();         // what was asked for -> the answer, or 'asked', or {failed}
 const cellOf = id => top_?.cells.find(c => c[0] === id);
 const toCheck = id => { const c = cellOf(id); return c ? to([c[1], c[5], id]) : to([]); };
+// From another page: the outline may not be here yet, and until then there is nothing to link to.
+const checkLink = id => { outline(); return cellOf(id) ? `<a href="${toCheck(id)}">${esc(id)}</a>` : esc(id); };
 
 function outline() {
   const want = S.records?.commit;

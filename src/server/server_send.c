@@ -6,6 +6,7 @@
 #include "openbc/log.h"
 #include "openbc/ship_power.h"
 #include "openbc/movement.h"
+#include "server_tel.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -30,8 +31,12 @@ static bool queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
     if (!e) {
         LOG_WARN("send", "slot=%d has %d messages unacknowledged, another of %d bytes "
                  "dropped", peer_slot, q->count, payload_len);
+        TEL("msg.dropped", peer_slot, TEL_S("why", "queue full"),
+            TEL_N("len", payload_len), TEL_N("waiting", q->count));
         return false;
     }
+    bc_stel_queued(type == BC_TRANSPORT_RELIABLE ? "msg.queued" : "msg.queued.system",
+                   peer_slot, payload, payload_len, e->seq);
     for (; e; e = e->next) put_message(peer_slot, e->data, e->len);
     return true;
 }
@@ -70,12 +75,15 @@ void bc_resend_overdue(int peer_slot, u32 now_ms)
     if (lost > 0)
         LOG_WARN("send", "slot=%d never acknowledged %d messages, given up",
                  peer_slot, lost);
+    if (lost > 0) TEL("msg.giveup", peer_slot, TEL_N("count", lost));
     if (!bc_reliable_due(&peer->system_out, NULL, now_ms) &&
         !bc_reliable_due(&peer->reliable_out, NULL, now_ms)) return;
 
     bc_flush_peer(peer_slot);
     int n = bc_put_overdue(&peer->system_out, &peer->outbox, now_ms) +
             bc_put_overdue(&peer->reliable_out, &peer->outbox, now_ms);
+    TEL("msg.resend", peer_slot, TEL_N("count", n),
+        TEL_N("waiting", peer->system_out.count + peer->reliable_out.count));
     LOG_TRACE("send", "slot=%d %d messages sent again", peer_slot, n);
     bc_flush_peer(peer_slot);
 }
@@ -88,6 +96,7 @@ void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)
         bc_queue_reliable(peer_slot, payload, payload_len);
         return;
     }
+    bc_stel_queued("msg.queued.unreliable", peer_slot, payload, payload_len, -1);
     if (!bc_outbox_add_unreliable(&peer->outbox, payload, payload_len)) {
         bc_flush_peer(peer_slot);
         if (!bc_outbox_add_unreliable(&peer->outbox, payload, payload_len)) {
@@ -137,10 +146,15 @@ void bc_flush_peer(int slot)
         bc_packet_t trace;
         if (bc_transport_parse(pkt, len, &trace))
             bc_log_packet_trace(&trace, slot, "SEND");
+        static u8 plain[BC_MAX_PACKET_SIZE];
+        if (bc_tel_on) memcpy(plain, pkt, (size_t)len);
         alby_cipher_encrypt(pkt, (size_t)len);
+        u64 send_began = bc_tel_on ? bc_us_now() : 0;
         int sent = bc_socket_send(&g_socket, &peer->addr, pkt, len);
+        u32 send_us = bc_tel_on ? (u32)(bc_us_now() - send_began) : 0;
         g_sent_at[slot] = bc_ms_now();
         LOG_TRACE("flush", "slot=%d sent %d/%d bytes", slot, sent, len);
+        bc_stel_packet_out(slot, plain, len, sent, send_us);
     }
 }
 

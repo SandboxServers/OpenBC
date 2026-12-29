@@ -12,6 +12,8 @@
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
+#include <stdio.h>
+#include "openbc/telemetry.h"
 
 /*
  * What a player who joins is told of the holes in the hulls, with the server's own
@@ -194,6 +196,36 @@ static void mission1(void)
 /* The original's starbase points anywhere, up and down too. Its RandomOrientation turns
  * it by a random angle about an axis of three parts drawn from -1000 to 999, each made
  * unsigned: a part below zero comes out near 2^32 and outweighs those that are not. */
+/* It sits in a seat that is not its owner's number: what is told of the seat must still
+ * carry the starbase's ship. */
+TEST(telemetry_knows_the_starbase_by_its_seat)
+{
+    const bc_tel_config_t c = { .sink = "file:late_join_tel.jsonl", .run = "r",
+                                .source = "server" };
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_map_name = "Multiplayer.Episode.Mission5.Mission5";
+    g_system_index = 3;
+    remove("late_join_tel.jsonl");      /* one left by a broken run would be added to */
+    ASSERT(bc_tel_start(&c));
+    bc_server_ships_start();
+    TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    g_map_name = "Multiplayer.Episode.Mission1.Mission1";
+
+    static char text[65536];
+    FILE *f = fopen("late_join_tel.jsonl", "rb");
+    ASSERT(f != NULL);
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    remove("late_join_tel.jsonl");
+    char want[32];
+    snprintf(want, sizeof(want), "\"ship\":%u,", (unsigned)g_peers.peers[BC_BASE_SLOT].ship.instance);
+    const char *probe = strstr(text, "\"event\":\"probe\"");
+    ASSERT(g_peers.peers[BC_BASE_SLOT].ship.instance != 0 && probe != NULL);
+    const char *ship = strstr(probe, want);
+    ASSERT(ship != NULL && ship < strchr(probe, '\n'));
+}
+
 TEST(the_starbase_is_turned_any_way)
 {
     ASSERT(mission5());
@@ -325,6 +357,8 @@ TEST(killing_the_starbase_scores)
                          above, below, &skin));
     bc_torpedo_t torpedo = { .shooter_slot = 1, .damage = 500.0f,
                              .damage_radius = 0.2f, .target_id = base->ship.object_id,
+                             .from = bc_combat_ship_to_world(&base->ship, above),
+                             .pos = bc_combat_ship_to_world(&base->ship, below),
                              .dir = bc_vec3_scale(base->ship.up, -1.0f) };
     bc_torpedo_hit(&torpedo, base->ship.object_id,
                    bc_combat_ship_to_world(&base->ship, skin), NULL);
@@ -847,6 +881,9 @@ TEST(nothing_counts_while_the_starbase_burns)
     ASSERT(bc_hull_trace(cls, above, below, &skin));
     bc_torpedo_t torpedo = { .shooter_slot = 2, .damage = 5000.0f,
                              .damage_radius = 0.2f, .target_id = p->ship.object_id,
+                             .from = bc_combat_ship_to_world(&p->ship,
+                                 (bc_vec3_t){ skin.x, skin.y, skin.z + 0.05f }),
+                             .pos = bc_combat_ship_to_world(&p->ship, below),
                              .dir = bc_vec3_scale(p->ship.up, -1.0f) };
     bc_reliable_clear(heard);
     bc_torpedo_hit(&torpedo, p->ship.object_id,
@@ -964,6 +1001,81 @@ TEST(a_new_round_has_no_holes)
 }
 
 /* The original's host sends a torpedo with what it kept of the launch. */
+/* A torpedo takes its share of a weak shield and flies on with the rest: it hurts
+ * the hull when it gets there, not before. */
+typedef enum { GOES_HOME, SLIPS_AWAY, TARGET_LEAVES } flight_t;
+
+static void fly_through_a_weak_shield(flight_t flight, f32 *shields_at, f32 *hull_at,
+                                      f32 *shields_lost, f32 *hull_lost)
+{
+    one_ship();
+    mission1();
+    bc_peer_t *p = &g_peers.peers[2];
+    p->class_index = bc_registry_find_ship_index(&g_registry, 3);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_ship_init(&p->ship, cls, p->class_index, 0x4003ffff, 2, 0);
+    bc_ship_assign_subsystem_ids(&p->ship, cls);
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    f32 shields = 0.0f;
+    for (int i = 0; i < 6; i++) shields += p->ship.shield_hp[i] = cls->shield_hp[i] * 0.3f;
+    const f32 hull = p->ship.hull_hp;
+
+    bc_projectile_def_t kind = { .damage = 1000.0f, .damage_radius_factor = 0.2f,
+                                 .lifetime = 30.0f };
+    bc_vec3_t from = { 0.0f, 0.0f, -40.0f }, way = { 0.0f, 0.0f, 1.0f };
+    bc_torpedo_mgr_init(&g_torpedoes);
+    bc_torpedo_spawn(&g_torpedoes, &kind, 1, -1, way, NULL,
+                     bc_combat_ship_to_world(&p->ship, from),
+                     bc_vec3_sub(bc_combat_ship_to_world(&p->ship, way), p->ship.pos),
+                     3.8f);
+
+    *shields_at = *hull_at = -1.0f;
+    for (f32 t = 0.0f; t < 30.0f && g_torpedoes.count > 0; t += 0.033f) {
+        bc_torpedo_tick(&g_torpedoes, 0.033f, bc_torpedo_target, bc_torpedo_meet,
+                        bc_torpedo_hit, NULL);
+        f32 now = 0.0f;
+        for (int i = 0; i < 6; i++) now += p->ship.shield_hp[i];
+        if (*shields_at < 0.0f && now < shields) {
+            *shields_at = t;
+            if (flight == TARGET_LEAVES) p->has_ship = false;
+            if (flight == SLIPS_AWAY) p->ship.pos.x += 30.0f;
+        }
+        if (*hull_at < 0.0f && p->ship.hull_hp < hull) *hull_at = t;
+    }
+    *shields_lost = shields;
+    for (int i = 0; i < 6; i++) *shields_lost -= p->ship.shield_hp[i];
+    *hull_lost = hull - p->ship.hull_hp;
+    p->has_ship = false;
+    p->state = PEER_EMPTY;
+}
+
+TEST(a_torpedo_reaches_the_hull_after_the_shield)
+{
+    f32 shields_at, hull_at, shields, hull;
+    fly_through_a_weak_shield(GOES_HOME, &shields_at, &hull_at, &shields, &hull);
+    ASSERT(shields_at >= 0.0f);
+    ASSERT(hull_at > shields_at + 0.1f);
+    ASSERT(shields > 0.0f && hull > 0.0f);
+}
+
+TEST(a_torpedo_may_miss_the_hull_behind_a_shield)
+{
+    f32 shields_at, hull_at, shields, hull;
+    fly_through_a_weak_shield(SLIPS_AWAY, &shields_at, &hull_at, &shields, &hull);
+    ASSERT(shields_at >= 0.0f);
+    ASSERT(hull_at < 0.0f && hull == 0.0f);
+}
+
+TEST(a_torpedo_past_a_shield_hurts_no_ship_that_has_left)
+{
+    f32 shields_at, hull_at, shields, hull;
+    fly_through_a_weak_shield(TARGET_LEAVES, &shields_at, &hull_at, &shields, &hull);
+    ASSERT(shields_at >= 0.0f);
+    ASSERT(hull == 0.0f);
+    ASSERT_EQ_INT(g_torpedoes.count, 0);
+}
+
 TEST(a_torpedo_outlives_its_shooter)
 {
     one_ship();
@@ -1258,6 +1370,25 @@ TEST(an_old_number_taken_again_is_no_longer_removed)
     }
     wreck_done(q);
     ASSERT(!named);
+}
+
+/* Who is still in the lobby is told of a ship too, and so has to lose it later. */
+TEST(a_ship_told_in_the_lobby_is_removed_too)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    g_peers.peers[2].state = PEER_LOBBY;
+    seat_one_flies(bc_make_ship_id(0));
+    seat_one_flies(bc_make_ship_id(0) + 0x80);          /* before they are ready */
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(q);
+    u8 restart = BC_MSG_RESTART;
+    bc_handle_payload(1, &restart, 1);
+    const int removed = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(removed, 2);
 }
 
 /* A round restart: each who was given a ship of the round is told to delete it, after the
@@ -1865,6 +1996,9 @@ TEST_MAIN_BEGIN()
     RUN(a_new_ship_has_no_holes);
     RUN(a_new_round_has_no_holes);
     RUN(a_torpedo_outlives_its_shooter);
+    RUN(a_torpedo_reaches_the_hull_after_the_shield);
+    RUN(a_torpedo_may_miss_the_hull_behind_a_shield);
+    RUN(a_torpedo_past_a_shield_hurts_no_ship_that_has_left);
     RUN(a_number_given_again_has_no_old_entry);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
@@ -1876,6 +2010,7 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(telemetry_knows_the_starbase_by_its_seat);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
@@ -1899,6 +2034,7 @@ TEST_MAIN_BEGIN()
     RUN(a_seats_old_ships_are_removed_when_it_is_given_out);
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
+    RUN(a_ship_told_in_the_lobby_is_removed_too);
     RUN(a_restart_removes_what_each_was_given);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);

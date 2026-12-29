@@ -213,6 +213,8 @@ typedef struct {
                                * in the target's own frame */
     f32 radius;               /* of the blast at the hull; 0 if none got there */
     int facing;               /* the shield it met, -1 = none */
+    f32 flies_on;             /* damage a torpedo still carries: it got through the
+                               * shields and has yet to reach the hull */
 } bc_hits_t;
 typedef struct {
     bc_vec3_t from, to;       /* world space; to is past what is aimed at */

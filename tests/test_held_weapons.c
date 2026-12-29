@@ -548,12 +548,17 @@ static bool meet(int slot, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *poi
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;
 }
 
-static void on_hit(const bc_torpedo_t *t, i32 id, bc_vec3_t point, void *user)
+static f32 g_left;      /* damage the next hit leaves the torpedo */
+
+static f32 on_hit(const bc_torpedo_t *t, i32 id, bc_vec3_t point, void *user)
 {
     (void)id; (void)point; (void)user;
     g_hits++;
     g_radius = t->damage_radius;
     g_aim = t->aim;
+    f32 left = g_left;
+    g_left = 0.0f;
+    return left;
 }
 
 /* Fire along +Y at speed 15 and return the seconds until the torpedo is gone. */
@@ -578,6 +583,18 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
         g_clock += STEP;
     }
     return g_clock;
+}
+
+/* What gets through a shield is carried on: the torpedo hits again, its blast
+ * smaller by the same share as its damage. */
+TEST(torpedo_with_damage_left_flies_on)
+{
+    g_ship_vel = (bc_vec3_t){ 0, 0, 0 };
+    g_cloaked = false;
+    g_left = 150.0f;
+    fly((bc_vec3_t){0, 60, 0}, 0.0f, 7.0f);
+    ASSERT_EQ_INT(g_hits, 2);
+    ASSERT(near(g_radius, 0.0375f, 0.001f));
 }
 
 TEST(guided_torpedo_flies_on_after_its_guidance_ends)
@@ -672,6 +689,7 @@ TEST_MAIN_BEGIN()
     RUN(banks_fire_until_their_charge_is_gone);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
+    RUN(torpedo_with_damage_left_flies_on);
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
     RUN(torpedoes_lead_a_moving_target);

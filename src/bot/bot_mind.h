@@ -49,6 +49,7 @@ typedef struct {
     f32 look_sec;                 /* until it looks again for the best target */
     bot_move_t move;
     f32 move_sec;                 /* left of this move */
+    f32 age_sec;                  /* and how long it has been going */
     f32 choice_sec;               /* until the next thing of choice */
     f32 threat_sec;               /* left of the alarm over incoming torpedoes */
     f32 broke_off_sec;            /* until it may break off again */
@@ -77,6 +78,9 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from);
 int bot_mind_roll(bot_mind_t *m, int n);
 
 const char *bot_move_name(bot_move_t move);
+
+/* Tells telemetry of a manoeuvre begun since the count was `before`. */
+void bot_mind_tell(const bot_mind_t *m, int slot, const char *who, int before);
 
 /* Decide, fly and fire for dt seconds. Returns the ship gone for, or NULL. */
 const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,

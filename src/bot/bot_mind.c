@@ -6,11 +6,13 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include "openbc/ship_power.h"
+#include "openbc/telemetry.h"
 #include "openbc/tractor.h"
 
 #include <math.h>
 #include <string.h>
 
+#define MOVE_AT_LEAST 1.05f   /* seconds */
 #define CHOICE_SEC       12.0f   /* between two things of choice, on average */
 #define THREAT_SEC       4.0f
 #define BREAK_HULL       0.35f   /* of the most careful; a hothead never does */
@@ -81,6 +83,13 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from)
     if (m->threat_sec > 0.0f || some(m, 0.0f, 1.0f) > 0.5f * (1.0f - m->daring)) return;
     m->threat_sec = THREAT_SEC;
     m->threat = from;
+}
+
+void bot_mind_tell(const bot_mind_t *m, int slot, const char *who, int before)
+{
+    if (m->move_count > before)
+        TEL("bot.move", slot, TEL_WHO("bot", who), TEL_N("move", m->move),
+            TEL_S("name", bot_move_name(m->move)), TEL_N("seconds", m->move_sec));
 }
 
 const char *bot_move_name(bot_move_t move)
@@ -307,6 +316,7 @@ static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
 {
     m->move = move;
     m->move_sec = sec;
+    m->age_sec = 0.0f;
     m->move_count++;
 }
 
@@ -323,6 +333,10 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
     f32 dist = bc_vec3_len(to);
     bc_vec3_t way = dist > 0.01f ? bc_vec3_scale(to, 1.0f / dist) : s->st.fwd;
     bool over = m->move_sec <= 0.0f;
+    /* A move just begun is not cut short by where the ships are, only by danger:
+     * a loaded volley and a run that has arrived would otherwise undo each other
+     * from one tick to the next. */
+    bool under_way = m->age_sec >= MOVE_AT_LEAST;
 
     if (self->hull >= 0.0f && self->hull < RAM_HULL && m->daring > 0.5f) {
         if (m->move != MOVE_RAM) begin(m, MOVE_RAM, 60.0f);
@@ -343,19 +357,23 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         return;
     }
     int f = facing(s, way);
-    if (((hit && bot_mind_roll(m, 2)) ||
+    if (((hit && bot_mind_roll(m, 2)) || (under_way &&
          (m->daring < HOTHEAD && self->shields[f] >= 0.0f && self->shields[f] < WEAK_SHIELD &&
-          self->shields[strongest(self->shields)] > GOOD_SHIELD)) &&
+          self->shields[strongest(self->shields)] > GOOD_SHIELD))) &&
         m->move != MOVE_SHIELD && m->move != MOVE_AMBUSH && m->move != MOVE_EVADE) {
         begin(m, MOVE_SHIELD, some(m, 3.0f, 7.0f));
         m->side = across(m, way);
         return;
     }
-    /* An attack run that has arrived turns away rather than closing further. */
-    if (m->move == MOVE_RUN && dist < m->range * 0.7f) over = true;
+    bool loaded = (s->weapons & BOT_TORPEDOES) && bot_ship_volley_ready(s);
+    /* An attack run that has arrived turns away rather than closing further, once
+     * it has no volley left to fire. */
+    if (m->move == MOVE_RUN && under_way && dist < m->range * 0.7f &&
+        (s->in_volley || !loaded)) over = true;                 /* fire first */
     /* A loaded volley brings the nose round. */
-    if ((m->move == MOVE_SWEEP || m->move == MOVE_PASS) && dist < TORPEDO_REACH &&
-        !s->in_volley && bot_ship_volley_ready(s))
+    if ((m->move == MOVE_SWEEP || m->move == MOVE_PASS) && under_way &&
+        dist < TORPEDO_REACH &&
+        !s->in_volley && loaded)
         begin(m, MOVE_RUN, some(m, 6.0f, 12.0f));
     if (!over) return;
 
@@ -533,6 +551,7 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     identify(m, s, others, count, dt);
     const bot_contact_t *target = pick(m, s, others, count);
     m->move_sec -= dt;
+    m->age_sec += dt;
     m->threat_sec -= dt;
     m->broke_off_sec -= dt;
     m->look_sec -= dt;

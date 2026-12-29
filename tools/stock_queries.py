@@ -125,7 +125,9 @@ class Lobby(Table):
             self.dedi = self.start(stock_lab.dedi(
                 a.lab, self.path("server.log"), a.launcher, a.system, f"Mission{a.mission}",
                 time=a.time,
-                frags=a.frags, points=0 if a.kills else 1))
+                frags=a.frags, points=0 if a.kills else 1,
+                settings=({b"Game Name-": a.game_name.encode("utf-16-le")}
+                          if a.game_name else None)))
             if not self.dedi.state("hosting", 60):
                 self.__exit__()
                 raise SystemExit("the original server did not start")
@@ -138,7 +140,7 @@ class Lobby(Table):
         limits += ["--kill-limit" if a.kills else "--score-limit"]
         self.server = subprocess.Popen(
             [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")), "-p", str(a.port),
-             "--no-master", "--bind", "127.0.0.1", "-n", "My Game",
+             "--no-master", "--bind", "127.0.0.1", "-n", a.game_name or "My Game",
              "--data", os.path.abspath(os.path.join(a.bin, "data", "vanilla-1.1")),
              "--manifest", os.path.join(ROOT, "manifests", "vanilla-1.1.json"),
              "--log-file", self.path("server.log"), "-v", "--system", str(a.system),
@@ -246,6 +248,7 @@ def main(argv=None):
     ap.add_argument("--frags", type=int, default=-1)
     ap.add_argument("--kills", action="store_true", help="the limit is of kills")
     ap.add_argument("--empty-only", action="store_true")
+    ap.add_argument("--game-name", help="the game's name on either server")
     ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.compare:

@@ -14,15 +14,16 @@ import time
 import traceback
 import urllib.parse
 
-from . import auth as authmod, views
+from . import battle, auth as authmod, views
 from .actions import Refused
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
          '/dolls.js': ('dolls.js', 'text/javascript'),
+         '/battle.js': ('battle.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry', 'battle'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -56,6 +57,9 @@ def public(snap):
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
     if out.get('findings') is not None:
         out['findings'] = []
+    report = (out.get('battles') or {}).get('report')
+    if report:                                      # the sentences that name no player
+        out['battles'] = dict(out['battles'], report=dict(report, findings=report['plain']))
     out['alarms'] = []
     for a in snap.get('alarms', []):
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
@@ -100,7 +104,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
         client = ipaddress.ip_address(self.client_address[0])
         return host == here and any(client in n for n in self.server.app.networks)
 
+    def parse_request(self):
+        good = super().parse_request()
+        size = self.headers.get('Content-Length', '') if good else ''
+        self.unread = int(size) if size.isascii() and size.isdigit() and len(size) < 16 else 0
+        return good
+
+    def drain(self):
+        """Reads and throws away what is left of the request's body. To close with something unread
+        resets the connection, and the answer is lost on its way. Not for ever, and not without end."""
+        left, until = min(getattr(self, 'unread', 0), 1 << 20), time.monotonic() + 2
+        self.unread = 0
+        try:
+            while left > 0 and time.monotonic() < until:
+                self.connection.settimeout(max(.05, until - time.monotonic()))
+                got = self.rfile.read1(min(left, 65536))
+                if not got:
+                    break
+                left -= len(got)
+        except OSError:                             # it never came, or whoever asked has gone
+            pass
+        finally:
+            self.connection.settimeout(self.timeout)
+
+    def send_error(self, *args, **more):
+        self.drain()
+        super().send_error(*args, **more)
+
     def send(self, code, body, kind='application/json', extra=()):
+        self.drain()
         if len(body) > 1400 and 'gzip' in self.headers.get('Accept-Encoding', ''):
             body = gzip.compress(body, 5)
             extra = (*extra, ('Content-Encoding', 'gzip'))
@@ -165,6 +197,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 got = of.run(case, key, bool(signed)) if key is not None else of.check(case)
             return self.say(200, got if signed else scrub(got)) if got else self.say(404, {'error': 'not on record'})
+        if url.path == '/api/battle':
+            if not app.board.battles:
+                return self.say(404, {'error': 'no telemetry store is set up'})
+            try:
+                since = float(query.get('since', ['-1'])[0])
+                got = app.board.battles.get(query.get('run', [''])[0], round(since, 1) if 0 <= since < 1e7 else -1.0)
+            except (ValueError, RuntimeError) as e:
+                return self.say(502, {'error': str(e)[:200]})
+            return self.say(200, got if signed else scrub(battle.public(got))) if got else self.say(404, {'error': 'this flight told of no ships'})
         if url.path == '/api/handover':
             if not signed:
                 return self.say(403, {'error': 'sign in to read what changed'})
@@ -199,7 +240,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.say(403, {'error': 'not our own page'})
         try:
             size = int(self.headers.get('Content-Length', ''))
-            body = json.loads(self.rfile.read(size)) if 0 < size <= 4000 else None
+            body = None
+            if 0 < size <= 4000:
+                data = self.rfile.read(size)
+                self.unread = 0
+                body = json.loads(data)
         except (ValueError, OSError):
             body = None
         if not isinstance(body, dict):

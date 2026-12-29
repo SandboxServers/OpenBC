@@ -133,10 +133,13 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true")
     a = ap.parse_args(argv)
     hours, server = plan(a.host, a.session)
+    telling = bool(a.bin) and os.path.exists(os.path.join(a.bin, "data", "telemetry.on"))
     hours, server = a.hours or hours, a.server or server
     seed = zlib.crc32(f"{a.host}:{a.session}".encode()) % 100000
     facts = {"host": a.host, "session": a.session, "server": server,
              "hours": hours, "planned seconds": round(hours * 3600), "seed": seed}
+    if telling:
+        facts["telemetry"] = True
     # A quiet captain holds the first seat (long_run.py), on both servers so that they
     # compare. One of our sessions in three leaves it to whoever takes it, to try our
     # server with a first seat that fires; those are not for the comparison.
@@ -147,6 +150,13 @@ def main(argv=None):
     # with nothing found: each host then has some for both servers.
     keep_traffic = a.session % 3 == 0
     facts["traffic kept"] = keep_traffic
+    # Back within seconds is what the original's server does not survive: one of our
+    # sessions in four tries it, the rest wait as the original's must (long_run.RETURN).
+    quick = server == "ours" and a.session % 4 == 1
+    facts["returns"] = "quick" if quick else "after 20 s or more"
+    # A real server also fills at once, after a round: another one in four of ours tries it.
+    rush = server == "ours" and a.session % 4 == 3
+    facts["first joins"] = "at once" if rush else "apart"
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -177,6 +187,10 @@ def main(argv=None):
         options += ["--second", labs[1]]
     if quiet:
         options += ["--quiet"]
+    if quick:
+        options += ["--quick-returns"]
+    if rush:
+        options += ["--apart", "0"]
     if a.bare:
         if server != "original":
             print("cannot start: --bare is of the original's server")

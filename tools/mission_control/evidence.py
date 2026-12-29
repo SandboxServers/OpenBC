@@ -143,6 +143,10 @@ def number(text):
     return '100' if text == '*' else text       # the pilot writes a whole hull as a star
 
 
+def told(value):
+    return '' if value is None else str(value)  # the recording has null for what it could not see
+
+
 def seen_by(screen):
     """What one player's screen had at the end of a step, as {what: value}."""
     out = {}
@@ -152,14 +156,14 @@ def seen_by(screen):
         if not isinstance(ship, dict):
             continue
         at = ship.get('at')
-        out[f'{name}: destroyed'] = {'0': 'no', '1': 'yes'}.get(str(ship.get('dead')), str(ship.get('dead', '')))
-        out[f'{name}: hull'] = number(str(ship.get('hull', '')))
-        out[f'{name}: shields'] = re.sub(r'\.0+(?=,|$)', '', str(ship.get('shields', ''))).replace(',', ', ')
+        out[f'{name}: destroyed'] = {'0': 'no', '1': 'yes'}.get(told(ship.get('dead')), told(ship.get('dead')))
+        out[f'{name}: hull'] = number(told(ship.get('hull')))
+        out[f'{name}: shields'] = re.sub(r'\.0+(?=,|$)', '', told(ship.get('shields'))).replace(',', ', ')
         out[f'{name}: place'] = ', '.join(f'{x:.1f}' for x in at) if isinstance(at, list) and \
             all(isinstance(x, (int, float)) for x in at) else ''
-        out[f'{name}: settings'] = str(ship.get('gear', ''))
-    out['scores'] = str(screen.get('scores', ''))
-    out['screen shows'] = str(screen.get('state', ''))
+        out[f'{name}: settings'] = told(ship.get('gear'))
+    out['scores'] = told(screen.get('scores'))
+    out['screen shows'] = told(screen.get('state'))
     if screen.get('errors'):
         out['script errors'] = '; '.join(str(e) for e in screen['errors'])[:500]
     return out

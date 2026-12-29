@@ -30,6 +30,8 @@ from game_windows import Window
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
+# Files a traced game writes into its own folder, and what each is kept as.
+TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
 MINIMIZE = False         # the players' windows too
 FIRST_WINDOW = 0        # the place of a test's first window, when several run at once
@@ -106,12 +108,14 @@ def start_with_us(command, **how):
 class StockGame:
     """One running copy of the game."""
 
-    def __init__(self, folder, options, log, launcher=None, **orders):
+    def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
         self.exe = os.path.join(self.folder, "stbc.exe")
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.settings = settings or {}  # lines of options.cfg for as long as it runs
+        self.were = {}
         self.log = open(log, "w", encoding="utf-8")
         self.role = os.path.basename(self.folder)
         self.frames = os.path.abspath(os.path.splitext(log)[0] + ".frames")
@@ -144,12 +148,13 @@ class StockGame:
         try:
             self.begin()
         except BaseException:           # no __exit__ follows: the folder is free again
+            self.put_back()
             self.lock.close()
             raise
         return self
 
     def begin(self):
-        for name in ("pilot.cfg", "orders.cfg"):
+        for name in ("pilot.cfg", "orders.cfg") + tuple(TRACES):
             path = os.path.join(self.folder, name)
             for wait in range(100):     # the game before may still be closing
                 try:
@@ -172,13 +177,19 @@ class StockGame:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
             self.device = found and found.group()
+        if self.settings:
+            self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+        if os.environ.get("OPENBC_PILOT_TRACE") == "1":
+            self.orders.update(trace=1, often=1)
         self.order()
         self.crashed_before = self.reports()
         environment = dict(os.environ, __COMPAT_LAYER="RunAsInvoker DWM8And16BitMitigation")
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
+            if environment.get("OPENBC_PACKET_LOG"):
+                environment["OPENBC_PACKET_LOG"] = "packets.log"     # one to a copy
         self.process, self.let_go = start_with_us(start + [self.exe] + self.options,
                                                   cwd=self.folder, env=environment)
         self.began = time.monotonic()
@@ -202,11 +213,26 @@ class StockGame:
             self.let_go()
         try:
             self.keep_device()
+            self.put_back()
         finally:                # the game has ended, whatever becomes of its settings
             if getattr(self, "lock", None):
                 self.lock.close()
+            self.keep_traces()
             self.log.close()
             self.track.close()
+
+    def keep_traces(self):
+        """What a traced game added to, beside its log: alpha.log, alpha.steps.trace."""
+        for name, kind in TRACES.items():
+            path = os.path.join(self.folder, name)
+            if os.path.exists(path):
+                shutil.move(path, os.path.splitext(self.log.name)[0] + kind)
+
+    def put_back(self):
+        """The lines set for this game, as they were; the rest is the game's to write."""
+        if self.were:
+            set_options(os.path.join(self.folder, "options.cfg"), self.were)
+            self.were = {}
 
     def keep_device(self):
         """A game not drawn saves the stand-in as its display device: put ours back."""
@@ -339,6 +365,30 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      ["-Dedicated", "-Mission", mission]
                      + (["-Password", password] if password else []),
                      log, launcher, system=system, **orders)
+
+
+def write_whole(path, data):
+    """The file with these bytes, in one step: it is never left cut short."""
+    with open(path + ".new", "wb") as f:
+        f.write(data)
+    os.replace(path + ".new", path)
+
+
+def set_options(path, settings):
+    """Set lines of a game's options file, each named by what it begins with, and say what
+    they held. Every line has to be there once; else the file is left as it was."""
+    with open(path, "rb") as f:
+        data = f.read()
+    were = {}
+    for start, value in settings.items():
+        line = rb"(?m)^(" + re.escape(start) + rb")([^\r\n]*)"
+        found = re.findall(line, data)
+        if len(found) != 1:
+            raise ValueError(f"{path}: {len(found)} lines begin with {start!r}")
+        were[start] = found[0][1]
+        data = re.sub(line, lambda m, value=value: m.group(1) + value, data)
+    write_whole(path, data)
+    return were
 
 
 def client(lab, log, launcher=None, address="127.0.0.1", name="Stock", copy="client",

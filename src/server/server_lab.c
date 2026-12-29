@@ -1,6 +1,7 @@
 #include "server_lab.h"
 
 #include "openbc/log.h"
+#include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_state.h"
@@ -20,6 +21,7 @@ void bc_lab_orders_start(const char *path)
 {
     g_file = path;
     g_done_no = 0;
+    g_read_ms = 0;
     if (path)
         LOG_WARN("lab", "lab orders are read from %s: they change ships' health", path);
 }
@@ -27,21 +29,15 @@ void bc_lab_orders_start(const char *path)
 /* The player or starbase of this name who has a ship that lives, or -1. */
 static int slot_of(const char *name)
 {
-    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 0; i <= BC_BASE_SLOT; i++) {         /* the starbase sits past the players */
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->has_ship && p->ship.alive && strcmp(p->name, name) == 0) return i;
     }
     return -1;
 }
 
-/* A scene names systems as the game does, which says "Star Impulse" where our ship
- * data have "Starboard Impulse". */
 static bool named(const char *name, const char *word)
 {
-    if (strncmp(name, "Starboard ", 10) == 0 && strncmp(word, "Star_", 5) == 0) {
-        name += 10;
-        word += 5;
-    }
     while (*name && (*name == ' ' ? '_' : *name) == *word) { name++; word++; }
     return !*name && !*word;
 }
@@ -55,8 +51,8 @@ static bool number(const char *word, f32 *out)
 
 static bool do_order(const char *words)
 {
-    char what[16], ship[32], value[24], system[48], more[2];
-    int n = sscanf(words, "%15s %31s %23s %47s %1s", what, ship, value, system, more);
+    char what[16], ship[34], value[24], system[48], more[2];
+    int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
     bool hull = n == 3 && strcmp(what, "hull") == 0;
     f32 to;
     if (!hull && (n != 4 || strcmp(what, "condition") != 0)) return false;
@@ -84,7 +80,20 @@ void bc_lab_orders_tick(u32 now_ms)
     char line[160];
     while (fgets(line, sizeof(line), f)) {
         char *end = strchr(line, '\n'), *words;
-        if (!end) break;                        /* not all written yet */
+        if (!end) {
+            if (strlen(line) < sizeof(line) - 1) break;     /* not all written yet */
+            /* Longer than any order: passed over, or it would hold up all after it. */
+            int ch;
+            while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
+            if (ch == EOF) break;
+            long no = strtol(line, &words, 10);
+            if (words == line || no <= g_done_no) continue;
+            g_done_no = no;
+            LOG_WARN("lab", "order %ld is too long", no);
+            printf("order %ld failed\n", no);
+            fflush(stdout);
+            continue;
+        }
         *end = '\0';
         if (end > line && end[-1] == '\r') end[-1] = '\0';
         long n = strtol(line, &words, 10);

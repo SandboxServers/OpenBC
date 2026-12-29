@@ -14,13 +14,18 @@ SHARED = 'shared'
 
 # Files whose every function is in these areas, unless FUNCTIONS names the function.
 FILES = {
-    'src/bot/*': [NOTHING],
+    'src/bot/replay.c': [NOTHING],              # openbc-replay, another program
+    'src/bot/*': ['bot'],                       # judged only for results flown with a bot in it
     'src/client/*': [NOTHING],
     'src/toml/*': [NOTHING],
+    'src/shared/telemetry/*': [NOTHING],        # off unless asked for; that off does nothing
+    'src/server/server_tel.c': [NOTHING],       # is for a test to show
     'src/server/event_bus.c': [NOTHING],
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
+    'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
@@ -60,24 +65,24 @@ FILES = {
 # By name, over the file's own areas. The first line that matches counts.
 FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     # the cases of the dispatcher, by the message they take
-    (r'handle_game_message: case .*CHAT.*', 'chat'),
-    (r'handle_game_message: case .*TEAM_MESSAGE.*', 'chat scoring'),
-    (r'handle_game_message: case .*(TORP|PULSE).*', 'torpedo weapons messages'),
-    (r'handle_game_message: case .*(FIRING|PHASER).*', 'weapons messages'),
-    (r'handle_game_message: case .*CLOAK.*', 'cloak messages'),
-    (r'handle_game_message: case .*REPAIR.*', 'repair messages'),
-    (r'handle_game_message: case .*COLLISION.*', 'collision messages'),
-    (r'handle_game_message: case .*STATE_UPDATE.*', 'updates messages'),
-    (r'handle_game_message: case .*(OBJ|ENTER_SET|WARP).*', 'ships messages'),
-    (r'handle_game_message: case .*NEW_PLAYER.*', 'join messages'),
-    (r'handle_game_message: case .*RESTART.*', 'round messages'),
-    (r'handle_game_message: case .*', 'messages'),
-    (r'handle_game_message', SHARED),
+    (r'(?:handle|do)_game_message: case .*CHAT.*', 'chat'),
+    (r'(?:handle|do)_game_message: case .*TEAM_MESSAGE.*', 'chat scoring'),
+    (r'(?:handle|do)_game_message: case .*(TORP|PULSE).*', 'torpedo weapons messages'),
+    (r'(?:handle|do)_game_message: case .*(FIRING|PHASER).*', 'weapons messages'),
+    (r'(?:handle|do)_game_message: case .*CLOAK.*', 'cloak messages'),
+    (r'(?:handle|do)_game_message: case .*REPAIR.*', 'repair messages'),
+    (r'(?:handle|do)_game_message: case .*COLLISION.*', 'collision messages'),
+    (r'(?:handle|do)_game_message: case .*STATE_UPDATE.*', 'updates messages'),
+    (r'(?:handle|do)_game_message: case .*(OBJ|ENTER_SET|WARP).*', 'ships messages'),
+    (r'(?:handle|do)_game_message: case .*NEW_PLAYER.*', 'join messages'),
+    (r'(?:handle|do)_game_message: case .*RESTART.*', 'round messages'),
+    (r'(?:handle|do)_game_message: case .*', 'messages'),
+    (r'(?:handle|do)_game_message', SHARED),
     # named by their owners (2026-12-28)
     (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
-    (r'bc_handle_packet', 'transport'),
+    (r'(?:bc_)?handle_packet', 'transport'),
     (r'bc_handle_connect|bc_handle_peer_disconnect|connect_rate_limited|tell_of_leaver', 'join transport'),
     (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
@@ -129,7 +134,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),
     (r'push_repair_event', 'repair messages'),
-    (r'.*torpedo.*', 'torpedo weapons'),
+    (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
@@ -195,16 +200,10 @@ GROUPS = {
 }
 
 
-BOT = re.compile(r'load_tube|reload_tubes|fire_phasers|tube_bears|fire_torpedo|cannon_reaches|fire_pulses|bot_ship_fire|'
-                 r'identify|shows')
-
-
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
     of_file = next((a for p, a in FILES.items() if fnmatch.fnmatch(path, p)), None)
-    if path.startswith('src/bot/'):     # the bot's seat: judged only for results flown with a bot in it
-        return ['bot'] if BOT.fullmatch(name) else [NOTHING]
-    if of_file == [NOTHING]:
+    if of_file in ([NOTHING], ['bot']):
         return of_file
     for pattern, areas in FUNCTIONS:
         if pattern.fullmatch(name):
