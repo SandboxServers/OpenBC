@@ -41,7 +41,6 @@
 #define REPORT_MS         125      /* a stock client scraping another ship */
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
-#define MAX_CONTACT_SEC   (1.0f / 60.0f)
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
 #define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
 
@@ -700,8 +699,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         bot_obstacle_t other = as_obstacle(b, s, now);
         bot_impact_t hit;
         bool was_touching = b->touching[i];
-        if (!bot_ship_bump(&b->ship, &other, &b->touching[i],
-                           dt < MAX_CONTACT_SEC ? dt : MAX_CONTACT_SEC, &hit) ||
+        if (!bot_ship_bump(&b->ship, &other, &b->touching[i], dt, &hit) ||
             (was_touching && now - b->report_ms[i] < REPORT_MS))
             continue;
         b->report_ms[i] = now;

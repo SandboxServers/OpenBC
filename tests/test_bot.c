@@ -652,6 +652,44 @@ TEST(ramming_something_alongside_does_not_circle_it)
     ASSERT(tick < 4000);
 }
 
+/* A bot whose ticks are long, on a busy PC, eases out of another ship in the same time,
+ * and tells of no harder push; one tick after a standstill does not throw it out. */
+TEST(a_slowed_bot_gets_out_as_fast)
+{
+    ASSERT(load_ships());
+    const f32 tick[3] = { 1.0f / 64.0f, 0.1f, 1.0f };
+    f32 gone[3], force[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        s->behavior = BOT_IDLE;
+        bot_obstacle_t it = { 0 };
+        it.pos = (bc_vec3_t){ 0.0f, 3.0f, 0.0f };
+        it.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        it.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        it.cls = s->cls;
+        it.mass = s->cls->mass;
+        it.size = s->cls->radius;
+        it.radius = bot_hull_reach(s->cls);
+        bool touching = true;               /* past the blow of the first meeting */
+        bot_impact_t hit;
+        ASSERT(bot_ship_bump(s, &it, &touching, tick[k], &hit));
+        force[k] = hit.force;
+        if (k == 2) {                       /* a tick of a second: 0.1 s of easing */
+            ASSERT(bc_vec3_len(s->apart) < 0.15f * s->cls->radius);
+            continue;
+        }
+        for (f32 t = tick[k]; t < 3.0f; t += tick[k]) {
+            bot_ship_steer(s, s->st.pos, 0.0f, false, tick[k]);
+            bot_ship_bump(s, &it, &touching, tick[k], &hit);
+        }
+        gone[k] = bc_vec3_len(s->st.pos);
+    }
+    ASSERT(gone[0] > 0.3f);
+    ASSERT(gone[1] > 0.85f * gone[0] && gone[1] < 1.15f * gone[0]);
+    ASSERT(fabsf(force[1] - force[0]) < 0.1f * force[0]);
+    ASSERT(fabsf(force[2] - force[0]) < 0.1f * force[0]);
+}
+
 /* A heavier ship pushes harder. The first contact counts in full; while the
  * ships stay in contact they are only nudged apart. */
 TEST(being_rammed_pushes_the_bot_away)
@@ -2270,6 +2308,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
