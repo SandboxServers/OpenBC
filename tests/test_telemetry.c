@@ -1,7 +1,6 @@
 #include "test_util.h"
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
-#include "shared/telemetry/lz4/lz4.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -139,49 +138,47 @@ TEST(the_heartbeat_is_a_whole_row)
 }
 
 /* Nothing takes them: however the stop ends, every row told is counted as lost. */
-/* A sink that ends in .lz4 is written as LZ4 frames; LZ4's own reader gets the rows back. */
-TEST(a_packed_file_unpacks_to_the_rows)
+/* A sink that ends in .zst is written as zstd frames (RFC 8878): whole ones, smaller than
+ * what they hold. The rows themselves are not unpacked here: only zstd's compressor is in
+ * the tree. */
+TEST(a_packed_file_is_whole_zstd_frames)
 {
-    const bc_tel_config_t c = { .sink = "file:telemetry_packed.jsonl.lz4", .run = "r" };
+    const bc_tel_config_t c = { .sink = "file:telemetry_packed.jsonl.zst", .run = "r" };
     static u8 packed[256 * 1024];
-    static char rows[1024 * 1024];
-    remove("telemetry_packed.jsonl.lz4");
+    remove("telemetry_packed.jsonl.zst");
     ASSERT(bc_tel_start(&c));
     for (int i = 0; i < 2000; i++) TEL("packed", -1, TEL_N("i", i));
     bc_tel_stop(3000);
-    FILE *f = fopen("telemetry_packed.jsonl.lz4", "rb");
+    FILE *f = fopen("telemetry_packed.jsonl.zst", "rb");
     ASSERT(f != NULL);
     const size_t len = fread(packed, 1, sizeof(packed), f);
     fclose(f);
-    remove("telemetry_packed.jsonl.lz4");
+    remove("telemetry_packed.jsonl.zst");
     ASSERT(len > 0 && len < sizeof(packed));
 
-    size_t at = 0, got = 0;
-    while (at + 7 <= len) {
-        ASSERT(memcmp(packed + at, "\x04\x22\x4D\x18\x60\x70\x73", 7) == 0);
-        at += 7;
+    size_t at = 0;
+    u64 held = 0;
+    while (at + 6 <= len) {
+        ASSERT(memcmp(packed + at, "\x28\xB5\x2F\xFD", 4) == 0);
+        const u8 flags = packed[at + 4];
+        const int single = flags >> 5 & 1, dict = flags & 3, size = flags >> 6;
+        const int width = size == 0 ? single : 1 << size;
+        at += 5u + (single ? 0u : 1u) + (dict == 3 ? 4u : (size_t)dict);
+        u64 content = 0;
+        for (int i = 0; i < width; i++) content |= (u64)packed[at + (size_t)i] << (8 * i);
+        held += content + (width == 2 ? 256u : 0u);
+        at += (size_t)width;
         for (;;) {
-            u32 n = 0;
-            ASSERT(at + 4 <= len);
-            for (int i = 0; i < 4; i++) n |= (u32)packed[at + (size_t)i] << (8 * i);
-            at += 4;
-            if (!n) break;
-            const u32 size = n & 0x7FFFFFFFu;
-            ASSERT(at + size <= len);
-            int made = (int)size;
-            if (n >> 31) memcpy(rows + got, packed + at, size);
-            else made = LZ4_decompress_safe((const char *)packed + at, rows + got,
-                                            (int)size, (int)(sizeof(rows) - 1 - got));
-            ASSERT(made > 0);
-            got += (size_t)made;
-            at += size;
+            ASSERT(at + 3 <= len);
+            const u32 block = (u32)packed[at] | (u32)packed[at + 1] << 8 |
+                              (u32)packed[at + 2] << 16;
+            at += 3u + ((block >> 1 & 3) == 1 ? 1u : block >> 3);
+            if (block & 1) break;
         }
+        if (flags & 4) at += 4;
     }
     ASSERT_EQ_INT((int)at, (int)len);
-    rows[got] = '\0';
-    ASSERT(got > 3 * len);                      /* it did pack */
-    ASSERT(strstr(rows, "\"i\":1999") != NULL);
-    ASSERT(strstr(rows, "\"event\":\"telemetry.end\"") != NULL);
+    ASSERT(held > 3 * (u64)len);                /* it did pack */
 }
 
 /* A disk with less room than is to be left gets nothing: the program goes on. */
@@ -205,18 +202,18 @@ TEST(a_full_disk_stops_the_file)
 TEST(a_silent_store_fills_the_spool)
 {
     const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "spooled" };
-    remove("telemetry_spool.jsonl.lz4");
-    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_spool.jsonl.lz4");
+    remove("telemetry_spool.jsonl.zst");
+    set_env("OPENBC_TELEMETRY_SPOOL", "telemetry_spool.jsonl.zst");
     ASSERT(bc_tel_start(&c));
     TEL("one", -1, TEL_N("x", 1));
     bc_tel_stop(20000);
     set_env("OPENBC_TELEMETRY_SPOOL", "");
-    FILE *f = fopen("telemetry_spool.jsonl.lz4", "rb");
+    FILE *f = fopen("telemetry_spool.jsonl.zst", "rb");
     ASSERT(f != NULL);
-    ASSERT_EQ_INT(fgetc(f), 0x04);
-    ASSERT_EQ_INT(fgetc(f), 0x22);
+    ASSERT_EQ_INT(fgetc(f), 0x28);
+    ASSERT_EQ_INT(fgetc(f), 0xB5);
     fclose(f);
-    remove("telemetry_spool.jsonl.lz4");
+    remove("telemetry_spool.jsonl.zst");
 }
 
 TEST(a_password_stays_on_this_machine)
@@ -293,7 +290,7 @@ TEST_MAIN_BEGIN()
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
-    RUN(a_packed_file_unpacks_to_the_rows);
+    RUN(a_packed_file_is_whole_zstd_frames);
     RUN(a_full_disk_stops_the_file);
     RUN(a_silent_store_fills_the_spool);
     RUN(a_password_stays_on_this_machine);

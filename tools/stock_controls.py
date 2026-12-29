@@ -381,7 +381,7 @@ def run(a):
         if name in ("openbc-server.exe", "openbc-bot.exe"):
             who = name[7:-4]
             sink, secret = bot_fight.telemetry_sink(
-                a.bin, path(f"telemetry-{who}-{len(telling)}.jsonl.lz4"))
+                a.bin, path(f"telemetry-{who}-{len(telling)}.jsonl.zst"))
         if sink:
             options = (*options, *sink,
                        "--telemetry-run", os.path.basename(os.path.abspath(a.out)),

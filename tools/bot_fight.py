@@ -32,7 +32,7 @@ def commands(bins, out, port, seed, count, ships, seconds):
     # As in tools/stock_controls.py: a file data/telemetry.on among the programs has both
     # tell telemetry into the fight's folder, the programs being the same either way.
     for who, argv in (("server", server), ("bot", bots)):
-        sink, _ = telemetry_sink(bins, os.path.join(out, f"telemetry-{who}.jsonl.lz4"))
+        sink, _ = telemetry_sink(bins, os.path.join(out, f"telemetry-{who}.jsonl.zst"))
         if sink:
             argv += [*sink, "--telemetry-run", run_name(out),
                      "--telemetry-scene", "bots", "--telemetry-personal"]
@@ -110,7 +110,7 @@ def main(argv=None):
     with open(os.path.join(out, "server.console.log"), "wb") as said:
         bins = os.path.abspath(a.bin)
         envs = {who: dict(os.environ, **telemetry_sink(
-                    bins, os.path.join(out, f"telemetry-{who}.jsonl.lz4"))[1])
+                    bins, os.path.join(out, f"telemetry-{who}.jsonl.zst"))[1])
                 for who in ("server", "bot")}
         server = subprocess.Popen(server_argv, cwd=ROOT, stdout=said, stderr=subprocess.STDOUT,
                                   stdin=subprocess.DEVNULL, env=envs["server"])

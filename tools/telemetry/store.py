@@ -36,16 +36,23 @@ def config(path):
         return json.load(f)
 
 
-def post(store, query, body=b"", **settings):
+def post(store, query, body=b"", encoding=None, **settings):
+    """The answer's text; for a body already packed (encoding), the rows the store wrote."""
     url = store["url"].rstrip("/") + "/?" + urllib.parse.urlencode(dict(settings, query=query))
     head = {"X-ClickHouse-User": store.get("user", "default"),
             "X-ClickHouse-Key": store.get("password", "")}
-    if len(body) > 4096:
+    if encoding:
+        head["Content-Encoding"] = encoding
+    elif len(body) > 4096:
         body, head["Content-Encoding"] = gzip.compress(body, 1), "gzip"
     request = urllib.request.Request(url, data=body, headers=head, method="POST")
     try:
         with OPENER.open(request, timeout=120) as answer:
-            return answer.read().decode("utf-8", "replace")
+            said = answer.read().decode("utf-8", "replace")
+            if encoding:
+                told = json.loads(answer.headers.get("X-ClickHouse-Summary") or "{}")
+                return int(told.get("written_rows", 0))
+            return said
     except urllib.error.HTTPError as error:
         raise SystemExit(f"the store refused: {error.read().decode('utf-8', 'replace')[:800]}")
 
@@ -109,6 +116,44 @@ def lz4_frames(f):
             yield data if n >> 31 else lz4_block(data)
 
 
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+
+
+def zstd_frames(f):
+    """Each whole zstd frame of a file, still packed (RFC 8878 tells its length without
+    unpacking it). A frame cut off at the end, as a killed program leaves it, ends the
+    reading."""
+    while True:
+        head = f.read(5)
+        if len(head) < 5:
+            return
+        if head[:4] != ZSTD_MAGIC:
+            raise ValueError("not a telemetry zstd file")
+        flags, frame = head[4], bytearray(head)
+
+        def take(n):
+            got = f.read(n)
+            frame.extend(got)
+            return got if len(got) == n else None
+
+        single = flags >> 5 & 1
+        rest = (0 if single else 1) + (0, 1, 2, 4)[flags & 3] + (single, 2, 4, 8)[flags >> 6]
+        if take(rest) is None:
+            return
+        while True:
+            block = take(3)
+            if block is None:
+                return
+            block = int.from_bytes(block, "little")
+            if take(1 if block >> 1 & 3 == 1 else block >> 3) is None:     # 1: one byte, repeated
+                return
+            if block & 1:
+                break
+        if flags & 4 and take(4) is None:
+            return
+        yield bytes(frame)
+
+
 def lines(f, path):
     """A file's lines, packed or not."""
     if not path.endswith(".lz4"):
@@ -146,8 +191,26 @@ def batches(path, given):
         yield b"".join(rows), len(rows)
 
 
+def packed(path):
+    with open(path, "rb") as f:
+        return f.read(4) == ZSTD_MAGIC
+
+
 def load(store, path, given=None, table="openbc.events"):
+    """Rows loaded. A zstd file goes to the store as it is packed, a frame at a time, and the
+    store says how many rows each held."""
     total = 0
+    if packed(path):
+        if given:
+            raise SystemExit("--set cannot change the rows of a packed file: give the run, "
+                             "scene and so on when the program flies")
+        with open(path, "rb") as f:
+            for frame in zstd_frames(f):
+                summary = post(store, f"INSERT INTO {table} FORMAT JSONEachRow", frame,
+                               encoding="zstd", input_format_skip_unknown_fields=1,
+                               wait_end_of_query=1)
+                total += summary
+        return total
     for body, count in batches(path, given or {}):
         post(store, f"INSERT INTO {table} FORMAT JSONEachRow", body,
              input_format_skip_unknown_fields=1)

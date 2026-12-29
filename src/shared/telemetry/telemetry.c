@@ -5,7 +5,7 @@
 
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
-#include "shared/telemetry/lz4/lz4.h"
+#include "shared/telemetry/zstd/zstd.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -112,7 +112,8 @@ static u32      g_stop_limit_ms;
 static char g_run[128], g_machine[64], g_scene[64], g_build[64], g_source[32];
 static char g_user[64], g_password[256], g_host[128], g_port[8];
 static FILE *g_file;
-static bool g_file_packed;      /* its name ends in .lz4: each batch is a frame */
+static bool g_file_packed;      /* its name ends in .zst: each batch is a frame */
+static ZSTD_CCtx *g_zstd;       /* the sender's, used again for every batch */
 static bool g_file_broken;      /* nothing more goes to it: see deliver */
 static char g_file_path[512];
 static u64  g_keep_free;        /* bytes the file's disk is left with */
@@ -634,45 +635,23 @@ static bool send_all(tel_socket_t s, const char *p, size_t n)
     return true;
 }
 
-/* The batch as an LZ4 frame (doc/lz4_Frame_format.md of the LZ4 project): magic, a
- * descriptor of independent blocks of up to 4 MB without checksums and its check byte,
- * the blocks, an end mark. NULL without memory: it then goes as it is. */
-#define PACK_BLOCK (4u * 1024u * 1024u)
-
-static void put_le32(char *p, u32 v)
-{
-    for (int i = 0; i < 4; i++) p[i] = (char)(v >> (8 * i));
-}
-
+/* The batch as one zstd frame at level 1. NULL without memory: it then goes as it is. */
 static const char *pack(const buf_t *b, size_t *len)
 {
     static char *frame;
     static size_t size;
-    const size_t need = 11u + b->len + (b->len / PACK_BLOCK + 1u) * 4u;
+    const size_t need = ZSTD_compressBound(b->len);
     if (need > size) {
         char *more = realloc(frame, need);
         if (!more) return NULL;
         frame = more;
         size = need;
     }
-    memcpy(frame, "\x04\x22\x4D\x18\x60\x70\x73", 7);
-    size_t at = 7;
-    for (size_t done = 0; done < b->len;) {
-        const size_t rest = b->len - done;
-        const int n = (int)(rest < PACK_BLOCK ? rest : PACK_BLOCK);
-        /* A block that does not shrink goes as it is, marked by the top bit. */
-        const int made = LZ4_compress_default(b->data + done, frame + at + 4, n, n - 1);
-        if (made > 0) {
-            put_le32(frame + at, (u32)made);
-        } else {
-            put_le32(frame + at, (u32)n | 0x80000000u);
-            memcpy(frame + at + 4, b->data + done, (size_t)n);
-        }
-        at += 4u + (size_t)(made > 0 ? made : n);
-        done += (size_t)n;
-    }
-    put_le32(frame + at, 0);
-    *len = at + 4u;
+    if (!g_zstd) g_zstd = ZSTD_createCCtx();
+    if (!g_zstd) return NULL;
+    const size_t made = ZSTD_compressCCtx(g_zstd, frame, size, b->data, b->len, 1);
+    if (ZSTD_isError(made)) return NULL;
+    *len = made;
     return frame;
 }
 
@@ -682,7 +661,7 @@ static bool http_post(const buf_t *b)
     if (s == TEL_NO_SOCKET) return false;
     size_t len = 0;
     const char *body = pack(b, &len);
-    const char *encoding = body ? "Content-Encoding: lz4\r\n" : "";
+    const char *encoding = body ? "Content-Encoding: zstd\r\n" : "";
     if (!body) {
         body = b->data;
         len = b->len;
@@ -937,7 +916,8 @@ static bool open_sink(const char *sink)
     g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
         const size_t n = strlen(sink);
-        g_file_packed = n > 4 && !strcmp(sink + n - 4, ".lz4");
+        /* .lz4: runners from before zstd; the loader tells a file by its content. */
+        g_file_packed = n > 4 && (!strcmp(sink + n - 4, ".zst") || !strcmp(sink + n - 4, ".lz4"));
         copy(g_file_path, sizeof(g_file_path), sink + 5);
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
@@ -982,6 +962,8 @@ static void reap(void)
         fclose(g_spool);
         g_spool = NULL;
     }
+    ZSTD_freeCCtx(g_zstd);
+    g_zstd = NULL;
     free(g_ring);
     g_ring = NULL;
 }

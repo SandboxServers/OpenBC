@@ -162,6 +162,11 @@ def main():
     done.append(check("the loader unpacks a block, and stops at a frame cut off",
                       whole == b"ab" + b"ababababa" + b"z" and cut == [whole]))
     done.append(paced())
+    # two zstd frames of one raw block each, then one cut off
+    one = b"\x28\xb5\x2f\xfd\x20\x03" + (1 | 3 << 3).to_bytes(3, "little") + b"abc"
+    two = b"\x28\xb5\x2f\xfd\x20\x02" + (1 | 2 << 3).to_bytes(3, "little") + b"de"
+    done.append(check("the loader finds each whole zstd frame",
+                      list(store.zstd_frames(io.BytesIO(one + two + one[:8]))) == [one, two]))
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 

@@ -58,7 +58,7 @@ TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c
 EVENT_BUS_SRC := src/server/event_bus.c
-TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/lz4/lz4.c
+TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
@@ -281,6 +281,10 @@ $(BUILD)/tests/test_%$(EXE): tests/test_%.c $(LIB_OBJ)
 
 # Apply backend-specific defines/includes only to client compilation units.
 $(BUILD)/src/client/%.o: CFLAGS += $(CLIENT_CFLAGS)
+
+# zstd's compressor is not our code: its warnings are its own (-w), and of its levels only
+# the one the sender uses (1, the "fast" strategy) is built.
+$(BUILD)/src/shared/telemetry/zstd/zstdenc.o: CFLAGS += -w -DZSTD_DISABLE_ASM $(foreach s,DFAST GREEDY LAZY LAZY2 BTLAZY2 BTOPT BTULTRA,-DZSTD_EXCLUDE_$(s)_BLOCK_COMPRESSOR)
 
 # --- Generic object compilation ---
 $(BUILD)/%.o: %.c

@@ -58,7 +58,7 @@ def fight(args, out, state, sink):
     tel = []
     if sink:
         if sink == "file":
-            tel = ["--telemetry", "file:" + os.path.abspath(os.path.join(out, "telemetry.jsonl.lz4"))]
+            tel = ["--telemetry", "file:" + os.path.abspath(os.path.join(out, "telemetry.jsonl.zst"))]
         else:
             env["OPENBC_TELEMETRY_PASSWORD"] = sink["password"]
             tel = ["--telemetry", sink["url"], "--telemetry-user", sink["user"]]
