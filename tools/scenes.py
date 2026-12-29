@@ -61,6 +61,7 @@ def shared_addresses(version):
             crowds.add(step["do"])
         elif words[0] == "captains":
             take(step["do"], 3, int(words[1]))
+            crowds.add(step["do"])
         elif words[0] == "join" and words[1] in seats:
             take(words[1], seats[words[1]])
         elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:

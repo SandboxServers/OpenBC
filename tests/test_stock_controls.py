@@ -56,6 +56,7 @@ def test_shared_addresses():
     assert said("captains 2 60", "crowd 1 90")
     assert said("crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2")     # Beta's
     assert not said(first, "wait for the bots to go", "crowd 1 90")
+    assert not said("captains 2 60", "wait for the bots to go", "join Gamma")
     assert not said("join Gamma", "leave Gamma", "join Gamma")
     assert said("crowd 1 90", "crowd 1 90")
     beta = "crowd 1 9 galaxy 0,0,0 0 Delta 127.0.0.2"

@@ -845,6 +845,7 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
     ASSERT(refuses("-p 29989 stray", "unknown option stray"));
     ASSERT(refuses("-p 29989 --password", "--password wants a value"));
     ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
+    ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
     ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
     /* Taken as the password, not as the option: the run ends at the bad port after it. */
     ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
