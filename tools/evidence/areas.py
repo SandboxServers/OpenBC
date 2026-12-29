@@ -199,6 +199,15 @@ GROUPS = {
     'Interactions': ['*'],
 }
 
+# Single checks that judge more than their group: they compare points or kills that fire or a
+# ram brought, and who gets how many turns on which hit did what (the mates score has two values
+# by whether a torpedo or a phaser ends the warp core).
+FIGHT = ['weapons', 'torpedo', 'hits', 'damage', 'shields', 'power', 'shipdata']
+CHECKS = {check: FIGHT for check in (
+    'HOST-08', 'JOIN-21', 'MODE-02', 'MODE-03', 'MODE-05', 'MODE-06', 'MODE-07', 'MODE-08', 'MODE-11',
+    'END-04', 'END-06', 'END-07', 'END-08', 'END-10', 'END-11', 'END-13')}
+CHECKS.update({check: FIGHT + ['collision'] for check in ('END-02', 'END-05')})
+
 
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
