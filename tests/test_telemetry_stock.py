@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import stock                                                      # noqa: E402
 import tunnel                                                     # noqa: E402
-import stock_lab                                                  # noqa: E402
+import stock_lab
+import wire_view                                                  # noqa: E402
 import store                                                      # noqa: E402
 import bot_fight                                                  # noqa: E402
 import campaign_session                                           # noqa: E402
@@ -165,6 +166,31 @@ def main():
         done.append(check("a trace renamed and not moved at once is moved on the next try",
                           os.path.exists(os.path.join(folder, "alpha.packets.trace"))
                           and not os.listdir(game.folder)))
+    with tempfile.TemporaryDirectory() as folder:
+        # a connect that ends in a password, then a reliable chat and its acknowledgement
+        connect = bytes([0x03, 17]) + bytes(11) + b"s\0e\0"
+        chat = bytes([0x32, 8, 0x80, 5, 0, 0x2C, 1, 2])
+        lines = []
+        for way, body in ((">", bytes([0xFF, 1]) + connect), ("<", bytes([1, 1]) + chat),
+                          (">", bytes([2, 1, 0x01, 5, 0, 0x80]))):
+            sealed = wire_view.decrypt(body, sealing=True)
+            lines.append("1798500000000000\t100\t%s\t127.0.0.2:5\t%d\t%s\n"
+                         % (way, len(sealed), sealed.hex().upper()))
+        with open(os.path.join(folder, "alpha.packets.trace"), "w", newline="\n") as f:
+            f.write("".join(lines))
+        told = list(stock.rows(folder, species))
+    msgs = [r for r in told if r["event"].startswith("msg.")]
+    done += [
+        check("a packet log gives each message, both ways, and each packet",
+              [r["event"] for r in msgs] == ["msg.out", "msg.in", "msg.out"]
+              and [r["event"] for r in told].count("net.packet.out") == 2),
+        check("a message is read as ours reads it",
+              msgs[1]["n"]["opcode"] == 0x2C and msgs[1]["n"]["seq"] == 5
+              and msgs[1]["s"]["name"] == "ChatMessage" and msgs[1]["n"]["peer"] == 2
+              and msgs[2]["s"]["kind"] == "ACK" and msgs[2]["n"]["seq"] == 5),
+        check("the password is not told",
+              msgs[0]["s"]["bytes"] == bytes(11).hex()),
+    ]
     # A store that takes one batch and then fails, as a load broken off.
     taken, fail = [], [True]
 
