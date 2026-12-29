@@ -67,7 +67,7 @@ def public(snap):
     out['alarms'] = []
     for a in snap.get('alarms', []):
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
-                                     'alarm:', 'paused:', 'campaign:', 'pairs'))
+                                     'alarm:', 'paused:', 'handsout', 'campaign:', 'pairs'))
         title = a['title']
         if a['key'].startswith('decision:'):
             title = f'Decision {a["key"][9:]} waits for you'
