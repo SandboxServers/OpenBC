@@ -353,6 +353,13 @@ by 0.01 (95 of 100 under 0.21). No slowed line or clock is counted, nor the 6 s 
 ship appears or the lab's pilot puts it somewhere else (both servers are still gliding
 there about 3 s later, which no game does).
 
+**The verdict** (added 2026-12-29 after review): both tables are MATCHED, every motion. The
+tool draws the original's runs again with replacement, 200 times, and ours may not be farther
+off than the figure that 97.5 of 100 such drawings of the original stay under, median and 95
+of 100. The worst is not graded. Ours being closer than the original counts as matched. The
+limit is wide where the original has few runs: told turning, 95 of 100, allows 4.30 against
+its own 3.01.
+
 Units, median / 95 of 100 / worst (the "matched" table the tool prints), only scene and ship types that both servers flew, each
 weighted alike:
 
@@ -406,7 +413,7 @@ turn, in seconds of the turn:
 |---|---|---|---|---|
 | Phaser hits | 273 | 259 | 277 | 260 |
 | Lands on the nose of so long ago (median) | 3.9 s | 4.0 s | 4.1 s | 4.1 s |
-| On the face the ship's own pose gives | 33% | 32% | 31% | 30% |
+| On the face the ship's own pose gives | 33% | 32% | 31% | 29% |
 | Torpedo hits, and the same | 15, 4.0 s | 16, 4.3 s | 15, 4.1 s | 17, 4.2 s |
 
 A shot at a hard-turning ship lands about 65 degrees round the hull from where the ship
@@ -421,3 +428,12 @@ is left out, at any speed.
 Our log counts from its start, so its hits are put on the PC's clock by the moment the
 shooter pressed fire and the server logged the StartFiring. The first ship's row in the
 track, used at first, is up to 0.2 s late and made ours look that much later.
+
+**Corrected 2026-12-29 after review:** on the slowed line that offset held the way from the
+shooter's game to the server, 65 ms on average, so our hits there were placed that much
+early. With it taken off, the figures above are the same to the tenth of a second except one
+pair's (4.0 to 4.1 s) and one share (30 to 29%).
+
+**The verdict:** the phaser hits' seconds are MATCHED, drawn and not: ours within the range of
+the original's three runs widened by that range or 0.1 s, whichever is more (not drawn: ours
+4.08 s, limit 3.99 to 4.26). Torpedo hits, about five a run, are not graded.
