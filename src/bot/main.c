@@ -650,7 +650,7 @@ static void tell_view(bot_t *b)
         const rc_ship_t *s = &b->world.ships[i];
         /* A view changes only when the host says something: told then, and whole. */
         const u32 now_is = (u32)s->present | (u32)s->exploding << 1 | (u32)s->cloak_bit << 2 |
-                           (u32)(s->transform_updates + s->health_updates) << 3 ^
+                           ((u32)(s->transform_updates + s->health_updates) << 3) ^
                            (u32)s->made << 20;
         if (b->told_view[i] == now_is) continue;
         b->told_view[i] = now_is;
