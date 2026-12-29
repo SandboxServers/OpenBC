@@ -155,6 +155,21 @@ TEST(a_beam_leaves_the_arc_where_it_faces_the_target)
     }
 }
 
+/* A Vor'cha's bolts from astern on a Sovereign, along a stretch of hull they almost
+ * graze: the original's hit log has them 0.300 behind the middle of the ship, 0.030 to
+ * each side. The lines are the server's own, from a flight of the scene. */
+TEST(a_grazing_bolt_stops_where_the_originals_does)
+{
+    const bc_ship_class_t *cls = ship_named("Sovereign");
+    ASSERT(cls != NULL);
+    for (f32 side = -1.0f; side <= 1.0f; side += 2.0f) {
+        bc_vec3_t from = { side * 0.072397f, -0.734560f, -0.011679f };
+        bc_vec3_t to = { side * -0.066765f, 0.677422f, 0.010771f }, at;
+        ASSERT(bc_hull_trace(cls, from, to, &at));
+        ASSERT(fabsf(at.y + 0.300f) < 0.005f);
+    }
+}
+
 /* === Where the hull is === */
 
 /* A hull like an egg, and the grid a survey would make of it: every cell that the
@@ -736,6 +751,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(a_beam_leaves_the_arc_where_it_faces_the_target);
+    RUN(a_grazing_bolt_stops_where_the_originals_does);
     RUN(every_bank_has_its_ships_beam_size);
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
