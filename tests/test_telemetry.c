@@ -279,6 +279,7 @@ TEST(the_sender_says_its_own_lines)
     TEL("two", -1, TEL_N("x", 2));
     const bool logged = holds("telemetry_said.log", "does not answer");
     bc_tel_stop(20000);
+    const bool summed = holds("telemetry_said.log", "rows kept in telemetry_said.jsonl.zst");
     fflush(stderr);
     dup2(was, fileno(stderr));
     close(was);
@@ -287,6 +288,7 @@ TEST(the_sender_says_its_own_lines)
     set_env("OPENBC_TELEMETRY_SPOOL", "");
     ASSERT(said);
     ASSERT(!logged);
+    ASSERT(summed);                             /* one line at the end, in the log */
     remove("telemetry_said.jsonl.zst");
     remove("telemetry_said.log");
     remove("telemetry_said.err");

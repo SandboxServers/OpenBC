@@ -55,6 +55,15 @@ is asked again every five seconds. The lab's runners set it. Such a file is load
 with `tools/telemetry/store.py`. A batch the store took without its answer arriving is in
 both.
 
+While a program runs, what its sender has to say (the store silent, a file that cannot be
+written, the disk full) goes to stderr only. When it stops, and anything went wrong, one line
+in its log says so: rows lost, rows kept and in which file, and since when the store was
+silent. All well, no line. While it runs, `telemetry.heartbeat` (`lost`, `spooled_in_all`)
+and `telemetry.lost` tell the store the same.
+
+**Runs named `try1` from 05:24 to 06:24 UTC on 29 December 2026** are several flights under
+one name (the farm's folders were not yet told apart): tell them apart by producer (`proc`).
+
 ## What it costs the server
 
 The thread that does the game only copies each event into a ring of 8 MB and goes on. It

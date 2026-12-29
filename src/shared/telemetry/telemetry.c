@@ -123,7 +123,9 @@ static FILE *g_spool;
 static bool g_spooling;         /* the store did not answer last time */
 static u32  g_spool_asked;
 static bool g_spool_said;       /* the warning was given: a paced store is often silent */
-static u64  g_spooled;          /* rows written to the spool in all */
+static atomic_ullong g_spooled;         /* rows written to the spool in all */
+/* When the store first did not answer, in seconds since 1970; 0 while it always has. */
+static atomic_ullong g_silent_since;
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -782,7 +784,7 @@ static bool spool(const buf_t *b)
         say("The store does not answer: until it does, telemetry goes to %s (said once)",
             g_file_path);
     g_spool_said = g_spooling = true;
-    g_spooled += b->rows;
+    atomic_fetch_add(&g_spooled, b->rows);
     g_spool_asked = bc_ms_now();
     return true;
 }
@@ -790,7 +792,12 @@ static bool spool(const buf_t *b)
 static bool deliver(const buf_t *b)
 {
     if (g_file) return write_batch(g_file, b, g_file_packed);
-    if (!http_post(b)) return false;
+    if (!http_post(b)) {
+        if (!atomic_load(&g_silent_since))
+            atomic_store(&g_silent_since,
+                         (g_start_wall_us + (bc_us_now() - g_start_mono_us)) / 1000000u);
+        return false;
+    }
     g_spooling = false;
     return true;
 }
@@ -861,7 +868,7 @@ static void *sender(void *unused)
                  (unsigned long long)(atomic_load(&g_head) - atomic_load(&g_tail)),
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
-                 (unsigned long long)sent_bytes, (unsigned long long)g_spooled,
+                 (unsigned long long)sent_bytes, (unsigned long long)atomic_load(&g_spooled),
                  (now - beat) / 1000.0);
             if (whole(&b, at)) b.rows++;
             beat = now;
@@ -949,7 +956,8 @@ static bool this_machine(const char *host)
 static bool open_sink(const char *sink)
 {
     g_file_broken = g_spooling = g_spool_said = false;
-    g_spooled = 0;
+    atomic_store(&g_spooled, 0);
+    atomic_store(&g_silent_since, 0);
     const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
     g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
     if (strncmp(sink, "file:", 5) == 0) {
@@ -1114,6 +1122,27 @@ fail:
     return false;
 }
 
+/* One line for whoever reads only the program's log, if the telling did not all go well.
+ * On the telling thread, at the end: there a write may wait. */
+static void sum_up(void)
+{
+    const u64 since = atomic_load(&g_silent_since), lost = bc_tel_dropped(),
+              kept = atomic_load(&g_spooled);
+    if (!since && !lost && !kept && !g_file_broken) return;
+    char silent[64] = "";
+    if (since) {
+        const time_t when = (time_t)since;
+        const struct tm *utc = gmtime(&when);
+        if (utc)
+            strftime(silent, sizeof(silent), ", the store silent first at %Y-%m-%d %H:%M:%S UTC",
+                     utc);
+    }
+    LOG_WARN("telemetry", "Telemetry: %llu rows lost, %llu rows kept in %s%s%s",
+             (unsigned long long)lost, (unsigned long long)kept,
+             kept ? g_file_path : "no file", silent,
+             g_file_broken ? ", the file could not be written" : "");
+}
+
 void bc_tel_stop(u32 limit_ms)
 {
     if (!bc_tel_on) return;
@@ -1125,6 +1154,7 @@ void bc_tel_stop(u32 limit_ms)
     u32 began = bc_ms_now();
     const u32 grace = limit_ms ? 1000u : 100u;     /* 0: there is no time to give */
     while (!atomic_load(&g_done) && bc_ms_now() - began < limit_ms + grace) sleep_ms(5);
+    sum_up();
     if (!atomic_load(&g_done)) return;      /* left running; the program is ending */
     reap();
 }
