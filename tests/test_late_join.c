@@ -692,7 +692,14 @@ TEST(a_player_put_out_holds_no_beams)
     s->phaser_target_id = s->tractor_target_id = g_peers.peers[2].ship.object_id;
     ASSERT(phasers_do(30) > 0.0f);
 
-    bc_throw_out(1);
+    /* by the name the owner types, and nobody else by it */
+    snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
+    ASSERT(!bc_boot_by_name("Beta_Tw"));
+    ASSERT(!bc_boot_by_name("Gamma"));
+    ASSERT(bc_boot_by_name("Beta_Two"));
+    ASSERT(!bc_boot_by_name("Beta_Two"));      /* already on the way out */
+    ASSERT_EQ(g_peers.peers[2].state, PEER_IN_GAME);
     ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);
     ASSERT(phasers_do(30) == 0.0f);
     ASSERT_EQ(s->phaser_target_id, -1);

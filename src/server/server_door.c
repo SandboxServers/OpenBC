@@ -202,6 +202,21 @@ void bc_throw_out(int slot)
     bc_boot_peer(slot, BC_BOOT_BY_HOST);
 }
 
+bool bc_boot_by_name(const char *name)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *peer = &g_peers.peers[i];
+        if (peer->state < PEER_WAITING || peer->state == PEER_REFUSED) continue;
+        const char *a = peer->name, *b = name;
+        while (*a && (*a == *b || (*a == ' ' && *b == '_'))) { a++; b++; }
+        if (*a || *b) continue;
+        LOG_INFO("net", "slot=%d %s thrown out by the owner", i, peer->name);
+        bc_throw_out(i);
+        return true;
+    }
+    return false;
+}
+
 void bc_waiting_tick(u32 now_ms)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {

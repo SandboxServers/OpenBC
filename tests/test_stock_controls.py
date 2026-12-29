@@ -586,9 +586,9 @@ def play(name):
         words = rule["do"].split()
         if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
             there.append(words[1])
-        elif words[0] in ("leave", "drop", "close"):
-            there.remove(words[1])
-            numbers[words[1]] += 1          # the next one to come gets another
+        elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:
+            there.remove(words[-1])
+            numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
             who, *what = event.split()
             if who not in NUMBERS and who != "round":      # a bot of a crowd

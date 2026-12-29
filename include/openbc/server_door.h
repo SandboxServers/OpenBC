@@ -29,6 +29,10 @@ void bc_boot_peer(int slot, u8 reason);
  * and the player goes when their client says goodbye, or with its silence. */
 void bc_throw_out(int slot);
 
+/* The owner's order: throws out the player of this name, '_' standing for a space.
+ * False if nobody of that name has a seat. */
+bool bc_boot_by_name(const char *name);
+
 /* Somebody has left: go on acknowledging their goodbye, in case an answer is lost. */
 void bc_remember_leaver(const bc_addr_t *addr, u32 key);
 

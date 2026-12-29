@@ -601,6 +601,23 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif words[0] == "host" and words[1] == "boot":     # host boot NAME
+                since = game_clock.now()
+                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
+                booted = sides.pop(words[2].lower())
+                out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
+                                 words[2] not in f[3], 60)
+                watch(5)            # what the booted game says of it
+                said = [" ".join(f[2:]) for f in list(booted.lines)
+                        if f[2] in ("network", "told", "state") and float(f[1]) > since]
+                step["gone after"] = round(float(out[1]) - since, 1) if out else None
+                step["told"] = said
+                print(f"{words[2]} out of the list after {step['gone after']} s, "
+                      f"its game said {said}")
+                booted.__exit__()
+                left.append(booted.crashes())
+                games.remove(booted)
+                answer = "booted" if asked == "done" and out else "not booted"
             elif words[0] == "host":        # for the host's pilot, or ours' lab orders
                 if a.server != "ours":
                     answer = dedi.act(" ".join(words[1:]))
@@ -907,6 +924,8 @@ def present(scene, everyone=False):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close"):
             there.discard(words[1])
+        elif words[:2] == ["host", "boot"]:
+            there.discard(words[2])
         yield frozenset(there & ({"Alpha", "Beta", "Gamma"} if everyone
                                  else {"Alpha", "Beta"}))
 
