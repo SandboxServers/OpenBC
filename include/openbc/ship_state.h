@@ -9,6 +9,10 @@
 #define BC_MAX_TORPEDO_TUBES   8
 
 /* Cloak states */
+/* How often an idle cloaking device looks at its switch (ShipSubsystem::UPDATE_INTERVAL
+ * in the original). */
+#define BC_CLOAK_TICK         0.33f
+
 #define BC_CLOAK_DECLOAKED    0
 #define BC_CLOAK_CLOAKING     1
 #define BC_CLOAK_CLOAKED      2
@@ -72,6 +76,8 @@ typedef struct {
     bool       cloak_said;       /* last cloak bit accepted from the owner */
     bool       cloak_waiting;    /* asked to cloak with a disabled device */
     f32        cloak_timer;
+    bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
+    f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 
     /* Shield-delay window during cloak transitions (Issue #192).
      * Stock defers the shield-active state change by ShieldDelay (1.0s) on both

@@ -1127,8 +1127,18 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     return true;
 }
 
+bool bc_cloak_ask(bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    if (ship->cloak_state != BC_CLOAK_DECLOAKED) return bc_cloak_start(ship, cls);
+    if (!ship->alive || !cls->can_cloak || bc_cloak_disabled(ship, cls)) return false;
+    ship->cloak_pending = true;
+    return true;
+}
+
 bool bc_cloak_stop(bc_ship_state_t *ship)
 {
+    /* Switched off before the device looked: nothing has happened. */
+    ship->cloak_pending = false;
     if (ship->cloak_state == BC_CLOAK_DECLOAKED) return false;
     if (ship->cloak_state == BC_CLOAK_DECLOAKING) return false;
 
@@ -1213,6 +1223,26 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
     if (ship->cloak_state != state_before)
         TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
             TEL_N("efficiency", cloak_efficiency), TEL_S("why", "tick"));
+}
+
+bool bc_cloak_device_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt)
+{
+    /* A cloak or decloak under way is stepped every frame, and leaves nothing
+     * gathered toward the slow tick. */
+    if (ship->cloak_state == BC_CLOAK_CLOAKING ||
+        ship->cloak_state == BC_CLOAK_DECLOAKING) {
+        ship->cloak_clock = 0.0f;
+        return false;
+    }
+    ship->cloak_clock += dt;
+    if (ship->cloak_clock < BC_CLOAK_TICK) return false;
+    ship->cloak_clock = fmodf(ship->cloak_clock, BC_CLOAK_TICK);
+    if (!ship->cloak_pending) return false;
+    ship->cloak_pending = false;
+    if (bc_cloak_start(ship, cls)) return true;
+    /* Disabled in the meantime: it cloaks once repaired. */
+    ship->cloak_waiting = bc_cloak_disabled(ship, cls);
+    return false;
 }
 
 bool bc_cloak_can_fire(const bc_ship_state_t *ship)
