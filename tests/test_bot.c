@@ -7,6 +7,7 @@
 #include "bot/bot_client.h"
 #include "bot/bot_ship.h"
 #include "bot/bot_mind.h"
+#include "bot/bot_orders.h"
 #include "openbc/combat.h"
 #include "openbc/opcodes.h"
 #include "bot/world_view.h"
@@ -1566,6 +1567,58 @@ TEST(a_cloak_switched_off_runs_to_its_end)
     ASSERT(s.st.shield_delay_timer <= 0.0f);
 }
 
+/* A seat's orders are done as the stock pilot does them. */
+TEST(orders_fly_turn_switch_and_fire_as_told)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0, 0, 0);
+    bc_ship_assign_subsystem_ids(&s->st, s->cls);
+    s->st.fwd = (bc_vec3_t){ 0, -1, 0 };
+    s->st.up = (bc_vec3_t){ 0, 0, 1 };
+    s->behavior = BOT_IDLE;
+    static bot_orders_t o;
+    bot_orders_new_ship(&o);
+    bot_seen_t alpha = { .name = "Alpha" };
+    alpha.ship.object_id = bc_make_ship_id(1);
+    alpha.ship.cls = s->cls;
+    alpha.ship.pos = (bc_vec3_t){ 0, -30, 0 };
+    alpha.ship.fwd = (bc_vec3_t){ 0, 1, 0 };
+    alpha.ship.up = (bc_vec3_t){ 0, 0, 1 };
+    said_t said = { 0, 0, 0 };
+#define TOLD(words) bot_orders_do(&o, s, words, &alpha, 1, 3, hear, &said)
+
+    ASSERT(!TOLD("fire primary 1"));            /* nobody selected */
+    ASSERT(!TOLD("turn 10 0 0"));               /* pitch is not done */
+    ASSERT(!TOLD("fly -50"));
+    ASSERT(!TOLD("target Gamma"));
+    ASSERT(!TOLD("dance"));
+    ASSERT(TOLD("fly 50"));
+    ASSERT(TOLD("turn 0 0 50"));
+    for (int i = 0; i < 100; i++) bot_orders_tick(&o, s, &alpha, 1, 0.05f, hear, &said);
+    ASSERT(s->st.speed > 0.49f * s->cls->max_speed &&
+           s->st.speed < 0.51f * s->cls->max_speed);
+    ASSERT(s->st.fwd.x < -0.1f);                /* heading -y, right is -x */
+
+    ASSERT(TOLD("turn 0 0 0") && TOLD("fly 0") && TOLD("face Alpha"));
+    said.count = 0;
+    ASSERT(TOLD("alert 0"));
+    ASSERT_EQ(said.count, 3);                   /* shields, torpedoes, phasers */
+    ASSERT(TOLD("alert 0"));
+    ASSERT_EQ(said.count, 3);                   /* nothing changes, nothing said */
+    ASSERT(TOLD("alert 2"));
+    ASSERT_EQ(said.count, 6);
+    ASSERT(TOLD("power Shield_Generator 0") && TOLD("chat hello") &&
+           TOLD("selfdestruct") && TOLD("target Alpha") && TOLD("aim Impulse_Engines"));
+    ASSERT_EQ(said.count, 9);
+    ASSERT(TOLD("beside Alpha 0 15 0"));
+    ASSERT(s->st.pos.y == -15.0f);
+    ASSERT(TOLD("do hold nearest") && TOLD("do attack Alpha"));
+    bot_orders_new_ship(&o);
+    ASSERT(strcmp(o.doing, "attack") == 0 && strcmp(o.target, "Alpha") == 0);
+    ASSERT(o.throttle == 0.0f);
+#undef TOLD
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_mind_is_the_same_from_the_same_seed);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
@@ -1600,4 +1653,5 @@ TEST_MAIN_BEGIN()
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
+    RUN(orders_fly_turn_switch_and_fire_as_told);
 TEST_MAIN_END()

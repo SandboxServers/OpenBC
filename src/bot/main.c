@@ -7,6 +7,7 @@
 #include "bot/bot_client.h"
 #include "bot/bot_mind.h"
 #include "bot/bot_ship.h"
+#include "bot/bot_orders.h"
 #include "bot/world_view.h"
 
 #include "openbc/player_ids.h"
@@ -85,6 +86,12 @@ static int                g_team = -1;
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
+static const char        *g_orders = NULL;      /* the file a bot is told things in */
+#define ORDERS_MS 1000u          /* as often as the stock client's pilot looks */
+
+static bot_orders_t g_order;
+static long         g_order_done;    /* the number of the last one carried out */
+static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
 static bool               g_deck = false;       /* and take another ship each time */
 static int                g_seed = 1;
@@ -425,6 +432,7 @@ static void spawn(bot_t *b, u32 now)
     b->spawn_due = false;
     b->spawns++;
     b->flying = true;
+    bot_orders_new_ship(&g_order);
     b->update_ms = now - UPDATE_MS;
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
@@ -537,6 +545,65 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
                   (unsigned)target->ship.object_id);
 }
 
+/* --- A scene's orders --- */
+
+static int seen_ships(bot_t *b, u32 now, bot_seen_t *seen)
+{
+    int count = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (!s->present || s->exploding || s->id == b->ship.st.object_id) continue;
+        bot_obstacle_t at = as_obstacle(b, s, now);
+        bot_seen_t *x = &seen[count++];
+        x->name = s->name;
+        x->ship.object_id = s->id;
+        x->ship.cls = at.cls;
+        x->ship.pos = at.pos;
+        x->ship.vel = at.vel;
+        x->ship.fwd = at.fwd;
+        x->ship.up = at.up;
+        x->ship.cloaked = s->cloak_bit == 1;
+    }
+    return count;
+}
+
+/* Each line of the file is a number and an order; each new number is done once. */
+static void read_orders(bot_t *b, u32 now)
+{
+    if (now - g_orders_ms < ORDERS_MS) return;
+    g_orders_ms = now;
+    FILE *f = fopen(g_orders, "r");
+    if (!f) return;
+    char line[256];
+    while (!g_stop && fgets(line, sizeof(line), f)) {
+        char *end = strchr(line, '\n'), *words;
+        if (!end) break;
+        *end = '\0';
+        if (end > line && end[-1] == '\r') end[-1] = '\0';
+        long n = strtol(line, &words, 10);
+        if (words == line || n <= g_order_done) continue;
+        g_order_done = n;
+        while (*words == ' ') words++;
+        bool done = true;
+        if (strcmp(words, "quit") == 0) {
+            g_stop = 1;
+        } else {
+            bot_seen_t seen[RC_MAX_SHIPS];
+            bool talk = strncmp(words, "chat ", 5) == 0 ||
+                        strncmp(words, "teamchat ", 9) == 0;
+            bool standing = strncmp(words, "do ", 3) == 0;
+            done = (talk || standing || (b->flying && own_ship(b))) &&
+                   bot_orders_do(&g_order, &b->ship, words, seen,
+                                 seen_ships(b, now, seen), b->net.wire_slot, emit, b);
+        }
+        printf("order %ld %s\n", n, done ? "done" : "failed");
+        fflush(stdout);
+        LOG_INFO("bot", "%s: order %ld \"%s\" %s", b->net.name, n, words,
+                 done ? "done" : "failed");
+    }
+    fclose(f);
+}
+
 static void fly(bot_t *b, u32 now, f32 dt)
 {
     rc_ship_t *me = own_ship(b);
@@ -567,7 +634,11 @@ static void fly(bot_t *b, u32 now, f32 dt)
         around[count++] = as_obstacle(b, s, now);
     }
     bot_ship_look_out(&b->ship, around, count);
-    if (g_mind) {
+    if (g_orders) {
+        bot_seen_t seen[RC_MAX_SHIPS];
+        learn_health(b, me);
+        bot_orders_tick(&g_order, &b->ship, seen, seen_ships(b, now, seen), dt, emit, b);
+    } else if (g_mind) {
         think(b, me, now, dt);
     } else {
         bot_ship_fly(&b->ship, target ? &goal : NULL, dt);
@@ -635,6 +706,7 @@ static void bot_tick(bot_t *b, u32 now, f32 dt)
         b->shown_state = b->net.state;
     }
     if (b->net.state != BOT_IN_GAME) return;
+    if (g_orders) read_orders(b, now);
     if (b->flying) fly(b, now, dt);
     else if (b->spawn_due && (i32)(now - b->spawn_at_ms) >= 0) spawn(b, now);
     bot_client_update(&b->net, now);      /* send what was just queued */
@@ -683,7 +755,9 @@ static void usage(void)
         "  -v                   More output\n"
         "\n"
         "In the game's chat, any player can type stop, circle, ram, come or\n"
-        "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n",
+        "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n"
+        "With --orders FILE the bot does only what the file says, one \"N WORDS\" line\n"
+        "each (see src/bot/bot_orders.h, and \"N quit\"), and prints \"order N done\".\n",
         BC_DEFAULT_PORT, MAX_BOTS);
 }
 
@@ -738,6 +812,7 @@ int main(int argc, char **argv)
         bool ok = val != NULL;
         if (!val) { /* reported below */ }
         else if (strcmp(opt, "--join") == 0) join = val;
+        else if (strcmp(opt, "--orders") == 0) g_orders = val;
         else if (strcmp(opt, "--name") == 0) name = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
@@ -781,6 +856,10 @@ int main(int argc, char **argv)
         }
     }
     if (!join) { usage(); return 2; }
+    if (g_orders && (g_mind || g_bot_count > 1)) {
+        fprintf(stderr, "openbc-bot: --orders is for one bot with no mind of its own\n");
+        return 2;
+    }
 
     bc_log_init(level, NULL);
     if (!bc_registry_load_dir(&g_reg, g_data)) {
