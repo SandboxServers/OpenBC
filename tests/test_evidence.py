@@ -323,6 +323,11 @@ def case_alerts_compare_one_kind_of_machine():
         run["no_draw"] = 64 if name.endswith("0") else None
     undrawn = renew.references(Recorded(), version, 1, takes=lambda run: True, drawn=False)[0]
     assert undrawn[0] == "Windows-10-a0" and undrawn[3] == "Windows-11-a0", undrawn
+    two = Recorded()
+    two.runs = {f"{h}{i}": dict(Recorded.runs["Windows-10-a1"], helper=h, mtime=t + i, no_draw=n)
+                for h, t, n in (("drawn", 0, None), ("undrawn", 100, 64)) for i in range(3)}
+    assert renew.references(two, version, 1, takes=lambda run: True)[1]["helper"] == "drawn"
+    assert renew.references(two, version, 1, takes=lambda run: True, drawn=False)[1]["helper"] == "undrawn"
     drawn = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
     assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
     system, some = renew.one_kind(Recorded(), names)
