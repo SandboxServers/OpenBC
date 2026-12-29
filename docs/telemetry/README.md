@@ -44,7 +44,9 @@ they are, including chat. A connect password is never told.
 It takes room: unpacked, about 11 MB a minute for a game of two ships, and more with more.
 What goes to a store is packed (zstd, level 1). So is a file whose name ends in `.zst`, which
 `tools/telemetry/store.py load` hands to the store as it is; the lab's runners name theirs so.
-Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the log says so. The same when the disk has less
+Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the program says so on stderr (not in the server's log file:
+its own thread says it, so that the game never waits for it). A file with something else than
+zstd frames in it gets none added. The same when the disk has less
 than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
 
 When rows go to a store that does not answer, they are written to the file named in
