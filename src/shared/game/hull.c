@@ -215,7 +215,11 @@ static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool 
         if (t > last) t = last;
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
         if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {
-            *at = follow_hull(h, cell, from, way, t, step);
+            /* The plane through cells' middles only tells roughly in which cell of a
+             * stretch the line meets the hull, so the stretch is followed. A point
+             * measured in each cell places the plane, and the first cell's says where. */
+            *at = h->points > 0 ? meets_hull(h, cell, from, way, t)
+                                : follow_hull(h, cell, from, way, t, step);
             return true;
         }
         if (t >= last || t + step <= t) return false;

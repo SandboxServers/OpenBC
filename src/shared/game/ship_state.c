@@ -92,6 +92,7 @@ void bc_ship_init(bc_ship_state_t *ship,
         ship->power_time[i] = -1.0f;
         ship->subsys_enabled[i] = true;
         ship->efficiency[i] = 1.0f;
+        ship->since_drawn[i] = 0.0f;
     }
 
     /* Phaser intensity: default MEDIUM */

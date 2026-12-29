@@ -59,7 +59,8 @@ void bc_let_go_beams(int slot);
  * false if that was its end. */
 bool bc_world_step(int slot, f32 dt);
 
-/* A player leaves: the ship explodes, lost to nobody, and torpedoes score no more. */
+/* A player leaves: the ship explodes, lost to nobody. The torpedoes on their way stay
+ * the player number's. */
 void bc_lose_leaving_ship(int slot);
 
 /* Who gets a seat has not been told of any wreck; and once

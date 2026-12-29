@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours']
-ALIKE = ('pilot', 'helper', 'client_scripts', 'speed')
+ALIKE = ('pilot', 'helper', 'client_scripts', 'speed', 'capture')
 
 
 def listed(path):
@@ -56,18 +56,20 @@ def gradable(folder):
 
 def references(recorded, current, speed, takes=gradable):
     """The runs of the original of this scene at this speed that are alike among
-    themselves, the largest such set, and what they share."""
+    themselves, the largest such set, and what they share. Those flown without the packet
+    capture go first while there are enough of them: the grader holds only like against
+    like, so a set flown with it needs ours flown with it too ('capture' in what they share)."""
     groups = collections.defaultdict(list)
     for name, run in sorted(recorded.runs.items(), key=lambda x: -x[1]['mtime']):
         # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
-                and not run.get('capture') \
                 and takes(recorded.path(name)):
             groups[tuple(str(run[k]) for k in ALIKE)].append(name)
     if not groups:
         return [], {}
-    key, names = max(groups.items(), key=lambda g: len(g[1]))
+    plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
+    key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
     return names, dict(zip(ALIKE, key))
 
 
@@ -172,6 +174,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
                 about = json.load(f)
             path = os.path.realpath(top).replace(os.sep, '/')
+            if about.get('rc') not in (None, 0):
+                continue    # it did not finish: nothing to judge, nor to confirm another with
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:

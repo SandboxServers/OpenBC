@@ -353,22 +353,22 @@ by 0.01 (95 of 100 under 0.21). No slowed line or clock is counted, nor the 6 s 
 ship appears or the lab's pilot puts it somewhere else (both servers are still gliding
 there about 3 s later, which no game does).
 
-Units, median / 95 of 100 / worst, only scene and ship types that both servers flew, each
+Units, median / 95 of 100 / worst (the "matched" table the tool prints), only scene and ship types that both servers flew, each
 weighted alike:
 
 | Told | Original | OpenBC |
 |---|---|---|
-| straight | 0.47 / 1.12 / 5 | 0.31 / 1.06 / 3 |
+| straight | 0.47 / 1.11 / 5 | 0.31 / 1.05 / 3 |
 | turning | 1.40 / 3.01 / 5 | 1.25 / 2.68 / 4 |
-| changing speed | 0.82 / 1.48 / 21 | 0.78 / 1.35 / 16 |
+| changing speed | 0.83 / 1.45 / 4 | 0.78 / 1.34 / 4 |
 | just stopped | 0.62 / 1.22 / 2 | 0.50 / 0.93 / 1 |
 | in contact | 0.50 / 0.88 / 2 | 0.49 / 0.84 / 1 |
 
 | Seen | Original | OpenBC |
 |---|---|---|
-| straight | 0.89 / 2.52 / 600 | 0.79 / 2.44 / 286 |
+| straight | 0.89 / 2.53 / 600 | 0.79 / 2.45 / 286 |
 | turning | 1.65 / 2.86 / 51 | 1.65 / 2.63 / 49 |
-| changing speed | 1.25 / 3.45 / 152 | 1.25 / 3.41 / 80 |
+| changing speed | 1.25 / 3.36 / 32 | 1.25 / 3.34 / 32 |
 | just stopped | 1.94 / 3.65 / 21 | 1.88 / 3.72 / 1359 |
 | in contact | 0.82 / 2.58 / 11 | 0.77 / 2.46 / 1364 |
 
@@ -383,10 +383,41 @@ Told while turning, by ship (median / 95):
 
 - A position is told 0.09 s behind the ship on the original and 0.07 s on ours (median,
   moving; 95 of 100 within 0.36 and 0.35), and seen 0.24 s behind on both.
-- The largest "seen" numbers were not looked into one by one. A thrown new ship (above)
-  is one known source of them.
+- The largest "seen" numbers, ours hundreds of units (looked through by the evidence
+  session, 2026-12-29): of 2,029 runs of ours at speed 1 on a clean line, three have a ship
+  at rest or in contact that far off, all of builds of 2026-12-27: u1-match (1,384; the
+  documented thrown new ship, above), d3-match (476) and m3-evening (698), where the watcher
+  keeps the ship far off while its owner sits at its start. No newer run shows it. The cause
+  in the last two was not looked into. Five more runs have one straight sample of 140 to 180.
 - Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
   tapped, so they are in "seen" only. Alone, three runs a server, turning: original 1.50 /
   2.29, ours 1.21 / 1.54.
-- The runs of ours are of many builds. Not covered: a slow line, and where a shot lands on
-  a turning ship.
+- The runs of ours are of many builds. Not covered by these two tables: a slow line.
+
+### Where a shot lands on a turning ship
+
+Scene turnhits: a Galaxy flies full-rate circles (16 degrees a second), one way and then
+the other, while a standing Sovereign holds low phasers and then torpedoes on it.
+`tools/turn_hits.py` holds where on the hull the server counted each hit against where the
+shooter lay from the ship by the ship's own pose. The difference in the direction of the
+turn, in seconds of the turn:
+
+| 3 runs a server | Drawn, no delay: original | OpenBC | Not drawn, 40 to 90 ms late each way: original | OpenBC |
+|---|---|---|---|---|
+| Phaser hits | 273 | 259 | 277 | 260 |
+| Lands on the nose of so long ago (median) | 3.9 s | 4.0 s | 4.1 s | 4.1 s |
+| On the face the ship's own pose gives | 33% | 32% | 31% | 30% |
+| Torpedo hits, and the same | 15, 4.0 s | 16, 4.3 s | 15, 4.1 s | 17, 4.2 s |
+
+A shot at a hard-turning ship lands about 65 degrees round the hull from where the ship
+itself has it, on both servers alike: the host's copy turns that late. On still ships the
+same measure gives 2.8 degrees on both.
+
+The check is matched by the three pairs not drawn (worst halt 221 ms). The drawn pairs agree
+in the result but do not count until flown again on a quieter PC: five of their six runs
+halted for 575 to 909 ms, and what goes over 500 ms in a scene without a limit of its own
+is left out, at any speed.
+
+Our log counts from its start, so its hits are put on the PC's clock by the moment the
+shooter pressed fire and the server logged the StartFiring. The first ship's row in the
+track, used at first, is up to 0.2 s late and made ours look that much later.

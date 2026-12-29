@@ -227,6 +227,82 @@ TEST(telemetry_knows_the_starbase_by_its_seat)
     ASSERT(ship != NULL && ship < strchr(probe, '\n'));
 }
 
+/* A torpedo of a player who has left, of team 0, against the ship of a seat; its number
+ * is one nobody has now. */
+#define GONE_NUMBER 9
+
+static void leavers_torpedo(int victim, f32 damage)
+{
+    g_gone_scores[GONE_NUMBER] = (bc_gone_score_t){ true, 0, 0, 0, 0, "Gone" };
+    const bc_ship_state_t *ship = &g_peers.peers[victim].ship;
+    bc_torpedo_t t = { .active = true, .shooter_slot = 0, .shooter_number = GONE_NUMBER,
+                       .target_id = ship->object_id, .damage = damage,
+                       .damage_radius = 0.1f, .pos = ship->pos,
+                       .from = { ship->pos.x, ship->pos.y - 500.0f, ship->pos.z },
+                       .dir = { 0.0f, 1.0f, 0.0f }, .speed = 100.0f };
+    bc_torpedo_hit(&t, ship->object_id, ship->pos, NULL);
+}
+
+static void teams(void)
+{
+    g_team_mode = true;
+    memset(g_team_kills, 0, sizeof(g_team_kills));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
+    memset(g_player_teams, BC_TEAM_NONE, sizeof(g_player_teams));
+    g_game_ended = false;
+    g_frag_limit = 0;
+}
+
+TEST(a_leavers_torpedo_scores_on_the_starbase)
+{
+    ASSERT(mission5());
+    teams();
+    leavers_torpedo(BC_BASE_SLOT, 500.0f);
+    const f32 hurt = g_gone_damage[BC_BASE_SLOT][GONE_NUMBER];
+    bc_ship_set_hull_hp(&g_peers.peers[BC_BASE_SLOT].ship,
+                        bc_registry_get_ship(&g_registry,
+                                             g_peers.peers[BC_BASE_SLOT].class_index), 1.0f);
+    leavers_torpedo(BC_BASE_SLOT, 1000000.0f);
+    const int kills = g_gone_scores[GONE_NUMBER].kills;
+    const int score = g_gone_scores[GONE_NUMBER].score;
+    const int team = g_team_kills[0];
+    g_team_mode = false;
+    mission1();
+    ASSERT(hurt > 0.0f);
+    ASSERT_EQ_INT(kills, 1);
+    ASSERT_EQ_INT(team, 1);
+    ASSERT(score > 0);
+}
+
+TEST(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill)
+{
+    ASSERT(mission5());
+    teams();
+    bc_peer_t *mate = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 15);    /* a Shuttle */
+    ASSERT(idx >= 0);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    bc_ship_init(&mate->ship, cls, idx, 0x4000000e, 1, 0);
+    bc_ship_assign_subsystem_ids(&mate->ship, cls);
+    mate->class_index = idx;
+    g_player_teams[1] = 0;
+    leavers_torpedo(1, 300.0f);
+    const f32 hurt = g_gone_damage[1][GONE_NUMBER];
+    bc_ship_set_hull_hp(&mate->ship, cls, 1.0f);
+    leavers_torpedo(1, 1000000.0f);
+    const bool lost = !mate->ship.alive;
+    const int kills = g_gone_scores[GONE_NUMBER].kills;
+    const int score = g_gone_scores[GONE_NUMBER].score;
+    const int team = g_team_kills[0];
+    g_team_mode = false;
+    mission1();
+    ASSERT(hurt < 0.0f);
+    ASSERT(lost);
+    ASSERT_EQ_INT(kills, 0);
+    ASSERT_EQ_INT(team, 0);
+    ASSERT(score < 0);
+}
+
 TEST(the_starbase_is_turned_any_way)
 {
     ASSERT(mission5());
@@ -2042,6 +2118,8 @@ TEST_MAIN_BEGIN()
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
     RUN(telemetry_knows_the_starbase_by_its_seat);
+    RUN(a_leavers_torpedo_scores_on_the_starbase);
+    RUN(a_leavers_torpedo_on_a_team_mate_costs_and_counts_no_kill);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
