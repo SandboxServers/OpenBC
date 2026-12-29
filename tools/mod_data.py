@@ -32,6 +32,8 @@ import sys
 import scrape_bc
 import scrape_maps
 from scrape_maps import Anything
+import mission_script
+from mission_script import dotted
 from script_reader import Files, Reader, Unreadable
 
 MOST_NUMBER = 255           # a ship's number is one byte on the wire
@@ -47,20 +49,16 @@ BY_PLACE = {"SetMaxShields", "SetShieldChargePerSecond", "SetMaxTorpedoes",
 # Settings whose values are directions, and what scrape_bc.py calls those.
 DIRECTIONS = {"SetOrientation": ("Forward", "Up", "Right"), "SetDirection": ("Direction",),
               "SetRight": ("Right",)}
+# What stands in the order a ship's systems are told in, and so not among its parts, or is
+# no system at all; and what a group of weapons is for.
+NO_PART = {"weapon_system", "torpedo_system", "engine", "emitter", "ship"}
+WEAPONS = {"PHASER": "phaser", "PULSE": "pulse_weapon", "TRACTOR": "tractor_beam",
+           "TORPEDO": "torpedo_tube"}
 GETTERS = ("GetDamage", "GetLaunchSpeed", "GetPowerCost", "GetGuidanceLifetime",
            "GetMaxAngularAccel", "GetLifetime")
 HASHED = (("scripts", "App.pyc", False), ("scripts", "Autoexec.pyc", False),
           ("scripts/ships", "*.pyc", True), ("scripts/mainmenu", "*.pyc", False),
           ("scripts/Multiplayer", "*.pyc", True))
-
-
-def dotted(node):
-    """a.b.c as ["a", "b", "c"], or [] when it is something else."""
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    return parts[::-1] if not isinstance(node, ast.Name) else [node.id] + parts[::-1]
 
 
 def server_room(header, name):
@@ -164,6 +162,44 @@ def plain_number(node):
         return value if isinstance(value, (int, float)) and math.isfinite(value) else None
     except (ValueError, TypeError, OverflowError, RecursionError):
         return None
+
+
+def mode_data(files, mission, teams, ships, tell):
+    """What the server needs to know of a mission, or None if it cannot start it for a
+    player who joins. `ships` are the mod's by number."""
+    tree = files.tree("Multiplayer", "Episode", mission, mission)
+    layout = mission_script.start_message(tree)
+    if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS):
+        tell.left_out("mission", mission, "it starts with a message the server does not know yet")
+        return None
+    mode = {"id": mission.lower(), "name": mission,
+            "script": f"Multiplayer.Episode.{mission}.{mission}", "teams": teams}
+    if layout == mission_script.SPECTATORS:
+        mode["spectators"] = True
+    try:
+        base = mission_script.starbase(files, tree)
+        if base:
+            number = next((n for n, row in ships.items() if row[0].lower() == base.lower()), None)
+            if number is None:
+                raise Unreadable(f"its starbase {base} is not in the list of ships")
+            mode["starbase"] = number
+    except Unreadable as e:
+        tell.left_out("mission", mission, str(e))
+        return None
+    if mission_script.makers_of_ships(tree):
+        tell.odd(mission, "it has ships the computer flies; the server does not bring them yet")
+    return mode
+
+
+def timings(files, tell):
+    """What the mod changed for every ship; what cannot be read stays the original's."""
+    found = {}
+    for read in (mission_script.cloak_timings, mission_script.wreck_timings):
+        try:
+            found.update(read(files))
+        except Unreadable as e:
+            tell.odd("timings", f"{e}; the original's are used")
+    return found
 
 
 # --- ships ---
@@ -302,6 +338,22 @@ class ShipFile:
                 and str(values[1]).startswith('"')}
 
 
+def settle_groups(data):
+    """Everything in one place, as in the data the server is shipped with. A group that has
+    no weapons says what it is for: the game tells of it all the same."""
+    kinds = {}
+    for part in data["subsystems"]:
+        if part["type"] == "torpedo_system":
+            kinds[part["name"]] = "torpedo_tube"
+        elif part["type"] == "weapon_system":
+            kinds[part["name"]] = next((weapon for word, weapon in WEAPONS.items()
+                                        if word in part.get("wst_type", "")), "")
+    for entry in data["serialization_list"]:
+        if not entry.get("children") and kinds.get(entry["name"]):
+            entry["weapons"] = kinds[entry["name"]]
+    data["subsystems"] = [p for p in data["subsystems"] if p["type"] not in NO_PART]
+
+
 def ship_figures(files, script):
     """What a ship's two files say: its data, its ammunition, and what is odd in them."""
     named = set(re.findall(r"""["']HardpointFile["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
@@ -316,6 +368,7 @@ def ship_figures(files, script):
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
+    settle_groups(data)
     odd = [f"{name!r} belongs to no system of its kind"
            for name in re.findall(r"no parent for child '(.*)' \(", warned.getvalue())]
     odd += [f"{name!r} is loaded {count} times"
@@ -606,7 +659,8 @@ def hashes(game_dir):
             "version_string": "60", "version_string_hash": shown("60"),
             "directories": [
                 {"index": i, "path": path, "filter": wanted, "recursive": deeper,
-                 "dir_name_hash": shown(path),
+                 # The game asks for this one with a capital, and its hash minds that.
+                 "dir_name_hash": shown(path.replace("scripts/M", "Scripts/M")),
                  **folder(files.path(*path.split("/")) or "", wanted, deeper)}
                 for i, (path, wanted, deeper) in enumerate(HASHED)]}
 
@@ -672,18 +726,21 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     projectiles = read_projectiles(files, counted, tell)
     ships = read_ships(folder, counted, projectiles, jobs, tell)
     same = [m for m, (calls, _) in known.items() if calls == known[mission][0]]
-    modes = {m.lower(): {"id": m.lower(), "name": m,
-                         "script": f"Multiplayer.Episode.{m}.{m}", "teams": known[m][1]}
-             for m in same}
+    modes = {m.lower(): mode for m in same
+             if (mode := mode_data(files, m, known[m][1], counted.ships, tell))}
+    seconds = timings(files, tell)
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, game_dir, out, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
+    listing = os.path.join(out, "manifest.json")
+    with open(listing, encoding="utf-8") as f:
+        scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
     checked = hashes(game_dir)
     scrape_bc.write_json(os.path.join(out, "hashes.json"), checked)
 
     tell.say(f"Ships: {len(ships)} of {len(counted.ships)}, projectiles: {len(projectiles)} "
              f"of {len(counted.projectiles)}, maps: {len(maps)} of {len(counted.maps)}.")
-    tell.say(f"Good for: {', '.join(same)}.")
+    tell.say(f"Good for: {', '.join(m['name'] for m in modes.values()) or 'no mission'}.")
     tell.say(f"Ship numbers: {counted.ship_rule}.")
     tell.say(f"Projectile numbers: {counted.projectile_rule}.")
     tell.say(f"Map numbers: {counted.map_rule}.")
