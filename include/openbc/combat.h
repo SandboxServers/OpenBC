@@ -235,7 +235,11 @@ u32 bc_combat_release_past_shields(const bc_ship_state_t *ship);
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
 
-/* Where a phaser bank is, in world space. */
+/* Where a beam at aim leaves the bank: the point of its arc that faces aim. */
+bc_vec3_t bc_combat_beam_start(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                               int bank, bc_vec3_t aim);
+/* Where a bank is, for what is asked of the bank and not of its beam: a planet or sun
+ * in the way, sensors. A phaser bank stands at the centre its arc lies around. */
 bc_vec3_t bc_combat_bank_position(const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls, int bank);
 

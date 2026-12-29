@@ -1417,8 +1417,9 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
     if (!cls) return;
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
         if (hits[bank] <= 0.0f) continue;
-        bc_vec3_t from = bc_combat_bank_position(shooter, cls, bank);
         bc_vec3_t aim = shooter->phaser_aim;
+        bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank, bc_combat_ship_to_world(
+            &g_peers.peers[target_slot].ship, aim));
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
         TEL("phaser.damage", shooter_slot, TEL_OTHER(slot), TEL_N("bank", bank),
             TEL_N("wanted", target_slot), TEL_N("damage", hits[bank]),
