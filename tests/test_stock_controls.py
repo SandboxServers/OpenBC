@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import json
+import math
 import os
 import sys
 import tempfile
@@ -147,6 +148,25 @@ def beside(base, moved=True):
     return steps
 
 
+def astray(steps, by=None, degrees=0.0, sides=("alpha", "beta"), first=2):
+    """The same run with Alpha elsewhere from the Starbase from a step on: moved by so
+    much, or swung round it."""
+    steps = copy.deepcopy(steps)
+    turn = math.radians(degrees)
+    base = [a - b for a, b in zip(steps[1]["alpha"]["ships"]["Alpha"]["at"],
+                                  (0.0, -230.0, 0.0))]
+    for step in steps[first:]:
+        for side in sides:
+            ship = step[side] and step[side]["ships"].get("Alpha")
+            if ship:
+                x, y, z = (a - b for a, b in zip(ship["at"], base))
+                x, y = (x * math.cos(turn) - y * math.sin(turn),
+                        x * math.sin(turn) + y * math.cos(turn))
+                ship["at"] = [a + b for a, b in zip(base, (x, y, z))]
+                ship["at"] = [a + b for a, b in zip(ship["at"], by or (0.0, 0.0, 0.0))]
+    return steps
+
+
 def starbases(results):
     """Comparisons where the Starbase is elsewhere in every run: (what, got, want)."""
     place = BASES.__getitem__
@@ -158,6 +178,13 @@ def starbases(results):
     yield ("one that did not get there still shows",
            compare("starbasecloak", runs[0], beside(place(0), moved=False), *runs[2:],
                    starbase=where), DIFFERENT)
+    for what, ours in (("40 units further from it", astray(runs[1], by=(0.0, -40.0, 0.0))),
+                       ("40 units higher", astray(runs[1], by=(0.0, 0.0, 40.0))),
+                       ("20 degrees round it", astray(runs[1], degrees=20.0)),
+                       ("elsewhere on the other screen only",
+                        astray(runs[1], by=(40.0, 0.0, 0.0), sides=("beta",)))):
+        yield (f"beside the Starbase, {what} is still told",
+               compare("starbasecloak", runs[0], ours, *runs[2:], starbase=where), DIFFERENT)
     yield ("without a record of the Starbase, on every side, nothing matches",
            compare("starbasecloak", *runs), INCONCLUSIVE)
     yield ("nor without ours", compare("starbasecloak", *runs,
