@@ -1,4 +1,6 @@
 """What closes a check: python tests/test_validation.py"""
+import csv
+import io
 import os
 import sys
 import tempfile
@@ -250,6 +252,11 @@ def main():
     for name, status, summary, want in summary_cases():
         found = validation.summary_problems({**check(status), "summary": summary}, {"X-01"})
         results.append(("summary: " + name, (not found) == want, found))
+    for name, text, want in (("as many columns as the first line", 'a,b\n1,"2, 3"\n', 0),
+                             ("a comma that is not quoted", "a,b\n1,2, 3\n", 1),
+                             ("a column too few", "a,b\n1\n", 1)):
+        found = validation.misshapen("t.csv", list(csv.DictReader(io.StringIO(text))))
+        results.append((name, len(found) == want, found))
     results += [(name, ok, "") for name, ok in rule_cases()]
     for name, ok, found in results:
         print("ok  " if ok else "FAIL", name, "" if ok else found)
