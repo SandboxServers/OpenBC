@@ -1506,8 +1506,9 @@ TEST(a_mods_timings_come_from_its_data)
     bc_registry_free(&reg);
 
     const char *path = "test_registry_timings.json";
-    static const char *const TIMES[] = { "1.5", "61" };
-    for (int bad = 0; bad < 2; bad++) {
+    static const char *const TIMES[] = { "61", "\"1.5\"", "null", "true", "1.5" };
+    for (int i = 0; i < 5; i++) {
+        bool bad = i < 4;
         FILE *f = fopen(path, "w");
         ASSERT(f != NULL);
         fprintf(f, "{\"timings\":{\"cloak_seconds\":%s,\"shields_after_cloak_seconds\":0,"
@@ -1515,12 +1516,12 @@ TEST(a_mods_timings_come_from_its_data)
                    "\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,"
                    "\"subsystems\":[{\"name\":\"Many\",\"type\":\"torpedo_tube\","
                    "\"max_condition\":10,\"max_ready\":12,\"reload_delay\":2}]}],"
-                   "\"projectiles\":[]}", TIMES[bad]);
+                   "\"projectiles\":[]}", TIMES[i]);
         fclose(f);
         bool loaded = bc_registry_load(&reg, path);
         remove(path);
         ASSERT_EQ(loaded, !bad);
-        if (bad) break;
+        if (bad) continue;
         ASSERT(reg.burn_least == 3.0f && reg.burn_more == 0.0f);
         ASSERT_EQ(reg.ships[0].torpedo_burst, 12);
         ASSERT_EQ(reg.ships[0].torpedo_ms, 166);
@@ -1537,6 +1538,27 @@ TEST(a_mods_timings_come_from_its_data)
         bc_cloak_tick(&ship, 0.0f, 0.1f);       /* no power: it comes out */
         ASSERT(ship.cloak_timer == 1.5f);
     }
+    bc_registry_free(&reg);
+}
+
+TEST(tubes_that_hold_too_many_are_counted_to_255)
+{
+    const char *path = "test_registry_tubes.json";
+    FILE *f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("{\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,\"subsystems\":[", f);
+    for (int i = 0; i < 4; i++)
+        fprintf(f, "%s{\"name\":\"Tube %d\",\"type\":\"torpedo_tube\",\"max_condition\":10,"
+                   "\"max_ready\":%s,\"reload_delay\":2}", i ? "," : "", i,
+                i < 2 ? "2147483647" : "1e30");
+    fputs("]}],\"projectiles\":[]}", f);
+    fclose(f);
+    bc_game_registry_t reg = { 0 };
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    ASSERT(loaded);
+    ASSERT_EQ(reg.ships[0].torpedo_burst, 255);
+    ASSERT_EQ(reg.ships[0].torpedo_ms, 10);
     bc_registry_free(&reg);
 }
 
@@ -1653,6 +1675,7 @@ TEST_MAIN_BEGIN()
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
     RUN(a_number_is_another_ship_in_another_mod);
     RUN(a_mods_timings_come_from_its_data);
+    RUN(tubes_that_hold_too_many_are_counted_to_255);
     RUN(a_part_of_itself_is_refused);
     RUN(engines_with_every_pod_gone_are_off);
 TEST_MAIN_END()
