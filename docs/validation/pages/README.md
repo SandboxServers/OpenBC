@@ -4,7 +4,7 @@
 
 0 are final and 20 are ready for the next release.
 
-Whether a result still holds is a **snapshot** of commit fa86ae7d, not of today. Code changed since then is not in it until `tools/validation.py report` runs again.
+Whether a result still holds is a **snapshot** of commit 96b65c8e of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
 There is no release yet, so nothing is final.
 
