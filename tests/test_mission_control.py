@@ -286,6 +286,11 @@ class Folders(unittest.TestCase):
         self.assertEqual(mod(), [True])                     # written to after the end
         with unittest.mock.patch.object(flights, 'read_json', side_effect=AssertionError('read again')):
             self.assertEqual(mod(), [True])
+        import mods
+        for at, files, found in ((3000, mods.STOCK_MARKS, False), (4000, dict(mods.STOCK_MARKS, client_scripts='0123456789ab'), True)):
+            self.write(d, 'run.json', json.dumps(files))    # nobody named it: its game files do
+            os.utime(os.path.join(d, 'run.json'), (at, at))
+            self.assertEqual(mod(), [found])
 
     def test_a_queue_of_this_pc_keeps_the_mark_when_its_flight_is_over(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y')
