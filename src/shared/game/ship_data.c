@@ -8,14 +8,42 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Data that does not fit is refused, never cut: a mod's ship short of half its guns
+ * plays on as if nothing were wrong. Set by whatever finds such a thing while the
+ * registry loads, at startup and on one thread. */
+static bool s_over;
+
+static void over(const char *what, const char *of, long have, long room)
+{
+    fprintf(stderr, "ship_data: '%s' has %ld %s, and there is room for %ld\n",
+            of, have, what, room);
+    s_over = true;
+}
+
 /* Helper: copy string from JSON value into fixed buffer */
 static void copy_str(char *dst, size_t dst_size, const json_value_t *val)
 {
     const char *s = json_string(val);
     if (s) {
-        strncpy(dst, s, dst_size - 1);
-        dst[dst_size - 1] = '\0';
+        size_t len = strlen(s);
+        if (len >= dst_size) {
+            over("characters in a name", s, (long)len, (long)dst_size - 1);
+            len = dst_size - 1;
+        }
+        memcpy(dst, s, len);
+        dst[len] = '\0';
     }
+}
+
+/* A whole number that has to fit a field. */
+static long read_count(const json_value_t *obj, const char *key, long room, const char *of)
+{
+    long n = json_int(json_get(obj, key));
+    if (n < 0 || n > room) {
+        over(key, of, n, room);
+        return 0;
+    }
+    return n;
 }
 
 /* Helper: read a JSON array of floats into a C array */
@@ -23,7 +51,10 @@ static void read_float_array(const json_value_t *arr, f32 *out, int max_count)
 {
     if (!arr || arr->type != JSON_ARRAY) return;
     size_t n = json_array_len(arr);
-    if ((int)n > max_count) n = (size_t)max_count;
+    if ((int)n > max_count) {
+        over("numbers in a list", "a ship", (long)n, max_count);
+        n = (size_t)max_count;
+    }
     for (size_t i = 0; i < n; i++) {
         out[i] = (f32)json_number(json_array_get(arr, i));
     }
@@ -85,7 +116,7 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->max_damage_distance = (f32)json_number(json_get(obj, "max_damage_distance"));
     ss->damage_radius_factor = (f32)json_number(json_get(obj, "damage_radius_factor"));
     if (ss->damage_radius_factor <= 0.0f) ss->damage_radius_factor = BC_PHASER_HIT_RADIUS;
-    ss->weapon_id = (u8)json_int(json_get(obj, "weapon_id"));
+    ss->weapon_id = (u8)read_count(obj, "weapon_id", 255, ss->name);
     copy_str(ss->projectile, sizeof(ss->projectile), json_get(obj, "projectile"));
     const json_value_t *cooldown = json_get(obj, "cooldown_time");
     ss->cooldown_time = cooldown ? (f32)json_number(cooldown) : BC_DEFAULT_COOLDOWN;
@@ -319,6 +350,8 @@ static u8 parse_part(const bc_ship_class_t *ship, const json_value_t *obj,
 {
     int part = json_int(json_get(obj, "part"));
     if (part == 0) return 0;
+    if (part > BC_MAX_SUBSYSTEMS) over("as a part number", ship->name, part,
+                                       BC_MAX_SUBSYSTEMS);
     if (part < 0 || part > BC_MAX_SUBSYSTEMS || used[part]) {
         const char *name = json_string(json_get(obj, "name"));
         fprintf(stderr, "ship_data: '%s' part %d of '%s' is out of range or "
@@ -333,8 +366,11 @@ static u8 parse_part(const bc_ship_class_t *ship, const json_value_t *obj,
 static void load_engine(bc_ship_class_t *ship, const json_value_t *obj, int slot)
 {
     bc_vec3_t at;
-    if (ship->engine_count >= BC_MAX_ENGINE_PARTS ||
-        !load_vec3(json_get(obj, "position"), &at)) return;
+    if (!load_vec3(json_get(obj, "position"), &at)) return;
+    if (ship->engine_count >= BC_MAX_ENGINE_PARTS) {
+        over("pods and nacelles", ship->name, ship->engine_count + 1, BC_MAX_ENGINE_PARTS);
+        return;
+    }
     load_subsystem(&ship->engines[ship->engine_count], obj);
     ship->engine_slot[ship->engine_count++] = slot;
 }
@@ -412,10 +448,10 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
             if (next_hp_slot >= BC_MAX_SUBSYSTEMS) {
                 fprintf(stderr,
                         "ship_data: '%s' serialization tree exceeds "
-                        "BC_MAX_SUBSYSTEMS (%d) at entry '%s' -- truncating "
-                        "(check ship config)\n",
+                        "BC_MAX_SUBSYSTEMS (%d) at entry '%s'\n",
                         ship->name, BC_MAX_SUBSYSTEMS,
                         ename ? ename : "(synthetic)");
+                s_over = true;
                 break;
             }
             parent_hp = next_hp_slot;
@@ -425,9 +461,9 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
 
         if (sl->count >= BC_SS_MAX_ENTRIES) {
             fprintf(stderr,
-                    "ship_data: '%s' has more than %d top-level systems -- "
-                    "truncating (check ship config)\n",
+                    "ship_data: '%s' has more than %d top-level systems\n",
                     ship->name, BC_SS_MAX_ENTRIES);
+            s_over = true;
             break;
         }
         int entry_idx = sl->count++;
@@ -450,9 +486,10 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                 if (e->child_count >= BC_SS_MAX_CHILDREN) {
                     fprintf(stderr,
                             "ship_data: '%s' system '%s' has more than %d "
-                            "children -- truncating (check ship config)\n",
+                            "children\n",
                             ship->name, ename ? ename : "(synthetic)",
                             BC_SS_MAX_CHILDREN);
+                    s_over = true;
                     break;
                 }
                 const json_value_t *child_obj = json_array_get(children, c);
@@ -469,10 +506,10 @@ static void load_serialization_list(bc_ship_class_t *ship, const json_value_t *a
                     if (next_hp_slot >= BC_MAX_SUBSYSTEMS) {
                         fprintf(stderr,
                                 "ship_data: '%s' serialization tree exceeds "
-                                "BC_MAX_SUBSYSTEMS (%d) at child '%s' -- "
-                                "truncating (check ship config)\n",
+                                "BC_MAX_SUBSYSTEMS (%d) at child '%s'\n",
                                 ship->name, BC_MAX_SUBSYSTEMS,
                                 cname ? cname : "(synthetic)");
+                        s_over = true;
                         break;
                     }
                     cidx = next_hp_slot;
@@ -495,8 +532,10 @@ static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
 {
     f32 types[BC_MAX_AMMO_TYPES] = { 0.0f };
     read_float_array(json_get(obj, "torpedo_types"), types, BC_MAX_AMMO_TYPES);
-    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++)
+    for (int i = 0; i < BC_MAX_AMMO_TYPES; i++) {
+        if (types[i] > 255.0f) over("as a torpedo type", ship->name, (long)types[i], 255);
         ship->torpedo_types[i] = (u8)types[i];
+    }
 
     /* A slot the list leaves out holds none; without a list nothing is known. */
     const json_value_t *store = json_get(obj, "torpedo_store");
@@ -506,11 +545,33 @@ static void load_torpedo_types(bc_ship_class_t *ship, const json_value_t *obj)
         ship->torpedo_store[i] = store ? (i32)carried[i] : -1;
 }
 
+static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
+{
+    size_t n = json_array_len(arr);
+    if ((int)n > BC_MAX_SUBSYSTEMS) {
+        over("systems", ship->name, (long)n, BC_MAX_SUBSYSTEMS);
+        n = BC_MAX_SUBSYSTEMS;
+    }
+    ship->subsystem_count = (int)n;
+    int banks = 0, tubes = 0;
+    for (size_t i = 0; i < n; i++) {
+        load_subsystem(&ship->subsystems[i], json_array_get(arr, i));
+        const char *type = ship->subsystems[i].type;
+        banks += !strcmp(type, "phaser") || !strcmp(type, "pulse_weapon");
+        tubes += !strcmp(type, "torpedo_tube");
+    }
+    /* What fire and charge are kept for, phasers and cannons together. */
+    if (banks > BC_MAX_PHASER_BANKS)
+        over("phaser banks and pulse cannons", ship->name, banks, BC_MAX_PHASER_BANKS);
+    if (tubes > BC_MAX_TORPEDO_TUBES)
+        over("torpedo tubes", ship->name, tubes, BC_MAX_TORPEDO_TUBES);
+}
+
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
 {
     memset(ship, 0, sizeof(*ship));
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
-    ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->species_id = (u16)read_count(obj, "species_id", 65535, ship->name);
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
@@ -530,10 +591,10 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
-    ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
-    ship->phaser_banks = (u8)json_int(json_get(obj, "phaser_banks"));
-    ship->pulse_weapons = (u8)json_int(json_get(obj, "pulse_weapons"));
-    ship->tractor_beams = (u8)json_int(json_get(obj, "tractor_beams"));
+    ship->torpedo_tubes = (u8)read_count(obj, "torpedo_tubes", BC_MAX_TORPEDO_TUBES, ship->name);
+    ship->phaser_banks = (u8)read_count(obj, "phaser_banks", BC_MAX_PHASER_BANKS, ship->name);
+    ship->pulse_weapons = (u8)read_count(obj, "pulse_weapons", BC_MAX_PHASER_BANKS, ship->name);
+    ship->tractor_beams = (u8)read_count(obj, "tractor_beams", 255, ship->name);
     load_torpedo_types(ship, obj);
     ship->max_repair_points = (f32)json_number(json_get(obj, "max_repair_points"));
     ship->num_repair_teams = json_int(json_get(obj, "num_repair_teams"));
@@ -542,14 +603,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
 
     /* Subsystems */
     json_value_t *subs = json_get(obj, "subsystems");
-    if (subs && subs->type == JSON_ARRAY) {
-        size_t n = json_array_len(subs);
-        if ((int)n > BC_MAX_SUBSYSTEMS) n = BC_MAX_SUBSYSTEMS;
-        ship->subsystem_count = (int)n;
-        for (size_t i = 0; i < n; i++) {
-            load_subsystem(&ship->subsystems[i], json_array_get(subs, i));
-        }
-    }
+    if (subs && subs->type == JSON_ARRAY) load_subsystems(ship, subs);
 
     finish_geometry(ship);
 
@@ -571,8 +625,8 @@ static bool load_projectile(bc_projectile_def_t *proj, const json_value_t *obj)
     memset(proj, 0, sizeof(*proj));
     copy_str(proj->name, sizeof(proj->name), json_get(obj, "name"));
     copy_str(proj->script, sizeof(proj->script), json_get(obj, "script"));
-    proj->net_type_id = (u8)json_int(json_get(obj, "net_type_id"));
-    proj->wire_kind = (u8)json_int(json_get(obj, "wire_kind"));
+    proj->net_type_id = (u8)read_count(obj, "net_type_id", 255, proj->name);
+    proj->wire_kind = (u8)read_count(obj, "wire_kind", 255, proj->name);
     proj->damage = (f32)json_number(json_get(obj, "damage"));
     proj->launch_speed = (f32)json_number(json_get(obj, "launch_speed"));
     proj->power_cost = (f32)json_number(json_get(obj, "power_cost"));
@@ -619,6 +673,7 @@ static bool too_many(size_t n, int limit, const char *what)
 bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 {
     memset(reg, 0, sizeof(*reg));
+    s_over = false;
 
     json_value_t *root = json_open(path);
     if (!root) return false;
@@ -649,6 +704,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     }
 
     json_free(root);
+    if (s_over) return false;
     reg->loaded = true;
     return true;
 }
@@ -658,7 +714,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
-    ship->species_id = (u16)json_int(json_get(obj, "species_id"));
+    ship->species_id = (u16)read_count(obj, "species_id", 65535, ship->name);
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
@@ -678,10 +734,10 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->pulses_single = json_bool(json_get(obj, "pulses_single"));
     ship->can_cloak = json_bool(json_get(obj, "can_cloak"));
     ship->has_tractor = json_bool(json_get(obj, "has_tractor"));
-    ship->torpedo_tubes = (u8)json_int(json_get(obj, "torpedo_tubes"));
-    ship->phaser_banks = (u8)json_int(json_get(obj, "phaser_banks"));
-    ship->pulse_weapons = (u8)json_int(json_get(obj, "pulse_weapons"));
-    ship->tractor_beams = (u8)json_int(json_get(obj, "tractor_beams"));
+    ship->torpedo_tubes = (u8)read_count(obj, "torpedo_tubes", BC_MAX_TORPEDO_TUBES, ship->name);
+    ship->phaser_banks = (u8)read_count(obj, "phaser_banks", BC_MAX_PHASER_BANKS, ship->name);
+    ship->pulse_weapons = (u8)read_count(obj, "pulse_weapons", BC_MAX_PHASER_BANKS, ship->name);
+    ship->tractor_beams = (u8)read_count(obj, "tractor_beams", 255, ship->name);
     load_torpedo_types(ship, obj);
     ship->max_repair_points = (f32)json_number(json_get(obj, "max_repair_points"));
     ship->num_repair_teams = json_int(json_get(obj, "num_repair_teams"));
@@ -692,6 +748,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
 bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
 {
     memset(reg, 0, sizeof(*reg));
+    s_over = false;
 
     /* Load manifest.json */
     char manifest_path[512];
@@ -725,11 +782,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             snprintf(path, sizeof(path), "%s/ships/%s/subsystems.json", dir, folder);
             json_value_t *subs_arr = json_open(path);
             if (subs_arr && subs_arr->type == JSON_ARRAY) {
-                size_t sn = json_array_len(subs_arr);
-                if ((int)sn > BC_MAX_SUBSYSTEMS) sn = BC_MAX_SUBSYSTEMS;
-                ship->subsystem_count = (int)sn;
-                for (size_t j = 0; j < sn; j++)
-                    load_subsystem(&ship->subsystems[j], json_array_get(subs_arr, j));
+                load_subsystems(ship, subs_arr);
                 json_free(subs_arr);
             }
 
@@ -806,6 +859,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     }
 
     json_free(manifest);
+    if (s_over) return false;
     reg->loaded = true;
     return reg->ship_count > 0;
 }
