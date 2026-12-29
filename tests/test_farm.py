@@ -41,7 +41,7 @@ def mark(scene, version=1):
 
 JOB = {"id": "j1-0", "runner": "scene", "scene": "controls", "mark": mark("controls"),
        "server": "stock", "other": "client", "speed": 1, "seed": 0, "minutes": 5,
-       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
+       "switches": [], "draw": False, "tap": False, "link": {}, "session": 0, "mod": "", "build": "abc (test)", "programs": "a" * 64, "tools": "b" * 64,
        "game": "c" * 64}
 
 
@@ -1122,6 +1122,58 @@ def test_damaged_list_and_shared_room():
         finally:
             worker.can_draw_now = real
         assert said[-1]["free"] + said[-1]["free drawn"] == worker.MOST, said[-1]
+
+
+def test_drawn_games_are_counted():
+    """beside.json's "games" holds the games drawn at once, not the flights."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": True, "server": "stock", "other": "client"}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        wire.write_json(os.path.join(r.state, "beside.json"), {"kitchen": {"games": 5}})
+        assert r.farm.drawn_games({"job": job, "third": True}) == 4
+        assert r.farm.room("kitchen", {**job, "server": "ours"})[0]          # 3 + 2
+        assert not r.farm.room("kitchen", job)[0]                             # 3 + 3
+        assert r.farm.room("kitchen", {**job, "draw": False})[0]
+
+
+def test_sped_fights_stay_within_the_judged_number():
+    """A sped-up job waits rather than fly beside more than the machine was judged with."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": False, "speed": 4}
+        wire.write_json(wire.trust_path(r.state, "kitchen", "4"),
+                        {"good": True, "game": job["game"], "at once": 2})
+        r.farm.trusted = lambda worker: {"4": {"game": job["game"], "at once": 2}}
+        r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert r.farm.room("kitchen", job) == (True, True)
+        r.farm.queue["b"] = {"state": "leased", "worker": "kitchen", "job": job}
+        assert not r.farm.room("kitchen", job)[0]
+        assert not r.farm.room("kitchen", {**job, "speed": 1})[0]   # it would crowd them
+        assert r.farm.room("kitchen", job, pinned=True)[0]
+
+
+def test_modded_jobs_stay_apart():
+    """A modded job goes only to a machine that holds the mod, into folders of its own,
+    and its runner is told; the others say why it waits."""
+    with Round() as r:
+        folder, _ = r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        for each in r.farm.queue.values():
+            each["job"]["mod"] = "bcr-1.2.3"
+        record = next(iter(r.farm.queue.values()))
+        assert "does not hold the mod bcr-1.2.3" in r.farm.stuck(record)
+        assert r.farm.next_for("kitchen") is None
+        r.farm.machines["kitchen"]["mods"] = ["bcr-1.2.3"]
+        assert not r.farm.stuck(record)
+        assert r.farm.next_for("kitchen")["job"]["mod"] == "bcr-1.2.3"
+        assert wire.check_job(dict(record["job"]))
+        assert wire.for_worker(record["job"], [x for x in wire.FIELDS if x != "mod"]) is None
+        w = worker.Worker(folder)
+        assert w.environment(record["job"])["OPENBC_MOD"] == "bcr-1.2.3"
+        assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
 def test_seat_drive_floor():
@@ -2332,6 +2384,8 @@ def test_load_limits():
             s.again_slow(record["job"]["id"], record)
             record = s.queue.get(f"x-s{n}", record)
         assert sorted(k for k in s.queue if k.startswith("x")) == ["x", "x-s1", "x-s2"]
+        # the fleet's status is still written with a run waiting again
+        assert any(j["id"] == "x-s2" for j in s.status()["jobs"])
         assert s.queue["x-s2"]["state"] == "queued"
         assert s.queue["x-s2"]["name"].endswith("-slow2")
 
