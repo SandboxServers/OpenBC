@@ -75,6 +75,17 @@ typedef struct {
     char mod_packs[OBC_CFG_MOD_PACKS_MAX][256];
     int  mod_pack_count;
 
+    /* [telemetry]: off while address is empty, see docs/telemetry/README.md */
+    char telemetry_address[256];  /* file:<path> or http://<host>:<port> */
+    char telemetry_user[64];
+    char telemetry_password[256];
+    char telemetry_key[128];      /* names and addresses are hashed with it */
+    char telemetry_run[128];
+    char telemetry_machine[64];
+    char telemetry_scene[64];
+    char telemetry_build[64];
+    bool telemetry_personal;      /* names, addresses and message bytes as they are */
+
     /* [gamespy] */
     bool gamespy_enabled;
     bool lan_discovery;

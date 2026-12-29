@@ -320,8 +320,24 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
+    told = []
+
     def program(name, *options):
         exe = os.path.abspath(os.path.join(a.bin, name))
+        # A file data/telemetry.on among the programs has our server and bots tell telemetry
+        # into the run's folder. The programs are the same either way, for pairs.
+        if name in ("openbc-server.exe", "openbc-bot.exe") and \
+                os.path.exists(os.path.join(a.bin, "data", "telemetry.on")):
+            who = name[7:-4]
+            options = (*options, "--telemetry",
+                       "file:" + path(f"telemetry-{who}-{len(told)}.jsonl"),
+                       "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
+                       "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
+                       "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
+                       # which text of the scenes this was flown by
+                       "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
+                       "--telemetry-tag", "records=%s" % RECORDS)
+            told.append(who)
         out = open(path(name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more

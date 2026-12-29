@@ -12,6 +12,8 @@
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
+#include <stdio.h>
+#include "openbc/telemetry.h"
 
 /*
  * What a player who joins is told of the holes in the hulls, with the server's own
@@ -194,6 +196,35 @@ static void mission1(void)
 /* The original's starbase points anywhere, up and down too. Its RandomOrientation turns
  * it by a random angle about an axis of three parts drawn from -1000 to 999, each made
  * unsigned: a part below zero comes out near 2^32 and outweighs those that are not. */
+/* It sits in a seat that is not its owner's number: what is told of the seat must still
+ * carry the starbase's ship. */
+TEST(telemetry_knows_the_starbase_by_its_seat)
+{
+    const bc_tel_config_t c = { .sink = "file:late_join_tel.jsonl", .run = "r",
+                                .source = "server" };
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_map_name = "Multiplayer.Episode.Mission5.Mission5";
+    g_system_index = 3;
+    ASSERT(bc_tel_start(&c));
+    bc_server_ships_start();
+    TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    g_map_name = "Multiplayer.Episode.Mission1.Mission1";
+
+    static char text[65536];
+    FILE *f = fopen("late_join_tel.jsonl", "rb");
+    ASSERT(f != NULL);
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    remove("late_join_tel.jsonl");
+    char want[32];
+    snprintf(want, sizeof(want), "\"ship\":%u,", (unsigned)g_peers.peers[BC_BASE_SLOT].ship.instance);
+    const char *probe = strstr(text, "\"event\":\"probe\"");
+    ASSERT(g_peers.peers[BC_BASE_SLOT].ship.instance != 0 && probe != NULL);
+    const char *ship = strstr(probe, want);
+    ASSERT(ship != NULL && ship < strchr(probe, '\n'));
+}
+
 TEST(the_starbase_is_turned_any_way)
 {
     ASSERT(mission5());
@@ -1848,6 +1879,7 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(telemetry_knows_the_starbase_by_its_seat);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
