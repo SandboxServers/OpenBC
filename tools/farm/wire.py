@@ -462,6 +462,19 @@ def kind_of(job):
     return "bots" if job["runner"] == "bots" else bool(job.get("draw"))
 
 
+def needs_third(setup):
+    """Whether somebody joins while Beta's client is still there, which takes a third copy
+    of the game: a lab has two, so a second lab is made for the seat."""
+    beta = True
+    for step in setup.get("steps", []):
+        words = step["do"].split()
+        if words[:2] in (["leave", "Beta"], ["join", "Beta"]):
+            beta = words[0] == "join"
+        elif words[:2] == ["join", "Gamma"] and beta:
+            return True
+    return False
+
+
 def check_job(job):
     """A job is data. Anything that is not exactly what is expected is refused."""
     want = {"id": NAME, "runner": RUNNERS, "scene": SCENE,

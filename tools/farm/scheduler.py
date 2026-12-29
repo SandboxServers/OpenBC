@@ -360,6 +360,7 @@ class Farm(lane.SchedulerLane):
         for order, (ident, record) in enumerate(self.queue.items()):
             if ident in has or record["state"] != "queued" or record.get("pin") not in (None, worker) \
                     or wire.kind_of(record["job"]) not in kinds \
+                    or (record.get("third") and not self.machines.get(worker, {}).get("third")) \
                     or (fields and wire.for_worker(record["job"], fields) is None) \
                     or not self.may_take(worker, record) \
                     or (record.get("grouped") not in (None, worker)
@@ -377,6 +378,7 @@ class Farm(lane.SchedulerLane):
             self.take_in()
             machine = self.machines.setdefault(worker, {})
             machine["heard"] = int(now)
+            machine["third"] = said.get("third") is True     # it can seat a third client
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             # What it flies and what it has flown and not yet handed over.
             running = [str(x) for x in said.get("running", [])][:1000]

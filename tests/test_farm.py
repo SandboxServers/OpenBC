@@ -729,11 +729,11 @@ def test_review_231():
         assert not failed and wire.read_json(path) == {"x": 1}, failed
 
         with_third = {"steps": [{"do": "join Gamma"}]}
-        assert farm.needs_third(with_third)
-        assert not farm.needs_third({"steps": [{"do": "leave Beta"}, {"do": "join Gamma"}]})
+        assert wire.needs_third(with_third)
+        assert not wire.needs_third({"steps": [{"do": "leave Beta"}, {"do": "join Gamma"}]})
         words = ["1:ffa3:ours"]
-        assert raises(farm.make_jobs, "t", words, tmp, {"programs": "a" * 64,
-                      "tools": "b" * 64, "game": "c" * 64}, "x")
+        assert farm.make_jobs("t", words, tmp, {"programs": "a" * 64,
+                              "tools": "b" * 64, "game": "c" * 64}, "x")[0]["third"] is True
 
 
 def test_two_uploads_two_folders():
@@ -2004,6 +2004,30 @@ def test_bot_fights():
         for wrong in ({"mark": "bots 1 4 170 ../x"}, {"mark": "bots 1 4 170"},
                       {"mark": "bots 1 99 170 galaxy"}, {"server": "stock"}, {"draw": True}):
             assert raises(wire.check_job, {**job, **wrong}), wrong
+
+
+def test_third_client():
+    """A scene whose third player joins while the second is there gets a second lab for
+    the seat, and goes only to a machine that says it can."""
+    with Round() as r:
+        scenes = {"three": [{"version": 1, "steps": [{"do": "join Gamma"}]}]}
+        r.marks["tools"] = r.farm.store.add({"tools/stock_controls.py": RUNNER.encode(),
+                                             "docs/validation/scenes.json":
+                                             wire.canonical(scenes)})
+        out = os.path.join(r.tmp, "out")
+        text = json.dumps(scenes["three"][0], sort_keys=True).encode()
+        job = {**JOB, **r.marks, "id": "g-0", "scene": "three", "server": "ours",
+               "other": "client", "mark": f"three 1 {wire.sha(text)[:8]}"}
+        farm.hand_in(r.state, [{"job": job, "name": "g0", "out": out, "pin": None,
+                                "owner": "g", "priority": 0, "group": None, "third": True}])
+        folder, _ = r.join()
+        r.farm.poll("kitchen", {"free": 1, "running": []})
+        assert r.farm.queue["g-0"]["state"] == "queued", "it says nothing of a third client"
+        w = worker.Worker(folder)
+        assert r.until(w, lambda q: q.get("g-0", {}).get("state") == "done"), r.queue()
+        argv = wire.read_json(os.path.join(out, "g0", "run.json"))["argv"]
+        lab = argv[argv.index("--third") + 1]
+        assert lab.endswith("stock-lab140") and os.path.isdir(os.path.join(lab, "client"))
 
 
 def main():
