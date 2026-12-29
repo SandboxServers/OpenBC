@@ -18,6 +18,7 @@ one minute), after the restart and when all have left. Everything goes to host.j
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -25,7 +26,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stock_lab                                            # noqa: E402
-from stock_queries import Listener, ask, master, unnumbered  # noqa: E402
+from stock_queries import QUESTIONS, Listener, ask, master, unnumbered  # noqa: E402
 from stock_world import ROOT, SOVEREIGN, VORCHA, Table      # noqa: E402
 
 DEFAULT_PORT = 22101
@@ -133,6 +134,19 @@ def defaults(host, a):
     found["told the master"] = heard.stop()
 
 
+def answers(port):
+    """Every question of the server browser, each with what came back."""
+    return {name: unnumbered(ask(port, question)) for name, question in QUESTIONS.items()}
+
+
+def alike(answered, restarted):
+    """The answers without what differs for a known reason: the most players (see
+    differences), and after a restart the state of the game (DIFF-04)."""
+    words = r"maxplayers|gamemode" if restarted else r"maxplayers"
+    return {name: [re.sub(rf"\\({words})\\[^\\]*", r"\\\1\\-", a) for a in got]
+            for name, got in (answered.items() if isinstance(answered, dict) else ())}
+
+
 def udp_ports(folder):
     """The UDP ports held by the programs running from this folder."""
     script = ("$ids = (Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith('%s', "
@@ -187,6 +201,8 @@ def states(host, a):
 
     def note(state):
         found[state] = fields(status(a.port))
+        if state in ("round over", "restarted"):
+            found[f"{state}: questions"] = answers(a.port)
 
     def newcomer(state):
         """Whether one who comes now gets as far as the choice of a ship or further."""
@@ -285,6 +301,7 @@ HELD = {"defaults": ("answered", "at the start", "at the end"),
                   "answered when started again at once", "answered with the port taken"),
         "states": ("empty", "choosing", "flying", "Beta flies", "full",
                    "full: a newcomer", "the round ended", "round over",
+                   "round over: questions", "restarted: questions",
                    "round over, one gone", "round over: a newcomer", "restarted",
                    "restarted: a newcomer", "all gone")}
 
@@ -308,7 +325,16 @@ def differences(stock, ours):
         if what.endswith(": a newcomer"):       # the times are never the same
             want, got = ({k: v for k, v in x.items() if k != "seconds"}
                          for x in (want, got))
-        if scene == "states" and isinstance(want, dict) and isinstance(got, dict):
+        if what.endswith(": questions"):
+            # Every question has to be there and answered by something, "not a query"
+            # apart, or two silent servers would be alike.
+            silent = [name for name in QUESTIONS if name != "not a query"
+                      and not (want.get(name) and got.get(name))]
+            if silent:
+                lines.append(f"{what}: no answer on one side to {', '.join(silent)}")
+                continue
+            want, got = (alike(x, what.startswith("restarted")) for x in (want, got))
+        elif scene == "states" and isinstance(want, dict) and isinstance(got, dict):
             # The original's browser reads the most players from a variable of its menus,
             # which the seats set here do not touch.
             want, got = ({k: v for k, v in x.items() if k != "maxplayers"}
