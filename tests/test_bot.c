@@ -1698,16 +1698,21 @@ static bool is_hurt(i32 id, int harm_before)
 /* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
  * where she says she is, and may come to rest just as the two touch, which hurts nobody:
  * then she comes again. */
+/* How long to hear of a blow before she comes again, in pumps of 20 ms: the parts'
+ * conditions come a few at a time, so on a busy machine the news of one takes long, and
+ * another ram meanwhile is a second real one. */
+#define NEWS_PUMPS 1000
+
 static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
 {
     const int before = harm(other_id);
     if (!ann_rams(own_id, other_id, speed, force)) return false;
-    for (int wait = 0; wait < 250 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
     for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
         if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
         for (int wait = 0; wait < 100; wait++) pump(20);
         if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
-        for (int wait = 0; wait < 200 && !is_hurt(other_id, before); wait++) pump(20);
+        for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
         if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
     }
     return is_hurt(other_id, before);
