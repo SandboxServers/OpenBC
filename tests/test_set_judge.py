@@ -48,7 +48,17 @@ def test_two_groups():
                            {"hull": 1.0}) == ([], [])
 
 
+def test_machines():
+    scene = {"steps": [{"do": "beta alert 0"}]}
+    node, laptop = {"machine": "node1"}, {"machine": "laptop"}
+    assert set_judge.mixed_machines(scene, [node, node], [node]) is None
+    assert set_judge.mixed_machines(scene, [node, laptop], [node])
+    assert set_judge.mixed_machines(scene, [laptop], [node])
+    assert set_judge.mixed_machines(scene, [node, laptop], [node, laptop])
+    assert set_judge.mixed_machines({"steps": [{"do": "do hold"}]}, [laptop], [node]) is None
+
+
 if __name__ == "__main__":
-    for test in (test_fisher, test_killphaser, test_often, test_two_groups):
+    for test in (test_fisher, test_killphaser, test_often, test_two_groups, test_machines):
         test()
         print("ok ", test.__name__)

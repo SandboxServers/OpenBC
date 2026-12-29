@@ -11,6 +11,10 @@ originals fall into two clear groups (Fisher's exact test, both counts written o
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
 many readings a few fall under it by chance. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
+
+Whether a client at alert 0 tells the others that its shields went down goes by the
+machine it runs on (docs/protocol, original-defects). So a scene with an alert order is
+UNDECIDED unless both sets hold the same kinds of machine.
 """
 import collections
 import contextlib
@@ -26,6 +30,8 @@ import stock_controls as grader
 ALPHA = 0.05
 LEAST = 12      # runs a side before "as often" is taken for an answer
 NUMBERS = ("hull", "shield", "system", "points")
+# The machines whose client never sends the switch; every other one sometimes does.
+SILENT_AT_ALERT_0 = ("node1", "node2", "node5")
 
 MATCHED, DIFFERENT, UNDECIDED = grader.MATCHED, grader.DIFFERENT, "UNDECIDED"
 NO_COMPARISON = grader.NO_COMPARISON
@@ -122,7 +128,25 @@ def judge(originals, ours, one_run=12):
                for (steps, about), folder in zip(side, folders)]
               for side, folders in zip(loaded, (originals, ours))]
     differs, open_ = often(*values, scene.get("tolerance", {}))
-    return (word_of(verdicts, differs, open_), verdicts, seen.most_common(4), differs, open_)
+    word = word_of(verdicts, differs, open_)
+    mixed = mixed_machines(scene, *[[about for _, about in side] for side in loaded])
+    if mixed:
+        word, open_ = UNDECIDED, [mixed] + open_
+    return (word, verdicts, seen.most_common(4), differs, open_)
+
+
+def mixed_machines(scene, theirs, ours):
+    """Why the two sets cannot be told apart by this scene, None if they can. theirs and
+    ours are the runs' run.json."""
+    if not any("alert" in rule["do"].split() for rule in scene["steps"]):
+        return None
+    kinds = [{about.get("machine") in SILENT_AT_ALERT_0 for about in side}
+             for side in (theirs, ours)]
+    if len(kinds[0]) == len(kinds[1]) == 1 and kinds[0] == kinds[1]:
+        return None
+    return ("an alert order, and not one kind of machine on both sides: original "
+            f"{sorted({str(a.get('machine')) for a in theirs})}, ours "
+            f"{sorted({str(a.get('machine')) for a in ours})}")
 
 
 def good(folders):
