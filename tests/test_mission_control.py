@@ -611,6 +611,12 @@ class Dolls(unittest.TestCase):
         self.assertEqual(web.scrub(self.of.check('END-1'))['rules'][0]['remark'], 'n')
         self.assertIsNone(self.of.check('nobody'))
 
+    def test_the_plain_sentence_where_there_is_one(self):
+        self.assertEqual(self.of.check('END-1')['summary'], '')         # records from before the column
+        self.of.data['rows']['END-1']['summary'] = 'Kills score alike.'
+        got = self.of.check('END-1')
+        self.assertEqual((got['summary'], got['known']), ('Kills score alike.', 'Known. To do: more'))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -260,7 +260,7 @@ class Evidence:
             'meaning': (words.get(row['status']) or [''])[0], 'why': why(row, runs, d['closures'].get(case)),
             'finding': finding, 'finding_means': (words.get(finding) or [''])[0] if finding else '',
             'build': row.get('build', ''), 'main': d['main'].get(case, ''), 'do': row['action'], 'expect': row['grade'],
-            'known': row.get('evidence', ''), 'remark': row.get('note', ''), 'issue': row.get('issue', ''),
+            'summary': (row.get('summary') or '').strip(), 'known': row.get('evidence', ''), 'remark': row.get('note', ''), 'issue': row.get('issue', ''),
             'proof': d['closures'].get(case), 'way': WAYS.get((d['closures'].get(case) or {}).get('way'), ''),
             'runs': [{k: r[k] for k in ('key', 'variant', 'date', 'status', 'openbc_build', 'actual', 'first_difference')} for r in runs],
             'rules': [{'rule': r['rule'], 'source': r['source'], 'decides': r['decides'], 'there': r['there'],

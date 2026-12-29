@@ -85,7 +85,7 @@ function checkCore(path) {
   return verdict(stands(['', '', c.status, c.finding]), c.status, c.why, c.main && c.main !== c.status ? `main still says “${esc(c.main)}”.` : '')
     + `<h3>It passes when</h3><p class="words">${esc(c.expect)}</p>`
     + (todo ? `<h3>Still to do</h3><p class="words">${esc(todo[1][0].toUpperCase() + todo[1].slice(1))}</p>` : '')
-    + `<h3>What we know</h3>${c.known ? brief('known', c.known) : '<p class="quiet">Nothing yet.</p>'}`
+    + `<h3>What we know</h3>${c.summary ? `<p class="words">${esc(c.summary)}</p>${fold('known', 'The details', c.known && words(c.known))}` : c.known ? brief('known', c.known) : '<p class="quiet">Nothing yet.</p>'}`
     + (c.runs.length ? `<h3>Test runs</h3>${c.runs.length <= 4 ? c.runs.map(runRow).join('') : variants.map(v => { const l = c.runs.filter(r => r.variant === v); return fold('v' + v, `${esc((v || 'Runs').replace(/-/g, ' '))} <span class="dim">${esc(tally(l))}</span>`, l.map(runRow).join('')); }).join('')}` : '')
     + '<div class="folds">' + (c.proof ? fold('proof', 'The proof', words(c.proof.proof)) : '')
     + fold('rules', `What the original's code decides <span class="dim">${c.rules.length}</span>`, c.rules.map(r => `<div class="row"><span class="grow words">${esc(r.rule)}<span class="why" style="display:block">Ours: ${esc({same: 'the same', differs: 'different', unread: 'there, not compared yet'}[r.decides] || (r.there === 'not-ours' ? 'the player\'s game decides this' : r.there || 'not said'))}</span></span></div>`).join(''))
