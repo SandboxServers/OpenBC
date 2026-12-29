@@ -16077,5 +16077,32 @@
       {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "leaveback": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies past the watcher, from 1500 before it to beyond 2700 after it: found, identified, and then where it is lost on the way out.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -1500 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approachoff": [{
+    "version": 1,
+    "about": "Without teleports: the watcher's sensors are switched off (power 0) and a ship flies in from 2600: what it sees, and what when they are switched on again.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -2600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 230, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 15, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
