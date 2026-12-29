@@ -62,7 +62,7 @@ def telemetry_sink(bins, file):
 
 
 def process_cost(process):
-    """(processor seconds, peak memory in MB) of a child on Windows that may have ended."""
+    """(processor seconds, peak memory in MB) of a child on Windows."""
     import ctypes
     from ctypes import wintypes
     handle = wintypes.HANDLE(int(process._handle))
@@ -111,11 +111,12 @@ def main(argv=None):
                     about["bot rc"] = None
             about["server ended early"] = server.poll()
         finally:
-            server.kill()
-            server.wait()
             if os.name == "nt":     # for the cost of anything: two builds, or telemetry
+                # read while it lives: Proton tells little of a process that has ended
                 cpu, peak = process_cost(server)
                 about["server cpu s"], about["server peak mb"] = round(cpu, 2), round(peak, 1)
+            server.kill()
+            server.wait()
     with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
         json.dump(about, f)
     print(about, flush=True)
