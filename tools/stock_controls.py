@@ -371,7 +371,7 @@ def run(a):
             timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
         return game
 
-    told = []
+    telling = []        # the programs started with telemetry, for their files' names
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
@@ -381,7 +381,7 @@ def run(a):
         if name in ("openbc-server.exe", "openbc-bot.exe"):
             who = name[7:-4]
             sink, secret = bot_fight.telemetry_sink(
-                a.bin, path(f"telemetry-{who}-{len(told)}.jsonl"))
+                a.bin, path(f"telemetry-{who}-{len(telling)}.jsonl"))
         if sink:
             options = (*options, *sink,
                        "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
@@ -390,7 +390,7 @@ def run(a):
                        # which text of the scenes this was flown by
                        "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
                        "--telemetry-tag", "records=%s" % RECORDS)
-            told.append(who)
+            telling.append(who)
         out = open(path(output or name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
