@@ -20,7 +20,6 @@
  * smaller than the spheres around them. */
 #define HULL_PART        0.77f
 #define CONTACT_SLACK    0.5f
-#define PUSH_HALF_LIFE   1.0f    /* seconds for a push to fade by half */
 #define CIRCLE_RADIUS    40.0f
 #define COME_GAP         8.0f    /* space left between hulls */
 #define ATTACK_GAP       25.0f
@@ -322,8 +321,14 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     approach_speed(s, wanted, dt);
     bc_ship_move_tick(&s->st, 1.0f, dt);
 
+    /* A push is speed the engines did not ask for, and they take it back as they take
+     * any other change: at their acceleration, or a drift's slowing without them. */
     s->st.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->push, dt));
-    s->push = bc_vec3_scale(s->push, powf(0.5f, dt / PUSH_HALF_LIFE));
+    f32 engines = bot_ship_engines(s);
+    f32 step = (engines > 0.0f ? s->cls->max_accel * engines : BC_DRIFT_SLOWING) * dt;
+    f32 size = bc_vec3_len(s->push);
+    s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
+                          : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
 typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
