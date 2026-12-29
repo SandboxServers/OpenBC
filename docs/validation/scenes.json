@@ -7973,6 +7973,111 @@
      "events": []
     }
    ]
+  },
+  {
+   "version": 5,
+   "about": "Team change at the next menu: Beta, on the other side, damages Alpha, takes Alpha's side and a new ship, and Alpha is then lost. Whose score and team does the damage count for, and who hears the team chat? Not graded on amounts: read the packets. 2: the shot's step compares the shields; 1 named a look that does not exist. 3: a team chat answers 'sent'. 4: points may differ as in the scene frags. 5: and hull and shields, the whole set of the scene teams.",
+   "setup": {
+    "mission": "Mission2",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 -15 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 2.0,
+    "shield": 4.0,
+    "points": 35
+   },
+   "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "gear",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 12,
+     "answer": "done",
+     "look": "hurt",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "team Beta 0",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat for our side",
+     "watch": 5,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "beta teamchat from the new side",
+     "watch": 5,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Alpha deaths +1"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 8,
+     "answer": "ordered",
+     "look": "scores",
+     "events": []
+    }
+   ]
   }],
   "doubleloss": [{
    "version": 1,
