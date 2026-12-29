@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -27,9 +27,7 @@ Lowered shields let shots through, as on the original, in three pairs (sh4 to sh
 
 **Fixed or seen in:** cb6be0f
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

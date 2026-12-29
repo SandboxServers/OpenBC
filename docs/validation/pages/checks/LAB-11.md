@@ -21,9 +21,7 @@ Original server only, clock helper, windows normal and minimized (fights-2026122
 
 **Note:** Astra's review of 6683ce6
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

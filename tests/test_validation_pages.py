@@ -170,8 +170,11 @@ def test_a_run_of_ours_alone_is_not_a_paired_one():
            'status': 'Inconclusive', 'actual': 'x', 'reference_build': 'none: ours only'}
     text = pages.build([one], [run], [], [], [])['checks/A-1.md']
     assert 'Paired runs' not in text and 'paired games' not in text and 'Runs with no comparison' in text
-    text = pages.build([one], [dict(run, reference_build='81d884e1922c')], [], [], [])['checks/A-1.md']
-    assert '## Paired runs' in text and 'paired games' in text
+    for build in ('81d884e1922c', 'original 1.1 dedicated server', 'original 1.1 dedicated server 81d884e1922c'):
+        text = pages.build([one], [dict(run, reference_build=build)], [], [], [])['checks/A-1.md']
+        assert '## Paired runs' in text and 'paired games' in text and 'no comparison' not in text, build
+    for build in ('recorded three-player game', ''):
+        assert not pages.paired(dict(run, reference_build=build)), build
 
 
 if __name__ == '__main__':

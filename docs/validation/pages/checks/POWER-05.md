@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -19,9 +19,7 @@ Shields switched off at 75 percent, set to 50 while off, somebody joins, switche
 
 **Test or tool:** tests/test_power_replication.c
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

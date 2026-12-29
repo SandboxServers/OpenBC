@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -19,9 +19,7 @@ Three pairs: after a quit the two others get message 5 for the one who left; aft
 
 **Note:** Found by the source audit of 2026-12-27
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

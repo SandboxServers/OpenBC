@@ -8,10 +8,10 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [CONTACT-02](../checks/CONTACT-02.md) | In progress | Seen without a run of the original to compare with | A slow ramming from behind ends alike, and first touch is close for four ship pairs. Head-on and high speed are untried. |
-| [CONTACT-03](../checks/CONTACT-03.md) | In progress | Seen without a run of the original to compare with | Ramming repeatedly until death gives the same kills and scores. A ram at a turning ship is often reported by the rammer only, on the original too, and openbc-bot does about the same. |
-| [CONTACT-05](../checks/CONTACT-05.md) | In progress | Seen without a run of the original to compare with | Hitting a planet or a star works as on the original. Other planets and slow landings are untried. |
-| [CONTACT-06](../checks/CONTACT-06.md) | In progress | Seen without a run of the original to compare with | Staying a minute in one nebula is the same. Going in and out, and other maps, are untried. |
+| [CONTACT-02](../checks/CONTACT-02.md) | In progress | Measured in paired games, not complete | A slow ramming from behind ends alike, and first touch is close for four ship pairs. Head-on and high speed are untried. |
+| [CONTACT-03](../checks/CONTACT-03.md) | In progress | Measured in paired games, not complete | Ramming repeatedly until death gives the same kills and scores. A ram at a turning ship is often reported by the rammer only, on the original too, and openbc-bot does about the same. |
+| [CONTACT-05](../checks/CONTACT-05.md) | In progress | Measured in paired games, not complete | Hitting a planet or a star works as on the original. Other planets and slow landings are untried. |
+| [CONTACT-06](../checks/CONTACT-06.md) | In progress | Measured in paired games, not complete | Staying a minute in one nebula is the same. Going in and out, and other maps, are untried. |
 | [CONTACT-01](../checks/CONTACT-01.md) | Open | Not looked at | Toggle collision rule with allies, enemies, terrain and projectiles |
 | [CONTACT-04](../checks/CONTACT-04.md) | Open | Not looked at | Remain touching, separate, reconnect and pile up three ships |
 | [CONTACT-07](../checks/CONTACT-07.md) | Open | Not looked at | Traverse field, spawn near boundary, join midway and hit asteroid |

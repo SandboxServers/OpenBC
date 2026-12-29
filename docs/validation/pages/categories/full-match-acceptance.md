@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [RUN-01](../checks/RUN-01.md) | Open | Seen without a run of the original to compare with | Cold boot to first kill. Discover with stock UI, join two stock clients, choose ships, move, talk, fire, die and return |
+| [RUN-01](../checks/RUN-01.md) | Open | Measured in paired games, not complete | Cold boot to first kill. Discover with stock UI, join two stock clients, choose ships, move, talk, fire, die and return |
 | [RUN-02](../checks/RUN-02.md) | Open | Not looked at | Three-way observer run. A keeps a distant lock on B, C watches, B cloaks then changes course, A fires across C |
 | [RUN-03](../checks/RUN-03.md) | Open | Not looked at | Engineering duel. Disable engines and shields, reorder repairs, draw reserves, restore engines then escape |
 | [RUN-04](../checks/RUN-04.md) | Open | Not looked at | Mixed melee at maximum seats. Two simultaneous deaths, a join retry, a slot reused and several projectiles airborne |

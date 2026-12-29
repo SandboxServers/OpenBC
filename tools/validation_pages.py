@@ -184,8 +184,10 @@ def state_of(check, held, released):
 
 
 def paired(run):
-    """Whether the run was held against the original: only then is there a build of it."""
-    return bool(re.match(r'[0-9a-f]{8}', run.get('reference_build', '')))
+    """Whether the run was held against the original. runs.csv names that by the digest of its
+    program, by words ("original 1.1 dedicated server") or by both; anything else ("none: ours
+    only", a recorded game) is not a comparison."""
+    return bool(re.match(r'original\b|[0-9a-f]{8}', run.get('reference_build', '')))
 
 
 def known(check, runs, closure):

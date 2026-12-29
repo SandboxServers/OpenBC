@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -19,9 +19,7 @@ Somebody joins while it is fully hidden: the newcomer sees the same cloak state,
 
 **Test or tool:** tests/test_cloak_shield_delay.c
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

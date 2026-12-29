@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [TRACT-02](../checks/TRACT-02.md) | In progress | Seen without a run of the original to compare with | Tractoring a ship at rest or flying away pulls the same. Other pairs of ships are untried. |
+| [TRACT-02](../checks/TRACT-02.md) | In progress | Measured in paired games, not complete | Tractoring a ship at rest or flying away pulls the same. Other pairs of ships are untried. |
 | [TRACT-03](../checks/TRACT-03.md) | In progress | Recorded notes, no paired runs | The tractor beam works on ours, but towing while turning and braking is not tried. |
 | [TRACT-04](../checks/TRACT-04.md) | In progress | Recorded notes, no paired runs | The tractor beam works on ours, but its shortest and longest range are not tried. |
 | [TRACT-05](../checks/TRACT-05.md) | In progress | Recorded notes, no paired runs | The tractor beam works on ours, but pushing against thrust is not tried. |

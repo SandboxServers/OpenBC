@@ -5,7 +5,7 @@
 > [!WARNING]
 > **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -23,9 +23,7 @@ Two replayed clients (not game windows: openbc-replay saying what original clien
 
 **Fixed or seen in:** 17b53c6
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

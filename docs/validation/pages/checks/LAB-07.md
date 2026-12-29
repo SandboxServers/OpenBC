@@ -23,9 +23,7 @@ Each scene's verdict holds the run, the events, the numbers, the paths of the sh
 
 **Test or tool:** tools/stock_controls.py
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

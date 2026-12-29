@@ -5,7 +5,7 @@
 > [!WARNING]
 > **To renew, not final.** This check differs on purpose, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games.
 
 ## What is checked
 
@@ -23,9 +23,7 @@ One player in, a second with one change under its scripts (tools/stock_files.py,
 
 **Fixed or seen in:** 4b2a0b3
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

@@ -5,7 +5,7 @@
 > [!WARNING]
 > **To renew, not final.** This check matches the original in paired games, but code it rests on has changed since. It is not known to be wrong; it is not confirmed on the current code.
 
-**How it is known:** Seen without a run of the original to compare with.
+**How it is known:** Measured in paired games.
 
 ## What is checked
 
@@ -19,9 +19,7 @@ Three clients, the third leaves (tools/stock_leave.py, a lab copy of its own for
 
 **Test or tool:** tests/test_join_flow.c
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

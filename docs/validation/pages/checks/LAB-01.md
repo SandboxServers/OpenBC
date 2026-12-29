@@ -21,9 +21,7 @@ The original against itself: controls 28 of 34 steps the same at first, 1749 to 
 
 **Test or tool:** tools/stock_controls.py
 
-## Runs with no comparison
-
-These have no run of the original beside them. They show what was seen, not that it is the same.
+## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
