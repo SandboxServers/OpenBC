@@ -656,6 +656,14 @@ class Pulls(unittest.TestCase):
         self.assertEqual(clashes.blocks(only % ('c', 'c')), [])
         self.assertEqual(len(clashes.blocks(only % ('py', 'py'))), 1)       # there it means something
 
+    def test_two_methods_of_one_name(self):
+        lines = ['class A:', '    def go(self):', '        return 1', '', 'class B:', '    def go(self):', '        return 2', 'def go():', '    pass']
+        self.assertEqual([clashes.class_at(lines, n) for n in (1, 3, 7, 9)], ['', 'A.', 'B.', ''])
+        patch = ('commit ' + 'a' * 40 + '\ndiff --git a/x.py b/x.py\n@@ -3 +3 @@ def go(self):\n-        return 0\n+        return 1\n'
+                 '@@ -7 +7 @@ def go(self):\n-        return 0\n+        return 2\n@@ -9 +9 @@ def go():\n-    x\n+    pass\n')
+        got = clashes.changes(patch, lambda commit, path: lines if (commit, path) == ('a' * 40, 'x.py') else [])
+        self.assertEqual(set(got), {('x.py', 'A.go'), ('x.py', 'B.go'), ('x.py', 'go')})
+
     def test_what_stands_in_quotes_keeps_its_spaces(self):
         self.assertEqual(clashes.bare('  x = a +  b;', 'x.c'), clashes.bare('x=a+b;', 'x.c'))
         self.assertNotEqual(clashes.bare('return "a b";', 'x.c'), clashes.bare('return "ab";', 'x.c'))
@@ -906,6 +914,19 @@ class Views(unittest.TestCase):
             self.assertIn('extra', views.find(c, web.OWN))
             self.assertNotIn('state', views.find(c, web.OWN))
 
+    def test_a_view_with_a_dataclass(self):
+        text = ("from __future__ import annotations\nimport dataclasses\nID='extra'\nLABEL='Extra'\n"
+                "@dataclasses.dataclass\nclass Row:\n    name: str\n    more: dataclasses.KW_ONLY = None\n")
+        path = self.make(text)
+        self.assertEqual(views.load(path)['id'], 'extra')
+        name = next(n for n, m in sys.modules.items() if getattr(m, '__file__', None) == path)
+        self.addCleanup(sys.modules.pop, name)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('1/0  # broken now')
+        with self.assertRaises(ZeroDivisionError):
+            views.load(path)
+        self.assertEqual(sys.modules[name].ID, 'extra')                     # the one that works is left
+
     def test_a_view_is_told_where_the_store_is(self):
         text = "import os\nID='extra'\nLABEL=os.environ.get('OPENBC_TELEMETRY_STORE', 'none')\n"
         was = os.environ.pop('OPENBC_TELEMETRY_STORE', None)
@@ -951,6 +972,9 @@ class Battle(unittest.TestCase):
                                                [99.0, 'ship.lost', 1, -1, '', 0, 'Galaxy']]),
             ('AS health', [[1, 0, {'object': 7, 'Hull': 500.0}, 'Galaxy'], [1, 0, {'Bridge': 40.0}, 'Galaxy'],
                            [1, 2, {'Bridge': 10.0, 'Hull': 500.0}, 'Galaxy']]),
+            ("event = 'player.leave'", [[1, 'Ann'], [7, 'Bert']]),
+            ("event IN ('net.packet.in'", [[1, 'net.packet.in', 500, 5], [1, 'net.packet.out', 900, 5]]),
+            ("event = 'phaser.damage'", [[1, 10, 3]]),
             ('quantile(0.99)', [[3000, 170.0, 700.0, 40000.0, 12.0]]))
         rows = next((r for key, r in found if key in q), [])
         return io.BytesIO(json.dumps({'data': rows}).encode())
@@ -1001,6 +1025,28 @@ class Battle(unittest.TestCase):
         d = battle.Battles(self.path, self.ask).get('run-1')
         self.assertEqual([p['key'] for p in d['players']], [1, 2, 3])
         self.assertEqual({(p[0], p[1]) for p in d['tally']['pairs']}, {(1, 2), (1, 3)})
+
+    def test_a_system_first_seen_hurt(self):
+        rows = [[1, t, {'Bridge': v}, 'Galaxy'] for t, v in ((0, 40.0), (2, 80.0), (4, 40.0))]
+        self.assertEqual(battle.changes(rows), {1: [[0.0, {'Bridge': 50.0}], [2.0, {'Bridge': 100.0}], [4.0, {'Bridge': 50.0}]]})
+
+    def test_what_is_cut_short_is_said(self):
+        self.assertEqual(battle.Battles(self.path, self.ask).get('run-1')['cut'], [])
+        full = {k: (1 if k in ('marks', 'flying') else most, what) for k, (most, what) in battle.LIMITS.items()}
+        old, battle.LIMITS = battle.LIMITS, full
+        self.addCleanup(setattr, battle, 'LIMITS', old)
+        self.assertEqual(battle.Battles(self.path, self.ask).get('run-1')['cut'], ['comings and goings'])
+        for name in ('TRACK', 'HITS', 'SHOTS', 'FLYING', 'LANDED', 'MARKS', 'SYSTEMS'):
+            key = {'TRACK': 'track'}.get(name, name.lower())
+            self.assertIn(f'LIMIT {old[key][0]} ', getattr(battle, name))   # the limit asked for is the one looked at
+
+    def test_who_flew_and_what_the_line_carried(self):
+        d = battle.Battles(self.path, self.ask).get('run-1')
+        self.assertEqual([p['who'] for p in d['players']], ['Ann', ''])
+        for shown in (d, web.scrub(battle.public(d))):
+            self.assertEqual((shown['net'][0]['bytes_in'], shown['net'][0]['bytes_out']), (500.0, 900.0))
+        self.assertNotIn('Ann', json.dumps(battle.public(d)))
+        self.assertIn('3 of 10 phaser hits met nothing or another ship', json.dumps(d['findings']))
 
     def test_hits_too_small_to_count(self):
         self.hits = [[1.0, 1, 2, 'phasers', 0.25, 0.25, 0.0, 4, 0, 0, 0, 0]]
