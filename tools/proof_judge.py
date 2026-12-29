@@ -12,6 +12,12 @@ held against the three drawn ones. PROVEN takes all three MATCHED; a difference 
 undrawn run repeats makes the scene NOT PROVEN, anything else leaves it UNDECIDED. The
 verdict is added to --book, a scene already there is not judged again, and a PROVEN one
 is added to --list.
+
+--six is for a scene three of each left UNDECIDED, the one extension there is (29 Dec):
+the first six of each that count, judged once, into a book of its own. A value is covered
+if at least two drawn runs showed it; PROVEN if every undrawn run matches, NOT PROVEN if
+the same difference shows in two or more undrawn runs; anything else stays UNDECIDED for
+good and the scene stays drawn. A scene proven on three is not judged again this way.
 """
 import argparse
 import contextlib
@@ -26,6 +32,7 @@ import scenes
 import stock_controls as grader
 
 EACH = 3
+EXTENDED = 6
 
 
 def outside_drawn_rule(about, folder):
@@ -47,7 +54,7 @@ def not_of_the_scene(steps, about):
     return grader.invalid(steps, flown, False)
 
 
-def counted(root, pattern, scene):
+def counted(root, pattern, scene, each=EACH):
     """The first runs of a kind that count, and why the others do not."""
     good, bad = [], []
     for folder in sorted(glob.glob(os.path.join(root, f"{pattern}-*-{scene}-stock-client*"))):
@@ -60,7 +67,7 @@ def counted(root, pattern, scene):
             bad.append(f"{os.path.basename(folder)}: {why}")
         else:
             good.append(folder)
-    return good[:EACH], bad
+    return good[:each], bad
 
 
 def judge(drawn, undrawn):
@@ -99,8 +106,12 @@ def main(argv=None):
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--book", required=True)
     ap.add_argument("--list")
+    ap.add_argument("--six", action="store_true")
     ap.add_argument("--skip", nargs="*", default=[])
     a = ap.parse_args(argv)
+    if a.six and not a.scenes:
+        ap.error("--six takes the scenes three of each left UNDECIDED, by name")
+    each = EXTENDED if a.six else EACH
     done = set()
     if os.path.exists(a.book):
         with open(a.book, encoding="utf-8") as f:
@@ -108,9 +119,9 @@ def main(argv=None):
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue
-        drawn, bad_drawn = counted(a.root, "p[de]", scene)
-        undrawn, bad_undrawn = counted(a.root, "pu", scene)
-        if len(drawn) < EACH or len(undrawn) < EACH:
+        drawn, bad_drawn = counted(a.root, "p[de]", scene, each)
+        undrawn, bad_undrawn = counted(a.root, "pu", scene, each)
+        if len(drawn) < each or len(undrawn) < each:
             if drawn or undrawn or bad_drawn or bad_undrawn:
                 print(f"{scene} waiting: {len(drawn)} drawn, {len(undrawn)} undrawn count; "
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
