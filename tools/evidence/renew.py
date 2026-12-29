@@ -85,6 +85,17 @@ def references(recorded, current, speed, takes=gradable):
     return names, dict(zip(ALIKE, key))
 
 
+def one_kind(recorded, found):
+    """An alert scene flies ours and originals on one kind of machine: (the Windows the
+    farm's job names, the references of that kind). The kind that already has three on
+    disk, else the one with more of them, for the round's originals to fill up."""
+    silent = [n for n in found if stock_controls.silent_at_alert_0(recorded.runs[n])]
+    other = [n for n in found if n not in silent]
+    if min(len(silent), PAIRS) >= min(len(other), PAIRS):
+        return 'Windows-10-', silent[:PAIRS]
+    return 'Windows-11-', other[:PAIRS]
+
+
 def tools_of(check, records):
     """The other tools a check's lines name: what they measured, the grader does not renew."""
     said = ' '.join(r.get('evidence', '') + ' ' + r.get('actual', '') for r in records.by_case.get(check, []))
@@ -103,10 +114,13 @@ def plan(judge, renew, shared):
             current = scenes.name_of(name, scenes.SCENES[name][-1])
             speed, drawn = how_to_fly(name, shared)
             found, same = references(judge.recorded, current, speed)
+            system, found = one_kind(judge.recorded, found) if alerts(current) else (None, found[:PAIRS])
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
-                                'references': found[:PAIRS * (2 if alerts(current) else 1)], 'fly with': same, 'checks': [], 'ships': set(),
+                                'references': found, 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
+            if system:
+                job['system'] = system
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]
         job['ships'].update(entry.get('ships', ()))
