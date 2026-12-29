@@ -2089,6 +2089,11 @@ TEST(a_captain_finishes_a_target_before_the_next)
                 left += TICK(50.0f, -50.0f, 60.0f) != first;
             if (!finishes) continue;
             ASSERT(left == 0);
+            /* Long out of reach, nobody else near, then back: it is still the one. */
+            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            ASSERT(mind.target_id == first);
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id == first);
             int at = 0, other;
             while (c[at].ship.object_id != first) at++;
             other = (at + 1) % 3;

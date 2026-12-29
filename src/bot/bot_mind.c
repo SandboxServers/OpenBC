@@ -535,7 +535,8 @@ static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s
         const bot_contact_t *c = &others[i];
         if (c == now || !c->enemy || !c->ship.cls || !shows(m, s, c) ||
             bc_vec3_dist(s->st.pos, c->ship.pos) > FINISH_NEAR) continue;
-        if (m->far_sec > FINISH_FAR_SEC) return c;
+        if (m->far_sec > FINISH_FAR_SEC &&      /* and is out of reach still */
+            bc_vec3_dist(s->st.pos, now->ship.pos) > FINISH_REACH) return c;
         if (c->hull < FINISH_DYING && now->hull > FINISH_WHOLE) return c;
     }
     return NULL;
