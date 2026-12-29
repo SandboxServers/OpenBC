@@ -9,6 +9,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "server_console.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
@@ -723,7 +724,27 @@ TEST(a_player_put_out_holds_no_beams)
     s->phaser_target_id = s->tractor_target_id = g_peers.peers[2].ship.object_id;
     ASSERT(phasers_do(30) > 0.0f);
 
-    bc_throw_out(1);
+    /* by the name the owner types, and nobody else by it */
+    snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
+    ASSERT(!bc_boot_by_name("Beta_Tw"));
+    ASSERT(!bc_boot_by_name("Gamma"));
+    ASSERT(!bc_console_do("kick"));
+    ASSERT(!bc_console_do("kick Gamma"));
+    ASSERT(bc_console_do("players"));
+    ASSERT(bc_console_do("  kick Beta Two \r"));
+    ASSERT(!bc_boot_by_name("Beta_Two"));      /* already on the way out */
+
+    /* a player still loading is put out as one who plays */
+    const int loading[] = { PEER_WAITING, PEER_CHECKSUMMING, PEER_CHECKSUMMING_FINAL, PEER_LOBBY };
+    for (int i = 0; i < 4; i++) {
+        g_peers.peers[3].state = loading[i];
+        snprintf(g_peers.peers[3].name, sizeof(g_peers.peers[3].name), "Gamma");
+        ASSERT(bc_boot_by_name("Gamma"));
+        ASSERT_EQ(g_peers.peers[3].state, PEER_REFUSED);
+    }
+    g_peers.peers[3].state = PEER_EMPTY;
+    ASSERT_EQ(g_peers.peers[2].state, PEER_IN_GAME);
     ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);
     ASSERT(phasers_do(30) == 0.0f);
     ASSERT_EQ(s->phaser_target_id, -1);

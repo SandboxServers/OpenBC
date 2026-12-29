@@ -11,6 +11,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "server_ships.h"
+#include "server_console.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
@@ -148,6 +149,7 @@ static void usage(const char *prog)
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
+        "  --console          Take commands typed here: players, kick NAME\n"
         "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -299,6 +301,7 @@ static void stop_telemetry(void)
 
 int main(int argc, char **argv)
 {
+    bc_console_hold_streams();
     /* Defaults */
     u16 port = BC_DEFAULT_PORT;
     const char *name = "OpenBC Server";
@@ -313,6 +316,7 @@ int main(int argc, char **argv)
     bool no_lan = false;
     u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
+    bool console = false;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -405,6 +409,8 @@ int main(int argc, char **argv)
             map = argv[++i];
         } else if (strcmp(argv[i], "--password") == 0 && i + 1 < argc) {
             g_password = argv[++i];
+        } else if (strcmp(argv[i], "--console") == 0) {
+            console = true;
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
@@ -583,6 +589,8 @@ int main(int argc, char **argv)
         return 1;
     }
     bc_lab_orders_start(lab_orders);
+    if (console && !bc_console_start())
+        LOG_WARN("console", "cannot read commands: no thread");
 
     {
         const bc_tel_config_t tel = {
@@ -1131,6 +1139,7 @@ int main(int argc, char **argv)
             f32 dt = (f32)(now - last_tick) / 1000.0f;
 
             /* === Simulation tick (every 100ms when registry loaded) === */
+            bc_console_tick();
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
