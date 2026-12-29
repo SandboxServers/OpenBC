@@ -134,11 +134,28 @@ def judge(originals, ours, one_run=12):
                for (steps, about), folder in zip(side, folders)]
               for side, folders in zip(loaded, (originals, ours))]
     differs, open_ = often(*values, scene.get("tolerance", {}))
+    there = list(grader.present(scene, True))
+    kinds = grader.world_check.kinds_of(scene)
+    bot = loaded[0][0][1].get("other") == "bot"
+    lack = [[why[0] for f in side for why in [grader.world_check.gaps(f, there, bot, kinds)] if why]
+            for side in (originals, ours)]
+    # A record ours lacks more often than the original does is a finding of its own.
+    if len(lack[1]) * len(originals) > len(lack[0]) * len(ours):
+        open_ = open_ + [f"records with a gap: original {len(lack[0])} of {len(originals)}, "
+                         f"ours {len(lack[1])} of {len(ours)}: {lack[1][0]}"]
     word = word_of(verdicts, differs, open_)
+    said = seen.most_common(4)
+    if lack[0]:
+        used = len(ref)
+        short = [why for why in lack[0] if any(why.endswith(f) for f in ref)]
+        if short and used - len(short) >= grader.world_check.LEFT \
+                and len(short) * grader.world_check.OUT_OF <= used:
+            said.append((f"left out of the world check: {len(short)} of {used} originals, "
+                         f"for a gap in their records: {short[0]}", len(short)))
     mixed = mixed_machines(scene, *[[about for _, about in side] for side in loaded])
     if mixed:
         word, open_ = UNDECIDED, [mixed] + open_
-    return (word, verdicts, seen.most_common(4), differs, open_)
+    return (word, verdicts, said, differs, open_)
 
 
 def unlike(originals, ours):
