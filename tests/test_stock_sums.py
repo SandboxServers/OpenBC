@@ -32,12 +32,9 @@ with tempfile.TemporaryDirectory() as folder:
         f.write("".join(f"{i}\t{100 + 10 * i}\t" + "\t".join(r) + "\n"
                         for i, r in enumerate(rows)))
     check("seconds flying, ships and damage of its own ship", flew(pilot, "Alpha") == (50, 2, 1))
-<<<<<<< HEAD
-=======
     with open(pilot, "w") as f:
         f.write("0\t100\tstate\tflying\n1\t160\tship\tAlpha\t77\n")
     check("a log that ends in flight counts to its end", flew(pilot, "Alpha")[0] == 60)
->>>>>>> origin/main
 
 side = {"values": ["0x1111"], "seconds flown": 100, "ships": 3, "reports with damage": 5}
 good = {"thrown out": 0, "Alpha": dict(side), "Beta": dict(side)}

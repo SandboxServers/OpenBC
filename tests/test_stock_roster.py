@@ -4,11 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-<<<<<<< HEAD
-from sense_table import blind                                     # noqa: E402
-=======
 from sense_table import blind, other_steps                        # noqa: E402
->>>>>>> origin/main
 from stock_roster import about_players, rows                      # noqa: E402
 from wire_view import decrypt                               # noqa: E402
 
@@ -52,8 +48,6 @@ def main():
            blind([("wait", (2000, "", False), None)]),
            blind([("wait", (None, "", False), None), ("near", (2000, "1100", True), 40)])],
           [True, True, False])
-<<<<<<< HEAD
-=======
     def steps(*names):
         return [(name, (2000, "1100", True), 40) for name in names]
 
@@ -64,7 +58,6 @@ def main():
            other_steps([steps("a", "b"), steps("b", "a")]),
            other_steps([steps("a", "b"), steps("a", "c")])],
           [False, True, True, True, True])
->>>>>>> origin/main
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

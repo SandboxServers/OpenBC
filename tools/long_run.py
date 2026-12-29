@@ -735,13 +735,7 @@ def run(a):
                         "--data", data, "--answers",
                         os.path.join(root, "manifests", "vanilla-1.1-answers.txt"),
                         "--name", f"Cap{i + 1}", "--from", f"127.0.0.{i + 2}",
-<<<<<<< HEAD
-                        *(("--behavior", "attack", "--target", "Starbase")
-                          if a.siege and i % 4 != 3 else
-                          ("--mind", str(a.seed * 1000 + i * 100 + stays[i]))),
-=======
                         *captain_flying(a, i, stays[i]),
->>>>>>> origin/main
                         "--rate", str(a.rate), "--deck", "--respawn", "5", *side(i),
                         "--pos", start_at(i),
                         "--track", path(tag + ".tsv"), "--capture", path(tag + ".cap"),
