@@ -641,6 +641,23 @@ class Reading(unittest.TestCase):
         self.assertEqual([flights.kind_of(*x) for x in ((True, 1), (False, None), (False, 4), (None, '4'), (None, 1))],
                          ['drawn', 'headless', 'accelerated', 'accelerated', ''])
 
+    def test_a_modded_fight_says_nothing_about_the_stock_game(self):
+        self.assertEqual([flights.modded(*x) for x in (('',), ('/t/OBC-wt-lab/build-win/fights-a/x',), ('C:\\t\\OBC-wt-modded\\build-win\\fights-a\\x',),
+                          ('X:/openbc/modded/fights-a/x',), ('/t/OBC-wt-modded2/x',), ('', {'owner': 'Modded'}), ('', {'owner': 'ops', 'mod': 'bcr'}), ('', {'owner': 'ops'}))],
+                         [False, False, True, True, False, True, True, False])
+        self.assertEqual(flights.typical({'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (5, 60, False)}), {})
+        with tempfile.TemporaryDirectory() as d:
+            now = time.time()
+            jobs = [{'id': f'a-{i}', 'name': f'x{i}-ram-ours', 'state': s, 'scene': 'ram', 'server': 'ours', 'started': now - 200, 'ended': now - 100 if s == 'done' else None, **more}
+                    for i, (s, more) in enumerate((('done', {'mod': 'bcr'}), ('done', {}), ('queued', {'owner': 'modded'})))]
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {}, 'jobs': jobs}, f)
+            of = flights.Flights(config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []}))
+            of.ends = {'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (now - 90, 60, False)}
+            got = of.look({}, [])
+            self.assertEqual((got['per_hour'][-1], got['hour_modded']), ([3, 0], 2))
+            self.assertEqual([j['modded'] for j in got['queues'][0]['jobs']], [True, False, True])
+
     def test_every_fight_that_ended_is_counted_once(self):
         """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
         with tempfile.TemporaryDirectory() as d:
@@ -1598,6 +1615,8 @@ class Dolls(unittest.TestCase):
     def test_a_star_names_several_and_nothing_outside_is_read(self):
         self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertEqual(self.of.folders('fights-x/../../../..'), [])
+        os.makedirs(os.path.join(self.trees, 'OBC-wt-modded', 'build-win', 'fights-x', 'a1-kill-ours-client'))      # a modded run of the same name
+        self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
         self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))
         self.assertIn('fire', self.of.file('END-1', 'a1', 0, 'steps.json')['text'])
