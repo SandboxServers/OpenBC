@@ -90,7 +90,8 @@ def look(snapshot, store, scheduler, at=None):
                 record.update(state="queued", worker=None)
             record.pop("grouped", None)
             form = json.dumps([record["state"], record.get("worker")] + [
-                record.get(k) for k in ("pin", "held", "third", "system", "priority")] + [
+                record.get(k) for k in (
+                    "pin", "held", "third", "system", "priority", "owner", "evidence")] + [
                 {k: v for k, v in record["job"].items() if k not in ("id", "seed")}],
                 sort_keys=True)
             forms.setdefault(form, ident)

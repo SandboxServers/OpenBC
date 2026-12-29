@@ -313,6 +313,7 @@ def round_of(a, commit):
                                       priority=a.priority)
                 for record, run in zip(made, alike, strict=True):
                     record["new_pilot"] = True      # held against runs flown with this pilot
+                    record["evidence"] = True       # the scheduler keeps drawn ones quiet
                     if run.get("system"):
                         record["system"] = run["system"]
                 records += made

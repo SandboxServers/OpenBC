@@ -1250,6 +1250,25 @@ def test_roster_names_may_have_capitals():
     assert not wire.CHECK.fullmatch("Roster")
 
 
+def test_drawn_evidence_flies_quiet():
+    """Marked as evidence, or a renewal's: at most QUIET_BESIDE beside it, both ways."""
+    with Round() as r:
+        r.join()
+        job = {**JOB, "draw": True}
+        other = {"state": "leased", "worker": "kitchen", "job": {**JOB, "draw": False}}
+        r.farm.queue.update({"a": dict(other), "b": dict(other)})
+        assert r.farm.room("kitchen", job, evidence=True) == (True, True)
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", job, evidence=True)[0]
+        assert r.farm.room("kitchen", job)[0]
+        assert r.farm.room("kitchen", {**job, "draw": False}, evidence=True)[0]
+        del r.farm.queue["c"]
+        r.farm.queue["b"] = {**other, "job": job, "owner": "renew"}
+        assert r.farm.room("kitchen", other["job"])[0]
+        r.farm.queue["c"] = dict(other)
+        assert not r.farm.room("kitchen", other["job"])[0]
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:
