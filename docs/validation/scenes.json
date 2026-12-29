@@ -11973,5 +11973,95 @@
  ],
   "modem": [
    {"version": 1, "about": "JOIN-07: the original host is told it is on a dial-up connection (the helper's stand-in). What the two players are sent on joining says so; one line of chat and nothing else. Ours has no such setting.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0"}, "Beta": {"ship": 5, "at": "0 40 0"}, "limits": {}, "modem": ["server"]}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "do hold", "watch": 8, "answer": "ordered", "look": "", "events": []}, {"do": "chat on a slow line", "watch": 3, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}]}
-  ]
+  ],
+ "warpmp1": [
+  {
+   "version": 1,
+   "about": "Can a player warp in multiplayer: Set Course, the map's own system, then the Warp button, as a player presses them. Predicted from the scripts and the source: the button is armed by the system's entry, and the press starts a warp, which the game tells with client message 0x10. The second player's sensors say where the first is seen.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0,
+     "senses": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 200 0",
+     "team": 0,
+     "senses": 1
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is the message and the sensed lines.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "selfdestruct",
+     "watch": 30,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 25,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

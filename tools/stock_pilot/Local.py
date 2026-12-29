@@ -1376,6 +1376,12 @@ def Face(pShip, pOther):
     pShip.UpdateNodeOnly()
 
 
+# Stands for the menu a button's handler is called by: the handler only passes it on.
+class NoMenu:
+    def CallNextHandler(self, pEvent):
+        pass
+
+
 # One thing a player can do, done as the game's own keys and menus do it.
 #   fire primary|secondary|tertiary 0|1       the fire keys, pressed or let go
 #   target NAME        aim NAME_OF_SYSTEM     (spaces as _)
@@ -1395,6 +1401,10 @@ def Face(pShip, pOther):
 #   boot NAME          the host only: that player is put out, as by its menu
 #   cycle next|prev|nearest|clear             the target keys
 #   warp NAME|off      the helm's Intercept button, in-system warp and all
+#   probe              the science menu's Launch Probe button (greyed out in
+#                      multiplayer, which this goes past: for mods and the lab)
+#   course             Set Course: the map's system and then the set in it, as clicks
+#   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
@@ -1526,6 +1536,47 @@ def Act(pShip, sWhat, lArgs):
             pShip.SetTarget(None)
         else:
             return "unknown"
+    elif sWhat == "probe":              # the science menu's Launch Probe button
+        import Bridge.ScienceMenuHandlers
+        iWere = pShip.GetSensorSubsystem().GetNumProbes()
+        Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
+        Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
+    elif sWhat == "course" or sWhat == "warpbutton":
+        pButton = App.SortedRegionMenu_GetWarpButton()
+        if sWhat == "course":
+            pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+            pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+            pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+            pCourse = pHelm.GetSubmenuW(pNames.GetString("Set Course"))
+            App.g_kLocalizationManager.Unload(pNames)
+            # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
+            sModule = pShip.GetContainingSet().GetRegionModule()
+            pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
+            sSystem = "MRegion" + sModule[-1]
+            if pNames.HasString(sSystem):
+                pName = pNames.GetString(sSystem)
+            else:
+                pName = App.TGString()
+                pName.SetString(sSystem)
+            pSystem = pCourse.GetSubmenuW(pName)
+            App.g_kLocalizationManager.Unload(pNames)
+            Log("course menu", sModule, sSystem, pName.GetCString(), pCourse.GetNumChildren(),
+                pSystem is not None)
+            if pSystem is None or App.IsNull(pSystem):
+                return "no such system"
+            bWas = pSystem.IsOpenable()
+            pSystem.SendActivationEvent()
+            Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
+            # An entry that opens a list is followed by a click on the set in it.
+            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(pShip.GetContainingSet().GetName()))
+            if pSet is not None and not App.IsNull(pSet):
+                pSet.SendActivationEvent()
+                Log("course set", pShip.GetContainingSet().GetName(), "warp armed", pButton.IsEnabled())
+        else:
+            if not pButton.IsEnabled():
+                return "disabled"
+            pButton.SendActivationEvent()
+        Log("course", pShip.GetName(), pButton.IsEnabled(), pShip.IsDoingInSystemWarp())
     elif sWhat == "warp":               # the helm's Intercept button: NAME, or off
         import MissionLib
         if lArgs[0] == "off":
