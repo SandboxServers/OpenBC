@@ -13,13 +13,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 STATE = os.path.join(os.path.expanduser('~'), '.openbc', 'evidence')
 MADE = os.path.join(STATE, 'view.json')
+SPREAD = os.path.join(STATE, 'scatter.json')    # how much the original varies
 ID = 'holds'
 LABEL = 'Still true?'
 STATIC = {'/holds.js': 'static/holds.js'}
 LOW = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 _lock = threading.Lock()
-_state = {'running': False, 'asked': 0.0, 'failed': None, 'read': (0, None)}
+_state = {'running': False, 'asked': 0.0, 'failed': None, 'read': {}}
 
 
 def _git(*args):
@@ -43,18 +44,42 @@ def _make(next_ref):
         os.makedirs(STATE, exist_ok=True)
         done = subprocess.run(command, capture_output=True, text=True, timeout=1800, creationflags=LOW, cwd=ROOT)
         _state['failed'] = None if done.returncode == 0 else (done.stderr.strip().splitlines() or ['failed'])[-1]
+        if done.returncode == 0 and _age(SPREAD) > 6 * 3600:    # thousands of recordings: four times a day
+            done = subprocess.run([sys.executable, '-B', HERE, 'scatter', '--records', next_ref, '--json', SPREAD],
+                                  capture_output=True, text=True, timeout=3600, creationflags=LOW, cwd=ROOT)
+            if done.returncode:
+                _state['failed'] = (done.stderr.strip().splitlines() or ['failed'])[-1]
     except (OSError, subprocess.SubprocessError) as error:
         _state['failed'] = str(error)
     finally:
         _state['running'] = False
 
 
+def _age(path):
+    try:
+        return time.time() - os.path.getmtime(path)
+    except OSError:
+        return float('inf')
+
+
+def _read(path):
+    """A kept report, read again when it has changed."""
+    try:
+        changed = os.path.getmtime(path)
+        if _state['read'].get(path, (0,))[0] != changed:
+            with open(path, encoding='utf-8') as f:
+                _state['read'][path] = (changed, json.load(f))
+    except (OSError, ValueError):
+        pass
+    return _state['read'].get(path, (0, None))[1]
+
+
 def _stale(refs, next_ref):
     """Whether the kept report is old, or was made of other commits than the branches
     name now."""
+    if _age(MADE) > 3600 or _age(SPREAD) > 6 * 3600:
+        return True
     try:
-        if time.time() - os.path.getmtime(MADE) > 3600:
-            return True
         with open(MADE, encoding='utf-8') as f:
             made = {t['ref']: t['target'] for t in json.load(f)['targets']}
     except (OSError, ValueError, KeyError):
@@ -80,16 +105,8 @@ def _keep_fresh():
 
 def answer(query, signed):
     _keep_fresh()
-    try:
-        changed = os.path.getmtime(MADE)
-        if _state['read'][0] != changed:
-            with open(MADE, encoding='utf-8') as f:
-                _state['read'] = (changed, json.load(f))
-    except (OSError, ValueError):
-        pass
-    report = _state['read'][1]
-    return {'report': report, 'making': _state['running'], 'failed': _state['failed'] if signed else
-            bool(_state['failed'])}
+    return {'report': _read(MADE), 'spread': _read(SPREAD), 'making': _state['running'],
+            'failed': _state['failed'] if signed else bool(_state['failed'])}
 
 
 ROUTES = {'/api/holds': answer}

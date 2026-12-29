@@ -3,6 +3,7 @@
     python tools/evidence holds [--target REF] [--records REF] [--json FILE] [CHECK...]
     python tools/evidence renew --target REF --json JOBS       what to fly after a merge
     python tools/evidence judge --json JOBS FOLDER             judge the runs that came back
+    python tools/evidence scatter [--json FILE]                how much the original varies by itself
 """
 import argparse
 import collections
@@ -16,6 +17,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import history      # noqa: E402
 import recordings   # noqa: E402
 import renew as rounds      # noqa: E402
+import scatter      # noqa: E402
 import verdicts     # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -38,7 +40,7 @@ def on_disk(entry):
 def main(argv=None):
     p = argparse.ArgumentParser(prog='evidence', description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('what', choices=['holds', 'renew', 'judge'])
+    p.add_argument('what', choices=['holds', 'renew', 'judge', 'scatter'])
     p.add_argument('checks', nargs='*', help='holds: only these; judge: the folder of the runs that came back')
     p.add_argument('--target', default='origin/main')
     p.add_argument('--records', help='the commit whose records are read; else the files here')
@@ -61,6 +63,25 @@ def main(argv=None):
             return next((os.path.join(x, name) for x in labs if os.path.isdir(os.path.join(x, name))), name)
         for line in rounds.judge_runs(a.json, a.checks[0], table, lab_of):
             print(line['verdict'], line['scene'], line['ours'])
+        return
+    if a.what == 'scatter':
+        builds = history.Builds(git, [r['openbc_build'] for r in records.runs] + recorded.all_labels())
+        found = scatter.report(git, builds, recorded, git.commit(a.target), a.state,
+                               log=lambda text: print(text, flush=True))
+        if a.json:
+            with open(a.json + '.new', 'w', encoding='utf-8') as f:
+                json.dump({'made': time.time(), 'target': git.commit(a.target), 'scenes': found}, f)
+            os.replace(a.json + '.new', a.json)
+        for s_ in found:
+            ours = s_.get('ours')
+            said = (f"ours {ours['runs with new']}/{ours['runs']} runs with something new against the original's "
+                    f"{ours['original runs with new']}/{ours['original runs']}{', MORE OFTEN' if ours['more often'] else ''}"
+                    f", {ours['behind']} changes behind") if ours else 'too few runs of ours'
+            print(f"{s_['scene']:14}{s_['original runs']:4} originals: {said}")
+            for c in s_['conditions']:
+                if c['more often']:
+                    print(f"    {c['kind']}: {c['other']} shows new things more often than {c['base']}: "
+                          f"{c['runs with new']}/{c['runs']} against {c['original runs with new']}/{c['original runs']}")
         return
     checks = a.checks if a.what == 'holds' else []
     targets = [('', a.target)] + [tuple(x.split('=', 1)) for x in a.also]

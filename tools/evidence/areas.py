@@ -90,8 +90,11 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'find_reconnect_score_by_name|reserve_reconnect_score_slot|store_reconnect_score|bc_try_restore_reconnect_score|'
      r'name_taken|make_name_unique', 'join scoring'),
     (r'bc_server_ships_start|bc_server_ships_tick|bc_server_starbase_place', 'ai round'),
-    # the bot's seat: judged only for results flown with a bot in it
-    (r'load_tube|reload_tubes|fire_phasers|tube_bears|fire_torpedo|cannon_reaches|fire_pulses|bot_ship_fire', 'bot'),
+    (r'bc_combat_shield_tick|shield_level|absorb_shields|charge_lowered_shields|shields_up|bc_shields_switched_on|'
+     r'bc_combat_shield_facing', 'shields power damage hits'),
+    (r'part_disabled', 'power'),
+    (r'bc_ship_sensor_range|bc_ship_sees_target|shows', 'ai world weapons'),
+    (r'bc_ship_sees', 'tractor ai'),
     # server_dispatch.c, which does everything
     (r'bc_handle_payload|bc_handle_packet|handle_game_message|peer_name|object_owner_name|find_peer_by_object', SHARED),
     (r'send_answer|bc_handle_gamespy', 'browser'),
@@ -184,10 +187,16 @@ GROUPS = {
 }
 
 
+BOT = re.compile(r'load_tube|reload_tubes|fire_phasers|tube_bears|fire_torpedo|cannon_reaches|fire_pulses|bot_ship_fire|'
+                 r'identify|shows')
+
+
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
     of_file = next((a for p, a in FILES.items() if fnmatch.fnmatch(path, p)), None)
-    if of_file == [NOTHING] and not path.startswith('src/bot/'):
+    if path.startswith('src/bot/'):     # the bot's seat: judged only for results flown with a bot in it
+        return ['bot'] if BOT.fullmatch(name) else [NOTHING]
+    if of_file == [NOTHING]:
         return of_file
     for pattern, areas in FUNCTIONS:
         if pattern.fullmatch(name):

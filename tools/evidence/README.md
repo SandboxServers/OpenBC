@@ -24,6 +24,17 @@ printed with each match (3 pairs: 42 %, 12 pairs: 13 %). Above 25 % the page cal
 coarse. It is an upper bound on what was seen: it says nothing of what the grader does not
 read, or of a shift inside a tolerance.
 
+## How much the original varies
+
+    python tools/evidence scatter [--target REF] [--json FILE]
+
+For every scene with 12 runs of the original or more, how many runs have a value the
+grader reads that lies outside everything the other runs of the original showed (beyond the
+scene's tolerance): ours against the original, and the original against itself; then the
+original's runs at another speed, undrawn or drawn, with a bot, on another machine. It does
+not see a shift inside the original's spread, mixes nothing across pilots, and gives no
+verdict: that is `group_judge.py`.
+
 ## How far to trust it
 
 - A change is a function body, a macro or a value that differs between the two builds

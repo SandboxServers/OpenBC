@@ -39,6 +39,28 @@ function holdsCheck(v, name) {
     ${changes.length ? `<ul style="margin-left:16px">${changes.slice(0, 12).map(holdsChange).join('')}</ul>${changes.length > 12 ? `<p class="faint">and ${changes.length - 12} more commits</p>` : ''}` : ''}</div></details>`;
 }
 
+// How much the original varies by itself, and whether ours goes beyond that.
+function holdsSpread(spread) {
+  if (!spread) return '<p class="quiet">Not worked out yet.</p>';
+  const judged = spread.scenes.filter(s => s.ours), more = judged.filter(s => s.ours['more often']);
+  const conditions = spread.scenes.flatMap(s => s.conditions.map(c => ({s, c}))), odd = conditions.filter(x => x.c['more often']);
+  const share = (k, n) => `${k} of ${n}`;
+  const row = s => {
+    const o = s.ours;
+    return `<tr><td>${o ? (o['more often'] ? '<span class="bad">▲</span>' : '<span class="good">✓</span>') : '<span class="faint">–</span>'} ${esc(s.scene)}</td>
+      <td class="num">${o ? share(o['runs with new'], o.runs) : '–'}</td><td class="num">${o ? share(o['original runs with new'], o['original runs']) : s['original runs'] + ' runs'}</td>
+      <td class="faint">${o ? `${esc(o.builds.join(' '))}${o.behind ? `, ${o.behind} changes old` : ''}` : 'too few runs of ours'}</td></tr>`;
+  };
+  const values = more.map(s => `<p><b>${esc(s.scene)}</b></p><ul style="margin-left:16px">${s.ours.bigger.map(b => `<li>${esc(b.value)}: <span class="num">${share(b.new, b.of)}</span> <span class="faint">(original ${share(b['original new'], b['original of'])})</span></li>`).join('') || '<li class="faint">no single value stands out</li>'}</ul>`).join('');
+  return `<p style="font-size:15px">${more.length ? `In <b class="bad">${more.length}</b> of ${judged.length} scenes our runs show things the original never showed, more often than its own runs do.` : `In none of ${judged.length} scenes do our runs stray further than the original’s own runs.`}</p>
+    <p class="dim">This sees what lies outside everything the original did, not a shift inside its spread. It is a description, not a verdict.</p>
+    <details data-k="holds:spread"><summary class="dim">Scene by scene</summary><div class="scroll"><table><thead><tr><th>scene</th><th>ours with something new</th><th>original’s own</th><th>our build</th></tr></thead><tbody>${[...spread.scenes].sort((a, b) => !!b.ours?.['more often'] - !!a.ours?.['more often']).map(row).join('')}</tbody></table></div></details>
+    ${more.length ? `<details data-k="holds:values"><summary class="dim">What differs</summary>${values}</details>` : ''}
+    <details data-k="holds:conditions"><summary class="dim">Does speed, drawing, the machine or a bot change the original? ${odd.length ? `In ${odd.length} of ${conditions.length} comparisons it shows.` : `Not in any of ${conditions.length} comparisons.`}</summary>
+      ${odd.map(x => `<p>${esc(x.s.scene)}: ${esc(x.c.other)} against ${esc(x.c.base)}, <span class="num">${share(x.c['runs with new'], x.c.runs)}</span> runs with something new, the others ${share(x.c['original runs with new'], x.c['original runs'])}</p>`).join('')}</details>
+    <p class="faint">Worked out ${age(spread.made)} ago from recordings on this PC.</p>`;
+}
+
 function holdsPage() {
   holdsFetch();
   const d = holdsData, r = d && d.report;
@@ -83,7 +105,7 @@ function holdsPage() {
     <p>Which function belongs to which area is a map written by hand (tools/evidence/areas.py), not a measurement. It errs towards “changed”. A change in common code (the dispatcher, the transport, joining) is shown as “only common code changed” and does not count as old.</p></details>`;
 
   return `<div class="col">${panel('', 'Still true?', null, `<p style="margin-bottom:8px">${pick}</p>${top}${about}`)}
-    ${panel('', 'What would renew them', null, renew)}${panel('', 'What made them old', null, why)}${panel('', 'Every result', null, list)}</div>`;
+    ${panel('', 'What would renew them', null, renew)}${panel('', 'What made them old', null, why)}${panel('', 'Is it more than the original varies by itself?', null, holdsSpread(d.spread))}${panel('', 'Every result', null, list)}</div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-holds]');
