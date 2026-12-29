@@ -416,10 +416,16 @@ def run(a):
     crowds = []
     try:
         if a.server == "ours":
-            program("openbc-server.exe", "-p", str(a.port), "--no-master",
+            # The scene's "host" steps: ours reads them from a file, as a bot seat does.
+            told = any(rule["do"].startswith("host ") for rule in scene["steps"])
+            if told:
+                with open(path("host.orders"), "w", encoding="utf-8"):
+                    pass
+            process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
+                    *(["--lab-orders", path("host.orders")] if told else []),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
@@ -428,6 +434,7 @@ def run(a):
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []))
+            host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
@@ -471,8 +478,13 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
-            elif words[0] == "host":        # for the host's pilot; ours has none
-                answer = "not ours" if a.server == "ours" else dedi.act(" ".join(words[1:]))
+            elif words[0] == "host":        # for the host's pilot, or ours' lab orders
+                if a.server != "ours":
+                    answer = dedi.act(" ".join(words[1:]))
+                else:
+                    answer = host.act(" ".join(words[1:]))
+                    if answer == "done":    # the pilot's word for it
+                        answer = rule.get("answer", "done")
             elif words[0] == "join":
                 name = words[1].lower()
                 if name == "gamma":
