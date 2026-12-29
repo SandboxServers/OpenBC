@@ -1232,7 +1232,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
                 *known, ours = [v.get(key) for v in values]
-                line = f"{side} sees {key}: {either(known)} | {ours}"
+                line = f"{side} sees {key}: original {either(known)} | ours {ours}"
                 if any(k != known[0] for k in known):
                     if known.count(ours) >= SPREAD:
                         within[key] += 1
@@ -1257,7 +1257,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within):
                 known = [v[key][1:] for v in values[:-1]]
                 room = tolerance.get(kind, tolerance.get("hull", 0) if kind == "system" else 0)
                 amounts = [x for x, _ in known]
-                line = f"{side} sees {key}: {either(amounts)} | {ours}"
+                line = f"{side} sees {key}: original {either(amounts)} | ours {ours}"
                 # Where the scene says the original's points fall in groups, being like a
                 # run of any of them will do, once every group was seen twice.
                 groups = grouped(amounts, room) if kind in rule.get("groups", ()) else []
@@ -1438,7 +1438,7 @@ def compare(one, two, more=(), name=None, calibrate=False):
         for side in [x for x in SCREENS if rule.get("apart") and runs[-1][done].get(x)]:
             theirs, ours = (run[done][side]["scores"] for run in (runs[0], runs[-1]))
             if theirs != ours:
-                print(f"          (apart, JOIN-22) {side} sees scores: {theirs} | {ours}")
+                print(f"          (apart, JOIN-22) {side} sees scores: original {theirs} | ours {ours}")
         done += 1
         first = first or wrong and rule["do"]
         print(("DIFFERS " if wrong else "unclear " if unclear else "same    ") + rule["do"])
