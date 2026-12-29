@@ -359,6 +359,57 @@ def case_review_of_238():
     assert renew.build_of("no commit here") == ""
 
 
+def case_coderabbit_238(repo, base):
+    """Rules a late review found broken."""
+    items = lambda text: sorted(b for _, _, b in csource.items(text))
+    own = "static void g(int a) { if (bc_tel_on) { TEL(a); } use(a); }\n"
+    wrap = own + "void f(int a) { if (!bc_tel_on) { g(a); return; } bc_tel_x(); }\n"
+    assert items(wrap) != items(wrap.replace("g(a); return", "g(0); return"))
+    loop = "void f(void) { b(); for (g = 0; bc_tel_on && g < 4; g++) { x(); } }"
+    assert items(loop) != items("void f(void) { b(); }")
+    assert items(loop.replace("g = 0", "int g = 0")) == items("void f(void) { b(); }")
+
+    builds = history.Builds(history.Git(repo))
+    for label in (f"before {base[:9]}", f"{base[:9]} or earlier (bin15)"):
+        assert builds.resolve(label)[0] is None, label
+
+    git(repo, "checkout", "-q", base)
+    typed = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("typedef struct { int a; }", "typedef struct { char a; }")
+                          + "int bc_combat_shield_shot(void) { shot_t s = {300}; return s.a; }\n"}, "shot")
+    narrower = commit(repo, {"src/shared/game/combat.c": COMBAT + "int bc_combat_shield_shot(void) { shot_t s = {300}; return s.a; }\n"}, "type")
+    assert state(repo, typed, narrower)["state"] == "old"
+    deep = "#define STEP 2\n#define SHIELD STEP\nint bc_combat_shield_more(int x) { return x + SHIELD; }\n"
+    was = commit(repo, {"src/shared/game/combat.c": COMBAT + deep}, "deep")
+    now = commit(repo, {"src/shared/game/combat.c": COMBAT + deep.replace("STEP 2", "STEP 3")}, "step")
+    assert state(repo, was, now)["state"] == "old"
+
+    assert recordings.names_in("lab: fights-x/a-stock-client and -ours-client") == \
+        ["fights-x/a-stock-client", "fights-x/a-ours-client"]
+    assert work.cited([{"evidence": "a-stock-client and -ours-client"}], []) == {"a-stock-client", "a-ours-client"}
+    assert not scatter.kept_up({"speed": 4}) and scatter.kept_up({"speed": 4, "kept up": True})
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "compared-renewal.txt"), "w", encoding="utf-8") as f:
+            f.write("TO BE CONFIRMED: give 2 more\n")
+        assert work.compared(folder) == "TO BE CONFIRMED"
+    scene = scenes.SCENES["evening"][-1]
+    assert int(max(atlas.of_scene(scene, {})["players"])) > 3
+
+    # renewed, but not by a bot's run of before the bot changed, nor by one flight thrice
+    git(repo, "checkout", "-q", base)
+    new = commit(repo, {"src/shared/game/combat.c": COMBAT.replace("x + SHIELD_STEP", "x + 9")}, "change")
+    name = scenes.name_of("shields", scenes.SCENES["shields"][-1])
+
+    def after(rows):
+        with tempfile.TemporaryDirectory() as lab:
+            run = dict(row(base[:9]), scene=name)
+            judge = verdicts.Judge(history.Git(repo), Records([check()], [run]), new,
+                                   recordings.Recordings([lab]), renewals=rows)
+            return judge.all()[0]["state"]
+    flown = lambda *ours: [{"scene": name, "verdict": "MATCHED", "build": new, "ours": x} for x in ours]
+    assert after(flown("a", "./a", "a")) == "old"
+    assert after(flown("a", "b", "c")) == "holds"
+
+
 def case_values_beside_the_starbase():
     """values_of is told the run's folder, so places are read relative to the Starbase."""
     asked = []
@@ -399,7 +450,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

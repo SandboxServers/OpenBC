@@ -80,6 +80,12 @@ def _pure(condition):
     return not re.search(r'[A-Za-z_]\w*\s*\(|\+\+|--|(?<![=!<>])=(?!=)', condition)
 
 
+def _unseen(initialiser):
+    """A loop's initialiser nothing outside the loop sees: none, or a variable of its own."""
+    m = re.fullmatch(r'\s*(?:(?:[A-Za-z_]\w*[\s*]+)+[A-Za-z_]\w*\s*=(?P<value>[^,]*))?\s*', initialiser)
+    return bool(m) and _pure(m.group('value') or '')
+
+
 def _find(mask):
     """(start, end) of the next thing that does nothing with telemetry off, else None."""
     for m in re.finditer(r'\b(if|for)\s*\(', mask):
@@ -89,7 +95,7 @@ def _find(mask):
         head = mask[m.end():closed]
         if m.group(1) == 'for':
             parts = head.split(';')
-            if len(parts) != 3 or not _never(parts[1]) or not _pure(parts[0].replace('=', ' ')):
+            if len(parts) != 3 or not _never(parts[1]) or not _unseen(parts[0]):
                 continue
         elif not _never(head):
             continue
@@ -176,11 +182,17 @@ def _after_guard(text, mask, guard):
 
 def forwards(body):
     """The function a body only hands on to when telemetry is off, or None: stripped to one
-    call, or beginning with "if (!bc_tel_on) { call; return; }"."""
+    call, or beginning with "if (!bc_tel_on) { call; return; }". The call has to pass the
+    function's own parameters on, in order: with anything else it does something of its own."""
+    head = re.search(r'\(([^()]*)\)\s*\{', body)
+    takes = [] if not head or head.group(1).strip() in ('', 'void') else \
+        [(re.findall(r'\w+', part) or ['?'])[-1] for part in head.group(1).split(',')]
     inner = body[body.index('{') + 1:] if '{' in body else ''
-    m = re.match(r'\s*if\s*\(\s*!\s*bc_tel_on\s*\)\s*\{\s*(\w+)\s*\([^()]*\)\s*;\s*return\s*;\s*\}', inner) \
-        or re.match(r'\s*(\w+)\s*\([\w\s,]*\)\s*;\s*\}\s*$', inner)
-    return m.group(1) if m else None
+    m = re.match(r'\s*if\s*\(\s*!\s*bc_tel_on\s*\)\s*\{\s*(\w+)\s*\(([^()]*)\)\s*;\s*return\s*;\s*\}', inner) \
+        or re.match(r'\s*(\w+)\s*\(([\w\s,]*)\)\s*;\s*\}\s*$', inner)
+    if not m or [x.strip() for x in m.group(2).split(',') if x.strip()] != takes:
+        return None
+    return m.group(1)
 
 
 def nothing_left(body):

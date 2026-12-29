@@ -100,7 +100,8 @@ function holdsPage() {
   const pick = r.targets.map((x, i) => `<button type="button" data-holds="${i}" ${i === holdsTarget ? 'aria-current="page" style="border-color:var(--blue)"' : ''}>${esc(label(x))} <span class="faint">${esc(x.target.slice(0, 7))}</span></button>`).join(' ');
 
   const coarse = t.checks.filter(holdsCoarse).length;
-  const top = `<p style="font-size:17px">On ${esc(label(t))}, <b class="good">${n('holds') + n('ground')}</b> of ${t.checks.length} results we rely on still stand; <b class="bad">${n('old')}</b> were measured before code they rest on changed${n('differs') ? `, and <b class="bad">${n('differs')}</b> flown again no longer match` : ''}.</p>
+  const stale = d.failed ? `<p class="warn">What follows is from an earlier run: working it out again failed (${esc(d.failed === true ? 'sign in to read why' : d.failed)}).</p>` : '';
+  const top = `${stale}<p style="font-size:17px">On ${esc(label(t))}, <b class="good">${n('holds') + n('ground')}</b> of ${t.checks.length} results we rely on still stand; <b class="bad">${n('old')}</b> were measured before code they rest on changed${n('differs') ? `, and <b class="bad">${n('differs')}</b> flown again no longer match` : ''}.</p>
     <p class="dim">That does not make them wrong: nobody has confirmed them on this build.</p>
     <details data-k="holds:counts"><summary class="dim">The counts</summary>
       <p>${Object.keys(HOLDS).map(s => `${holdsMark(s)} <span class="num">${n(s)}</span> <span class="dim">${HOLDS[s][2]}</span>`).join(' &nbsp; ')}</p>

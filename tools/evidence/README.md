@@ -1,7 +1,9 @@
 # Evidence
 
 How sure are we, of what, on which build? Standard library Python; reads git, the records
-of docs/validation and the recordings, and writes only its own files in `~/.openbc/evidence`.
+of docs/validation and the recordings. The reports write only their own files in
+`~/.openbc/evidence` and the file named with `--json`; `judge` also writes
+`compared-renewal.txt` into each run it judges and appends to the shared `renewals.tsv`.
 
     python tools/evidence holds [--target REF] [--records REF] [CHECK...]
 
