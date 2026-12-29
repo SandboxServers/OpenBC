@@ -103,6 +103,7 @@ function seatsOf(m) {
 // Seconds since any machine was heard, when all are silent though the scheduler runs (alarms.py says the same).
 const silentFarm = () => { const l = (S.farm?.machines || []).map(m => now() - m.heard); return l.length > 1 && Math.min(...l) > 120 && now() - S.farm.written < 120 ? Math.min(...l) : 0; };
 // A total by how the fights are flown, a line each. What nobody said is a line of its own, so that they add up.
+const modTag = x => x.modded ? ' <span class="warn">modded</span>' : '';
 const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filter(k => k || by[k]).map(k => `<span class="kind"><i class="num">${by[k] || 0}</i> ${k || 'not known'}</span>`).join('');
 // Waiting fights that no machine takes as things are, by cause; the scheduler's own words are folded below.
 const STUCK = [[/^waits: /, 'waiting for proof that their scene comes out the same without a picture'], [/^only .* could take it/, 'waiting for a machine that is paused or silent'],
@@ -139,6 +140,8 @@ function capPanel() {
     body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
   }
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
+  const mods = [[all.filter(j => j.state === 'run' && j.modded).length, 'flying'], [queued.filter(j => j.modded).length, 'waiting'], [f.hour_modded, 'ended, last hour']].filter(x => x[0]);
+  if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
@@ -196,7 +199,7 @@ function airPanel() {
   const fly = jobs().filter(j => j.state === 'run').sort((a, b) => b.elapsed - a.elapsed);
   const rows = fly.map(j => {
     const part = Math.min(100, 100 * j.elapsed / j.typical), over = j.elapsed > Math.max(3 * j.typical, 600);
-    return `<div class="air"><span class="one" title="${esc(j.about || j.name)}">${over ? '<span class="bad">▲ </span>' : ''}${esc(j.scene)} <span class="faint">${j.server === 'stock' ? 'original' : 'ours'}</span></span>
+    return `<div class="air"><span class="one" title="${esc(j.about || j.name)}">${over ? '<span class="bad">▲ </span>' : ''}${esc(j.scene)} <span class="faint">${j.server === 'stock' ? 'original' : 'ours'}</span>${modTag(j)}</span>
       <span class="one dim">${esc((j.q.session || j.q.owner || '?').replace('OpenBC ', ''))} · ${esc(j.machine || 'here')}</span>
       <span class="bar"><i class="${over ? 'late' : 'doing'}" style="width:${part}%"></i></span><span class="num dim">${dur(j.elapsed)}</span></div>`;
   }).join('');
@@ -444,7 +447,7 @@ const VIEW = {
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
     const queueRow = q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
-      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}${modTag(j)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
         <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : esc(j.note || '')}</td></tr>`).join('');
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
@@ -454,7 +457,7 @@ const VIEW = {
     // What flies or broke stands open; what only waits is one line, however many queues it is.
     const calm = f.queues.filter(q => !q.jobs.some(j => j.state === 'run' || j.state === 'bad')), few = calm.length < 6 ? [] : calm;
     const queues = f.queues.filter(q => !few.includes(q)).map(queueRow).join('') + (few.length ? det('q:calm', 'fold', `<span>${few.length} queues only wait, ${plural(few.reduce((n, q) => n + q.jobs.filter(j => j.state === 'wait').length, 0), 'flight')}</span>`, few.map(queueRow).join('')) : '');
-    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
+    const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}${modTag(r)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');
     const slots = me.signed_in ? Object.entries(f.slots).map(([k, s]) => `<div class="row"><span class="grow">${k} fights at once on this PC: <b>${s.limit}</b></span>${btn('−', 'slots', {kind: k, value: Math.max(0, s.limit - 1)}, `Lower ${k} fights at once to ${s.limit - 1}?`)}${btn('+', 'slots', {kind: k, value: s.limit + 1}, `Raise ${k} fights at once to ${s.limit + 1}? Too many spoil the measurements.`)}</div>`).join('') : '';
     return `<div class="grid2"><div class="stack">${capPanel()}${slots ? panel('', 'Limits', null, slots) : ''}${panel('', 'Queues', 'flights', queues || '<p class="quiet">Nothing is queued.</p>')}</div>
