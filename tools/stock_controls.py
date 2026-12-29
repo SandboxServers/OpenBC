@@ -797,6 +797,13 @@ ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+
+
+def said(run, key):
+    """What a run says of one of ALIKE_RUNS or MAY_DIFFER, as it is held against others.
+    A link that only taps the packets, [0, 0], adds what no link adds."""
+    value = run.get(key)
+    return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
 # (see together). The original's own runs of a scene put a ship at rest in one place.
@@ -1467,7 +1474,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     if len(set(map(os.path.abspath, names + others))) < len(names + others):
         return refuse("a run is given twice")
     for key in ALIKE_RUNS:
-        values = {str(x.get(key)) for x in about}
+        values = {said(x, key) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
     if any(x.get("records", 1) >= 3 for x in about):
@@ -1559,7 +1566,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     for run in others:
         steps, x = load(run)
         unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
-                       if str(x.get(k)) != str(about[-1].get(k))] if about[0] else []
+                       if said(x, k) != said(about[-1], k)] if about[0] else []
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
                outside_limit(x) or invalid(steps, scene, x.get("other") == "bot"))
         if not why:
