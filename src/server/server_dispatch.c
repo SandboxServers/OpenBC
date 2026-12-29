@@ -3306,3 +3306,23 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_handle_peer_disconnect(slot, false);
     }
 }
+
+/* --- Set from outside the game --- */
+
+void bc_set_condition(int slot, int hp_index, f32 value)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    bc_ship_state_t *ship = &peer->ship;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    f32 max = 0.0f;
+    if (!cls || !ship->alive || !bc_ship_part(cls, hp_index, &max)) return;
+
+    f32 hp_snap[BC_MAX_SUBSYSTEMS];
+    memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
+    value = fminf(fmaxf(value, 0.0f), max);
+    if (hp_index == bc_ship_hull_index(cls)) bc_ship_set_hull_hp(ship, cls, value);
+    else ship->subsystem_hp[hp_index] = value;
+    bc_combat_check_lost(ship, cls);
+    if (ship->alive) generate_damage_events(slot, hp_snap, cls);
+    else lose_ship(slot, cls, hp_snap, -1);
+}
