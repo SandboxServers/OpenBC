@@ -112,13 +112,15 @@ static long size_of(const char *path)
     return size;
 }
 
-/* What was lost is told however late the server was.  Of the ten health updates,
- * those it had no time for are excused: no more than its stamps leave out, and no
- * more than it stood still. */
+/* What was lost is told however late the server was.  Holes in the stamps must be
+ * time it stood still, with three to spare for hiccups too short to be logged: a
+ * server that leaves updates out has far more.  Of the ten health updates, those it
+ * had no time for are excused. */
 static bool told_of_a_death(int lost, int health, int by_stamps, int by_ticks)
 {
     int excused = by_stamps < by_ticks ? by_stamps : by_ticks;
-    return lost >= 5 && health >= 1 && health + excused >= 10;
+    return lost >= 5 && health >= 1 && by_stamps <= by_ticks + 3 &&
+           health + excused >= 10;
 }
 
 /* "Add to repair list" as each player was told: the damaged system and the
@@ -849,6 +851,8 @@ cleanup:
 TEST(only_a_server_that_stood_still_is_excused)
 {
     ASSERT(told_of_a_death(9, 12, 0, 0));
+    ASSERT(told_of_a_death(9, 12, 3, 0));           /* short hiccups */
+    ASSERT(!told_of_a_death(9, 13, 13, 0));         /* enough arrive, over twice the time */
     ASSERT(!told_of_a_death(9, 6, 6, 0));           /* every second update left out */
     ASSERT(!told_of_a_death(9, 6, 6, 1));
     ASSERT(!told_of_a_death(9, 6, 0, 13));          /* late, but it left nothing out */
@@ -933,7 +937,7 @@ TEST(collision_death_is_told_like_stock)
          * that stood still in that time told of it less often. */
         late_t stood = late_ticks(server_log, log_from);
         bool told = told_of_a_death(lost, health, g_gaps[i].missed, stood.tenths);
-        if (!told || health < 10)
+        if (!told || health < 10 || g_gaps[i].missed > 0)
             printf("\n    %s: %d systems lost, %d health updates; its stamps leave room "
                    "for %d more (longest gap %.2f s), it stood still for %d tenths (longest "
                    "tick %u ms), told: %s\n    ", k_names[i], lost, health,
