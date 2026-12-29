@@ -140,7 +140,7 @@ class Everybody:
         self.folder, self.hosts, self.lock, self.files, self.made = folder, set(hosts), threading.Lock(), {}, collections.OrderedDict()
         self.battles = battle.Battles(store, ask) if store else None
         self.seen = seen.Seen(store, ask) if store else None
-        self.store, self.ask, self.own = store, ask, {}
+        self.store, self.ask, self.own, self.pause = store, ask, {}, 1.0
         self.any, self.costly, self.room = Rate(120, 6), Rate(30, 1), threading.BoundedSemaphore(3)
 
     def file(self, kind):
@@ -191,15 +191,29 @@ class Everybody:
         return any(r['run'] == run for r in ((self.own.get('battles') or (0, None))[1] or {}).get('runs', []))
 
     def once(self, key, seconds, make):
-        """An answer, packed, kept for all who ask the same."""
+        """An answer, packed, kept for all who ask the same. A store that refuses is asked once more;
+        after that the last good answer, not older than two minutes, is better than none."""
         with self.lock:
             at, body = self.made.get(key, (0, None))
             if body and time.time() - at < seconds:
                 return body
+        old = body if time.time() - at < 120 else None
         if not self.room.acquire(timeout=8):
+            if old:
+                return old
             raise TimeoutError
         try:
-            got = make()
+            for last in (False, True):
+                try:
+                    got = make()
+                    break
+                except (RuntimeError, OSError) as e:
+                    print(time.strftime('%H:%M:%S'), key[0] if isinstance(key, tuple) else key, e, flush=True)
+                    if last and old:
+                        return old
+                    if last:
+                        raise
+                    time.sleep(self.pause)
             body = gzip.compress(json.dumps(got, default=str).encode(), 5) if got is not None else None
         finally:
             self.room.release()

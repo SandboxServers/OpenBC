@@ -6,6 +6,7 @@ import collections
 import concurrent.futures
 import contextlib
 import copy
+import gzip
 import hashlib
 import http.client
 import http.server
@@ -1441,6 +1442,22 @@ class Public(unittest.TestCase):
         self.server.of = of
         self.assertEqual(self.ask('/api/battle?run=other')[0], 404)
         self.assertEqual(asked, [])
+
+    def test_a_store_that_refuses_is_asked_again_and_then_the_last_answer_serves(self):
+        said, self.of.pause = [RuntimeError('no'), {'a': 1}, RuntimeError('no'), RuntimeError('no'), RuntimeError('no'), RuntimeError('no')], 0
+
+        def make():
+            got = said.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        with contextlib.redirect_stdout(io.StringIO()):
+            first = self.of.once('k', 0, make)
+            self.assertEqual(json.loads(gzip.decompress(first)), {'a': 1})
+            self.assertEqual(self.of.once('k', 0, make), first)
+            self.of.made.clear()
+            with self.assertRaises(RuntimeError):
+                self.of.once('k', 0, make)
 
     def test_the_board_sends_the_tables_once_and_the_state_each_time(self):
         class Board:
