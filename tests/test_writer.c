@@ -2,6 +2,7 @@
 #include "test_util.h"
 #include "openbc/log.h"
 #include "openbc/writer.h"
+#include "openbc/track.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -95,7 +96,31 @@ TEST(a_writer_that_never_comes_back_is_given_up)
     nap(1800);                                  /* let it finish before the program does */
 }
 
+/* The bot's and the server's track: queued rows are all there after switching back. */
+TEST(a_threaded_track_is_whole_when_it_is_closed)
+{
+    const char *path = "test_writer_track.tsv";
+    ASSERT(bc_track_open(path));
+    bc_track_threaded(true);
+    bc_track_row_t row;
+    memset(&row, 0, sizeof(row));
+    row.source = "bot";
+    row.kind = "ship";
+    row.name = "Cy";
+    for (int i = 0; i < 500; i++) bc_track_write(&row);
+    ASSERT(bc_track_dropped() == 0);
+    bc_track_close();
+    FILE *f = fopen(path, "rb");
+    ASSERT(f != NULL);
+    int lines = 0, ch;
+    while ((ch = fgetc(f)) != EOF) lines += ch == '\n';
+    fclose(f);
+    remove(path);
+    ASSERT_EQ_INT(lines, 501);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_threaded_track_is_whole_when_it_is_closed);
     RUN(a_writer_that_hangs_holds_up_no_tick);
     RUN(a_full_queue_drops_whole_lines_and_counts_them);
     RUN(a_writer_that_never_comes_back_is_given_up);
