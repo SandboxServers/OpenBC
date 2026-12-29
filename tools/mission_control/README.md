@@ -104,6 +104,23 @@ Addresses to link to, each part percent-encoded:
 | a machine | `#fleet/<name>` |
 | a flight, step, ship or shot | `#forensics/<flight>/<step>/<ship or shot>` |
 
+## Who waits for whom, findings, and what changed
+
+The Sessions view draws `waiting for: SESSION: what` of `shared/status/<stream>.md`, one per line, SESSION
+a stream or `owner`. A line in another form is listed, not guessed at. Findings are the files
+`shared/findings/<date>-<session>-<short-name>.md`; one with `taken back:` stays and says why.
+
+"Since you last looked" counts from the end of the last visit: a visit ends when nobody signed in has
+touched the page for half an hour. What was closed, reopened, found, taken back, merged and solved
+is taken from the validation tables' history, the findings and the page's own log.
+
+## Telemetry health
+
+`#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
+numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
+before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
+`producer_health`, `producers`, `growth` and `kept_check` once a minute.
+
 ## Who may do what
 
 Only this PC (by `127.0.0.1` or `localhost`) and the configured networks get any answer, and only
@@ -125,7 +142,8 @@ when asked for by their own address.
   one address lock it for five minutes.
 - **Another site's page** cannot act or sign in: a request needs our own `Origin` and a JSON body,
   an action also the token of the sign-in, and a request under another host name is refused.
-- **A request sent twice** is done once: each action carries an id of its own.
+- **A request sent twice** is done once: each action carries an id of its own. The server remembers
+  the last 2000 and only while it runs, so one sent again after a restart would be done again.
 - **What this does not protect against:** it is plain HTTP. Whoever can listen on the home network
   can read the passcode as it is typed, or the cookie and token, and then act as you. Cookies are
   also not kept to one port: another web server on the same address would be sent ours. Keep it to
@@ -133,7 +151,9 @@ when asked for by their own address.
 
 ## The actions
 
-A fixed list (`actions.py`); every attempt is written to `actions.log`.
+A fixed list (`actions.py`); every one tried by somebody signed in is written to
+`actions.log`, with how it ended, and every sign-in. Requests turned away before that (no valid
+token, or the id of an earlier request) are not.
 
 | action | does | through |
 |---|---|---|

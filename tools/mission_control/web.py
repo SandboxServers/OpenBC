@@ -22,7 +22,7 @@ FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascrip
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/app.css': ('app.css', 'text/css')}
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
-       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls'}
+       'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'telemetry'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -54,6 +54,8 @@ def public(snap):
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
+    if out.get('findings') is not None:
+        out['findings'] = []
     out['alarms'] = []
     for a in snap.get('alarms', []):
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
@@ -74,6 +76,9 @@ def public(snap):
     for m, full in zip((out.get('farm') or {}).get('machines', []), (snap.get('farm') or {}).get('machines', [])):
         if full.get('by_hand'):
             m['by_hand'] = {'since': full['by_hand'].get('since', 0), 'why': ''}
+        if full.get('by_hand') or full.get('paused'):   # the scheduler repeats the reason here
+            m['waits'] = 'paused by hand' if full.get('by_hand') else 'takes no new work'
+            m['paused'] = full.get('paused') and 'takes no new work'
     return out
 
 
@@ -160,6 +165,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 got = of.run(case, key, bool(signed)) if key is not None else of.check(case)
             return self.say(200, got if signed else scrub(got)) if got else self.say(404, {'error': 'not on record'})
+        if url.path == '/api/handover':
+            if not signed:
+                return self.say(403, {'error': 'sign in to read what changed'})
+            # Only somebody at the page counts as a look, not a page left open or a picture of it.
+            if query.get('here') == ['1'] and 'Headless' not in self.headers.get('User-Agent', ''):
+                app.board.looks.look()
+            return self.say(200, app.board.handover())
         if url.path == '/api/series':
             names = [n for n in query.get('names', [''])[0].split(',') if n.replace('_', '').isalnum()][:8]
             hours = max(1, min(24 * 60, int(query.get('hours', ['24'])[0] or 24)))

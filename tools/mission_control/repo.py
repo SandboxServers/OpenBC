@@ -75,13 +75,16 @@ def look(config):
 
 
 def pulls(config):
-    """Open pull requests and those of the last week, with the branches each open one holds."""
+    """All open pull requests and the newest closed ones, with the branches each open one holds."""
     repo = config.repo
     fields = 'number,title,state,headRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,' \
              'updatedAt,mergedAt,url,latestReviews'
-    listed = json.loads(run(['gh', 'pr', 'list', '--state', 'all', '--limit', '15', '--json', fields], repo))
+    listed = {}                 # all that are open, however many, and some that no longer are
+    for state, most in (('closed', '15'), ('open', '200')):
+        for pr in json.loads(run(['gh', 'pr', 'list', '--state', state, '--limit', most, '--json', fields], repo)):
+            listed[pr['number']] = pr
     out = []
-    for pr in listed:
+    for _, pr in sorted(listed.items(), reverse=True):
         waits, failed = waits_for(pr) if pr['state'] == 'OPEN' else ([], [])
         holds = []
         if pr['state'] == 'OPEN':
@@ -105,6 +108,14 @@ def unshipped(config, branches, pulls_list, days=4):
     commits another listed one holds too is named there ("in"), not on its own line."""
     heads = [p['head'] for p in pulls_list if p['state'] == 'open' and p.get('head')]
     merged = {p['branch'] for p in pulls_list if p['state'] == 'merged'}
+    def here(head):
+        try:
+            run(['git', 'cat-file', '-e', head + '^{commit}'], config.repo)
+            return True
+        except subprocess.CalledProcessError:
+            return False                            # it has not been fetched
+
+    heads = [h for h in heads if here(h)]
     now, found = time.time(), []
     for b in branches:
         if not b['ahead'] or b['name'] == 'main' or b['name'].startswith('scratch/') or now - b['at'] > days * 86400:
@@ -114,11 +125,8 @@ def unshipped(config, branches, pulls_list, days=4):
         try:
             ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main', *heads],
                       config.repo).split()
-        except subprocess.CalledProcessError:       # a head that has not been fetched
-            try:
-                ids = run(['git', 'rev-list', '--no-merges', b['name'], '--not', 'origin/main'], config.repo).split()
-            except subprocess.CalledProcessError:   # the branch was deleted since it was listed
-                continue
+        except subprocess.CalledProcessError:       # the branch was deleted since it was listed
+            continue
         if ids:
             # Never more unpushed than are listed: what a pull request holds is on the server.
             found.append((dict(b, commits=len(ids), unpushed=min(b['unpushed'], len(ids)), holds=[]), set(ids)))

@@ -70,6 +70,18 @@ def test_nothing_to_compare_with_is_said_and_finds_nothing():
         assert said["sessions"]["ours"] == [] and said["without captures"] == ["b"]
 
 
+def test_sessions_of_one_name_and_size_are_told_apart():
+    with tempfile.TemporaryDirectory() as tmp:
+        one, two, state = (os.path.join(tmp, x) for x in ("one", "two", "s"))
+        session(one, "a", "original", [CHAT])
+        session(two, "a", "ours", [CHAT])
+        sizes = [os.path.getsize(os.path.join(x, "a", "records.zip")) for x in (one, two)]
+        assert sizes[0] == sizes[1], sizes
+        campaign.main([one, two, "--state", state])
+        with open(os.path.join(state, "findings.json"), encoding="utf-8") as f:
+            assert json.load(f)["sessions"] == {"original": ["a"], "ours": ["a"]}
+
+
 def test_the_same_on_both_sides_is_no_finding():
     with tempfile.TemporaryDirectory() as tmp:
         root, state = os.path.join(tmp, "c"), os.path.join(tmp, "s")
