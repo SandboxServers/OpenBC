@@ -148,7 +148,7 @@ bool bc_console_do(const char *line)
         const char *name = words + 5;
         while (*name == ' ') name++;
         done = bc_boot_by_name(name);
-        bc_log_say("console", done ? "kicked %s" : "nobody here is called %s", name);
+        bc_log_say("console", done ? "kicked %s" : "kicked nobody: no one player is called %s", name);
     } else {
         done = false;
         bc_log_say("console", "commands: players, kick NAME");

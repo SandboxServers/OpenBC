@@ -559,22 +559,41 @@ TEST(hits_between_two_charges_bleed_alike)
 
 /* Where shots of a stock server met the shields of a Sovereign that sat still: points
  * in its own frame, from astern. */
+static bool goes_past(const bc_ship_state_t *ship, int bank)
+{
+    bool past[BC_MAX_PHASER_BANKS];
+    bc_combat_release_past_shields(ship, past);
+    return past[bank];
+}
+
+static int how_many_past(const bc_ship_state_t *ship)
+{
+    int n = 0;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) n += goes_past(ship, bank);
+    return n;
+}
+
 /* Letting go of several banks, only the first one's last damage meets the shields. */
 TEST(past_the_first_bank_a_release_goes_through_the_shields)
 {
     bc_ship_state_t ship;
     memset(&ship, 0, sizeof(ship));
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ASSERT_EQ_INT(how_many_past(&ship), 0);
     ship.phaser_firing[2] = true;
     ship.phaser_lit[2] = 1.0f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ASSERT_EQ_INT(how_many_past(&ship), 0);
     ship.phaser_firing[3] = ship.phaser_firing[5] = true;
     ship.phaser_lit[3] = ship.phaser_lit[5] = 1.0f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+    ASSERT(goes_past(&ship, 3) && goes_past(&ship, 5) && how_many_past(&ship) == 2);
 
     /* A beam still charging up is not the first: the one after it meets the shields. */
     ship.phaser_lit[2] = 0.1f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 1 << 5);
+    ASSERT(goes_past(&ship, 5) && how_many_past(&ship) == 1);
+
+    /* a mod's ship has more banks than a number has bits */
+    ship.phaser_firing[BC_MAX_PHASER_BANKS - 1] = true;
+    ship.phaser_lit[BC_MAX_PHASER_BANKS - 1] = 1.0f;
+    ASSERT(goes_past(&ship, BC_MAX_PHASER_BANKS - 1) && how_many_past(&ship) == 2);
 
     /* One gone past them hurts the hull and leaves every facing as it was. */
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);

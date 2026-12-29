@@ -1433,7 +1433,8 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
 
 /* One hit for each bank whose beam did damage. */
 static void apply_phaser_hits(int shooter_slot, int target_slot,
-                              const f32 hits[BC_MAX_PHASER_BANKS], u32 past_shields)
+                              const f32 hits[BC_MAX_PHASER_BANKS],
+                              const bool past_shields[BC_MAX_PHASER_BANKS])
 {
     const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
     const bc_ship_class_t *cls =
@@ -1457,7 +1458,7 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
                             bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
-                            (past_shields >> bank) & 1u, NULL, 0);
+                            past_shields[bank], NULL, 0);
     }
 }
 
@@ -1472,7 +1473,8 @@ static void release_phasers(int shooter_slot)
     if (target && target->object_id != target_id) target = NULL;
 
     f32 hits[BC_MAX_PHASER_BANKS];
-    u32 past = bc_combat_release_past_shields(&shooter->ship);
+    bool past[BC_MAX_PHASER_BANKS];
+    bc_combat_release_past_shields(&shooter->ship, past);
     bc_combat_phaser_release(&shooter->ship,
                              bc_registry_get_ship(&g_registry, shooter->class_index),
                              target, hits);

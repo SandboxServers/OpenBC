@@ -728,6 +728,19 @@ TEST(a_player_put_out_holds_no_beams)
     snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
     snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
     ASSERT(!bc_boot_by_name("Beta_Tw"));
+
+    /* the exact name goes before one that can only be typed like it, whoever came first */
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del Ta");
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del_Ta");
+    ASSERT(bc_boot_by_name("Del_Ta"));
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_REFUSED);
+    g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del\xe9Ta");
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del\xe8Ta");
+    ASSERT(!bc_boot_by_name("Del?Ta"));        /* either: neither */
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_LOBBY);
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_EMPTY;
     ASSERT(!bc_boot_by_name("Gamma"));
     ASSERT(!bc_console_do("kick"));
     ASSERT(!bc_console_do("kick Gamma"));

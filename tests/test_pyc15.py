@@ -66,6 +66,30 @@ def test_branches_and_loops_come_back():
                     "\telse:\n\t\tbreak\n"), text
 
 
+def code(ops, consts, names=(), local=(), args=0, flags=0):
+    return (b"c" + struct.pack("<4h", args, len(local), 4, flags) + obj(b"".join(ops))
+            + obj(consts) + obj(names) + obj(local) + obj("made.py") + obj("f")
+            + struct.pack("<h", 1) + obj(b""))
+
+
+def test_functions_keep_their_signature_and_a_body():
+    # def f(a, *more, **named): pass
+    made = code([op(100, 0), op(83)], (None,), (), ("a", "more", "named"), 1, 4 | 8)
+    ops = [op(100, 0), op(132, 0), op(90, 0), op(100, 1), op(83)]
+    marker = "@@FUNCTION@@"
+    data = pyc(ops, (marker, None), ("f",)).replace(obj(marker), made)
+    text = read(data)
+    assert text == "def f(a, *more, **named):\n\tpass\n", text
+
+
+def test_a_dictionary_keeps_its_items():
+    # d = {"a": 1}; d["b"] = 2
+    ops = [op(104, 0), op(4), op(100, 0), op(2), op(100, 1), op(60), op(90, 0),
+           op(100, 2), op(101, 0), op(100, 3), op(60), op(100, 4), op(83)]
+    text = read(pyc(ops, (1, "a", 2, "b", None), ("d",)))
+    assert text == 'd = {"a": 1}\nd["b"] = 2\n', text
+
+
 def test_what_cannot_be_said_is_marked_and_the_rest_kept():
     ops = [op(86), op(101, 0), op(131, 0), op(1), op(100, 0), op(83)]
     text = read(pyc(ops, (None,), ("Go",)))

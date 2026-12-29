@@ -2299,6 +2299,9 @@ def main():
     clashes = scenes.shared_addresses(scenes.SCENES[a.scene][-1])
     if clashes:
         ap.error(f"scene {a.scene}: two on one address: " + "; ".join(sorted(set(clashes))))
+    if a.other == "bot" and any(r["do"].split()[:3] == ["host", "boot", "Beta"]
+                                for r in scenes.SCENES[a.scene][-1]["steps"]):
+        ap.error(f"scene {a.scene} throws out Beta's game: not with --other bot")
     if a.manual:
         other = [r["do"] for r in scenes.SCENES[a.scene][-1]["steps"] if r["do"] not in ASK]
         if other or a.minimize:
