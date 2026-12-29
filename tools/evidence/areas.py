@@ -77,7 +77,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
      r'start_new_round', 'wrecks round ships updates'),
     (r'bc_seat_wait_tick', 'join ships updates'),
-    (r'bc_send_ship_as_it_is', 'transport ships updates'),
+    (r'bc_send_ship_as_it_is', 'join transport ships updates'),
     (r'bc_server_ships_tell_all', 'ai ships updates'),
     (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
     (r'numbers_known|note_numbers', 'ships updates wrecks'),
