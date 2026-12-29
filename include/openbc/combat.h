@@ -334,6 +334,11 @@ bool bc_cloak_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
  * is. True when the cloak starts now. */
 bool bc_cloak_resume(bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
+/* The owner has switched the cloak off: stops it, and whatever was still to start. True
+ * if the cloak asked for had started, so that the shields were lowered for it; if not, they
+ * are as their owner left them. */
+bool bc_cloak_cancel(bc_ship_state_t *ship);
+
 /* Begin decloaking. Ship becomes visible but shields/weapons stay offline
  * until transition completes (vulnerability window).
  * Returns false if not cloaked/cloaking. */
