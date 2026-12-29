@@ -94,7 +94,8 @@ class Farm(lane.SchedulerLane):
             if record["state"] == "leased":
                 record["heard"] = time.time()
         for record in self.queue.values():      # from before these were asked
-            for key, value in (("draw", False), ("tap", False), ("link", {})):
+            for key, value in (("draw", False), ("tap", False), ("link", {}),
+                               ("runner", "scene")):
                 record["job"].setdefault(key, value)
         self.machines = wire.read_json(self.path("machines.json"), {})
         for machine in self.machines.values():  # paired before newcomers were marked
