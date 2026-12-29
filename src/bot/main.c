@@ -75,6 +75,8 @@ typedef struct {
     int  dealt;               /* of them */
     bool cloak_told;          /* the cloak as the last full update had it */
     int  shown_move;
+    u64  died_trace;            /* of the packet that showed its ship lost */
+    u32  died_conn;
     u32  told_view[RC_MAX_SHIPS];   /* telemetry: the view of each as last told */
 } bot_t;
 
@@ -231,7 +233,7 @@ static void on_torpedo(bot_t *b, const u8 *payload, int len)
     }
 }
 
-static void on_message(void *ctx, const u8 *payload, int len)
+static void take_message(void *ctx, const u8 *payload, int len)
 {
     bot_t *b = (bot_t *)ctx;
     u32 now = bc_ms_now();
@@ -267,6 +269,17 @@ static void on_message(void *ctx, const u8 *payload, int len)
             snprintf(hex + 3 * i, sizeof(hex) - (size_t)(3 * i), " %02X", payload[i]);
         LOG_WARN("bot", "%s: could not decode a message (opcode 0x%02X, "
                  "%d bytes):%s", b->net.name, payload[0], len, hex);
+    }
+}
+
+static void on_message(void *ctx, const u8 *payload, int len)
+{
+    bot_t *b = (bot_t *)ctx;
+    take_message(ctx, payload, len);
+    /* The death is told at the bot's next step: keep what showed it. */
+    if (b->flying && !b->died_trace) {
+        const rc_ship_t *me = own_ship(b);
+        if (!me || me->exploding) bc_tel_cause_get(&b->died_trace, &b->died_conn);
     }
 }
 
@@ -540,9 +553,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     learn_health(b, me);
     const bot_contact_t *target = bot_mind_tick(&b->mind, &b->ship, &self, others,
                                                 count, dt, emit, b);
-    if (b->mind.move_count > moves)
-        TEL("bot.move", b->net.slot, TEL_WHO("bot", b->net.name), TEL_N("move", b->mind.move),
-            TEL_S("name", bot_move_name(b->mind.move)), TEL_N("seconds", b->mind.move_sec));
+    bot_mind_tell(&b->mind, b->net.slot, b->net.name, moves);
     if (b->mind.move_count > moves && (int)b->mind.move != b->shown_move) {
         b->shown_move = (int)b->mind.move;
         LOG_DEBUG("bot", "%s: %s", b->net.name, bot_move_name(b->mind.move));
@@ -615,8 +626,12 @@ static void fly(bot_t *b, u32 now, f32 dt)
 {
     rc_ship_t *me = own_ship(b);
     if (!me || me->exploding) {
+        bc_tel_cause(b->died_trace, b->died_conn);
         LOG_INFO("bot", "%s: destroyed by player %d", b->net.name,
                  me ? (int)me->killer : -1);
+        bc_tel_cause(0, 0);
+        b->died_trace = 0;
+        b->died_conn = 0;
         b->flying = false;
         b->spawn_due = true;
         /* Not into its own wreck: the game throws overlapping ships far apart. */

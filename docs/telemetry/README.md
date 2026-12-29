@@ -14,7 +14,8 @@ or in `server.toml`:
     [telemetry]
     address  = "file:telemetry.jsonl"
     user     = "writer"          # for http
-    password = ""                # or OPENBC_TELEMETRY_PASSWORD
+    password = ""                # or OPENBC_TELEMETRY_PASSWORD; unencrypted, so only to
+                                 # 127.0.0.1 unless OPENBC_TELEMETRY_PLAIN_PASSWORD=1
     run      = ""                # names this session; made up if empty
     machine  = ""
     scene    = ""

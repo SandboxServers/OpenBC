@@ -396,6 +396,7 @@ typedef struct {
     size_t len, size;
     u32    rows;
     u32    own;         /* of them, the program's own numbered rows */
+    bool   cut;         /* no memory for a part of the row being written */
 } buf_t;
 
 static void put(buf_t *b, const char *s, size_t n)
@@ -404,7 +405,10 @@ static void put(buf_t *b, const char *s, size_t n)
         size_t size = b->size ? b->size * 2 : BATCH_BYTES * 2;
         while (size < b->len + n + 1) size *= 2;
         char *data = realloc(b->data, size);
-        if (!data) return;
+        if (!data) {
+            b->cut = true;
+            return;
+        }
         b->data = data;
         b->size = size;
     }
@@ -480,10 +484,21 @@ static void put_row_start(buf_t *b, u64 mono_us, u64 seq, const char *event)
 }
 
 /* One record as one line. */
-static void put_record(buf_t *b, const u8 *rec)
+/* The row begun at `at` is whole, or gone again. */
+static bool whole(buf_t *b, size_t at)
+{
+    if (!b->cut) return true;
+    b->cut = false;
+    b->len = at;
+    if (b->data) b->data[at] = '\0';
+    return false;
+}
+
+static bool put_record(buf_t *b, const u8 *rec)
 {
     rec_head_t h;
     memcpy(&h, rec, sizeof(h));
+    const size_t at = b->len;
     put_row_start(b, h.mono_us, h.seq, h.event);
     putf(b, ",\"tick\":%llu,\"game_time\":%.3f,\"slot\":%d,\"other\":%d",
          (unsigned long long)h.tick, h.game_time, (int)h.slot, (int)h.other);
@@ -518,8 +533,10 @@ static void put_record(buf_t *b, const u8 *rec)
         put(b, "}", 1);
     }
     puts_(b, "}\n");
+    if (!whole(b, at)) return false;
     b->rows++;
     b->own++;
+    return true;
 }
 
 static bool ring_take(u8 *rec)
@@ -661,7 +678,7 @@ static void *sender(void *unused)
 {
     (void)unused;
     static u8 rec[RECORD_MAX];
-    buf_t b = { NULL, 0, 0, 0, 0 };
+    buf_t b = { NULL, 0, 0, 0, 0, false };
     u32 began = 0, stop_began = 0;
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
@@ -678,7 +695,10 @@ static void *sender(void *unused)
         if (!tries) {
             while (b.len < BATCH_BYTES && ring_take(rec)) {
                 if (!b.len) began = now;
-                put_record(&b, rec);
+                if (!put_record(&b, rec)) {
+                    lost_rows++;
+                    atomic_fetch_add(&g_undelivered, 1);
+                }
                 rec_head_t h;
                 memcpy(&h, rec, sizeof(h));
                 u64 age = bc_us_now() - h.mono_us;
@@ -687,16 +707,18 @@ static void *sender(void *unused)
             u64 dropped = atomic_load(&g_dropped) + lost_rows;
             if (dropped != reported) {
                 if (!b.len) began = now;
+                const size_t at = b.len;
                 put_row_start(&b, bc_us_now(), 0, "telemetry.lost");
                 putf(&b, ",\"n\":{\"rows\":%llu,\"in_all\":%llu}}\n",
                      (unsigned long long)(dropped - reported), (unsigned long long)dropped);
-                b.rows++;
+                if (whole(&b, at)) b.rows++;
                 reported = dropped;
             }
         }
         /* How the telling itself goes. seq 0: not one of the program's own rows. */
         if (!tries && now - beat >= BEAT_MS) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.heartbeat");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu,\"ring\":%llu,\"ring_peak\":%llu,"
                      "\"ring_size\":%u,\"lag_ms\":%.3f,\"sent_rows\":%llu,\"sent_bytes\":%llu,"
@@ -706,7 +728,7 @@ static void *sender(void *unused)
                  (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
                  (double)lag_us / 1000.0, (unsigned long long)sent_rows,
                  (unsigned long long)sent_bytes, (now - beat) / 1000.0);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             beat = now;
             lag_us = 0;
             sent_rows = sent_bytes = 0;     /* of each interval, as "seconds" is */
@@ -714,10 +736,11 @@ static void *sender(void *unused)
         bool empty = atomic_load(&g_head) == atomic_load(&g_tail);
         if (stopping && empty && !said_end && !tries) {
             if (!b.len) began = now;
+            const size_t at = b.len;
             put_row_start(&b, bc_us_now(), 0, "telemetry.end");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu}}\n",
                  (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported);
-            b.rows++;
+            if (whole(&b, at)) b.rows++;
             said_end = true;
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
@@ -763,6 +786,14 @@ static void *sender(void *unused)
 static void copy(char *to, size_t size, const char *from)
 {
     snprintf(to, size, "%s", from ? from : "");
+}
+
+/* The connection is not encrypted. */
+static bool this_machine(const char *host)
+{
+    if (!strcmp(host, "localhost") || !strcmp(host, "::1") || !strcmp(host, "[::1]"))
+        return true;
+    return !strncmp(host, "127.", 4) && strspn(host, "0123456789.") == strlen(host);
 }
 
 static bool open_sink(const char *sink)
@@ -816,6 +847,13 @@ bool bc_tel_start(const bc_tel_config_t *c)
     /* g_ring still there: a stop gave up on a stuck sender, which still owns it. */
     if (bc_tel_on || g_ring || !c || !c->sink || !c->sink[0]) return false;
     if (!open_sink(c->sink)) return false;
+    const char *plain = getenv("OPENBC_TELEMETRY_PLAIN_PASSWORD");
+    if (!g_file && c->password && c->password[0] && !this_machine(g_host) &&
+        !(plain && !strcmp(plain, "1"))) {
+        LOG_ERROR("telemetry", "The password would cross the network unencrypted: go through "
+                               "a tunnel to 127.0.0.1, or set OPENBC_TELEMETRY_PLAIN_PASSWORD=1");
+        return false;
+    }
 
     u32 want = c->ring_bytes ? c->ring_bytes : RING_DEFAULT;
     g_ring_size = 4096;

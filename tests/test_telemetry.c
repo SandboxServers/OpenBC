@@ -109,11 +109,13 @@ TEST(the_heartbeat_is_a_whole_row)
 {
     ASSERT(start(false, 0));
     TEL("one", -1, TEL_N("x", 1));
+    for (int i = 0; i < 600 && !strstr(read_out(), "\"telemetry.heartbeat\""); i++) {
 #ifdef _WIN32
-    Sleep(5600);
+        Sleep(50);
 #else
-    usleep(5600000);
+        usleep(50000);
 #endif
+    }
     bc_tel_stop(3000);
     const char *t = read_out(), *beat = strstr(t, "\"event\":\"telemetry.heartbeat\"");
     ASSERT(beat != NULL);
@@ -127,6 +129,15 @@ TEST(the_heartbeat_is_a_whole_row)
 }
 
 /* Nothing takes them: however the stop ends, every row told is counted as lost. */
+TEST(a_password_stays_on_this_machine)
+{
+    const bc_tel_config_t elsewhere = { .sink = "http://192.0.2.1:9", .run = "r", .password = "p" };
+    const bc_tel_config_t posing = { .sink = "http://127.example:9", .run = "r", .password = "p" };
+    ASSERT(!bc_tel_start(&elsewhere));
+    ASSERT(!bc_tel_start(&posing));
+    ASSERT(!bc_tel_on);
+}
+
 TEST(what_never_arrives_is_counted)
 {
     const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "lost", .source = "server" };
@@ -192,6 +203,7 @@ TEST_MAIN_BEGIN()
     RUN(names_and_bytes_are_hidden_unless_asked_for);
     RUN(what_does_not_fit_is_dropped_and_counted);
     RUN(the_heartbeat_is_a_whole_row);
+    RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
 TEST_MAIN_END()

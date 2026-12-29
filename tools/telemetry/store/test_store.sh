@@ -85,6 +85,18 @@ ask "INSERT INTO openbc.dropping SELECT * REPLACE (toUInt8(tier - 2) AS tier) FR
 saved=$(ask "SELECT count() FROM openbc.events WHERE tier >= 2")
 sh cap.sh >/dev/null
 check "a cut-short run saves nothing twice" "$saved" "SELECT count() FROM openbc.events WHERE tier >= 2"
+# One recording loaded under two names, both kept: the second is not taken for the first.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('twin-a', 'test'), ('twin-b', 'test')"
+for twin in twin-a twin-b; do
+    ask "INSERT INTO openbc.events (ts, run, source, event, proc, seq)
+         SELECT toStartOfDay(now64(6) - INTERVAL 21 DAY) + number, '$twin', 'server', 'tick', 77, number + 1
+         FROM numbers(100)"
+    sh cap.sh >/dev/null
+done
+check "both are kept" "100	100" "SELECT countIf(run = 'twin-a'), countIf(run = 'twin-b') FROM openbc.events WHERE tier = 3"
+ask "ALTER TABLE openbc.events DELETE WHERE run IN ('twin-a', 'twin-b') SETTINGS mutations_sync = 1"
+for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run IN ('twin-a', 'twin-b')"; done
+
 # The writer of the rescue refused, as a full disk refuses it.
 ask "INSERT INTO openbc.keep (run, why) VALUES ('full', 'test')"
 fill 20 full; fill 19 nobody
