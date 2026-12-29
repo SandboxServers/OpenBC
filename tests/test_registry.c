@@ -8,6 +8,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -1407,6 +1408,26 @@ TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
     ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
 }
 
+TEST(a_part_of_itself_is_refused)
+{
+    static const char *const data =
+        "{\"ships\":[{\"name\":\"Knot\",\"subsystems\":["
+        "{\"name\":\"A\",\"type\":\"phaser\",\"max_condition\":1},"
+        "{\"name\":\"B\",\"type\":\"phaser\",\"max_condition\":1}],"
+        "\"serialization_list\":["
+        "{\"name\":\"A\",\"format\":\"base\",\"children\":[{\"name\":\"B\"}]},"
+        "{\"name\":\"B\",\"format\":\"base\",\"children\":[{\"name\":\"A\"}]}]}]}";
+    const char *path = "test_registry_knot.json";
+    FILE *f = fopen(path, "wb");
+    ASSERT(f != NULL);
+    fputs(data, f);
+    fclose(f);
+    static bc_game_registry_t reg;
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    ASSERT(!loaded);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
@@ -1474,4 +1495,5 @@ TEST_MAIN_BEGIN()
     RUN(repair_no_duplicates);
     RUN(disabled_is_below_the_threshold_or_every_part);
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
+    RUN(a_part_of_itself_is_refused);
 TEST_MAIN_END()
