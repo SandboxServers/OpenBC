@@ -33,6 +33,10 @@ KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged FROM '
 # Only what a program told itself; what else is missing shows in SENDERS alone.
 LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
         'FROM openbc.lost_by_session FORMAT JSON')
+# How many rows a program wrote to its file; older builds do not tell.
+FILED = ("SELECT run, source, sum(rows) AS filed FROM (SELECT run, source, proc, max(n['spooled_in_all']) AS rows FROM openbc.events "
+         "WHERE event = 'telemetry.heartbeat' AND ts > now() - INTERVAL 2 DAY AND mapContains(n, 'spooled_in_all') GROUP BY run, source, proc) "
+         'GROUP BY run, source FORMAT JSON')
 WORDS = ('run', 'source', 'server', 'machine', 'build', 'scene')
 
 
@@ -58,7 +62,7 @@ def state_of(p):
     return 'gaps' if p['missing'] > 0 or p['lost'] > 0 else 'whole'
 
 
-def losses(senders, told):
+def losses(senders, told, filed=()):
     """By run and source: rows lost for good, and rows that have not arrived: a sender that
     gets no answer writes them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
     out = {}
@@ -72,7 +76,9 @@ def losses(senders, told):
     for r in told:
         x = of(r['run'], r['source'])
         x['lost'], x['last'] = max(x['lost'], float(r['lost'])), float(r['last'])
+    files = {(r['run'], r['source']): float(r['filed']) for r in filed}
     for x in out.values():
+        x['filed'] = files.get((x['run'], x['source']))
         x['away'] = max(x.pop('missing') - x['lost'], 0)
         x['share'] = min((x['lost'] + x['away']) / x['told'], 1) if x['told'] else None
     return sorted((x for x in out.values() if x['lost'] or x['away']), key=lambda x: -x['lost'] - x['away'])
@@ -97,7 +103,7 @@ def health(path, ask=ask_store):
                         'state': min((p['state'] for p in senders), key=order.index),
                         'arrived': 1 - missing / told if told else None})
         growth, kept = rows(GROWTH)[0], rows(KEPT)[0]
-        return {'lost': losses([p for r in out for p in r['senders']], rows(LOST)),
+        return {'lost': losses([p for r in out for p in r['senders']], rows(LOST), rows(FILED)),
                 'runs': sorted(out, key=lambda r: -r['last']), 'kept': int(kept['kept']), 'damaged': int(kept['damaged']),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)

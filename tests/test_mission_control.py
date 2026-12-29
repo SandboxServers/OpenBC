@@ -828,7 +828,7 @@ class Telemetry(unittest.TestCase):
                          'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0, 'ahead': -1}, **more)
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
-                   telemetry.LOST: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
+                   telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
         got = telemetry.health(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': answers[request.data.decode()]}).encode()))
         runs = {r['run']: r for r in got['runs']}
         self.assertEqual({k: r['state'] for k, r in runs.items()}, {'good': 'whole', 'torn': 'gaps', 'flying': 'sending', 'gone': 'silent'})
@@ -846,6 +846,9 @@ class Telemetry(unittest.TestCase):
         told = [{'run': 'told', 'source': 'bot', 'lost': '10', 'last': 80}, {'run': 'old', 'source': 'server', 'lost': '7', 'last': 5}]
         got = {x['run']: (x['lost'], x['away'], x['share']) for x in telemetry.losses(senders, told)}
         self.assertEqual(got, {'quiet': (0, 25, .125), 'told': (12, 18, .3), 'old': (7, 0, None)})
+
+        filed = telemetry.losses(senders, told, [{'run': 'quiet', 'source': 'bot', 'filed': '20'}])
+        self.assertEqual({x['run']: x['filed'] for x in filed}, {'quiet': 20, 'told': None, 'old': None})       # not told is not nought
 
         def keys(now):
             runs = [{'run': p['run'], 'last': p['last'], 'senders': [dict(p, state=telemetry.state_of(p))]} for p in senders]

@@ -141,7 +141,8 @@ before that. A program that stopped without an end may have lost rows nobody can
 
 Two things are kept apart: *lost*, dropped for good and reported by the program itself, and *waiting or lost*,
 holes in the numbering. A sender that gets no answer from the store writes its rows to a file on its machine,
-and they arrive when that is loaded. The report of a loss can lie in such a file too. More than 5 % of either in a flight of the last hour is an
+and they arrive when that is loaded. The report of a loss can lie in such a file too.
+How many rows went to a file is shown where the program tells it (`spooled_in_all` in its heartbeat). More than 5 % of either in a flight of the last hour is an
 alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
 
 ## Through a player's eyes
