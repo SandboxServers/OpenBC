@@ -7,8 +7,10 @@ RUN is a run folder of stock_controls.py for a scene roster1..roster4: the origi
 ours on the last batch and ours on the new one, three or more of each per scene. A
 reading (hull, a shield face, a system's health; at one step) differs when three in four
 of our runs (all of three) lie beyond every one of the original's on the same side: with
-many runs, a difference most of them show is not hidden by one that does not. Each ship's part of a scene is the
-steps during which it is Beta. Exit 1 if any ship is worse or mixed.
+many runs, a difference most of them show is not hidden by one that does not. A reading
+at least a third of ours (three or more) lie beyond, short of that, is listed as
+"at times": no verdict, but worth a look (the Keldon's Engine 3 was 9 of 16). Each ship's
+part of a scene is the steps during which it is Beta. Exit 1 if any ship is worse or mixed.
 """
 import argparse
 import json
@@ -87,8 +89,17 @@ def blocks(steps, scene):
     return [(NAMES[first + k], range(a, b)) for k, (a, b) in enumerate(zip(cuts, ends))]
 
 
-def differing(original, ours, block):
-    """{(step, reading): (the original's values, ours)} where enough of ours lie beyond."""
+def most(beyond, runs):
+    return 4 * beyond >= 3 * runs
+
+
+def at_times(beyond, runs):
+    return not most(beyond, runs) and beyond >= 3 and 3 * beyond >= runs
+
+
+def differing(original, ours, block, counts=most):
+    """{(step, reading): (the original's values, ours)} where `counts` says enough of
+    ours lie beyond."""
     found = {}
     for i in block:
         theirs = [readings(r, i) for r in original]
@@ -100,7 +111,7 @@ def differing(original, ours, block):
                 continue
             slack = EXPLAINED.get((original[0]["scene"], i, key), SLACK[key.split()[1]])
             beyond = max(sum(x < min(o) - slack for x in g), sum(x > max(o) + slack for x in g))
-            if 4 * beyond >= 3 * len(g):
+            if counts(beyond, len(g)):
                 found[i, key] = (o, g)
     return found
 
@@ -128,6 +139,23 @@ def table(original, before, after):
     return out
 
 
+def sometimes(original, after):
+    """[(ship, reading, first step, how many of ours lie beyond there, of how many)]"""
+    out = []
+    for scene in sorted({r["scene"] for r in after}):
+        o, a = ([r for r in runs if r["scene"] == scene] for runs in (original, after))
+        for ship, block in blocks(o[0]["steps"], scene):
+            seen = set()
+            for (i, key), (was, now) in sorted(differing(o, a, block, at_times).items()):
+                if key not in seen:
+                    seen.add(key)
+                    slack = EXPLAINED.get((scene, i, key), SLACK[key.split()[1]])
+                    n = max(sum(x < min(was) - slack for x in now),
+                            sum(x > max(was) + slack for x in now))
+                    out.append((ship, key, i, n, len(now)))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -135,7 +163,9 @@ def main(argv=None):
         ap.add_argument(name, nargs="+", required=True, metavar="RUN")
     ap.add_argument("-v", action="store_true", help="list the new differences")
     a = ap.parse_args(argv)
-    rows = table(*([load(f) for f in runs] for runs in (a.original, a.before, a.after)))
+    original, before, after = ([load(f) for f in runs]
+                               for runs in (a.original, a.before, a.after))
+    rows = table(original, before, after)
     print("%-12s %-7s %s" % ("ship", "verdict", "readings beyond the original, before -> after"))
     for ship, word, was, now, new, runs in rows:
         print("%-12s %-7s %d -> %d%s" % (ship, word, was, now,
@@ -146,6 +176,8 @@ def main(argv=None):
                 first.setdefault(key, (i, values))
             for key, (i, (o, g)) in first.items():
                 print("      new: %-16s step %-3d original %s ours %s" % (key, i, o, g))
+    for ship, key, i, n, of in sometimes(original, after):
+        print("at times: %-12s %-16s step %-3d %d of %d" % (ship, key, i, n, of))
     return 1 if any(word in ("worse", "mixed") for _, word, *_ in rows) else 0
 
 

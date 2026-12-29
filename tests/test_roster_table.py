@@ -61,6 +61,12 @@ def main():
             results.append(found == wanted_words)
             if not results[-1]:
                 print(runs_hurt, "of eight", found)
+        # Four of eight: no verdict, but listed.
+        half = [run(root, "h%d" % n, ("95.00" if n < 4 else "99.60", "90.00")) for n in range(8)]
+        found = roster_table.sometimes(original, half)
+        results.append(found == [("akira", "Alpha hull", 0, 4, 8)])
+        if not results[-1]:
+            print("at times", found)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
