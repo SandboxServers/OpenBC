@@ -72,6 +72,25 @@ class Alarms(unittest.TestCase):
     def test_machine_lost(self):
         self.raised('lost:alpha', lambda s: s['farm']['machines'][0].update(heard=NOW - 600))
 
+    def test_all_machines_silent_at_once_is_one_alarm_of_the_scheduler(self):
+        snap = quiet()
+        m = snap['farm']['machines'][0]
+        m['heard'] = NOW - 200
+        snap['farm']['machines'].append(dict(m, name='beta', heard=NOW - 170))
+        snap['farm']['refused'] = {'at': NOW - 5, 'said': "KeyError('runner')"}
+        self.assertEqual(keys(snap), {'handsout'})
+        self.assertIn("KeyError('runner')", next(a for a in alarms.look(snap, NOW))['detail'])
+        self.assertNotIn('KeyError', json.dumps(web.public(dict(snap, alarms=alarms.look(snap, NOW)))))
+        snap['farm']['machines'][1]['heard'] = NOW - 5
+        self.assertEqual(keys(snap), {'lost:alpha'})
+
+    def test_the_schedulers_last_refusal_is_read_from_its_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(machines.refusal(d))
+            with open(os.path.join(d, 'scheduler.log'), 'w') as f:
+                f.write("2026-01-02 03:04:05 refused POST /v1/poll: KeyError('a')\n2026-01-02 03:04:09 j-1 on alpha: done, rc=0\n")
+            self.assertEqual(machines.refusal(d)['said'], "KeyError('a')")
+
     def test_scheduler_stopped_says_that_and_not_that_all_machines_are_gone(self):
         snap = quiet()
         snap['farm']['written'] = NOW - 600
@@ -555,14 +574,32 @@ class Reading(unittest.TestCase):
         t.read()
         self.assertEqual(t.asks, {})
 
-    def test_why_a_seat_is_empty(self):
-        def queue(lanes, *states):
-            return {'lanes': lanes, 'jobs': [{'state': s, 'scene': 'ram'} for s in states]}
-        self.assertEqual(flights.why_empty(7, 7, [], True, []), '')
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [], True, []))
-        self.assertIn('no free lab', flights.why_empty(7, 1, [queue(1, 'run', 'wait')], True, []))
-        self.assertIn('about to start', flights.why_empty(7, 1, [queue(2, 'run', 'wait')], True, []))
-        self.assertIn('no drawn fight', flights.why_empty(7, 1, [queue(2, 'wait')], True, ['ram']))
+    def test_a_fight_beyond_the_seats_is_next_and_not_flying(self):
+        jobs = [{'id': str(i), 'state': 'leased', 'runner': 'scene', 'started': 100 - i} for i in range(5)]
+        jobs += [{'id': 'c', 'state': 'leased', 'runner': 'campaign'}, {'id': 'q', 'state': 'queued'}]
+        self.assertEqual(flights.next_up(jobs, 3), {'0', '1'})              # the last that came
+        self.assertEqual(flights.next_up(jobs, 8), set())
+        self.assertEqual(flights.next_up(jobs, 0), set())                   # a machine for drawn fights only
+        self.assertEqual(len(flights.next_up(jobs, 9, 1)), 4)
+
+    def test_every_fight_that_ended_is_counted_once(self):
+        """The scheduler's recordings may lie outside the trees, so its list is what counts for them."""
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            now = time.time()
+            job = {'state': 'done', 'runner': 'scene', 'scene': 'ram', 'server': 'ours', 'machine': 'alpha', 'started': now - 200, 'ended': now - 100}
+            jobs = [dict(job, id='a-0', name='x1-ram-ours'), dict(job, id='a-1', name='x2-ram-ours', state='failed'),
+                    dict(job, id='a-2', name='x3-ram-ours', state='failed', note='cancelled'), dict(job, id='a-3', name='long', runner='campaign', rc=0),
+                    dict(job, id='a-4', name='x4-ram-ours', state='leased', ended=None), dict(job, id='a-5', name='x5-ram-ours', state='leased', started=now - 50, ended=None)]
+            with open(os.path.join(d, 'status.json'), 'w') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'heard': now, 'info': {'slots': 1}}}, 'jobs': jobs}, f)
+            of = flights.Flights(c)
+            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
+            got = of.look({}, [])
+            self.assertEqual((got['per_hour'][-1], got['on_record']), ([2, 1], 3))
+            self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
+            m = machines.farm(c)['machines'][0]
+            self.assertEqual((m['flying'], m['next'], m['done_hour'], m['failed_hour']), (1, 1, 1, 1))
 
     def test_pull_request_waits(self):
         waits, failed = repo.waits_for({'statusCheckRollup': [{'status': 'IN_PROGRESS'},
