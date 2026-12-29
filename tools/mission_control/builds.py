@@ -32,6 +32,41 @@ def check_result(text, command=''):
             'lines': [] if ok else [x[:200] for x in bad[:8]]}
 
 
+def recorded_checks(text):
+    """The lines the check script writes, one a run: end, copy, commit (+ when the tree had
+    changes), verdict, suites, Windows suites, seconds, which suites."""
+    out = []
+    for line in text.splitlines():
+        f = line.split('\t')
+        try:
+            at, seconds = float(f[0]), float(f[6])
+        except (ValueError, IndexError):
+            continue
+        if len(f) < 8 or f[3] not in ('good', 'not good'):
+            continue
+        copy = f[1].rstrip('/\\').replace('\\', '/').rsplit('/', 1)[-1]
+        out.append({'at': at, 'ok': f[3] == 'good', 'what': copy[7:] if copy.lower().startswith('obc-wt-') else copy,
+                    'commit': f[2], 'suites': f[4], 'windows': f[5], 'seconds': seconds, 'which': f[7],
+                    'full': f[7] == 'all' and not f[2].endswith('+'), 'session': '', 'lines': []})
+    return out
+
+
+def joined(written, seen):
+    """The script's record is the list; what a session saw of the same run adds whose it
+    was and the lines that failed. A run seen before the record began stays as seen."""
+    out, left = [dict(c) for c in written], []
+    first = min((c['at'] for c in written), default=float('inf'))
+    for c in seen:
+        near = [w for w in out if not w['session'] and w['ok'] == c['ok'] and abs(w['at'] - c['at']) < 900
+                and (not c['suites'] or c['suites'].endswith(w['suites']))]
+        if near:
+            best = min(near, key=lambda w: abs(w['at'] - c['at']))
+            best.update(session=c['session'], lines=c['lines'])
+        elif c['at'] < first:
+            left.append(c)
+    return sorted(out + left, key=lambda c: -c['at'])
+
+
 def label(build):
     """One name for one build: the hash of the program file that some records add is left off."""
     words = str(build or '').split()
@@ -134,6 +169,7 @@ class Builds:
                 of(build)['machines'].add(name)
         rows = sorted((dict(b, machines=sorted(b['machines'])) for b in builds.values()),
                       key=lambda b: (not (b['flying'] or b['waiting'] or b['machines']), -b['last']))
-        return {'checks': self.checks[:60], 'used': rows[:30],
+        written = recorded_checks(read_text(os.path.join(self.config.shared, 'checks.tsv')))
+        return {'checks': joined(written, self.checks)[:60], 'used': rows[:30],
                 'machines': {k: {'now': sorted(v['now']), 'last': v['last']} for k, v in machines.items()},
                 'at': time.time()}
