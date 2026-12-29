@@ -1269,6 +1269,14 @@ def test_drawn_evidence_flies_quiet():
         assert not r.farm.room("kitchen", other["job"])[0]
 
 
+def test_join_again_is_a_check():
+    """"join N again": the player comes back in another seat."""
+    assert wire.CHECK.fullmatch("join 1 again") and not wire.CHECK.fullmatch("join 1 twice")
+    assert wire.check_words("join 1 again") == ("stock_join.py",
+                                               ["--mission", "1", "--minimize", "--again"])
+    assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:
