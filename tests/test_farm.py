@@ -1781,6 +1781,29 @@ def test_renew_round():
     assert len(ended) == 5 and max(most) == 2, most
 
 
+def test_no_leftovers_ended_under_wine():
+    """Wine names a hard-linked program's path for another seat's process: end none."""
+    real = worker.under_wine
+    try:
+        worker.under_wine = lambda: True
+        with tempfile.TemporaryDirectory() as tmp:
+            lab = os.path.join(tmp, "stock-lab40")
+            os.makedirs(lab)
+            program = os.path.join(lab, os.path.basename(sys.executable))
+            if os.name == "nt":
+                asked = []
+                real_dll, worker.ctypes.WinDLL = worker.ctypes.WinDLL, \
+                    lambda *a, **k: asked.append(a)
+                try:
+                    assert worker.end_leftovers(lab) == [] and not asked, asked
+                finally:
+                    worker.ctypes.WinDLL = real_dll
+            else:
+                assert not os.path.exists(program) and worker.end_leftovers(lab) == []
+    finally:
+        worker.under_wine = real
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))
