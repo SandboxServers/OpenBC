@@ -84,9 +84,8 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
 
 /* --- Charge / Cooldown ticks --- */
 
-void bc_combat_charge_tick(bc_ship_state_t *ship,
-                           const bc_ship_class_t *cls,
-                           f32 power_level, f32 dt)
+static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                         f32 power_level, f32 dt, f32 phaser_factor)
 {
     if (!ship->alive || dt <= 0.0f) return;
 
@@ -102,8 +101,8 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
         if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
-                       power_level * bc_ship_power_to(ship, cls, i) *
-                       BC_RECHARGE_FACTOR;
+                       power_level * bc_ship_power_to(ship, cls, i);
+            if (strcmp(ss->type, "phaser") == 0) rate *= phaser_factor;
             ship->phaser_charge[bank_idx] += rate * dt;
             if (ship->phaser_charge[bank_idx] > ss->max_charge) {
                 ship->phaser_charge[bank_idx] = ss->max_charge;
@@ -111,6 +110,20 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
         }
         bank_idx++;
     }
+}
+
+void bc_combat_charge_tick(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR);
+}
+
+void bc_combat_charge_own_tick(bc_ship_state_t *ship,
+                               const bc_ship_class_t *cls,
+                               f32 power_level, f32 dt)
+{
+    charge_banks(ship, cls, power_level, dt, 1.0f);
 }
 
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
