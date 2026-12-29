@@ -1233,6 +1233,8 @@ def test_dry_run():
         found = dryrun.look(r.state, store, scheduler)
         assert not found["errors"] and len(found["picks"]["kitchen"]) == 2, found
         assert wire.read_json(r.farm.path("queue.json")) == before
+        # asked as of a day later, nothing handed in today counts any more
+        assert not dryrun.look(r.state, store, scheduler, time.time() + 90000)["errors"]
         room = scheduler.Farm.room
         scheduler.Farm.room = lambda *_: [][0]
         try:

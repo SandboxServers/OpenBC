@@ -38,7 +38,7 @@ def copy(state, into):
         open(os.path.join(into, "keys", name), "w").close()
 
 
-def look(snapshot, store, scheduler):
+def look(snapshot, store, scheduler, at=None):
     """{"picks": {machine: [job names]}, "errors": {what: error}} of this scheduler."""
     picks, errors = {}, {}
 
@@ -79,7 +79,8 @@ def look(snapshot, store, scheduler):
             errors.update(getattr(one, "skipped", {}))
         # Every form of job a day has seen, not only what happens to wait now.
         tried("taking in", base.take_in)
-        since = time.time() - 86400
+        # one moment for both sides: a job aging out between them would look like a difference
+        since = (at or time.time()) - 86400
         forms = {}
         for ident, record in list(base.queue.items()):
             if scheduler.lane.is_campaign(record) or (
@@ -121,9 +122,10 @@ def look(snapshot, store, scheduler):
     return {"picks": picks, "errors": errors}
 
 
-def ask(snapshot, store, code):
+def ask(snapshot, store, code, at):
     r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--state", snapshot,
-                        "--store", store, "--code", code], capture_output=True, text=True,
+                        "--store", store, "--code", code, "--at", str(at)],
+                       capture_output=True, text=True,
                        timeout=600)
     if r.returncode:
         raise RuntimeError(f"{code}: {r.stderr[-1500:]}")
@@ -137,17 +139,19 @@ def main(argv=None):
     p.add_argument("--against", help="the tools/farm the live scheduler runs from")
     p.add_argument("--code", help=argparse.SUPPRESS)        # one side of a comparison
     p.add_argument("--store", help=argparse.SUPPRESS)
+    p.add_argument("--at", type=float, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     store = a.store or os.path.join(a.state, "store")
     if a.code:
         sys.path.insert(0, a.code)
         import scheduler
-        print(json.dumps(look(a.state, store, scheduler)))
+        print(json.dumps(look(a.state, store, scheduler, a.at)))
         return 0
     with tempfile.TemporaryDirectory() as snapshot:
         copy(a.state, snapshot)
-        new = ask(snapshot, store, HERE)
-        old = ask(snapshot, store, a.against) if a.against else None
+        at = time.time()
+        new = ask(snapshot, store, HERE, at)
+        old = ask(snapshot, store, a.against, at) if a.against else None
     for what, error in sorted(new["errors"].items())[:20]:
         print(f"FAILS: {what}: {error}")
     other = [n for n in new["picks"] if old and new["picks"][n] != old["picks"].get(n)]
