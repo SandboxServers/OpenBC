@@ -638,6 +638,17 @@ TEST(a_facing_at_a_tenth_stops_shots_in_and_not_out)
     }
 }
 
+/* A client numbers a freighter's systems as it loads them, its repair system fourth.
+ * Events that name others are about nothing it holds. */
+TEST(a_freighters_systems_have_the_clients_numbers)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 16);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    ASSERT_EQ_INT(ship.object_id + 4, ship.repair_subsys_obj_id);
+}
+
 /* A mod's ship may be larger than the collision grid has room for: it still collides. */
 TEST(a_ship_too_large_for_the_grid_still_collides)
 {
@@ -746,6 +757,7 @@ TEST_MAIN_BEGIN()
     RUN(past_the_first_bank_a_release_goes_through_the_shields);
     RUN(sides_as_near_as_each_other_are_taken_in_order);
     RUN(a_facing_at_a_tenth_stops_shots_in_and_not_out);
+    RUN(a_freighters_systems_have_the_clients_numbers);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);
