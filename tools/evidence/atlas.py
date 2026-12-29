@@ -43,14 +43,20 @@ def of_scene(version, species):
     """{dimension: values} a run of a scene tries."""
     setup = version.get('setup', {})
     seats = {n: setup[n] for n in ('Alpha', 'Beta', 'Gamma') if isinstance(setup.get(n), dict)}
-    ship = {n: species.get(s.get('ship'), f"species {s.get('ship')}") for n, s in seats.items()}
-    fired = set()
+    named = lambda n: species.get(n, f"species {n}")
+    ship = {n: named(s.get('ship')) for n, s in seats.items()}
+    flown, fired = set(ship.values()), set()
     for step in version['steps']:
+        change = step['do'].split()
+        if change[0] == 'ship' and len(change) == 3:     # "ship Beta 2": another ship from here on
+            ship[change[1]] = named(int(change[2]))
+            flown.add(ship[change[1]])
+            continue
         who = shooter(step['do'])
         for weapon, pattern in FIRED:
             if who in ship and pattern.search(step['do']):
                 fired.add(f'{ship[who]}: {weapon}')
-    return {'ship': set(ship.values()), 'weapon fired': fired,
+    return {'ship': flown, 'weapon fired': fired,
             'map': {str(setup['map'])} if 'map' in setup else set(),
             'mode': {setup['mission']} if 'mission' in setup else set(),
             'players': {str(len(seats))} if seats else set()}

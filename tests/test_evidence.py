@@ -220,6 +220,9 @@ def case_tried_and_work():
     tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign"})
     assert tried["weapon fired"] == {"Vorcha: phasers", "Sovereign: torpedoes"}, tried
     assert tried["players"] == {"2"} and tried["map"] == {"3"}, tried
+    scene["steps"] += [{"do": "ship Beta 1"}, {"do": "order Beta phasers Alpha"}]
+    tried = atlas.of_scene(scene, {7: "Vorcha", 5: "Sovereign", 1: "Akira"})
+    assert tried["ship"] == {"Vorcha", "Sovereign", "Akira"} and "Akira: phasers" in tried["weapon fired"], tried
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "compared.txt"), "w", encoding="utf-8") as f:
             f.write("DIFFERENT: one pair")
