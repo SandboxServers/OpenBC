@@ -233,6 +233,7 @@ def facts(a, data):
         games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
+            **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
@@ -829,10 +830,29 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture")
+              "client_build", "link", "speed", "menus", "capture", "mod")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+
+
+# The stock game's marks, as every recording of it has them: the compiled scripts, and
+# stbc.exe of the clients and of the original server.
+STOCK_MARKS = {"client_scripts": "f50bcc0f219d", "client_build": "81d884e1922c",
+               "reference_build": "81d884e1922c"}
+
+
+def modded(about):
+    """The mod a run was flown with, None for the stock game: by the "mod" its record names,
+    else by a game file that is not the stock one, so that a run nobody labelled is still no
+    stock run. Such a run says nothing about the stock game."""
+    if about.get("mod"):
+        return str(about["mod"])
+    for key, stock in STOCK_MARKS.items():
+        value = about.get(key)
+        if known(value) and any(x != stock for x in str(value).split()):
+            return f"not named (its {key} is {value}, not the stock {stock})"
+    return None
 
 
 def said(run, key):
@@ -1999,6 +2019,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         values = {said(x, key) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    for mod in dict.fromkeys(filter(None, (modded(x) for x in about if x))):
+        print(f"modded runs, mod {mod}: what follows says nothing about the stock game")
     if any(x.get("records", 1) >= 3 for x in about):
         missing = [key for key in NEEDED if any(not known(x.get(key)) for x in about)]
         if missing:

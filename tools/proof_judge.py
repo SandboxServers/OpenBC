@@ -54,7 +54,9 @@ def counted(root, pattern, scene):
         steps, about = grader.load(folder)
         if str(about.get("scene", "")).split(" ")[0] != scene:
             continue
-        why = grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
+        mod = grader.modded(about)
+        why = (f"flown with a mod, {mod}" if mod else None) \
+            or grader.spoiled(about) or grader.untrusted(about, folder) or grader.outside_limit(about) \
             or outside_drawn_rule(about, folder) or not_of_the_scene(steps, about)
         if why:
             bad.append(f"{os.path.basename(folder)}: {why}")
