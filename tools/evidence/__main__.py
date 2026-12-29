@@ -63,8 +63,7 @@ def sets(git, records, recorded, job_file, lines, rows, lab_of, folder):
         # are not pooled with it, or they would be tested a second time
         alone = job.get('ours', 0) >= rounds.MANY
         if alone:
-            root = rounds.canon(folder) + os.sep
-            folders = [f for f in folders if f and rounds.canon(f).startswith(root)]
+            folders = [top for top, _, files in os.walk(folder) if 'run.json' in files]
         originals, ours = rounds.set_of(job, built[-1], [f for f in folders if f], like, lab_of)
         if alone and len(ours) < rounds.MANY:
             yield (f"set {job['version']}: not asked, {len(ours)} runs of this round count "

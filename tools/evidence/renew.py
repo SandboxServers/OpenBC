@@ -246,18 +246,28 @@ def set_of(job, build, folders, like, lab_of, takes=gradable):
     the folders given, flown with the job's marks on builds that like() says are as good as
     the one renewed."""
     want = job.get('fly with') or {}
-    found = {}
+    found, theirs = {}, {}
     for folder in folders:
         try:
             with open(os.path.join(folder, 'run.json'), encoding='utf-8') as f:
                 about = json.load(f)
         except (OSError, ValueError):
             continue
-        if about.get('server') == 'ours' and about.get('scene') == job['version'] \
-                and about.get('rc') in (None, 0) and all(str(about.get(k)) == v for k, v in want.items()) \
-                and like(about.get('openbc_build'), build) and takes(folder):
-            found.setdefault(canon(folder), folder)
-    return [lab_of(name) for name in job['references']], list(found.values())[-MOST:]
+        if about.get('scene') != job['version'] or about.get('rc') not in (None, 0) \
+                or not all(str(about.get(k)) == v for k, v in want.items()):
+            continue
+        marks = tuple(str(about.get(k)) for k in ALIKE)
+        if about.get('server') == 'ours' and like(about.get('openbc_build'), build) and takes(folder):
+            found.setdefault(canon(folder), (folder, marks))
+        elif about.get('server') == 'stock' and takes(folder):
+            theirs.setdefault(canon(folder), (folder, marks))
+    ours = list(found.values())[-MOST:]
+    # a round that flew originals of its own is held against those, flown as its ours were
+    if job.get('originals'):
+        originals = [f for f, marks in theirs.values() if ours and marks == ours[0][1]][:MOST]
+    else:
+        originals = [lab_of(name) for name in job['references']]
+    return originals, [f for f, _ in ours]
 
 
 def judge_set(originals, ours, out):
