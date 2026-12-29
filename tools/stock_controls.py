@@ -1869,10 +1869,12 @@ def untrusted(about, folder=None):
 
 
 def silent_at_alert_0(about):
-    """Whether a run's games ran on the Windows where the client never tells that its
-    shields went off at alert 0; on every other it sometimes does (original-defects.md).
-    Scenes with an alert order are compared within one kind."""
-    return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
+    """Whether a run's games ran where the client never tells that its shields went off at
+    alert 0: Windows 10 with every game's clock starting at the helper's one value. With the
+    starts drawn apart it told in 24 of 24 runs there, against 23 of 328 (29 Dec); every
+    other Windows sometimes does. Scenes with an alert order are compared within one kind."""
+    return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-") \
+        and not about.get("game start ms")
 
 
 # One run of ours that differs may differ by chance: an original held against the other

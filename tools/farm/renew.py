@@ -45,6 +45,7 @@ def wanted(plan, starts=()):
     Originals of an older helper cannot stand beside those runs, so such a scene flies at
     least ORIGINALS of its own."""
     out = []
+    starts = set(starts) | {job["scene"] for job in plan["jobs"] if job.get("starts")}
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
         originals = job["originals"]
