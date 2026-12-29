@@ -2,20 +2,20 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**71 of 344 checks are closed.** 653 runs are on record.
+**72 of 344 checks are closed.** 662 runs are on record.
 
 ## By milestone
 
 | | Checks | Open | In progress | Matched | Proven | Different | Inconclusive | Excluded | Deviation |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
-| M1 Host compatibility | 35 | 2 | 19 | 7 |  | 1 |  |  | 6 |
+| M1 Host compatibility | 35 | 1 | 19 | 8 |  | 1 |  |  | 6 |
 | M2 World consistency | 102 | 7 | 55 |  | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 14 | 20 | 3 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 58 | 24 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **112** | **158** | **11** | **42** | **2** | **1** | **10** | **8** |
+| **All** | **344** | **111** | **158** | **12** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -267,6 +267,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-05 | Join clean 1.1, observe each file check group and final acceptance | Packets of three pairs of a join by two original clients (p1-join, p2-join, p3-join; the same again at 4x speed): the file check, the game settings but for the game time, 0x01 and the mission settings are byte for byte the original's. Clean 1.1 copies, Mission1; what the client draws as progress was not looked at. What comes after the settings is JOIN-08. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | JOIN-10 | Join before choosing a ship, wait idle then spawn after others | Three pairs (tools/stock_roster.py --waiting): the first player takes no ship for half a minute, the second joins and flies, then the first takes one. On both servers the players are numbers 2 and 3 and their ships keep the number ranges of the order they joined in (0x3FFFFFFF and 0x4003FFFF), not of the order they flew in; while idle one byte of nothing goes each way every 5 s. fights-m1-waiting, q1 to q3. Held longer once (fights-m1-idle, i1): 150 s in ship selection, past our 45 s silence limit; the client stayed, was still listed and then took a ship on both servers, with no gap over 5.03 s either way |  |
 | JOIN-11 | Leave at connect, verification, ready, selection, alive, dying and results | Three clients, the third leaves (tools/stock_leave.py, a lab copy of its own for every third client; fights-m1-leave6 and -leave7), three pairs of each. The same for those who stay: leaving at ship selection (menu, program ended), while files are checked and just as the client says it is in the game (program ended): player messages, reliable game messages, browser answers 5 and 75 s after, the return and the new player number. Flying, blowing up and at the results screen: player messages, score messages and the score tables of the two who stay are the same. Before the repair-list fixes (engineering) ours listed fewer systems of the wreck (0x06). Re-flown with them (ad75c2c, fights-m1-leave9): flying, blowing up and results screen, three pairs of each, against the original runs of leave6 and leave7: 14 of 15 the same, and three new pairs of the one that was not (client ended while blowing up, dk4 to dk6) the same. The odd one: that original run listed 3 systems, the other five of the case 2, as ours did in all six. Fixed on the way and checked (4b2a0b3): who leaves with a ship after the round is over has one death more. Not tried: at the connect itself (JOIN-02 has it). Pair ck1 is not counted: on ours the client was already flying when it was ended (ck4 instead). The pairs flown before 2026-12-28 noon in fights-m1-leave to -leave5 are withdrawn (two games in one folder) |  |
+| JOIN-14 | Fly with a stock ship, then with one whose data (shield, engine or battery values) were changed after the file check | tools/stock_host.py --scene altered, nine pairs (fights-m1-host/altered3 to altered11): the second player's shield, engine or battery figure doubled once flying; both servers put that player out within a second with reason 4 (by the host) and keep the other. Ours knows the value for each of the 15 ships a player can choose (measured, data_checksum in ship.json); all 15 flown against ours with the check on, none put out (fights-m1-sum2). A ship without a value, as of a mod, is not checked. tests/test_stateupdate_authority.c fails without the check |  |
 | JOIN-17 | Join three players, one with a name already taken. List every transport message 0: sender, player ID, address, name, receivers | Three pairs (roster p1 to p3 against r3 to r5 of the original): every client is told the same names under the same numbers, in the same order and as often, a taken name too, and the browser's answers are the same. Ours had differed in three things, all changed: a taken name went out only numbered, the players already in went oldest first, and each player was sent their own name again every second where the original sends one byte after 5 quiet seconds. What the clients' lists show was not read. fights-m1-roster |  |
 | JOIN-18 | Compare each 0x20 and 0x21 field by field: numbers 0 to 3 and 0xFF, directory, filter, version hash | All five 0x20 and all five 0x21 of two joining players, three pairs (p1-join, p2-join, p3-join): byte for byte the same, so numbers 0 to 3 and 0xFF, directory, filter, version hash and delivery. Clean 1.1 copies; other content is JOIN-06 and JOIN-19. Closed by packets. Run again with the stricter tools/join_wire.py (2026-12-28: every message, its sender, reliable, each answer with its request's number, exactly the two players): p1 to p3, also at 4x, MATCHED. It shows what is sent and who sends it, not what the client does with it |  |
 | REPAIR-02 | Damage more parts than crews, vary severity and complexity | A Vor'cha with two repair crews, its hull, aft torpedo tube and aft tractor hurt (scene repairs 2, rh1 to rh3, tools/repair_rates.py): the same one waits and starts when a crew is free, the same two are healed, at 32 points a second shared by the two and divided by each one's complexity (2.29, 5.33 and 8 hit points a second), in three pairs. Seen on the damaged player's screen. Not tried: more than three hurt, a damaged repair system |  |
@@ -323,15 +324,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| leave-dq2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dk2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-rq2-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-aq3-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-ak3-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dq3-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dk3-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Different | the original listed 3 systems for repair, ours 2 |
-| leave-rq3-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
-| leave-dk4-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dk5-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | leave-dk6-again | JOIN-11 | 2026-12-28 | work/m1-host, ad75c2c | Matched | the same but for times |
 | defaults1 | HOST-01 | 2026-12-28 | work/m1-host, 880e766 | Matched | the same advertised state at start and end |
@@ -343,3 +335,12 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | states2 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 | states3 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
 | states4 | HOST-09 | 2026-12-28 | work/m1-host, 880e766 | Different | alike until the round ends; then as DIFF-04 |
+| altered3 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered4 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered5 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered6 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered7 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered8 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered9 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered10 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
+| altered11 | JOIN-14 | 2026-12-28 | work/m1-host, c777764 | Matched | the changed ship is put out, reason 4, on both |
