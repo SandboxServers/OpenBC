@@ -1,0 +1,81 @@
+# What tells the telemetry, and what does not yet
+
+`tests/test_telemetry_coverage.py` holds this page to the code: every source file under
+`src/` has one row; a file marked **told** tells at least one event, a file marked **todo**
+or **none** tells none. **todo** is work still to do; **none** needs nothing, and says why.
+
+A **told** file is not finished: "Still missing" names what it does not say yet.
+
+## Files
+
+| File | State | What is told | Still missing |
+|---|---|---|---|
+| src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
+| src/bot/bot_mind.c | todo | | choices of something to do, targets, why (moves are told by main.c) |
+| src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
+| src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
+| src/bot/replay.c | todo | | start the telemetry; what was played when |
+| src/client/client_backend_noop.c | none | does nothing | |
+| src/client/client_backend_sdl3_bgfx.c | todo | | frame times, input |
+| src/client/main.c | todo | | start the telemetry |
+| src/server/config.c | todo | | the settings in force, warnings |
+| src/server/event_bus.c | todo | | events fired, handlers' time |
+| src/server/log.c | told | (through its hook) every line to debug | |
+| src/server/main.c | told | start, stop, ticks and their parts, queries | respawn, track |
+| src/server/module_loader.c | todo | | loads and failures |
+| src/server/network/access.c | todo | | ban list reads, look-ups, hits |
+| src/server/network/gamespy.c | todo | | answers and their sizes |
+| src/server/network/inbox.c | todo | | held back, out of order, twice |
+| src/server/network/master.c | told | heartbeats | probes, answers, status checks |
+| src/server/network/net.c | todo | | send and receive errors, sockets |
+| src/server/network/peer.c | todo | | seats taken, rested, freed |
+| src/server/network/reliable.c | todo | | waits lengthened, queue limits |
+| src/server/network/transport.c | todo | | outbox full |
+| src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
+| src/server/server_door.c | todo | | refusals, goodbyes, waiting |
+| src/server/server_gunnery.c | todo | | the server's own ships' fire |
+| src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
+| src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
+| src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
+| src/server/server_state.c | none | holds the values; who changes them tells | |
+| src/server/server_stats.c | todo | | the session's summary as an event |
+| src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |
+| src/server/server_track.c | none | writes the track file from what ship.state tells | |
+| src/server/server_updates.c | todo | | what each viewer is told about each ship, and when |
+| src/shared/checksum/file_hash.c | none | pure arithmetic; the join tells the result | |
+| src/shared/checksum/hash_tables.c | none | constants | |
+| src/shared/checksum/manifest.c | todo | | which manifest, which file failed |
+| src/shared/checksum/string_hash.c | none | pure arithmetic | |
+| src/shared/game/collision.c | todo | | contacts found and passed over |
+| src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
+| src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
+| src/shared/game/movement.c | todo | | the follow copy's turns |
+| src/shared/game/ship_data.c | todo | | each class loaded, with its full health values |
+| src/shared/game/ship_power.c | todo | | each entry's draw and efficiency (engineering's change first) |
+| src/shared/game/ship_state.c | todo | | spawn, dying steps |
+| src/shared/game/torpedo_tracker.c | told | each shot's launch, path and end | |
+| src/shared/game/track.c | none | writes the track file | |
+| src/shared/game/tractor.c | todo | | what the beam did to speed, shields and power |
+| src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |
+| src/shared/game/world.c | todo | | planets and nebulae acting on ships |
+| src/shared/json/json_parse.c | none | parsing; its callers tell of failures | |
+| src/shared/protocol/buffer.c | todo | | reads past the end |
+| src/shared/protocol/cipher.c | none | pure arithmetic | |
+| src/shared/protocol/client_transport.c | todo | | the test clients' side |
+| src/shared/protocol/game_builders.c | none | the message built is told when queued | |
+| src/shared/protocol/game_events.c | todo | | messages that do not parse |
+| src/shared/protocol/handshake.c | todo | | messages that do not parse |
+| src/shared/protocol/opcodes.c | none | names | |
+| src/shared/telemetry/telemetry.c | told | what it lost and how much it told | |
+| src/shared/telemetry/wire.c | told | one transport message | |
+
+## Outside the program
+
+| Side | State |
+|---|---|
+| Stock server and stock clients: their sockets (openbc-clock.dll), ship states (pilot, watcher) | todo |
+| Old recordings (packets, watcher, server.log) loaded as events | todo |
+| Farm: jobs, flights, halts, machine load | todo |
+| Judge verdicts, builds and test runs | todo |
+| Scripted flights' runners: start the telemetry, one run id for all sides | todo |
+| One timeline per flight across machines, with the clocks' error stated | todo |

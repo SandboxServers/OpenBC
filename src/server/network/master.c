@@ -1,5 +1,6 @@
 #include "openbc/master.h"
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -78,6 +79,8 @@ static void send_heartbeat_entry(bc_master_entry_t *entry, u16 game_port,
                        game_port, closing ? "\\statechanged\\1" : "");
 
     bc_socket_send(sock, &entry->addr, (const u8 *)buf, len);
+    TEL("master.heartbeat", -1, TEL_S("master", entry->hostname), TEL_N("closing", closing),
+        TEL_N("len", len));
 }
 
 bool bc_master_add(bc_master_list_t *ml, const char *host_port, u16 game_port)

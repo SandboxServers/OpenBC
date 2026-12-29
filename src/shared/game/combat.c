@@ -2,6 +2,7 @@
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
+#include "openbc/telemetry.h"
 #include <string.h>
 #include <math.h>
 
@@ -688,6 +689,9 @@ static f32 absorb_shields(bc_ship_state_t *target, const bc_ship_class_t *cls,
         target->shield_hp[i] -= absorbed;
         target->shield_drained[i] += absorbed;
         through += share - absorbed;
+        TEL("shield.absorb", target->owner_slot, TEL_N("facing", i), TEL_N("share", share),
+            TEL_N("absorbed", absorbed), TEL_N("left", target->shield_hp[i]),
+            TEL_N("area", area_effect));
     }
     return through;
 }
@@ -1057,6 +1061,8 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     ship->shield_delay_pending = 0;
     ship->shield_active_now = 0;
 
+    TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+        TEL_N("timer", ship->cloak_timer), TEL_S("why", "start"));
     return true;
 }
 
@@ -1070,6 +1076,8 @@ bool bc_cloak_stop(bc_ship_state_t *ship)
                       ? BC_CLOAK_TRANSITION_TIME - ship->cloak_timer
                       : BC_CLOAK_TRANSITION_TIME;
     ship->cloak_state = BC_CLOAK_DECLOAKING;
+    TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+        TEL_N("timer", ship->cloak_timer), TEL_S("why", "stop"));
     return true;
 }
 
@@ -1090,6 +1098,8 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
      * be counted down by the same dt that produced the transition — otherwise a
      * single oversized dt could skip the entire ShieldDelay window. */
     bool shield_timer_was_running = (ship->shield_delay_timer > 0.0f);
+
+    const u8 state_before = ship->cloak_state;
 
     switch (ship->cloak_state) {
     case BC_CLOAK_CLOAKING:
@@ -1136,8 +1146,12 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
         if (ship->shield_delay_timer <= 0.0f) {
             ship->shield_delay_timer = 0.0f;
             ship->shield_active_now = ship->shield_delay_pending;
+            TEL("cloak.shields", ship->owner_slot, TEL_N("active", ship->shield_active_now));
         }
     }
+    if (ship->cloak_state != state_before)
+        TEL("cloak.state", ship->owner_slot, TEL_N("state", ship->cloak_state),
+            TEL_N("efficiency", cloak_efficiency), TEL_S("why", "tick"));
 }
 
 bool bc_cloak_can_fire(const bc_ship_state_t *ship)

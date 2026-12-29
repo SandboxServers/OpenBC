@@ -7,6 +7,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/player_ids.h"
 #include "openbc/track.h"
+#include "openbc/telemetry.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -156,6 +157,19 @@ static void capture_line(bot_client_t *c, char dir, const u8 *data, int len)
     fputc('\n', c->capture);
 }
 
+/* What this bot sent or received, told as the server tells its side of the line. */
+static void tell_packet(const bot_client_t *c, bool out, const u8 *data, int len)
+{
+    static bc_packet_t pkt;
+    if (!bc_tel_on || !bc_transport_parse(data, len, &pkt)) return;
+    bc_tel_cause(bc_tel_new_trace(), 0);
+    TEL(out ? "net.packet.out" : "net.packet.in", c->slot, TEL_WHO("bot", c->name),
+        TEL_N("len", len), TEL_N("msgs", pkt.msg_count), TEL_N("direction", pkt.direction),
+        TEL_N("wire_slot", c->wire_slot));
+    for (int i = 0; i < pkt.msg_count; i++)
+        bc_tel_message(out ? "msg.out" : "msg.in", c->slot, &pkt.msgs[i]);
+}
+
 /* Whole packets, before encryption, with directions of their own */
 #define CAPTURE_PACKET_SENT     '}'
 #define CAPTURE_PACKET_RECEIVED '{'
@@ -166,6 +180,7 @@ static void flush_packet(bot_client_t *c)
     c->out[0] = c->state == BOT_CONNECTING ? BC_DIR_INIT : c->wire_slot;
     c->out[1] = (u8)c->out_count;
     capture_line(c, CAPTURE_PACKET_SENT, c->out, c->out_len);
+    tell_packet(c, true, c->out, c->out_len);
     alby_cipher_encrypt(c->out, (size_t)c->out_len);
     bc_socket_send(&c->sock, &c->host, c->out, c->out_len);
     c->sent_ms = bc_ms_now();
@@ -412,6 +427,8 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
 {
     if (len < 1) return;
     capture_line(c, '<', p, len);
+    TEL("game.in", c->slot, TEL_WHO("bot", c->name), TEL_N("opcode", p[0]),
+        TEL_N("len", len), TEL_BYTES("bytes", p, len));
 
     switch (p[0]) {
     case BC_OP_CHECKSUM_REQ:
@@ -573,6 +590,7 @@ void bot_client_update(bot_client_t *c, u32 now)
         if (!bc_addr_equal(&from, &c->host)) continue;
         alby_cipher_decrypt(buf, (size_t)got);
         capture_line(c, CAPTURE_PACKET_RECEIVED, buf, got);
+        tell_packet(c, false, buf, got);
         if (!bc_transport_parse(buf, got, &pkt)) {
             char hex[3 * 48 + 1] = "";
             for (int i = 0; i < got && i < 48; i++)

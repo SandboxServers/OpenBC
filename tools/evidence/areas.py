@@ -21,6 +21,8 @@ FILES = {
     'src/server/module_loader.c': [NOTHING],
     'src/server/log.c': [NOTHING],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
+    'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
@@ -60,24 +62,24 @@ FILES = {
 # By name, over the file's own areas. The first line that matches counts.
 FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     # the cases of the dispatcher, by the message they take
-    (r'handle_game_message: case .*CHAT.*', 'chat'),
-    (r'handle_game_message: case .*TEAM_MESSAGE.*', 'chat scoring'),
-    (r'handle_game_message: case .*(TORP|PULSE).*', 'torpedo weapons messages'),
-    (r'handle_game_message: case .*(FIRING|PHASER).*', 'weapons messages'),
-    (r'handle_game_message: case .*CLOAK.*', 'cloak messages'),
-    (r'handle_game_message: case .*REPAIR.*', 'repair messages'),
-    (r'handle_game_message: case .*COLLISION.*', 'collision messages'),
-    (r'handle_game_message: case .*STATE_UPDATE.*', 'updates messages'),
-    (r'handle_game_message: case .*(OBJ|ENTER_SET|WARP).*', 'ships messages'),
-    (r'handle_game_message: case .*NEW_PLAYER.*', 'join messages'),
-    (r'handle_game_message: case .*RESTART.*', 'round messages'),
-    (r'handle_game_message: case .*', 'messages'),
-    (r'handle_game_message', SHARED),
+    (r'(?:handle|do)_game_message: case .*CHAT.*', 'chat'),
+    (r'(?:handle|do)_game_message: case .*TEAM_MESSAGE.*', 'chat scoring'),
+    (r'(?:handle|do)_game_message: case .*(TORP|PULSE).*', 'torpedo weapons messages'),
+    (r'(?:handle|do)_game_message: case .*(FIRING|PHASER).*', 'weapons messages'),
+    (r'(?:handle|do)_game_message: case .*CLOAK.*', 'cloak messages'),
+    (r'(?:handle|do)_game_message: case .*REPAIR.*', 'repair messages'),
+    (r'(?:handle|do)_game_message: case .*COLLISION.*', 'collision messages'),
+    (r'(?:handle|do)_game_message: case .*STATE_UPDATE.*', 'updates messages'),
+    (r'(?:handle|do)_game_message: case .*(OBJ|ENTER_SET|WARP).*', 'ships messages'),
+    (r'(?:handle|do)_game_message: case .*NEW_PLAYER.*', 'join messages'),
+    (r'(?:handle|do)_game_message: case .*RESTART.*', 'round messages'),
+    (r'(?:handle|do)_game_message: case .*', 'messages'),
+    (r'(?:handle|do)_game_message', SHARED),
     # named by their owners (2026-12-28)
     (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
-    (r'bc_handle_packet', 'transport'),
+    (r'(?:bc_)?handle_packet', 'transport'),
     (r'bc_handle_connect|bc_handle_peer_disconnect|connect_rate_limited|tell_of_leaver', 'join transport'),
     (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
