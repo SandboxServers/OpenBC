@@ -1282,6 +1282,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     f32 hull_before = target->ship.hull_hp;
 
     bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
+    f32 again = 0.0f;
     bc_hits_t hits = {0};
     if (target_cls->hull.known) {
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
@@ -1298,11 +1299,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         if (hits.hull > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
-        bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
-                                from_dir, local_hit);
+        again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
+                                        from_dir, local_hit);
     else
-        bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
-                               from_dir, local_hit);
+        again = bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
+                                       from_dir, local_hit);
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
@@ -1310,7 +1311,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     if (!target_cls->hull.known)
         bc_combat_count_hit(&hits, damage, shield_before - total_shields(&target->ship),
                             memcmp(hp_snap, target->ship.subsystem_hp, sizeof(hp_snap)) != 0 ||
-                            target->ship.hull_hp < hull_before);
+                            target->ship.hull_hp < hull_before, again);
 
     if (bc_tel_on) {
         TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),

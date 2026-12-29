@@ -878,35 +878,47 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
     hurt_ship(target, cls, through, damage_radius, local_impact, search_radius);
 }
 
-void bc_combat_apply_weapon(bc_ship_state_t *target,
+/* What got through to a ship without a hull shape. As with one, a hit no shield was in the
+ * way of is spent on lost systems only once: what they had no health for hits again. */
+static f32 hurt_shapeless(bc_ship_state_t *target, const bc_ship_class_t *cls, f32 damage,
+                          f32 through, f32 radius, bool shrinks, bc_vec3_t local_hit)
+{
+    f32 left = hurt_ship(target, cls, through, radius, local_hit, 1.0f);
+    if (through < damage || left <= 0.0f) return 0.0f;
+    if (shrinks) radius *= left / damage;
+    hurt_ship(target, cls, left, radius, local_hit, 1.0f);
+    return left;
+}
+
+f32 bc_combat_apply_weapon(bc_ship_state_t *target,
+                           const bc_ship_class_t *cls,
+                           f32 damage, f32 damage_radius,
+                           bc_vec3_t from_dir, bc_vec3_t local_hit)
+{
+    if (!hurtable(target) || damage <= 0.0f) return 0.0f;
+
+    f32 through = shield_weapon(target, cls, damage,
+                                bc_combat_shield_facing(target, from_dir));
+    return hurt_shapeless(target, cls, damage, through, damage_radius, false, local_hit);
+}
+
+f32 bc_combat_apply_torpedo(bc_ship_state_t *target,
                             const bc_ship_class_t *cls,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!hurtable(target) || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return 0.0f;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
-    hurt_ship(target, cls, through, damage_radius, local_hit, 1.0f);
+    return hurt_shapeless(target, cls, damage, through, damage_radius * through / damage,
+                          true, local_hit);
 }
 
-void bc_combat_apply_torpedo(bc_ship_state_t *target,
-                             const bc_ship_class_t *cls,
-                             f32 damage, f32 damage_radius,
-                             bc_vec3_t from_dir, bc_vec3_t local_hit)
-{
-    if (!hurtable(target) || damage <= 0.0f) return;
-
-    f32 through = shield_weapon(target, cls, damage,
-                                bc_combat_shield_facing(target, from_dir));
-    hurt_ship(target, cls, through, damage_radius * through / damage, local_hit,
-              1.0f);
-}
-
-void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt)
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt, f32 again)
 {
     hits->shields = shields_lost > 0.0f ? damage : 0.0f;
-    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) : 0.0f;
+    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) + again : 0.0f;
 }
 
 /* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
