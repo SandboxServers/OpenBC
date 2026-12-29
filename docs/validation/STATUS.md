@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**68 of 344 checks are closed.** 549 runs are on record.
+**68 of 344 checks are closed.** 553 runs are on record.
 
 ## By milestone
 
@@ -175,7 +175,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | CLOAK-05 | Cloak under lock with homing shot, beam and tractor active. Ram or take splash while hidden | A Sovereign fires torpedoes, then phasers, at a Warbird that cloaks under fire (scene cloakfire, enf1 to enf6, three pairs, build b4d7a10): hull loss alike on both screens. The first torpedo arrives about 1.9 s after it is fired and the cloak order came 1.8 to 2.1 s after, so it lands as the shields drop: it took the rear face on the original 1, 1 and 2 torpedoes and on ours 1, 0 and 1. Three pairs can neither confirm nor rule out a difference; our torpedo steering and hiding follow the reference. To do: the same with the order well before and well after an arrival, many times, with packets; a tractor held on a ship that cloaks; a ram and splash while hidden |  |
 | CLOAK-06 | Join during fade, fully hidden and appearing | Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: joining during the fade and while appearing, targeting |  |
 | FIRE-02 | Stop one target versus all while multiple weapons and targets active | Phasers, torpedoes and cannons pressed and let go one by one, then a target change (scene stopone 2, three pairs, next2 322a169): what is fired and stopped agrees. Readings during and after fire differ by timing; in one pair our second quantum torpedo missed the hole the first had made in Beta's shield and hull (DAMAGE-05). To do: a scene that reads each weapon with nothing else flying |  |
-| FIRE-04 | Fire without lock, with manual aim, at moving subsystem and out of range | The three fire buttons with no target and with one 400 units off (scene nolock 3 and 4, three pairs each with the wire recorded). No step differs in what is fired or sent. The one difference in readings, whether the torpedoes from 400 units have landed by the last reading, the original's own runs show too (nolock 4). To do: a lock lost to a cloak |  |
+| FIRE-04 | Fire without lock, with manual aim, at moving subsystem and out of range | The three fire buttons with no target and with one 400 units off (scene nolock 3 and 4, three pairs each with the wire recorded). No step differs in what is fired or sent. The one difference in readings, whether the torpedoes from 400 units have landed by the last reading, the original's own runs show too (nolock 4). nolock 1 on 81c5a65 (four ours against four originals, nk): the shields agree; single systems differ by 0.4 to 0.8 either way, unconfirmed. To do: a lock lost to a cloak |  |
 | FIRE-05 | Hold all groups during turn, power cut, damaged bank, lost lock, death and respawn | Phasers and cannons of a Vor'cha held while it turns away and back, and while their power is cut and given back (scene holdthrough 1, three pairs with the wire recorded, build ab90c7c): on both the phaser start is sent once, cannon bolts stop out of arc and without power and come back with no new press, and the bolts passed on agree in every step but for one shot's timing. The grader's differences are step-end hull and shield readings during fire. To do: damaged bank, lost lock (cloak), death and respawn, a late observer |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships. The 700 units a beam is long (scene reach 1, three pairs drawn and three headless, work/pr-8 b33f053): from 690 both fire, from 720 neither starts |  |
@@ -289,10 +289,6 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| mn5 | BEAM-06 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| mn6 | BEAM-06 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| mn7 | BEAM-06 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 4 runs of the original |
-| mn8 | BEAM-06 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
 | mn9 | BEAM-06 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 11 steps, 5 runs of the original |
 | mn1 | BEAM-08 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 10 steps, 3 runs of the original |
 | mn2 | BEAM-08 | 2026-12-28 | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Matched | MATCHED: 10 steps, 6 runs of the original |
@@ -309,3 +305,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | mt1 | FIRE-04 | 2026-12-28 | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
 | mt2 | FIRE-04 | 2026-12-28 | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
 | mt3 | FIRE-04 | 2026-12-28 | work/pr-8 b33f053 (bin19), b33f053 (work/pr-8) 9a79ea287a54 | Inconclusive | INCONCLUSIVE: 22 steps, 3 runs of the original |
+| nk1 | FIRE-04 | 2026-12-29 | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
+| nk2 | FIRE-04 | 2026-12-29 | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 1', 4 runs of the original |
+| nk3 | FIRE-04 | 2026-12-29 | work/pr-11 81c5a65 (bin30) | Inconclusive | INCONCLUSIVE: 15 steps, 4 runs of the original |
+| nk4 | FIRE-04 | 2026-12-29 | work/pr-11 81c5a65 (bin30) | Inconclusive | TO BE CONFIRMED: 15 steps, the first that differs is 'fire primary 0', 4 runs of the original |
