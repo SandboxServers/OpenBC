@@ -1162,10 +1162,10 @@ def test_old_helper():
     with Round() as r:
         for n, text in enumerate((b"MZ old", b"MZ _wcsnicmp")):
             mark = r.farm.store.add({"openbc-clock.dll": text})
-            r.farm.machines["mars"] = {"info": {"system": "Windows-2019Server"}}
-            assert r.farm.cannot_start("mars", {"programs": mark}) is (n == 0)
-            r.farm.machines["mars"] = {"info": {"system": "Linux-6"}}
-            assert not r.farm.cannot_start("mars", {"programs": mark})
+            r.farm.machines["attic"] = {"info": {"system": "Windows-2019Server"}}
+            assert r.farm.cannot_start("attic", {"programs": mark}) is (n == 0)
+            r.farm.machines["attic"] = {"info": {"system": "Linux-6"}}
+            assert not r.farm.cannot_start("attic", {"programs": mark})
 
 
 def test_desktop_script_order():

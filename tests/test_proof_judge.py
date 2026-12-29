@@ -36,7 +36,7 @@ def test_untrusted_runs_do_not_count():
             folder = os.path.join(root, f"pu-{n}-late-stock-client")
             os.mkdir(folder)
             with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
-                json.dump({"scene": "late 1 0", "machine": "node3", "speed": None,
+                json.dump({"scene": "late 1 0", "machine": "attic", "speed": None,
                            "machine trusted": trusted}, f)
         good, bad = proof_judge.counted(root, "pu", "late")
         assert not good and len(bad) == 2, (good, bad)
