@@ -647,6 +647,60 @@
       {"do": "fly 0", "watch": 8, "answer": "done", "look": "lost hurt", "events": ["Beta hull falls"]}
     ]
   }],
+  "ramfast": [{
+    "version": 1,
+    "about": "A ram at full speed into a ship at rest, every copy writing down its collisions: whether both ships still report one then.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfar": [{
+    "version": 1,
+    "about": "As ramfast from farther off, so that the rammer is at its top speed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfastbot": [{
+    "version": 1,
+    "about": "As ramfast with a bot as the ship that is rammed: whether it reports as the game does.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
+  "ramfarbot": [{
+    "version": 1,
+    "about": "As ramfar with a bot as the ship that is rammed.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 5, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"frags": 1, "often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 14, "answer": "done", "look": "lost hurt", "events": ["Alpha moves", "Beta hull falls"]},
+      {"do": "fly 0", "watch": 6, "answer": "done", "look": "lost hurt", "events": []}
+    ]
+  }],
   "drain": [{
     "version": 1,
     "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",
