@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import zipfile
 
@@ -239,6 +240,8 @@ class Folders(unittest.TestCase):
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 2)
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': {k: v for k, v in record.items() if k != 'folders'}}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
+        self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
+        self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
     def test_how_long_a_flight_took(self):
         d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
@@ -248,7 +251,7 @@ class Folders(unittest.TestCase):
             self.write(d, name, '')
             os.utime(os.path.join(d, name), (at, at))
         ends = flights.Recordings(self.config).look()
-        (_, seconds, _), = ends.values()
+        (_, seconds, _, _), = ends.values()
         if os.name == 'nt' or hasattr(os.stat(d), 'st_birthtime'):
             self.assertAlmostEqual(seconds, 100, delta=5)
             os.utime(d)                     # as when a file is added after it
@@ -256,6 +259,40 @@ class Folders(unittest.TestCase):
         else:
             self.assertIsNone(seconds)      # not known, rather than a wrong one
             self.assertEqual(flights.typical(ends), {})
+
+    def test_the_mod_a_recording_names_is_read_with_its_end(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y', 'a1-ram-ours')
+        os.makedirs(d)
+        self.write(d, 'console.txt', '')
+        of = flights.Recordings(self.config)
+        mod = lambda: [e[3] for e in of.look().values()]
+        self.assertEqual(mod(), [False])                    # no run.json
+        self.write(d, 'run.json', json.dumps({'scene': 'ram 1'}))
+        os.utime(os.path.join(d, 'run.json'), (1000, 1000))
+        self.assertEqual(mod(), [False])
+        self.write(d, 'run.json', json.dumps({'scene': 'ram 1', 'mod': 'bcr-1.2.3'}))
+        os.utime(os.path.join(d, 'run.json'), (2000, 2000))
+        self.assertEqual(mod(), [True])                     # written to after the end
+        with unittest.mock.patch.object(flights, 'read_json', side_effect=AssertionError('read again')):
+            self.assertEqual(mod(), [True])
+
+    def test_a_queue_of_this_pc_keeps_the_mark_when_its_flight_is_over(self):
+        d = os.path.join(self.dir, 'OBC-wt-x', 'build-win', 'fights-y')
+        for name, said in (('q1-ram-ours', {'mod': 'bcr'}), ('q2-ram-ours', {}), ('q3-ram-ours', {'mod': 'bcr'})):
+            os.makedirs(os.path.join(d, name))
+            self.write(os.path.join(d, name), 'run.json', json.dumps(said))
+            if name[1] != '3':
+                self.write(os.path.join(d, name), 'console.txt', '')
+
+        def process(pid, parent, cmd):
+            return {'pid': pid, 'parent': parent, 'name': 'python.exe', 'cmd': cmd, 'since': 1.0}
+        self.write(self.config.farm, 'status.json', '{}')
+        of = flights.Flights(self.config)
+        of.look_recordings()
+        got = of.look({7: process(7, 1, 'python pool.py q 1,2 1:ram:ours 2:ram:ours 3:ram:ours 4:ram:ours'),
+                       8: process(8, 7, f'python stock_controls.py --scene ram --server ours --out "{os.path.join(d, "q3-ram-ours")}"')}, [])
+        self.assertEqual([(j['state'], j['modded']) for j in got['queues'][0]['jobs']],
+                         [('done', True), ('done', False), ('run', True), ('wait', False)])
 
     def test_a_packed_session_counts_as_a_loose_one(self):
         ours = ('[00:00:01.000] [x] [net] slot=1 player name: Ann\n[00:00:02.000] [x] [net] slot=1 ship initialized: Vorcha\n'
@@ -645,7 +682,7 @@ class Reading(unittest.TestCase):
         self.assertEqual([flights.modded(*x) for x in (('',), ('/t/OBC-wt-lab/build-win/fights-a/x',), ('C:\\t\\OBC-wt-modded\\build-win\\fights-a\\x',),
                           ('X:/openbc/modded/fights-a/x',), ('/t/OBC-wt-modded2/x',), ('', {'owner': 'Modded'}), ('', {'owner': 'ops', 'mod': 'bcr'}), ('', {'owner': 'ops'}))],
                          [False, False, True, True, False, True, True, False])
-        self.assertEqual(flights.typical({'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (5, 60, False)}), {})
+        self.assertEqual(flights.typical({'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (5, 60, False, True)}), {})
         with tempfile.TemporaryDirectory() as d:
             now = time.time()
             jobs = [{'id': f'a-{i}', 'name': f'x{i}-ram-ours', 'state': s, 'scene': 'ram', 'server': 'ours', 'started': now - 200, 'ended': now - 100 if s == 'done' else None, **more}
@@ -653,7 +690,7 @@ class Reading(unittest.TestCase):
             with open(os.path.join(d, 'status.json'), 'w') as f:
                 json.dump({'written': now, 'machines': {}, 'jobs': jobs}, f)
             of = flights.Flights(config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []}))
-            of.ends = {'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (now - 90, 60, False)}
+            of.ends = {'/t/OBC-wt-modded/build-win/fights-a/a1-ram-ours': (now - 90, 60, False, True)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['hour_modded']), ([3, 0], 2))
             self.assertEqual([j['modded'] for j in got['queues'][0]['jobs']], [True, False, True])
@@ -677,7 +714,7 @@ class Reading(unittest.TestCase):
             with open(os.path.join(d, 'queue.json'), 'w') as f:
                 json.dump({j['id']: dict(j, job={'draw': j['id'] == 'a-1'}, folders=['/t/fights-a/' + j['name'], '/t/fights-a/' + j['name'] + '-r2']) for j in jobs}, f)
             of = flights.Flights(c)
-            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False), '/t/fights-a/by-hand': (now - 80, 60, False)}
+            of.ends = {'/t/fights-a/x1-ram-ours-r2': (now - 90, 60, False, False), '/t/fights-b/x2-ram-ours': (now - 85, 60, False, False), '/t/fights-a/by-hand': (now - 80, 60, False, False)}
             got = of.look({}, [])
             self.assertEqual((got['per_hour'][-1], got['on_record']), ([3, 1], 4))        # x2 of another folder is another fight
             self.assertEqual([j['state'] for j in got['queues'][0]['jobs']], ['done', 'bad', 'bad', 'run', 'wait'])
@@ -1078,7 +1115,7 @@ class Build(unittest.TestCase):
         with open(os.path.join(state, 'f', 'run.json'), 'w', encoding='utf-8') as f:
             json.dump({'server': 'ours', 'openbc_build': 'next 8f663ba 4933502ab806'}, f)
         b = builds.Builds(type('C', (), {'state': state, 'shared': state}))
-        ends = {os.path.join(state, 'f'): (100.0, 30.0, False)}
+        ends = {os.path.join(state, 'f'): (100.0, 30.0, False, False)}
         jobs = {'jobs': [{'build': 'next 8f663ba', 'server': 'ours', 'state': 'leased', 'machine': 'alpha'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'leased', 'machine': 'gamma'},
                          {'build': 'next 8f663ba', 'server': 'stock', 'state': 'done', 'machine': 'alpha', 'ended': 9}]}
@@ -1641,6 +1678,10 @@ class Dolls(unittest.TestCase):
         self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertEqual(self.of.folders('fights-x/../../../..'), [])
         os.makedirs(os.path.join(self.trees, 'OBC-wt-modded', 'build-win', 'fights-x', 'a1-kill-ours-client'))      # a modded run of the same name
+        beside = os.path.join(self.trees, 'OBC-wt-lab', 'build-win', 'fights-x', 'a1-kill-0-ours-client')           # and one among the stock ones
+        os.makedirs(beside)
+        with open(os.path.join(beside, 'run.json'), 'w', encoding='utf-8') as f:
+            json.dump({'mod': 'bcr'}, f)
         self.assertEqual(len(self.of.folders('lab: fights-x, a1-kill-*')), 2)
         self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
         self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))

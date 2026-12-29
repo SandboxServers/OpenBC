@@ -36,17 +36,18 @@ unsigned long bc_track_dropped(void)
     return g_dropped + (g_writer ? bc_writer_dropped(g_writer) : 0);
 }
 
-void bc_track_threaded(bool on)
+bool bc_track_threaded(bool on)
 {
     if (on) {
         if (!g_writer && g_track_file) g_writer = bc_writer_file(g_track_file, TRACK_QUEUE);
-        return;
+        return g_writer || !g_track_file;
     }
-    if (!g_writer) return;
+    if (!g_writer) return true;
     g_dropped = bc_track_dropped();
     if (!bc_writer_stop(g_writer, STOP_WAIT_MS))
         g_track_file = NULL;            /* still in its writer's hands */
     g_writer = NULL;
+    return true;
 }
 
 u64 bc_wall_ms(void)

@@ -167,7 +167,7 @@ def test_six():
     with tempfile.TemporaryDirectory() as top, \
             mock.patch.object(proof_judge, "counted", counted), \
             mock.patch.object(proof_judge, "judge",
-                              lambda d, u: asked.append((len(d), len(u))) or ("PROVEN", "")), \
+                              lambda d, u, repeat: asked.append((len(d), len(u), repeat)) or ("PROVEN", "")), \
             mock.patch.object(grader, "load", lambda f: ([], {})), \
             mock.patch.object(grader, "drawn_baseline", lambda *a: None):
         book = os.path.join(top, "book")
@@ -178,7 +178,7 @@ def test_six():
         with contextlib.redirect_stdout(io.StringIO()):
             proof_judge.main([top, "shields", "--book", book, "--six"])
             proof_judge.main([top, "shields", "--book", book, "--six"])
-        assert asked == [(6, 6)], asked
+        assert asked == [(6, 6, True)], asked
     try:
         with contextlib.redirect_stderr(io.StringIO()):
             proof_judge.main([".", "--book", "x", "--six"])
@@ -188,11 +188,36 @@ def test_six():
         raise AssertionError("--six without scenes")
 
 
+def test_repeat():
+    """--six: the same difference in two undrawn runs, not one run's DIFFERENT."""
+    speed, path = (3, "alpha sees points of 2"), (4, "beta sees Alpha's path")
+
+    def judged(each, repeat=True):
+        said = iter(each)
+
+        def compare(*a, found=None):
+            verdict, seen = next(said)
+            found.update(seen)
+            return verdict
+        with mock.patch.object(grader, "compare", compare):
+            return proof_judge.judge(["d"] * 6, ["u"] * len(each), repeat)[0]
+
+    ok = (grader.MATCHED, {})
+    one = (grader.DIFFERENT, {speed: "+"})
+    assert judged([one, ok, ok]) == "UNDECIDED"
+    assert judged([one, (grader.TO_CONFIRM, {speed: "+"}), ok]) == "NOT PROVEN"
+    assert judged([one, (grader.DIFFERENT, {path: "+x"}), ok]) == "UNDECIDED"
+    assert judged([one, (grader.DIFFERENT, {speed: "-"}), ok]) == "UNDECIDED"
+    assert judged([ok, ok, ok]) == "PROVEN"
+    # three of each as before: the grader's DIFFERENT is enough
+    assert judged([one, ok, ok], repeat=False) == "NOT PROVEN"
+
+
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
-             test_six]
+             test_six, test_repeat]
     for test in tests:
         test()
         print("ok  ", test.__name__)

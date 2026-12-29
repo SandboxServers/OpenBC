@@ -1161,6 +1161,238 @@
       {"do": "fly 100", "watch": 20, "answer": "done", "look": "lost hurt", "events": []}
     ]
   }],
+  "ramcaptains": [{
+    "version": 1,
+    "about": "Six captains in one program fight as on a public game while a stock player flies at the nearest at full speed, ten minutes: how often a ram is reported by one side only. Our server only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "limits": {"often": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "captains 6 660", "watch": 40, "answer": "started", "look": "", "events": []},
+      {"do": "do ram nearest", "watch": 600, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramdiesgalaxy": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdiesgalaxybot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieswarbird": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieswarbirdbot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 8, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieskessok": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "ramdieskessokbot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavier ship at full speed and dies of it: whether the rammed still reports, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "fly 100", "watch": 22, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieshead": [{
+    "version": 1,
+    "about": "A Bird of Prey and a heavy ship ram head-on at full speed, the Bird of Prey dies.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diesheadbot": [{
+    "version": 1,
+    "about": "A Bird of Prey and a heavy ship ram head-on at full speed, the Bird of Prey dies, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieschase": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavy ship flying away at a third of its speed and dies of it.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 25, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "dieschasebot": [{
+    "version": 1,
+    "about": "A Bird of Prey rams a heavy ship flying away at a third of its speed and dies of it, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "0 40 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 30", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 25, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diescross": [{
+    "version": 1,
+    "about": "A heavy ship flies at a Bird of Prey that flies at it, two units off the line.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "diescrossbot": [{
+    "version": 1,
+    "about": "A heavy ship flies at a Bird of Prey that flies at it, two units off the line, Beta a bot.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "2 90 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta face Alpha", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 0, "answer": "done", "look": "", "events": []},
+      {"do": "fly 100", "watch": 18, "answer": "done", "look": "lost", "events": []}
+    ]
+  }],
+  "rammelee": [{
+    "version": 1,
+    "about": "Both ships fly at each other again and again for five minutes, turning as they go: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "order Beta ram Alpha", "watch": 2, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "rammeleebot": [{
+    "version": 1,
+    "about": "Both ships fly at each other again and again for five minutes, turning as they go: how often a ram is reported by one side only, Beta a bot. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 3, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "order Beta ram Alpha", "watch": 2, "answer": "ordered", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramcircle": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
+  "ramcirclebot": [{
+    "version": 1,
+    "about": "A heavy ship flies a circle on order while the other rams it for five minutes, Beta a bot: how often a ram is reported by one side only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "collisions": 1}, "Beta": {"ship": 13, "at": "25 60 0", "team": 0, "often": 1, "collisions": 1}, "limits": {"often": 1, "collisions": 1}},
+    "players": ["Alpha"],
+    "other": "bot",
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "beta fly 70", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 40", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "do ram Beta", "watch": 300, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "drain": [{
     "version": 1,
     "about": "A Vor'cha that stands still with every demand at 125 percent and cloaked until both batteries are empty, then with little demanded: what is drawn, delivered and recovered, once a second.",

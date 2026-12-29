@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -34,6 +35,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
+from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
 import stock_lab                                            # noqa: E402
@@ -521,6 +523,18 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
+    def captains(count, seconds):
+        """Captains in one program, as on a public game: they fight by themselves, and
+        write down what each was sent and where it saw every ship."""
+        crowds.append(None)
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--finish", "--deck", "--duration", str(seconds),
+                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
+                output="openbc-bot-captains.out")
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -661,6 +675,9 @@ def run(a):
                 answer = "gone" if out else "never gone"
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
+                answer = "started"
+            elif words[0] == "captains":    # captains COUNT SECONDS
+                captains(int(words[1]), int(words[2]))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
@@ -836,25 +853,6 @@ ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
-
-
-# The stock game's marks, as every recording of it has them: the compiled scripts, and
-# stbc.exe of the clients and of the original server.
-STOCK_MARKS = {"client_scripts": "f50bcc0f219d", "client_build": "81d884e1922c",
-               "reference_build": "81d884e1922c"}
-
-
-def modded(about):
-    """The mod a run was flown with, None for the stock game: by the "mod" its record names,
-    else by a game file that is not the stock one, so that a run nobody labelled is still no
-    stock run. Such a run says nothing about the stock game."""
-    if about.get("mod"):
-        return str(about["mod"])
-    for key, stock in STOCK_MARKS.items():
-        value = about.get(key)
-        if known(value) and any(x != stock for x in str(value).split()):
-            return f"not named (its {key} is {value}, not the stock {stock})"
-    return None
 
 
 def said(run, key):
@@ -1854,11 +1852,6 @@ def silent_at_alert_0(about):
     return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-")
 
 
-def known(value):
-    """Whether a fact of run.json is there: "None" is a digest of nothing."""
-    return value not in (None, "") and "None" not in str(value).split()
-
-
 # One run of ours that differs may differ by chance: an original held against the other
 # originals does so too, on scenes whose outcome varies. So a difference is DIFFERENT only
 # when a second run of ours of the same build (--again) differs on the same reading in the
@@ -1998,9 +1991,10 @@ def unfit(steps, about, scene, folder=None):
     return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
 
 
-def compare(one, two, more=(), name=None, calibrate=False, again=()):
+def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None):
     """Hold a run on our server against one on the original, and more of the original's.
-    To calibrate, the second is a run on the original too, made under other conditions."""
+    To calibrate, the second is a run on the original too, made under other conditions.
+    found: a dict to take what was read as different, {(step, reading): way}."""
     names = [one, *more, two]
     others = list(again)
     try:
@@ -2124,6 +2118,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     # What is recorded as known neither needs confirming nor confirms.
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
                           collections.Counter(), differences, []))
+    if found is not None:
+        found.update({key: way for key, (way, _) in mine.items()})
     confirmed = {key for key, (_, sure) in mine.items() if sure}
     for run in others:
         try:

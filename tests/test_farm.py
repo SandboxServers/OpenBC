@@ -1139,6 +1139,8 @@ def test_seat_drive_floor():
         assert w.full_seat_drive() is None
         w.config.update(lab_roots=[], min_free_lab_gb=10 ** 9)
         assert w.full_seat_drive() is None
+        w.config.update(lab_roots=[root], min_free_lab_gb=0, min_free_disk_gb=10 ** 9)
+        assert w.full_seat_drive() is None      # a floor of 0 is not "unsaid"
 
 
 def test_lab_roots():
@@ -1266,6 +1268,8 @@ def test_no_undrawn_seat_is_told():
         assert "no seat" in r.farm.stuck(record)
         drawn = {**record, "job": {**record["job"], "draw": True}}
         assert "no seat" not in r.farm.never("kitchen", drawn)
+        bots = {**record, "job": {**record["job"], "runner": "bots"}}
+        assert "no seat" not in (r.farm.never("kitchen", bots) or "")
         r.farm.machines["kitchen"]["info"] = {}
         assert not r.farm.stuck(record)
 
@@ -2140,6 +2144,13 @@ def test_server_kit():
         kit = farm.read_kit(farm.make_kit(tmp, "box", "127.0.0.1", 22190, 1, tmp,
                                           settings={"slots": 5, "drawn": None}))
         assert kit["slots"] == "5" and "drawn" not in kit
+
+
+def test_kit_takes_every_setting():
+    """Each number a kit may set has its word on the command line."""
+    text = open(farm.__file__, encoding="utf-8").read()
+    for key in farm.SETTABLE:
+        assert f'arg("--{key.replace("_", "-")}"' in text, key
 
 
 def test_pool_needs_an_owner():

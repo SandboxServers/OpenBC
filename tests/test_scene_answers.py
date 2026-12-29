@@ -10,7 +10,8 @@ import scenes                                                       # noqa: E402
 
 # What stock_controls.py answers itself, by the order's first word.
 HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
-           "crowd": {"started"}, "query": {"answered"}, "order": {"ordered"},
+           "crowd": {"started"}, "captains": {"started"},
+           "query": {"answered"}, "order": {"ordered"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
 

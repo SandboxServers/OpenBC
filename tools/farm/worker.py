@@ -1041,7 +1041,9 @@ class Worker(lane.WorkerLane):
     def full_seat_drive(self):
         """Why the drives of lab_roots take no more, None if they do. They may hold other
         people's data, so each keeps min_free_lab_gb free (min_free_disk_gb if unsaid)."""
-        floor = self.config.get("min_free_lab_gb") or self.config["min_free_disk_gb"]
+        floor = self.config.get("min_free_lab_gb")
+        if floor is None:       # 0 is a floor too: none
+            floor = self.config["min_free_disk_gb"]
         for root in self.roots():
             while not os.path.exists(root) and os.path.dirname(root) != root:
                 root = os.path.dirname(root)        # not made yet: its drive

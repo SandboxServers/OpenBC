@@ -950,8 +950,7 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
         else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
         else if (strcmp(opt, "--telemetry-tag") == 0) {
-            size_t at = strlen(tel_tags);
-            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", val);
+            bc_tel_add_tag(tel_tags, sizeof(tel_tags), val);
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) name = val;
@@ -1103,7 +1102,9 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot start writing %s\n", capture);
         goto done;
     }
-    bc_track_threaded(true);
+    if (!bc_track_threaded(true))
+        LOG_WARN("bot", "No thread to write the track: it is written directly, and a "
+                 "slow disk can hold up the bots");
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
 
