@@ -12,6 +12,8 @@
 #include "server_ships.h"
 #include "server_updates.h"
 #include <string.h>
+#include <stdio.h>
+#include "openbc/telemetry.h"
 
 /*
  * What a player who joins is told of the holes in the hulls, with the server's own
@@ -194,6 +196,35 @@ static void mission1(void)
 /* The original's starbase points anywhere, up and down too. Its RandomOrientation turns
  * it by a random angle about an axis of three parts drawn from -1000 to 999, each made
  * unsigned: a part below zero comes out near 2^32 and outweighs those that are not. */
+/* It sits in a seat that is not its owner's number: what is told of the seat must still
+ * carry the starbase's ship. */
+TEST(telemetry_knows_the_starbase_by_its_seat)
+{
+    const bc_tel_config_t c = { .sink = "file:late_join_tel.jsonl", .run = "r",
+                                .source = "server" };
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_map_name = "Multiplayer.Episode.Mission5.Mission5";
+    g_system_index = 3;
+    ASSERT(bc_tel_start(&c));
+    bc_server_ships_start();
+    TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
+    bc_tel_stop(3000);
+    g_map_name = "Multiplayer.Episode.Mission1.Mission1";
+
+    static char text[65536];
+    FILE *f = fopen("late_join_tel.jsonl", "rb");
+    ASSERT(f != NULL);
+    text[fread(text, 1, sizeof(text) - 1, f)] = '\0';
+    fclose(f);
+    remove("late_join_tel.jsonl");
+    char want[32];
+    snprintf(want, sizeof(want), "\"ship\":%u,", (unsigned)g_peers.peers[BC_BASE_SLOT].ship.instance);
+    const char *probe = strstr(text, "\"event\":\"probe\"");
+    ASSERT(g_peers.peers[BC_BASE_SLOT].ship.instance != 0 && probe != NULL);
+    const char *ship = strstr(probe, want);
+    ASSERT(ship != NULL && ship < strchr(probe, '\n'));
+}
+
 TEST(the_starbase_is_turned_any_way)
 {
     ASSERT(mission5());
@@ -1260,6 +1291,25 @@ TEST(an_old_number_taken_again_is_no_longer_removed)
     ASSERT(!named);
 }
 
+/* Who is still in the lobby is told of a ship too, and so has to lose it later. */
+TEST(a_ship_told_in_the_lobby_is_removed_too)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    g_peers.peers[2].state = PEER_LOBBY;
+    seat_one_flies(bc_make_ship_id(0));
+    seat_one_flies(bc_make_ship_id(0) + 0x80);          /* before they are ready */
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_reliable_clear(q);
+    u8 restart = BC_MSG_RESTART;
+    bc_handle_payload(1, &restart, 1);
+    const int removed = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(removed, 2);
+}
+
 /* A round restart: each who was given a ship of the round is told to delete it, after the
  * restart itself and once; one who joined later, or is still loading, is told nothing. */
 TEST(a_restart_removes_what_each_was_given)
@@ -1876,6 +1926,7 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
+    RUN(telemetry_knows_the_starbase_by_its_seat);
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_creates_nothing_but_its_ship);
@@ -1899,6 +1950,7 @@ TEST_MAIN_BEGIN()
     RUN(a_seats_old_ships_are_removed_when_it_is_given_out);
     RUN(an_old_number_taken_again_is_no_longer_removed);
     RUN(a_seats_first_number_is_never_let_go);
+    RUN(a_ship_told_in_the_lobby_is_removed_too);
     RUN(a_restart_removes_what_each_was_given);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);

@@ -335,6 +335,7 @@ def Tick(pObject, pEvent):
 # searched unless LAN is chosen, or the game would ask a server on the internet.
 g_iJoin = 0
 g_iWait = 0
+g_iSettle = 20                          # ticks of a tenth of a second between presses
 
 
 def Joined(sStep, sWhat=""):
@@ -376,7 +377,7 @@ def Listed(pMenus):
 def Join():
     global g_iWait
     g_iWait = g_iWait + 1
-    if g_iWait < 20:                    # two seconds for the menu to settle
+    if g_iWait < g_iSettle:             # for the menu to settle
         return
     import MainMenu.mainmenu
     import Multiplayer.MultiplayerMenus
@@ -1313,7 +1314,19 @@ def Face(pShip, pOther):
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "rejoin":
+        # Out to the main menu as the results screen's Okay button goes, and in again
+        # through the menus, in the same game, half a second a press: the server is to
+        # be asked again within a few seconds.
+        import Multiplayer.MultiplayerMenus
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 0
+        g_iWait = 0
+        if lArgs:                       # seconds more at the menu before the first press
+            g_iWait = -int(10 * string.atof(lArgs[0]))
+        g_iSettle = 5
+        return "sent"
     if sWhat in ("chat", "teamchat"):
         kStream = App.TGBufferStream()
         kStream.OpenBuffer(256)

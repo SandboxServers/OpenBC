@@ -47,7 +47,7 @@ typedef struct {
     /* Player list for GameSpy \player_N\ entries.
      * player_names[0] = "Dedicated Server" (always present).
      * Sized to BC_MAX_PLAYERS so every peer slot has a name entry. */
-    char player_names[BC_MAX_PLAYERS][32];
+    char player_names[BC_MAX_PLAYERS][34];   /* BC_PLAYER_NAME_SIZE */
     int  player_count;         /* Number of entries in player_names[] */
 } bc_server_info_t;
 

@@ -1,0 +1,40 @@
+<!-- Settings of the telemetry store's ClickHouse, over the image's own. setup.sh puts
+     them in place. The port is published on the machine's loopback address only. -->
+<clickhouse>
+    <max_server_memory_usage>6442450944</max_server_memory_usage>
+    <max_concurrent_queries>32</max_concurrent_queries>
+    <mark_cache_size>536870912</mark_cache_size>
+
+    <!-- Writing stops while the disk has less than 200 GB free: others live on it. -->
+    <storage_configuration>
+        <disks>
+            <default>
+                <keep_free_space_bytes>214748364800</keep_free_space_bytes>
+            </default>
+        </disks>
+    </storage_configuration>
+
+    <logger>
+        <level>warning</level>
+        <size>10M</size>
+        <count>3</count>
+    </logger>
+
+    <!-- ClickHouse's own diaries grow without end and are not ours to keep. -->
+    <asynchronous_metric_log remove="1"/>
+    <metric_log remove="1"/>
+    <latency_log remove="1"/>
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <part_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <query_log replace="1">
+        <database>system</database>
+        <table>query_log</table>
+        <engine>ENGINE = MergeTree PARTITION BY toDate(event_time) ORDER BY event_time TTL event_date + INTERVAL 7 DAY</engine>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+</clickhouse>

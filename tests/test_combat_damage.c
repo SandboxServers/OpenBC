@@ -571,6 +571,11 @@ TEST(past_the_first_bank_a_release_goes_through_the_shields)
         ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
         ASSERT((ship.hull_hp < cls->hull_hp) == (past != 0));
         ASSERT((hits.facing < 0) == (past != 0));
+        if (past) {   /* met at the bubble, so the system inside keeps its health */
+            int core = part_named(cls, "Warp Core");
+            ASSERT(hits.at.z < aim.z - 0.5f);     /* the shot comes from below */
+            ASSERT(ship.subsystem_hp[core] == cls->subsystems[core].max_condition);
+        }
     }
 }
 

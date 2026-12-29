@@ -27,7 +27,7 @@ typedef struct {
     i32        object_id;
     u8         owner_slot;
     u8         team_id;
-    char       player_name[32];
+    char       player_name[34];      /* BC_PLAYER_NAME_SIZE */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
@@ -134,6 +134,7 @@ typedef struct {
      * allocation range (ship object ID + per-subsystem offsets). */
     i32        subsys_obj_id[BC_MAX_SUBSYSTEMS];
     i32        repair_subsys_obj_id;  /* the repair subsystem's object ID (-1 if none) */
+    u32        instance;              /* telemetry: this ship's number, never used again */
 } bc_ship_state_t;
 
 /* Initialize a ship state from registry class data.
