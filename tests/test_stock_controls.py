@@ -31,6 +31,22 @@ def test_spoiled():
     assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
 
 
+def test_known_differences():
+    """A recorded difference is named, and only that step, reading and pair of values."""
+    one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
+            "original": [94.12, 94.51], "ours": 100.0, "check": "SHIELD-05"}]
+    found = stock_controls.recorded
+    at = (9, "fire secondary 0", "Beta's system 31", 100.0, [94.51, 94.12])
+    assert found(one, *at) is one[0]
+    for i, other in ((0, 8), (1, "fire secondary 1"), (2, "Beta's system 30"), (3, 99.0),
+                     (4, [100.0, 94.12]), (4, [80.0])):
+        changed = list(at)
+        changed[i] = other
+        assert found(one, *changed) is None, changed
+    assert stock_controls.known_differences("shields")
+    assert not stock_controls.known_differences("controls")
+
+
 def test_systems():
     """What steps.json leaves out: each system, as the screen had it when the step was read."""
     with tempfile.TemporaryDirectory() as folder:
@@ -893,6 +909,7 @@ def main():
     test_spoiled()
     test_systems()
     test_bot_seat()
+    test_known_differences()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")
