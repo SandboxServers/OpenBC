@@ -573,7 +573,7 @@ bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
     c->out_len = 2;
     c->out_count = 0;
     c->opened_ms = c->heard_ms = bc_ms_now();
-    c->connect_key = new_connect_key(c);
+    c->connect_key = c->say_key ? c->say_key : new_connect_key(c);
     send_connect(c, c->opened_ms);
     return true;
 }

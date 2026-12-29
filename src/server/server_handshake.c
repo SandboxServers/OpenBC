@@ -698,8 +698,8 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     g_peers.peers[slot].kills = 0;
     g_peers.peers[slot].deaths = 0;
 
-    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d)",
-             addr_str, slot, g_peers.count - 1, g_info.maxplayers);
+    LOG_INFO("net", "Player connected from %s -> slot %d (%d/%d), connect key %u",
+             addr_str, slot, g_peers.count - 1, g_info.maxplayers, key);
 
     /* Session stats: connection */
     g_stats.total_connections++;
