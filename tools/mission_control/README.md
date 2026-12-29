@@ -137,7 +137,12 @@ stands outside every function, and changes in different functions that need each
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program
 numbered has arrived. Gaps are judged only once a program is done, since a batch may be on its way
 before that. A program that stopped without an end may have lost rows nobody can count. It reads the store's
-`producer_health`, `producers`, `growth` and `kept_check` once a minute.
+`producer_health`, `producers`, `growth`, `kept_check`, `lost_by_session`, `store_forecast` and `store_now` once a minute.
+
+"Rows lost" keeps two things apart: *lost for certain*, which a program reported itself, and *not arrived*,
+which only shows as holes in the numbering. The second can be the larger one by far, so a flight that
+reported no loss has not proved that it lost none. More than 5 % of either in a flight of the last hour is an
+alarm; so are a store with room for less than 24 hours, one over its ceiling, and a clock that runs ahead.
 
 ## Battles
 

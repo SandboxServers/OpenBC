@@ -808,11 +808,15 @@ class Telemetry(unittest.TestCase):
             json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'hidden-word'}, f)
 
     def test_a_full_store_is_an_alarm(self):
-        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1}
+        row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 1, 'hours_left': 5.5}
         got = telemetry.look(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': [row]}).encode()))
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:stopped'])
         self.assertTrue(web.public({'telemetry': got, 'alarms': []})['telemetry']['full'])    # also signed out
         got['full'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:cap'])
+        got['over_cap'] = False
+        self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:room'])
+        got['hours_left'] = None
         self.assertEqual([a['key'] for a in alarms.of_telemetry({'telemetry': got}, 0)], ['telemetry:full'])
         got['ours_bytes'] = 1
         self.assertEqual(list(alarms.of_telemetry({'telemetry': got}, 0)), [])
@@ -821,18 +825,35 @@ class Telemetry(unittest.TestCase):
         def sender(run, **more):
             return dict({'run': run, 'source': 'bot', 'server': 'ours', 'machine': 'm', 'build': 'b', 'scene': 's', 'first': 0,
                          'last': 90, 'ended': 1, 'connected': 0, 'told': '100', 'missing': '0', 'lost': 0, 'buffer_worst': 0,
-                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0}, **more)
+                         'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0, 'ahead': -1}, **more)
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
-                   telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
+                   telemetry.LOST: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}]}
         got = telemetry.health(self.path, lambda request, timeout: io.BytesIO(json.dumps({'data': answers[request.data.decode()]}).encode()))
         runs = {r['run']: r for r in got['runs']}
         self.assertEqual({k: r['state'] for k, r in runs.items()}, {'good': 'whole', 'torn': 'gaps', 'flying': 'sending', 'gone': 'silent'})
         self.assertAlmostEqual(runs['torn']['arrived'], 0.87)
         self.assertIsNone(got['growth']['days_of_room'])
-        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:buffer'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:buffer'])
         self.assertEqual(list(alarms.of_sending({}, 0)), [])
+
+    def test_rows_lost_and_rows_not_arrived_are_two_things(self):
+        def sender(run, **more):
+            return dict({'run': run, 'source': 'bot', 'told': 100, 'missing': 0, 'lost': 0, 'ahead': 0, 'ended': 0,
+                         'connected': 1, 'last': 90, 'buffer': 0}, **more)
+        senders = [sender('quiet', missing=20), sender('quiet', missing=5), sender('told', missing=30, lost=12), sender('good')]
+        told = [{'run': 'told', 'source': 'bot', 'lost': '10', 'last': 80}, {'run': 'old', 'source': 'server', 'lost': '7', 'last': 5}]
+        got = {x['run']: (x['lost'], x['away'], x['share']) for x in telemetry.losses(senders, told)}
+        self.assertEqual(got, {'quiet': (0, 25, .125), 'told': (12, 18, .3), 'old': (7, 0, None)})
+
+        def keys(now):
+            runs = [{'run': p['run'], 'last': p['last'], 'senders': [dict(p, state=telemetry.state_of(p))]} for p in senders]
+            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'lost': telemetry.losses(senders, told)}}, now)]
+        self.assertEqual((keys(100), keys(9999)), (['sending:lost'], []))
+        senders[-1]['ahead'] = 4500                                    # it cannot be known whether it still sends
+        self.assertEqual(keys(9999), ['sending:clock'])
+        self.assertEqual(telemetry.state_of(sender('x', ahead=4500, ended=1)), 'whole')
 
     def test_the_password_follows_no_redirect(self):
         asked = []

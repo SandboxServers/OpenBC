@@ -375,20 +375,23 @@ function buildsView() {
 
 /* ---------- views ---------- */
 // What the flights send to the store, and whether it arrived.
-const SENT = {sending: ['●', 'sending now'], whole: ['✓', 'arrived whole'], gaps: ['▲', 'has gaps'], silent: ['◆', 'stopped without an end']};
+const SENT = {clock: ['▲', 'its clock runs ahead, so not known if it still sends'], sending: ['●', 'sending now'], whole: ['✓', 'arrived whole'], gaps: ['▲', 'has gaps'], silent: ['◆', 'stopped without an end']};
 const percent = x => x == null ? 'not known' : x >= 1 ? '100 %' : Math.min(99.9, Math.floor(x * 1000) / 10) + ' %';
 function telemetryView() {
   const t = S.sending;
   if (!t) return panel('', 'Telemetry', 'sending', `<p class="quiet">${S.sources.sending ? 'Not read yet.' : 'No store is set up.'}</p>`);
   const n = k => t.runs.filter(r => r.state === k).length, g = t.growth;
-  const count = ['sending', 'whole', 'gaps', 'silent'].filter(n).map(k => `${n(k)} ${SENT[k][1]}`).join(', ');
+  const count = ['sending', 'whole', 'gaps', 'silent', 'clock'].filter(n).map(k => `${n(k)} ${k === 'gaps' ? 'with gaps' : SENT[k][1]}`).join(', ');
   const from = new Set(t.runs.flatMap(r => r.senders.map(p => p.machine))), quiet = (S.farm?.machines || []).map(m => m.name).filter(m => !from.has(m));
   const flights = t.runs.map(r => det('sent:' + r.run, 'sess', `<span class="g${r.state === 'gaps' || r.state === 'silent' ? ' warn' : ''}">${SENT[r.state][0]}</span><span class="name one">${esc(r.run)}</span><span class="strip"></span><span class="now">${SENT[r.state][1]}${r.state === 'gaps' || r.state === 'silent' ? `, ${percent(r.arrived)} arrived` : ''}</span><span class="age num">${age(r.last)}</span>`,
     `<div class="scroll"><table><thead><tr><th>program</th><th>arrived</th><th>rows missing</th><th>last word</th><th>rows a second</th><th>delay</th><th>buffer, fullest</th></tr></thead><tbody>${r.senders.map(p => `<tr><td>${esc(p.source)}<div class="faint">${esc([p.machine, p.build].filter(Boolean).join(', '))}</div></td><td class="num">${percent(p.told ? 1 - p.missing / p.told : null)}</td><td class="num">${Math.round(p.missing).toLocaleString()}</td><td class="num">${age(p.last)}</td>${p.rate ? `<td class="num">${Math.round(p.rate).toLocaleString()}</td><td class="num">${Math.round(p.delay_ms)} ms</td><td class="num">${(100 * p.buffer_worst).toFixed(1)} %</td>` : '<td class="faint" colspan="3">not told</td>'}</tr>`).join('')}</tbody></table></div>`)).join('');
-  const room = g.days_of_room == null ? 'not known' : g.days_of_room > 365 ? 'more than a year' : Math.floor(g.days_of_room) + ' days';
-  return `<div class="stack">${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
+  const left = S.telemetry?.hours_left, room = left == null ? 'Not known how long the room lasts' : `Room for ${left > 8760 ? 'more than a year' : left < 72 ? Math.floor(left) + ' hours' : Math.floor(left / 24) + ' days'}, at the pace of the last six hours`;
+  const whole = x => Math.round(x).toLocaleString(), sum = k => t.lost.reduce((a, x) => a + x[k], 0), of = k => new Set(t.lost.filter(x => x[k]).map(x => x.run)).size;
+  const said = [of('lost') && `${plural(of('lost'), 'flight')} lost ${whole(sum('lost'))} rows for certain.`, of('away') && `${whole(sum('away'))} rows of ${plural(of('away'), 'flight')} have not arrived; nobody reported them lost, so some may still come.`].filter(Boolean).join(' ');
+  const lost = table(['flight', 'lost for certain', 'not arrived', 'of all it sent', 'last loss reported'], t.lost.map(x => [`${esc(x.run)}<div class="faint">${esc(x.source)}</div>`, whole(x.lost), whole(x.away), x.share == null ? 'not known' : (100 * x.share).toFixed(x.share < .1 ? 1 : 0) + ' %', x.last ? age(x.last) + ' ago' : '–']));
+  return `<div class="stack">${panel('', 'Rows lost', 'sending', said ? `<p>${said}</p>${lost}` : '<p>No row is known to be lost, and none is missing from the last day.</p>')}${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
       ${quiet.length ? `<p class="dim">Nothing yet from ${esc(quiet.join(', '))}.</p>` : ''}`)}
-    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">Room for ${room}, at the pace of the last day</span></div>
+    ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">${room}</span></div>
       <div class="row"><span class="grow">${t.kept ? `${t.kept - t.damaged} of ${t.kept} flights kept as evidence are still whole` : 'No flight is kept as evidence yet'}</span></div>
       <div class="row dim"><span class="grow">${(g.ours_bytes / 1e9).toFixed(2)} of ${(g.cap_bytes / 1e9).toFixed(0)} GB used${g.bytes_per_flight_hour ? ` · one hour of flight takes ${(g.bytes_per_flight_hour / 1e6).toFixed(0)} MB` : ''}</span></div>`)}</div>`;
 }
@@ -439,7 +442,7 @@ const VIEW = {
       <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length === 1 ? 'once' : l.length + ' times'}</span><span class="now"></span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
     const h = S.host || {};
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
-      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
+      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : S.telemetry.over_cap ? '<span class="bad">▲ over its ceiling</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span><a href="#telemetry">what arrives</a></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
     return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
