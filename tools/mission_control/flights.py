@@ -61,9 +61,11 @@ def modded(folder='', job=None):
 
 
 def says_mod(folder):
-    """Whether the recording's own run.json names a mod. One without that file, or without the word, says nothing."""
+    """Whether the recording's own run.json tells of a mod: by name, or by game files that are not the stock
+    ones. One without that file says nothing."""
+    import mods     # the lab's, in tools/; here, since the page for everybody has no recordings and goes without it
     run = read_json(os.path.join(folder, 'run.json'))
-    return bool(isinstance(run, dict) and run.get('mod'))
+    return bool(isinstance(run, dict) and mods.modded(run))
 
 
 class Recordings:
