@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**68 of 344 checks are closed.** 611 runs are on record.
+**68 of 344 checks are closed.** 614 runs are on record.
 
 ## By milestone
 
@@ -166,7 +166,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | VIEW-05 | Damage many parts and cloak while near and distant observers join | Scene latehealth 1: a player who leaves and rejoins while a damaged ship is cloaked sees its hull and the health of every system as its owner does, 3 of 3 on ours, graded MATCHED against 3 runs of the original (docs/validation/world-consistency.md). Not flown: an observer far away, joining while the damage is still being done, the age of a full update cycle |  |
 | VIEW-06 | Drop short streaks of absolute, health and cloak updates separately | Scene cloakdamage with 10% of packets lost in bursts of about 8 (10 ms link), 3 runs a server: what every screen holds of hull, systems, cloak and position matched at every step but one, a torpedo volley where the number of hits that arrived differs from run to run (Alpha's shield 58.8 to 86.3 on the original, 72.6 on ours each time). Not flown: dropping only positions, only health or only the cloak; a drop of seconds; recovery time and the owner's correction measured by themselves (docs/validation/world-consistency.md) |  |
 | SENSE-01 | Approach detection and identification boundaries slowly then leave and return | Scene sense1 2, three pairs: detection within 2400, identification within 1200, loss and reacquisition, an identified ship staying visible beyond range, the same at every step. Identification takes 4.0 s after coming within 1200, in all six runs. To do: ships were placed, not flown across the boundaries |  |
-| SENSE-02 | Damage, switch off, restore and boost sensors mid-identification | Scene sense1 2, three pairs: sensor power 0, 50 and 125 percent read the same (range 0, 1200, 3000; an identified ship stays known and visible at power 0). To do: damaged and switched-off sensors, cancelling an identification, boost on a ship not yet identified, the other client |  |
+| SENSE-02 | Damage, switch off, restore and boost sensors mid-identification | Scenes sense1 2 and sense2 6, three pairs each: sensor power 0, 50, 125 percent the same; above 120 percent a ship never identified is seen at 5000; an identification broken off after 2 s still completes; sensors burned by aimed phasers lose range in proportion on both (final range 966 to 1054 on the original, 1023 to 1042 on ours; where a burst lands is chance). To do: disabled and switched-off sensors, the other client |  |
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
@@ -320,9 +320,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| menu-t2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| menu-t3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Matched | both let in within a second |
-| menu-f1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
 | menu-f2 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the return got in after 27 s; ours lets in at once |
 | menu-f3 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | on the original bogus entries in the player list and the returning game crashed; ours lets in at once |
 | menu-w10-1 | JOIN-12 | 2026-12-28 | work/m1-host, c608cce (flown from the tree before it) | Different | the returning game crashed |
@@ -340,3 +337,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | so1-sense1 | SENSE-01 | 2026-12-28 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
 | so2-sense1 | SENSE-01 | 2026-12-28 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
 | so3-sense1 | SENSE-01 | 2026-12-28 | c57a110 (sweeps-bin-5) c5674883c692 | Matched | Range, visible, near, far, known and the target the same at all 21 steps (tools/sense_table.py) |
+| sv1-sense2 | SENSE-02 | 2026-12-29 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 966 on the original, 1042 on ours |
+| sv2-sense2 | SENSE-02 | 2026-12-29 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 1054 on the original, 1029 on ours |
+| sv3-sense2 | SENSE-02 | 2026-12-29 | c57a110 (sweeps-bin-5) c5674883c692 | Inconclusive | Above 120 percent an unknown ship is seen; identification broken off still completes; range after the burns 979 on the original, 1023 on ours |
