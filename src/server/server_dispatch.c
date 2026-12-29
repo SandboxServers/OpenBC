@@ -2603,7 +2603,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * the server sending them. */
         if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
             peer->state_sent_ms = bc_ms_now();
-            bc_send_late_join_state(peer_slot);
+            bc_send_late_join_state(peer_slot, !first_join);
         }
 
         /* DeletePlayerUI (0x17) with new-player event code.

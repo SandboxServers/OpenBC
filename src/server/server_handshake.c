@@ -338,7 +338,7 @@ static void send_holes(int peer_slot)
 
 /* Bring a joining client up to date: current scores, then every ship already
  * in the game.  Must follow MissionInit (docs/network-flows/join-flow.md). */
-void bc_send_late_join_state(int peer_slot)
+void bc_send_late_join_state(int peer_slot, bool listed)
 {
     /* Send join score sync.
      * FFA: one SCORE (0x37) per active player.
@@ -347,8 +347,8 @@ void bc_send_late_join_state(int peer_slot)
         int sent = 0;
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             /* A new player is not on the list yet, so gets no score of their own.
-             * One who came back does. */
-            if (i == peer_slot && g_player_kills[i] == 0 &&
+             * One who came back does, and so does one who says "ready" again. */
+            if (i == peer_slot && !listed && g_player_kills[i] == 0 &&
                 g_player_deaths[i] == 0 && g_player_scores[i] == 0) continue;
             if (g_peers.peers[i].state >= PEER_IN_GAME) {
                 i32 player_id = bc_player_id_of(&g_player_ids, i);

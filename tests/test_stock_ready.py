@@ -5,7 +5,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_ready import (FIRST_AGAIN, FIRST_READY, differences, evened, heard,  # noqa: E402
+from stock_ready import (collisions_set, FIRST_AGAIN, FIRST_READY, differences, evened, heard,  # noqa: E402
                          script)
 
 done = []
@@ -79,5 +79,9 @@ check("who is deleted is not evened out, the destination is",
       alike("17" + "00" * 12 + "59030000" + "02", "17" + "00" * 12 + "ffffff3f" + "02") and
       not alike("17" + "00" * 16 + "02", "17" + "00" * 16 + "03"))
 
+had = b"[General Options]\r\nStock Collisions|1\r\nCollisions|1\r\nCollision Alert|1\r\n"
+check("the host's collisions are switched, nothing else",
+      collisions_set(had, False) == had.replace(b"\nCollisions|1", b"\nCollisions|0")
+      and collisions_set(collisions_set(had, False), True) == had)
 print(f"{sum(done)}/{len(done)} passed")
 sys.exit(0 if all(done) else 1)
