@@ -17,6 +17,7 @@ about a stock client. Judge what the server sends.
 import argparse
 import collections
 import io
+import hashlib
 import json
 import os
 import pickle
@@ -187,7 +188,8 @@ def main(argv=None):
     read, without = collections.defaultdict(list), []
     for name, folder in sessions(a.campaigns, set(a.skip)):
         stat = os.stat(os.path.join(folder, "records.zip"))
-        kept = os.path.join(a.state, f"{name}-{stat.st_size}.pickle")
+        which = f"{os.path.realpath(folder)}|{stat.st_size}|{stat.st_mtime_ns}"
+        kept = os.path.join(a.state, f"{name}-{hashlib.sha256(which.encode()).hexdigest()[:16]}.pickle")
         got = None
         if os.path.isfile(kept):
             with open(kept, "rb") as f:

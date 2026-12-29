@@ -1516,6 +1516,12 @@ TEST(starbase_picks_only_targets_its_sensors_show)
     g_peers.peers[1].ship.pos.y = 100.0f;
     bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
     ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+
+    /* No bank reaches it for long: the next one's turn, but that one is not seen. */
+    for (int i = 0; i < 20; i++) {
+        bc_gunnery_tick(&guns, BC_BASE_SLOT, 0.1f);
+        ASSERT_EQ(me->ship.phaser_target_id, g_peers.peers[1].ship.object_id);
+    }
 }
 
 /* The score is back as soon as the name is read, while the player still loads. */
