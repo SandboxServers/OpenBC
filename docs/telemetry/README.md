@@ -70,7 +70,7 @@ Two finer traces are off unless asked for, by environment variables of the runne
 | Variable | What it adds beside each game's log |
 |----------|-------------------------------------|
 | `OPENBC_PILOT_TRACE=1` | In the pilot's own log, every step instead of every second (the pilot's `often=1`): each ship's place, velocity, facing, hull, shields and systems, and a `power` line: game time, ship, main battery, backup battery, power output, power dispensed. The game lets its scripts write no file of their own. |
-| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses: it stays on the machine. |
+| `OPENBC_PACKET_LOG=1` | `<name>.packets.trace`: every datagram that game sends and gets (microseconds since 1970, game milliseconds, `>` or `<`, the other end, length, bytes in hex). Written by `openbc-clock.dll`, so only for a game started through `openbc-play`. It holds addresses. It is not loaded into the store. A game on a farm's machine takes it back to the farm's scheduler in the run's recording (`data/capture.on` among the programs asks for that). |
 
 Every hit is in the pilot's log already with `survey=5` (on the host). `stock.py` does not
 load the packet trace yet.
