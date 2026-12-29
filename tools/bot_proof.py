@@ -69,6 +69,8 @@ def judge(client, bot):
             any(a.get("other") != "bot" for _, a, _ in groups[1]):
         return group.NO_COMPARISON, ["NO COMPARISON: clients first, then --against bots"]
     reference, judged = ([v for v, _, _ in g] for g in groups)
+    blind = group.without_base([[(about.get("scene"), v) for v, about, _ in g]
+                                for g in groups])
     counts = f"{len(judged)} runs with a bot against {len(reference)} with a client"
     if min(len(judged), len(reference)) < LEAST:
         return group.TOO_FEW, lines + [f"TOO FEW: {counts}, {LEAST} are the least of each"]
@@ -78,6 +80,9 @@ def judge(client, bot):
     counts += f" ({len(reference)} and {valid} valid)"
     if verdict == group.MATCHED and valid < LEAST:
         return group.NO_COMPARISON, lines + [f"NO COMPARISON: too few valid runs: {counts}"]
+    if verdict == group.MATCHED and blind:
+        return group.NO_COMPARISON, lines + [f"NO COMPARISON: {group.NO_BASE} in "
+                                             f"{len(blind)} runs: {counts}"]
     lines += [f"  {name}: p {p:.4f}: {group.shown(column[:len(reference)])} | "
              f"{group.shown(column[len(reference):])}"
              for p, name, column in found[:12] if p <= 0.05]
