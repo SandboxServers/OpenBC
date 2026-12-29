@@ -39,6 +39,22 @@ class MotionGap(unittest.TestCase):
         self.assertEqual((count, sum(w for _, w in pooled["ours"])), (1, 20.0))
         self.assertEqual(motion_gap.weighted(pooled["ours"], 0.5), 2.0)
 
+    def test_half_and_half(self):
+        """Ten of each and thirteen of each, weighted to the same, have one median."""
+        pairs = lambda n, w: [(0.0, w)] * n + [(100.0, w)] * n
+        for n in (10, 13, 26, 49):
+            self.assertEqual(motion_gap.weighted(pairs(n, 10 / n), 0.5), 0.0, n)
+
+    def test_verdict(self):
+        about = {r: (r[0] == "s" and "stock" or "ours", "s") for r in ("s1", "s2", "o1")}
+        one = lambda miss: (1, 5, "turning", miss, 0.0, 2.0)
+        used = [("s1", 0, 0, [one(1.0)] * 40), ("s2", 0, 0, [one(2.0)] * 40),
+                ("o1", 0, 0, [one(1.5)] * 40)]
+        limit = motion_gap.limits(used, about)["turning"]
+        self.assertEqual(limit, (2.0, 2.0))
+        self.assertEqual(motion_gap.verdict((1.5, 1.5), limit), "MATCHED")
+        self.assertEqual(motion_gap.verdict((1.5, 2.1), limit), "DIFFERENT")
+
 
 if __name__ == "__main__":
     done = unittest.main(exit=False).result
