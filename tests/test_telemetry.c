@@ -57,7 +57,7 @@ TEST(events_are_written_as_rows)
     const char *t = read_out();
     ASSERT(strstr(t, "\"run\":\"test-run\"") != NULL);
     ASSERT(strstr(t, "\"server\":\"ours\"") != NULL);
-    ASSERT(strstr(t, "\"event\":\"shot.hit\",\"seq\":1,\"tick\":7,\"game_time\":1.500,"
+    ASSERT(strstr(t, "\"event\":\"shot.hit\",\"seq\":2,\"tick\":7,\"game_time\":1.500,"
                      "\"slot\":2,\"other\":4,\"conn\":3,\"trace\":42,"
                      "\"n\":{\"damage\":12.5},\"s\":{\"weapon\":\"a \\\"b\\\"\\u000a\"}}")
            != NULL);

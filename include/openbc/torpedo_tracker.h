@@ -36,6 +36,7 @@ typedef struct {
     f32       guidance_left;
     f32       max_turn;         /* rad/s with all its guidance left */
     u64       trace;            /* telemetry: what fired it */
+    u32       shot;             /* and its number, never used again */
 } bc_torpedo_t;
 
 /* What a torpedo is steered by. */

@@ -719,7 +719,8 @@ static void usage(void)
         "  -v                   More output\n"
         "  --telemetry TO       Tell all the bots see and do to file:PATH or\n"
         "                       http://HOST:PORT (also --telemetry-run, -machine,\n"
-        "                       -scene, -build, -user, -personal)\n"
+        "                       -scene, -build, -user, -personal,\n"
+        "                       -tag K=V)\n"
         "\n"
         "In the game's chat, any player can type stop, circle, ram, come or\n"
         "attack, \"NAME ram\" to order one bot, or \"NAME attack PLAYER\".\n",
@@ -771,6 +772,8 @@ int main(int argc, char **argv)
     tel.build = getenv("OPENBC_TELEMETRY_BUILD");
     tel.password = getenv("OPENBC_TELEMETRY_PASSWORD");
     tel.key = getenv("OPENBC_TELEMETRY_KEY");
+    tel.tags = getenv("OPENBC_TELEMETRY_TAGS");
+    static char tel_tags[400];
 
     for (int i = 1; i < argc; i++) {
         const char *opt = argv[i];
@@ -791,6 +794,11 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--telemetry-machine") == 0) tel.machine = val;
         else if (strcmp(opt, "--telemetry-scene") == 0) tel.scene = val;
         else if (strcmp(opt, "--telemetry-build") == 0) tel.build = val;
+        else if (strcmp(opt, "--telemetry-tag") == 0) {
+            size_t at = strlen(tel_tags);
+            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", val);
+            tel.tags = tel_tags;
+        }
         else if (strcmp(opt, "--name") == 0) name = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;

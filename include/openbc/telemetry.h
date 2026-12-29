@@ -28,6 +28,7 @@ typedef struct {
     const char *key;        /* names and addresses are hashed with it; random if NULL */
     bool        personal;   /* names, addresses, message bytes and log text as they are */
     u32         ring_bytes; /* 0 = 8 MB */
+    const char *tags;       /* "key=value,..." about this process: campaign, pair... */
 } bc_tel_config_t;
 
 typedef enum {
@@ -36,6 +37,7 @@ typedef enum {
     BC_TEL_PERSON,  /* a name or address: hashed unless personal */
     BC_TEL_BYTES,   /* message bytes: as hex if personal, else only their hash */
     BC_TEL_OTHER,   /* the second player of a thing between two */
+    BC_TEL_SHIP,    /* the number of the ship it is about, if not the slot's newest */
 } bc_tel_kind_t;
 
 typedef struct {
@@ -61,6 +63,14 @@ void bc_tel_cause_get(u64 *trace, u32 *conn);
 /* A number no other trace of this run has. */
 u64 bc_tel_new_trace(void);
 
+/* Ships and shots get numbers of their own, never used again in this process (object
+ * numbers and projectile slots are). bc_tel_ship() says which ship a slot has now: rows
+ * about that slot carry it. While a shot is set, what is told carries it. */
+u32  bc_tel_next_ship(void);
+u32  bc_tel_next_shot(void);
+void bc_tel_ship(int slot, u32 ship);
+void bc_tel_shot(u32 shot);
+
 /* event must be a literal. slot is the player it is about, -1 for none. */
 void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int count);
 
@@ -76,6 +86,7 @@ u64 bc_tel_dropped(void);
 #define TEL_WHO(k, v)     { (k), BC_TEL_PERSON, 0.0, (v), -1 }
 #define TEL_BYTES(k, p, n) { (k), BC_TEL_BYTES, 0.0, (p), (n) }
 #define TEL_OTHER(v)      { "other", BC_TEL_OTHER, (double)(v), NULL, 0 }
+#define TEL_SHIP(v)       { "ship", BC_TEL_SHIP, (double)(v), NULL, 0 }
 
 /* TEL("shot.hit", slot, TEL_OTHER(target), TEL_N("damage", d));
  * Costs one test of a flag when telemetry is off; the values are not even read. */

@@ -137,6 +137,7 @@ static void usage(const char *prog)
         "                     Password: OPENBC_TELEMETRY_PASSWORD or server.toml\n"
         "  --telemetry-user, -run, -machine, -scene, -build <text>  Who and what\n"
         "  --telemetry-personal  Tell names, addresses and message bytes as they are\n"
+        "  --telemetry-tag K=V   Said once about this process: campaign, pair, ...\n"
         "  -q                 Shorthand for --log-level quiet\n"
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
@@ -251,6 +252,7 @@ int main(int argc, char **argv)
     const char *tel_to = NULL, *tel_user = NULL, *tel_run = NULL, *tel_machine = NULL;
     const char *tel_scene = NULL, *tel_build = NULL;
     bool tel_personal = false;
+    char tel_tags[400] = "";
 
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
@@ -350,6 +352,9 @@ int main(int argc, char **argv)
             tel_scene = argv[++i];
         } else if (strcmp(argv[i], "--telemetry-build") == 0 && i + 1 < argc) {
             tel_build = argv[++i];
+        } else if (strcmp(argv[i], "--telemetry-tag") == 0 && i + 1 < argc) {
+            size_t at = strlen(tel_tags);
+            snprintf(tel_tags + at, sizeof(tel_tags) - at, "%s%s", at ? "," : "", argv[++i]);
         } else if (strcmp(argv[i], "--telemetry-personal") == 0) {
             tel_personal = true;
         } else if (strcmp(argv[i], "--restart-after") == 0 && i + 1 < argc) {
@@ -487,6 +492,7 @@ int main(int argc, char **argv)
             .build = told_as(tel_build, "OPENBC_TELEMETRY_BUILD",
                              g_server_cfg.telemetry_build),
             .source = "server",
+            .tags = tel_tags[0] ? tel_tags : getenv("OPENBC_TELEMETRY_TAGS"),
             .personal = tel_personal || g_server_cfg.telemetry_personal,
         };
         if (bc_tel_start(&tel))

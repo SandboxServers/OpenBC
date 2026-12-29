@@ -28,18 +28,24 @@ oldest() {
          WHERE database = 'openbc' AND table = 'events' AND active
            AND partition LIKE '%,$1)' HAVING d != 0 AND d ${2:-<} toYYYYMMDD(now())"
 }
-# Drops one day of one tier; of detail, the kept flights' rows move to tier 2 first.
+# Drops one day of one tier. Rows of kept flights are first copied to tier + 2, which is
+# never dropped. The rows are chosen inside, so that "tier" there is the column.
 drop() {
-    if [ "$2" = 1 ]; then
-        # The rows are chosen inside, so that "tier = 1" is the column and not the 2 above.
-        ask "INSERT INTO openbc.events SELECT * REPLACE (2 AS tier) FROM (
-                 SELECT * FROM openbc.events
-                 WHERE toYYYYMMDD(ts) = $1 AND tier = 1 AND run IN (SELECT run FROM openbc.keep)
-                   AND run NOT IN (SELECT run FROM openbc.events
-                                   WHERE toYYYYMMDD(ts) = $1 AND tier = 2))"
-    fi
+    ask "INSERT INTO openbc.events SELECT * REPLACE (toUInt8($2 + 2) AS tier) FROM (
+             SELECT * FROM openbc.events
+             WHERE toYYYYMMDD(ts) = $1 AND tier = $2 AND run IN (SELECT run FROM openbc.keep)
+               AND (proc, seq, ts) NOT IN (SELECT proc, seq, ts FROM openbc.events
+                                           WHERE toYYYYMMDD(ts) = $1 AND tier = $2 + 2))"
     ask "ALTER TABLE openbc.events DROP PARTITION ID '$1-$2'"
     echo "$(now) $3: dropped tier $2 of $1"
+}
+# What each kept flight held, written while it is whole; a flight only ever gains rows.
+manifest() {
+    ask "INSERT INTO openbc.manifest (run, proc, source, event, rows, first_seq, last_seq)
+         SELECT run, proc, source, event, uniqExact(seq, ts), min(seq), max(seq)
+         FROM openbc.events
+         WHERE run IN (SELECT run FROM openbc.keep)
+         GROUP BY run, proc, source, event" || echo "$(now) could not write the manifest"
 }
 
 ask "INSERT INTO openbc.keep (run, why)
@@ -49,6 +55,7 @@ ask "INSERT INTO openbc.keep (run, why)
      SELECT DISTINCT arrayJoin(runs) AS run, concat('verdict ', verdict) FROM openbc.verdicts
      WHERE lower(verdict) NOT IN ('pass', 'same') AND run NOT IN (SELECT run FROM openbc.keep)" || true
 
+manifest
 while :; do
     day=$(oldest 1)
     [ -n "$day" ] && [ "$day" -lt "$(date -u -d "-$DETAIL_DAYS days" +%Y%m%d)" ] || break

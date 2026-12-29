@@ -1,4 +1,5 @@
 #include "openbc/ship_state.h"
+#include "openbc/telemetry.h"
 #include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/combat.h"
@@ -18,6 +19,8 @@ void bc_ship_init(bc_ship_state_t *ship,
     ship->object_id = object_id;
     ship->owner_slot = owner_slot;
     ship->team_id = team_id;
+    ship->instance = bc_tel_next_ship();
+    bc_tel_ship(owner_slot, ship->instance);
     ship->alive = true;
     ship->phaser_target_id = -1;
     ship->tractor_target_id = -1;

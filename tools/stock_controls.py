@@ -333,7 +333,10 @@ def run(a):
                        "file:" + path(f"telemetry-{who}-{len(told)}.jsonl"),
                        "--telemetry-run", os.path.basename(os.path.abspath(a.out)),
                        "--telemetry-scene", scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
-                       "--telemetry-build", a.build or "unnamed", "--telemetry-personal")
+                       "--telemetry-build", a.build or "unnamed", "--telemetry-personal",
+                       # which text of the scenes this was flown by
+                       "--telemetry-tag", "scene_revision=%s" % str(digest(scenes.__file__))[:16],
+                       "--telemetry-tag", "records=%s" % RECORDS)
             told.append(who)
         out = open(path(name + ".out"), "w", encoding="utf-8")
         start, own = [], env

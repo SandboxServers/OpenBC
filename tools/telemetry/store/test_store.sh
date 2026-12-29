@@ -16,9 +16,9 @@ check() {   # what, wanted, query
     if [ "$got" = "$2" ]; then echo "  ok   $1"; else echo "  FAIL $1: wanted $2, got $got"; fails=1; fi
 }
 fill() {    # days ago, run
-    ask "INSERT INTO openbc.events (ts, run, source, event, seq, n)
+    ask "INSERT INTO openbc.events (ts, run, source, event, proc, seq, n)
          SELECT now64(6) - INTERVAL $1 DAY, '$2', 'server',
-                ['tick', 'ship.state', 'hit', 'kill'][number % 4 + 1], number,
+                ['tick', 'ship.state', 'hit', 'kill'][number % 4 + 1], 7, number + 1,
                 map('took_us', toFloat64(rand()), 'x', toFloat64(rand()))
          FROM numbers(40000)"
 }
@@ -32,6 +32,8 @@ check "a kept flight stays whole" 40000 "SELECT count() FROM openbc.events WHERE
 check "recent detail stays" 40000 "SELECT count() FROM openbc.events WHERE run = 'recent'"
 check "ticks are not counted twice" 40000 "SELECT sum(ticks) FROM openbc.tick_minute"
 check "minute sums stay" 40000 "SELECT sum(rows) FROM openbc.event_minute WHERE run = 'old'"
+check "a kept flight's manifest is met" 4 "SELECT countIf(complete) FROM openbc.kept_check WHERE run = 'evidence'"
+check "a producer's gaps are counted" 0 "SELECT rows_missing FROM openbc.producer_health WHERE run = 'recent'"
 check "health is told" 0 "SELECT stopped FROM openbc.store_health ORDER BY ts DESC LIMIT 1"
 
 # One byte too much: the oldest detail left goes (that of 'recent'), nothing else.
@@ -40,8 +42,10 @@ CAP_BYTES=$most sh cap.sh
 check "at the ceiling the oldest detail goes" 20000 "SELECT count() FROM openbc.events WHERE run = 'recent'"
 check "today's is left" 40000 "SELECT count() FROM openbc.events WHERE run = 'today'"
 CAP_BYTES=1 sh cap.sh >/dev/null
-check "a hard ceiling takes all but what is kept" 20000 "SELECT count() FROM openbc.events WHERE tier != 2"
-check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
+check "a hard ceiling leaves only what is kept and today's events" 20000 "SELECT count() FROM openbc.events WHERE tier < 2"
+check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
+check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
+check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"
 
 # A reserve of more than half the free disk is not yet a full disk.
 free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")

@@ -7,6 +7,29 @@ connection) and `trace` (the cause: what one packet or one shot led to). Numbers
 `n`, texts in `s`: `n['damage']`, `s['name']`. `took_us` is how long the thing took; it
 ends at `ts`. tests/test_telemetry_coverage.py holds this list to the code.
 
+## Identities
+
+Ask for these names; don't invent others.
+
+| Name | Column | Is |
+|---|---|---|
+| flight | `run` | one run: its recording folder or job |
+| process instance | `proc` | one server or bot process; `openbc.producers` has what is the same for all its rows |
+| event id | (`proc`, `seq`) | one event; `seq` counts up from 1 in a process, 0 for the sender's own rows |
+| parent event | `parent` | `seq` (same `proc`) of the event this one's `trace` began with; 0 = it is the first, or none |
+| cause | `trace` | what one packet or one shot led to |
+| connection | `conn` | one connection, first packet to last |
+| player | `slot`, `other` | the seat; who sits there: `s['name']` of `player.connect` with the same `conn` |
+| ship instance | `ship`, `ship_other` | a ship's own number, never used again in a `proc` (object numbers are) |
+| shot | `shot` | a torpedo's or pulse's own number, on all its launch, flight, hit and damage |
+| tick, game time, wall time | `tick`, `game_time`, `ts` | `ts` is the machine's own clock, UTC |
+| machine, build | `machine`, `build` | as the operator named them |
+| binary | `producers.binary` | a hash of the program's file |
+| scene revision, campaign, pair | `producers.tags[...]` | `scene_revision`, `campaign`, `pair`: given with `--telemetry-tag` |
+| clock uncertainty | (not yet) | comes with the joined timeline; until then clocks of two machines are not to be compared |
+
+A beam's shots have no number yet, and a bot's view names ships by object number.
+
 | Event | From | Told when | Carries |
 |---|---|---|---|
 | `bot.move` | bot | a bot's captain begins a manoeuvre | move, seconds |
@@ -41,6 +64,7 @@ ends at `ts`. tests/test_telemetry_coverage.py holds this list to the code.
 | `net.packet.out` | server, bot | a packet left | len, sent, msgs |
 | `net.query.in` | server | a server browser asked | len, lan |
 | `phaser.damage` | server | a bank's damage was due | bank, damage, from, aim, missed |
+| `producer.start` | server, bot | once, when a process begins telling | binary, tags, ring size |
 | `player.connect` | server | somebody got a seat | from |
 | `player.leave` | server | a player went | timed_out, score, kills, deaths |
 | `player.refused` | server | somebody was not let in | why |
@@ -59,6 +83,7 @@ ends at `ts`. tests/test_telemetry_coverage.py holds this list to the code.
 | `shot.launch` | server | a torpedo or pulse was fired | kind, from, direction, damage |
 | `shot.state` | server | each tick, for each shot in flight | where it is |
 | `telemetry.end` | server, bot | the telemetry stops | rows told and lost |
+| `telemetry.heartbeat` | server, bot | every 5 s, by the sender (seq 0) | told, lost, ring use and peak, delay, rows and bytes sent |
 | `telemetry.lost` | server, bot | rows did not fit or could not be sent | how many |
 | `tick` | server | every tick | took_us, its parts (`us.*`), players, ships, queues |
 | `tractor.hold` | server | each tick a beam holds | beam, target |

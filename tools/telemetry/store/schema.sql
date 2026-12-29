@@ -21,11 +21,19 @@ CREATE TABLE IF NOT EXISTS openbc.events
     other     Int16 DEFAULT -1,             -- the second player of a thing between two
     conn      UInt32,                       -- one connection, from its first packet to its last
     trace     UInt64,                       -- the cause: what one packet or one shot led to
+    -- Identities. (proc, seq) is one event's id; parent is the seq, of the same proc, of the
+    -- event this one's trace began with. ship and shot are numbers never used again within
+    -- a proc (object numbers and projectile slots are); 0 = none. conn is a connection.
+    proc      UInt64,                       -- the process instance; openbc.producers says which
+    parent    UInt64,
+    ship      UInt32,
+    ship_other UInt32,
+    shot      UInt32,
     n         Map(LowCardinality(String), Float64) CODEC(ZSTD(3)),
     s         Map(LowCardinality(String), String) CODEC(ZSTD(3)),
-    -- How long it is kept. 0: what happened (shots, hits, kills, joins, rounds, warnings),
+    -- How long it is kept (2 and 3: copies of 0 and 1 of a kept flight). 0: what happened (shots, hits, kills, joins, rounds, warnings),
     -- dropped only at the ceiling. 1: the detail of every tick and message, kept a few days.
-    -- 2: detail of a flight in openbc.keep, kept like 0 and longer.
+    -- 2, 3: a flight in openbc.keep, never dropped by cap.sh.
     tier      UInt8 DEFAULT if(event IN ('ship.state', 'ship.systems', 'shot.state',
         'bot.ship', 'bot.view', 'bot.move', 'tick', 'msg.in', 'msg.out', 'msg.ack',
         'msg.queued', 'msg.queued.system', 'msg.queued.unreliable', 'net.packet.in',
@@ -36,7 +44,78 @@ ENGINE = MergeTree
 PARTITION BY (toYYYYMMDD(ts), tier)     -- cap.sh drops whole partitions
 ORDER BY (event, run, slot, ts);        -- one ship's states lie together and pack well
 
--- The flights whose detail is kept: evidence in docs/validation, crashes, differences.
+-- One row per process that told anything: what is the same for all its rows.
+CREATE TABLE IF NOT EXISTS openbc.producers
+(
+    proc     UInt64,
+    run      String,
+    source   LowCardinality(String),
+    server   LowCardinality(String),
+    machine  LowCardinality(String),
+    scene    LowCardinality(String),
+    build    LowCardinality(String),
+    started  DateTime64(6, 'UTC'),
+    binary   String,                       -- a hash of the program's file
+    tags     Map(LowCardinality(String), String)   -- campaign, pair, scene_revision, ...
+)
+ENGINE = ReplacingMergeTree
+ORDER BY (run, proc);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.producers_fill TO openbc.producers AS
+SELECT proc, run, source, server, machine, scene, build, ts AS started, s['binary'] AS binary,
+       mapFilter((k, v) -> k != 'binary', s) AS tags
+FROM openbc.events
+WHERE event = 'producer.start' AND tier < 2;
+
+-- Telemetry about telemetry. Each producer: is it there, what has arrived, what is missing.
+-- A producer's rows are numbered from 1 without a gap; seq 0 is the sender's own.
+CREATE OR REPLACE VIEW openbc.producer_health DEFINER = admin SQL SECURITY DEFINER AS
+SELECT run, source, proc,
+       min(ts) AS first_ts, max(ts) AS last_ts,
+       countIf(event = 'telemetry.end') > 0 AS ended,
+       NOT ended AND max(ts) > now() - INTERVAL 20 SECOND AS connected,
+       NOT ended AND NOT connected AS silent,          -- started, never said goodbye
+       uniqExactIf(seq, seq > 0) AS rows_here,
+       max(seq) AS rows_told,
+       rows_told - rows_here AS rows_missing,
+       if(rows_told = 0, 1, rows_here / rows_told) AS reconstructable,
+       argMaxIf(n['lost'], ts, event = 'telemetry.heartbeat') AS lost_at_producer,
+       maxIf(n['ring_peak'] / n['ring_size'], event = 'telemetry.heartbeat') AS ring_worst,
+       argMaxIf(n['ring_peak'] / n['ring_size'], ts, event = 'telemetry.heartbeat') AS ring_now,
+       maxIf(n['lag_ms'], event = 'telemetry.heartbeat') AS delay_worst_ms,
+       argMaxIf(n['lag_ms'], ts, event = 'telemetry.heartbeat') AS delay_now_ms,
+       argMaxIf(n['sent_rows'] / n['seconds'], ts,
+                event = 'telemetry.heartbeat' AND n['seconds'] > 0) AS rows_per_s_in_all
+FROM openbc.events
+WHERE tier < 2
+GROUP BY run, source, proc;
+
+-- A flight in openbc.keep is kept whole: every row of it, events and detail alike.
+-- The manifest is what it held when it was kept; kept_check says whether it still does.
+CREATE TABLE IF NOT EXISTS openbc.manifest
+(
+    run       String,
+    proc      UInt64,
+    source    LowCardinality(String),
+    event     LowCardinality(String),
+    rows      UInt64,
+    first_seq UInt64,
+    last_seq  UInt64,
+    ts        DateTime('UTC') DEFAULT now()
+)
+ENGINE = ReplacingMergeTree(rows)       -- a flight only ever gains rows
+ORDER BY (run, proc, event);
+
+CREATE OR REPLACE VIEW openbc.kept_check DEFINER = admin SQL SECURITY DEFINER AS
+SELECT m.run AS run, m.proc AS proc, m.source AS source, m.event AS event,
+       m.rows AS rows_wanted, h.rows_here AS rows_here, rows_here >= rows_wanted AS complete
+FROM (SELECT run, proc, source, event, max(rows) AS rows FROM openbc.manifest
+      GROUP BY run, proc, source, event) AS m
+LEFT JOIN (SELECT run, proc, event, uniqExact(seq, ts) AS rows_here FROM openbc.events
+           WHERE run IN (SELECT run FROM openbc.manifest)
+           GROUP BY run, proc, event) AS h USING (run, proc, event);
+
+-- The flights kept whole: evidence in docs/validation, crashes, differences.
 -- cap.sh adds those the flights and verdicts tables name; anybody who writes may add more.
 CREATE TABLE IF NOT EXISTS openbc.keep
 (
@@ -89,7 +168,7 @@ CREATE MATERIALIZED VIEW IF NOT EXISTS openbc.event_minute_fill TO openbc.event_
 SELECT toStartOfMinute(ts) AS minute, run, source, server, event, slot,
        count() AS rows, sum(n['took_us']) AS took_us
 FROM openbc.events
-WHERE tier != 2         -- a kept copy was counted when it first came
+WHERE tier < 2          -- a kept copy was counted when it first came
 GROUP BY minute, run, source, server, event, slot;
 
 -- The server's ticks by minute, for the screens that ask about many flights.
@@ -115,7 +194,7 @@ SELECT toStartOfMinute(ts) AS minute, run, machine, server, scene, build,
        count() AS ticks, sum(n['took_us']) AS took_us, max(n['took_us']) AS worst_us,
        countIf(n['took_us'] > 33000) AS late
 FROM openbc.events
-WHERE event = 'tick' AND tier != 2
+WHERE event = 'tick' AND tier < 2
 GROUP BY minute, run, machine, server, scene, build;
 
 -- One row per flight, the latest telling wins.
@@ -184,3 +263,21 @@ CREATE TABLE IF NOT EXISTS openbc.builds
 ENGINE = MergeTree
 PARTITION BY toYYYYMM(ts)
 ORDER BY (build, ts);
+
+-- How fast the store grows and how long its room lasts, from the last day's flights.
+CREATE OR REPLACE VIEW openbc.growth DEFINER = admin SQL SECURITY DEFINER AS
+SELECT
+    (SELECT sum(bytes_on_disk) FROM system.parts WHERE database = 'openbc' AND active) AS ours_bytes,
+    (SELECT argMax(cap_bytes, ts) FROM openbc.store_health) AS cap_bytes,
+    (SELECT uniqExact(run, minute) / 60 FROM openbc.event_minute
+      WHERE minute > now() - INTERVAL 1 DAY AND source = 'server') AS flight_hours_last_day,
+    (SELECT sum(rows) FROM openbc.event_minute WHERE minute > now() - INTERVAL 1 DAY) AS rows_last_day,
+    (SELECT sum(rows) FROM system.parts WHERE database = 'openbc' AND table = 'events' AND active) AS rows_held,
+    (SELECT sum(bytes_on_disk) FROM system.parts
+      WHERE database = 'openbc' AND table = 'events' AND active) AS events_bytes,
+    if(rows_held = 0, 0, events_bytes / rows_held) AS bytes_per_row,
+    if(flight_hours_last_day = 0, 0,
+       rows_last_day * bytes_per_row / flight_hours_last_day) AS bytes_per_flight_hour,
+    rows_last_day * bytes_per_row AS bytes_per_day,
+    -- until the ceiling; from then on the oldest goes
+    if(bytes_per_day = 0, NULL, greatest(0, cap_bytes - ours_bytes) / bytes_per_day) AS days_of_room;

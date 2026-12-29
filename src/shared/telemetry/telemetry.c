@@ -10,6 +10,9 @@
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -44,6 +47,7 @@ typedef int tel_socket_t;
 #define BATCH_BYTES    (1024u * 1024u)
 #define BATCH_MS       1000u
 #define FILE_MS        100u    /* a killed program loses no more than this */
+#define BEAT_MS        5000u
 #define SOCKET_MS      3000
 #define TRIES          5
 
@@ -51,7 +55,8 @@ typedef struct {
     u32         size;           /* of the whole record */
     i32         slot, other;
     u32         conn;
-    u64         seq, mono_us, tick, trace;
+    u64         seq, mono_us, tick, trace, parent;
+    u32         ship, ship_other, shot;
     double      game_time;
     const char *event;
 } rec_head_t;
@@ -71,7 +76,16 @@ static atomic_size_t  g_head, g_tail;
 static atomic_bool    g_stopping, g_done;
 static atomic_ullong  g_dropped;
 static atomic_ullong  g_undelivered;    /* given to the sender and not taken by the sink */
-static u64            g_seq;
+static atomic_ullong  g_seq;
+static atomic_size_t  g_ring_peak;      /* most bytes waiting, since the last heartbeat */
+
+/* Which process this is: (proc, seq) names one event. Below 2^52, so that it survives
+ * a reader that keeps numbers as doubles. */
+static u64    g_proc;
+static u64    g_root_pending, g_root_trace, g_root_seq;    /* the event a trace began with */
+#define SLOTS 32
+static u32    g_ship_of[SLOTS], g_next_ship, g_next_shot, g_shot;
+static char   g_tags[512];
 
 static u64    g_tick;
 static double g_game_time;
@@ -166,6 +180,9 @@ static void ring_put(const u8 *data, u32 size)
     memcpy(g_ring + at, data, first);
     memcpy(g_ring, data + first, size - first);
     atomic_store_explicit(&g_head, head + size, memory_order_release);
+    size_t waiting = head + size - tail;
+    if (waiting > atomic_load_explicit(&g_ring_peak, memory_order_relaxed))
+        atomic_store_explicit(&g_ring_peak, waiting, memory_order_relaxed);
 }
 
 void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int count)
@@ -178,12 +195,22 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
     h.event = event;
     h.slot = slot;
     h.other = -1;
-    h.seq = ++g_seq;            /* also counted when dropped: a hole shows the loss */
+    /* also counted when dropped: a hole shows the loss */
+    h.seq = atomic_fetch_add_explicit(&g_seq, 1, memory_order_relaxed) + 1;
     h.mono_us = bc_us_now();
     h.tick = g_tick;
     h.game_time = g_game_time;
     h.trace = g_trace;
     h.conn = g_conn;
+    if (g_trace && g_trace == g_root_pending) {
+        g_root_trace = g_trace;
+        g_root_seq = h.seq;
+        g_root_pending = 0;
+    } else if (g_trace && g_trace == g_root_trace) {
+        h.parent = g_root_seq;
+    }
+    if (slot >= 0 && slot < SLOTS) h.ship = g_ship_of[slot];
+    h.shot = g_shot;
 
     u32 size = sizeof(h);
     if (count > FIELDS_MAX) count = FIELDS_MAX;
@@ -191,6 +218,11 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
         const bc_tel_field_t *f = &fields[i];
         if (f->kind == BC_TEL_OTHER) {
             h.other = (i32)f->num;
+            if (h.other >= 0 && h.other < SLOTS) h.ship_other = g_ship_of[h.other];
+            continue;
+        }
+        if (f->kind == BC_TEL_SHIP) {
+            h.ship = (u32)f->num;
             continue;
         }
         rec_field_t out;
@@ -253,12 +285,74 @@ void bc_tel_cause_get(u64 *trace, u32 *conn)
 
 u64 bc_tel_new_trace(void)
 {
-    return ++g_next_trace;
+    return g_root_pending = ++g_next_trace;
 }
 
 u64 bc_tel_told(void)
 {
-    return g_seq;
+    return atomic_load(&g_seq);
+}
+
+u32 bc_tel_next_ship(void) { return ++g_next_ship; }
+u32 bc_tel_next_shot(void) { return ++g_next_shot; }
+
+void bc_tel_ship(int slot, u32 ship)
+{
+    if (slot >= 0 && slot < SLOTS) g_ship_of[slot] = ship;
+}
+
+void bc_tel_shot(u32 shot)
+{
+    g_shot = shot;
+}
+
+/* A hash of the program that runs, so that a result can be tied to the very binary. */
+static u64 binary_hash(void)
+{
+    char path[1024];
+#ifdef _WIN32
+    DWORD n = GetModuleFileNameA(NULL, path, sizeof(path));
+    if (!n || n >= sizeof(path)) return 0;
+#elif defined(__APPLE__)
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) != 0) return 0;
+#else
+    snprintf(path, sizeof(path), "/proc/self/exe");
+#endif
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    u64 hash = 0;
+    static u8 block[65536];
+    size_t got;
+    while ((got = fread(block, 1, sizeof(block), f)) > 0)
+        hash = siphash(0x6f70656e6263ULL, hash, block, got);
+    fclose(f);
+    return hash;
+}
+
+/* The first row of a process: what is the same for all its rows is told here, once. */
+static void tell_producer(const char *tags)
+{
+    bc_tel_field_t fields[24];
+    int count = 0;
+    char binary[24];
+    snprintf(binary, sizeof(binary), "%016llx", (unsigned long long)binary_hash());
+    fields[count++] = (bc_tel_field_t)TEL_S("binary", binary);
+    fields[count++] = (bc_tel_field_t)TEL_N("personal", g_personal);
+    fields[count++] = (bc_tel_field_t)TEL_N("ring_bytes", g_ring_size);
+    /* The keys stay in g_tags for as long as the ring may point at them. */
+    snprintf(g_tags, sizeof(g_tags), "%s", tags ? tags : "");
+    for (char *at = g_tags; *at && count < 24; ) {
+        char *end = at + strcspn(at, ","), *value = at + strcspn(at, "=,");
+        bool more = *end == ',';
+        *end = '\0';
+        if (value < end) {
+            *value = '\0';
+            fields[count++] = (bc_tel_field_t)TEL_S(at, value + 1);
+        }
+        at = more ? end + 1 : end;
+    }
+    bc_tel_emit("producer.start", -1, fields, count);
 }
 
 u64 bc_tel_dropped(void)
@@ -350,9 +444,9 @@ static void put_row_start(buf_t *b, u64 mono_us, u64 seq, const char *event)
 #else
     gmtime_r(&secs, &tm);
 #endif
-    putf(b, "{\"ts\":\"%04d-%02d-%02d %02d:%02d:%02d.%06u\",\"server\":\"ours\",",
+    putf(b, "{\"ts\":\"%04d-%02d-%02d %02d:%02d:%02d.%06u\",\"proc\":%llu,\"server\":\"ours\",",
          tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min,
-         tm.tm_sec, (unsigned)(wall % 1000000u));
+         tm.tm_sec, (unsigned)(wall % 1000000u), (unsigned long long)g_proc);
     const struct { const char *key, *value; } labels[] = {
         { "run", g_run }, { "machine", g_machine }, { "scene", g_scene },
         { "build", g_build }, { "source", g_source }, { "event", event },
@@ -374,6 +468,10 @@ static void put_record(buf_t *b, const u8 *rec)
     putf(b, ",\"tick\":%llu,\"game_time\":%.3f,\"slot\":%d,\"other\":%d",
          (unsigned long long)h.tick, h.game_time, (int)h.slot, (int)h.other);
     putf(b, ",\"conn\":%u,\"trace\":%llu", (unsigned)h.conn, (unsigned long long)h.trace);
+    if (h.parent) putf(b, ",\"parent\":%llu", (unsigned long long)h.parent);
+    if (h.ship) putf(b, ",\"ship\":%u", (unsigned)h.ship);
+    if (h.ship_other) putf(b, ",\"ship_other\":%u", (unsigned)h.ship_other);
+    if (h.shot) putf(b, ",\"shot\":%u", (unsigned)h.shot);
 
     /* The numbers first, then the texts. A number JSON cannot say goes with the texts. */
     for (int pass = 0; pass < 2; pass++) {
@@ -544,6 +642,8 @@ static void *sender(void *unused)
     u64 reported = 0, lost_rows = 0;
     int tries = 0;
     bool said_end = false;
+    u32 beat = bc_ms_now();
+    u64 sent_rows = 0, sent_bytes = 0, lag_us = 0;
 
     for (;;) {
         bool stopping = atomic_load(&g_stopping);
@@ -554,6 +654,10 @@ static void *sender(void *unused)
             while (b.len < BATCH_BYTES && ring_take(rec)) {
                 if (!b.len) began = now;
                 put_record(&b, rec);
+                rec_head_t h;
+                memcpy(&h, rec, sizeof(h));
+                u64 age = bc_us_now() - h.mono_us;
+                if (age > lag_us) lag_us = age;
             }
             u64 dropped = atomic_load(&g_dropped) + lost_rows;
             if (dropped != reported) {
@@ -565,17 +669,35 @@ static void *sender(void *unused)
                 reported = dropped;
             }
         }
+        /* How the telling itself goes. seq 0: not one of the program's own rows. */
+        if (!tries && now - beat >= BEAT_MS) {
+            if (!b.len) began = now;
+            put_row_start(&b, bc_us_now(), 0, "telemetry.heartbeat");
+            putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu,\"ring\":%llu,\"ring_peak\":%llu,"
+                     "\"ring_size\":%u,\"lag_ms\":%.3f,\"sent_rows\":%llu,\"sent_bytes\":%llu,"
+                     "\"seconds\":%.3f}}\n",
+                 (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported,
+                 (unsigned long long)(atomic_load(&g_head) - atomic_load(&g_tail)),
+                 (unsigned long long)atomic_exchange(&g_ring_peak, 0), (unsigned)g_ring_size,
+                 (double)lag_us / 1000.0, (unsigned long long)sent_rows,
+                 (unsigned long long)sent_bytes, (now - beat) / 1000.0);
+            b.rows++;
+            beat = now;
+            lag_us = 0;
+        }
         bool empty = atomic_load(&g_head) == atomic_load(&g_tail);
         if (stopping && empty && !said_end && !tries) {
             if (!b.len) began = now;
             put_row_start(&b, bc_us_now(), 0, "telemetry.end");
             putf(&b, ",\"n\":{\"told\":%llu,\"lost\":%llu}}\n",
-                 (unsigned long long)g_seq, (unsigned long long)reported);
+                 (unsigned long long)atomic_load(&g_seq), (unsigned long long)reported);
             b.rows++;
             said_end = true;
         }
         if (b.len && (tries || stopping || b.len >= BATCH_BYTES || now - began >= (g_file ? FILE_MS : BATCH_MS))) {
             if (deliver(&b)) {
+                sent_rows += b.rows;
+                sent_bytes += b.len;
                 b.len = 0;
                 b.rows = 0;
                 tries = 0;
@@ -680,9 +802,20 @@ bool bc_tel_start(const bc_tel_config_t *c)
     atomic_store(&g_done, false);
     atomic_store(&g_dropped, 0);
     atomic_store(&g_undelivered, 0);
-    g_seq = 0;
+    atomic_store(&g_seq, 0);
+    atomic_store(&g_ring_peak, 0);
     g_trace = 0;
     g_conn = 0;
+    g_root_pending = g_root_trace = g_root_seq = 0;
+    g_shot = 0;
+    const u64 which[3] = { g_start_wall_us, g_start_mono_us,
+#ifdef _WIN32
+        GetCurrentProcessId()
+#else
+        (u64)getpid()
+#endif
+    };
+    g_proc = siphash(g_key0, g_key1, which, sizeof(which)) & 0xfffffffffffffULL;
 
 #ifdef _WIN32
     g_teller = GetCurrentThreadId();
@@ -696,6 +829,7 @@ bool bc_tel_start(const bc_tel_config_t *c)
     if (pthread_create(&g_thread, NULL, sender, NULL) != 0) return false;
 #endif
     bc_tel_on = true;
+    tell_producer(c->tags);
     bc_log_set_hook(log_hook, LOG_DEBUG);
     return true;
 }

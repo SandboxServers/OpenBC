@@ -226,7 +226,7 @@ void bc_stel_tick_end(u32 took_us, u32 gap_us, u32 log_us, u32 cpu_us)
 
 static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t *cls)
 {
-    TEL("ship.state", slot,
+    TEL("ship.state", slot, TEL_SHIP(s->instance),
         TEL_N("object", s->object_id), TEL_N("team", s->team_id),
         TEL_N("alive", s->alive), TEL_S("class", cls->name),
         TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
@@ -256,6 +256,8 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
     };
     bc_tel_field_t f[BC_MAX_SUBSYSTEMS];
     int n = 0, group = 0, slots = cls->ser_list.total_hp_slots;
+    const bc_tel_field_t ship = TEL_SHIP(s->instance);
+    f[n++] = ship;
     if (slots > BC_MAX_SUBSYSTEMS) slots = BC_MAX_SUBSYSTEMS;
     for (int i = 0; i < slots && n < 60; i++) {
         const bc_subsystem_def_t *def = bc_ship_own_part(cls, i);
@@ -264,7 +266,7 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
         const bc_tel_field_t one = TEL_N(key, s->subsystem_hp[i]);
         f[n++] = one;
     }
-    if (n) bc_tel_emit("ship.systems", slot, f, n);
+    if (n > 1) bc_tel_emit("ship.systems", slot, f, n);
 }
 
 void bc_stel_ships(void)
