@@ -552,7 +552,8 @@ def run(a):
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
-                      else []))
+                      else []),
+                    *(["--kill-limit"] if limits.get("points") == 0 else []))
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:

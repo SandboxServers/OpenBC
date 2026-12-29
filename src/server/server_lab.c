@@ -1,5 +1,6 @@
 #include "server_lab.h"
 
+#include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
@@ -23,7 +24,7 @@ void bc_lab_orders_start(const char *path)
     g_done_no = 0;
     g_read_ms = 0;
     if (path)
-        LOG_WARN("lab", "lab orders are read from %s: they change ships' health", path);
+        LOG_WARN("lab", "lab orders are read from %s: they change ships' health and end rounds", path);
 }
 
 /* The player or starbase of this name who has a ship that lives, or -1. */
@@ -52,6 +53,10 @@ static bool number(const char *word, f32 *out)
 static bool do_order(const char *words)
 {
     char what[16], ship[34], value[24], system[48], more[2];
+    if (strcmp(words, "end") == 0) {             /* the round is over, as at a limit */
+        bc_end_round(BC_END_REASON_TIME_UP, "lab");
+        return true;
+    }
     int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
     bool hull = n == 3 && strcmp(what, "hull") == 0;
     f32 to;
