@@ -49,9 +49,25 @@ def gradable(folder):
     """Whether the grader will take this run: at speed it has to have kept up and stayed
     inside its scene's limit, as that limit stands today."""
     about = history.recording(folder) if folder else None
+    if about and stock_controls.untrusted(about, folder):
+        return False
     if not about or str(about.get('speed') or 1) == '1':
         return about is not None and not stock_controls.spoiled(about)
     return scatter.kept_up(about) and stock_controls.outside_limit(about) is None
+
+
+# these clients do not tell of their shields at alert 0, the others do (tools/set_judge.py)
+SILENT_AT_ALERT_0 = ('node1', 'node2', 'node5')
+
+
+def alerts(current):
+    """Whether the scene gives an alert order, where the machine's kind shows."""
+    scene = scenes.SCENES.get(current.partition(' ')[0])
+    return bool(scene) and any('alert' in step['do'].split() for step in scene[-1]['steps'])
+
+
+def silent(run):
+    return run.get('machine') in SILENT_AT_ALERT_0
 
 
 def references(recorded, current, speed, takes=gradable):
@@ -70,6 +86,10 @@ def references(recorded, current, speed, takes=gradable):
         return [], {}
     plain = [g for g in groups.items() if g[0][-1] == 'None' and len(g[1]) >= PAIRS]
     key, names = max(plain or groups.items(), key=lambda g: len(g[1]))
+    if alerts(current):     # some of each kind, to hold each run of ours against its own
+        names = sorted(names, key=lambda n: not silent(recorded.runs[n]))    # ours go to the nodes first
+        each = [[n for n in names if silent(recorded.runs[n]) is kind][:PAIRS] for kind in (True, False)]
+        names = each[0] + each[1] + [n for n in names if n not in each[0] + each[1]]
     return names, dict(zip(ALIKE, key))
 
 
@@ -93,7 +113,7 @@ def plan(judge, renew, shared):
             found, same = references(judge.recorded, current, speed)
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
-                                'references': found[:PAIRS], 'fly with': same, 'checks': [], 'ships': set(),
+                                'references': found[:PAIRS * (2 if alerts(current) else 1)], 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]
@@ -158,6 +178,13 @@ def build_of(label):
     return found.pop() if len(found) == 1 else ''
 
 
+def machine_of(folder):
+    try:
+        return silent(stock_controls.load(folder)[1])
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
@@ -168,7 +195,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     done = {canon(row['ours']) for row in read_table(table) if row['verdict'] in ('MATCHED', 'DIFFERENT')}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
-    labels, marks = {}, {}
+    labels, marks, machines = {}, {}, {}
     for top, _, files in os.walk(folder):
         if 'run.json' in files:
             with open(os.path.join(top, 'run.json'), encoding='utf-8') as f:
@@ -177,6 +204,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
             marks[path] = {k: str(about.get(k)) for k in ALIKE}
+            machines[path] = silent(about)
             if about.get('server') == 'stock':
                 flown[about.get('scene')].append(path)
             else:
@@ -198,11 +226,16 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             stock += [s for s in older if takes(s)]
         none = 'REFERENCE INVALID' if seen else 'NO COMPARISON'
         for i, path in enumerate(sorted(runs.get(job['version'], []))):
-            first = stock[i % len(stock)] if stock else None
+            kin = stock
+            if alerts(job['version']):      # only runs of the same kind of machine compare
+                older = [lab_of(name) for name in job['references']]
+                kin = [s for s in stock + [o for o in older if o not in stock and takes(o)]
+                       if machines.get(s, machine_of(s)) == machines[path]]
+            first = kin[i % len(kin)] if kin else None
             # the grader confirms a difference only with another run of ours of the same build
             again = sorted(next((same for (scene, _), same in ours.items()
                                  if scene == job['version'] and path in same), []))
-            verdict = compared(first, path, [s for s in stock if s != first][:PAIRS - 1],
+            verdict = compared(first, path, [s for s in kin if s != first][:PAIRS - 1],
                                [p for p in again if p != path]) if first else none
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path})
