@@ -176,6 +176,28 @@ function burnup(history) {
     <path d="${d}H300" fill="none" stroke="var(--good)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
     <div class="faint num" style="font-size:12px;display:flex;justify-content:space-between"><span>${dur(now() - t0)} ago: ${history[0][1]}</span><span>now: ${history[history.length - 1][1]}</span></div>`;
 }
+/* one square per check: colour AND shape say where it stands */
+const CLOSED = ['Matched', 'Proven', 'Excluded', 'Deviation'];
+const stands = c => c[3] === 'seen' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? 'done' : c[2] === 'Open' ? 'open' : 'doing';
+const RANK = {seen: 0, fixed: 1, done: 2, doing: 3, open: 4};
+const KEY = [['done', 'closed'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
+function checkGrid(r) {
+  const key = `<div class="grid-key">${KEY.map(([k, t]) => `<span><i class="sq ${k}"></i>${t}</span>`).join('')}</div>`;
+  return key + r.milestones.map(m => {
+    const own = (r.cells || []).filter(c => c[1] === m.id).sort((a, b) => RANK[stands(a)] - RANK[stands(b)]);
+    return `<div class="mile"><div><b>${esc(m.id)}</b> ${esc(m.title)}<div class="dim num">${m.closed} of ${m.checks} closed</div></div>
+      <div class="squares" role="img" aria-label="${KEY.map(([k, t]) => `${own.filter(c => stands(c) === k).length} ${t}`).join(', ')}">${own.map(c => `<i class="sq ${stands(c)}" title="${esc(c[0] + ' ' + c[4])}"></i>`).join('')}</div></div>`;
+  }).join('');
+}
+/* what changed while you were away */
+function sincePanel() {
+  const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
+  const flown = f?.on_record ? f.per_hour.slice(-hours).reduce((n, h) => n + h[0], 0) : null;
+  const before = r?.history?.filter(h => h[0] < from).pop() || r?.history?.[0];
+  const merged = (S.pulls?.pulls || []).filter(p => p.merged && Date.parse(p.merged) / 1000 > from);
+  const stat = (v, what) => `<div class="stat"><b class="num">${v}</b><span>${what}</span></div>`;
+  return panel('p-since', 'Last six hours', null, `<div class="sum">${stat(flown ?? '–', 'test flights ended')}${stat(before ? '+' + (r.closed - before[1]) : '–', 'checks closed')}${stat(S.pulls ? merged.length : '–', 'merged into main')}</div>`);
+}
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
@@ -256,7 +278,7 @@ function campaignView() {
 const VIEW = {
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
@@ -297,6 +319,7 @@ const VIEW = {
       <h3>Scenes judged different, of the newest ${(c.different || []).length}</h3>${Object.entries((c.different || []).reduce((g, d) => ((g[d.scene] ||= []).push(d), g), {})).map(([scene, l]) => det('diff:' + scene, 'sess', `<span class="g">○</span><span class="name one">${esc(scene)}</span><span class="strip faint">${l.length} times</span><span class="now dim">${l.length} times, last ${ago(l[0].at)} ago, first in this list ${ago(l[l.length - 1].at)} ago</span><span class="age num">${age(l[0].at)}</span>`, `<div class="scroll"><table><tbody>${l.map(d => `<tr><td class="num">${age(d.at)}</td><td class="full">${esc(d.what)}</td><td class="faint">${esc(d.code)}</td></tr>`).join('')}</tbody></table></div>`)).join('')}`;
     const h = S.host || {};
     const host = `<div class="row"><span class="grow">${h.cpu ?? '–'} % of ${h.cores} processors busy · ${h.memory_free_gb?.toFixed(0)} of ${h.memory_gb?.toFixed(0)} GB memory free · ${(h.disks || []).map(d => `${esc(d.name)} ${d.free_gb?.toFixed(0)} GB free`).join(' · ')}</span></div>
+      ${S.telemetry ? `<div class="row"><span class="grow">Telemetry store: ${S.telemetry.full ? '<span class="bad">▲ takes no more rows</span>' : 'taking rows'} · ${(S.telemetry.ours_bytes / 1e9).toFixed(1)} GB of ${(S.telemetry.cap_bytes / 1e9).toFixed(0)} GB used</span></div>` : ''}
       <div class="row dim"><span class="grow">This page itself: ${h.own_cpu ?? '–'} % of one processor</span></div>`;
     return `<div class="grid2">${panel('', `Machines · ${S.farm?.queued || 0} fights queued at the scheduler`, 'farm', machines + (S.farm ? '<p><a href="/fleet" target="_blank" rel="noopener">The scheduler’s own report</a></p>' : ''))}
       <div class="stack">${panel('', 'This PC', 'host', host)}${panel('', 'Pairs campaign (both servers, scene by scene)', 'campaign', pairs)}</div></div>`;
@@ -318,13 +341,11 @@ const VIEW = {
   progress: () => {
     const r = S.records;
     if (!r) return panel('', 'Progress', 'records', 'Not read yet.');
-    const miles = r.milestones.map(m => `<div class="row"><span style="width:34px">${esc(m.id)}</span><span class="grow"><div>${esc(m.title)} <span class="dim num">${m.closed} of ${m.checks} closed, ${m.doing} under way${m.different ? `, <span class="bad">${m.different} different</span>` : ''}</span></div>
-      <div class="bar"><i style="width:${100 * m.closed / m.checks}%"></i><i class="doing" style="width:${100 * m.doing / m.checks}%"></i></div></span></div>`).join('');
     const list = staged(stageShown).map(d => det('d:' + d.id, 'sess', `<span class="g">○</span><span class="name">${esc(d.id)}</span><span class="strip faint">${esc(d.build)}</span><span class="now two">${esc(d.title)}</span><span class="age">${d.issue ? esc(d.issue) : ''}</span>`, `<div class="full">${esc(d.what)}</div>`)).join('') || '<p class="quiet">None.</p>';
     const d = S.decisions || {open: [], answered: [], off: []};
     const decided = (d.answered || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.question)}</td><td class="full">${esc(a.answer)}</td></tr>`).join('')
       + (d.off || []).map(a => `<tr><td>${esc(a.id)}</td><td class="full">${esc(a.what)}</td><td>put off</td></tr>`).join('');
-    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Milestones (green closed, blue under way)', 'records', miles)}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
+    return `<div class="grid2"><div class="stack">${progressPanel()}${panel('', 'Every check, by milestone', 'records', checkGrid(r))}${panel('', 'Decided', 'decisions', me.signed_in ? `<div class="scroll"><table><tbody>${decided}</tbody></table></div>` : signText('the decisions'))}</div>
       ${panel('', 'Differences: ' + STAGES.find(s => s[0] === stageShown)[1], 'records', list)}</div>`;
   },
   log: () => panel('', 'What happened, newest first', null, (me.signed_in ? '' : signText('the reports of the sessions')) + (events.map(eventRow).join('') || '<p class="quiet">Nothing yet.</p>')),

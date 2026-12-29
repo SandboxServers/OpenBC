@@ -137,6 +137,18 @@ def of_host(snap, now):
                     'fights may not load', 0, 'system')
 
 
+def of_telemetry(snap, now):
+    t = snap.get('telemetry')
+    if not t:
+        return
+    if t['full']:
+        yield alarm('broken', 'telemetry:stopped', 'The telemetry store takes no more rows',
+                    'flights run on, but what they tell is lost', 0, 'fleet')
+    elif t['cap_bytes'] and t['ours_bytes'] > 0.9 * t['cap_bytes']:
+        yield alarm('watch', 'telemetry:full', f'The telemetry store is {100 * t["ours_bytes"] / t["cap_bytes"]:.0f} % full',
+                    'at the ceiling it stops taking rows', 0, 'fleet')
+
+
 def of_code(snap, now):
     for p in (snap.get('pulls') or {}).get('pulls', []):
         if p['state'] == 'open' and p['failed'] and not p['draft']:
@@ -156,7 +168,7 @@ def of_code(snap, now):
 def look(snap, now=None):
     now = now or time.time()
     out = []
-    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_code):
+    for part in (of_sources, of_decisions, of_sessions, of_machines, of_flights, of_host, of_telemetry, of_code):
         try:
             out.extend(part(snap, now))
         except Exception as e:          # one part wrong must not silence the others

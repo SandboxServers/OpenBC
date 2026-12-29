@@ -85,7 +85,9 @@ def look(config):
             'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
             'closed_main': sum(r['status'] in CLOSED for r in main_rows),
             'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
-            'differences': differences, 'history': history(config, ref)}
+            'differences': differences, 'history': history(config, ref),
+            'cells': [[r['id'], r['milestone'], r['status'], (r.get('finding') or '').strip(), r.get('action', '')[:120]]
+                      for r in rows]}
 
 
 def tables(text):

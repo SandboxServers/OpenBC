@@ -41,3 +41,11 @@ Three different ones, each on live data at phone (390), laptop (1440) and wide (
 
 The page takes the alarm list and session lines of 1, the counted stages and empty-seat reasons
 of 2, and the strips of 3 beside each session.
+
+## Second round: other ways of looking
+
+| design | what it is | verdict |
+|---|---|---|
+| D, wiring diagram | sessions → coordinator → build → machines → main, in fixed places | dropped: says less than the home view, the lines carry no information, nothing fits on a phone |
+| E, written briefing | sentences: what is yours, what is wrong, what happened in six hours | its "last six hours" is now a panel; the prose itself scans badly for thirteen sessions |
+| G, one square per check | every validation check as a square, colour and shape for its state | now the Progress view: the gaps show at once, which percentages hid |
