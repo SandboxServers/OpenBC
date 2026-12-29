@@ -32,6 +32,27 @@ def test_spoiled():
     assert "ended" in stock_controls.outside_limit({"spoiled": "games ended"})
 
 
+def test_past_ghosts():
+    """The original's ghost at a restart is read past, on a run on the original alone."""
+    scene = {"steps": [{"do": "do hold"}, {"do": "restart"}, {"do": "do hold"}]}
+    old = {"id": "31", "at": [10.0, 15.0, 0.0], "systems": "of the old ship"}
+    steps = [{"ended": 100.0 + i, "alpha": {"ships": {"Beta": dict(old)}}} for i in range(3)]
+    row = ["1", "100.5", "ship", "Beta1", "65", "3", "0.0", "15.0", "0.0", "0", "0", "0", "*",
+           "100.00", "0", "0 1 0"]
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", encoding="utf-8") as f:
+            f.write("\t".join(row) + "\n")
+        ours, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
+                                                {"server": "ours"}, folder)
+        assert ours == steps and not said
+        theirs, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
+                                                  {"server": "stock"}, folder)
+    ships = [step["alpha"]["ships"]["Beta"] for step in theirs]
+    assert said and ships[0] == old
+    assert [(s["id"], s["at"], s["as"]) for s in ships[1:]] == [("65", [0.0, 15.0, 0.0], "Beta1")] * 2
+    assert "systems" not in ships[1]
+
+
 def test_known_differences():
     """A recorded difference is named, and only that step, reading and pair of values."""
     one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
@@ -59,8 +80,8 @@ def test_telemetry_is_asked_for_by_a_file():
             pass
         first, second = (ask(a, "openbc-server.exe", 0)[0], ask(a, "openbc-bot.exe", 1)[0])
         assert first[:2] == ["--telemetry",
-                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl.lz4")]
-        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl.lz4"
+                             "file:" + os.path.join(a.out, "telemetry-server-0.jsonl.zst")]
+        assert os.path.basename(second[1]) == "telemetry-bot-1.jsonl.zst"
         assert first[first.index("--telemetry-run") + 1] == "run7"
         assert ask(a, "openbc-replay.exe", 0) == ([], {})
 
@@ -140,7 +161,7 @@ def test_confirm():
         found = compare("shields", SHIELDS, ammo(2), again=again)
         assert found == expect, (len(again), found, expect)
     def way(ours):
-        line = f"alpha sees Beta's hull: 50.0 | {ours}"
+        line = f"alpha sees Beta's hull: original 50.0 | ours {ours}"
         return stock_controls.readings([(([line], []),)])[0, "alpha sees Beta's hull"][0]
 
     assert way(40.0) != way(60.0) and way(60.0) == way(70.0)
@@ -155,6 +176,27 @@ def test_confirm():
         assert [s for _, s in found.values()] == [sure], line
     # originals against originals: nothing to say but that
     assert compare("shields", SHIELDS, SHIELDS, again=[]) == MATCHED
+
+
+def test_confirm_readings():
+    """Two runs off the same way confirm each other, whatever the two numbers are; a
+    difference already recorded as known confirms nothing else."""
+    def hull(**of):
+        steps = SHIELDS
+        for name, value in of.items():
+            steps = changed(steps, ship(name, hull=value))
+        return steps
+
+    assert compare("shields", SHIELDS, hull(Beta=40.0), again=[hull(Beta=30.0)]) == DIFFERENT
+    real = stock_controls.recorded
+    stock_controls.recorded = lambda d, step, do, key, *a: \
+        {"check": "KNOWN-01"} if d and key == "Alpha's hull" else None
+    try:
+        both = hull(Alpha=40.0, Beta=40.0)
+        found = compare("shields", SHIELDS, both, again=[hull(Alpha=40.0)])
+        assert found == stock_controls.TO_CONFIRM, found
+    finally:
+        stock_controls.recorded = real
 
 
 def play(name):
@@ -763,6 +805,7 @@ def main():
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_past_ghosts()
     for name, scene, original, ours, more, want in CASES:
         check(name, compare(scene, original, ours, *more), want)
     for name, scene, original, ours, more, want in ALTERED:
@@ -978,6 +1021,7 @@ def main():
     results.append(True)
 
     test_confirm()
+    test_confirm_readings()
     results.append(True)
 
     print(f"{sum(results)}/{len(results)} passed")

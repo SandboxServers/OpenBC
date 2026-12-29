@@ -90,6 +90,9 @@ def process_cost(process):
     return (times[2].value + times[3].value) / 1e7, memory.a / 1e6
 
 
+SEATS = 8
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -101,6 +104,8 @@ def main(argv=None):
     ap.add_argument("--ships", default=SHIPS)
     ap.add_argument("--seconds", type=int, default=170)
     a = ap.parse_args(argv)
+    if not 1 <= a.count <= SEATS:
+        ap.error(f"--count takes 1 to {SEATS}: a server has no more seats")
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     server_argv, bot_argv = commands(os.path.abspath(a.bin), out, a.port, a.seed, a.count,

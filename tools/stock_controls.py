@@ -1222,11 +1222,51 @@ def with_systems(steps, folder):
                 except (TypeError, ValueError):
                     continue
                 last = [sample for view in mine
-                        for sample in view.ships.get((number, name), ())
+                        for sample in view.ships.get((number, ship.get("as", name)), ())
                         if sample.t <= step["ended"] and sample.systems is not None]
                 if last:
                     ship["systems"] = max(last, key=lambda x: x.t).systems
     return steps
+
+
+def past_ghosts(steps, scene, about, folder):
+    """The known difference "restart ghost". At a round's restart an original's game
+    passes over ships while it removes them (original-defects.md), so a player's old ship
+    can stay on a screen under the player's name, with the new one beside it as NAME1.
+    Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
+    ship is read as the player's. Nothing is changed in a run on ours: a ghost there is
+    a difference. Gives the steps, changed in place, and what was read otherwise."""
+    at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
+    found = []
+    if at is None or at == 0 or len(steps) <= at or about.get("server") != "stock":
+        return steps, found
+    for side in SCREENS:
+        path = os.path.join(folder, side + ".log")
+        if not steps[at - 1].get(side) or not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            rows = [x for x in (line.rstrip("\r\n").split("\t") for line in f)
+                    if len(x) >= SHIP_ROW and x[2] == "ship"]
+        for name in ("Alpha", "Beta"):
+            old = steps[at - 1][side]["ships"].get(name, {}).get("id")
+            for step in steps[at:]:
+                ship = (step.get(side) or {}).get("ships", {}).get(name)
+                if not ship or old is None or ship.get("id") != old or step.get("ended") is None:
+                    continue
+                new = [x for x in rows if x[3].startswith(name) and x[3][len(name):].isdigit()
+                       and x[4] != old and float(x[1]) <= step["ended"]]
+                if not new or step["ended"] - float(new[-1][1]) > FRESH:
+                    continue
+                row = new[-1]
+                ship.pop("systems", None)
+                ship.update({"hull": row[12], "shields": row[13], "id": row[4],
+                             "at": [float(x) for x in row[6:9]], "player": row[5],
+                             "dead": row[14], "age": step["ended"] - float(row[1]),
+                             "as": row[3]})
+                note = f"{side} reads {name}'s new ship {row[3]}, the old one left as a ghost"
+                if note not in found:
+                    found.append(note)
+    return steps, found
 
 
 def either(values):
@@ -1458,6 +1498,7 @@ def readings(found):
             if " | " in text:
                 left, ours = text.rsplit(" | ", 1)
                 text, known = left.split(": ", 1) if ": " in left else (left, "")
+                known, ours = known.removeprefix("original "), ours.removeprefix("ours ")
                 try:
                     values = [float(x) for x in known.replace(" to ", " or ").split(" or ")]
                     way = "+" if float(ours) > max(values) else \
@@ -1536,8 +1577,13 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     if maps != {map_name(scene["setup"]["map"])}:
         return refuse("not the same map, or not the scene's: " + ", ".join(sorted(maps)))
 
+    ghosts = [past_ghosts(steps, scene, x, folder)
+              for steps, x, folder in zip(runs, about, names)]
+    for folder, (_, notes) in zip(names, ghosts):
+        for note in notes:
+            print(f"known difference 'restart ghost' in {folder}: {note}")
     runs = [from_starbase(sound(with_systems(steps, folder), scene), scene, folder)
-            for steps, folder in zip(runs, names)]
+            for (steps, _), folder in zip(ghosts, names)]
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
@@ -1560,6 +1606,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    differences = known_differences((name or about[0]["scene"]).split()[0])
     # Before grading ours: how often an original differs from the other originals.
     originals, odd = runs[:-1], 0
     picks = range(min(len(originals), 12))
@@ -1572,8 +1619,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
                                            names[:i] + names[i + 1:-1] + [names[i]],
                                            {}, collections.Counter())))
         print(f"an original differs from the others in {odd} of {len(picks)}")
+    # What is recorded as known neither needs confirming nor confirms.
     mine = readings(grade(rules, scene.get("tolerance", {}), runs, there, names, {},
-                          collections.Counter()))
+                          collections.Counter(), differences, []))
     confirmed = {key for key, (_, sure) in mine.items() if sure}
     for run in others:
         steps, x = load(run)
@@ -1582,6 +1630,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
                outside_limit(x) or invalid(steps, scene, x.get("other") == "bot"))
         if not why:
+            steps, _ = past_ghosts(steps, scene, x, run)
             steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
             if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
                     and announced(steps, kind) != announced(runs[-1], kind):
@@ -1590,7 +1639,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
             print(f"note: {run} cannot confirm: {why}")
             continue
         theirs = readings(grade(rules, scene.get("tolerance", {}), originals + [steps],
-                                there, names[:-1] + [run], {}, collections.Counter()))
+                                there, names[:-1] + [run], {}, collections.Counter(),
+                                differences, []))
         confirmed |= {key for key, (way, _) in mine.items()
                       if key in theirs and theirs[key][0] == way}
 
@@ -1598,7 +1648,6 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
     count = {x: [0, 0] for x in ("right event", "right number", "right path",
                                  "all evidence")}
     in_groups, within, open_ones = {}, collections.Counter(), []
-    differences = known_differences((name or about[0]["scene"]).split()[0])
     for rule, parts in zip(rules, grade(rules, scene.get("tolerance", {}), runs, there, names,
                                         in_groups, within, differences, open_ones)):
         wrong, unclear = (sum((part[i] for part in parts), []) for i in (0, 1))

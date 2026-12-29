@@ -1169,22 +1169,25 @@ static const bc_projectile_def_t *peer_torpedo(const bc_peer_t *peer)
 
 typedef enum { WEAPON_PHASERS, WEAPON_TORPEDO } weapon_kind_t;
 
-static void apply_weapon_damage(int shooter_slot, int target_slot,
-                                f32 damage, f32 damage_radius,
-                                bc_vec3_t from, bc_vec3_t local_hit,
-                                weapon_kind_t kind, bool past_shields)
+/* step_end, for a torpedo: where its step from `from` ended. Returns the damage it
+ * flies on with. */
+static f32 apply_weapon_damage(int shooter_slot, int target_slot,
+                               f32 damage, f32 damage_radius,
+                               bc_vec3_t from, bc_vec3_t local_hit,
+                               weapon_kind_t kind, bool past_shields,
+                               const bc_vec3_t *step_end)
 {
     const char *weapon = kind == WEAPON_TORPEDO ? "torpedo" : "phasers";
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive || damage <= 0.0f) return;
+    if (!target->has_ship || !target->ship.alive || damage <= 0.0f) return 0.0f;
 
     const bc_ship_class_t *shooter_cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
     const bc_ship_class_t *target_cls =
         bc_registry_get_ship(&g_registry, target->class_index);
-    if (!target_cls) return;
+    if (!target_cls) return 0.0f;
 
     /* Snapshot HP before damage for PythonEvent generation + score ledger */
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -1198,10 +1201,13 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));
         bc_shot_t shot = {
-            from, bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)), damage,
+            from, step_end ? *step_end : bc_vec3_add(aim, bc_vec3_scale(way, SHOT_GOES_ON)),
+            damage,
             damage_radius, kind == WEAPON_TORPEDO, past_shields,
         };
-        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits)) return;
+        /* A torpedo that meets nothing after all flies on as it was. */
+        if (!bc_combat_apply_shot(&target->ship, target_cls, &shot, &hits))
+            return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
@@ -1269,12 +1275,13 @@ static void apply_weapon_damage(int shooter_slot, int target_slot,
                  damage, target->ship.hull_hp);
     }
 
-    if (target->ship.alive) return;
+    if (target->ship.alive) return hits.flies_on;
 
     LOG_INFO("combat", "%s destroyed by %s from %s",
              peer_name(target_slot), weapon, peer_name(shooter_slot));
 
     lose_ship(target_slot, target_cls, hp_snap, shooter_slot, weapon);
+    return hits.flies_on;
 }
 
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
@@ -1380,7 +1387,7 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         if (slot < 0) continue;
         apply_weapon_damage(shooter_slot, slot, hits[bank],
                             bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
-                            (past_shields >> bank) & 1u);
+                            (past_shields >> bank) & 1u, NULL);
     }
 }
 
@@ -1605,25 +1612,28 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
 /* --- Torpedo callbacks, called from bc_torpedo_tick() --- */
 
-void bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
-                    void *user_data)
+f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
+                   void *user_data)
 {
     (void)user_data;
     int slot = find_peer_by_object(ship_id);
-    if (slot < 0) return;
+    if (slot < 0) return 0.0f;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
     bool traced = cls && cls->hull.known;
 
-    /* Without a hull shape, a ship that was not aimed at is hit where the torpedo met
-     * it, and one that was, where it was aimed. */
+    /* With a hull shape the hit is judged along the step that made it, so what gets
+     * through the shields reaches the hull when the torpedo does. Without one, a ship
+     * that was not aimed at is hit where the torpedo met it, and one that was, where
+     * it was aimed. */
     bc_vec3_t local = torpedo->aim;
     if (traced || ship_id != torpedo->target_id) local = seen_from_ship(ship, point);
-    if (traced) point = bc_vec3_sub(point, bc_vec3_scale(torpedo->dir, 0.05f));
-    apply_weapon_damage(torpedo->shooter_slot, slot, torpedo->damage,
-                        torpedo->damage_radius, point, local, WEAPON_TORPEDO, false);
+    return apply_weapon_damage(torpedo->shooter_slot, slot, torpedo->damage,
+                               torpedo->damage_radius, traced ? torpedo->from : point,
+                               local, WEAPON_TORPEDO, false,
+                               traced ? &torpedo->pos : NULL);
 }
 
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,

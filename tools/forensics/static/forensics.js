@@ -44,7 +44,7 @@
     const n = list.counts, total = Object.values(n).reduce((a, b) => a + b, 0);
     return panel('', 'Where ours first leaves the original', null,
       `<p class="fx-lead">${still.length} difference${still.length === 1 ? ' repeats' : 's repeat'} on the newest build flown, in ${places} scene${places === 1 ? '' : 's'}.</p>
-       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
+       <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n['TO BE CONFIRMED'] || 0} differ but are to be confirmed, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
        <div class="folds">${still.map(cause).join('')}</div>
        <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: explained, seen once, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
