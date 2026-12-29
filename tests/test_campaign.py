@@ -243,6 +243,13 @@ def breaking_off_is_at_full_speed():
     return set(sent) == {"fly 100"}
 
 
+def a_server_nobody_can_watch_is_not_called_frozen():
+    long_ago, now = 0.0, stock_fight.FROZEN + 1.0
+    return (stock_fight.stalled(True, now, long_ago)
+            and not stock_fight.stalled(True, stock_fight.FROZEN, long_ago)
+            and not stock_fight.stalled(False, 3600.0, long_ago))
+
+
 def only_a_shut_in_machine_runs_without_the_launcher():
     """A route out, or routes that cannot be read, and the answer is no."""
     head = "Iface\tDestination\tGateway\n"
@@ -313,7 +320,9 @@ def main():
             ("breaking off is at full speed", breaking_off_is_at_full_speed()),
             ("no launcher only where nothing gets out",
              only_a_shut_in_machine_runs_without_the_launcher()),
-            ("every stay has a name of its own", every_stay_has_a_name_of_its_own())]
+            ("every stay has a name of its own", every_stay_has_a_name_of_its_own()),
+            ("no freeze watch without the launcher",
+             a_server_nobody_can_watch_is_not_called_frozen())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)
