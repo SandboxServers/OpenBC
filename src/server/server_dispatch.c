@@ -2182,6 +2182,82 @@ static bool states_no_system(int peer_slot, const u8 *payload, int len)
     return true;
 }
 
+/* A shot is passed on only if it names a weapon of its kind, on the sender's ship or on
+ * the one before it. Where that cannot be known, the shot passes. */
+typedef struct {
+    u32 ship;                                   /* 0: nothing known */
+    int count;
+    u32 number[BC_MAX_SUBSYSTEMS];
+    const char *type[BC_MAX_SUBSYSTEMS];
+} numbered_ship_t;
+
+static numbered_ship_t g_before[BC_MAX_PLAYERS];
+
+/* Whether the data says how a client numbers this ship's systems. A mod's may not, and
+ * then ours are a guess. */
+static bool numbers_known(const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        if (!e->part) return false;
+        for (int c = 0; c < e->child_count; c++)
+            if (!e->child_part[c]) return false;
+    }
+    return cls->ser_list.count > 0;
+}
+
+static void note_numbers(const bc_peer_t *peer, numbered_ship_t *out)
+{
+    const bc_ship_class_t *cls;
+    memset(out, 0, sizeof(*out));
+    if (!g_registry_loaded || !peer->ship.object_id || peer->class_index < 0) return;
+    out->ship = (u32)peer->ship.object_id;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls || !numbers_known(cls)) return;
+    out->count = cls->subsystem_count < BC_MAX_SUBSYSTEMS ? cls->subsystem_count
+                                                          : BC_MAX_SUBSYSTEMS;
+    for (int i = 0; i < out->count; i++) {
+        out->number[i] = (u32)peer->ship.subsys_obj_id[i];
+        out->type[i] = cls->subsystems[i].type;
+    }
+}
+
+/* 1: that number is such a weapon; 0: it is something else of the ship; -1: not its. */
+static int is_weapon(const numbered_ship_t *s, u32 id, const char *kind)
+{
+    if (id == s->ship) return 0;
+    for (int i = 0; i < s->count; i++)
+        if (s->number[i] == id) return strcmp(s->type[i], kind) == 0;
+    return -1;
+}
+
+static bool names_no_weapon(int peer_slot, const u8 *payload, int len)
+{
+    const char *kind;
+    numbered_ship_t now;
+    switch (payload[0]) {
+    case BC_OP_TORPEDO_FIRE: kind = "torpedo_tube"; break;
+    case BC_OP_PULSE_FIRE:   kind = "pulse_weapon"; break;
+    default: return false;
+    }
+    if (len < 5) return false;
+    note_numbers(&g_peers.peers[peer_slot], &now);
+    if (!now.count) return false;
+
+    u32 id = (u32)payload[1] | (u32)payload[2] << 8 |
+             (u32)payload[3] << 16 | (u32)payload[4] << 24;
+    int is = is_weapon(&now, id, kind);
+    if (is == 1) return false;
+    if (is < 0 && g_before[peer_slot].count && is_weapon(&g_before[peer_slot], id, kind) == 1)
+        return false;
+
+    if (first_drop(peer_slot, payload[0])) {
+        LOG_WARN("cheat", "slot=%d sent 0x%02X with 0x%08X, not a weapon of its ship, "
+                 "dropped (said once)", peer_slot, payload[0], id);
+    }
+    return true;
+}
+
 static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
@@ -2217,6 +2293,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
     if (names_anothers(peer_slot, payload, payload_len)) return;
     if (states_no_system(peer_slot, payload, payload_len)) return;
+    if (names_no_weapon(peer_slot, payload, payload_len)) return;
     /* A shot names its firer's player, who is scored for it: the sender, as every
      * stock client says. */
     if ((opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE) && payload_len > 5)
@@ -2714,6 +2791,7 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg)
                  * ship; the byte in the create is their player number. */
                 u8 team_id = own_number;
                 g_earlier_ship[peer_slot] = (u32)peer->ship.object_id;
+                note_numbers(peer, &g_before[peer_slot]);
                 bc_ship_init(&peer->ship, cls, cidx,
                              bhdr.object_id,
                              (u8)peer_slot, team_id);

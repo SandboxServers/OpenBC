@@ -1695,6 +1695,34 @@ def test_report_per_try():
         assert about["rc"] == 3 and about["ended"] >= about["began"]
 
 
+def test_other_pilot_refused():
+    """A job flown with another pilot than the references' is queued only if it says so."""
+    with tempfile.TemporaryDirectory() as tmp:
+        farm_ = scheduler.Farm(tmp, lambda _: None)
+        old = farm_.store.add({scheduler.PILOT: b"references'\r\n"})
+        new = farm_.store.add({scheduler.PILOT: b"another\n"})
+        none = farm_.store.add({"tools/x.py": b"x"})
+        real = scheduler.REFERENCE_PILOT
+        scheduler.REFERENCE_PILOT = farm_.pilot_of(old)
+        try:
+            for ident, tools, said in (("a", old, {}), ("b", new, {}), ("c", none, {}),
+                                       ("d", new, {"new_pilot": True})):
+                farm_.add({"name": ident, "out": tmp, "pin": None, "owner": "o", "group": None,
+                           "job": {**JOB, "id": ident, "tools": tools, "programs": old,
+                                   "game": old, "mark": mark(JOB["scene"])}, **said})
+            states = {k: v["state"] for k, v in farm_.queue.items()}
+            assert states == {"a": "queued", "b": "failed", "c": "queued", "d": "queued"}, \
+                [(k, v["note"]) for k, v in farm_.queue.items()]
+            assert "not for the tables" in farm_.queue["b"]["note"]
+            for ident in ("b", "d"):    # handed in again, each as it was
+                farm_.queue[ident]["state"] = "failed"
+                farm_.order_again(ident)
+            again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
+            assert again == ["failed", "queued"], again
+        finally:
+            scheduler.REFERENCE_PILOT = real
+
+
 def test_server_kit():
     with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(os.path.join(tmp, "boot"))

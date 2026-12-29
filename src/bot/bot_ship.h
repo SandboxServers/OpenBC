@@ -38,6 +38,16 @@ typedef struct {
     bool      cloaked;
 } bot_target_t;
 
+#define BOT_MAX_READY 8
+
+/* A torpedo tube as its owner keeps it: what is in it, and a reload time for each
+ * place that was emptied (below 0: not reloading). */
+typedef struct {
+    int ready;
+    f32 reload[BOT_MAX_READY];
+    f32 fired;                    /* when, by weapon_time */
+} bot_tube_t;
+
 /* Takes a message the bot wants sent. */
 typedef void (*bot_emit_fn)(void *ctx, const u8 *msg, int len);
 
@@ -57,12 +67,20 @@ typedef struct {
     int aim_sub;                  /* subsystem of the target aimed at, -1 = its hull */
     bool cloak_on;                /* the cloak is switched on */
     f32 pulse_speed;              /* of this ship's bolts, 0 = no cannons */
-    f32 pulse_wait[BC_MAX_SUBSYSTEMS];  /* before a cannon may fire again */
+    f32 pulse_lifetime;           /* of them, 0 = the script names none */
+    f32 weapon_due;               /* seconds gathered towards a weapon update */
+    f32 weapon_time;              /* of the last one, since the ship appeared */
+    f32 pulse_fired[BC_MAX_SUBSYSTEMS];  /* when each cannon fired last */
+    int pulse_last;               /* the cannon that did, counting cannons; -1 */
     const bc_projectile_def_t *torpedo;   /* what the tubes hold, or NULL */
+    const bc_projectile_def_t *kinds[BC_MAX_AMMO_TYPES];  /* by ammunition slot */
     bool holding;                 /* phasers are being held on their target */
     f32 dry_sec;                 /* how long nothing has fired with the trigger down */
     f32 trigger_sec;             /* and how long that may be before it is let go */
-    f32 tube_wait;                /* seconds before another tube may fire */
+    bot_tube_t tube[BC_MAX_TORPEDO_TUBES];
+    int store[BC_MAX_AMMO_TYPES]; /* left of each kind, in tubes too; -1: no end */
+    f32 torpedo_fired;            /* when a tube fired last */
+    int tube_last;                /* which, counting tubes; -1 */
     int torpedoes_fired, phasers_held;    /* since the ship appeared */
 } bot_ship_t;
 
@@ -80,6 +98,9 @@ int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
 /* 0x1C message for the ship's movement. `full` sends the absolute position,
  * otherwise the offset from the last absolute one. */
 int bot_build_update(bot_ship_t *s, f32 game_time, bool full, u8 *buf, int size);
+
+/* The share of the class's speed, acceleration and turning the engines give. */
+f32 bot_ship_engines(const bot_ship_t *s);
 
 /* Fly for dt seconds. target may be NULL. */
 void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt);
@@ -119,6 +140,13 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
  * torpedo. */
 void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
                    bot_emit_fn emit, void *ctx);
+
+/* The next kind of torpedo after the loaded one that the ship has any of, as the
+ * player's button picks it; -1 if there is no other. */
+int bot_ship_next_kind(const bot_ship_t *s);
+
+/* Loads another kind: every tube is emptied and each place reloads anew. */
+void bot_ship_load_kind(bot_ship_t *s, int kind);
 
 /* Are enough tubes loaded to start a volley? */
 bool bot_ship_volley_ready(const bot_ship_t *s);
