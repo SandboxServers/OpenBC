@@ -20,6 +20,7 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "farm"))
 import farm         # noqa: E402
+import renew                    # noqa: E402
 import report       # noqa: E402
 import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
@@ -1328,6 +1329,14 @@ def test_campaign_scheduler():
         assert sched.queue["c-barn-1"]["state"] == "failed"
         assert len(report.sessions_of(sched.queue, 1700000000, 1800000000, str)) == 2
 
+        config = sched.campaign_config()        # another build for one host's next session
+        config["hosts"]["barn"]["once"] = {**config["build"], "name": "apart"}
+        wire.write_json(os.path.join(state, "campaign.json"), config)
+        job, = ask(now=20000)["jobs"]
+        assert job["build"] == "apart" and "once" not in sched.campaign_config()["hosts"]["barn"]
+        sched.queue[job["id"]].update(state="done", ended=20100, rc=0)
+        assert ask(now=21000)["jobs"][0]["build"] == config["build"]["name"]
+
 
 FAKE_SESSION = """import json, os, sys, time
 args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
@@ -1763,6 +1772,68 @@ def test_fight_gives_port_back():
             assert about["began"], about
             assert (about.get("rc"), "ended" in about) == \
                 ((0, True) if ends == 0 else (None, False)), about
+
+
+def test_renew_round():
+    """Originals are added where the farm has no helper like the references', and no more
+    than the round's share is ever unfinished."""
+    plan = {"jobs": [{"scene": "ram", "ours": 2, "originals": 0, "speed": 4, "drawn": False,
+                      "fly with": {"pilot": "p", "helper": "had"}},
+                     {"scene": "time", "ours": 1, "originals": 0, "speed": 1, "drawn": True,
+                      "fly with": {"pilot": "p", "helper": "gone"}}]}
+    sets = renew.sets_of(renew.wanted(plan), lambda mark: mark == "had", "built")
+    assert sorted((k, sorted((x["scene"], x["server"]) for x in v)) for k, v in
+                  sets.items() if k[1]) == [(("p", "had"), [("ram", "ours")] * 2)]
+    assert sorted((x["scene"], x["server"]) for x in sets["p", None]) == \
+        [("time", "ours")] + [("time", "stock")] * 3
+
+    old = [{"scene": "rammed", "server": "ours", "speed": 1, "drawn": True, "pilot": "lost",
+            "helper": "had"}]
+    sets = renew.sets_of(old, lambda mark: True, "built", lambda mark: False)
+    assert list(sets) == [(renew.REFERENCE_PILOT, None)] and \
+        sorted(x["server"] for x in sets[renew.REFERENCE_PILOT, None]) == \
+        ["ours"] + ["stock"] * 3, sets
+
+    held, most = {}, []
+
+    def hand_in(records):
+        held[records[0]["job"]["id"]] = records[0]
+        most.append(sum(x["state"] == "queued" for x in held.values()))
+
+    def queue():
+        ident = next(k for k, x in held.items() if x["state"] == "queued")
+        held[ident].update(state="done", worker="box", rc=0, note="")
+        return held
+
+    for record in held.values():
+        record["state"] = "queued"
+    records = [{"job": {"id": str(i)}, "name": str(i), "state": "queued"} for i in range(5)]
+    ended = renew.fly(records, 2, hand_in, queue, sleep=lambda _: None,
+                      say=lambda *a, **k: None)
+    assert len(ended) == 5 and max(most) == 2, most
+
+
+def test_no_leftovers_ended_under_wine():
+    """Wine names a hard-linked program's path for another seat's process: end none."""
+    real = worker.under_wine
+    try:
+        worker.under_wine = lambda: True
+        with tempfile.TemporaryDirectory() as tmp:
+            lab = os.path.join(tmp, "stock-lab40")
+            os.makedirs(lab)
+            program = os.path.join(lab, os.path.basename(sys.executable))
+            if os.name == "nt":
+                asked = []
+                real_dll, worker.ctypes.WinDLL = worker.ctypes.WinDLL, \
+                    lambda *a, **k: asked.append(a)
+                try:
+                    assert worker.end_leftovers(lab) == [] and not asked, asked
+                finally:
+                    worker.ctypes.WinDLL = real_dll
+            else:
+                assert not os.path.exists(program) and worker.end_leftovers(lab) == []
+    finally:
+        worker.under_wine = real
 
 
 def test_server_kit():
