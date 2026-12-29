@@ -231,14 +231,39 @@ def case_references_the_grader_takes():
 
 
 def case_references_without_capture():
-    """We fly without the packet capture, and the grader holds only like against like."""
-    class Recorded:
-        runs = {name: dict({k: None for k in recordings.KEPT}, server="stock", scene="s v", mtime=1,
-                           capture=name == "c" or None) for name in "abc"}
+    """Originals flown with the packet capture are used only when too few were flown
+    without it, and what they share then says so."""
+    def recorded(captured, plain):
+        class Recorded:
+            runs = {f"{kind}{i}": dict({k: None for k in recordings.KEPT}, server="stock", scene="s v",
+                                       mtime=1, capture=True if kind == "c" else None)
+                    for kind, count in (("c", captured), ("p", plain)) for i in range(count)}
 
-        def path(self, name):
-            return name
-    assert sorted(renew.references(Recorded(), "s v", 1, takes=lambda run: True)[0]) == ["a", "b"]
+            def path(self, name):
+                return name
+        return renew.references(Recorded(), "s v", 1, takes=lambda run: True)
+
+    names, same = recorded(captured=9, plain=3)
+    assert sorted(names) == ["p0", "p1", "p2"] and same["capture"] == "None"
+    names, same = recorded(captured=9, plain=1)
+    assert len(names) == 9 and same["capture"] == "True"
+
+
+def case_a_failed_run_is_not_judged():
+    """A run that died on its machine is left out, also as the second of another."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, rc in (("a", 0), ("b", 1)):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": "ours", "scene": "s v", "rc": rc}, f)
+        jobs = os.path.join(tmp, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": ["r", "s", "t"]}]}, f)
+        seen = []
+        lines = renew.judge_runs(jobs, tmp, os.path.join(tmp, "t.tsv"), lambda n: n,
+                                 compared=lambda stock, ours, scatter, again: seen.append((ours, again)) or "MATCHED",
+                                 takes=lambda run: True, built=lambda label: "")
+        assert [os.path.basename(x["ours"]) for x in lines] == ["a"] and seen[0][1] == []
 
 
 def case_variation():
@@ -461,7 +486,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:
