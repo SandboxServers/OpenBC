@@ -1,0 +1,147 @@
+# Ship data
+
+The server takes every ship, weapon and map from the JSON files in `data/vanilla-1.1/`. This page lists what's in
+them. For what they're for, see [How the server checks files and knows the ships](../how-it-works/file-checks-and-data.md).
+
+## Ships
+
+`--ship` of `openbc-bot` takes the name in the second column. Capital letters don't matter.
+
+| Folder | Name | Species number | Faction | Players may fly it |
+|---|---|---|---|---|
+| `akira` | Akira | 1 | Federation | yes |
+| `ambassador` | Ambassador | 2 | Federation | yes |
+| `galaxy` | Galaxy | 3 | Federation | yes |
+| `nebula` | Nebula | 4 | Federation | yes |
+| `sovereign` | Sovereign | 5 | Federation | yes |
+| `birdofprey` | BirdOfPrey | 6 | Klingon | yes |
+| `vorcha` | Vorcha | 7 | Klingon | yes |
+| `warbird` | Warbird | 8 | Romulan | yes |
+| `marauder` | Marauder | 9 | Ferengi | yes |
+| `galor` | Galor | 10 | Cardassian | yes |
+| `keldon` | Keldon | 11 | Cardassian | yes |
+| `cardhybrid` | CardHybrid | 12 | Cardassian | yes |
+| `kessokheavy` | KessokHeavy | 13 | Kessok | yes |
+| `kessoklight` | KessokLight | 14 | Kessok | yes |
+| `shuttle` | Shuttle | 15 | Federation | yes |
+| `cardfreighter` | CardFreighter | 16 | Cardassian | yes |
+| `fedstarbase` | FedStarbase | 30 | Federation | no |
+
+## Projectiles
+
+| File | Name | Type number |
+|---|---|---|
+| `disruptor` | Disruptor | 1 |
+| `photontorpedo` | Photon | 2 |
+| `quantumtorpedo` | Quantum | 3 |
+| `antimattertorpedo` | Antimatter | 4 |
+| `cardassiantorpedo` | Photon | 5 |
+| `klingontorpedo` | Adv. Photon | 6 |
+| `positrontorpedo` | Positron | 7 |
+| `pulsedisruptor` | Disruptor | 8 |
+| `fusionbolt` | FusionBolt | 9 |
+| `cardassiandisruptor` | Cardassian Disruptor | 10 |
+| `kessokdisruptor` | Kessok Disruptor | 11 |
+| `phasedplasma` | Phased | 12 |
+| `positrontorpedo2` | Positron | 13 |
+| `photontorpedo2` | Photon | 14 |
+| `romulancannon` | Disruptor | 15 |
+
+## Folder layout
+
+| Path | Contents |
+|---|---|
+| `manifest.json` | `ships` and `projectiles`: which folders and files to load. |
+| `ships/<ship>/ship.json` | The ship's figures. |
+| `ships/<ship>/subsystems.json` | Each system and weapon on the ship. |
+| `ships/<ship>/serialization.json` | The order in which systems are sent to players. |
+| `ships/<ship>/power.json` | Reactor and batteries. |
+| `ships/<ship>/hull.json` | Shape of the hull. A ship without it is hit as a ball. |
+| `projectiles/<type>.json` | One kind of torpedo or pulse shot. |
+| `maps/system-<n>.json` | What's in star system `<n>`. |
+| `gamemodes/<mode>.json` | The server reads only `script` and `teams`. |
+
+## ship.json
+
+| Keys | What they describe |
+|---|---|
+| `name`, `species_id`, `faction`, `data_checksum` | Which ship it is. |
+| `flyable` | `false` means only the server flies it. Without the key, players may. |
+| `hull_hp`, `radius`, `mass`, `rotational_inertia` | Hull strength and body. |
+| `max_speed`, `max_accel`, `max_angular_accel`, `max_angular_velocity` | Flight limits. |
+| `shield_hp`, `shield_recharge` | Strength and recharge of the six shield faces. |
+| `sensor_range` | How far the sensors reach. |
+| `phaser_banks`, `torpedo_tubes`, `pulse_weapons`, `tractor_beams` | How many of each. |
+| `phasers_single`, `pulses_single`, `can_cloak`, `has_tractor` | What the ship can do. |
+| `torpedo_types`, `torpedo_store` | Torpedo types carried, and how many of each. |
+| `max_repair_points`, `num_repair_teams` | Repair crews. |
+
+## subsystems.json
+
+Each entry has a `type`: `hull`, `shield`, `sensor`, `power`, `impulse_engine`, `warp_engine`, `repair`, `cloak`,
+`phaser`, `pulse_weapon`, `torpedo_tube` or `tractor_beam`. A system has the keys that apply to it.
+
+| Keys | What they describe |
+|---|---|
+| `name`, `type` | Which system it is. |
+| `position`, `damage_point`, `radius` | Where it is and how big. |
+| `max_condition`, `disabled_pct`, `repair_complexity` | Damage and repair. |
+| `is_critical`, `is_targetable` | Whether losing it destroys the ship, and whether it can be aimed at. |
+| `normal_power` | Power it draws. |
+| `max_damage`, `max_charge`, `min_firing_charge`, `recharge_rate`, `discharge_rate`, `max_damage_distance`, `damage_radius_factor` | Beam weapons. |
+| `weapon_id`, `projectile`, `cooldown_time` | Which weapon it is, what it shoots and how often. |
+| `forward`, `up`, `right`, `direction`, `arc_width`, `arc_height`, `length`, `width` | Where a weapon points and what it can reach. |
+| `reload_delay`, `max_ready`, `immediate_delay` | Torpedo tubes. |
+| `cloak_strength` | Cloaking device. |
+| `max_repair_points`, `num_repair_teams` | Repair system. |
+
+## serialization.json
+
+The order and nesting of this list are part of the protocol. Don't reorder it for a stock ship.
+
+| Keys | What they describe |
+|---|---|
+| `name`, `format`, `children` | The system, how its state is sent (`base`, `powered` or `power`) and its parts. |
+| `max_condition`, `normal_power`, `power_mode` | Strength, power draw and which battery it draws from. |
+| `part` | The number the game gives the system within its ship. |
+| `position` | Where an engine pod or nacelle is. |
+
+## power.json
+
+| Keys | What they describe |
+|---|---|
+| `power_output` | What the reactor makes. |
+| `main_battery_limit`, `backup_battery_limit` | Battery sizes. |
+| `main_conduit_capacity`, `backup_conduit_capacity` | How fast the batteries can be drawn. |
+
+## hull.json
+
+| Keys | What they describe |
+|---|---|
+| `low`, `high`, `cells` | The box around the hull and how it's divided. |
+| `runs` or `filled` | Which cells the hull fills. |
+| `surface` | Points of the hull in the filled cells. |
+| `shield_low`, `shield_high` | The box the shields use. |
+
+## Projectile files
+
+| Keys | What they describe |
+|---|---|
+| `name`, `script`, `net_type_id`, `wire_kind` | Which projectile it is and how it's sent. |
+| `damage`, `damage_radius_factor`, `power_cost` | Harm done and power used. |
+| `launch_speed`, `lifetime`, `guidance_lifetime`, `max_angular_accel` | Flight and guidance. |
+
+## Map files
+
+| Keys | What they describe |
+|---|---|
+| `name` | The system's name. |
+| `bodies` | Suns, planets and asteroids, each with `kind`, `name`, `position`, `radius`, `extent`, `atmosphere`, `shield_damage` and `hull_damage`. |
+| `nebulae` | Each with `spheres`, `shield_damage` and `hull_damage`. |
+
+## Single-file data
+
+`--data` also takes one JSON file with `ships` and `projectiles` lists. There a ship holds its `subsystems`,
+`serialization_list` and power figures itself. It has no hull shapes or maps.
+
+*Applies to the main branch. There are no releases yet.*

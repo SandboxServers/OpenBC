@@ -15,7 +15,7 @@ This page lists what you might notice as a player.
 ## Rounds
 
 - A new round starts by itself. The host can change the delay or turn this off.
-- The clock of the first round starts when the first player flies, not when the server starts.
+- The clock of the first round starts when the first player connects, not when the server starts.
 
 ## Game files and fair play
 

@@ -1,0 +1,166 @@
+# Command-line options
+
+This page lists every option of `openbc-server` and `openbc-bot`.
+
+## openbc-server
+
+```text
+openbc-server [options]
+```
+
+- An option wins over [server.toml](server-toml.md). A default below is what you get with neither.
+- A word that isn't an option, or an option without its value, stops the server before it starts.
+- A number out of range stops the server too.
+- When you repeat an option, the last one counts. `--master` and `--telemetry-tag` are the exceptions: each one adds another.
+- Paths are read from the folder you start the server in. See [Files and folders](files-and-folders.md).
+
+### Game and players
+
+| Option | Default | What it does |
+|---|---|---|
+| `--config <path>` | `server.toml` | Reads this settings file. The server won't start if a file you name is missing. |
+| `-p <port>` | `22101` | UDP port the server listens on, 1 to 65535. |
+| `--bind <address>` | all addresses | Listens on this address of the PC only, such as `127.0.0.1`. |
+| `-n <name>` | `OpenBC Server` | Name shown in server browsers. |
+| `--password <text>` | none | Asks players for this password. Capital and small letters count as the same. Write `--password=<text>` when the password looks like an option. |
+| `--banlist <path>` | `banlist.txt` | Who may not join. The server won't start if a file you name can't be read. See [the ban list](files-and-folders.md#ban-list). |
+| `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). |
+| `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9. |
+| `--max <n>` | `9` | Seats, 1 to 9. One seat is the server's own. With 1 there's still room for one player. |
+| `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
+| `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts while anyone stays. |
+| `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
+| `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
+| `--kill-limit` | off | Makes `--frag-limit` count kills. |
+| `--collision` | on | Ships take damage when they collide. |
+| `--no-collision` | off | Ships take no collision damage. |
+| `--friendly-fire` | no effect | Does nothing. Teammates can always be hurt, as in the original. |
+| `--no-friendly-fire` | no effect | Does nothing. |
+| `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
+| `--console` | off | Reads [commands](console-commands.md) you type. |
+
+### Files and data
+
+| Option | Default | What it does |
+|---|---|---|
+| `--data <path>` | found in `data/` | Folder with [ship data](ship-data.md), or a single JSON file. With several sets in `data/` you have to name one. |
+| `--manifest <path>` | found in `manifests/` | Manifest to check players' files against. With several in `manifests/` you have to name one. |
+| `--no-checksum` | off | Lets players in whatever their files. |
+
+### Server lists
+
+| Option | Default | What it does |
+|---|---|---|
+| `--master <host:port>` | built-in list | Announces the server to this master server instead. Repeat it for more, up to 16. |
+| `--no-master` | off | Announces the server to no master server. |
+| `--no-lan` | off | Leaves the local search port alone, so the server doesn't show in a local network search. It can't be combined with `-p` set to that port. |
+| `--lan-port <port>` | `6500` | Answers local searches on this port instead. It's meant for tests. |
+
+### Logging and recording
+
+| Option | Default | What it does |
+|---|---|---|
+| `--log-level <level>` | `info` | `quiet`, `error`, `warn`, `info`, `debug` or `trace`. An unknown word means `info`. |
+| `-q` | off | Same as `--log-level quiet`. |
+| `-v` | off | Same as `--log-level debug`. |
+| `-vv` | off | Same as `--log-level trace`. |
+| `--log-file <path>` | a new file for each start | Writes the log to this file, replacing what's in it. |
+| `--no-log-file` | off | Writes no log file. |
+| `--tick-report` | off | Logs once a minute how long the server's ticks took. |
+| `--track <path>` | off | Records every ship's position and health. |
+| `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
+| `--lab-orders <path>` | off | For tests: sets ships' health and ends rounds as the file says. Needs `--no-master`. |
+
+### Telemetry
+
+Telemetry is off until you name a place for it. See [Telemetry](../telemetry/README.md).
+
+| Option | Default | What it does |
+|---|---|---|
+| `--telemetry <to>` | off | Tells what the server does to `file:<path>` or `http://<host>:<port>` of a ClickHouse. |
+| `--telemetry-user <name>` | none | User name for the store. |
+| `--telemetry-run <text>` | made up | Names this session. |
+| `--telemetry-machine <text>` | none | Names this PC. |
+| `--telemetry-scene <text>` | none | Says what is being played. |
+| `--telemetry-build <text>` | none | Says which build this is. |
+| `--telemetry-tag <key=value>` | none | Adds a tag of your own. Repeat it for more. |
+| `--telemetry-personal` | off | Sends names, addresses and message contents as they are. |
+
+### Help
+
+| Option | Default | What it does |
+|---|---|---|
+| `-h`, `--help` | | Shows the options and exits. |
+
+## openbc-bot
+
+`openbc-bot` joins a game as one or more computer-flown players. Use it to try a server without a second person.
+
+```text
+openbc-bot --join <host>[:<port>] [options]
+```
+
+An option that takes a list has its values separated by commas, one for each bot. A short list starts over. A word
+that isn't an option, or a bad value, stops the program.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--join <host:port>` | required | Game to join. The port is 22101 if you leave it out. |
+| `--count <n>` | `1` | Number of bots, 1 to 8. |
+| `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
+| `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
+| `--team <n>` | none | 0 or 1 in team games. |
+| `--behavior <list>` | `idle` | `idle`, `circle`, `ram`, `come` or `attack`. |
+| `--target <list>` | none | Whose ship to go for, by player name. |
+| `--weapons <list>` | `all` | `all` (phasers and torpedoes), `full` (pulse weapons too), `phasers`, `torpedoes` or `none`. |
+| `--power <list>` | `0` | Power slider setting, 1 to 125 percent. 0 leaves the sliders alone. |
+| `--contacts <n>` | `1` | Contact points in a collision report, 1 or 2. |
+| `--pos <x,y,z>` | `30,0,0` | Where the first bot appears. Separate places for more bots with `/`. |
+| `--spacing <n>` | `20` | Distance between bots that have no place of their own. |
+| `--respawn <sec>` | `10` | Shortest time from being destroyed to coming back, 1 to 3600. |
+| `--mind <seed>` | off | The bots choose targets, flight and ship settings themselves, and attack. |
+| `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
+| `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
+| `--deck` | off | Each bot flies the ships in turn, one for each life. |
+| `--orders <path>` | off | One bot does only what the file says, one `<number> <words>` line each. Not with `--mind` or `--count` above 1. The words are in [bot_orders.h](../../src/bot/bot_orders.h). |
+| `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
+| `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
+| `--game-dir <path>` | none | Takes the answers from an installed game's files instead. |
+| `--from <address>` | the PC's own | Own address of the first bot. The next bots count up from it. The original server takes one player from each address. |
+| `--duration <sec>` | until you stop it | Leaves after this long, 1 to 86400. |
+| `--track <path>` | off | Records every ship as the bots are told of it. |
+| `--capture <path>` | off | Records every message and packet. |
+| `-v` | off | Says more. |
+| `--telemetry <to>` | off | As for the server: `file:<path>` or `http://<host>:<port>`. |
+| `--telemetry-user <name>` | none | User name for the store. |
+| `--telemetry-run <text>` | made up | Names this session. |
+| `--telemetry-machine <text>` | none | Names this PC. |
+| `--telemetry-scene <text>` | none | Says what is being played. |
+| `--telemetry-build <text>` | none | Says which build this is. |
+| `--telemetry-tag <key=value>` | none | Adds a tag of your own. |
+| `--telemetry-personal` | off | Sends names, addresses and message contents as they are. |
+| `-h`, `--help` | | Shows the options and exits. |
+
+### Chat orders
+
+In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `attack`. To order one bot, type
+`<bot name> ram`. To name a target, type `<bot name> attack <player name>`. `idle` means the same as `stop`.
+
+## Environment variables
+
+| Variable | What it does |
+|---|---|
+| `OPENBC_TELEMETRY_PASSWORD` | Password for the telemetry store. |
+| `OPENBC_TELEMETRY_KEY` | Key that names and addresses are hashed with. |
+| `OPENBC_TELEMETRY_RUN` | As `--telemetry-run`. |
+| `OPENBC_TELEMETRY_MACHINE` | As `--telemetry-machine`. |
+| `OPENBC_TELEMETRY_SCENE` | As `--telemetry-scene`. |
+| `OPENBC_TELEMETRY_BUILD` | As `--telemetry-build`. |
+| `OPENBC_TELEMETRY_TAGS` | Tags, used when no `--telemetry-tag` is given. |
+| `OPENBC_TELEMETRY_SPOOL` | File for rows the store doesn't take. |
+| `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
+| `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
+
+For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
+
+*Applies to the main branch. There are no releases yet.*

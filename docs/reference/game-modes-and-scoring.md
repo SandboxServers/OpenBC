@@ -1,0 +1,75 @@
+# Game modes and scoring
+
+This page says which game modes the server runs, how players score and when a round ends.
+
+## Game modes
+
+Set the mode with `-m` or `map` in [server.toml](server-toml.md#game). Give the whole mission name.
+
+| Mission name | Mode | In the server browser | Teams |
+|---|---|---|---|
+| `Multiplayer.Episode.Mission1.Mission1` | Deathmatch | `DM` | no |
+| `Multiplayer.Episode.Mission2.Mission2` | Team Deathmatch | `TDM` | Federation, Non-Federation |
+| `Multiplayer.Episode.Mission3.Mission3` | Faction Deathmatch | `UVN` | Federation, Non-Federation |
+| `Multiplayer.Episode.Mission5.Mission5` | Defenders vs Attackers | `DEF` | Attackers, Defenders |
+
+In team modes each player chooses a team. In Defenders vs Attackers there's a starbase, flown by the server.
+
+## Star systems
+
+| Number | System |
+|---|---|
+| `1` | `Multi1` |
+| `2` | `Multi2` |
+| `3` | `Multi3` |
+| `4` | `Multi4` |
+| `5` | `Multi5` |
+| `6` | `Multi6` |
+| `7` | `Multi7` |
+| `8` | `Albirea` |
+| `9` | `Poseidon` |
+
+## Points, kills and deaths
+
+- **Points** come from damage. When a ship is destroyed, each player who damaged it gets one point for every 10 units
+  of damage to its shields and hull. Damage to a ship that survives the round earns nothing.
+- **A kill** goes to the player who finishes the ship off.
+- **A death** is counted for each ship a player loses.
+- **Collisions, planets and suns** give nobody points or a kill for the harm they do.
+- **Leaving** while you have a ship counts as losing it.
+- **In team modes**, damage to a teammate takes points away from you and your team, and destroying a teammate is not
+  a kill.
+- **Rejoining** under the same player name in the same round gets your score back.
+
+## Friendly fire
+
+Teammates can always be hurt. `friendly_fire_mode` in [server.toml](server-toml.md#game) says what else happens. The
+server adds up the damage of all players to their own teams during a round.
+
+| Mode | What happens |
+|---|---|
+| `permissive` | Nothing more. This is the default. |
+| `warning` | Everyone gets one chat warning when the total reaches `friendly_fire_warning_points`. |
+| `strict` | The same warning, and the round ends when the total reaches `friendly_fire_tolerance`. |
+
+## When a round ends
+
+| Cause | Setting |
+|---|---|
+| Time runs out. | `time_limit` or `--time-limit`. |
+| A player, or a team in team modes, reaches the point limit. | `frag_limit` or `--frag-limit`, in units of 10,000 points. |
+| The same with kills. | `--frag-limit` with `--kill-limit`. |
+| Defenders vs Attackers: the defenders reach the kill limit. | `frag_limit`. It always counts kills, including attackers lost to no one. |
+| Defenders vs Attackers: the starbase is destroyed. | None. |
+| Too much team damage. | `friendly_fire_mode = "strict"`. |
+
+With no limit set, a Deathmatch round goes on until you stop the server.
+
+## The next round
+
+- A new round starts `restart_after` seconds after the last, with scores at zero.
+- If everyone leaves after a round has ended, the server is ready for a new one at once.
+- The time limit starts to count when somebody connects to the empty server.
+- Players who join after a round has ended wait for the next one.
+
+*Applies to the main branch. There are no releases yet.*
