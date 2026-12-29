@@ -41,7 +41,7 @@ press **Win+PrtScn** at every *Photo* (the pictures land in Pictures\Screenshots
 
    ```
    cd $HOME\source\projects\OBC-wt-m0
-   $bin = '$HOME\source\projects\OBC-wt-lab\build-win\m0-bin-quiet'
+   $bin = "$HOME\source\projects\OBC-wt-lab\build-win\m0-bin-quiet"
    & "$bin\openbc-bot.exe" --join 127.0.0.1:22101 --from 127.0.0.2 --name Bot `
        --data "$bin\data\vanilla-1.1" --answers manifests\vanilla-1.1-answers.txt `
        --behavior idle --weapons none --respawn 15
