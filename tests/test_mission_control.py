@@ -569,6 +569,24 @@ class Pulls(unittest.TestCase):
         self.assertEqual(repo.unshipped(config_, [branch], [pull('1' * 40), pull(git('rev-parse', 'HEAD'))]), [])
         self.assertEqual(len(repo.unshipped(config_, [branch], [pull('1' * 40)])), 1)
 
+    def test_pushed_under_another_name_is_pushed(self):
+        def git(*args):
+            return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid', *args],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        git('init', '-q', '-b', 'main')
+        git('commit', '-q', '--allow-empty', '-m', 'a')
+        git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        git('checkout', '-q', '-b', 'fix/x')
+        git('commit', '-q', '--allow-empty', '-m', 'b')
+        git('update-ref', 'refs/remotes/origin/work/other', 'HEAD')
+        git('commit', '-q', '--allow-empty', '-m', 'c')
+        try:
+            rows = repo.look(type('C', (), {'repo': self.dir}))['local']
+        except subprocess.CalledProcessError as e:
+            self.assertIn('ahead-behind', e.stderr)         # git before 2.41
+            return
+        self.assertEqual({b['name']: b['unpushed'] for b in rows}, {'main': 0, 'fix/x': 1})
+
     def test_two_branches_that_change_one_function(self):
         def git(*args):
             return subprocess.run(['git', '-C', self.dir, '-c', 'user.name=t', '-c', 'user.email=t@t.invalid',
