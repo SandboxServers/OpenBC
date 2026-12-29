@@ -177,6 +177,8 @@ class Judge:
             # the weakest variant speaks for the check; one line of the table is one pair
             result['pairs'] = min(len({r.get('pair') or r['run_id'] for r in group}) for group in variants.values())
             result['fineness'] = fineness(result['pairs'])
+        if any(self.recorded.bot(r) for r in support):     # renewing it has to look at the bot too
+            judged = [*judged, 'bot']
         result['judged'] = judged
         result['ships'] = sorted({s for r in support for s in (self.recorded.ships(r) or ())})
         state, flown = renew.renewed(self, result, self.flown)
@@ -184,6 +186,9 @@ class Judge:
             result.update(state=state, renewed=flown)
             if state == 'holds':
                 result['renew'] = []
+                if 'pairs' in result:       # what stands is what was flown again, not the old pairs
+                    result['pairs'] = min(f['pairs'] for f in flown)
+                    result['fineness'] = fineness(result['pairs'])
         return self.told(result)
 
     def told(self, result):
@@ -218,10 +223,11 @@ class Judge:
                     entry['originals on disk'] += 1
                     continue
                 label = run['openbc_build']
-                key = (label, tuple(entry['ships']))
+                bot = run.get('other') == 'bot'
+                key = (label, tuple(entry['ships']), bot)
                 if key not in holding:
                     commit, _ = self.builds.resolve(label)
-                    holding[key] = commit if commit and self.against(commit, judged, entry['ships'])[0] != 'old' else None
+                    holding[key] = commit if commit and self.against(commit, judged | {'bot'} if bot else judged, entry['ships'])[0] != 'old' else None
                 label = key
                 if holding[label]:
                     entry['on disk'] += 1

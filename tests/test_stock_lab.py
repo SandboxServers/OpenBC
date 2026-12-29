@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-from stock_lab import StockGame, hold, start_with_us  # noqa: E402
+from stock_lab import StockGame, hold, start_with_us, set_options  # noqa: E402
 
 SHIP = "\t".join(["1.0", "ship", "Alpha", "7", "-", "0", "0", "0", "0", "0", "0", "100",
                   "-", "0"])
@@ -214,6 +214,44 @@ def state_now(folder):
     return not before and flying and not gone
 
 
+def put_back_is_exact(folder):
+    """A written value with the byte of a line's end in it leaves nothing behind; a
+    line the game has rewritten since still goes back."""
+    path = os.path.join(folder, "options.cfg")
+    had = b"Game Name-M\x00y\x00\r\nB|2\r\n"
+    with open(path, "wb") as f:
+        f.write(had)
+    wrote = {b"Game Name-": "\u010a".encode("utf-16-le")}
+    were = set_options(path, wrote)
+    set_options(path, were, wrote)
+    with open(path, "rb") as f:
+        exact = f.read() == had
+    with open(path, "wb") as f:
+        f.write(had.replace(b"M\x00y\x00", b"g\x00"))
+    set_options(path, were, wrote)
+    with open(path, "rb") as f:
+        return exact and f.read() == had
+
+
+def failed_restore_frees_the_folder(folder):
+    """A start that fails, and whose settings then can't be put back, lets the folder go."""
+    g = game(folder)
+
+    def no(*_):
+        raise OSError("full")
+
+    g.begin, g.put_back = no, no
+    try:
+        with g:
+            return False
+    except OSError:
+        pass
+    finally:
+        g.log.close()
+        g.track.close()
+    return free(g.folder)
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
@@ -221,6 +259,8 @@ def main():
              ("a failed start frees the folder", failed_start_frees_the_folder),
              ("lost settings free the folder", lost_settings_free_the_folder),
              ("failed starts leave no handle", failed_starts_leave_no_handle),
+             ("settings go back exactly", put_back_is_exact),
+             ("a failed restore frees the folder", failed_restore_frees_the_folder),
              ("a killed runner takes its game along", ends_with_its_runner)]
     good = 0
     for name, case in cases:

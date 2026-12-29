@@ -389,6 +389,21 @@ def a_change_of_sides_is_seen():
     return count.n["team_changes"] == 1
 
 
+def a_seat_that_never_got_in_is_seen():
+    class Done:
+        def poll(self):
+            return 1
+
+    with tempfile.TemporaryDirectory() as folder:
+        said = os.path.join(folder, "seat.out")
+        with open(said, "w", encoding="ascii") as f:
+            f.write("Cap8: refused\n")
+        refused = long_run.in_game(Done(), said)
+        with open(said, "a", encoding="ascii") as f:
+            f.write("Cap8: in game\n")
+        return not refused and long_run.in_game(Done(), said)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         def write(name, text):
@@ -438,7 +453,8 @@ def main():
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
             ("a battery is run empty", a_battery_is_run_empty_under_the_cloak()),
-            ("a change of sides is seen", a_change_of_sides_is_seen())]
+            ("a change of sides is seen", a_change_of_sides_is_seen()),
+            ("a seat that never got in", a_seat_that_never_got_in_is_seen())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

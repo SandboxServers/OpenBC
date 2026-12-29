@@ -184,7 +184,7 @@ def names(answer):
 
 
 # What a run with an answer to the box has to hold, on both sides.
-ANSWERED = ("answer", "shown", "dialog", "before the answer", "after the answer",
+ANSWERED = ("change", "answer", "shown", "dialog", "before the answer", "after the answer",
             "sent", "file written", "shown again", "again said", "browser",
             "browser again")
 
@@ -195,6 +195,11 @@ def answer_differences(stock, ours):
     for who, run in (("original", stock), ("ours", ours)):
         if not run.get("shown"):
             lines.append(f"{who}: no box was shown")
+        # One who came again and ended before anything was told says nothing of either.
+        if not run.get("shown again") and not any(
+                e[1] == "told" or e[1:] == ["state", "flying"]
+                for e in run.get("again said", [])):
+            lines.append(f"{who}: nothing came of coming again")
     for what in ("change", "answer", "shown", "dialog", "file written", "shown again",
                  "sent"):
         if stock.get(what) != ours.get(what):

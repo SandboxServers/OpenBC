@@ -87,6 +87,19 @@ def run_out(said):
     return len(levels) == 2 and levels[1].isdigit() and int(levels[1]) < EMPTY
 
 
+def in_game(process, out, seconds=60.0):
+    """Whether a bot said it got in, before it ended or the time was up."""
+    until = time.time() + seconds
+    while True:
+        ended = process.poll() is not None      # read after: its last words count
+        with open(out, encoding="utf-8", errors="replace") as f:
+            if ": in game" in f.read():
+                return True
+        if ended or time.time() >= until:
+            return False
+        time.sleep(0.2)
+
+
 class Tail:
     """The whole lines that a growing file has gained since the last look."""
 
@@ -212,7 +225,7 @@ class Original:
                       frags=-1, survey=0)
         orders["mission"] = getattr(a, "mission", "Mission1")
         kept = dict(os.environ)
-        if a.bare:
+        if getattr(a, "bare", False):     # wreck_rejoin.py has no such option
             # Drawn, the clocks its own, the pilot only as far as starting the game. The
             # launcher stays: its DLL then only keeps the game's packets on this PC.
             os.environ.pop("OPENBC_NO_DRAW", None)
@@ -570,12 +583,9 @@ def run(a):
     try:
         if a.quiet:
             seat_quiet()
-            until = time.time() + 60
-            while time.time() < until and quiet[0].poll() is None:
-                with open(quiet[1], encoding="utf-8", errors="replace") as f:
-                    if ": in game" in f.read():
-                        break
-                time.sleep(0.2)
+            if not in_game(*quiet):     # the seat order is the point: no run without it
+                raise RuntimeError("the quiet seat did not get in")
+            due = [time.time() + 1 + a.apart * i for i in range(captains)]
         if a.watch:
             watcher = Watcher(a, path)
             if a.original:

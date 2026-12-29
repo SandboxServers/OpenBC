@@ -4,8 +4,9 @@ import collections
 import glob
 import json
 import os
-import re
 import time
+
+import recordings
 
 # A change here can change what a machine was found to play alike.
 PLAYS = ('tools/stock_pilot', 'tools/steady_clock', 'tools/game_clock.py', 'tools/stock_controls.py')
@@ -22,19 +23,23 @@ def load(path, or_else):
 def compared(folder):
     """MATCHED, DIFFERENT, ... of the comparison of a run of ours against several runs of the
     original, else None. One pair alone settles nothing and is not counted."""
-    try:
-        with open(os.path.join(folder, 'compared-all.txt'), encoding='utf-8', errors='replace') as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return None
-    return next((w for line in reversed(lines) for w in ('NO COMPARISON', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
-                 if line.startswith(w)), None)
+    for name in ('compared-all.txt', 'compared-renewal.txt'):
+        try:
+            with open(os.path.join(folder, name), encoding='utf-8', errors='replace') as f:
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        return next((w for line in reversed(lines)
+                     for w in ('NO COMPARISON', 'TO BE CONFIRMED', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
+                     if line.startswith(w)), None)
+    return None
 
 
 def cited(records_runs, renewals):
     """The recording names the record and the renewals rest on."""
-    text = ' '.join(r.get('evidence', '') for r in records_runs) + ' ' + ' '.join(r.get('ours', '') for r in renewals)
-    return set(re.findall(r'[\w.-]+-client[\w-]*', text))
+    named = [n for r in records_runs for n in recordings.names_in(r.get('evidence', ''))]
+    named += [(r.get('ours') or '').replace('\\', '/').rstrip('/') for r in renewals]
+    return {n.rsplit('/', 1)[-1] for n in named if n}
 
 
 def per_machine(queue, names, since):

@@ -136,7 +136,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test test-lab server client bot check-client-config
+.PHONY: all clean test tests test-fast test-lab server client bot check-client-config
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -218,6 +218,12 @@ test: $(TEST_BIN)
 	done; \
 	echo "=== $$pass passed, $$fail failed ===";\
 	[ $$fail -eq 0 ]
+
+# The same side by side, in a minute or two instead of ten
+tests: $(TEST_BIN)
+
+test-fast: tests
+	$(PYTHON) -B tools/run_tests.py --build $(BUILD)
 
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:

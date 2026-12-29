@@ -18,6 +18,7 @@ import importlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -78,11 +79,11 @@ def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
         if lost or mark and mark != built and not helper_of(mark):
             mark, pilot = None, REFERENCE_PILOT if lost else pilot
             key = run["scene"], run["speed"], run["drawn"]
-            if key not in added and not any(
-                    x["server"] == "stock" and x["scene"] == run["scene"] for x in runs):
-                added.add(key)
+            if key not in added:
+                added.add(key)      # older originals cannot stand beside these: fly three in all
+                planned = sum(x["server"] == "stock" and x["scene"] == run["scene"] for x in runs)
                 sets.setdefault((pilot, None), []).extend(
-                    [{**run, "server": "stock"}] * 3)
+                    [{**run, "server": "stock"}] * max(0, 3 - planned))
         sets.setdefault((pilot, None if mark == built else mark), []).append(run)
     return sets
 
@@ -169,16 +170,17 @@ def build(c7, tree, programs, shared):
         return f"/mnt/{path[0].lower()}{path[2:]}"
 
     work = f"/tmp/obc-renew-{c7}"
-    make = (f"mkdir -p {work} && rsync -a {posix(tree)}/ {work}/ && cd {work} && "
+    source, new = shlex.quote(posix(tree) + "/"), posix(programs) + ".new"
+    make = (f"mkdir -p {work} && rsync -a {source} {work}/ && cd {work} && "
             f"make -j12 PLATFORM=Windows BUILD=build-win all > win.txt 2>&1 && "
-            f"mkdir -p {posix(programs)}.new/data && "
-            f"cp build-win/*.exe build-win/*.dll {posix(programs)}.new/ && "
-            f"cp -r data/vanilla-1.1 {posix(programs)}.new/data/ && "
-            f"cp -r manifests {posix(programs)}.new/ || {{ tail -30 win.txt; exit 1; }}")
+            f"mkdir -p {shlex.quote(new + '/data')} && "
+            f"cp build-win/*.exe build-win/*.dll {shlex.quote(new + '/')} && "
+            f"cp -r data/vanilla-1.1 {shlex.quote(new + '/data/')} && "
+            f"cp -r manifests {shlex.quote(new + '/')} || {{ tail -30 win.txt; exit 1; }}")
     turn = posix(os.path.join(shared, "turn.sh"))[4:]       # as Git Bash names it
     bash = shutil.which("bash", path=r"C:\Program Files\Git\bin") or "bash"
-    script = (f". {turn}; turn ops-renew; "
-              f"MSYS_NO_PATHCONV=1 wsl.exe -e bash -c '{make}'")
+    script = (f". {shlex.quote(turn)}; turn ops-renew; "
+              f"MSYS_NO_PATHCONV=1 wsl.exe -e bash -c {shlex.quote(make)}")
     subprocess.run([bash, "-c", script], check=True)
     os.replace(programs + ".new", programs)
 
@@ -190,7 +192,7 @@ def round_of(a, commit):
     os.makedirs(out, exist_ok=True)
     plan_file = os.path.join(out, "plan.json")
     subprocess.run([sys.executable, "-B", "tools/evidence", "renew", "--target", commit,
-                    "--json", plan_file,
+                    "--json", plan_file, "--shared", a.shared,
                     *(["--records", a.records] if a.records else []),
                     *(x for scene in a.add for x in ("--add", scene))],
                    cwd=a.evidence, check=True)
@@ -230,7 +232,7 @@ def round_of(a, commit):
         return found(store, (PILOT,), mark, stock_controls.digest)
 
     built = stock_controls.digest(*(os.path.join(programs, x) for x in HELPER))
-    records, pilot_file = [], os.path.join(tree, *PILOT.split("/"))
+    records, skipped, pilot_file = [], 0, os.path.join(tree, *PILOT.split("/"))
     with open(pilot_file, "rb") as f:
         own_pilot = f.read()
     reference = stock_controls.digest(pilot_file)
@@ -242,6 +244,7 @@ def round_of(a, commit):
             if not one:
                 print(f"no pilot {pilot} on the farm: not flown:",
                       sorted({x["scene"] for x in some}))
+                skipped += len(some)
                 continue
             with open(one[0], "rb") as f:
                 text = f.read()
@@ -278,7 +281,8 @@ def round_of(a, commit):
                 lambda: wire.read_json(os.path.join(a.state, "queue.json"), {}))
     def judge():
         return subprocess.run([sys.executable, "-B", "tools/evidence", "judge", out,
-                               "--json", plan_file], cwd=a.evidence, check=False).returncode
+                               "--json", plan_file, "--shared", a.shared],
+                              cwd=a.evidence, check=False).returncode
 
     judged = judge()
     more = to_confirm(out, records)
@@ -288,12 +292,12 @@ def round_of(a, commit):
                          lambda: wire.read_json(os.path.join(a.state, "queue.json"), {})))
         records += more
         judged = judge()
-    summary = {"commit": commit, "slots": a.slots, "runs": len(records),
+    summary = {"commit": commit, "slots": a.slots, "runs": len(records), "not flown": skipped,
                "flew": sum(x["state"] == "done" for x in ended.values()),
                "minutes": round((time.time() - began) / 60, 1), "judge rc": judged}
     wire.write_json(os.path.join(out, "summary.json"), summary)
     print(json.dumps(summary))
-    return 0 if judged == 0 and summary["flew"] == len(records) else 1
+    return 0 if judged == 0 and not skipped and summary["flew"] == len(records) else 1
 
 
 def main(argv=None):

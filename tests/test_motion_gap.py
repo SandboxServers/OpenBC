@@ -27,4 +27,7 @@ class MotionGap(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    done = unittest.main(exit=False).result
+    good = done.testsRun - len(done.failures) - len(done.errors)
+    print(f"{good}/{done.testsRun} passed")
+    raise SystemExit(good != done.testsRun)

@@ -85,6 +85,37 @@ def test_past_returns():
     assert not stock_controls.past_returns(other, [theirs])
 
 
+def test_ineligible_repeats():
+    """A copy, or a run that would not be judged, confirms nothing."""
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, n) for n in ("a", "b")]
+        for path in paths:
+            os.mkdir(path)
+            with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]")
+        assert stock_controls.twice(paths)
+    scene = scenes.SCENES["shields"][0]
+    there = stock_controls.map_name(scene["setup"]["map"])
+    steps = [{"alpha": {"map": there}}]
+    with mock.patch.object(stock_controls, "invalid", lambda *a: None):
+        unfit = stock_controls.unfit
+        assert unfit(steps, {"server": "ours"}, scene) is None
+        assert "wrote no record" in unfit([], {}, scene)
+        assert "keep up" in unfit(steps, {"speed": 4}, scene)
+        assert "keep up" in unfit(steps, {"kept up": False}, scene)
+        assert "map" in unfit([{"alpha": {"map": "Multi7"}}], {"server": "ours"}, scene)
+
+
+def test_path_reading():
+    """A path is one reading per screen and ship: the distance does not tell two apart."""
+    def read(n, way):
+        line = f"alpha sees Beta's path {n} from the original's, towards {way}: [1.0, 2.0, 3.0]"
+        return stock_controls.readings([(([line], []),)])
+
+    assert read(40, "+x") == read(41, "+x") != read(40, "-x")
+    assert list(read(40, "+x")) == [(0, "alpha sees Beta's path")]
+
+
 def test_known_differences():
     """A recorded difference is named, and only that step, reading and pair of values."""
     one = [{"scene": "shields", "step": 9, "do": "fire secondary 0", "reading": "Beta's system 31",
@@ -376,6 +407,7 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                             + "\t".join(str(x) for x in starbase(i)) + "\t0\n")
             with open(os.path.join(path, "steps.json"), "w", encoding="utf-8") as f:
                 json.dump(steps, f)
+                f.write("\n" * i)       # each run is a recording of its own
             if about:
                 with open(os.path.join(path, "run.json"), "w", encoding="utf-8") as f:
                     json.dump(about(i), f)
@@ -388,6 +420,8 @@ def compare(name, original, ours, *more, about=None, said=None, calibrate=False,
                         stamps = json.load(g)
                     json.dump([{**s, **{k: t[k] for k in ("began", "ended") if k in t}}
                                for s, t in zip(steps, stamps)], f)
+            with open(os.path.join(twins[-1], "steps.json"), "a", encoding="utf-8") as f:
+                f.write("\n" * (len(runs) + n))     # a flight of its own, not a copy
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             verdict = stock_controls.compare(paths[0], paths[1], paths[2:],
@@ -1107,6 +1141,8 @@ def main():
     test_known_differences()
     results.append(True)
 
+    test_ineligible_repeats()
+    test_path_reading()
     test_confirm()
     test_what_stops()
     test_capture()

@@ -11,6 +11,7 @@ server ended before its time.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -93,6 +94,14 @@ def process_cost(process):
 SEATS = 8
 
 
+def flew(log, count):
+    """How many of count bots came into the game and were still there at the end, by
+    bot.log: openbc-bot itself ends well while any one of them is left."""
+    said = re.findall(r"\[bot\] (Bot\d*): (in game|closed)", log)
+    closed = {name for name, state in said if state == "closed"}
+    return min(count, len({name for name, state in said if state == "in game"} - closed))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -137,12 +146,14 @@ def main(argv=None):
                 about["server cpu s"], about["server peak mb"] = round(cpu, 2), round(peak, 1)
             server.kill()
             server.wait()
+    with open(os.path.join(out, "bot.log"), encoding="utf-8", errors="replace") as f:
+        about["bots flew"] = flew(f.read(), a.count)
     with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
         json.dump(about, f)
     print(about, flush=True)
     if about["server ended early"] is not None:
         return 2
-    return 0 if about["bot rc"] == 0 else 1
+    return 0 if about["bot rc"] == 0 and about["bots flew"] == a.count else 1
 
 
 if __name__ == "__main__":

@@ -44,6 +44,19 @@ class BotProof(unittest.TestCase):
         verdict, lines = self.judge(self.runs("client", 16), self.runs("bot", 16))
         self.assertEqual(verdict, group_judge.MATCHED, lines)
 
+    def test_without_the_starbase_nothing_is_matched(self):
+        client, bot = self.runs("client", 16), self.runs("bot", 16)
+
+        def blind(folder):
+            own = {"the run is valid": ("", "yes")}
+            if folder == bot[0]:
+                own[group_judge.NO_BASE] = ("", "yes")
+            return own, {"other": os.path.basename(folder).rstrip("0123456789"), "scene": "s"}, {}
+        with mock.patch.object(bot_proof, "values", blind):
+            verdict, lines = bot_proof.judge(client, bot)
+        self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)
+        self.assertIn(group_judge.NO_BASE, lines[-1])
+
     def test_invalid_on_both_sides(self):
         verdict, lines = self.judge(self.runs("client", 0), self.runs("bot", 0))
         self.assertEqual(verdict, group_judge.NO_COMPARISON, lines)

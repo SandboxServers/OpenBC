@@ -64,8 +64,7 @@ class Git:
         found = {}
         for path, blob in code:
             for kind, name, digest in self._blobs[path, blob]:
-                if kind != 'type':
-                    found.setdefault((kind, name), set()).add((path, digest))
+                found.setdefault((kind, name), set()).add((path, digest))
         for path, blob in files:
             if not path.endswith(('.c', '.h')):
                 found[('data', path)] = {(path, blob)}
@@ -74,7 +73,7 @@ class Git:
     def changed(self, a, b):
         """What differs between two builds: {(kind, name): [paths]}; files can have functions
         of the same name. A body that only moved to
-        another file is not a change, nor is a changed comment, layout or type."""
+        another file is not a change, nor is a changed comment or layout."""
         was_at, now_at = self.tree(a), self.tree(b)
         differ = [p for p in was_at.keys() | now_at.keys() if was_at.get(p) != now_at.get(p)]
         old = self.items([(p, was_at[p]) for p in differ if p in was_at])
@@ -102,18 +101,29 @@ class Git:
 
 
 def users(git, commit):
-    """{name of a macro or declaration: the areas of the functions that use it}."""
+    """{name of a macro, declaration or type: the areas of the functions that use it, also
+    through other macros, declarations and types}."""
     tree = git.tree(commit)
     code = {p: b for p, b in tree.items() if p.endswith(('.c', '.h'))}
     text = git.read(code.values())
-    bodies = [(areas.of_function(name, path), body)
-              for path, blob in code.items()
-              for kind, name, body in csource.items(text[blob].decode('utf-8', 'replace')) if kind == 'func']
+    bodies, others = [], []
+    for path, blob in code.items():
+        for kind, name, body in csource.items(text[blob].decode('utf-8', 'replace')):
+            if kind == 'func':
+                bodies.append((areas.of_function(name, path), body))
+            else:
+                others.append((name, set(re.findall(r'\w+', body))))
     cache = {}
 
     def of(name):
         if name not in cache:
-            word = re.compile(r'\b%s\b' % re.escape(name))
+            names = {name}
+            while True:
+                more = {other for other, words in others if other not in names and words & names}
+                if not more:
+                    break
+                names |= more
+            word = re.compile(r'\b(?:%s)\b' % '|'.join(map(re.escape, sorted(names))))
             cache[name] = sorted({a for found, body in bodies if found and word.search(body) for a in found})
         return cache[name]
     return of
@@ -167,7 +177,7 @@ class Changes:
             return of_file
         if target not in self._users:
             self._users[target] = users(self.git, target)
-        # a constant or a struct: whoever uses it; unused, it changes nothing
+        # a constant or a type: whoever uses it; unused, it changes nothing
         return self._users[target](name) or [areas.NOTHING]
 
     def between(self, build, target):
@@ -217,6 +227,10 @@ class Builds:
             self.learn(label)
 
     def words(self, label):
+        # "before b143b03", "9270a89 or earlier": the build itself is not named
+        if re.search(r'\b(?:before|after|until|since)\s+[0-9a-f]{7,40}\b|\b[0-9a-f]{7,40}\b[^,;]*\bor\s+(?:earlier|later)\b',
+                     label or ''):
+            return []
         return re.findall(r'\b[0-9a-f]{7,40}\b', label or '')
 
     def learn(self, label):
