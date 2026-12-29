@@ -25,6 +25,9 @@ or in `server.toml`:
 `openbc-bot` takes the same `--telemetry...` options. There is no https: across a network,
 use a tunnel or a file.
 
+In the lab, a file `data/telemetry.on` among a fight's programs has the runner
+(`tools/stock_controls.py`) start our server and bots with telemetry into the run's folder.
+
 ## What is collected
 
 See [events.md](events.md): the server's ticks, every packet and message, every ship and
