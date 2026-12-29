@@ -38,6 +38,7 @@ from what each captain saw of its own ship; kills, hull and ticks are not known.
 import argparse
 import collections
 import json
+import math
 import os
 import random
 import re
@@ -74,6 +75,7 @@ RETURN = 20             # seconds at least before anybody is back from the same 
                         # 16 the original's server fills its list with players who are not there
 THINK = (4, 12)         # seconds between its orders
 TOW = 8          # orders in a row it wants the tractor beam: about a minute
+HURT = 90        # s from the forced double death to the tractor beam
 EMPTY = 3000     # a backup battery under this has run out (the smallest holds 40,000)
 SOAK = 40        # orders at most it stays cloaked to run a battery empty: about five minutes
 SPECIES = 15            # ships an original client can take: not the freighter, the 16th
@@ -504,6 +506,7 @@ def run(a):
     second_at = 0.0         # when it is to quit, or to come back
     think_at = 0.0          # and when it gets its next order
     doom_at = time.time() + chance.uniform(*FIRST_DOOM)
+    tow_at = math.inf
     tally, log, track = Tally(), Tail(path("server.log")), Tail(path("server.tsv"))
     start = hour_start = time.time()
     number = 0
@@ -656,9 +659,12 @@ def run(a):
             if now >= doom_at and watcher and second and second.quitting is None:
                 for client in (watcher, second):
                     client.act("selfdestruct")
-                # Then the tractor beam, so that every session has it while ships are hurt.
-                second.soak, second.towing = (), TOW
+                # Then the tractor beam, once the new ships have had time to be hurt:
+                # every session is to have it while something is under repair.
+                second.soak, tow_at = (), now + HURT
                 doom_at, think_at = now + chance.uniform(*DOOM), now + THINK[1]
+            if second and second.quitting is None and now >= tow_at:
+                second.towing, tow_at = TOW, math.inf
             if second and second.quitting is None and now >= think_at:
                 second.command(chance, [f"Cap{i + 1}" for i in range(captains) if seats[i]]
                                + ([f"Cap{SEATS}"] if quiet else []))
