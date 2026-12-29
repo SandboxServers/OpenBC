@@ -32,7 +32,7 @@ def commands(bins, out, port, seed, count, ships, seconds):
     # As in tools/stock_controls.py: a file data/telemetry.on among the programs has both
     # tell telemetry into the fight's folder, the programs being the same either way.
     for who, argv in (("server", server), ("bot", bots)):
-        sink, _ = telemetry_sink(bins, os.path.join(out, f"telemetry-{who}.jsonl"))
+        sink, _ = telemetry_sink(bins, os.path.join(out, f"telemetry-{who}.jsonl.lz4"))
         if sink:
             argv += [*sink, "--telemetry-run", os.path.basename(out),
                      "--telemetry-scene", "bots", "--telemetry-personal"]

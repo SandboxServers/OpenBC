@@ -416,7 +416,7 @@ def run(a):
     def program(name, out, *options):
         # data/telemetry.on among the programs: see bot_fight.telemetry_sink
         sink, secret = bot_fight.telemetry_sink(
-            a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl"))
+            a.bin, path(f"telemetry-{os.path.splitext(out)[0]}.jsonl.lz4"))
         if sink:
             options = (*options, *sink, "--telemetry-run", os.path.basename(a.out),
                        "--telemetry-scene", "campaign", "--telemetry-build",

@@ -5,6 +5,7 @@
 
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
+#include "shared/telemetry/lz4/lz4.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -107,6 +108,8 @@ static u32      g_stop_limit_ms;
 static char g_run[128], g_machine[64], g_scene[64], g_build[64], g_source[32];
 static char g_user[64], g_password[256], g_host[128], g_port[8];
 static FILE *g_file;
+static bool g_file_packed;      /* its name ends in .lz4: each batch is a frame */
+static bool g_file_broken;      /* half a frame is in it: nothing after it could be read */
 
 #ifdef _WIN32
 static HANDLE g_thread;
@@ -620,10 +623,59 @@ static bool send_all(tel_socket_t s, const char *p, size_t n)
     return true;
 }
 
+/* The batch as an LZ4 frame (doc/lz4_Frame_format.md of the LZ4 project): magic, a
+ * descriptor of independent blocks of up to 4 MB without checksums and its check byte,
+ * the blocks, an end mark. NULL without memory: it then goes as it is. */
+#define PACK_BLOCK (4u * 1024u * 1024u)
+
+static void put_le32(char *p, u32 v)
+{
+    for (int i = 0; i < 4; i++) p[i] = (char)(v >> (8 * i));
+}
+
+static const char *pack(const buf_t *b, size_t *len)
+{
+    static char *frame;
+    static size_t size;
+    const size_t need = 11u + b->len + (b->len / PACK_BLOCK + 1u) * 4u;
+    if (need > size) {
+        char *more = realloc(frame, need);
+        if (!more) return NULL;
+        frame = more;
+        size = need;
+    }
+    memcpy(frame, "\x04\x22\x4D\x18\x60\x70\x73", 7);
+    size_t at = 7;
+    for (size_t done = 0; done < b->len;) {
+        const size_t rest = b->len - done;
+        const int n = (int)(rest < PACK_BLOCK ? rest : PACK_BLOCK);
+        /* A block that does not shrink goes as it is, marked by the top bit. */
+        const int made = LZ4_compress_default(b->data + done, frame + at + 4, n, n - 1);
+        if (made > 0) {
+            put_le32(frame + at, (u32)made);
+        } else {
+            put_le32(frame + at, (u32)n | 0x80000000u);
+            memcpy(frame + at + 4, b->data + done, (size_t)n);
+        }
+        at += 4u + (size_t)(made > 0 ? made : n);
+        done += (size_t)n;
+    }
+    put_le32(frame + at, 0);
+    *len = at + 4u;
+    return frame;
+}
+
 static bool http_post(const buf_t *b)
 {
     tel_socket_t s = http_connect();
     if (s == TEL_NO_SOCKET) return false;
+    size_t len = 0;
+    const char *body = pack(b, &len);
+    const char *encoding = body ? "Content-Encoding: lz4\r\n" : "";
+    if (!body) {
+        body = b->data;
+        len = b->len;
+    }
     char head[1024];
     int n = snprintf(head, sizeof(head),
         "POST /?query=INSERT%%20INTO%%20openbc.events%%20FORMAT%%20JSONEachRow"
@@ -631,13 +683,13 @@ static bool http_post(const buf_t *b)
         "&async_insert_deduplicate=1&deduplicate_blocks_in_dependent_materialized_views=1"
         "&insert_deduplication_token=%llu-%llu HTTP/1.1\r\n"
         "Host: %s:%s\r\nX-ClickHouse-User: %s\r\nX-ClickHouse-Key: %s\r\n"
-        "Content-Type: application/x-ndjson\r\nContent-Length: %lu\r\n"
+        "Content-Type: application/x-ndjson\r\n%sContent-Length: %lu\r\n"
         "Connection: close\r\n\r\n",
         (unsigned long long)g_proc, (unsigned long long)g_batch,
         g_host, g_port, g_user[0] ? g_user : "default", g_password,
-        (unsigned long)b->len);
+        encoding, (unsigned long)len);
     bool ok = n > 0 && (size_t)n < sizeof(head) && send_all(s, head, (size_t)n) &&
-              send_all(s, b->data, b->len);
+              send_all(s, body, len);
     if (ok) {
         char reply[64];
         int got = 0;
@@ -654,9 +706,19 @@ static bool http_post(const buf_t *b)
 
 static bool deliver(const buf_t *b)
 {
-    if (g_file) {
+    if (g_file && !g_file_packed) {
         bool ok = fwrite(b->data, 1, b->len, g_file) == b->len;
         return fflush(g_file) == 0 && ok;
+    }
+    if (g_file) {
+        size_t len = 0;
+        const char *frame = g_file_broken ? NULL : pack(b, &len);
+        if (!frame) return false;
+        bool ok = fwrite(frame, 1, len, g_file) == len;
+        if (fflush(g_file) == 0 && ok) return true;
+        g_file_broken = true;
+        LOG_ERROR("telemetry", "Cannot write the file: nothing more is told to it");
+        return false;
     }
     return http_post(b);
 }
@@ -754,7 +816,7 @@ static void *sender(void *unused)
                 b.rows = 0;
                 tries = 0;
             } else if (g_file || ++tries >= TRIES) {
-                if (g_file) {           /* part of it may be there: end that line */
+                if (g_file && !g_file_packed) {  /* part may be there: end that line */
                     clearerr(g_file);
                     fputc('\n', g_file);
                 }
@@ -799,6 +861,9 @@ static bool this_machine(const char *host)
 static bool open_sink(const char *sink)
 {
     if (strncmp(sink, "file:", 5) == 0) {
+        const size_t n = strlen(sink);
+        g_file_packed = n > 4 && !strcmp(sink + n - 4, ".lz4");
+        g_file_broken = false;
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;

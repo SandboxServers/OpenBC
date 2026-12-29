@@ -41,7 +41,10 @@ by a keyed hash, and log lines are told by their format only, without what was f
 The key is random for each run unless you set one. With `personal` on, they are told as
 they are, including chat. A connect password is never told.
 
-It takes room: about 11 MB a minute for a game of two ships, to a file, and more with more.
+It takes room: unpacked, about 11 MB a minute for a game of two ships, and more with more.
+What goes to a store is packed (LZ4). So is a file whose name ends in `.lz4`, which
+`tools/telemetry/store.py load` reads; the lab's runners name theirs so. If such a file cannot
+be written, nothing more is told to it, and the log says so.
 
 ## What it costs the server
 

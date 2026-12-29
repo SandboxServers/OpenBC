@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import stock                                                      # noqa: E402
 import stock_lab                                                  # noqa: E402
+import store                                                      # noqa: E402
 import bot_fight                                                  # noqa: E402
 import campaign_session                                           # noqa: E402
 
@@ -103,6 +104,13 @@ def main():
         done.append(check("a campaign session that tells telemetry is one hour and says so",
                           "telemetry" not in before and after["telemetry"] is True
                           and after["hours"] == 1))
+    # "ab" as literals, then 9 bytes from 2 back, which runs into what it writes, then "z"
+    block = bytes([0x25]) + b"ab" + bytes([2, 0]) + bytes([0x10]) + b"z"
+    frame = b"\x04\x22\x4d\x18\x60\x70\x73" + len(block).to_bytes(4, "little") + block + bytes(4)
+    whole = store.lz4_block(block)
+    cut = list(store.lz4_frames(io.BytesIO(frame + frame[:9])))
+    done.append(check("the loader unpacks a block, and stops at a frame cut off",
+                      whole == b"ab" + b"ababababa" + b"z" and cut == [whole]))
     print("%d/%d passed" % (sum(done), len(done)))
     return 0 if all(done) else 1
 

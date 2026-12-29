@@ -50,13 +50,87 @@ def post(store, query, body=b"", **settings):
         raise SystemExit(f"the store refused: {error.read().decode('utf-8', 'replace')[:800]}")
 
 
+def lz4_block(data):
+    """One LZ4 block unpacked (doc/lz4_Block_format.md of the LZ4 project)."""
+    out, at, end = bytearray(), 0, len(data)
+
+    def longer(length):
+        nonlocal at
+        if length == 15:
+            while True:
+                more = data[at]
+                at += 1
+                length += more
+                if more != 255:
+                    break
+        return length
+
+    while at < end:
+        token = data[at]
+        at += 1
+        literal = longer(token >> 4)
+        out += data[at:at + literal]
+        at += literal
+        if at >= end:       # the last sequence has no match
+            break
+        back = data[at] | data[at + 1] << 8
+        at += 2
+        length = longer(token & 15) + 4
+        start = len(out) - back
+        if start < 0 or not back:
+            raise ValueError("not an LZ4 block")
+        if back >= length:
+            out += out[start:start + length]
+        else:               # runs into what it writes: the pattern repeats
+            out += (out[start:] * (length // back + 1))[:length]
+    return bytes(out)
+
+
+def lz4_frames(f):
+    """The unpacked bytes of each block of the LZ4 frames in a file, as the sender writes
+    them (no checksums). A frame cut off at the end, as a killed program leaves it, ends
+    the reading."""
+    while True:
+        head = f.read(7)
+        if len(head) < 7:
+            return
+        if head[:4] != b"\x04\x22\x4d\x18" or head[4] != 0x60:
+            raise ValueError("not a telemetry LZ4 file")
+        while True:
+            size = f.read(4)
+            if len(size) < 4:
+                return
+            n = int.from_bytes(size, "little")
+            if not n:
+                break
+            data = f.read(n & 0x7FFFFFFF)
+            if len(data) < n & 0x7FFFFFFF:
+                return
+            yield data if n >> 31 else lz4_block(data)
+
+
+def lines(f, path):
+    """A file's lines, packed or not."""
+    if not path.endswith(".lz4"):
+        yield from f
+        return
+    rest = b""
+    for block in lz4_frames(f):
+        parts = (rest + block).split(b"\n")
+        rest = parts.pop()
+        for part in parts:
+            yield part + b"\n"
+    if rest:
+        yield rest
+
+
 def batches(path, given):
     """Whole rows, a few megabytes at a time. A last line cut off, as a killed program
     leaves it, is left out."""
     rows, size = [], 0
     opener = gzip.open if path.endswith(".gz") else open
     with opener(path, "rb") as f:
-        for line in f:
+        for line in lines(f, path):
             if not line.endswith(b"}\n"):
                 continue
             if given:
