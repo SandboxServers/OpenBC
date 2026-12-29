@@ -1,4 +1,5 @@
 #include "openbc/server_door.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
@@ -184,6 +185,7 @@ void bc_boot_peer(int slot, u8 reason)
     const u8 boot[2] = { reason, (u8)bc_player_id_of(&g_player_ids, slot) };
     bc_queue_system(slot, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
     bc_flush_peer(slot);
+    bc_let_go_beams(slot);
     g_peers.peers[slot].state = PEER_REFUSED;
     g_peers.peers[slot].state_time = bc_ms_now();
 }
