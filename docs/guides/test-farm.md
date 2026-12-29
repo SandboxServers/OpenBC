@@ -68,6 +68,10 @@ silent and with their windows minimized; the windows are still there to be seen.
 `lab_roots` (folders, each with the rights of the worker's own) shares the seats' game
 copies and what their fights write among several drives, and `start_gap` keeps fight starts
 that many seconds apart. A relative root is one under the worker's folder.
+A modded game is handed in with `submit ... --mod LABEL --game LAB`, LAB being a lab with
+the mod installed (`tools/modded_install.py`). Only a machine whose `worker.json` lists
+LABEL in `"mods"` takes such a job, into seat folders of the mod's own.
+
 `beside.json` in the scheduler's folder, `{"NAME": {"games": 9}}`, holds a machine to so
 many drawn games at once, counted game by game (a flight draws up to four).
 A sped-up job is never started beside more fights than the machine's trust record for

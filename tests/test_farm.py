@@ -1176,6 +1176,21 @@ def test_modded_jobs_stay_apart():
         assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
+def test_modded_hand_in():
+    """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
+    with Round() as r, tempfile.TemporaryDirectory() as lab:
+        for game in farm.GAMES:
+            os.makedirs(os.path.join(lab, game))
+            for name, text in (("stbc.exe", b"MZ modded"), ("options.cfg", b"a=1\n")):
+                with open(os.path.join(lab, game, name), "wb") as f:
+                    f.write(text)
+        records = [{"job": {**JOB}}]
+        farm.mark_modded(r.state, records, "bcr-1.2.3", lab)
+        assert records[0]["job"]["mod"] == "bcr-1.2.3" and records[0]["job"]["game"] != JOB["game"]
+        assert raises(farm.mark_modded, r.state, records, "bcr-1.2.3", None)
+        assert raises(farm.mark_modded, r.state, records, "No Capitals", lab)
+
+
 def test_seat_drive_floor():
     """A worker takes nothing while a drive of its lab_roots is below its floor."""
     with Round() as r:
