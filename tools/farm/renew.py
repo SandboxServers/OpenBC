@@ -75,6 +75,19 @@ def found(store, names, mark, digest):
     return None
 
 
+def helper_line(job, starts, has):
+    """What a dry run says of the helper a scene of the plan would fly; has(mark): the farm
+    has the helper of that mark."""
+    mark = (job.get("fly with") or {}).get("helper")
+    if job["scene"] in starts:
+        return "the built one, each game's clock starting at a place of its own"
+    if not mark:
+        return "the built one"
+    if has(mark):
+        return f"{mark}, which the farm has"
+    return f"{mark} NOT ON THE FARM: the built one, unless it is that one, and originals added"
+
+
 def sets_of(runs, helper_of, built, pilot_of=lambda mark: True):
     """{(pilot, helper's mark or None for the built one, packet capture): runs}, three of the
     original added for a scene whose helper or pilot is not to be had."""
@@ -216,7 +229,12 @@ def round_of(a, commit):
         raise SystemExit(f"--starts: the plan has no {', '.join(sorted(unknown))}")
     runs = wanted(plan, starts)
     if a.plan:
+        sys.path.insert(0, os.path.dirname(HERE))
+        digest = importlib.import_module("stock_controls").digest
+        store = wire.Store(os.path.join(a.state, "store"))
         for job in plan["jobs"]:
+            print(job["scene"], "helper:", helper_line(
+                job, starts, lambda mark: found(store, HELPER, mark, digest)))
             print(job["scene"], job["ours"], "ours", job["originals"], "original, speed",
                   job["speed"], "drawn" if job["drawn"] else "", job.get("fly with"))
         print(len(runs), "runs, before originals for helpers the farm does not have")
