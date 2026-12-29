@@ -2149,6 +2149,7 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
     c.in_nebula = true;
+    c.nebula_sensors = 1.0f;
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     c.in_nebula = false;
     c.ship.cloaked = true;

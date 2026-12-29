@@ -165,6 +165,7 @@ class Nebula(Anything):
 
     def __init__(self):
         self.name, self.spheres, self.shield, self.hull = "", [], 0.0, 0.0
+        self.sensors = 1.0
 
     def AddNebulaSphere(self, x, y, z, radius):
         self.spheres.append([x, y, z, radius])
@@ -176,6 +177,8 @@ class Nebula(Anything):
 
     def data(self):
         d = {"name": self.name, "spheres": self.spheres}
+        if self.sensors != 1.0:
+            d["sensors"] = self.sensors
         if self.shield or self.hull:
             d["shield_damage"], d["hull_damage"] = self.shield, self.hull
         return d
@@ -243,8 +246,10 @@ class Game(Anything):
     def Sun_Create(self, radius, atmosphere=ATMOSPHERE, *_):
         return Ball(self, "sun", radius, atmosphere)
 
-    def MetaNebula_Create(self, *_):
-        return Nebula()
+    def MetaNebula_Create(self, red, green, blue, visibility, sensors, *_):
+        nebula = Nebula()
+        nebula.sensors = sensors        # the part of their range sensors keep in it
+        return nebula
 
     def DamageableObject_Create(self, model):
         if model != "Asteroid":

@@ -598,7 +598,8 @@ static void identify(bot_mind_t *m, const bot_ship_t *s, const bot_contact_t *ot
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
         if (c->ship.cloaked || entry_of(m, c->ship.object_id) >= 0) continue;
-        if (bc_vec3_dist(s->st.pos, c->ship.pos) > near) continue;
+        if (bc_vec3_dist(s->st.pos, c->ship.pos) >
+            (c->in_nebula ? near * c->nebula_sensors : near)) continue;
         m->known[m->known_next].id = c->ship.object_id;
         m->known[m->known_next].sec = 0.0f;
         m->known_next = (m->known_next + 1) % BOT_KNOWN;
@@ -610,7 +611,8 @@ static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t 
     bc_ship_state_t it = { 0 };
     it.pos = c->ship.pos;
     it.cloak_state = c->ship.cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
-    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula)) return true;
+    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula, c->nebula_sensors))
+        return true;
     if (c->ship.cloaked || c->in_nebula || !bc_ship_sees(&s->st, s->cls)) return false;
     int k = entry_of(m, c->ship.object_id);
     return k >= 0 && m->known[k].sec >= IDENTIFY_SEC;
