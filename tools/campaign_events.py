@@ -79,6 +79,8 @@ class Count:
                 if " - " in name:       # a piece of a wreck
                     continue
                 names[ship] = name
+                if name in cloaked:     # only as long as the ship is seen at all
+                    n["longest_cloak"] = max(n["longest_cloak"], round(t - cloaked[name]))
                 size = sizes.get(ship)
                 # A leaver's ship blows up too, and looks no different: not a death.
                 if is_dead and not dead.get(ship) and (
@@ -111,9 +113,8 @@ class Count:
                     if name not in cloaked:
                         cloaked[name] = t
                         n["cloaks"] += 1
-                    n["longest_cloak"] = max(n["longest_cloak"], round(t - cloaked[name]))
-                elif name in cloaked:
-                    n["longest_cloak"] = max(n["longest_cloak"], round(t - cloaked.pop(name)))
+                else:
+                    cloaked.pop(name, None)
                 if gear.get("tractor", "/0").endswith("/1"):
                     towing.setdefault(name, [gear.get("target"), False])
                 elif name in towing:
