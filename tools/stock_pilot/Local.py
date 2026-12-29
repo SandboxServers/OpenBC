@@ -1580,14 +1580,42 @@ g_iSteps = None
 g_iStep = 0
 
 
+# How this game's Python lets a file be added to: the first way that works, each one that
+# does not said in the log. 0 if none does.
+def OpenSteps():
+    import sys
+    import nt
+    Log("steps", "cwd", nt.getcwd(), string.join(sys.builtin_module_names, ","))
+    for sWay in ("open", "nt", "nt whole path", "nt new"):
+        try:
+            if sWay == "open":
+                pFile = open("steps.log", "a")
+                pFile.write("")
+                fWrite = lambda s, f=pFile: (f.write(s), f.flush())
+            else:
+                sPath = "steps.log"
+                iFlags = nt.O_WRONLY | nt.O_APPEND | nt.O_CREAT
+                if sWay == "nt whole path":
+                    sPath = nt.getcwd() + "\\steps.log"
+                if sWay == "nt new":
+                    iFlags = nt.O_WRONLY | nt.O_CREAT | nt.O_TRUNC
+                fWrite = lambda s, f=nt.open(sPath, iFlags, 0666), w=nt.write: w(f, s)
+            Log("steps", "by", sWay)
+            return fWrite
+        except:
+            Log("steps", "not by", sWay, str(sys.exc_info()[0]), str(sys.exc_info()[1]))
+    return 0
+
+
 def Step():
     global g_iSteps, g_iStep
     pGame = App.Game_GetCurrentGame()
     if pGame is None or App.IsNull(pGame):
         return
-    import nt
     if g_iSteps is None:
-        g_iSteps = nt.open("steps.log", nt.O_WRONLY | nt.O_APPEND | nt.O_CREAT, 0666)
+        g_iSteps = OpenSteps()
+    if g_iSteps == 0:
+        return
     sNow = "%.3f" % time.time()
     sGame = "%.3f" % App.g_kUtopiaModule.GetGameTime()
     lOut = []
@@ -1618,7 +1646,7 @@ def Step():
         lOut.append(string.join(lLine + lPower, "\t") + "\n")
         g_iStep = g_iStep + 1
     if lOut:
-        nt.write(g_iSteps, string.join(lOut, ""))
+        g_iSteps(string.join(lOut, ""))
 
 
 # ship: name id player x y z vx vy vz hull six-facings dead

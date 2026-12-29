@@ -145,7 +145,8 @@ static void packet(char way, const char *data, int size, const struct sockaddr *
     ULONGLONG us = ((ULONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) / 10 -
                    11644473600000000ULL;
     char line[4352];
-    int at = snprintf(line, 160, "%I64u\t%lu\t%c\t%u.%u.%u.%u:%u\t%d\t", us,
+    int at = snprintf(line, 160, "%lu%06lu\t%lu\t%c\t%u.%u.%u.%u:%u\t%d\t",
+                      (unsigned long)(us / 1000000u), (unsigned long)(us % 1000000u),
                       (unsigned long)timeGetTime(), way, a[0], a[1], a[2], a[3],
                       (unsigned)(p[0] << 8 | p[1]), size);
     for (int i = 0; i < size; i++) {
