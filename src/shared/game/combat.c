@@ -884,6 +884,12 @@ void bc_combat_apply_torpedo(bc_ship_state_t *target,
               1.0f);
 }
 
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt)
+{
+    hits->shields = shields_lost > 0.0f ? damage : 0.0f;
+    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) : 0.0f;
+}
+
 /* Does this facing stop shots at all? Coming in, it does from a tenth on; going out
  * from within the bubble, only above a tenth. */
 static bool facing_holds(const bc_ship_state_t *ship, const bc_ship_class_t *cls,

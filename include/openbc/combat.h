@@ -226,6 +226,10 @@ typedef struct {
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
 
+/* What a hit on a ship without a hull shape counts for, from what it did: the shields lost
+ * by it, and whether anything behind them was hurt. As for one with a shape, in full. */
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt);
+
 /* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
  * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line
  * test last found, the first damage done takes it and the next is a hull hit

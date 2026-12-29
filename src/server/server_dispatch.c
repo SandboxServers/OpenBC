@@ -1306,12 +1306,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
-     * hurts a system or is more than the ship had left. Without a hull shape the
-     * health lost has to do. */
-    if (!target_cls->hull.known) {
-        hits.shields = fmaxf(shield_before - total_shields(&target->ship), 0.0f);
-        hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
-    }
+     * hurts a system or is more than the ship had left. */
+    if (!target_cls->hull.known)
+        bc_combat_count_hit(&hits, damage, shield_before - total_shields(&target->ship),
+                            memcmp(hp_snap, target->ship.subsystem_hp, sizeof(hp_snap)) != 0 ||
+                            target->ship.hull_hp < hull_before);
 
     if (bc_tel_on) {
         TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
