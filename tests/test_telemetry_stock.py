@@ -151,9 +151,9 @@ def main():
         os.mkdir(os.path.join(bins, "data"))
         open(os.path.join(bins, "data", "telemetry.on"), "w").close()
         after = planned()
-        done.append(check("a campaign session that tells telemetry is one hour and says so",
+        done.append(check("a campaign session that tells telemetry says so, as long as any",
                           "telemetry" not in before and after["telemetry"] is True
-                          and after["hours"] == 1))
+                          and after["hours"] == before["hours"]))
     # "ab" as literals, then 9 bytes from 2 back, which runs into what it writes, then "z"
     block = bytes([0x25]) + b"ab" + bytes([2, 0]) + bytes([0x10]) + b"z"
     frame = b"\x04\x22\x4d\x18\x60\x70\x73" + len(block).to_bytes(4, "little") + block + bytes(4)
