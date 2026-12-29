@@ -2303,6 +2303,42 @@ TEST(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own)
     ASSERT(bc_ship_sensor_range(&s->st, s->cls) < whole);
 }
 
+/* The Starbase reaches 240 below its origin, far past where two ships of its size
+ * would touch: a search for a clear place that began nearer left a start out there
+ * where it was. */
+TEST(a_start_far_out_on_a_station_is_moved_off_it)
+{
+    static const char *const names[] = { "Shuttle", "Warbird" };    /* least and most */
+    static const bc_vec3_t ways[] = { { 0, 0, -1000 }, { 0, 0, 1000 }, { 1000, 0, 0 },
+                                      { -1000, 0, 0 }, { 0, 1000, 0 }, { 0, -1000, 0 } };
+
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(station != NULL && station->hull.known);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+    base.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    bc_hull_pose_t pose = { station, base.pos, base.fwd, base.up };
+
+    f32 farthest = 0.0f;
+    for (int n = 0; n < 2; n++) {
+        const bc_ship_class_t *cls = ship_named(names[n]);
+        ASSERT(cls != NULL);
+        f32 reach = bot_hull_reach(cls);
+        for (int way = 0; way < 6; way++) {
+            bc_vec3_t cell, point;          /* the outermost of the hull that way */
+            bc_hull_nearest(&pose, ways[way], &cell);
+            farthest = fmaxf(farthest, bc_vec3_len(cell));
+            bc_vec3_t at = bot_start_clear(cell, reach, &base, 1);
+            ASSERT(bc_hull_nearest(&pose, at, &point) >= reach);
+        }
+    }
+    ASSERT(farthest > 200.0f);
+}
+
 /* In a new round a station is somewhere else, and may be where a bot was told to
  * appear: it died of that again and again, all round. */
 TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
@@ -2383,6 +2419,7 @@ TEST_MAIN_BEGIN()
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
+    RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);
     RUN(torpedoes_leave_one_tube_at_a_time);
     RUN(cannons_wait_their_own_cooldown_on_the_weapon_update);
