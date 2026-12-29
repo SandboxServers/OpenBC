@@ -100,6 +100,12 @@ TEST(answers_wait_for_nobody_and_carry_no_escape_codes)
 
     ASSERT(bc_console_do("kick ?[31mEvil??"));             /* typed as it was shown */
     ASSERT_EQ_INT(peer->state, PEER_REFUSED);
+
+    /* a space at the end is shown as what can be typed for it */
+    peer->state = PEER_LOBBY;
+    snprintf(peer->name, sizeof(peer->name), "Ali ce ");
+    ASSERT(!bc_console_do("kick Ali ce "));
+    ASSERT(bc_console_do("kick Ali ce_"));
 }
 
 TEST_MAIN_BEGIN()

@@ -142,6 +142,7 @@ bool bc_console_do(const char *line)
                 shown[k] = (ch < 0x20 || ch > 0x7e) ? '?' : (char)ch;
             }
             shown[k] = '\0';
+            while (k && shown[k - 1] == ' ') shown[--k] = '_';   /* seen, and not cut off */
             bc_log_say("console", "player %s", shown);
         }
     } else if (strncmp(words, "kick ", 5) == 0) {

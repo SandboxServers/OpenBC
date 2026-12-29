@@ -76,6 +76,10 @@ def test_quiet_drawn():
                                       {"what": "drop Alpha", "began": 123.0, "ended": 130.0}]))
         assert grader.step_halts(run) == {"alpha": 16}
         put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
+                                      {"what": "host boot Alpha", "began": 123.0,
+                                       "ended": 130.0}]))
+        assert grader.step_halts(run) == {"alpha": 16}
+        put("steps.json", json.dumps([{"what": "do hold", "began": 120.0, "ended": 123.0},
                                       {"what": "drop Beta", "began": 123.0, "ended": 130.0}]))
         assert grader.step_halts(run) is None
         put("steps.json", json.dumps([{"began": 120.0, "ended": 130.0}]))

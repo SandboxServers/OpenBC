@@ -1790,9 +1790,9 @@ def step_halts(folder):
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
                 # A game the scene tells to leave has nothing to tell from then on, nor has
-                # one it drops, which is killed and writes no line about it.
-                until = min([ended] + [s["began"] for s in steps
-                                       if s.get("what", "").lower() == f"drop {game}"])
+                # one it drops or the host throws out: they are stopped without such a line.
+                until = min([ended] + [s["began"] for s in steps if s.get("what", "").lower()
+                                       in (f"drop {game}", f"host boot {game}")])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
                         until = min(until, float(row[1]))
