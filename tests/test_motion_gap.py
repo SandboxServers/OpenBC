@@ -27,6 +27,18 @@ class MotionGap(unittest.TestCase):
         # the row before a jump takes no slope from the one after it
         self.assertAlmostEqual(track.where(10.3)[0], 72.1, places=6)
 
+    def test_matched(self):
+        """A cell counts alike on both servers; one the other server lacks does not."""
+        about = {"a": ("stock", "s"), "b": ("ours", "s")}
+        one = lambda doing, miss: (1, 5, doing, miss, 0.0, 2.0)
+        used = [("a", 0, 0, [one("turning", 1.0)] * 20 + [one("straight", 9.0)] * 20),
+                ("b", 0, 0, [one("turning", 2.0)] * 80)]
+        cells = motion_gap.matched(used, about)
+        self.assertEqual(sorted(cells), ["turning"])
+        count, pooled = cells["turning"]
+        self.assertEqual((count, sum(w for _, w in pooled["ours"])), (1, 20.0))
+        self.assertEqual(motion_gap.weighted(pooled["ours"], 0.5), 2.0)
+
 
 if __name__ == "__main__":
     done = unittest.main(exit=False).result
