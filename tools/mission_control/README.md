@@ -114,6 +114,10 @@ a stream or `owner`. A line in another form is listed, not guessed at. Findings 
 touched the page for half an hour. What was closed, reopened, found, taken back, merged and solved
 is taken from the validation tables' history, the findings and the page's own log.
 
+"Still differs from the original" on the front page is the Forensics view's list: the causes with
+`repeats`. A cause's `stream` (who has it) and `state` (one short sentence) are shown where that list
+gives them, else "nobody named yet".
+
 ## Telemetry health
 
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program

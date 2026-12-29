@@ -231,6 +231,18 @@ function waitPanel() {
     + (other.length ? det('waits:other', 'fold', `<span>${other.length} wait for something else, such as flights</span>`, other.join('')) : ''));
 }
 const findingsPanel = () => panel('', 'Findings the sessions left for each other', 'findings', !me.signed_in ? signText('the findings') : (S.findings || []).map(findingRow).join('') || '<p class="quiet">None yet.</p>');
+/* what is still wrong with the server: the differences that repeat, from the Forensics view */
+let causes = null;
+function wrongPanel() {
+  if (!causes) return '';
+  const list = causes.causes.filter(c => c.repeats.length);
+  const rows = list.map(c => {
+    const n = c.repeats.map(s => c.newest[s]).filter(Boolean), sum = k => n.reduce((a, x) => a + x[k], 0);
+    return `<a class="dollrow" href="#forensics" data-f="${esc('wrong:' + c.cause)}"><span class="grow">${esc(c.text)}<span class="why">${sum('showing')} of ${sum('flown')} runs of the scene${c.repeats.length > 1 ? 's' : ''} ${esc(c.repeats.join(' and '))} · ${c.stream ? `<b>${esc(c.stream)}</b>` : 'nobody named yet'}${c.state ? ': ' + esc(c.state) : ''}</span></span><span class="go">›</span></a>`;
+  }).join('');
+  return panel('p-wrong', `Still differs from the original${list.length ? ' · ' + list.length : ''}`, null, (rows || '<p class="quiet">Nothing repeats.</p>')
+    + `<p class="dim">On the newest build flown of each scene, which can be older than today's code. Added up ${age(causes.made)} ago.</p>`);
+}
 function sincePanel() {
   if (me.signed_in && away) return handoverPanel();
   const f = S.flights, r = S.records, hours = 6, from = now() - hours * 3600;
@@ -366,7 +378,7 @@ const VIEW = {
   builds: buildsView,
   now: () => {
     const wide = window.matchMedia('(min-width: 1900px)').matches;
-    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
+    return `<div class="home"><div class="col c1">${needPanel()}${sincePanel()}${wrongPanel()}${capPanel()}${wide ? '' : codePanel() + progressPanel()}</div>
       <div class="col c2">${sessionPanel()}${wide ? airPanel() : logPanel(8)}</div>
       ${wide ? `<div class="col c3">${progressPanel()}${codePanel()}${logPanel(12)}</div>` : ''}</div>`;
   },
@@ -457,6 +469,7 @@ api('api/views').then(list => list.forEach(v => {
     if (f.endsWith('.css')) { e.rel = 'stylesheet'; e.href = f; } else e.src = f;
     document.head.append(e);
   });
+  if (v.id === 'forensics') api('api/forensics/causes').then(c => { causes = c; draw(); }, () => {});
   draw();
 })).catch(() => {});
 // "#sessions/NAME" and "#fleet/MACHINE" open that one.
@@ -528,6 +541,7 @@ async function refresh() {
     skew = S.now - Date.now() / 1000;
     if (round % 3 === 0) events = await api('api/events');
     if (round % 6 === 0) away = me.signed_in ? await api('api/handover' + (Date.now() - touched < 120000 ? '?here=1' : '')).catch(() => null) : null;
+    if (round % 12 === 0 && VIEWS.some(v => v[0] === 'forensics')) causes = await api('api/forensics/causes').catch(() => causes);
     got = Date.now(); round++;
     draw();
   } catch (e) {
