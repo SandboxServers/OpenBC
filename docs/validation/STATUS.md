@@ -10,12 +10,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 35 | 1 | 19 | 8 |  | 1 |  |  | 6 |
-| M2 World consistency | 102 | 7 | 55 |  | 30 |  |  | 10 |  |
+| M2 World consistency | 102 | 6 | 56 |  | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 12 | 23 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 29 | 53 |  |  | 1 |  |  |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 31 | 5 |  |  |  |  |  |  |
-| **All** | **344** | **80** | **190** | **11** | **42** | **2** | **1** | **10** | **8** |
+| **All** | **344** | **79** | **191** | **11** | **42** | **2** | **1** | **10** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -165,6 +165,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
+| VIEW-03 | Repeat host and client modem combinations with 1 through 5 players | Read, not measured. The original takes a game to be on a modem only with a connected dial-up line (UtopiaModule::DetermineModemConnection), and takes a player's flag from what that player's game sends; so a modem player can be made in the lab (a rewritten bit, or the lab's injected library saying a line is connected) though none has been. From source: a wired dedicated host paces a modem player at 0.125 s instead of 0.1 s with more than four playing; ours has that rate (viewer_update.c; test_viewer_rates fails if the 0.125, the modem or the more-than-four is removed), but no test holds that the server passes the player's flag on. Not covered at all: the modem-host rules (114 threshold, subsystem state withheld), which ours does not have; they need their own decision. To do: that server test with five clients, paired flights with a modem player and five players |  |
 | VIEW-04 | Hold still then turn one axis, alter speed and move far enough to renew base | Scene farflight, 3 flights each (fights-world/r7d*, bin10): still, turning one axis, then out to 615 units from the watcher at full ahead, a turn and a stop there. The watcher's picture against the owner's path, ours and original alike: within 0.1 units up to 343 units (median at most 0.12 beyond, most 3.4 and 3.5), nose 99th percentile 38 and 39 degrees beyond 343 (the turn made there) and at most 2 closer. Not checked in the packets: when each side renewed the position's base |  |
 | VIEW-05 | Damage many parts and cloak while near and distant observers join | Scene latehealth, flown as version 1 and judged by version 2: a player who leaves and rejoins while a damaged ship is cloaked sees its cloak, hull and the health of every system as its owner does, 3 of 3 on ours, graded MATCHED against 3 runs of the original (docs/validation/world-consistency.md). Not flown: an observer far away, joining while the damage is still being done, the age of a full update cycle |  |
 | VIEW-06 | Drop short streaks of absolute, health and cloak updates separately | Scene cloakdamage with 10% of packets lost in bursts of about 8 (10 ms link), 3 runs a server: what every screen holds of hull, systems, cloak and position matched at every step but one, a torpedo volley where the number of hits that arrived differs from run to run (Alpha's shield 58.8 to 86.3 on the original, 72.6 on ours each time). Not flown: dropping only positions, only health or only the cloak; a drop of seconds; recovery time and the owner's correction measured by themselves (docs/validation/world-consistency.md) |  |
