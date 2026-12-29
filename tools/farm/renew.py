@@ -37,6 +37,11 @@ PRIORITY = -10
 ORIGINALS = 3
 
 
+def marked(plan, named=()):
+    """The scenes flown with drawn clock starts: those named and those the plan marks."""
+    return set(named) | {job["scene"] for job in plan["jobs"] if job.get("starts")}
+
+
 def wanted(plan, starts=()):
     """One entry for every run to fly: {scene, server, speed, drawn, pilot, helper, capture,
     system, starts}. system: what a machine's system has to begin with, ours and originals
@@ -45,7 +50,7 @@ def wanted(plan, starts=()):
     Originals of an older helper cannot stand beside those runs, so such a scene flies at
     least ORIGINALS of its own."""
     out = []
-    starts = set(starts) | {job["scene"] for job in plan["jobs"] if job.get("starts")}
+    starts = marked(plan, starts)
     for job in plan["jobs"]:
         with_ = job.get("fly with") or {}
         originals = job["originals"]
@@ -234,6 +239,7 @@ def round_of(a, commit):
     unknown = starts - {job["scene"] for job in plan["jobs"]}
     if unknown:
         raise SystemExit(f"--starts: the plan has no {', '.join(sorted(unknown))}")
+    starts = marked(plan, starts)
     runs = wanted(plan, starts)
     if a.plan:
         sys.path.insert(0, os.path.dirname(HERE))
