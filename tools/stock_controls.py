@@ -1657,7 +1657,7 @@ def broke(about, again, one, two):
             x = load(run)[1]
         except (OSError, ValueError):
             x = {}
-        if x and not spoiled(x) and all(said(x, k) == said(ours, k)
+        if x and not behind(x) and not outside_limit(x) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
             like.append(x)
         else:
@@ -1763,7 +1763,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         print(f"note: drawn and undrawn runs are held against each other: ours was "
               f"{'drawn' if drawn[-1] else 'not drawn'}, {sum(drawn[:-1])} of "
               f"{len(drawn) - 1} runs of the original were drawn")
-    if about[-1] and not calibrate:
+    # a run that is spoiled, too slow or outside its limit counts neither way: refused below
+    if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
         verdict = broke(about, others, one, two)
         if verdict:
             return verdict

@@ -1303,6 +1303,27 @@ void bc_repair_drop_destroyed(bc_ship_state_t *ship, bc_repair_event_t *out_even
     ship->repair_count = kept;
 }
 
+/* The repair system's health, 1 where a class has none. */
+static f32 repair_health(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        if (strcmp(cls->subsystems[i].type, "repair") != 0) continue;
+        const f32 most = cls->subsystems[i].max_condition;
+        return most > 0.0f ? ship->subsystem_hp[i] / most : 1.0f;
+    }
+    return 1.0f;
+}
+
+bool bc_repair_working(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    if (!ship->alive || cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0)
+        return false;
+    /* Switched off, the teams rest and the list stays as it is. */
+    const int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "repair"));
+    if (entry >= 0 && entry < BC_SS_MAX_ENTRIES && !ship->subsys_enabled[entry]) return false;
+    return repair_health(ship, cls) > 0.0f;     /* 0: destroyed */
+}
+
 void bc_repair_tick(bc_ship_state_t *ship,
                     const bc_ship_class_t *cls,
                     f32 dt,
@@ -1311,25 +1332,8 @@ void bc_repair_tick(bc_ship_state_t *ship,
 {
     if (out_count) *out_count = 0;
 
-    if (!ship->alive || dt <= 0.0f) return;
-    if (ship->repair_count == 0) return;
-    if (cls->max_repair_points <= 0.0f || cls->num_repair_teams <= 0) return;
-
-    /* Switched off, the teams rest and the list stays as it is. */
-    int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "repair"));
-    if (entry >= 0 && entry < BC_SS_MAX_ENTRIES && !ship->subsys_enabled[entry]) return;
-
-    /* Find the repair subsystem and its health ratio */
-    f32 repair_sys_hp_pct = 1.0f;
-    for (int i = 0; i < cls->subsystem_count; i++) {
-        if (strcmp(cls->subsystems[i].type, "repair") == 0) {
-            f32 max_cond = cls->subsystems[i].max_condition;
-            if (max_cond > 0.0f)
-                repair_sys_hp_pct = ship->subsystem_hp[i] / max_cond;
-            break;
-        }
-    }
-    if (repair_sys_hp_pct <= 0.0f) return; /* repair system destroyed */
+    if (dt <= 0.0f || ship->repair_count == 0 || !bc_repair_working(ship, cls)) return;
+    const f32 repair_sys_hp_pct = repair_health(ship, cls);
 
     f32 raw_repair = cls->max_repair_points * repair_sys_hp_pct * dt;
 

@@ -772,12 +772,19 @@ class Worker(lane.WorkerLane):
         ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
         unpacked = None         # a try begun whose recording is not yet packed
+        own = None              # a folder of programs no other fight runs from
         try:
             os.makedirs(results, exist_ok=True)
             tools = self.unpack("tools", job["tools"])
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
             programs = self.unpack("programs", job["programs"])
+            if job["runner"] == "check" and job["mark"].startswith("host "):
+                # stock_host measures what runs from this folder: only its own may
+                own = self.path("own", ident)
+                shutil.rmtree(own, ignore_errors=True)
+                shutil.copytree(programs, own)
+                programs = own
             bots = job["runner"] == "bots"
             lab = None if bots else self.lab(number, job["game"])
             # Gamma, while Beta is still there, plays from a second lab of this seat
@@ -844,6 +851,8 @@ class Worker(lane.WorkerLane):
             note = f"{type(error).__name__}: {error}"
             rc = None if rc == 0 else rc    # flown, but not to be had: not done
             self.log(f"{ident}: {note}")
+        if own:
+            shutil.rmtree(own, ignore_errors=True)
         if unpacked:        # what there is of a try that broke off is handed over too
             try:
                 self.pack(unpacked[1], unpacked[2])

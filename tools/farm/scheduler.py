@@ -233,7 +233,8 @@ class Farm(lane.SchedulerLane):
             if job["runner"] != "scene" or record.get("drawn why") \
                     or not (job["draw"] or record.get("held")):
                 continue
-            if record["state"] in ("leased", "done") and job["draw"]:
+            spoiled = record["state"] == "done" and record.get("slow")  # it shows nothing
+            if record["state"] in ("leased", "done") and job["draw"] and not spoiled:
                 used[key(job)] = used.get(key(job), 0) + 1
             elif record["state"] == "queued":
                 waiting.append(((-record.get("priority", 0), order), record))
@@ -241,7 +242,8 @@ class Farm(lane.SchedulerLane):
             job = record["job"]
             if job["scene"] in listed:
                 draw, held = False, False
-                record["pin"] = None        # it was kept where the screen is
+                if job["draw"] and record.get("pin") == "this-pc":
+                    record["pin"] = None        # it was kept where the screen is
             else:
                 used[key(job)] = used.get(key(job), 0) + 1
                 draw = used[key(job)] <= DRAWN
@@ -463,8 +465,7 @@ class Farm(lane.SchedulerLane):
         {machine: {"drawn": N, "scenes": {scene: N}}}, the most fights that may fly beside
         a drawn one, and beside one of a scene, as that machine has shown it can."""
         def one_port(mark):     # its master server, or the LAN search, has one a machine
-            return "join" if mark.startswith("join ") else \
-                mark if mark == "host defaults" else None
+            return mark.split()[0] if mark.split()[0] in ("join", "host") else None
         if job["runner"] == "check" and one_port(job["mark"]) and any(
                 r["state"] == "leased" and r["worker"] == worker
                 and one_port(r["job"]["mark"]) == one_port(job["mark"])
@@ -677,7 +678,8 @@ class Farm(lane.SchedulerLane):
             wire.write_json(run, about)
         with self.lock:
             record.setdefault("folders", []).append(folder)
-            record["slow"] = slow       # of the last try, which is the job's answer
+            # of each worker's last try; done() takes the one of whoever ends the job
+            record.setdefault("slow by", {})[worker] = slow
             self.save_queue()
         return {"folder": os.path.basename(folder)}
 
@@ -693,7 +695,8 @@ class Farm(lane.SchedulerLane):
                 return {}
             record.update(rc=rc, note=str(said.get("note", ""))[:400], worker=worker,
                           state="done" if rc == 0 else "failed", ended=int(time.time()))
-            if record.get("slow"):
+            record["slow"] = record.get("slow by", {}).get(worker)
+            if record["slow"]:
                 record["note"] = record["slow"]
                 self.again_slow(ident, record)
             self.save_queue()
@@ -711,7 +714,7 @@ class Farm(lane.SchedulerLane):
         if new in self.queue or not wire.NAME.fullmatch(new):
             return
         kept = {k: v for k, v in record.items() if k not in
-                ("worker", "heard", "started", "ended", "had", "folders", "slow", "grouped")}
+                ("worker", "heard", "started", "ended", "had", "folders", "slow", "slow by", "grouped")}
         self.queue[new] = {**kept, "job": {**record["job"], "id": new},
                            "name": f"{record['name']}-slow{times}", "state": "queued",
                            "rc": None, "note": "", "lost": 0, "slow again": times,

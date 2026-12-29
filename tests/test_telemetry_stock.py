@@ -8,6 +8,7 @@ import io
 import json
 import os
 import sys
+import shutil
 import tempfile
 from unittest import mock
 import threading
@@ -126,6 +127,44 @@ def main():
             game.end()
         done.append(check("the trace is kept before the folder is another runner's",
                           order == ["traces kept", "folder let go"]))
+    with tempfile.TemporaryDirectory() as folder:
+        flight = os.path.join(folder, "job-a", "try1")
+        os.makedirs(flight)
+        seen = "0\t%s\tshot\t%s\t7\tPhoton\t500\t1 2 3\n"
+        with open(os.path.join(flight, "alpha.log"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("0\t100.000\tstate\tAndr\u00e9\n" + seen % ("101.000", "1.0")
+                    + seen % ("102.000", "2.0"))
+        told = list(stock.rows(flight, species))
+    shots = [r for r in told if r["event"].startswith("shot.")]
+    done += [
+        check("a farm's flight is called as our server calls it",
+              told[0]["run"] == "job-a/try1"),
+        check("a shot's first sighting is its launch, the rest are where it is",
+              [r["event"] for r in shots] == ["shot.launch", "shot.state"]
+              and shots[1]["n"]["x"] == 1.0 and shots[1]["n"]["z"] == 3.0
+              and "vx" not in shots[1]["n"]),
+        check("the runner's log is read as it was written",
+              told[1]["s"]["text"] == "Andr\u00e9"),
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+        game = stock_lab.StockGame.__new__(stock_lab.StockGame)
+        game.folder = os.path.join(folder, "game")
+        os.mkdir(game.folder)
+        with open(os.path.join(game.folder, "packets.log"), "w") as f:
+            f.write("0")
+        move, calls = shutil.move, []
+
+        def once_held(a, b):
+            calls.append(a)
+            if len(calls) == 1:
+                raise PermissionError
+            return move(a, b)
+        with open(os.path.join(folder, "alpha.log"), "w") as game.log, \
+                mock.patch.object(stock_lab.shutil, "move", once_held):
+            game.keep_traces()
+        done.append(check("a trace renamed and not moved at once is moved on the next try",
+                          os.path.exists(os.path.join(folder, "alpha.packets.trace"))
+                          and not os.listdir(game.folder)))
     # A store that takes one batch and then fails, as a load broken off.
     taken, fail = [], [True]
 

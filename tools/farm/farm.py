@@ -531,6 +531,15 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
 def client_checks(a):
     """farm.py check: hand them in, and with --wait wait for them."""
     marks = register(a.state, argparse.Namespace(bin=a.bin))
+    for word in a.words:
+        tool, told_it = wire.check_words(word)
+        with open(os.path.join(a.tools or ROOT, "tools", tool), encoding="utf-8") as f:
+            text = f.read()
+        unknown = [x for x in told_it if not x.isdigit() and "," not in x
+                   and f'"{x}"' not in text]
+        if unknown:
+            raise ValueError(f"{tool} of {a.tools or ROOT} does not take {unknown[0]}: "
+                             f"{word!r} needs another --tools")
     if a.tools:     # the branch that has the checks, unpacked
         files = tools_files(a.tools)
         missing = sorted({wire.check_words(w)[0] for w in a.words}
@@ -708,6 +717,9 @@ def campaign(args):
             raise ValueError(f"campaign {args.what} takes HOSTS, --bin, --build and --tools")
         if not args.bin or not args.build or not (args.out or config.get("out")):
             raise ValueError("campaign build takes --bin, --build and, the first time, --out")
+        args.build = args.build.replace("/", "-")    # as a job's build is written
+        if not wire.BUILD.fullmatch(args.build):
+            raise ValueError(f"{args.build}: a build's name is letters, digits, . _ ( ) + -")
         marks = register(args.state, args)
         if args.tools:
             files = tools_files(args.tools)
@@ -782,7 +794,8 @@ def qualify(args):
     def fly(keys, tag):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
-                            args.build, args.speed, pin=args.name, draw=args.drawn)
+                            args.build, args.speed, pin=args.name, draw=args.drawn,
+                            why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])

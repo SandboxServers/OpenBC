@@ -67,6 +67,11 @@ class Track:
         self.at.append(at)
         self.alive.append(alive)
 
+    def jumped(self, i):
+        """The ship appeared, or was put somewhere, at row i."""
+        k = bisect.bisect_left(self.breaks, self.t[i])
+        return k < len(self.breaks) and self.breaks[k] == self.t[i]
+
     def where(self, t):
         """On a curve through the rows either side: the games write one to ten a second."""
         i = bisect.bisect_right(self.t, t)
@@ -84,8 +89,9 @@ class Track:
 
     def slope(self, i):
         """Units a second at row i, from the rows about it."""
-        a = i - 1 if i > 0 and self.t[i] - self.t[i - 1] <= ROW_GAP else i
-        b = i + 1 if i + 1 < len(self.t) and self.t[i + 1] - self.t[i] <= ROW_GAP else i
+        joined = lambda k: self.t[k] - self.t[k - 1] <= ROW_GAP and not self.jumped(k)
+        a = i - 1 if i > 0 and joined(i) else i
+        b = i + 1 if i + 1 < len(self.t) and joined(i + 1) else i
         return tuple((y - x) / max(self.t[b] - self.t[a], 1e-3)
                      for x, y in zip(self.at[a], self.at[b]))
 
