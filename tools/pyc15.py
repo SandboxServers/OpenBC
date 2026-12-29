@@ -84,6 +84,15 @@ COMPARE = ("<", "<=", "==", "!=", ">", ">=", "in", "not in", "is", "is not", "ex
 UNARY = {10: "+", 11: "-", 12: "not ", 15: "~"}
 
 
+class _Dict:
+    """A dictionary being written out: its items are stored one by one after it is made."""
+    def __init__(self):
+        self.items = []
+
+    def __str__(self):
+        return "{" + ", ".join(f"{k}: {v}" for k, v in self.items) + "}"
+
+
 class _Function:
     def __init__(self, code, defaults=()):
         self.code, self.defaults = code, tuple(map(str, defaults))
@@ -245,8 +254,11 @@ class _Body:
                 plain = len(args) - len(value.defaults)
                 args = args[:plain] + tuple(
                     f"{a}={d}" for a, d in zip(args[plain:], value.defaults))
+                more = value.code.varnames[value.code.argcount:]
+                stars = [s for s, flag in (("*", 4), ("**", 8)) if value.code.flags & flag]
+                args += tuple(s + n for s, n in zip(stars, more))
                 out.append(f"def {name}({', '.join(args)}):")
-                out.extend(lines(value.code, "\t"))
+                out.extend(lines(value.code, "\t") or ["\tpass"])
             elif value != f"import {name}":
                 out.append(f"{name} = {value}")
 
@@ -287,7 +299,10 @@ class _Body:
                 out.append(f"{owner}.{code.names[arg]} = {pop()}")
             elif op == 60:                              # STORE_SUBSCR
                 key, owner = pop(), pop()
-                out.append(f"{owner}[{key}] = {pop()}")
+                if isinstance(owner, _Dict) and stack[-2:-1] == [owner]:
+                    owner.items.append((key, pop()))    # {key: ...}, still being made
+                else:
+                    out.append(f"{owner}[{key}] = {pop()}")
             elif op in (91, 126, 96, 61):               # DELETE_...
                 if op == 61:
                     key = pop()
@@ -323,7 +338,7 @@ class _Body:
             elif op == 103:                             # BUILD_LIST
                 stack.append("[" + ", ".join(map(str, many(arg))) + "]")
             elif op == 104:                             # BUILD_MAP
-                stack.append("{}")
+                stack.append(_Dict())
             elif op in (92, 93):                        # UNPACK_TUPLE, UNPACK_LIST
                 value = pop()
                 stack.extend(f"{value}[{i}]" for i in reversed(range(arg)))
@@ -358,8 +373,8 @@ class _Body:
                 name = str(name).strip('"')
                 out.append(f"class {name}{bases}:")
                 if isinstance(body, _Function):
-                    out.extend(line for line in lines(body.code, "\t")
-                               if not line.startswith("\treturn"))
+                    out.extend([line for line in lines(body.code, "\t")
+                                if not line.startswith("\treturn")] or ["\tpass"])
                 stack.append(f"import {name}")
             elif op == 80:
                 out.append("break")

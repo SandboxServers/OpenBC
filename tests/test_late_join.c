@@ -750,6 +750,19 @@ TEST(a_player_put_out_holds_no_beams)
     snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
     snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
     ASSERT(!bc_boot_by_name("Beta_Tw"));
+
+    /* the exact name goes before one that can only be typed like it, whoever came first */
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del Ta");
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del_Ta");
+    ASSERT(bc_boot_by_name("Del_Ta"));
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_REFUSED);
+    g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del\xe9Ta");
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del\xe8Ta");
+    ASSERT(!bc_boot_by_name("Del?Ta"));        /* either: neither */
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_LOBBY);
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_EMPTY;
     ASSERT(!bc_boot_by_name("Gamma"));
     ASSERT(!bc_console_do("kick"));
     ASSERT(!bc_console_do("kick Gamma"));
@@ -1944,6 +1957,50 @@ TEST(who_comes_back_has_what_was_earned_meanwhile)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* A game that says it has died and names a killer (no stock one does): the named player
+ * has the kill only with a hit of theirs on that ship in our own record. */
+static int reported_kill(f32 hit)
+{
+    one_ship();
+    teams();
+    g_team_mode = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    const i32 other = bc_player_id_take(&g_player_ids, 2, 0);
+    p->ship.object_id = bc_make_ship_id(0);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    g_damage_ledger[1][2].hull_damage = hit;
+    g_player_kills[2] = g_player_deaths[1] = 0;
+    u8 msg[64];
+    const int len = bc_build_python_exploding_event(msg, sizeof(msg), 0,
+                                                    p->ship.object_id, other, 1.0f);
+    bc_handle_payload(1, msg, len);
+    return g_player_deaths[1] * 10 + g_player_kills[2];
+}
+
+TEST(a_reported_death_gives_a_kill_only_for_a_hit_we_saw)
+{
+    const int untouched = reported_kill(0.0f), hit = reported_kill(100.0f);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    ASSERT_EQ_INT(untouched, 10);
+    ASSERT_EQ_INT(hit, 11);
+}
+
+/* A score is kept under the name as it was written. Nothing else says who is back, so
+ * other capitals are somebody else, who may come later though not at the same time. */
+TEST(other_capitals_do_not_take_over_a_score)
+{
+    damage_and_leave("Gone");
+    bc_lose_leaving_ship(1);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    g_player_scores[2] = 0;
+    bc_try_restore_reconnect_score(2, "gone");
+    const int other = g_player_scores[2];
+    bc_try_restore_reconnect_score(2, "Gone");
+    ASSERT_EQ_INT(other, 0);
+    ASSERT_EQ_INT(g_player_scores[2], 100);
+}
+
 TEST(more_contributors_than_one_message_takes_are_all_told)
 {
     damage_and_leave("Gone");
@@ -2326,6 +2383,8 @@ TEST(a_leavers_points_count_for_one_team)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
+    RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(starbase_picks_only_targets_its_sensors_show);
     RUN(a_lost_ship_is_not_marked);

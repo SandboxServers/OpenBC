@@ -23,7 +23,7 @@ static void on_player_join(const obc_engine_api_t *api, obc_event_ctx_t *ctx) {
 
 OBC_MODULE_EXPORT
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) {
+    if (api->api_version < OBC_API_VERSION) {
         return -1;  // Incompatible engine
     }
 
@@ -78,7 +78,7 @@ static void cleanup(obc_module_t *self) {
 
 OBC_MODULE_EXPORT
 int obc_module_load(const obc_engine_api_t *api, obc_module_t *self) {
-    if (api->api_version < 1) return -1;
+    if (api->api_version < OBC_API_VERSION) return -1;
 
     memset(&g_state, 0, sizeof(g_state));
     self->user_data = &g_state;
