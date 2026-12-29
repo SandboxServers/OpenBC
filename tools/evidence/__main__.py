@@ -71,7 +71,9 @@ def main(argv=None):
     if a.what == 'tried':
         ref = git.commit(a.target)
         out = {'made': time.time(), 'atlas': atlas.atlas(git, ref, recorded),
-               'work': work.report(git, ref, a.farm, records.runs, rounds.read_table(table))}
+               'work': work.report(git, ref, a.farm, records.runs, rounds.read_table(table)),
+               'orphans': work.orphans(recorded.runs.values())}
+        print('runs of ours with no original to hold them against:', out['orphans'])
         if a.json:
             with open(a.json + '.new', 'w', encoding='utf-8') as f:
                 json.dump(out, f)

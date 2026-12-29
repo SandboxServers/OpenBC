@@ -226,6 +226,15 @@ def case_tried_and_work():
         assert (found["flights"], found["failed"], found["needed another try"], found["pairs settled"]) == (2, 1, 1, 0)
 
 
+def case_orphans():
+    """A run of ours without a like original is counted, with what differs."""
+    def run(server, pilot="p"):
+        return {"server": server, "scene": "s 1 x", "pilot": pilot, "helper": "h"}
+    found = work.orphans([run("stock"), run("ours"), run("ours", "q")])
+    assert (found["runs"], found["orphans"], found["why"]) == (2, 1, {"pilot": 1}), found
+    assert work.orphans([run("ours")])["orphans"] == 1
+
+
 def case_every_function_has_an_area():
     """A new function in the server says what it is for."""
     lost = []
@@ -250,7 +259,7 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
         passed = 0
         for case, args in cases:

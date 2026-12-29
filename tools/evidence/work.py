@@ -92,6 +92,35 @@ def passports(git, ref, farm, queue):
     return out
 
 
+def orphans(runs):
+    """Runs of ours no run of the original can stand beside, and what differs from the
+    nearest: {'runs': n, 'orphans': n, 'why': {what: n}, 'scenes': {scene: n}}. What has
+    to be alike is what the grader asks (stock_controls.ALIKE_RUNS), as far as the index
+    of recordings keeps it."""
+    keys = ('pilot', 'helper', 'client_scripts', 'speed', 'link', 'other')
+    of = lambda run: tuple(str(run.get(k) or '') for k in keys)
+    originals = collections.defaultdict(set)
+    for run in runs:
+        if run['server'] == 'stock':
+            originals[run['scene']].add(of(run))
+    total, why, by_scene = 0, collections.Counter(), collections.Counter()
+    for run in runs:
+        if run['server'] != 'ours' or not run['scene']:
+            continue
+        total += 1
+        mine, have = of(run), originals.get(run['scene'])
+        if have and mine in have:
+            continue
+        by_scene[run['scene'].split(' ')[0]] += 1
+        if not have:
+            why['no run of the original of this scene'] += 1
+            continue
+        nearest = min(have, key=lambda other: sum(a != b for a, b in zip(mine, other)))
+        why[' and '.join(k.replace('_', ' ') for k, a, b in zip(keys, mine, nearest) if a != b)] += 1
+    return {'runs': total, 'orphans': sum(by_scene.values()), 'why': dict(why.most_common(8)),
+            'scenes': dict(by_scene.most_common(8))}
+
+
 def report(git, ref, farm, records_runs, renewals, now=None):
     now = now or time.time()
     queue = load(os.path.join(farm, 'queue.json'), {})
