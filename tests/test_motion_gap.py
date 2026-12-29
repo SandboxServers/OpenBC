@@ -24,6 +24,8 @@ class MotionGap(unittest.TestCase):
         self.assertIsNone(track.where(20.0))
         self.assertFalse(track.fresh(9.0))
         self.assertTrue(track.fresh(13.0))
+        # the row before a jump takes no slope from the one after it
+        self.assertAlmostEqual(track.where(10.3)[0], 72.1, places=6)
 
 
 if __name__ == "__main__":

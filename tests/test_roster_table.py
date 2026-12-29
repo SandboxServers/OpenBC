@@ -30,6 +30,9 @@ def run(root, name, hulls, part="100.00"):
 
 
 def main():
+    # the made-up runs' scene: two steps
+    roster_table.scenes.find = lambda name: {"steps": [{"do": "order Beta phasers Alpha"},
+                                                       {"do": "ship Beta 2"}]}
     results = []
     with tempfile.TemporaryDirectory() as root:
         original = [run(root, "o%d" % n, ("99.60", "90.00")) for n in range(3)]
@@ -83,6 +86,22 @@ def main():
         results.append(word == "same")
         if not results[-1]:
             print("unread reading counted as", word)
+        # What Alpha writes after coming back is read too.
+        again = run(root, "r0", ("99.60", "90.00"))
+        with open(os.path.join(again["folder"], "alpha2.log"), "w") as f:
+            f.write("x\t15.0\tparts\t7\t1\t50.00|\n")
+        health = roster_table.load(again["folder"])["health"]["Alpha"]
+        results.append(health == ["100.00|100.00", "50.00|"])
+        if not results[-1]:
+            print("after a rejoin", health)
+        # All broken off at one step is not complete.
+        short = [run(root, "u%d" % n, ("*",)) for n in range(3)]
+        try:
+            roster_table.table(short, short, short)
+            results.append(False)
+            print("runs that all broke off were taken")
+        except SystemExit:
+            results.append(True)
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
