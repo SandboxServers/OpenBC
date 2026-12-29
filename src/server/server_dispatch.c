@@ -3004,7 +3004,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (owner_slot > 0 && g_peers.peers[owner_slot].spawn_len > 0 &&
             g_peers.peers[owner_slot].ship.object_id == requested_id) {
             /* Object exists -- resend its cached ObjCreateTeam */
+            bc_stel_why("asked for by number");
             bc_send_ship_as_it_is(peer_slot, owner_slot);
+            bc_stel_why(NULL);
             bc_note_ship_held(peer_slot, owner_slot);
             LOG_INFO("game", "slot=%d RequestObj 0x%08X -> resent spawn from slot %d",
                      peer_slot, (unsigned)requested_id, owner_slot);

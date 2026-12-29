@@ -147,6 +147,94 @@ void bc_stel_packet_out(int slot, const u8 *pkt, int len, int sent, u32 send_us)
     bc_tel_cause(trace, conn);
 }
 
+static const char *g_why;       /* why what is queued now is being sent */
+
+void bc_stel_why(const char *why)
+{
+    g_why = why;
+}
+
+/* What a seat is told exists: a ship brought to it, or taken away. */
+static void tell_told(int slot, const u8 *payload, int len)
+{
+    int at = payload[0] == BC_OP_OBJ_CREATE_TEAM ? 7 : payload[0] == BC_OP_OBJ_CREATE ? 6
+           : payload[0] == BC_OP_DESTROY_OBJ ? 1 : 0;
+    if (!at || len < at + 4) return;
+    u32 id = (u32)payload[at] | (u32)payload[at + 1] << 8 |
+             (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
+    int owner = -1;
+    for (int i = 0; i < BC_SHIP_SLOTS && owner < 0; i++)
+        if ((u32)g_peers.peers[i].ship.object_id == id) owner = i;
+    const char *why = g_why ? g_why : "relayed or made";
+    bool gone = payload[0] == BC_OP_DESTROY_OBJ;
+    TEL(gone ? "ship.removed" : "ship.told", slot, TEL_OTHER(owner),
+        TEL_N("object", id), TEL_S("why", why));
+}
+
+/* Power and repairs of one ship: power once a second, the repair list when it changes. */
+static void tell_power(int slot, const bc_ship_state_t *s, const bc_ship_class_t *cls)
+{
+    static u32 told_at[BC_SHIP_SLOTS];
+    u32 now = bc_ms_now();
+    if (now - told_at[slot] < 1000u) return;
+    told_at[slot] = now;
+    const bc_ss_list_t *sl = &cls->ser_list;
+    f32 reactor = 1.0f;
+    if (sl->reactor_entry_idx >= 0 && sl->entries[sl->reactor_entry_idx].max_condition > 0.0f)
+        reactor = s->subsystem_hp[sl->entries[sl->reactor_entry_idx].hp_index] /
+                  sl->entries[sl->reactor_entry_idx].max_condition;
+    TEL("ship.power", slot, TEL_SHIP(s->instance), TEL_N("output", cls->power_output),
+        TEL_N("reactor", reactor), TEL_N("made", cls->power_output * reactor),
+        TEL_N("main", s->main_battery), TEL_N("main_limit", cls->main_battery_limit),
+        TEL_N("backup", s->backup_battery), TEL_N("backup_limit", cls->backup_battery_limit),
+        TEL_N("main_conduit", s->main_conduit_remaining),
+        TEL_N("main_conduit_capacity", cls->main_conduit_capacity),
+        TEL_N("backup_conduit", s->backup_conduit_remaining),
+        TEL_N("backup_conduit_capacity", cls->backup_conduit_capacity));
+    for (int i = 0; i < sl->count && i < BC_SS_MAX_ENTRIES; i++) {
+        const bc_ss_entry_t *e = &sl->entries[i];
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) continue;
+        const bc_subsystem_def_t *part = bc_ship_own_part(cls, e->hp_index);
+        /* The host never leaves another player's ship short: what is asked is given. */
+        TEL("power.system", slot, TEL_SHIP(s->instance),
+            TEL_S("system", part ? part->name : "group"), TEL_N("on", s->subsys_enabled[i]),
+            TEL_N("percent", s->power_pct[i]), TEL_N("at_full", e->normal_power),
+            TEL_N("asked", s->subsys_enabled[i] ? e->normal_power * s->power_pct[i] / 100.0f : 0),
+            TEL_N("efficiency", s->efficiency[i]), TEL_N("from", e->power_mode),
+            TEL_N("health", s->subsystem_hp[e->hp_index]), TEL_N("max_health", e->max_condition));
+    }
+}
+
+static void tell_repairs(int slot, const bc_ship_state_t *s, const bc_ship_class_t *cls)
+{
+    static struct { u32 ship; int count; u8 queue[BC_MAX_SUBSYSTEMS]; } was[BC_SHIP_SLOTS];
+    int count = s->repair_count < BC_MAX_SUBSYSTEMS ? s->repair_count : BC_MAX_SUBSYSTEMS;
+    if (was[slot].ship == s->instance && was[slot].count == count &&
+        memcmp(was[slot].queue, s->repair_queue, (size_t)count) == 0) return;
+    int before = was[slot].ship == s->instance ? was[slot].count : 0;
+    for (int i = 0; i < before; i++)        /* what has left the list */
+        if (!memchr(s->repair_queue, was[slot].queue[i], (size_t)count))
+            TEL("repair.queue", slot, TEL_SHIP(s->instance), TEL_S("why", "left the list"),
+                TEL_N("index", was[slot].queue[i]),
+                TEL_N("health", s->subsystem_hp[was[slot].queue[i]]));
+    for (int i = 0; i < count; i++) {
+        f32 most = 0.0f;
+        const bc_subsystem_def_t *part = bc_ship_part(cls, s->repair_queue[i], &most);
+        TEL("repair.queue", slot, TEL_SHIP(s->instance),
+            TEL_S("why", memchr(was[slot].queue, s->repair_queue[i], (size_t)before)
+                         ? "on the list" : "added"),
+            TEL_S("system", part ? part->name : "group"), TEL_N("index", s->repair_queue[i]),
+            TEL_N("place", i), TEL_N("teams", cls->num_repair_teams),
+            TEL_N("worked_on", i < cls->num_repair_teams),
+            TEL_N("points_per_s", cls->max_repair_points),
+            TEL_N("complexity", part ? part->repair_complexity : 0),
+            TEL_N("health", s->subsystem_hp[s->repair_queue[i]]), TEL_N("max_health", most));
+    }
+    was[slot].ship = s->instance;
+    was[slot].count = count;
+    memcpy(was[slot].queue, s->repair_queue, (size_t)count);
+}
+
 void bc_stel_queued(const char *event, int slot, const u8 *payload, int len, int seq)
 {
     if (!bc_tel_on || len <= 0) return;
@@ -157,6 +245,7 @@ void bc_stel_queued(const char *event, int slot, const u8 *payload, int len, int
     const char *name = bc_opcode_name(payload[0]);
     TEL(event, slot, TEL_N("len", len), TEL_N("opcode", payload[0]), TEL_N("seq", seq),
         TEL_S("name", name ? name : ""), TEL_BYTES("bytes", payload, len));
+    if (strcmp(event, "msg.queued") == 0) tell_told(slot, payload, len);
     bc_tel_cause(trace, conn);
 }
 
@@ -279,6 +368,8 @@ void bc_stel_ships(void)
         if (!cls) continue;
         bc_tel_cause(0, bc_stel_conn(i));
         tell_ship(i, &p->ship, cls);
+        tell_power(i, &p->ship, cls);
+        tell_repairs(i, &p->ship, cls);
     }
     bc_tel_cause(0, 0);
 }

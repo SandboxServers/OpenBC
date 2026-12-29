@@ -188,22 +188,42 @@ int bc_combat_fire_phaser(bc_ship_state_t *shooter,
 
 /* --- Torpedo fire --- */
 
+/* Why this tube may not fire; NULL if it may. */
+static const char *tube_refuses(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                                int tube_idx)
+{
+    if (!ship->alive) return "ship lost";
+    if (!bc_cloak_can_fire(ship)) return "cloaked";
+    if (ship->torpedo_switching) return "switching type";
+    if (tube_idx < 0 || tube_idx >= BC_MAX_TORPEDO_TUBES) return "no such tube";
+
+    int ss_idx = find_torpedo_subsys(cls, tube_idx);
+    if (ss_idx < 0) return "no such tube";
+    if (weapon_disabled(ship, cls, ss_idx)) return "weapon down";
+
+    if (ship->torpedo_cooldown[tube_idx] > 0.0f) return "reloading";
+
+    return NULL;
+}
+
 bool bc_combat_can_fire_torpedo(const bc_ship_state_t *ship,
                                 const bc_ship_class_t *cls,
                                 int tube_idx)
 {
-    if (!ship->alive) return false;
-    if (!bc_cloak_can_fire(ship)) return false;
-    if (ship->torpedo_switching) return false;
-    if (tube_idx < 0 || tube_idx >= BC_MAX_TORPEDO_TUBES) return false;
-
-    int ss_idx = find_torpedo_subsys(cls, tube_idx);
-    if (ss_idx < 0) return false;
-    if (weapon_disabled(ship, cls, ss_idx)) return false;
-
-    if (ship->torpedo_cooldown[tube_idx] > 0.0f) return false;
-
-    return true;
+    const char *why = tube_refuses(ship, cls, tube_idx);
+    if (bc_tel_on && tube_idx >= 0 && tube_idx < BC_MAX_TORPEDO_TUBES) {
+        static struct { u32 ship; const char *why; } last[32][BC_MAX_TORPEDO_TUBES];
+        int slot = ship->owner_slot < 32 ? ship->owner_slot : 0;
+        if (last[slot][tube_idx].ship != ship->instance || last[slot][tube_idx].why != why) {
+            last[slot][tube_idx].ship = ship->instance;
+            last[slot][tube_idx].why = why;
+            TEL("fire.decision", slot, TEL_SHIP(ship->instance), TEL_N("tube", tube_idx),
+                TEL_N("may", !why), TEL_S("why", why ? why : "may"),
+                TEL_N("reload_left", ship->torpedo_cooldown[tube_idx]),
+                TEL_N("torpedo_type", ship->torpedo_type), TEL_N("cloak", ship->cloak_state));
+        }
+    }
+    return !why;
 }
 
 int bc_combat_fire_torpedo(bc_ship_state_t *shooter,
