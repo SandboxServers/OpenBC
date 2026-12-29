@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import proof_judge
@@ -155,10 +156,43 @@ def test_list():
             assert f.read() == b"ram\r\ncloaks\r\nhull\r\n"
 
 
+def test_six():
+    """Six of each, all of them; fewer is waiting, and the book says it once."""
+    runs = {k: [f"{k}{i}" for i in range(n)] for k, n in (("p[de]", 6), ("pu", 5))}
+    asked = []
+
+    def counted(root, pattern, scene, each=3):
+        return runs[pattern][:each], []
+
+    with tempfile.TemporaryDirectory() as top, \
+            mock.patch.object(proof_judge, "counted", counted), \
+            mock.patch.object(proof_judge, "judge",
+                              lambda d, u: asked.append((len(d), len(u))) or ("PROVEN", "")), \
+            mock.patch.object(grader, "load", lambda f: ([], {})), \
+            mock.patch.object(grader, "drawn_baseline", lambda *a: None):
+        book = os.path.join(top, "book")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+        assert "waiting: 6 drawn, 5 undrawn" in out.getvalue() and not asked
+        runs["pu"].append("pu5")
+        with contextlib.redirect_stdout(io.StringIO()):
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+            proof_judge.main([top, "shields", "--book", book, "--six"])
+        assert asked == [(6, 6)], asked
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            proof_judge.main([".", "--book", "x", "--six"])
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError("--six without scenes")
+
+
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
-             test_old_version_is_left_out, test_list]
+             test_old_version_is_left_out, test_list,
+             test_six]
     for test in tests:
         test()
         print("ok  ", test.__name__)
