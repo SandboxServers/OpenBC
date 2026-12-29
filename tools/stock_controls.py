@@ -29,6 +29,7 @@ import random
 import re
 import socket
 import subprocess
+import threading
 import sys
 import time
 
@@ -743,6 +744,14 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
+                def order_then(word=" ".join(words[2:]), game=alpha):
+                    game.acts += 1
+                    game.order(act=f"{game.acts} {word}")
+                timer = threading.Timer(float(words[1]) / game_clock.SPEED, order_then)
+                timer.daemon = True
+                timer.start()
+                answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":

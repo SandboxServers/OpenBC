@@ -15647,5 +15647,135 @@
    ]
   }
  ],
-  "hostboot": [{"version": 1, "about": "HOST-12, JOIN-15, JOIN-16: the host puts Beta out, as its menu's Boot button does. What does Beta's game say, what is Alpha told, and can Beta come back? Not graded by number.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "target Beta", "watch": 5, "answer": "done", "look": "players lost", "events": []}, {"do": "host boot Beta", "watch": 20, "answer": "booted", "look": "players lost messages scores", "events": []}, {"do": "join Beta", "watch": 15, "answer": "joined", "look": "players lost messages scores", "events": []}, {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players lost", "events": []}]}]
+  "hostboot": [{"version": 1, "about": "HOST-12, JOIN-15, JOIN-16: the host puts Beta out, as its menu's Boot button does. What does Beta's game say, what is Alpha told, and can Beta come back? Not graded by number.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is measured.", "steps": [{"do": "target Beta", "watch": 5, "answer": "done", "look": "players lost", "events": []}, {"do": "host boot Beta", "watch": 20, "answer": "booted", "look": "players lost messages scores", "events": []}, {"do": "join Beta", "watch": 15, "answer": "joined", "look": "players lost messages scores", "events": []}, {"do": "do hold", "watch": 5, "answer": "ordered", "look": "players lost", "events": []}]}],
+ "joindying3": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 3 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "joindying6": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 6 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 6 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ]
 }
