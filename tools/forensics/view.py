@@ -228,7 +228,21 @@ def flight_record(query, signed):
     return out
 
 
-ROUTES = {"/api/forensics/flight": flight_record,
+def why(query, signed):
+    """The server's own decisions in a flight told with telemetry, or which flights there
+    are. From the telemetry store: signed in only."""
+    if not signed:
+        return {"error": "sign in to read the flights"}
+    import explain
+    run = query.get("run", "")
+    try:
+        return explain.explain(run) if run else {"runs": explain.runs()}
+    except (OSError, ValueError, KeyError) as error:    # the store is away, or says no
+        return {"error": f"the telemetry store did not answer ({type(error).__name__})"}
+
+
+ROUTES = {"/api/forensics/why": why,
+          "/api/forensics/flight": flight_record,
           "/api/forensics/causes": causes, "/api/forensics/run": one,
           "/api/forensics/regraded": regraded}
 STATIC = {"/forensics.js": "static/forensics.js", "/forensics-flight.js": "static/flight.js",

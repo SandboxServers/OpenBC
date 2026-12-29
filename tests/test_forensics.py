@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools",
                                 "forensics"))
 import divergence  # noqa: E402
+import explain  # noqa: E402
 import flight  # noqa: E402
 import runs  # noqa: E402
 import undecided
@@ -157,6 +158,29 @@ class Page(unittest.TestCase):
                       "alpha": {"ships": {"Beta": {"id": "1"}}}}]
             divergence.grader.with_systems(steps, folder)
             self.assertEqual(steps[0]["alpha"]["ships"]["Beta"]["systems"], [100.0, 40.0])
+
+    def test_a_decision_is_told_in_words_and_no_more_than_it_carries(self):
+        text = explain.sentence("fire.decision", {"may": 0, "charge": 3.14, "least_charge": 4},
+                                {"why": "charging", "weapon": "Disruptor"})
+        self.assertEqual(text, "Disruptor may not fire: still charging, at 3.1 of the 4.0 it "
+                               "needs.")
+        self.assertEqual(explain.sentence("ship.lost", {}, {"class": "Galaxy"}),
+                         "The Galaxy was lost: no reason told.")
+        n = {"target_x": 1, "target_y": 0, "target_z": 0, "forward_x": 0, "forward_y": 1,
+             "forward_z": 0}
+        self.assertAlmostEqual(explain.off_the_way_it_faces(n), 90.0)
+
+    def test_the_store_gets_names_as_parameters(self):
+        asked = []
+        found = explain.explain("a-run", lambda sql, **v: asked.append((sql, v)) or [
+            {"event": "phaser.damage", "game_time": 1.0, "slot": 0,
+             "n": {"damage": 5}, "s": {"why": "reached"}}])
+        self.assertEqual((found["rows"], found["counts"]),
+                         ([], [("phaser damage: reached", 1)]))
+        self.assertIn("{run:String}", asked[0][0])
+        self.assertEqual(asked[0][1], {"run": "a-run"})
+        self.assertIsNone(explain.explain("x'; DROP", lambda *a, **k: self.fail()))
+        self.assertEqual(list(view.why({"run": "a-run"}, False)), ["error"])
 
     def test_a_stranger_gets_nothing_of_a_recording(self):
         said = view.flight_record({"run": "fights-x/r1"}, False)

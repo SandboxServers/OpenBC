@@ -45,6 +45,7 @@
     return panel('', 'Where ours first leaves the original', null,
       `<p class="fx-lead">${still.length} difference${still.length === 1 ? ' repeats' : 's repeat'} on the newest build flown, in ${places} scene${places === 1 ? '' : 's'}.</p>
        <p class="dim">${total} runs of ours, each against every run of the original it may be held against: ${n.MATCHED || 0} matched, ${n.DIFFERENT || 0} differ, ${n.INCONCLUSIVE || 0} can't be told, ${n['NO COMPARISON'] || 0} can't be compared. Added up ${age(list.made)} ago. “Newest flown” can be older than today's code.</p>
+       <p><a href="#forensics/explain">Why did a shot, death or repair happen? →</a></p>
        <div class="folds">${still.map(cause).join('')}</div>
        <div class="folds">${gone.length ? det('fx:gone', 'fold', `${gone.length} other kinds: explained, seen once, or only on older builds`, gone.map(cause).join('')) : ''}${regraded()}</div>`);
   }
@@ -83,6 +84,27 @@
     return panel('', named(run), null, body);
   }
 
+  const whys = {};
+  function whyPage(run) {
+    const key = run || '';
+    if (!me.signed_in) return panel('', 'Why did that happen?', null, signText('the flights'));
+    if (!(key in whys)) {
+      whys[key] = null;
+      api('api/forensics/why' + (run ? '?run=' + encodeURIComponent(run) : ''))
+        .then(d => { whys[key] = d; draw(); }, e => { whys[key] = { error: e.message }; draw(); });
+    }
+    const d = whys[key], back = `<p><a href="#forensics${run ? '/explain' : ''}">← ${run ? 'other flights' : 'differences'}</a></p>`;
+    if (!d) return panel('', 'Why did that happen?', null, back + '<p class="quiet">Asking…</p>');
+    if (d.error) return panel('', 'Why did that happen?', null, back + `<p>${esc(d.error)}</p>`);
+    if (!run) return panel('', 'Why did that happen?', null, back + '<p>Flights whose server told its decisions, newest first.</p>' +
+      d.runs.map(r => `<div class="row"><a class="grow one" href="#forensics/explain/${encodeURIComponent(r.run)}">${esc(r.run || '(no name)')}</a><span class="faint">${esc(r.began.slice(0, 16))} UTC</span></div>`).join(''));
+    if (!d.rows.length) return panel('', esc(run), null, back + '<p>This flight told no decisions.</p>');
+    const counts = d.counts.map(([text, n]) => `<tr><td>${esc(text)}</td><td>${n}</td></tr>`).join('');
+    const rows = d.rows.slice(0, 300).map(r => `<div class="row"><span class="faint">${r.time.toFixed(1)} s · player ${r.player}</span><span class="grow">${esc(r.text)}</span></div>`).join('');
+    return panel('', esc(run), null, back + det('fx-why-counts:' + run, 'fold', 'How often each thing was said', `<table><tbody>${counts}</tbody></table>`) +
+      rows + (d.rows.length > 300 || d.cut ? `<p class="quiet">The first ${Math.min(300, d.rows.length)} are shown.</p>` : ''));
+  }
+
   function asked() {
     const [, rest, what] = location.hash.split('/');
     let run = null;
@@ -93,6 +115,7 @@
   // The picture lives outside the page's string: flight.js fills the empty div.
   addView('forensics', () => {
     const [run, what] = asked();
+    if (run === 'explain') return whyPage(what && decodeURIComponent(what));
     if (!run) return all();
     if (what !== 'fly') return single(run);
     return panel('', named(run), null, `<p><a href="${link(run)}">← what differs</a></p>` +
