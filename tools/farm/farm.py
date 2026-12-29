@@ -973,7 +973,10 @@ def main(argv=None):
             arg("--slots", type=int), arg("--drawn", type=int),
             arg("--idle-minutes", type=int),
             arg("--first-lab", type=int, help="for a second worker on one machine"),
-            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"))
+            arg("--show", type=int, help="1: drawn fights are up on the screen to watch"),
+            arg("--min-free-lab-gb", type=int,
+                help="no new flights while a seat drive has less free"),
+            arg("--campaign", type=int), arg("--ahead", type=int))
     command("join", folder, arg("--kit", required=True))
     command("work", folder)
     command("status", state)

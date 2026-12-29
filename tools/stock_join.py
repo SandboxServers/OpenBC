@@ -62,7 +62,7 @@ def run(a):
                     [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
                      "-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
                      "--data", os.path.abspath(data), "--log-file", path("server.log"),
-                     "-n", "Cold join", "-v"], cwd=ROOT, stdout=out,
+                     "-n", "Cold join", "-v"] + a.ours, cwd=ROOT, stdout=out,
                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
         else:
@@ -116,6 +116,8 @@ def main():
     ap.add_argument("--bin", default=os.path.join(ROOT, "build"))
     ap.add_argument("--out", required=True)
     ap.add_argument("--server", choices=("ours", "stock"), default="ours")
+    ap.add_argument("--ours", nargs=argparse.REMAINDER, default=[],
+                    help="last: more options for our server, as --manifest of a mod")
     ap.add_argument("--port", type=int, default=stock_controls.PORT)
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--minimize", action="store_true")

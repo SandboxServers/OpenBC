@@ -29,7 +29,7 @@ Hash manifest CLI tool. Built from `tools/manifest.c` by `make all`.
 ./build/openbc-hash.exe hash-file /path/to/file.pyc
 ```
 
-**Known limitation:** files whose length is not a multiple of 4 get a wrong low byte, because how a stock client hashes the last 1-3 bytes is not known yet. `generate` warns when that happens; a server using such a manifest refuses players. `verify` lists differences of that kind as `UNSURE` and does not count them as mismatches. `manifests/vanilla-1.1.json` is correct because its values come from a stock client's own answers. Do not regenerate it with this tool.
+Files of any length are hashed as the original does: against a stock client's own answers, all of `manifests/vanilla-1.1.json` checks out on a stock game.
 
 ## roster_table.py
 
@@ -115,6 +115,10 @@ holding runs made normal, minimized or many at once against each other (LAB-11).
 
 `stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
 and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
+
+`modded_install.py LAB/dedi Remastered.zip OUT [--orion Orion.zip]` makes a lab with a mod
+(BC Remastered, or Orion Delta on top of it) from a lab seat that runs and the mod's own
+archives. The archives and what is made from them stay on this machine.
 
 ## Every kind of message at once
 

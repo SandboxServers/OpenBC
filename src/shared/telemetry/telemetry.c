@@ -105,6 +105,7 @@ static u64    g_trace, g_next_trace;
 static u32    g_conn;
 
 static bool     g_personal;
+static bool     g_modded;       /* tagged mod=<name version>: numbers, not the mod's texts */
 static u64      g_key0, g_key1;
 static u64      g_start_wall_us, g_start_mono_us;
 static u32      g_stop_limit_ms;
@@ -252,10 +253,11 @@ void bc_tel_emit(const char *event, int slot, const bc_tel_field_t *fields, int 
             h.ship = (u32)f->num;
             continue;
         }
+        if (f->kind == BC_TEL_DATA && g_modded) continue;
         rec_field_t out;
         memset(&out, 0, sizeof(out));
         out.key = f->key;
-        out.kind = f->kind;
+        out.kind = f->kind == BC_TEL_DATA ? BC_TEL_STR : f->kind;
         out.num = f->num;
         const void *data = f->data;
         char hashed[24];
@@ -1022,6 +1024,14 @@ static void reap(void)
     g_ring = NULL;
 }
 
+/* Whether a tag "mod=" with something behind it is among the tags: empty is stock. */
+static bool modded(const char *tags)
+{
+    for (const char *at = tags; (at = strstr(at, "mod=")) != NULL; at += 4)
+        if ((at == tags || at[-1] == ',') && at[4] && at[4] != ',') return true;
+    return false;
+}
+
 static u32 g_senders;
 
 u32 bc_tel_senders(void) { return g_senders; }
@@ -1046,7 +1056,9 @@ bool bc_tel_start(const bc_tel_config_t *c)
     g_ring = malloc(g_ring_size);
     if (!g_ring) goto fail;
 
-    g_personal = c->personal;
+    /* A mod's names and messages hold its texts, so a modded process tells none. */
+    g_modded = c->tags && modded(c->tags);
+    g_personal = c->personal && !g_modded;
     if (c->key && c->key[0]) {
         g_key0 = siphash(0x6f70656e6263ULL, 1, c->key, strlen(c->key));
         g_key1 = siphash(0x6f70656e6263ULL, 2, c->key, strlen(c->key));

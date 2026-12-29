@@ -14,6 +14,8 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor
 import urllib.error
 import zipfile
 import urllib.request
@@ -1189,6 +1191,8 @@ def test_seat_drive_floor():
         assert w.full_seat_drive() is None
         w.config.update(lab_roots=[], min_free_lab_gb=10 ** 9)
         assert w.full_seat_drive() is None
+        w.config.update(lab_roots=[root], min_free_lab_gb=0, min_free_disk_gb=10 ** 9)
+        assert w.full_seat_drive() is None      # a floor of 0 is not "unsaid"
 
 
 def test_lab_roots():
@@ -1316,6 +1320,8 @@ def test_no_undrawn_seat_is_told():
         assert "no seat" in r.farm.stuck(record)
         drawn = {**record, "job": {**record["job"], "draw": True}}
         assert "no seat" not in r.farm.never("kitchen", drawn)
+        bots = {**record, "job": {**record["job"], "runner": "bots"}}
+        assert "no seat" not in (r.farm.never("kitchen", bots) or "")
         r.farm.machines["kitchen"]["info"] = {}
         assert not r.farm.stuck(record)
 
@@ -2192,6 +2198,13 @@ def test_server_kit():
         assert kit["slots"] == "5" and "drawn" not in kit
 
 
+def test_kit_takes_every_setting():
+    """Each number a kit may set has its word on the command line."""
+    text = open(farm.__file__, encoding="utf-8").read()
+    for key in farm.SETTABLE:
+        assert f'arg("--{key.replace("_", "-")}"' in text, key
+
+
 def test_pool_needs_an_owner():
     for env in ({"FARM": "x"}, {"FARM": "x", "FARM_OWNER": ""},
                 {"FARM": "x", "FARM_OWNER": "two words"}):
@@ -2635,19 +2648,41 @@ def test_third_client():
         assert lab.endswith("stock-lab140") and os.path.isdir(os.path.join(lab, "client"))
 
 
-def main():
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    passed = 0
-    for test in tests:
+# Those that take the real ports of the seats: one after another, in one process.
+PORTS = ("test_campaign_port_is_the_fights_table", "test_leftovers",
+         "test_trust_and_yield")
+LONG = ("test_campaign_worker", "test_round", "test_scheduler_lost", "test_bot_fights")
+
+
+def run(names):
+    """(name, None or why it failed) of each, in a process of the pool."""
+    told = []
+    for name in names:
         try:
-            test()
-            passed += 1
+            globals()[name]()
+            told.append((name, None))
         except Exception:
-            import traceback
-            traceback.print_exc()
-            print("FAILED", test.__name__)
-    print(f"{passed}/{len(tests)} passed")
-    return 0 if passed == len(tests) else 1
+            told.append((name, traceback.format_exc()))
+        sys.stdout.flush()
+    return told
+
+
+def main():
+    # Each case has folders of its own, and most of their time is waiting.
+    names = sorted(k for k in globals() if k.startswith("test_"))
+    groups = [list(PORTS)] + [[n] for n in sorted(
+        (n for n in names if n not in PORTS), key=lambda n: n not in LONG)]
+    with ProcessPoolExecutor(2) as together:
+        told = dict(one for some in together.map(run, groups) for one in some)
+    passed = 0
+    for name in names:
+        if told[name] is None:
+            passed += 1
+        else:
+            print(told[name], end="", file=sys.stderr)
+            print("FAILED", name)
+    print(f"{passed}/{len(names)} passed")
+    return 0 if passed == len(names) else 1
 
 
 if __name__ == "__main__":

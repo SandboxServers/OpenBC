@@ -81,7 +81,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
             bc_tel_cause(t->trace, conn);
             bc_tel_shot(t->shot, shooter_slot, t->shooter_instance);
             TEL("shot.launch", shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
-                TEL_N("net_type", t->net_type), TEL_S("kind", kind->name),
+                TEL_N("net_type", t->net_type), TEL_DATA("kind", kind->name),
                 TEL_N("x", pos.x), TEL_N("y", pos.y), TEL_N("z", pos.z),
                 TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
                 TEL_N("speed", speed), TEL_N("damage", t->damage),

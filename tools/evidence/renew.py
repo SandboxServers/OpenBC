@@ -96,7 +96,7 @@ def gradable(folder):
     """Whether the grader will take this run: at speed it has to have kept up and stayed
     inside its scene's limit, as that limit stands today."""
     about = history.recording(folder) if folder else None
-    if about and stock_controls.untrusted(about, folder):
+    if about and (stock_controls.modded(about) or stock_controls.untrusted(about, folder)):
         return False
     if not about or str(about.get('speed') or 1) == '1':
         return about is not None and not stock_controls.spoiled(about)
@@ -217,6 +217,16 @@ def read_table(path):
         return []
 
 
+def standing(rows):
+    """The rows that still say something: a machine may be judged untrusted, or a run found
+    modded, after its row was written. A recording that is not here is taken as it was."""
+    def refused(folder):
+        about = about_of(folder)
+        return bool(about) and bool(stock_controls.untrusted(about, folder)
+                                    or getattr(stock_controls, 'modded', lambda a: None)(about))
+    return [r for r in rows if not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
+
+
 def canon(path):
     """One name for one recording, however its folder was written."""
     return os.path.normcase(os.path.realpath(path))
@@ -244,10 +254,25 @@ def build_of(label):
     return found.pop() if len(found) == 1 else ''
 
 
-def values_in(folders, version):
-    """The grader's readings of each of those runs that counts."""
+def values_in(folders, version, originals=()):
+    """The grader's readings of each of those runs that counts. originals: what these runs of
+    ours are held against, for a returning player's kept score (JOIN-22) is read past, as
+    the grader does between two runs."""
     read = scatter.Values()
-    return [got[0] for got in (read.of(f, 0, version) for f in folders) if got]
+    theirs = [stock_controls.load(f)[0] for f in originals]
+    scene = scenes.find(version)
+    out = []
+    for folder in folders:
+        got = read.of(folder, 0, version)
+        if not got:
+            continue
+        if theirs:
+            steps, about = stock_controls.load(folder)
+            if stock_controls.past_returns(steps, theirs, scene['setup'].get('limits')):
+                out.append(group_judge.values_of(steps, about, scene, folder))
+                continue
+        out.append(got[0])
+    return out
 
 
 def one_end(theirs, ours, tolerance):
@@ -273,7 +298,7 @@ def place(originals, ours, version, read=values_in):
     """What the table says of where ours lie among many originals; a note, no verdict."""
     if len(originals) < MANY or len(ours) < PAIRS:
         return ''
-    theirs, mine = read(originals, version), read(ours, version)
+    theirs, mine = read(originals, version), read(ours, version, originals)
     scene = scenes.find(version)
     if len(theirs) < MANY or len(mine) < PAIRS or not scene:
         return ''
@@ -341,6 +366,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             path = os.path.realpath(top).replace(os.sep, '/')
             if about.get('rc') not in (None, 0):
                 continue    # it did not finish: nothing to judge, nor to confirm another with
+            if stock_controls.modded(about):
+                print(f"left out: {path}: flown with a mod, {stock_controls.modded(about)}")
+                continue
             marks[path] = marks_of(about)
             machines[path] = stock_controls.silent_at_alert_0(about)
             if about.get('server') == 'stock':
@@ -372,7 +400,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             first = kin[i % len(kin)] if kin else None
             # the grader confirms a difference only with another run of ours alike with this one
             again = sorted(p for p in ours[job['version'], labels[path]]
-                           if sort_of(p, job['version']) == sort_of(path, job['version']))
+                           if sort_of(p, job['version']) == sort_of(path, job['version']) and takes(p))
             # all of them: a figure the original has two values of (the mates score) can show
             # only one of them in three runs, and ours with the other then reads as different
             verdict = compared(first, path, [s for s in kin if s != first],
@@ -383,7 +411,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             among.setdefault(group, kin)
             at.setdefault(group, []).append(lines[-1])
         for group, some in at.items():
-            mine = [p for p in ours[job['version'], group[0]] if sort_of(p, job['version']) == group]
+            mine = [p for p in ours[job['version'], group[0]]
+                    if sort_of(p, job['version']) == group and takes(p)]
             note = placed(among[group], mine, job['version'])
             for line in some:
                 line['note'] = note

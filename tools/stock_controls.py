@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -41,7 +42,8 @@ import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 22101          # the original's own; the launcher can give it another
-BOT_SHIPS = {3: "galaxy", 5: "sovereign"}
+BOT_SHIPS = {3: "galaxy", 5: "sovereign", 7: "vorcha", 8: "warbird", 12: "cardhybrid",
+             13: "kessokheavy"}
 
 # The game never sets whether a system tells the others that it goes on or off, except
 # for the phasers (docs/validation/original-defects.md), so for all others that is by
@@ -233,6 +235,7 @@ def facts(a, data):
         games.append((a.third, "client"))
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
+            **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
@@ -519,6 +522,18 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
+    def captains(count, seconds):
+        """Captains in one program, as on a public game: they fight by themselves, and
+        write down what each was sent and where it saw every ship."""
+        crowds.append(None)
+        program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                "--data", data,
+                "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--finish", "--deck", "--duration", str(seconds),
+                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
+                output="openbc-bot-captains.out")
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -552,7 +567,8 @@ def run(a):
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
-                      else []))
+                      else []),
+                    *(["--kill-limit"] if limits.get("points") == 0 else []))
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
@@ -658,6 +674,9 @@ def run(a):
                 answer = "gone" if out else "never gone"
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
+                answer = "started"
+            elif words[0] == "captains":    # captains COUNT SECONDS
+                captains(int(words[1]), int(words[2]))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
@@ -829,10 +848,29 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # the same thing would agree. MAY_DIFFER is named with the verdict. The rest of run.json
 # does not matter here; the original's random seed is not known at all.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture")
+              "client_build", "link", "speed", "menus", "capture", "mod")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+
+
+# The stock game's marks, as every recording of it has them: the compiled scripts, and
+# stbc.exe of the clients and of the original server.
+STOCK_MARKS = {"client_scripts": "f50bcc0f219d", "client_build": "81d884e1922c",
+               "reference_build": "81d884e1922c"}
+
+
+def modded(about):
+    """The mod a run was flown with, None for the stock game: by the "mod" its record names,
+    else by a game file that is not the stock one, so that a run nobody labelled is still no
+    stock run. Such a run says nothing about the stock game."""
+    if about.get("mod"):
+        return str(about["mod"])
+    for key, stock in STOCK_MARKS.items():
+        value = about.get(key)
+        if known(value) and any(x != stock for x in str(value).split()):
+            return f"not named (its {key} is {value}, not the stock {stock})"
+    return None
 
 
 def said(run, key):
@@ -1750,11 +1788,13 @@ def step_halts(folder):
             with open(os.path.join(folder, game + ".log"), encoding="latin-1") as f:
                 first = f.readline()
                 at = float(first.split("\t")[1]) - lines[0][0] / 1000
-                # A game the scene tells to leave has nothing to tell from then on.
-                until = ended
+                # A game the scene tells to leave has nothing to tell from then on, nor has
+                # one it drops, which is killed and writes no line about it.
+                until = min([ended] + [s["began"] for s in steps
+                                       if s.get("what", "").lower() == f"drop {game}"])
                 for row in (x.rstrip("\r\n").split("\t") for x in f):
                     if row[2:4] == ["act", "quit"]:
-                        until = min(ended, float(row[1]))
+                        until = min(until, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
         worst, last = None, at
@@ -1999,6 +2039,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=()):
         values = {said(x, key) for x in about}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
+    for mod in dict.fromkeys(filter(None, (modded(x) for x in about if x))):
+        print(f"modded runs, mod {mod}: what follows says nothing about the stock game")
     if any(x.get("records", 1) >= 3 for x in about):
         missing = [key for key in NEEDED if any(not known(x.get(key)) for x in about)]
         if missing:

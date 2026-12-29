@@ -175,6 +175,47 @@ TEST(a_cloak_that_never_began_leaves_the_shields_alone)
     ASSERT(bc_cloak_cancel(&ship));
 }
 
+/* A second cloak asked for while the first one's shields are still on their way back,
+ * and given up before it starts: the generator is switched on all the same. So too with
+ * one that waits for a disabled device. */
+TEST(a_cloak_given_up_before_it_starts_loses_no_shields)
+{
+    const bc_ship_class_t *cls = find_cloaker();
+    ASSERT(cls != NULL);
+    for (int disabled = 0; disabled < 2; disabled++) {
+        static bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 0, 0x3FFFFFFF, 0, 0);
+        ASSERT(bc_cloak_ask(&ship, cls));
+        ship.cloak_said = true;
+        int told = 0;
+        while (told != -1) told = bc_cloak_step(&ship, cls, 1.0f, 0.01f);
+        ASSERT(bc_cloak_cancel(&ship));
+        ship.cloak_said = false;
+        while (ship.cloak_state != BC_CLOAK_DECLOAKED)
+            ASSERT(bc_cloak_step(&ship, cls, 1.0f, 0.01f) == 0);
+        for (int i = 0; i < 90; i++)
+            ASSERT(bc_cloak_step(&ship, cls, 1.0f, 0.01f) == 0);
+
+        /* A tenth of a second before the shields are due, the device a third away. */
+        ship.cloak_clock = 0.0f;
+        if (disabled) {
+            for (int i = 0; i < cls->subsystem_count; i++)
+                if (strcmp(cls->subsystems[i].type, "cloak") == 0)
+                    ship.subsystem_hp[i] = 0.0f;
+            ship.cloak_waiting = true;          /* as the server does (0x1C) */
+            ship.cloak_began = false;
+        } else {
+            ASSERT(bc_cloak_ask(&ship, cls));
+        }
+        ship.cloak_said = true;
+        int on = 0;
+        for (int i = 0; i < 20; i++)
+            on += bc_cloak_step(&ship, cls, 1.0f, 0.01f) == 1;
+        ASSERT(on == 1);
+        ASSERT(!bc_cloak_cancel(&ship));
+    }
+}
+
 TEST(damage_gate_respects_the_cloak)
 {
     const bc_ship_class_t *cls = find_cloaker();
@@ -199,5 +240,6 @@ TEST_MAIN_BEGIN()
     RUN(decloak_grace_window);
     RUN(a_switched_on_cloak_starts_at_the_devices_next_tick);
     RUN(a_cloak_that_never_began_leaves_the_shields_alone);
+    RUN(a_cloak_given_up_before_it_starts_loses_no_shields);
     RUN(damage_gate_respects_the_cloak);
 TEST_MAIN_END()
