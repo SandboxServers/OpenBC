@@ -254,6 +254,24 @@ $(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUI
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
+# The server's own main loop, on the test's clock: its waits are the test's, and so is
+# the time the game goes by. Telemetry keeps the real one.
+TICKS := $(BUILD)/tests/ticks
+$(TICKS)/main.o: src/server/main.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dmain=server_main -DBC_LOOP_WAIT=test_loop_wait -c -o $@ $<
+$(TICKS)/log.o: src/server/log.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
+$(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
+-include $(wildcard $(TICKS)/*.d)
+
+$(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
+
 # Each test binary links against all library objects.
 # Tests use -O1 to avoid i686-w64-mingw32-gcc -O2 dead-store bugs that occur
 # when a test .c is compiled separately from the library .o files.
