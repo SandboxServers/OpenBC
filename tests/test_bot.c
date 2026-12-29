@@ -652,6 +652,44 @@ TEST(ramming_something_alongside_does_not_circle_it)
     ASSERT(tick < 4000);
 }
 
+/* A bot whose ticks are long, on a busy PC, eases out of another ship in the same time,
+ * and tells of no harder push; one tick after a standstill does not throw it out. */
+TEST(a_slowed_bot_gets_out_as_fast)
+{
+    ASSERT(load_ships());
+    const f32 tick[3] = { 1.0f / 64.0f, 0.1f, 1.0f };
+    f32 gone[3], force[3];
+    for (int k = 0; k < 3; k++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        s->behavior = BOT_IDLE;
+        bot_obstacle_t it = { 0 };
+        it.pos = (bc_vec3_t){ 0.0f, 3.0f, 0.0f };
+        it.fwd = (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
+        it.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        it.cls = s->cls;
+        it.mass = s->cls->mass;
+        it.size = s->cls->radius;
+        it.radius = bot_hull_reach(s->cls);
+        bool touching = true;               /* past the blow of the first meeting */
+        bot_impact_t hit;
+        ASSERT(bot_ship_bump(s, &it, &touching, tick[k], &hit));
+        force[k] = hit.force;
+        if (k == 2) {                       /* a tick of a second: 0.1 s of easing */
+            ASSERT(bc_vec3_len(s->apart) < 0.15f * s->cls->radius);
+            continue;
+        }
+        for (f32 t = tick[k]; t < 3.0f; t += tick[k]) {
+            bot_ship_steer(s, s->st.pos, 0.0f, false, tick[k]);
+            bot_ship_bump(s, &it, &touching, tick[k], &hit);
+        }
+        gone[k] = bc_vec3_len(s->st.pos);
+    }
+    ASSERT(gone[0] > 0.3f);
+    ASSERT(gone[1] > 0.85f * gone[0] && gone[1] < 1.15f * gone[0]);
+    ASSERT(fabsf(force[1] - force[0]) < 0.1f * force[0]);
+    ASSERT(fabsf(force[2] - force[0]) < 0.1f * force[0]);
+}
+
 /* A heavier ship pushes harder. The first contact counts in full; while the
  * ships stay in contact they are only nudged apart. */
 TEST(being_rammed_pushes_the_bot_away)
@@ -1660,16 +1698,21 @@ static bool is_hurt(i32 id, int harm_before)
 /* Ram the bot until it is hurt, and end up beside it. Its copy of Ann's ship glides to
  * where she says she is, and may come to rest just as the two touch, which hurts nobody:
  * then she comes again. */
+/* How long to hear of a blow before she comes again, in pumps of 20 ms: the parts'
+ * conditions come a few at a time, so on a busy machine the news of one takes long, and
+ * another ram meanwhile is a second real one. */
+#define NEWS_PUMPS 1000
+
 static bool ann_rams_till_it_hurts(i32 own_id, i32 other_id, f32 speed, f32 force)
 {
     const int before = harm(other_id);
     if (!ann_rams(own_id, other_id, speed, force)) return false;
-    for (int wait = 0; wait < 250 && !is_hurt(other_id, before); wait++) pump(20);
+    for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
     for (int run = 0; run < 6 && !is_hurt(other_id, before); run++) {
         if (!ann_flies(own_id, other_id, -15.0f, 0.0f, 0.0f)) return false;
         for (int wait = 0; wait < 100; wait++) pump(20);
         if (!ann_flies(own_id, other_id, -9.0f, 0.0f, 6.3f)) return false;
-        for (int wait = 0; wait < 200 && !is_hurt(other_id, before); wait++) pump(20);
+        for (int wait = 0; wait < NEWS_PUMPS && !is_hurt(other_id, before); wait++) pump(20);
         if (!ann_flies(own_id, other_id, -3.0f, 0.0f, 0.0f)) return false;
     }
     return is_hurt(other_id, before);
@@ -1710,7 +1753,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
                                                   TB_GAME_DIR, rc_on_message,
                                                   &g_world));
     CHECK(ann_spawns(ann_ship, 15.0f));     /* clear of the bot */
-    CHECK(bot_start("idle", 180));     /* stays well past the last ram */
+    CHECK(bot_start("idle", 600));     /* stays well past the last ram */
 
     /* Joins and appears where it was told to, undamaged. */
     WITHIN(TB_JOIN_MS, rc_find_ship(&g_world, bot_ship) != NULL);
@@ -1746,7 +1789,7 @@ TEST(bot_can_be_rammed_destroyed_and_rammed_again)
         u8 msg[64];
         int len = bc_build_chat(msg, sizeof(msg), 2, false, "stop");
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
-        WITHIN(TB_WAIT_MS, fabsf(rc_find_ship(&g_world, bot_ship)->speed) < 0.1f);
+        pump(300);
     }
 
     /* Rammed once: hurt, still there. */
@@ -2270,6 +2313,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);

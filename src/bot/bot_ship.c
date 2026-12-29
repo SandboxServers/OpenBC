@@ -406,6 +406,11 @@ static bot_contact_t contact(const bot_ship_t *s, const bot_obstacle_t *other,
     return bc_hulls_touch(&own, &its, NULL) ? BARELY_APART : APART;
 }
 
+/* A stock client's frame: what one report's push is worth at most. */
+#define CONTACT_FRAME_SEC (1.0f / 60.0f)
+/* The most one tick eases apart, so that a bot that stood still is not thrown out. */
+#define MAX_EASE_SEC      0.1f
+
 bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                    f32 dt, bot_impact_t *hit)
 {
@@ -423,8 +428,11 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (dist > 0.01f) away = bc_vec3_scale(apart, 1.0f / dist);
     else dist = 0.01f;
 
+    f32 told = 1.0f;            /* the part of the change the report speaks of */
     if (*touching) {
-        change = bc_vec3_scale(away, (s->cls->radius + other->size) * dt / dist *
+        f32 ease = dt < MAX_EASE_SEC ? dt : MAX_EASE_SEC;
+        if (ease > CONTACT_FRAME_SEC) told = CONTACT_FRAME_SEC / ease;
+        change = bc_vec3_scale(away, (s->cls->radius + other->size) * ease / dist *
                                      0.25f * share);
     } else {
         /* A Galaxy hitting a resting Akira at 7.85 reported 694.55; this gives
@@ -439,7 +447,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (*touching) s->apart = bc_vec3_add(s->apart, change);
     else s->push = bc_vec3_add(s->push, change);
     *touching = true;
-    hit->force = s->cls->mass * bc_vec3_len(change);
+    hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;
     return true;
