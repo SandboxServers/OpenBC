@@ -42,7 +42,7 @@ typedef struct {
     f32     max_charge;
     f32     min_firing_charge;
     f32     recharge_rate;
-    f32     discharge_rate;
+    f32     discharge_rate;         /* of cannons; every phaser discharges 1 a second */
     f32     max_damage_distance;
     f32     damage_radius_factor;   /* size of a phaser's hit; other weapons have
                                      * their projectile's */

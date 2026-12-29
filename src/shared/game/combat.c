@@ -589,8 +589,8 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
             *drain -= BC_BEAM_STEP_SEC;
             f32 at = was + dt - *drain;         /* when, in this beam's time */
             if (!*firing || at <= BC_BEAM_CHARGE_SEC) continue;
-            *charge -= ss->discharge_rate * BC_BEAM_STEP_SEC *
-                       (ship->phaser_level == 0 ? 0.35f : 1.0f);
+            /* Not by the bank's own discharge rate, which the original never asks for */
+            *charge -= BC_BEAM_STEP_SEC * (ship->phaser_level == 0 ? 0.35f : 1.0f);
             if (*charge <= 0.0f) {              /* that was the end of it */
                 *charge = 0.0f;
                 *firing = false;
