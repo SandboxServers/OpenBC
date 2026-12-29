@@ -777,6 +777,69 @@ TEST(phasers_are_held_like_a_stock_client)
     ASSERT_EQ_INT(g_sent.stop, 1);
 }
 
+/* With the gate of the game's own pilot a torpedo waits until the point, carried
+ * on for its flight, is within 10 degrees of a tube; without it the tube's own 30
+ * will do. */
+TEST(a_captain_fires_torpedoes_where_the_games_pilot_would)
+{
+    ASSERT(load_ships());
+    static const struct { f32 x, vx; int plain, pilot; } shot[] = {
+        { 0.0f, 0.0f, 1, 1 },           /* dead ahead */
+        { 17.0f, 0.0f, 1, 0 },          /* 20 degrees off and lying still */
+        { 17.0f, -6.0f, 1, 1 },         /* the same, coming across to the middle */
+        { 0.0f, 8.0f, 1, 0 },           /* ahead now, soon far to the side */
+    };
+    for (size_t k = 0; k < sizeof(shot) / sizeof(shot[0]); k++) {
+        for (int pilot = 0; pilot < 2; pilot++) {
+            bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+            bot_target_t target = { bc_make_ship_id(1), s->cls, { shot[k].x, 47.0f, 0.0f },
+                                    { shot[k].vx, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f },
+                                    { 0.0f, 0.0f, 1.0f }, false };
+            s->weapons = BOT_TORPEDOES;
+            s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+            s->pilot_gate = pilot != 0;
+            memset(&g_sent, 0, sizeof(g_sent));
+            for (int i = 0; i < 40; i++)
+                bot_ship_fire(s, &target, 0.01f, note_sent, NULL);
+            ASSERT_EQ_INT(g_sent.torpedo, pilot ? shot[k].pilot : shot[k].plain);
+        }
+    }
+}
+
+/* A captain flies as fast as people do in the same spot, by its draw. */
+TEST(a_captain_flies_at_the_speed_it_drew)
+{
+    ASSERT(load_ships());
+    static const struct { f32 pace, share; } draw[] = {
+        { 0.0f, 0.11f }, { 0.25f, 0.78f }, { 1.0f, 1.0f },
+    };
+    for (size_t k = 0; k < sizeof(draw) / sizeof(draw[0]); k++) {
+        bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+        bot_mind_t mind;
+        bot_mind_init(&mind, 5, 0.0f);
+        said_t said = { 0, 0, 0 };
+        bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+        bot_contact_t c = { 0 };
+        c.ship.object_id = bc_make_ship_id(1);
+        c.ship.cls = s->cls;
+        c.ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 900.0f));
+        c.ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c.ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c.hull = c.shields = 1.0f;
+        c.enemy = true;
+        bot_mind_tick(&mind, s, &self, &c, 1, 0.05f, hear, &said);
+        for (int t = 0; t < 1200; t++) {        /* a minute, one manoeuvre */
+            mind.move = MOVE_RUN;
+            mind.move_sec = 30.0f;
+            mind.threat_sec = 0.0f;
+            mind.pace = draw[k].pace;
+            s->st.pos = (bc_vec3_t){ 0, 0, 0 };
+            bot_mind_tick(&mind, s, &self, &c, 1, 0.05f, hear, &said);
+        }
+        ASSERT(fabsf(s->st.speed / s->cls->max_speed - draw[k].share) < 0.03f);
+    }
+}
+
 TEST(torpedoes_leave_one_tube_at_a_time)
 {
     ASSERT(load_ships());
@@ -2089,6 +2152,11 @@ TEST(a_captain_finishes_a_target_before_the_next)
                 left += TICK(50.0f, -50.0f, 60.0f) != first;
             if (!finishes) continue;
             ASSERT(left == 0);
+            /* Long out of reach, nobody else near, then back: it is still the one. */
+            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            ASSERT(mind.target_id == first);
+            TICK(50.0f, -50.0f, 60.0f);
+            ASSERT(mind.target_id == first);
             int at = 0, other;
             while (c[at].ship.object_id != first) at++;
             other = (at + 1) % 3;
@@ -2587,6 +2655,8 @@ TEST_MAIN_BEGIN()
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(a_captain_finishes_a_target_before_the_next);
+    RUN(a_captain_fires_torpedoes_where_the_games_pilot_would);
+    RUN(a_captain_flies_at_the_speed_it_drew);
     RUN(orders_fly_turn_switch_and_fire_as_told);
     RUN(orders_aim_at_a_pod_or_nacelle);
     RUN(orders_go_on_looking_for_the_nearest);
