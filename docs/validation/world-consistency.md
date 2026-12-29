@@ -251,3 +251,15 @@ Grade: Source. No flight was made for this.
   an acceleration that holds through the step. Ours does so now
   (`a_follow_step_is_exact_for_a_held_acceleration`). The effect is below 0.2 units a
   second and no player would see it.
+
+## A late joiner and a damaged, cloaked ship (VIEW-05, 2026-12-28)
+
+Scene latehealth 1: Alpha, a Bird of Prey, takes hull and system damage and cloaks; Beta
+leaves and joins again; Alpha decloaks. Three runs on each server, original clients.
+
+- Every run of both: the rejoined game shows Alpha's hull (83.5 to 84.3 across runs) and
+  the two damaged systems as Alpha's own game does.
+- Each of ours graded MATCHED against the three of the original (12 steps, events, numbers,
+  what every screen saw).
+- Not covered: an observer far away, a join while the damage is still coming in, how old
+  the oldest part of the health cycle is.
