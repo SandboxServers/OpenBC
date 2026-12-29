@@ -372,6 +372,40 @@ def case_the_set_is_of_like_runs():
         assert originals == ["r"] and [os.path.basename(f) for f in ours] == ["a"], ours
 
 
+def case_a_round_that_flies_a_set_is_judged_alone():
+    """Older runs of ours are not pooled with a round that asked for a set of its own."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "evidence_main", os.path.join(os.path.dirname(os.path.abspath(renew.__file__)), "__main__.py"))
+    command = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(command)
+    with tempfile.TemporaryDirectory() as tmp:
+        round_ = os.path.join(tmp, "round")
+        os.makedirs(round_)
+        jobs = os.path.join(round_, "plan.json")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "ours": 12, "references": [], "checks": []}]}, f)
+
+        class Recorded:
+            runs = {"old": {"server": "ours", "scene": "s v"}}
+
+            def path(self, name):
+                return os.path.join(tmp, name)
+        asked = []
+        judge, set_of = command.verdicts.Judge, command.rounds.set_of
+        command.verdicts.Judge = lambda *a: None
+        command.rounds.set_of = lambda job, build, folders, like, lab_of: asked.append(folders) or ([], [])
+        try:
+            rows = [{"scene": "s v", "ours": os.path.join(round_, "a")}, {"scene": "s v", "ours": os.path.join(tmp, "b")}]
+
+            class Records:
+                checks = []
+            said = list(command.sets(None, Records(), Recorded(), jobs, [{"scene": "s v", "build": "x"}], rows, str, round_))
+        finally:
+            command.verdicts.Judge, command.rounds.set_of = judge, set_of
+        assert [os.path.basename(f) for f in asked[0]] == ["a"] and "not asked" in said[0], (asked, said)
+
+
 def case_variation():
     """New against what the others showed, and only the builds closest to the target."""
     def run(x):
@@ -592,8 +626,13 @@ def main():
         base = commit(repo, FILES, "base")
         cases = [(case_reading, ()), (case_dispatcher, ()), (case_verdicts, (repo, base)), (case_nothing_to_go_by, (repo, base)),
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
-                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
+                 (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_set_is_of_like_runs, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                  (case_every_group_has_areas, ())]
+        listed = {case.__name__ for case, _ in cases}
+        left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)
+        if left_out:
+            print(f"not in the list of cases, so never run: {', '.join(left_out)}")
+            return 1
         passed = 0
         for case, args in cases:
             try:
