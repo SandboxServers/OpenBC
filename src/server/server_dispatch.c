@@ -2377,9 +2377,12 @@ static bool a_ships_number(u32 id)
  * that a ship whose numbering the data does not say is not refused. */
 static u32 system_numbers(void)
 {
-    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++)
-        if (g_registry.ships[i].subsystem_count >= 0x40) return BC_MAX_SUBSYSTEMS + 1;
-    return 0x40;                                /* no stock ship needs more */
+    int last = 0x3f;                            /* no stock ship needs more */
+    for (int i = 0; g_registry_loaded && i < g_registry.ship_count; i++) {
+        int one = bc_ship_last_part(&g_registry.ships[i]);
+        if (one > last) last = one;
+    }
+    return (u32)last + 1;
 }
 
 /* A state message must name a system of a ship, the sender's or another's. */
