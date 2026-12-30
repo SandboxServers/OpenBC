@@ -1,3 +1,4 @@
+/* ports: 29850-29856 */
 /* Planets, suns, asteroids and nebulae: what they do to ships and shots.
  *
  * The rules are read from the rebuilt game. The places of the asteroids of Multi1 are

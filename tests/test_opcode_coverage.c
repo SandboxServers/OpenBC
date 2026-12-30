@@ -1,3 +1,4 @@
+/* ports: 29840-29841 */
 /*
  * Opcode Coverage Tests (Integration)
  *

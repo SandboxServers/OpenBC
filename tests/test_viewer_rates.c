@@ -1,3 +1,4 @@
+/* ports: 29988 */
 /* How often is a player told of a ship, and is what the player then sees right?
  *
  * As on the original server: ten times a second for one's own ship and for ships within

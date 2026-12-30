@@ -1,3 +1,4 @@
+/* ports: any free */
 /* What counts as sent: only what left in a packet. A suite of its own because it
  * sends over a socket, and the suites that do are not run on Windows. */
 
