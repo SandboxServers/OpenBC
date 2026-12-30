@@ -449,7 +449,8 @@ class StockGame:
         if f[4] != "1":
             return
         ids = f"0x{int(ship[4]) & 0xFFFFFFFF:08X}"
-        speed = sum(float(v) ** 2 for v in ship[9:12]) ** 0.5
+        # a game may write "-1.#IO" where a number should be
+        speed = sum(float("nan" if "#" in v else v) ** 2 for v in ship[9:12]) ** 0.5
         self.track.write("\t".join(
             [str(round(float(ship[1]) * 1000)), "stock:" + self.role, "ship", ids,
              ship[3], "-", *ship[6:9], f"{speed:.2f}", ship[12].replace("*", "100"),
