@@ -9,7 +9,8 @@
 #   pwsh -File tools\lab06.ps1 -DryRun  starts nothing: prints what it would start
 # The tools are those of the checkout this script lies in. The lab folder (stock-lab2,
 # sitting) is the one above that checkout, or -Lab; the programs and their data are in
-# sitting\bin of the lab folder, or -Bin.
+# sitting\bin of the lab folder, or -Bin. It says Done, and exits 0, only when the three
+# timing runs came through (-Try: when the bot got in); else it says NOT DONE.
 param([string]$Lab, [string]$Bin, [switch]$Try, [switch]$DryRun)
 $ErrorActionPreference = 'Stop'
 $tree = Split-Path $PSScriptRoot -Parent
@@ -68,6 +69,7 @@ if ($DryRun) {
 
 if ($Try) {
     $env:OPENBC_NO_DRAW = '64'; $env:OPENBC_GAME_PORT = '22602'
+    $dedi = $null; $bot = $null
     try {
         $dedi = Start-Tool python $dediArgs @{ WorkingDirectory = $tree; WindowStyle = 'Hidden'
             RedirectStandardOutput = "$out\dedi.out"; RedirectStandardError = "$out\dedi.err" }
@@ -77,11 +79,17 @@ if ($Try) {
         if (-not $bot.HasExited) { Stop-Process $bot }
         $dedi.WaitForExit()
     }
-    finally { $env:OPENBC_NO_DRAW = $null; $env:OPENBC_GAME_PORT = $null }
+    finally {
+        # Also when interrupted. The game goes with stock_lab.py, which holds it in a job.
+        foreach ($p in $bot, $dedi) { if ($p -and -not $p.HasExited) { Stop-Process $p } }
+        $env:OPENBC_NO_DRAW = $null; $env:OPENBC_GAME_PORT = $null
+    }
     Get-Content "$out\bot.log", "$out\bot.err"
     $ok = [bool](Select-String -Path "$out\bot.log" -Pattern 'Bot: in game' -Quiet)
     "Bot got in: $ok. Logs: $out"
-    return
+    if ($ok) { exit 0 }
+    "NOT DONE: the bot did not get in."
+    exit 1
 }
 
 if (Get-NetUDPEndpoint -LocalPort 22101 -ErrorAction SilentlyContinue) {
@@ -119,12 +127,22 @@ finally {
         Where-Object LastWriteTime -gt $began)
     foreach ($f in $new) { Copy-Item $f.FullName $out }
     Copy-Item "$sit\host\options.cfg" "$out\options.after.cfg"
-    Write-Host "`n$($new.Count) photos kept (12 expected). Done: $out"
+    Write-Host "`n$($new.Count) photos kept (12 expected), in $out"
     Write-Host 'Say afterwards anything that struck you.'
 }
 
 # LAB-11's other half: three timing runs with nothing else on the PC, nobody needed. The
 # windows are the original's, drawn and minimized, like the runs under load they are held against.
 Write-Host "`nNothing more for you to do. Three unattended runs follow, about 10 minutes; leave the PC alone until Done."
-foreach ($n in 1..3) { python @reload --out "$out\lab11-alone-$n" }
+$failed = @()
+foreach ($n in 1..3) {
+    $global:LASTEXITCODE = $null
+    python @reload --out "$out\lab11-alone-$n"
+    if ($LASTEXITCODE -ne 0) { $failed += "lab11-alone-$n (exit $LASTEXITCODE)" }
+}
+if ($failed) {
+    Write-Host "`nNOT DONE: failed: $($failed -join ', '). $out  (tell the session that reads the results)"
+    exit 1
+}
 Write-Host "`nDone: $out  (tell the session that reads the results)"
+exit 0
