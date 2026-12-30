@@ -26476,5 +26476,290 @@
     }
    ]
   }
+ ],
+ "placesownwarp": [
+  {
+   "version": 1,
+   "about": "MOTION-09: a fresh ship warps to the place it is in, arrives, has its controls back, and then warps to another place; no new round.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 35,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 35,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "placesownheld": [
+  {
+   "version": 1,
+   "about": "MOTION-09: the round is restarted while a fresh ship is warping to the place it is in; the new ship then warps to another place.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 9,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 35,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "placesownheldown": [
+  {
+   "version": 1,
+   "about": "MOTION-09: as placesownheld, but the new ship warps to the place it is in first and then to another.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 9,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 35,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 35,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }

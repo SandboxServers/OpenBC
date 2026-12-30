@@ -1571,7 +1571,22 @@ class NoMenu:
 #                      multiplayer, which this goes past: for mods and the lab)
 #   course [SET]       Set Course: the map's system and then the set in it, as clicks;
 #                      SET one of the system's places ("Albirea1"), else the own one
-#   warpbutton         the helm's Warp button; "disabled" while it is greyed out
+#   warpbutton         the helm's Warp button; "disabled" while it is greyed out. This
+#                      and course say "not possible: why" when no player could click
+# Why a player could not click in the helm menu now, or None. The warp sequence takes
+# mouse and keyboard away until some seconds after the arrival, and the menu with them;
+# an event sent to a button gets past both, and no player's click would.
+def NotByHand():
+    if not App.TopWindow_GetTopWindow().IsMouseInputAllowed():
+        return "the controls are off"
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = App.TacticalControlWindow_GetTacticalControlWindow().FindMenu(pNames.GetString("Helm"))
+    App.g_kLocalizationManager.Unload(pNames)
+    if pHelm is None or not pHelm.IsEnabled():
+        return "the helm menu is off"
+    return None
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
@@ -1723,6 +1738,9 @@ def Act(pShip, sWhat, lArgs):
         Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
     elif sWhat == "course" or sWhat == "warpbutton":
         pButton = App.SortedRegionMenu_GetWarpButton()
+        sWhy = NotByHand()
+        if sWhy:
+            return "not possible: " + sWhy
         if sWhat == "course":
             pControls = App.TacticalControlWindow_GetTacticalControlWindow()
             pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
