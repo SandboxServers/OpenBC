@@ -80,4 +80,4 @@ networks:
       com.docker.network.bridge.name: obcpub0
       com.docker.network.bridge.enable_icc: "false"   # the servers cannot reach each other
     ipam:
-      config: [{ subnet: 172.31.221.0/24 }]
+      config: [{ subnet: 172.16.221.0/24 }]

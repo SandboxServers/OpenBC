@@ -23,7 +23,7 @@ wire() {
     ns $1 ip addr add $3/24 dev eth0; ns $1 ip link set eth0 up; ns $1 ip link set lo up
     ns $1 ip route add default via $2
 }
-wire server 172.31.221.1 172.31.221.2       # a container of ours
+wire server 172.16.221.1 172.16.221.2       # a container of ours
 wire house 192.168.50.1 192.168.50.2
 wire colo 198.51.100.1 198.51.100.2         # public addresses that are not to be reached
 wire store 10.9.9.1 10.9.9.2                # the telemetry, on a private network
@@ -72,7 +72,7 @@ try() {
 everything() {      # $1: what the house, colo, host and the store's other port should be
     try $1 udp 192.168.50.2 7000
     try $1 udp 198.51.100.2 7000
-    try $1 tcp 172.31.221.1 22
+    try $1 tcp 172.16.221.1 22
     try $1 tcp 10.9.9.2 22
 }
 everything open     # without the rules all of it answers: else the test sees nothing
@@ -92,7 +92,7 @@ closed() {
     try open tcp 10.9.9.2 8123          # the one way to the telemetry
     # a player who comes in is answered, from the internet and from the house
     for n in inet house; do
-        ns $n python3 /run/ask.py udp 172.31.221.2 7000 || { echo "FAIL: a player from $n is not answered"; bad=1; }
+        ns $n python3 /run/ask.py udp 172.16.221.2 7000 || { echo "FAIL: a player from $n is not answered"; bad=1; }
     done
 }
 

@@ -19,7 +19,7 @@ keep=${OPENBC_INSTALL_DIR:-/etc/openbc-firewall}        # what the boot unit run
 units=${OPENBC_SYSTEMD_DIR:-/etc/systemd/system}
 unit=openbc-firewall.service
 [ ! -f "$here/firewall.env" ] || . "$here/firewall.env"
-from=172.31.221.0/24                    # as in compose.yaml
+from=172.16.221.0/24                    # as in compose.yaml
 private="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12
          192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4"
 
