@@ -685,6 +685,20 @@ def run(a):
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
+        out = setup.get("held out")
+        if out:     # a join the server is to give up on: what the game is told and does
+            flying = alpha.in_ship("Alpha", out["wait"])
+            about["held out"] = seen = {
+                "had a ship": flying,
+                "told": [f[3] for f in list(alpha.lines) if f[2] == "told"],
+                "network": [f[3] for f in list(alpha.lines) if f[2] == "network"][-3:],
+                "game still up": alpha.process.poll() is None}
+            if out.get("again"):
+                seen["answered the order"] = alpha.act("rejoin")
+                seen["in a ship after"] = alpha.in_ship("Alpha", patience)
+            print("held out:", seen)
+            in_now(alpha)
+            return alpha
         flying = alpha.in_ship("Alpha", patience)
         if setup.get("hang dump"):      # a look inside, stuck or not
             import hang_dump
