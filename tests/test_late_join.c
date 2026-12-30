@@ -2382,9 +2382,9 @@ TEST(a_leavers_torpedo_is_the_leavers_and_not_the_servers)
     ASSERT_EQ_INT(g_player_scores[0], 0);
 }
 
-/* A round restart: each who was given a ship of the round is told to delete it, after the
- * restart itself and once; one who joined later, or is still loading, is told nothing. */
-TEST(a_restart_removes_what_each_was_given)
+/* A round restart deletes no player's ship, as the original's server does not: a stock
+ * client can crash on that. */
+TEST(a_restart_removes_no_ship)
 {
     bc_reliable_queue_t *q = wreck_setup();
     mission1();
@@ -2397,34 +2397,44 @@ TEST(a_restart_removes_what_each_was_given)
     bc_reliable_clear(q);
     bc_reliable_clear(&g_peers.peers[1].reliable_out);
     bc_handle_payload(1, &restart, 1);
-    const int given = removals_queued(q);
-    /* the captain too: their own old ship can stay on their own screen */
+    bc_wrecks_tick();
+    const int watcher = removals_queued(q);
     const int own = removals_queued(&g_peers.peers[1].reliable_out);
-    int before = 0;                                     /* deletes ahead of the restart */
-    for (const bc_reliable_entry_t *e = q->first; e && e->data[5] != BC_MSG_RESTART; e = e->next)
-        before += e->data[5] == BC_OP_DESTROY_OBJ;
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int again = removals_queued(q);
-
-    seat_one_flies(bc_make_ship_id(0) + 0x100);
-    bc_forget_seat_wrecks(2);                           /* seat 2 has a new player */
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int newcomer = removals_queued(q);
-
-    seat_one_flies(bc_make_ship_id(0) + 0x180);
-    g_peers.peers[2].state = PEER_LOBBY;                /* still loading */
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int loading = removals_queued(q);
+    int restarts = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+        restarts += e->data[5] == BC_MSG_RESTART;
     wreck_done(q);
-    ASSERT_EQ_INT(given, 2);
-    ASSERT_EQ_INT(own, 2);
-    ASSERT_EQ_INT(before, 0);
-    ASSERT_EQ_INT(again, 0);
-    ASSERT_EQ_INT(newcomer, 0);
-    ASSERT_EQ_INT(loading, 0);
+    ASSERT_EQ_INT(restarts, 1);
+    ASSERT_EQ_INT(watcher, 0);
+    ASSERT_EQ_INT(own, 0);
+}
+
+/* In the round after a restart a wreck still goes before a new ship appears in its place,
+ * and a newcomer's seat is still cleared of the ships flown from it. */
+TEST(wrecks_are_still_cleared_after_a_restart)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    seat_one_flies(bc_make_ship_id(0));
+    u8 restart = BC_MSG_RESTART;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_handle_payload(1, &restart, 1);
+    seat_one_flies(bc_make_ship_id(0) + 0x80);
+    bc_lose_leaving_ship(1);                            /* lost where it appeared */
+    bc_reliable_clear(q);
+    seat_one_flies(bc_make_ship_id(0) + 0x100);
+    const int respawn = removals_queued(q);
+
+    bc_forget_seat_wrecks(1);                           /* seat 1 has a new player */
+    bc_reliable_clear(q);
+    bc_clear_seat_wreck(1);
+    bc_wrecks_tick();
+    const int newcomer = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(respawn, 1);
+    ASSERT(newcomer > 0);
 }
 
 /* After more lives than are kept, the number a new connection starts with still is; and
@@ -3217,6 +3227,52 @@ static bool heard_by_seat_2(bool bolt, bool sounds, i32 cannon, i32 target)
     return heard;
 }
 
+/* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
+ * times over, five seconds apart, and none of it while a kill's line is up. */
+TEST(warned_before_the_game_may_close)
+{
+    one_ship();
+    g_torpedo_fix = true;
+    g_peers.peers[2].addr.ip = 0x0500007f;
+    g_peers.peers[2].has_ship = true;
+    bc_shots_join(2);
+    const u8 fire[] = { BC_OP_TORPEDO_FIRE, 1, 2, 3 };
+    for (int i = 0; i < 2000; i++) {
+        heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
+        bc_shot_over(fire, sizeof(fire));
+    }
+    const int shots = g_peers.peers[2].reliable_out.count;
+    ASSERT_EQ(shots, 2000);
+
+    const u32 now = bc_ms_now() + 6000;
+    bc_client_fix_tick(now);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_client_fix_tick(now + 1000);                     /* not yet */
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_note_kill(now + 4000);
+    bc_client_fix_tick(now + 5000);                     /* a kill's line is up */
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_client_fix_tick(now + 5000);
+    bc_client_fix_tick(now + 10000);
+    bc_client_fix_tick(now + 15000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 3);
+
+    /* Kill after kill does not hold the next warning back for ever. */
+    for (int i = 0; i < 600; i++) {
+        heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
+        bc_shot_over(fire, sizeof(fire));
+    }
+    const int after = g_peers.peers[2].reliable_out.count;
+    const u32 due = bc_ms_now();
+    bc_note_kill(due + 1000);
+    bc_client_fix_tick(due + 1000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, after);
+    bc_note_kill(due + 15100);
+    bc_client_fix_tick(due + 15100);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, after + 1);
+    g_torpedo_fix = false;
+}
+
 TEST(named_shots_are_the_ones_nobody_would_hear)
 {
     one_ship();
@@ -3378,7 +3434,8 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_that_appears_while_a_player_loads_reaches_them_once);
     RUN(a_ship_replaced_while_a_player_loads_is_not_told);
     RUN(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing);
-    RUN(a_restart_removes_what_each_was_given);
+    RUN(a_restart_removes_no_ship);
+    RUN(wrecks_are_still_cleared_after_a_restart);
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);
@@ -3398,6 +3455,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
+    RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);

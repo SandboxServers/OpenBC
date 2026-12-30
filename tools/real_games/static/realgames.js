@@ -24,7 +24,7 @@ function sentence(g) {
   const from = (g.line.find(p => p[0] >= g.joined + 30) || g.line[0])[1], a = Math.max(...g.line.map(p => p[1])), b = g.line[g.line.length - 1][1], with_ = g.fix == null ? '' : g.fix ? ' with the fix' : ' without the fix';
   if (g.why === 'crashed') return `<b>${esc(g.who)}</b>${with_} crashed after ${mins(g.ended - g.joined)} with ${n0(b)} left of ${n0(a)}.`;
   if (from - b < 6) return `<b>${esc(g.who)}</b>${with_} kept its reserve: ${n0(b)} at the end.`;
-  return `<b>${esc(g.who)}</b>${with_} went down from ${n0(from)} to ${n0(b)} in ${mins(g.ended - g.joined)}.${g.left ? ` At that pace it would last about ${mins(g.left)} more (estimated).` : ''}`;
+  return `<b>${esc(g.who)}</b>${with_} went down from ${n0(from)} to ${n0(b)} in ${mins(g.ended - g.joined)}.${g.left ? ` At that pace it would last about ${mins(g.left)} more (estimated).` : ''}${g.ships_left ? ` It fell only when ${g.who} lost a ship, by about ${n0(g.falls[0] / g.deaths)} each time, and not for shots.` : ''}`;
 }
 function chart(r) {
   const games = flew(r), w = 1000, h = 260, to = Math.max(...games.map(g => g.ended)), top = Math.max(...games.flatMap(g => g.line.map(p => p[1]))) * 1.06;
@@ -48,13 +48,14 @@ function table(r) {
     ${line('How it ended', x => END[x.why])}
     ${line('The fix', x => `${x.joined == null ? 'never got in' : fix(x)}${chose(x) ? `<div class="faint">${chose(x)}</div>` : ''}`)}
     ${line('Reserve left', x => x.joined == null ? '–' : n0(last(x)), 'at nought the game crashes')}
-    ${line('Would last', x => x.left ? `about ${mins(x.left)} more<div class="faint">estimated</div>` : '–', 'at the pace of its last ten minutes')}
+    ${line('Lost with its ships', x => !x.falls ? '–' : `${n0(x.falls[0])}<div class="faint">otherwise ${n0(x.falls[1])}</div>`, 'of the reserve, in the seconds around each loss')}
+    ${line('Would last', x => x.left || x.ships_left ? `about ${x.left ? mins(x.left) : plural(Math.round(x.ships_left), 'lost ship')} more<div class="faint">estimated</div>` : '–', 'at the pace so far')}
     ${line('Connected', x => x.joined == null ? '–' : mins(x.ended - x.joined))}
     ${line('Aboard a ship', x => x.joined == null ? '–' : mins(total(x)), 'the rest is loading, or between two ships')}
     ${line('Ships lost', x => n0(x.deaths))}
     ${line('Others’ shots seen', x => x.joined == null ? '–' : shot(x.seen), 'torpedoes and pulse bolts sent the ordinary way; quieter ones aren’t counted')}
     ${line('Own shots', x => x.joined == null ? '–' : shot(x.shots), 'torpedoes and pulse bolts, by the server’s log')}
-    ${line('Quieter shots', () => r.quiet == null ? 'not told' : r.quiet ? 'on' : 'off', 'the server’s other way to spare the reserve')}
+    ${line('Quieter shots', () => r.quiet == null ? 'not told' : (r.quiet ? 'on' : 'off') + (r.quiet_told ? '<div class="faint">as the testers told</div>' : ''), 'the server’s other way to spare the reserve')}
     ${line('Longest standstill', x => x.stall ? `${x.stall[0].toFixed(1)} s<div class="faint">at ${mins(x.stall[1])}</div>` : 'not known', 'one picture to the next, after the start')}
   </tbody></table></div>`;
 }
@@ -65,7 +66,7 @@ function html() {
   if (!runs.length) return panel('', 'The original games in a fight', null, more || `<p class="quiet">${named ? 'No recording here in which the games counted.' : 'No folder of recordings is named in the configuration (“real_games”).'}</p>`);
   const r = here(), games = flew(r);
   return panel('', 'The original games in a fight', null, `<p>The original game has a fault: every torpedo and every pulse shot uses up a little of a reserve that never comes back, and when it’s gone, the game crashes. This is how far each game got.</p>
-      <p>${games.map(sentence).join('<br>') || 'No game of this test got as far as a fight.'}</p>${games.length ? chart(r) : ''}`)
+      <p>${games.map(sentence).join('<br>') || 'No game of this test got as far as a fight.'}</p>${games.some(g => g.ships_left) ? '<p class="faint">Why a lost ship costs something: likely, but not shown yet, the game asks everything around it for its name when the new ship comes in, and every shot without a name uses up one. Games without the fix lose at least as much there, so the fix doesn’t cause it.</p>' : ''}${games.length ? chart(r) : ''}`)
     + panel('', 'Game by game', null, table(r) + `<p class="faint" style="margin-bottom:1.5em">Test ${esc(short(r))}, ${esc(new Date(r.began * 1000).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}))}, on ${r.server === 'ours' ? 'our server' : 'the original server'}${r.build ? `, build ${esc(r.build)}` : ''}, ${r.drawn ? 'drawn' : 'without a picture'}. The reserve is measured inside each game, once a second. One test is one test: it takes several to call the fix proven.</p>`)
     + panel('', 'Other tests', null, `${more}${list(runs.slice(0, 6), r)}${runs.length > 6 ? det('rg:more', 'fold', plural(runs.length - 6, 'older one'), list(runs.slice(6), r)) : ''}`);
 }

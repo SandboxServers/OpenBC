@@ -1455,7 +1455,9 @@ class Build(unittest.TestCase):
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
     def test_the_way_to_main_is_not_shown_without_sign_in(self):
-        snap = {'alarms': [],
+        snap = {'alarms': [dict(kind='watch', key='clash:security/leak-fix:b', title='security/leak-fix and b change the same function', detail='bc_secret', since=0, view='code'),
+                           dict(kind='broken', key='lost:alpha', title='alpha is not heard from', detail='', since=0, view='fleet')],
+                'thought of later': ['security/leak-fix'], 'now': 5,
                 'repo': {'local': [{'name': 'security/leak-fix', 'commit': 'abc'}]},
                 'unshipped': [{'name': 'security/leak-fix', 'ahead': 3}],
                 'clashes': [{'branches': ['a', 'b'], 'function': 'bc_secret'}]}
@@ -1464,6 +1466,8 @@ class Build(unittest.TestCase):
         self.assertNotIn('unshipped', out)
         self.assertNotIn('clashes', out)
         self.assertNotIn('security', json.dumps(out))
+        self.assertNotIn('bc_secret', json.dumps(out))
+        self.assertEqual((set(out), [a['key'] for a in out['alarms']]), ({'alarms', 'now'}, ['lost:alpha']))      # only what is named goes out
 
 
 class Campaign(unittest.TestCase):
@@ -1591,6 +1595,20 @@ class RealGames(unittest.TestCase):
             self.record(d, **{'server args': ['--named-shots-after', '2000']})
             self.assertTrue(self.view.read(d)['quiet'])
 
+    def test_a_count_that_falls_only_with_its_own_ships(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, 'beta', 1020, [10000] * 10 + [9910] * 11 + [9820] * 10, [(1120, 'state', 'dead'), (1125, 'state', 'flying'), (1230, 'state', 'dead'), (1235, 'state', 'flying')], handlers=4)
+            self.write(d, 'gamma', 1020, [10000 - 90 * i for i in range(31)], [(1120, 'state', 'dead'), (1125, 'state', 'flying')], handlers=0)
+            self.record(d)
+            beta, gamma = self.view.read(d)['games']
+            self.assertEqual(beta['falls'], [180, 0])
+            self.assertEqual((beta['left'], round(beta['ships_left'])), (None, 109))
+            self.assertGreater(gamma['falls'][1], 2000)
+            self.assertIsNone(gamma['ships_left'])
+            self.assertGreater(gamma['left'], 0)
+        close = [[t, 1000 - 10 * (t > 50) - 10 * (t > 60)] for t in range(100)]
+        self.assertEqual(self.view.falls(close, [50, 60], 0), [20, 0])                         # none counted twice
+
     def test_a_recording_is_read_once_and_again_when_it_grew(self):
         with tempfile.TemporaryDirectory() as d:
             one, keep = os.path.join(d, 'runs', 'a', 'one'), os.path.join(d, 'state', 'kept.json')
@@ -1614,6 +1632,11 @@ class RealGames(unittest.TestCase):
                     time.sleep(.05)
             self.assertFalse(again.busy)
             self.assertEqual(len(again.known), 1)
+            told = self.view.Runs([os.path.join(d, 'runs')], told={os.path.join(d, 'runs', 'a'): False})
+            for quiet, says in ((None, {'quiet': False, 'quiet_told': True}), (True, {})):         # a recording's own word goes first
+                self.assertEqual(told.by_hand(one, {'quiet': quiet}), says)
+            self.assertEqual(told.by_hand(one.replace('one', 'two') + 'b', {'quiet': None}), {'quiet': False, 'quiet_told': True})
+            self.assertEqual(told.by_hand(os.path.join(d, 'runs', 'ab', 'one'), {'quiet': None}), {})
 
 
 class SeenBy(unittest.TestCase):

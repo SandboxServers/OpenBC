@@ -1,0 +1,77 @@
+# The file a server may offer you against the crash in long battles
+
+After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
+offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
+
+The crash has not yet been shown to be cured by the file in a game with stock games.
+
+## The box you see when you join
+
+Your game shows its own warning about receiving a file, with **OK** and **Cancel**. The words are the game's, written for
+any file a host sends. It says that your mission files don't match the host's, that such files may be harmful, and that
+it **recommends Cancel**. It also says you can't join without them.
+
+![The game's warning box about files from the host, over a black screen, with an OK button and a Cancel button](images/long-battles-file-box.png)
+
+**You can join without this file.** Press **Cancel**, then join again with the same name: you're let in and
+aren't offered it.
+
+| You choose | What happens |
+|---|---|
+| **OK** | The game keeps the file and you join. |
+| **Cancel** | You leave the server. Join again to play without the file. |
+
+The server offers you the file once while it runs. It knows you by your address and player name, so after **Cancel**,
+join again with the same name. You aren't asked again until the server is started anew. If you leave the box unanswered
+for two minutes, the server puts you out; join again and you're let in without it. If your game can't write the file,
+you're let in without it.
+
+## What the file does
+
+The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
+menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
+
+It may not cure the crash completely. In tests, games with the file still lost some of this memory each time their ship
+came back, and that is being looked into.
+
+## It stays on your PC
+
+The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
+have it and doesn't ask.
+
+It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
+you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
+
+**To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
+
+- `OpenBCTorpedoFix.py`
+- `OpenBCTorpedoFix.pyc`
+
+## Without the file
+
+On a server with `--torpedo-fix`:
+
+- After your game has had 2,000 shots (torpedoes and pulse shots, your own included), you still hear the other ships'
+  shots that are aimed at you or fired from within 60 units (about 10 km) of you. The rest make no sound. You still see
+  them, and they hit as before.
+- From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
+  [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
+- At 2,000 and again at 2,600 shots, a line with `WARNING:` appears on your screen, three times over: your game
+  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you have since you last played there. The server can't tell a
+  restarted game from one that left and joined again.
+
+![A game in a fight, with a line across the screen that starts Unknown: WARNING: your game may close soon](images/long-battles-file-warning.png)
+
+The host can set another number than 2,000, or turn the quietening off.
+
+## Read the file yourself
+
+It's a short Python script, and all of it is in the server's source:
+[`client_fix.c`](../../src/shared/protocol/client_fix.c). On your PC, open `OpenBCTorpedoFix.py` in any text editor.
+
+## Related
+
+- [Is this expected in multiplayer?](unusual-behaviour.md)
+- [Known limitations and faults of the original game](original-game-faults.md)
+
+*Applies to servers run with `--torpedo-fix`, which is off by default. There are no releases yet.*
