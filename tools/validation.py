@@ -4,6 +4,7 @@
     python tools/validation.py report     write STATUS.md, CHECKLIST.md and the pages of the checks
     python tools/validation.py standing   first ask what still holds (the lab PC), then write them
     python tools/validation.py check      are the records sound, and those pages current?
+    python tools/validation.py screen     after joining branches: fill the column screen of runs.csv
     python tools/validation.py stale REF  which rules rest on source that has changed
     python tools/validation.py digest REF Class::Function[;...]
 
@@ -41,6 +42,7 @@ import scenes                                               # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 import validation_pages                                     # noqa: E402
+import validation_screen  # noqa: E402
 
 HOME = os.path.join(ROOT, "docs", "validation")
 REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
@@ -602,6 +604,17 @@ def main():
         changed = stale(rule_files(), rest[0])
         print("\n".join(changed) if changed else "no rule's source has changed")
         return 1 if changed else 0
+    if command == "screen" and len(rest) % 2 == 0 \
+            and set(rest[::2]) <= {"--flights", "--shared"}:
+        options = list(zip(rest[::2], rest[1::2]))
+        flights = [value for key, value in options if key == "--flights"]
+        shared = dict(options).get("--shared") or validation_screen.shared_folder()
+        said, good = validation_screen.bring(
+            os.path.join(HOME, "runs.csv"),
+            validation_screen.index(flights or validation_screen.places()), SCREEN_FROM)
+        said += validation_screen.take_over(os.path.join(HOME, "proven-undrawn.txt"), shared)
+        print("\n".join(said))
+        return 0 if good else 1
     if command == "digest" and len(rest) == 2:
         print(source_digest(rest[0], rest[1]) or "not found")
         return 0
@@ -644,6 +657,15 @@ def main():
         if old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
+    lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
+    if lab is not None:
+        ours = proven_undrawn()
+        if ours - set(lab):     # a proof the lab took back would still close checks
+            wrong.append("proven-undrawn.txt names what the lab's list no longer does ("
+                         f"{', '.join(sorted(ours - set(lab)))}): run validation.py screen")
+        if set(lab) - ours:
+            print(f"note: proven in the lab and not yet in proven-undrawn.txt: "
+                  f"{', '.join(sorted(set(lab) - ours))} (validation.py screen takes them over)")
     for line in wrong:
         print(line)
     cannot = collections.defaultdict(list)     # one line for each reason, not for each run

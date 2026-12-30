@@ -55,6 +55,9 @@ The reference is [STBC-DECOMP](https://github.com/Belorisa/STBC-DECOMP) at `778b
    `undrawn`, or `none` where no game had one; from 2026-12-30 a matching run has to say.
    **A run flown undrawn closes a check only for a scene named in
    [proven-undrawn.txt](proven-undrawn.txt)**, so a run of no scene closes none undrawn.
+   After joining branches, `python tools/validation.py screen` brings older rows to the new
+   form, fills what the flights' records say, names the rest and takes over the lab's list
+   of proven scenes.
 4. Set the status, run the two commands, and commit the tables together with the fix.
 
 | Status | Meaning |
