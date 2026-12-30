@@ -86,7 +86,7 @@ def values_of(steps, about, scene, folder=None):
     if any(ship.get("no Starbase") for step in steps for side in grader.SCREENS
            for ship in (step.get(side) or {}).get("ships", {}).values()):
         out[NO_BASE] = ("", "yes")
-    there = list(grader.present(scene))
+    there = list(grader.present(scene, steps=steps))
     for i, rule in enumerate(scene["steps"]):
         sides = [x for x in grader.SCREENS if steps[i].get(x)]
         lacking = grader.missing(scene["steps"], there, [steps], i)
@@ -205,9 +205,10 @@ def unseen(column, numeric, tolerance, judged):
     return out
 
 
-def compare_groups(reference, judged, tolerance):
+def compare_groups(reference, judged, tolerance, smallest=None):
     """(family p-value, [(own p-value, name, the two groups' values)]) of two lists of
-    values_of. The list is sorted, smallest p first."""
+    values_of. The list is sorted, smallest p first. smallest: a list to take, of every
+    split, the smallest p any value came to in it."""
     runs = [*reference, *judged]
     all_splits = splits(len(runs), len(judged))
     total = len(all_splits)
@@ -250,6 +251,8 @@ def compare_groups(reference, judged, tolerance):
     found.append((ps[0], "values the reference never showed, of each run",
                   tuple(strange[0])))
     family = sum(x <= least[0] + 1e-12 for x in least) / total
+    if smallest is not None:
+        smallest.extend(least)
     return family, sorted(found, key=lambda f: f[0])
 
 

@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 274 of 347 checks are not closed.
+**This is not an all-clear:** 273 of 347 checks are not closed.
 
 0 are final and 23 are ready for the next release.
 
@@ -28,15 +28,15 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
 | [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 2 | 1 |  | 10 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 10 | 3 |  | 10 |  | 23 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 11 | 2 |  | 10 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  |  |  |  | 7 | 2 | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 4 | 3 | 7 |
-| [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 3 | 3 | 7 |
-| [Damage control](categories/damage-control.md) |  |  |  |  |  | 5 | 2 | 7 |
-| [Shields](categories/shields.md) |  | 1 |  |  |  | 6 | 2 | 9 |
+| [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 4 | 2 | 7 |
+| [Damage control](categories/damage-control.md) |  |  |  |  |  | 6 | 1 | 7 |
+| [Shields](categories/shields.md) |  | 1 |  |  |  | 7 | 1 | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  |  | 1 |  |  | 7 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  |  |  |  | 8 | 1 | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 23 | 50 | 5 | 1 | 203 | 65 | 347 |
+| **All** |  | 23 | 51 | 4 | 1 | 206 | 62 | 347 |

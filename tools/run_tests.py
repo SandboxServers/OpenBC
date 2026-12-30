@@ -52,6 +52,58 @@ def run(command, part=None, behind=False):
     return code, said.decode("utf-8", "replace"), time.monotonic() - began
 
 
+# Tests run side by side, so no two may use one port. A test says which are its own in a
+# first line "/* ports: 29870-29880 29640 */"; a test split in parts has them again 300
+# higher for each part; one that takes whatever is free says "any free". Below 32768, where no system hands a client a port of its own.
+CLAIM = re.compile(r"\A/\* ports: ([0-9 -]+|any free) \*/")
+BINDS = re.compile(r"test_server_start\(|bc_socket_open|smoke_spawn\(|bc_captains_start\(")
+NAMED = re.compile(r"^#define\s+(\w*PORT\w*)\s+(?:\(\(u16\))?(?:test_part_port\()?(\d+)", re.M)
+PART_STEP = 300                 # test_part_port() in tests/test_util.h
+
+
+def port_faults(sources, parts=PARTS):
+    """What is wrong with the ports of these tests: {name: source text}."""
+    faults, owner = [], {}
+    for name in sorted(sources):
+        text = sources[name]
+        claim = CLAIM.match(text)
+        if not claim:
+            if BINDS.search(text):
+                faults.append(f"{name} opens ports and has no first line /* ports: ... */")
+            continue
+        own = set()
+        for piece in claim[1].replace("any free", "").split():
+            first, _, last = piece.partition("-")
+            own.update(range(int(first), int(last or first) + 1))
+        used = {}
+        for what, number in NAMED.findall(text):
+            used[what] = int(number)
+        for what, number in list(used.items()):
+            for offset in re.findall(rf"\b{what}\s*([+-])\s*(\d+)", text):
+                used[f"{what} {offset[0]} {offset[1]}"] = number + int("".join(offset))
+        for number in re.findall(r"test_server_start\(&\w+,\s*(\d+)", text):
+            used[number] = int(number)
+        faults += [f"{name}: {what} is port {port}, which its first line does not claim"
+                   for what, port in used.items() if port not in own]
+        for part in range(parts.get(name, 1)):
+            for port in sorted(own):
+                moved = port + PART_STEP * part
+                other = owner.setdefault(moved, name)
+                if moved >= 32768:
+                    faults.append(f"{name}: port {moved} is one a system may give a client")
+                if other != name:
+                    faults.append(f"{name} and {other} both claim port {moved}")
+    return faults
+
+
+def port_sources(folder="tests"):
+    sources = {}
+    for path in glob.glob(os.path.join(folder, "test_*.c")):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            sources[os.path.splitext(os.path.basename(path))[0]] = f.read()
+    return sources
+
+
 def judge(results):
     """What is wrong with a test, from (exit, output, seconds) of each part; else None."""
     bad = [str(code) for code, _, _ in results if code != 0]
@@ -81,6 +133,9 @@ def main(argv=None):
                 behind.add(name)
     if not tests:
         sys.exit("no tests here: run this from the top of the project")
+    faults = port_faults(port_sources())
+    if faults:
+        sys.exit("\n".join(faults))
     for command in a.also:
         words = shlex.split(command)
         tests[os.path.basename(words[-1])] = words

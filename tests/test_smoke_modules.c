@@ -1,3 +1,4 @@
+/* ports: 23200-23212 */
 /*
  * test_smoke_modules.c -- smoke tests for the module loader end-to-end.
  *
@@ -175,6 +176,24 @@ static int smoke_log_contains(const char *log_path, const char *needle)
     return 0;
 }
 
+/* Until the log says it, for as long as a loaded machine may need. */
+#define SMOKE_WAIT_MS 60000
+
+static int smoke_log_contains(const char *log_path, const char *needle);
+
+static int smoke_wait_for(const char *log_path, const char *needle)
+{
+    for (int ms = 0; ms < SMOKE_WAIT_MS; ms += 20) {
+        if (smoke_log_contains(log_path, needle)) return 1;
+#ifdef _WIN32
+        Sleep(20);
+#else
+        usleep(20000);
+#endif
+    }
+    return 0;
+}
+
 /* Remove a temp file (best-effort). */
 static void smoke_cleanup(const char *path)
 {
@@ -199,16 +218,11 @@ TEST(smoke_no_modules)
     int sp = smoke_spawn(&proc, toml, log, port);
     ASSERT_EQ_INT(0, sp);
 
-    /* Let server start up */
-#ifdef _WIN32
-    Sleep(2000);
-#else
-    usleep(2000000);
-#endif
+    ASSERT(smoke_wait_for(log, "Listening on port"));
 
     smoke_stop(&proc);
-    int code = smoke_wait(&proc, 5000);
-    ASSERT(code == 0 || code == -1); /* 0 on clean exit, -1 if killed */
+    const int ended1 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended1);
 
     smoke_cleanup(toml);
     smoke_cleanup(log);
@@ -285,16 +299,11 @@ TEST(smoke_lua_only_starts)
     int sp = smoke_spawn(&proc, toml, log, port);
     ASSERT_EQ_INT(0, sp);
 
-    /* Let server start up */
-#ifdef _WIN32
-    Sleep(2000);
-#else
-    usleep(2000000);
-#endif
+    ASSERT(smoke_wait_for(log, "Listening on port"));
 
     smoke_stop(&proc);
-    int code = smoke_wait(&proc, 5000);
-    ASSERT(code == 0 || code == -1); /* 0 on clean exit, -1 if killed */
+    const int ended2 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended2);
 
     smoke_cleanup(toml);
     smoke_cleanup(log);
@@ -311,7 +320,8 @@ TEST(smoke_no_start_without_the_ban_list_asked_for)
     snprintf(more, sizeof(more), "%s --banlist build/tests/no_such_list.txt", toml);
 
     smoke_proc_t proc;
-    ASSERT_EQ_INT(0, smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6));
+    const int started = smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6);
+    ASSERT_EQ_INT(0, started);
     int code = smoke_wait(&proc, 5000);
     ASSERT_EQ_INT(1, code);
     ASSERT(smoke_log_contains(log, "Cannot read the ban list"));
@@ -384,14 +394,33 @@ static int hang_up(int port, int ignored, const char *log)
     int spawned = smoke_spawn(&proc, toml, log, port);
     signal(SIGHUP, before);
     if (spawned != 0) return -2;
-    for (int i = 0; i < 200 && !smoke_log_contains(log, "LAN query port"); i++)
-        usleep(50000);
-    usleep(500000);                     /* the handlers go up after that line */
+    (void)smoke_wait_for(log, "Listening on port");
     kill(proc.pid, SIGHUP);
     kill(proc.pid, SIGHUP);
     int code = smoke_wait(&proc, ignored ? 1500 : 10000);
     smoke_cleanup(toml);
     return code;
+}
+
+/* Stopped at its first word, with everything still to load. Windows has no way to ask
+ * a server without a console to stop. */
+TEST(smoke_a_stop_while_loading_ends_it_cleanly)
+{
+    const char *toml = "build/tests/smoke_early.toml";
+    const char *log  = "build/tests/smoke_early.log";
+
+    smoke_cleanup(log);
+    ASSERT_EQ_INT(0, smoke_write_file(toml, "[server]\nname = \"x\"\n"));
+    smoke_proc_t proc;
+    const int started = smoke_spawn(&proc, toml, log, SMOKE_PORT_BASE + 12);
+    ASSERT_EQ_INT(0, started);
+    ASSERT(smoke_wait_for(log, "OpenBC Server "));
+    smoke_stop(&proc);
+    const int ended3 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended3);
+    ASSERT(smoke_log_contains(log, "Server stopped."));
+    smoke_cleanup(toml);
+    smoke_cleanup(log);
 }
 
 TEST(smoke_hang_up_ends_the_server_as_ctrl_c_does)
@@ -433,6 +462,7 @@ int main(void)
     RUN(smoke_empty_module_aborts);
     RUN(smoke_wrong_extension);
 #ifndef _WIN32
+    RUN(smoke_a_stop_while_loading_ends_it_cleanly);
     RUN(smoke_hang_up_ends_the_server_as_ctrl_c_does);
     RUN(smoke_an_ignored_hang_up_stays_ignored);
 #endif

@@ -6,7 +6,7 @@
 
 --pilot-proof asks another thing: does a new pilot leave the original as it was? Both
 sides are then runs of the original, the first with one pilot and the second with
-another; in all else they have to be alike as ever.
+another; in all else they have to be alike as ever, and pilot_proof.py judges them.
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -173,11 +173,13 @@ def among(originals, ours, one_run=12, first=(), pilot_proof=False):
                for (steps, about), folder in zip(side, folders)]
               for side, folders in zip(loaded, (originals, ours))]
     differs, open_ = often(*values, scene.get("tolerance", {}))
-    there = list(grader.present(scene, True))
     kinds = grader.world_check.kinds_of(scene)
     bot = loaded[0][0][1].get("other") == "bot"
-    lack = [[why[0] for f in side for why in [grader.world_check.gaps(f, there, bot, kinds)] if why]
-            for side in (originals, ours)]
+    # Each run by who it had itself: one may have turned somebody away.
+    lack = [[why[0] for f, (steps, _) in zip(folders, side)
+             for why in [grader.world_check.gaps(
+                 f, list(grader.present(scene, True, steps)), bot, kinds)] if why]
+            for side, folders in zip(loaded, (originals, ours))]
     # A record ours lacks more often than the original does is a finding of its own.
     if len(lack[1]) * len(originals) > len(lack[0]) * len(ours):
         open_ = open_ + [f"records with a gap: original {len(lack[0])} of {len(originals)}, "
@@ -295,6 +297,11 @@ def main():
         rest, first = rest[:rest.index("--first")], rest[rest.index("--first") + 1:]
         if not first:
             sys.exit(__doc__)
+    if pilot_proof:     # every run goes in, a failed one of the new side tells too
+        word, lines = __import__("pilot_proof").judge(args[:cut], rest)
+        print(*lines, sep="\n")
+        print(f"{word}: pilot proof by shares")
+        return
     originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:
         sys.exit("no good runs on one side")

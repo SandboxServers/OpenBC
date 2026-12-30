@@ -534,6 +534,45 @@ TEST(a_bank_recharges_by_the_clock_that_drained_it)
     ASSERT(waited > whole / 4 && waited < whole * 3 / 4);
 }
 
+/* Past the distance that does full damage, the original measures to the bubble the beam
+ * meets, not to the point aimed at inside it, so it does more. */
+TEST(falloff_is_measured_to_what_the_beam_meets)
+{
+    face_off(0, 150, 0);
+    f32 to_aim = fire(3.0f);
+    ASSERT(to_aim > 0.0f);
+    face_off(0, 150, 0);
+    bc_combat_phaser_reaches(&g_shooter, g_galaxy, &g_target, g_galaxy);
+    int bank = 0;
+    while (bank < BC_MAX_PHASER_BANKS && g_shooter.phaser_reach[bank] <= 0.0f) bank++;
+    ASSERT(bank < BC_MAX_PHASER_BANKS);
+    ASSERT(g_shooter.phaser_reach[bank] < 149.0f);
+    f32 to_surface = fire(3.0f);
+    ASSERT(to_surface > to_aim * 1.005f);
+    ASSERT(to_surface < to_aim * 1.15f);
+}
+
+/* A ship in the way takes the beam, and the distance is the one to it. */
+TEST(a_ship_in_the_way_is_measured_by_its_own_distance)
+{
+    face_off(0, 150, 0);
+    bc_combat_phaser_reaches(&g_shooter, g_galaxy, &g_target, g_galaxy);
+    int bank = 0;
+    while (bank < BC_MAX_PHASER_BANKS && g_shooter.phaser_reach[bank] <= 0.0f) bank++;
+    ASSERT(bank < BC_MAX_PHASER_BANKS);
+    f32 far_reach = g_shooter.phaser_reach[bank];
+    /* Within the rated distance it does all a bank can, so more than at the far ship */
+    f32 near = bc_combat_phaser_carried(&g_shooter, g_galaxy, bank, 100.0f, 150.0f, 20.0f);
+    ASSERT(near > 150.0f);
+    /* The same distance changes nothing */
+    f32 same = bc_combat_phaser_carried(&g_shooter, g_galaxy, bank, 100.0f, 150.0f, far_reach);
+    ASSERT(fabsf(same - 100.0f) < 0.01f);
+    /* Twice as far is half as much */
+    f32 farther = bc_combat_phaser_carried(&g_shooter, g_galaxy, bank, 100.0f, 150.0f,
+                                           far_reach * 2.0f);
+    ASSERT(fabsf(farther - 50.0f) < 0.01f);
+}
+
 TEST(firing_banks_do_not_recharge)
 {
     face_off(0, 30, 0);
@@ -760,4 +799,6 @@ TEST_MAIN_BEGIN()
     RUN(torpedoes_lead_a_target_that_speeds_up);
     RUN(torpedoes_do_not_fly_for_ever);
     RUN(torpedoes_leave_from_their_tube);
+    RUN(falloff_is_measured_to_what_the_beam_meets);
+    RUN(a_ship_in_the_way_is_measured_by_its_own_distance);
 TEST_MAIN_END()

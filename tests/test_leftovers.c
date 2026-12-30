@@ -1,3 +1,4 @@
+/* ports: 22391 */
 /*
  * No server is left running by a test program that ends badly: one that is killed, one
  * that is ended by a signal as `timeout` sends it, and one that returns in the middle of
@@ -27,7 +28,8 @@ static bool answers(int ms)
     for (int waited = 0; !got && waited < ms; waited += 100) {
         bc_socket_send(&probe, &to, (const u8 *)"\\status\\", 8);
         Sleep(100);
-        got = bc_socket_recv(&probe, &from, resp, sizeof(resp)) > 0;
+        while (!got && bc_socket_recv(&probe, &from, resp, sizeof(resp)) > 0)
+            got = from.ip == to.ip && from.port == to.port;    /* not a stray packet */
     }
     bc_socket_close(&probe);
     return got;

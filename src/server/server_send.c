@@ -79,9 +79,9 @@ bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
     return queued;
 }
 
-void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len)
+bool bc_queue_system(int peer_slot, u8 type, const u8 *body, int len)
 {
-    queue_tracked(peer_slot, &g_peers.peers[peer_slot].system_out, type, body, len);
+    return queue_tracked(peer_slot, &g_peers.peers[peer_slot].system_out, type, body, len);
 }
 
 int bc_put_overdue(bc_reliable_queue_t *q, bc_outbox_t *outbox, u32 now_ms)

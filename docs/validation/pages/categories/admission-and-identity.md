@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Admission and identity |  |  | 10 | 3 |  | 10 |  | 23 |
+| Admission and identity |  |  | 11 | 2 |  | 10 |  | 23 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -18,9 +18,9 @@
 | [JOIN-17](../checks/JOIN-17.md) | To renew | Measured in paired games | Every player is told the same names and numbers as on the original, after three fixes. |
 | [JOIN-20](../checks/JOIN-20.md) | To renew | Measured in paired games | A changed multiplayer script: the original offers its own copy with OK and Cancel, ours refuses, which is deliberate because we ship no game files. |
 | [JOIN-22](../checks/JOIN-22.md) | To renew | Measured in paired games | A returning player keeps the old score on ours and starts at zero on the original, which is a decided difference. |
+| [JOIN-23](../checks/JOIN-23.md) | To renew | Measured in paired games | Full server: the original lets a returner in half-broken; ours gives them their silent seat of the same name. Decided by the owner on 2026-12-30 (DIFF-21). |
 | [JOIN-08](../checks/JOIN-08.md) | Different | Measured in paired games, not complete | A delayed or repeated ready now looks as on the original, except that after a second one the original sends some notices twice, a fault of its own. |
 | [JOIN-12](../checks/JOIN-12.md) | Different | Measured in paired games, not complete | Straight back, a player harms the original: bogus entries, crashes, newcomers refused; ours takes them back. After a minute both do. Leaving and losing the host end alike. |
-| [JOIN-23](../checks/JOIN-23.md) | Different | Measured in paired games, not complete | Returner to a full server: the original lets them in half-broken, ours refuses until 45 s. A mend is proposed on branch life/rejoin, awaiting the owner. |
 | [JOIN-01](../checks/JOIN-01.md) | In progress | Recorded notes, no paired runs | With two seats both servers take two players and turn away a third with the same text. Larger servers are not compared. |
 | [JOIN-02](../checks/JOIN-02.md) | In progress | Measured in paired games, not complete | Mostly matched in runs without graphics, which do not count; one more pair with graphics is needed. |
 | [JOIN-03](../checks/JOIN-03.md) | In progress | Measured in paired games, not complete | Reconnecting from the same address and port behaves alike. Separate addresses, and two players behind one address, are not tried. |

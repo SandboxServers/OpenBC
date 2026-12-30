@@ -148,8 +148,7 @@ The StopCloaking gate checks **`isFullyCloaked`** (NOT `tryingToCloak` as previo
 1. Set state = DECLOAKED(0)
 2. Post ET_DECLOAK_COMPLETED event
 3. If ship has shields: schedule delayed shield re-enable (delay = ShieldDelay)
-4. If any shield facing was at 0 HP: reset to 1.0 HP
-5. Restore ship visibility in scene graph
+4. Restore ship visibility in scene graph
 
 ---
 
@@ -169,7 +168,6 @@ Shield behavior is managed entirely by the cloaking code — the shield subsyste
 1. When decloaking completes (state → DECLOAKED): a **delayed event** is scheduled (delay = ShieldDelay)
 2. During the delay: shields remain disabled
 3. After the delay: shield subsystem re-enables, begins recharging normally
-4. If any facing had 0 HP: reset to 1.0 HP minimum
 
 ### Timeline Example
 
@@ -328,12 +326,11 @@ An OpenBC server implementation SHALL:
 4. **Auto-decloak on energy failure** — efficiency below threshold forces decloak
 5. **Disable shields with ShieldDelay** — delayed disable on cloak, delayed re-enable on decloak
 6. **Preserve shield HP** through cloak/decloak cycles
-7. **Reset 0 HP shield facings to 1.0** on decloak
-8. **Let ships fire** in any state but CLOAKED
-9. **Serialize cloak state** via StateUpdate flag 0x40 as a single bit
-10. **Do NOT implement opcodes 0x0E/0x0F for cloak/decloak** — these are dead code in multiplayer. Cloak state propagates exclusively via the StateUpdate CLK flag. If desired, register them as no-ops for forward compatibility.
-11. **Support IsCloaking/IsDecloaking queries** that include the ghost states (1 and 4) for API compatibility
-12. **Run visual transparency** on clients locally (server does not need to compute shimmer)
+7. **Let ships fire** in any state but CLOAKED
+8. **Serialize cloak state** via StateUpdate flag 0x40 as a single bit
+9. **Do NOT implement opcodes 0x0E/0x0F for cloak/decloak** — these are dead code in multiplayer. Cloak state propagates exclusively via the StateUpdate CLK flag. If desired, register them as no-ops for forward compatibility.
+10. **Support IsCloaking/IsDecloaking queries** that include the ghost states (1 and 4) for API compatibility
+11. **Run visual transparency** on clients locally (server does not need to compute shimmer)
 
 ---
 

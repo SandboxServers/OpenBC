@@ -1,3 +1,4 @@
+/* ports: 29995-29996 */
 #include "test_util.h"
 #include "memory_net.h"
 #include "openbc/game_builders.h"
@@ -71,7 +72,7 @@ static void join(int who)
     memcpy(ask, connect, sizeof(ask));
     ask[9] = (u8)(who + 1);
     g_guest[who].dir = BC_DIR_INIT;
-    if (bc_socket_open(&g_guest[who].sock, (u16)(TICK_PORT + 1 + who)))
+    if (bc_socket_open_at(&g_guest[who].sock, htonl(0x7F000001), (u16)(TICK_PORT + 1 + who)))
         say(&g_guest[who], TICK_PORT, ask, (int)sizeof(ask), 1);
 }
 

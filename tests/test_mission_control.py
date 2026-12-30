@@ -6,6 +6,7 @@ import collections
 import concurrent.futures
 import contextlib
 import copy
+import functools
 import gzip
 import http.client
 import http.server
@@ -532,6 +533,27 @@ class Folders(unittest.TestCase):
 
 SECRET = 'the words a session wrote'
 REAL_ROUNDS, auth.ROUNDS = auth.ROUNDS, 1000        # a busy build machine took over ten seconds for the real number
+
+
+NODE_LIMIT = 120        # seconds; its first start on a busy build machine took more than 30
+
+
+@functools.lru_cache(None)
+def node_starts():
+    """Once, with nothing to do: the first start reads Node from the disk. A script that runs out of time after
+    this is itself at fault."""
+    subprocess.run(['node', '-e', '0'], stdin=subprocess.DEVNULL, capture_output=True, timeout=NODE_LIMIT, check=True)
+
+
+def in_node(*lines):
+    """What the page's own lines say in Node. They come by stdin, which ends, and none of them may leave a timer or the like behind."""
+    node_starts()
+    end = """{ const left = process.getActiveResourcesInfo().filter(x => /Timeout|Immediate/.test(x));
+               if (left.length) { console.error('left behind: ' + left); process.exit(3); } }"""
+    got = subprocess.run(['node', '-'], input='\n'.join([*lines, end]), capture_output=True, text=True, encoding='utf-8', timeout=NODE_LIMIT)
+    if got.returncode:
+        raise AssertionError(f'Node ended with {got.returncode}: {got.stderr[-2000:]}')
+    return got.stdout
 
 
 def serve(test, server):
@@ -2015,13 +2037,22 @@ class Designs(unittest.TestCase):
                     self.assertIn("typeof Dauntless !== 'undefined'", line, name)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_a_script_that_would_not_end_is_named(self):
+        self.assertEqual(in_node("console.log('a');", "console.log('é');"), 'a\né\n')
+        for script, says in (('setInterval(() => {}, 1000);', 'left behind: Timeout'), ("throw new Error('no such line');", 'no such line')):
+            with self.assertRaisesRegex(AssertionError, says):
+                in_node(script)
+        with unittest.mock.patch(f'{__name__}.NODE_LIMIT', 1), self.assertRaises(subprocess.TimeoutExpired):
+            in_node('for (;;) {}')
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_a_name_with_markup_in_it_is_shown_as_text(self):
         """A scene's name is whatever somebody started the server with; the front page and the list of battles show it."""
         def line(name, start):
             return next(x for x in flights.read_text(os.path.join(web.STATIC, name)).split('\n') if x.startswith(start))
         script = '\n'.join([line('app.js', 'const esc = '), line('app.js', 'const det = '), line('designs/dauntless.js', 'const kind = '),
                             'const evil = \'"><b>x</b>\';', "console.log(kind({scene: evil}) + det(evil, 'sess ' + evil, '', ''));"])
-        said = subprocess.run(['node', '-'], input=script, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        said = in_node(script)
         self.assertIn('&lt;b&gt;x', said)
         self.assertNotIn('<b>', said)
 
@@ -2047,7 +2078,7 @@ class Designs(unittest.TestCase):
             const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
             show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
             console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
-        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        said = in_node(*script)
         *said, words = said.strip().split('\n')
         self.assertEqual([x.strip() for x in said],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
@@ -2066,7 +2097,7 @@ class Designs(unittest.TestCase):
             show(['a', '<i>held</i>', 1]);
             show();
             show(['a', 'refused: its <pilot>', 4], ['b', gone, 1]);"""]
-        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout.split('\n')
+        said = in_node(*script).split('\n')
         self.assertIn("|23 waiting fights can't start right now|9| waiting for proof", said[0])
         self.assertIn('|11| waiting for a machine that is paused or silent|3| no machine takes them as things are|', said[0])
         self.assertIn('not heard from, or paused: 8 of a, 3 of b|', said[0])
