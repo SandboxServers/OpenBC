@@ -42,6 +42,7 @@
 #   linger=N      without a ship, wait N seconds before taking a new one
 #   tally=1       once it flies, count the None each of the engine's text getters
 #                 hands back and who asked (CountNones.py), and say so once a minute
+#   paths=1       every tick, where each torpedo and bolt in flight is
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -71,7 +72,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -262,6 +263,26 @@ def TopWindowInitialized(pTopWindow):
 
 
 # Nothing is heard, whatever the settings of this copy.
+# path: the game's time, torpedo, who fired it, where it is
+def Paths():
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame):
+        return
+    pShip = pGame.GetPlayer()
+    if pShip is None or App.IsNull(pShip):
+        return
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet):
+        return
+    for pObject in pSet.GetClassObjectList(App.CT_TORPEDO):
+        pTorp = App.Torpedo_Cast(pObject)
+        if pTorp is None or App.IsNull(pTorp):
+            continue
+        vAt = pTorp.GetWorldLocation()
+        Log("path", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pTorp.GetObjID(),
+            pTorp.GetParentID(), "%.3f %.3f %.3f" % (vAt.x, vAt.y, vAt.z))
+
+
 def Tally():
     global g_iTally, g_iFrom
     import sys
@@ -408,6 +429,8 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
+        if Order("paths", "0") == "1" and g_sState == "flying":
+            Paths()
         if Order("tally", "0") == "1" and g_sState == "flying":
             Tally()
         if Order("gone", "0") == "1" and g_sState == "flying":
@@ -1535,6 +1558,20 @@ def Act(pShip, sWhat, lArgs):
         for sKey, iCount in dSeen.items():
             lSeen.append("%s=%d" % (sKey, iCount))
         Log("bolts", string.join(lSeen, ";"))
+        return "done"
+    if sWhat == "volley" or sWhat == "ceasefire":
+        # The torpedo trigger alone, with the spread asked for (0 single, 1 dual,
+        # 2 quad), the ship not turned.
+        pTorps = pShip.GetTorpedoSystem()
+        if pTorps is None or App.IsNull(pTorps):
+            return "no torpedoes"
+        if sWhat == "ceasefire":
+            pTorps.StopFiring()
+            return "done"
+        pTorps.SetFiringChainMode(string.atoi(lArgs[0]))
+        vCentre = App.TGPoint3()
+        vCentre.SetXYZ(0, 0, 0)
+        pTorps.StartFiring(pShip.GetTarget(), vCentre)
         return "done"
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again

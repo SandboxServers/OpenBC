@@ -37815,5 +37815,491 @@
      }
     ]
    }
+  ],
+  "namedpaths": [
+   {
+    "version": 1,
+    "about": "A third player fires dual and quad volleys past two others at a ship well off its bow: each records where every torpedo is, ten times a second. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 4,
+     "Alpha": {
+      "ship": 5,
+      "at": "-60 -80 0",
+      "team": 0,
+      "paths": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "60 -80 0",
+      "team": 0,
+      "paths": 1
+     },
+     "Gamma": {
+      "ship": 5,
+      "at": "0 0 0",
+      "team": 0,
+      "paths": 1
+     },
+     "server args": [
+      "--named-shots-after",
+      "0",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "limits": {}
+    },
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 1100 galaxy 150,260,0 0 Delta 127.0.0.13",
+      "watch": 10,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Gamma",
+      "watch": 15,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma target Delta",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma volley 2",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "gamma ceasefire",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

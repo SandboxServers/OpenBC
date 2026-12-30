@@ -939,6 +939,8 @@ def run(a):
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
+            elif words[0] == "gamma":
+                answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
                 answer = beta.act(" ".join(words[1:]))
                 if a.other == "bot" and answer == "done":   # the pilot's word for it
