@@ -131,7 +131,7 @@ TEST(checksum_resp_roundtrip)
     ASSERT_EQ(len, 10 + 2 + 16 + 1);
 
     /* Parse it back with the server's parser */
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 0);
     ASSERT_EQ(resp.ref_hash, 0xDEADBEEF);
@@ -162,7 +162,7 @@ TEST(checksum_resp_recursive_roundtrip)
         top_files, 1, subdirs, 1);
     ASSERT(len > 0);
 
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 2);
     ASSERT_EQ(resp.ref_hash, 0);  /* ref_hash only present in round 0 */
@@ -182,7 +182,7 @@ TEST(checksum_final_roundtrip)
     int len = bc_client_build_checksum_final(buf, sizeof(buf), 0xFACEFACE);
     ASSERT(len == 9);  /* [0x21][0xFF][dir:4][fc:2][sc:1] — no ref_hash */
 
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 0xFF);
     ASSERT_EQ(resp.ref_hash, 0);  /* ref_hash only present in round 0 */
@@ -236,7 +236,7 @@ TEST(scan_and_build_roundtrip)
     ASSERT(len > 0);
 
     /* Parse with server parser */
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 0);
     /* dir_hash is the requested path without its trailing slash */

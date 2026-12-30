@@ -82,15 +82,20 @@ f32 bc_ship_sensor_range(const bc_ship_state_t *ship, const bc_ship_class_t *cls
 }
 
 bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
-                         const bc_ship_state_t *target, bool in_nebula)
+                         const bc_ship_state_t *target, bool in_nebula,
+                         f32 nebula_sensors)
 {
     if (!bc_ship_sees(observer, cls) || target->cloak_state == BC_CLOAK_CLOAKED)
         return false;
     int i = find_sensors(cls);
     if (observer->power_pct[i] > 120 && !in_nebula) return true;
     if (cls->sensor_range <= 0.0f) return true;
-    return bc_vec3_len(bc_vec3_sub(target->pos, observer->pos)) <=
-           bc_ship_sensor_range(observer, cls);
+    f32 range = bc_ship_sensor_range(observer, cls);
+    if (in_nebula && nebula_sensors < 1.0f) {
+        if (observer->power_pct[i] > 100) range *= 100.0f / (f32)observer->power_pct[i];
+        range *= nebula_sensors;
+    }
+    return bc_vec3_len(bc_vec3_sub(target->pos, observer->pos)) <= range;
 }
 
 bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls)

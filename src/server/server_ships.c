@@ -10,6 +10,7 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -20,7 +21,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STARBASE_SPECIES 30
 #define STARBASE_TEAM    1      /* the defenders */
 
 /* How often the starbase has been made again: each time it has a new id, as on the
@@ -87,10 +87,11 @@ static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
 void bc_server_ships_start(void)
 {
     g_end_said = false;
-    if (!g_registry_loaded || !g_map_name || !strstr(g_map_name, "Mission5")) return;
-    int idx = bc_registry_find_ship_index(&g_registry, STARBASE_SPECIES);
+    const int species = bc_mode()->starbase;
+    if (!g_registry_loaded || !species) return;
+    int idx = bc_registry_find_ship_index(&g_registry, (u16)species);
     if (idx < 0 || g_system_index < 1 || g_system_index >= SYSTEM_TABLE_SIZE) {
-        LOG_WARN("game", "Mission5 without a starbase: the data has none");
+        LOG_WARN("game", "No starbase in this mission: the data has no ship %d", species);
         return;
     }
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);

@@ -281,6 +281,18 @@ static f32 hull_extent(const bc_hull_shape_t *h)
     return bc_vec3_len(corner);
 }
 
+/* How far a hull's solid can reach from the middle of one of its cells, by which the
+ * nearest of it is told: the rest of the cell, and a cube of the solid beyond that. A
+ * starbase's cells and cubes are both several units. */
+static f32 solid_past_middle(const bc_hull_shape_t *h)
+{
+    bc_vec3_t past = {
+        (h->high.x - h->low.x) / (f32)h->cells[0] * 0.5f + h->solid_cube,
+        (h->high.y - h->low.y) / (f32)h->cells[1] * 0.5f + h->solid_cube,
+        (h->high.z - h->low.z) / (f32)h->cells[2] * 0.5f + h->solid_cube };
+    return bc_vec3_len(past);
+}
+
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count)
 {
@@ -293,14 +305,15 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
                                    : (bc_vec3_t){ 1.0f, 0.0f, 0.0f };
         /* From beyond all of the hull inward: a hull has hollows, and a place in one
          * is clear of it without being a way out. */
-        f32 clear = hull_extent(&o->cls->hull) + reach + START_ROOM, t = clear;
+        f32 room = reach + START_ROOM + solid_past_middle(&o->cls->hull);
+        f32 t = hull_extent(&o->cls->hull) + room;
         bc_hull_pose_t its = { o->cls, o->pos, o->fwd, o->up };
         bool moved = false;
         while (t > at) {
             f32 next = fmaxf(t - START_STEP, at);
             bc_vec3_t point;
             if (bc_hull_nearest(&its, bc_vec3_add(o->pos, bc_vec3_scale(out, next)),
-                                &point) < reach + START_ROOM) {
+                                &point) < room) {
                 moved = true;
                 break;
             }

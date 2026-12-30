@@ -10,7 +10,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import stock_controls   # noqa: E402
 
 READ = 2    # how a recording is read; what was kept of another way is read again
-KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit', 'capture', 'machine info', 'reference_build', 'client_build', 'menus', 'mod')
+KEPT = ('scene', 'server', 'openbc_build', 'speed', 'other', 'began', 'no_draw', 'pilot', 'link', 'helper', 'client_scripts', 'within limit', 'capture', 'machine info', 'reference_build', 'client_build', 'menus', 'mod',
+        'game start ms')
 SHIP = re.compile(r'ship initialized: (\w+)')
 
 

@@ -2,13 +2,17 @@
 #include "event_message.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
+#include "openbc/log.h"
 #include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_door.h"
 #include "openbc/server_handshake.h"
+#include "openbc/server_mode.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "openbc/server_send.h"
+#include "openbc/log.h"
 #include "server_console.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
@@ -16,6 +20,12 @@
 #include <string.h>
 #include <stdio.h>
 #include "openbc/telemetry.h"
+
+#ifdef _WIN32
+#  include <direct.h>
+#else
+#  include <sys/stat.h>
+#endif
 
 /*
  * What a player who joins is told of the holes in the hulls, with the server's own
@@ -1009,6 +1019,157 @@ TEST(a_client_fires_no_weapon_its_ship_does_not_have)
 
     bc_reliable_clear(heard);
     p->has_ship = false;
+}
+
+/* Shots that arrive together all count up to what the ship's own weapons can hold. */
+TEST(a_salvo_counts_up_to_what_the_ship_can_fire)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    g_game_ended = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    const i32 mine = bc_make_ship_id(0);
+    int idx = bc_registry_find_ship_index(&g_registry, 7);
+    bc_ship_class_t *cls = &g_registry.ships[idx];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->state = PEER_IN_GAME;
+    p->has_ship = false;
+    p->object_id = -1;
+    bc_ship_state_t ship;
+    u8 create[512];
+    bc_ship_init(&ship, cls, idx, mine, 0, 0);
+    int len = bc_ship_build_create(&ship, cls, NULL, true, "Mine",
+                                   g_system_table[g_system_index].key, create, sizeof(create));
+    bc_handle_payload(1, create, len);
+    ASSERT(p->has_ship);
+    i32 tube = 0;
+    for (int i = 0; i < cls->subsystem_count && !tube; i++)
+        if (strcmp(cls->subsystems[i].type, "torpedo_tube") == 0)
+            tube = p->ship.subsys_obj_id[i];
+    ASSERT(tube != 0);
+
+    /* Eight, as always, from a stock ship; a mod's with 27 tubes fires them all. */
+    static const int HOLDS[] = { 0, 27 };
+    for (int k = 0; k < 2; k++) {
+        if (HOLDS[k]) cls->torpedo_burst = HOLDS[k];
+        bc_torpedo_mgr_init(&g_torpedoes);
+        p->last_torpedo_time[0] = bc_ms_now() - 60000u;
+        for (int i = 0; i < 40; i++) {
+            u8 msg[18] = { BC_OP_TORPEDO_FIRE };
+            memcpy(msg + 1, &tube, 4);
+            msg[7] = 0x7f;                      /* ahead */
+            bc_handle_payload(1, msg, sizeof(msg));
+        }
+        int flying = 0;
+        for (int i = 0; i < BC_MAX_TORPEDOES; i++) flying += g_torpedoes.torpedoes[i].active;
+        ASSERT(flying == (HOLDS[k] ? HOLDS[k] : 8));
+    }
+    bc_torpedo_mgr_init(&g_torpedoes);
+    p->has_ship = false;
+}
+
+/* A mod's missions are what its data says they are, not what their names look like. */
+TEST(a_mission_is_what_its_data_says)
+{
+    static const struct { const char *script; bool teams; int base; } OWN[] = {
+        { "Multiplayer.Episode.Mission1.Mission1", false, 0 },
+        { "Multiplayer.Episode.Mission2.Mission2", true, 0 },
+        { "Multiplayer.Episode.Mission3.Mission3", true, 0 },
+        { "Multiplayer.Episode.Mission5.Mission5", true, 30 },
+        { "Multiplayer.Episode.Mission21.Mission21", false, 0 },
+        { "Multiplayer.Episode.Mission51.Mission51", false, 0 },
+    };
+    const char *was = g_map_name;
+    char why[700];
+    for (size_t i = 0; i < sizeof(OWN) / sizeof(OWN[0]); i++) {
+        g_map_name = OWN[i].script;
+        ASSERT_EQ(bc_mode_load("data/vanilla-1.1", why, sizeof(why)), i < 4);
+        ASSERT_EQ(bc_mode_load(NULL, why, sizeof(why)), i < 4);
+        ASSERT(i < 4 || strstr(why, "says nothing about it"));
+        ASSERT_EQ(bc_mode()->teams, OWN[i].teams);
+        ASSERT_EQ(bc_mode()->starbase, OWN[i].base);
+        ASSERT(!bc_mode()->spectators);
+    }
+
+    const char *path = "test_mode_data/gamemodes/mission51.json";
+#ifdef _WIN32
+    _mkdir("test_mode_data");
+    _mkdir("test_mode_data/gamemodes");
+#else
+    mkdir("test_mode_data", 0755);
+    mkdir("test_mode_data/gamemodes", 0755);
+#endif
+    FILE *f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("{\"script\":\"Multiplayer.Episode.Mission51.Mission51\",\"teams\":true,"
+          "\"starbase\":7,\"spectators\":true,\"short_name\":\"MINE\"}", f);
+    fclose(f);
+    bool loaded = bc_mode_load("test_mode_data", why, sizeof(why));
+    bc_mode_t mode = *bc_mode();
+
+    /* Nobody finds a deathmatch in the place of a mission that cannot be read. */
+#define ITS "{\"script\":\"Multiplayer.Episode.Mission51.Mission51\","
+    static const struct { const char *text, *why; } WRONG[] = {
+        { "", "it is damaged" },
+        { ITS "\"teams\":true", "it is damaged" },
+        { "[1, 2]", "it is damaged" },
+        { "{\"teams\":true}", "which script" },
+        { "{\"script\":\"Multiplayer.Episode.Mission5.Mission5\",\"teams\":true}", "another script" },
+        { ITS "\"unsupported\":\"it starts with a message nobody knows\"}", "a message nobody knows" },
+        { ITS "\"starbase\":12}", "teams" },
+        { ITS "\"teams\":\"yes\"}", "teams" },
+        { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":7.9}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":-0.5}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
+        { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
+    };
+#undef ITS
+    size_t refused = 0;
+    for (size_t i = 0; i < sizeof(WRONG) / sizeof(WRONG[0]); i++) {
+        f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fputs(WRONG[i].text, f);
+        fclose(f);
+        bool ok = bc_mode_load("test_mode_data", why, sizeof(why));
+        if (!ok && strstr(why, WRONG[i].why)) refused++;
+        else printf("%s gave %d %s\n", WRONG[i].text, ok, why);
+    }
+    /* A mod's data has to say it of the original's names too: its rules may be others. */
+    g_map_name = OWN[0].script;
+    ASSERT(!bc_mode_load("test_mode_data", why, sizeof(why)));
+    g_map_name = OWN[5].script;
+    f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("{\"script\":\"Multiplayer.Episode.Mission51.Mission51\",\"teams\":true,"
+          "\"spectators\":true}", f);
+    fclose(f);
+    ASSERT(bc_mode_load("test_mode_data", why, sizeof(why)));
+    ASSERT_EQ(refused, sizeof(WRONG) / sizeof(WRONG[0]));
+
+    /* The start message of such a mission ends in one more byte. */
+    one_ship();
+    bc_reliable_queue_t *out = &g_peers.peers[1].reliable_out;
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    int len[2] = { 0, 0 };
+    for (int k = 0; k < 2; k++) {
+        if (k) g_map_name = OWN[0].script;
+        g_peers.peers[1].state = PEER_LOBBY;
+        bc_reliable_clear(out);
+        bc_handle_payload(1, ready, sizeof(ready));
+        for (const bc_reliable_entry_t *e = out->first; e; e = e->next)
+            if (e->data[5] == BC_MSG_MISSION_INIT) len[k] = e->len;
+    }
+    remove(path);
+    g_map_name = was;
+    ASSERT(loaded);
+    ASSERT(mode.teams && mode.starbase == 7 && mode.spectators);
+    ASSERT(strcmp(mode.short_name, "MINE") == 0);
+    ASSERT(len[1] > 0);
+    ASSERT_EQ(len[0], len[1] + 1);
 }
 
 /* Create object 0x02, and a 0x03 too short to say what ship it is, are not passed on
@@ -2408,6 +2569,8 @@ TEST_MAIN_BEGIN()
     RUN(the_starbase_is_turned_any_way);
     RUN(a_client_fires_only_what_is_its_own);
     RUN(a_client_fires_no_weapon_its_ship_does_not_have);
+    RUN(a_salvo_counts_up_to_what_the_ship_can_fire);
+    RUN(a_mission_is_what_its_data_says);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);

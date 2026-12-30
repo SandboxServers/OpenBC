@@ -208,6 +208,9 @@ def case_judging(repo, base):
         os.remove(table)
         refused = renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
         assert [x["verdict"] for x in refused] == ["REFERENCE INVALID"], refused
+        rows = len(renew.read_table(table))
+        renew.judge_runs(jobs, folder, table, str, compared, lambda run: False)
+        assert len(renew.read_table(table)) == rows, "the same said again is not written again"
         os.makedirs(os.path.join(folder, "b2"))
         with open(os.path.join(folder, "b2", "run.json"), "w", encoding="utf-8") as f:
             f.write('{"server": "ours", "scene": "s v"}')
@@ -359,26 +362,48 @@ def case_alerts_compare_one_kind_of_machine():
     version = scenes.name_of(scene, scenes.SCENES[scene][-1])
     for run in Recorded.runs.values():
         run["scene"] = version
-    names = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
-    assert [n[:-1] for n in names[:6]] == ["Windows-10-a"] * 3 + ["Windows-11-a"] * 3
-    for name, run in Recorded.runs.items():
-        run["no_draw"] = 64 if name.endswith("0") else None
+    # it switches shields: originals with the fixed start are not taken, however many
+    assert renew.switches(version) and renew.references(Recorded(), version, 1, takes=lambda run: True)[0] == []
+    for i, run in enumerate(Recorded.runs.values()):
+        run["game start ms"], run["no_draw"] = [1000 + i], 64 if run["mtime"] == 0 else None
+    drawn = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
+    assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
     undrawn = renew.references(Recorded(), version, 1, takes=lambda run: True, drawn=False)[0]
-    assert undrawn[0] == "Windows-10-a0" and undrawn[3] == "Windows-11-a0", undrawn
+    assert sorted(undrawn[:2]) == ["Windows-10-a0", "Windows-11-a0"], undrawn
+    # in a scene that switches nothing the two kinds of start are no one set, and a job
+    # whose references drew theirs is flown so
+    quiet = next(n for n in scenes.SCENES if not renew.switches(n))
+    current = scenes.name_of(quiet, scenes.SCENES[quiet][-1])
+
+    class Judge:
+        records = None
+        recorded = Recorded()
+    Judge.recorded.runs = {f"{kind}{i}": dict(Recorded.runs["Windows-10-a1"], scene=current, mtime=i,
+                                              **{"game start ms": [i] if kind == "drawn" else None})
+                           for kind, count in (("fixed", 2), ("drawn", 4)) for i in range(count)}
+    found = renew.references(Judge.recorded, current, 1, takes=lambda run: True)[0]
+    assert sorted(found) == [f"drawn{i}" for i in range(4)], found
+    real, renew.references = renew.references, lambda recorded, c, s, drawn=True: (found, {})
+    try:
+        assert renew.plan(Judge, [{"scene": current, "checks": []}], tempfile.gettempdir())[0]["starts"] is True
+    finally:
+        renew.references = real
     two = Recorded()
     two.runs = {f"{h}{i}": dict(Recorded.runs["Windows-10-a1"], helper=h, mtime=t + i, no_draw=n)
                 for h, t, n in (("drawn", 0, None), ("undrawn", 100, 64)) for i in range(3)}
     assert renew.references(two, version, 1, takes=lambda run: True)[1]["helper"] == "drawn"
     assert renew.references(two, version, 1, takes=lambda run: True, drawn=False)[1]["helper"] == "undrawn"
-    drawn = renew.references(Recorded(), version, 1, takes=lambda run: True)[0]
-    assert len(drawn) == 8 and not any(n.endswith("0") for n in drawn), drawn
-    system, some = renew.one_kind(Recorded(), names)
-    assert system == "Windows-10-" and {n[:-1] for n in some} == {"Windows-10-a"} and len(some) >= 3
-    server = Recorded()
-    server.runs = {f"s{i}": {"machine info": {"system": "Windows-2022Server-10.0"}} for i in range(3)}
-    assert renew.one_kind(server, list(server.runs))[0] == "Windows-2022Server-"
-    system, some = renew.one_kind(Recorded(), [n for n in names if "-11-" in n] + names[:2])
-    assert system == "Windows-11-" and {n[:-1] for n in some} == {"Windows-11-a"} and len(some) >= 3
+    ten = {"machine info": {"system": "Windows-10-a"}}
+    assert renew.stock_controls.silent_at_alert_0(ten)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "farm"))
+    fleet = importlib.util.spec_from_file_location(     # the farm's own renew.py, by another name
+        "farm_renew", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "farm", "renew.py"))
+    fleet_module = importlib.util.module_from_spec(fleet)
+    fleet.loader.exec_module(fleet_module)
+    flown = fleet_module.wanted({"jobs": [{"scene": "a", "ours": 1, "originals": 0, "speed": 1, "drawn": True, "starts": True},
+                                          {"scene": "b", "ours": 1, "originals": 0, "speed": 1, "drawn": True}]})
+    assert [(r["scene"], r["starts"]) for r in flown if r["server"] == "ours"] == [("a", True), ("b", False)]
+    assert not renew.stock_controls.silent_at_alert_0(dict(ten, **{"game start ms": [1]}))
     with tempfile.TemporaryDirectory() as tmp:
         for name, server, machine in (("a", "stock", "Windows-10-a"), ("b", "stock", "Windows-11-a"), ("c", "ours", "Windows-11-a")):
             os.mkdir(os.path.join(tmp, name))
@@ -694,6 +719,8 @@ def case_review_of_238():
     assert body(off) == body(off.replace("a();", "c();"))
     assert areas.of_function("bot_mind_tick", "src/bot/bot_mind.c") == ["bot"]
     assert areas.of_function("main", "src/bot/replay.c") == [areas.NOTHING]
+    assert "hits" in areas.of_function("is_wreck", "src/server/server_dispatch.c")
+    assert "round" in areas.of_function("take", "src/server/server_mode.c")
     with tempfile.TemporaryDirectory() as folder:
         os.makedirs(os.path.join(folder, "a"))
         with open(os.path.join(folder, "a", "run.json"), "w", encoding="utf-8") as f:

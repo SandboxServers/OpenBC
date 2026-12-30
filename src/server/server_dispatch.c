@@ -4,6 +4,7 @@
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -161,6 +162,23 @@ int find_peer_by_object(i32 object_id)
     if (peer_slot >= BC_MAX_PLAYERS) return -1;
     if (!g_peers.peers[peer_slot].has_ship) return -1;
     return peer_slot;
+}
+
+/* A lost ship while it burns down. */
+static bool is_wreck(const bc_peer_t *p)
+{
+    return !p->has_ship && p->ship.dying_time > 0.0f;
+}
+
+/* The number must be the very ship's: a seat's next ship has another from the same
+ * range, and what was meant for the old one is not the new one's. */
+int find_hit_ship(i32 object_id)
+{
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->ship.object_id == object_id && (p->has_ship || is_wreck(p))) return i;
+    }
+    return -1;
 }
 
 f32 bc_powered_efficiency(const bc_ship_state_t *ship,
@@ -463,7 +481,7 @@ static void broadcast_team_scores(void)
 
 bool bc_mission_limit_rules(void)
 {
-    if (!strstr(g_map_name, "Mission5") || !g_use_score_limit) return false;
+    if (!bc_mode()->starbase || !g_use_score_limit) return false;
     g_use_score_limit = false;
     return true;
 }
@@ -474,7 +492,7 @@ static void check_limit_after_kill(void)
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
-    if (strstr(g_map_name, "Mission5")) {
+    if (bc_mode()->starbase) {
         if (g_team_kills[1] >= g_frag_limit)
             end_or_say_again(BC_END_REASON_FRAG_LIMIT, "frag_limit");
         return;
@@ -644,7 +662,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
             u8 team = g_player_teams[killer_slot];
             if (g_team_mode && team < 2) g_team_kills[team]++;
         }
-    } else if (!base && strstr(g_map_name, "Mission5") && g_player_teams[victim_slot] == 0) {
+    } else if (!base && bc_mode()->starbase && g_player_teams[victim_slot] == 0) {
         /* Only where team 1 defends the starbase: an attacker lost to nobody, by its own
          * hand or a collision, counts for the defenders. Elsewhere it counts for nobody. */
         g_team_kills[1]++;
@@ -1051,7 +1069,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     bc_peer_t *peer = &g_peers.peers[slot];
 
     /* The game's own explosion script burns a ship for 5 to 14.9 seconds. */
-    f32 seconds = 5.0f + (f32)(rand() % 100) / 10.0f;
+    f32 seconds = g_registry.burn_least + (f32)(rand() % 100) * g_registry.burn_more / 100.0f;
 
     u8 expl[25];
     int len = bc_build_python_exploding_event(
@@ -1246,7 +1264,10 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     bc_peer_t *target = &g_peers.peers[target_slot];
-    if (!target->has_ship || !target->ship.alive || damage <= 0.0f) return 0.0f;
+    /* A burning ship is still hit, and only that: no points, events or second death. */
+    bool wreck = is_wreck(target);
+    if ((!wreck && (!target->has_ship || !target->ship.alive)) || damage <= 0.0f)
+        return 0.0f;
 
     const bc_ship_class_t *shooter_cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
@@ -1285,12 +1306,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
-     * hurts a system or is more than the ship had left. Without a hull shape the
-     * health lost has to do. */
-    if (!target_cls->hull.known) {
-        hits.shields = fmaxf(shield_before - total_shields(&target->ship), 0.0f);
-        hits.hull = fmaxf(hull_before - target->ship.hull_hp, 0.0f);
-    }
+     * hurts a system or is more than the ship had left. */
+    if (!target_cls->hull.known)
+        bc_combat_count_hit(&hits, damage, shield_before - total_shields(&target->ship),
+                            memcmp(hp_snap, target->ship.subsystem_hp, sizeof(hp_snap)) != 0 ||
+                            target->ship.hull_hp < hull_before);
 
     if (bc_tel_on) {
         TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
@@ -1322,6 +1342,8 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
                   "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
                   damage, hits.facing, hits.hull);
+    if (wreck) return hits.flies_on;
+
     /* Whose torpedo comes in just after they rejoined has no ship yet. */
     if (!gone_number)
         record_damage_ledger(shooter_slot, target_slot,
@@ -1353,6 +1375,19 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     return hits.flies_on;
 }
 
+/* The pulse cannon a message names, or NULL if the ship has none such in one piece. */
+static const bc_subsystem_def_t *pulse_weapon(const bc_peer_t *shooter, i32 id)
+{
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, shooter->class_index);
+    const bc_subsystem_def_t *weapon = NULL;
+    for (int i = 0; cls && i < cls->subsystem_count; i++)
+        if (shooter->ship.subsys_obj_id[i] == id && shooter->ship.subsystem_hp[i] > 0.0f &&
+            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
+            weapon = &cls->subsystems[i];
+    return weapon;
+}
+
 /* Let a pulse fly: a projectile like a torpedo, but one that cannot steer, so it is sent
  * to where its target will be, as the original does on receiving it (CreateNetPulse): the
  * direction in the message only counts without a target. Says false if the ship cannot
@@ -1361,13 +1396,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     const bc_ship_state_t *ship = &shooter->ship;
-    const bc_ship_class_t *cls =
-        bc_registry_get_ship(&g_registry, shooter->class_index);
-    const bc_subsystem_def_t *weapon = NULL;
-    for (int i = 0; cls && i < cls->subsystem_count; i++)
-        if (ship->subsys_obj_id[i] == ev->shooter_id && ship->subsystem_hp[i] > 0.0f &&
-            strcmp(cls->subsystems[i].type, "pulse_weapon") == 0)
-            weapon = &cls->subsystems[i];
+    const bc_subsystem_def_t *weapon = pulse_weapon(shooter, ev->shooter_id);
     const bc_projectile_def_t *kind =
         weapon ? bc_registry_find_projectile(&g_registry, weapon->projectile) : NULL;
     if (!kind) return false;
@@ -1416,7 +1445,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     i32 id;
     int slot = target_slot;
     if (nearest_ship(shooter_slot, from, to, &id, &point))
-        slot = find_peer_by_object(id);
+        slot = find_hit_ship(id);
     g_beam_missed = "reached";
     if (bc_world_stops(&g_world, from, point, true, &rock)) {
         g_beam_missed = "a body is in the way";
@@ -1469,7 +1498,7 @@ static void release_phasers(int shooter_slot)
 {
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     i32 target_id = shooter->ship.phaser_target_id;
-    int target_slot = target_id >= 0 ? find_peer_by_object(target_id) : -1;
+    int target_slot = target_id >= 0 ? find_hit_ship(target_id) : -1;
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
     if (target && target->object_id != target_id) target = NULL;
@@ -1590,7 +1619,7 @@ static void note_start_firing(int peer_slot, const u8 *payload, int len)
     if (!cls || !bc_combat_is_phaser_group(&peer->ship, cls, ev.weapon_id))
         return;
 
-    int target_slot = find_peer_by_object(ev.target_id);
+    int target_slot = find_hit_ship(ev.target_id);
     if (target_slot < 0 || target_slot == peer_slot) {
         release_phasers(peer_slot);
         return;
@@ -1664,10 +1693,11 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
 
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, shooter->class_index);
-    int target_slot = find_peer_by_object(shooter->ship.phaser_target_id);
+    int target_slot = find_hit_ship(shooter->ship.phaser_target_id);
     const bc_ship_state_t *target =
         target_slot >= 0 ? &g_peers.peers[target_slot].ship : NULL;
-    if (!cls || !target || !target->alive ||
+    /* A dying ship is still held: the original's banks let go of what is gone, not dead. */
+    if (!cls || !target || (!target->alive && !is_wreck(&g_peers.peers[target_slot])) ||
         target->object_id != shooter->ship.phaser_target_id ||
         !bc_cloak_can_fire(&shooter->ship)) {
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
@@ -1697,7 +1727,7 @@ f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
                    void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(ship_id);
+    int slot = find_hit_ship(ship_id);
     if (slot < 0) return 0.0f;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
 
@@ -1731,12 +1761,13 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data)
 {
     (void)user_data;
-    int slot = find_peer_by_object(target_id);
+    int slot = find_hit_ship(target_id);
     if (slot < 0) return false;
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    /* A respawned ship is not the one that was fired at. */
-    if (!g_peers.peers[slot].has_ship || !ship->alive ||
-        ship->object_id != target_id)
+    /* A respawned ship is not the one that was fired at. A dying one is homed on. */
+    bool there = is_wreck(&g_peers.peers[slot]) ||
+                 (g_peers.peers[slot].has_ship && ship->alive);
+    if (!there || ship->object_id != target_id)
         return false;
     out->point = bc_combat_ship_to_world(ship, aim);
     out->vel = ship->vel;
@@ -1770,7 +1801,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        if (i == shooter_slot || !p->has_ship || !p->ship.alive) continue;
+        if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, p->class_index);
         if (!cls) continue;
@@ -1820,7 +1851,7 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, victim->class_index);
     if (!cls) return false;
-    bool wreck = !victim->has_ship && victim->ship.dying_time > 0.0f;
+    bool wreck = is_wreck(victim);
     if (!wreck && (!victim->has_ship || !victim->ship.alive)) return false;
     if (cls->server_only) return false;     /* the starbase takes none, as in Mission5 */
 
@@ -1947,13 +1978,9 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     }
     if (!sender_is_target) return "ignored: the other ship reports this one";
 
-    int target_slot = find_peer_by_object(cev->target_object_id);
+    int target_slot = find_hit_ship(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
                     ? find_peer_by_object(cev->source_object_id) : -1;
-    /* The sender's own wreck goes on colliding while it burns. */
-    if (target_slot < 0 && !peer->has_ship && peer->ship.dying_time > 0.0f &&
-        peer->ship.object_id == cev->target_object_id)
-        target_slot = peer_slot;
     if (target_slot < 0) return "ignored: unknown ship";
 
     const bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
@@ -2779,11 +2806,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (g_registry_loaded && peer->has_ship) {
             show_who_fires(&peer->ship);
 
-            /* A ship may fire a torpedo every 0.3 s on average. Shots held up on
-             * the way arrive together, so up to eight may come at once: the time
-             * is that up to which the shots so far are paid for. */
+            /* A ship may fire a torpedo every 0.3 s on average, or as fast as its
+             * tubes load. Shots held up on the way arrive together, so up to eight,
+             * or all its tubes hold, may come at once: the time is that up to which
+             * the shots so far are paid for. */
             {
-                const u32 shot_ms = 300, saved_ms = 8 * shot_ms;
+                const bc_ship_class_t *cls =
+                    bc_registry_get_ship(&g_registry, peer->class_index);
+                const u32 shot_ms = cls ? cls->torpedo_ms : 300;
+                const u32 saved_ms = (cls ? (u32)cls->torpedo_burst : 8) * shot_ms;
                 u32 now = bc_ms_now();
                 u32 *paid = &peer->last_torpedo_time[0];
                 if (now - peer->violation_window_start >= 60000u) {
@@ -2815,7 +2846,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                     (bc_vec3_t){ev.vel_x, ev.vel_y, ev.vel_z});
 
                 int target_slot = ev.has_target
-                                ? find_peer_by_object(ev.target_id) : -1;
+                                ? find_hit_ship(ev.target_id) : -1;
                 const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
                     : bc_registry_get_ship(&g_registry,
                                            g_peers.peers[target_slot].class_index);
@@ -2855,10 +2886,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         show_who_fires(&peer->ship);
 
-        /* Each cannon may fire once in 0.25 s on average. Shots held up on the way
-         * arrive together: the time is that up to which they are paid for. */
+        /* Each cannon may fire once in 0.25 s on average. The game looks at one that is
+         * not ready again after 0.33 s, so nothing shorter counts, unless it is ready again
+         * within a picture: some mods' are, stock's shortest takes 0.2 s. Shots held up
+         * on the way arrive together: the time is that up to which they are paid for. */
         {
-            const u32 shot_ms = 250, saved_ms = 8 * shot_ms;
+            const bc_subsystem_def_t *cannon = pulse_weapon(peer, ev.shooter_id);
+            const f32 own_ms = cannon ? cannon->cooldown_time * 1000.0f : 250.0f;
+            const u32 shot_ms = own_ms >= 200.0f ? 250 : own_ms > 10.0f ? (u32)own_ms : 10;
+            const u32 saved_ms = 8 * shot_ms;
             u32 now = bc_ms_now();
             u32 *paid = &peer->last_fire_time[(u32)ev.shooter_id % BC_MAX_SUBSYSTEMS];
             if (now - *paid > saved_ms) *paid = now - saved_ms;
@@ -3099,6 +3135,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                             g_system_index,
                                             total_slots,
                                             g_time_limit, end_time, g_frag_limit);
+        if (mi_len > 0 && bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
