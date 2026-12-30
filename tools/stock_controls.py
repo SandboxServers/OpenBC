@@ -2337,17 +2337,20 @@ JOIN_LOAD_MS = 2000     # the longest that is left out
 
 
 def join_load(steps, spans, n, game):
-    """Whether this line of frames is a joining game's load: wholly inside a "join" step,
+    """Whether this line of frames is a joining game's load: of the game of the player who
+    joins (a second coming has a number after the name), wholly inside its "join" step,
     no longer than JOIN_LOAD_MS, and the picture steady again before the next step."""
     start, end, line = spans[n]
     if not DRAWN_HALT_MS < line[6] <= JOIN_LOAD_MS:
         return False
     for i, step in enumerate(steps):
-        if str(step.get("what", "")).startswith("join ") \
+        words = str(step.get("what", "")).split()
+        if words[:1] == ["join"] and len(words) > 1 \
+                and game.rstrip("0123456789").lower() == words[1].lower() \
                 and step["began"] <= start and end <= step["ended"]:
             following = steps[i + 1]["began"] if i + 1 < len(steps) else step["ended"]
             return any(a >= end and b <= following and x[6] <= DRAWN_HALT_MS
-                       and (game == "server" or x[1] * 1000 / x[0] >= PICTURES)
+                       and x[1] * 1000 / x[0] >= PICTURES
                        for a, b, x in spans[n + 1:] if len(x) > 6)
     return False
 
@@ -2429,10 +2432,12 @@ def without_shields(rules):
 
 
 def about_shields(name, scene):
-    """Whether a scene measures shields: by its name, or by what a step expects of them."""
+    """Whether a scene measures shields: by its name, by what a step expects of them, or by
+    a step that looks at what is hurt, shields with it."""
     kept_back = (KINDS.get(name) or {}).get("kept back") or {}
     events = [e for rule in scene["steps"] for e in rule.get("events", [])]
     return "shield" in name or any(
+        "hurt" in rule.get("look", "").split() for rule in scene["steps"]) or any(
         "shield" in e for e in events + [e for each in kept_back.values() for e in each])
 
 
@@ -2556,10 +2561,11 @@ def readings(found):
     return out
 
 
-def broke(about, again, one, two):
+def broke(about, again, one, two, lone=False):
     """The verdict on a run of ours in which something stopped that should not have, else
     None. Our server stopping is no chance; games crash on the original too, so one crash
-    is to be confirmed by a second run that has one."""
+    is to be confirmed by a second run that has one. lone: the comparison is of runs that
+    count only against their own machine's."""
     ours = about[-1]
     if ours.get("server") != "ours":
         return None
@@ -2576,7 +2582,8 @@ def broke(about, again, one, two):
             x = load(run)[1]
         except (OSError, ValueError):
             x = {}
-        if x and not behind(x) and not outside_limit(x) and not untrusted(x, run) and all(said(x, k) == said(ours, k)
+        if x and not behind(x) and not outside_limit(x) and not untrusted(x, run, paired=lone) \
+                and (not lone or x.get("machine") == ours.get("machine")) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
             like.append(x)
         else:
@@ -2702,7 +2709,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(drawn) - 1} runs of the original were drawn")
     # a run that is spoiled, too slow or outside its limit counts neither way: refused below
     if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
-        verdict = broke(about, others, one, two)
+        verdict = broke(about, others, one, two, lone)
         if verdict:
             return verdict
     if any(behind(x) for x in about if x):
