@@ -883,6 +883,48 @@ def test_a_kept_recording_does_not_stop_the_machine():
         assert w.waiting_mb() == 2
 
 
+def test_a_large_recording_nobody_wants_holds_up_no_other():
+    with Round() as r:
+        out = r.submit({}, {"scene": "arcs"})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 2, "running": []}))
+        for ident, size in (("t-0", 20 << 20), ("t-1", 100)):
+            os.makedirs(w.path("results", ident))
+            with zipfile.ZipFile(w.path("results", ident, "try1.zip"), "w") as z:
+                z.writestr("run.json", "{}")
+                z.writestr("big.bin", os.urandom(size))
+            wire.write_json(w.path("results", ident, "pending.json"),
+                            {"rc": 0, "note": "", "tries": [1]})
+        assert w.pending() == ["t-1", "t-0"]
+        r.farm.queue["t-0"]["note"] = "cancelled"
+        w.deliver()
+        assert os.path.exists(w.path("results", "t-0", "refused.json"))
+        assert os.path.exists(w.path("results", "t-0", "try1.zip")) and not w.pending()
+        assert os.path.exists(os.path.join(out, "t1", "run.json"))
+
+
+def test_the_board_is_told_where_a_job_stands():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def poll(stage):
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical(
+                {"free": 1, "running": ["t-0"], "stages": {"t-0": stage}}))
+            return r.farm.status()["jobs"][0].get("stage")
+
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        assert "stage" not in r.farm.status()["jobs"][0]
+        said = {"stage": "sending", "since": 5, "sent": 1, "bytes": 2, "why": "x" * 200}
+        assert poll({**said, "more": 1}) == {**said, "why": "x" * 80}
+        assert poll({"stage": "lunch"}) is None
+        w.stage("t-0", "flying")
+        w.stage("t-0", "packing")
+        assert w.stages["t-0"]["stage"] == "packing" and w.stages["t-0"]["since"]
+
+
 def test_a_recording_not_taken_is_said_once():
     with Round() as r:
         r.submit({})

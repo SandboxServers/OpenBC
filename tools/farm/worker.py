@@ -445,6 +445,7 @@ class Worker(lane.WorkerLane):
         self.python = python
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
+        self.stages = {}        # job id: where it stands, as the board shows it
         self.aloft, self.counting = {}, threading.Lock()
         self.checking = None
         self.fetched = {}       # a bundle's files, all of them here
@@ -963,6 +964,7 @@ class Worker(lane.WorkerLane):
                         turn.release(seats)
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
+                self.stage(ident, "flying")
                 if not bots:
                     self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
@@ -990,6 +992,7 @@ class Worker(lane.WorkerLane):
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
+                self.stage(ident, "packing")
                 self.pack(out, began, beside, (rc,), programs)
                 self.bring_home(out, results)
                 unpacked = None
@@ -1024,11 +1027,21 @@ class Worker(lane.WorkerLane):
             try:
                 wire.write_json(os.path.join(results, "pending.json"),
                                 {"rc": rc, "note": note, "tries": tries})
+                self.stage(ident, "waiting")
                 return
             except OSError as error:
+                self.stage(ident, "held", why="the disk is full")
                 self.say(f"{ident}: its note could not be written: {error}")
                 if stop.wait(10):
                     return
+
+    def stage(self, ident, name, **more):
+        """Where a job stands: "flying", "packing", "waiting", "sending" or "held". since
+        is when it came to that."""
+        stages = self.__dict__.setdefault("stages", {})
+        was = stages.get(ident) or {}
+        since = was["since"] if was.get("stage") == name else int(time.time())
+        stages[ident] = {"stage": name, "since": since, **more}
 
     def say(self, line):
         """log, where the disk may be too full to take it."""
@@ -1112,7 +1125,11 @@ class Worker(lane.WorkerLane):
     def pending(self):
         """Jobs flown here whose recordings the scheduler does not have yet."""
         found = glob.glob(self.path("results", "*", "pending.json"))
-        return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
+        def size(note):     # the small ones first: none waits behind a large one
+            return sum(os.path.getsize(z) for z in
+                       glob.glob(os.path.join(os.path.dirname(note), "*.zip"))
+                       if os.path.exists(z)), note
+        return [os.path.basename(os.path.dirname(x)) for x in sorted(found, key=size)]
 
     def send(self, ident, attempt, packed):
         """One recording: in one piece, or a large one in parts, going on where the
@@ -1145,6 +1162,7 @@ class Worker(lane.WorkerLane):
                     return
                 stalls = 0 if have > at else stalls + 1
                 at = have
+                self.stage(ident, "sending", sent=at, bytes=total)
                 if at >= total:
                     break
                 if stalls > 2:
@@ -1166,21 +1184,25 @@ class Worker(lane.WorkerLane):
             said = wire.read_json(note)
             try:
                 for attempt in list(said["tries"]):
+                    self.stage(ident, "sending")
                     self.send(ident, attempt, pathlib.Path(results, f"try{attempt}.zip"))
                     said["tries"].remove(attempt)
                     wire.write_json(note, said)
                 self.scheduler.ask("POST", f"/v1/done/{ident}", wire.canonical(
                     {"rc": said["rc"], "note": said["note"]}))
                 shutil.rmtree(results, ignore_errors=True)     # the scheduler has it all
+                self.stages.pop(ident, None)
             except urllib.error.HTTPError as error:
                 if error.code == 404:       # it wants none of it: kept, not asked again
                     os.replace(note, os.path.join(results, "refused.json"))
+                    self.stages.pop(ident, None)
                     self.log(f"{ident}: the scheduler wants it no more, kept in {results}")
                 elif error.code != 503:
+                    self.stage(ident, "held", why=f"the scheduler answered {error.code}")
                     self.log(f"{ident}: not handed over: {error}")
-            except (OSError, Refused) as error:
+            except (OSError, Refused) as error:     # the next one is tried all the same
+                self.stage(ident, "waiting")
                 self.log(f"{ident}: not handed over yet: {error}")
-                return
 
     # The loop.
 
@@ -1314,6 +1336,9 @@ class Worker(lane.WorkerLane):
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
                 "checks": True, "mods": self.config.get("mods") or [],
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
+                "stages": {i: self.stages.get(i) or {"stage": "waiting"}
+                           for i in [*self.running, *waiting]
+                           if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
