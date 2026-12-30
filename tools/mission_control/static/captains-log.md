@@ -872,7 +872,7 @@ It goes like this. Whenever a torpedo or a pulse bolt appears, two of your bridg
 
 We saw it on the original server too, so it isn't something OpenBC brought along. In a monster battle with 32 computer captains it took about 20 minutes. In long games with five or six captains, eleven of our watching games closed after 80 to 150 minutes, and it looks like the same fault.
 
-So what can a server do about it? Give the torpedoes names. If you run a server and start it with `--named-shots-after 3000`, then once a player has been through 3,000 shots, the other ships' shots reach that player with a name on them. The officers ask, the torpedo answers, and nothing is lost.
+So what can a server do about it? Give the torpedoes names. If you run a server and start it with `--named-shots-after 2000`, then once a player has been through 2,000 shots, the other ships' shots reach that player with a name on them. The officers ask, the torpedo answers, and nothing is lost.
 
 We've flown it once so far, side by side in the same battle. The game without it closed after 22 and a half minutes. The one with it was still going at 49.
 
