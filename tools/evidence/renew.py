@@ -246,7 +246,8 @@ def verdict_of(text):
 
 def compare(stock, ours, scatter, again=()):
     done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'stock_controls.py'), '--compare', stock, ours,
-                           '--scatter', *scatter, *(['--again', *again] if again else [])],
+                           *(['--scatter', *scatter] if scatter else []),     # none: an empty list is no option
+                           *(['--again', *again] if again else [])],
                           capture_output=True, text=True, errors='replace', check=False,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     with open(os.path.join(ours, 'compared-renewal.txt'), 'w', encoding='utf-8') as f:
@@ -431,6 +432,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
                 if settled:
                     judged = settled[0]
                     first, verdict = judged if judged else (first, ELSEWHERE)
+                    if not judged:      # the run's own file must not go on saying DIFFERENT
+                        with open(os.path.join(path, 'compared-renewal.txt'), 'a', encoding='utf-8') as f:
+                            f.write(f'{ELSEWHERE}: {settled[1]}\n')
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
             group = sort_of(path, job['version'])
