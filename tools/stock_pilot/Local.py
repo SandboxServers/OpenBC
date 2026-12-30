@@ -33,6 +33,7 @@
 #                 None's count (with keepnone=1, or the count may reach zero)
 #   profile=N     with events=1: between "made" and "torpedo in" of the first N torpedoes,
 #                 every script function called, with None's count
+#   held=1        once a second: the name of its target and its speed
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -62,7 +63,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -1863,6 +1864,18 @@ def Music(pShip):
 def NoneRefs():
     import sys
     Log("nonerefs", sys.getrefcount(None))
+    if Order("held", "0") == "1" and g_iTicks % 10 == 0:
+        pGame = App.Game_GetCurrentGame()
+        if pGame is None or App.IsNull(pGame):
+            return
+        pShip = pGame.GetPlayer()
+        if pShip is None or App.IsNull(pShip):
+            return
+        pTarget = pShip.GetTarget()
+        sName = "-"
+        if pTarget is not None and not App.IsNull(pTarget):
+            sName = pTarget.GetName()
+        Log("held", sName, "%.2f" % pShip.GetVelocityTG().Length())
 
 
 # With "events": one line per thing that comes or goes. The counts are None's before

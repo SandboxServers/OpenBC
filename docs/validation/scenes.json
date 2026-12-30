@@ -25351,5 +25351,225 @@
      }
     ]
    }
+  ],
+  "setplayerrates": [
+   {
+    "version": 1,
+    "about": "Two stock players in a calm game while a test server sends SetPlayer for their own ships at 1, 5, 20 and 200 a minute; both log None's count, their target and speed. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 1 5",
+      "SETPLAYER_17_at_1_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 5 15",
+      "SETPLAYER_17_at_5_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 20 40",
+      "SETPLAYER_17_at_20_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 200 200",
+      "SETPLAYER_17_at_200_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 5,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fly 10",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "scorewindow",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 800,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "shotsnamed": [
+   {
+    "version": 1,
+    "about": "The second player fires torpedoes, then pulses, at the first; other players' shots as named objects (test build). Both log None's count. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "limits": {},
+     "named shots": true
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 60,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta pulse Alpha",
+      "watch": 60,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 15,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "shotsplain": [
+   {
+    "version": 1,
+    "about": "The second player fires torpedoes, then pulses, at the first; other players' shots as the fire message. Both log None's count. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "held": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta torpedoes Alpha",
+      "watch": 60,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta pulse Alpha",
+      "watch": 60,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta hold",
+      "watch": 15,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

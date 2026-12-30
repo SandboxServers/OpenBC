@@ -672,6 +672,13 @@ def run(a):
             if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
+            stress = []
+            if setup.get("stress list"):    # a test build's: these lines, sent to every game
+                with open(path("stress.txt"), "w", encoding="ascii", newline="\n") as f:
+                    f.write("\n".join(setup["stress list"]) + "\n")
+                stress = ["--stress-list", path("stress.txt")]
+            if setup.get("named shots"):    # a test build's
+                stress.append("--named-shots")
             process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
                     # a mod's data brings the list of its files (tools/mod_data.py)
@@ -693,6 +700,7 @@ def run(a):
                     *(["--stress-music", str(setup["stress music"])]
                       if setup.get("stress music") else []),
                     *(["--crowd"] if setup.get("crowd") else []),
+                    *stress,
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
