@@ -51,6 +51,16 @@ static inline i32 bc_late_torpedo_ids(int game_slot, bool every_seat_taken)
     return 0x3FFFFFFF + range * 0x40000 + BC_LATE_TORPEDO_HIGH;
 }
 
+/* TRIAL, more than a client's places (--crowd): every captain is sent with the last
+ * seat's byte, which no person has, and numbers its ships in a block of its own in
+ * that seat's range, below where late torpedoes are numbered. */
+#define BC_CROWD_SEAT         (BC_CLIENT_SEATS - 1)
+#define BC_CROWD_BLOCK        0x2800                  /* 80 ships, parts and all */
+#define BC_CROWD_SHARERS      (0x30000 / BC_CROWD_BLOCK)        /* 19 */
+/* People and captains: the seats below the shared one, and those that share it */
+#define BC_CROWD_MOST         (BC_CROWD_SEAT + BC_CROWD_SHARERS)
+#define BC_CROWD_FIRST_ID     (0x3FFFFFFF + BC_CROWD_SEAT * 0x40000)
+
 /* --- Tier 1: Proper builders --- */
 
 /* ObjectCreateTeam: [0x03][owner:u8][team:u8][ship_blob...]

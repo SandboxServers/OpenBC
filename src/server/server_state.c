@@ -65,6 +65,7 @@ bool        g_fresh_music = true;
 bool        g_friendly_fire = false;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */
+bool        g_crowd;
 u32         g_bound_ip;
 int         g_max_players = BC_DEFAULT_SEATS;  /* Total slots incl. dedi */
 int         g_time_limit = -1;    /* Minutes, -1 = no limit */

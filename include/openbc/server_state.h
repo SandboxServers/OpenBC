@@ -93,6 +93,7 @@ extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
+extern bool        g_crowd;             /* TRIAL: captains beyond a client's places */
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
 extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, ever */
@@ -132,8 +133,14 @@ void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
 
 /* The numbers a seat's ships have had, so that no captain repeats one: a game that has
  * had a number may not take it again. Never forgotten while the server runs. */
-void bc_note_ship_number(int seat, i32 object_id, bool captain);
-i32  bc_next_ship_number(int seat);
+void bc_note_ship_number(int peer_slot, i32 object_id, bool captain);
+i32  bc_next_ship_number(int peer_slot);
+
+/* The seat a client knows this peer by, the first number of its ships, and whose ship
+ * has this number (-1: nobody's). In a crowd the captains share a seat. */
+u8  bc_seat_of(int peer_slot);
+i32 bc_first_ship_id(int peer_slot);
+int bc_peer_of_object(i32 object_id);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds

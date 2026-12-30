@@ -20,7 +20,7 @@ int bc_object_id_to_slot(i32 object_id)
     if (offset < 0) return -1;
 
     int slot = (int)((u32)offset >> 18);
-    if (slot >= BC_MAX_PLAYERS - 1) return -1;      /* one seat is the server's own */
+    if (slot >= 16) return -1;                      /* a client's places */
 
     return slot;
 }

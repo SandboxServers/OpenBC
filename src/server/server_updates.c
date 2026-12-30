@@ -41,7 +41,7 @@ void bc_updates_player_ready(int slot, bool on_modem)
 {
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
     for (int w = 0; w < LEFT_WRECKS; w++)       /* a newcomer never had it */
-        g_left[w].viewers &= ~(1u << slot);
+        g_left[w].viewers &= ~(1ull << slot);
     bc_updates_new_ship(slot);
     g_on_modem[slot] = on_modem;
 }
@@ -99,7 +99,7 @@ void bc_updates_keep_wreck(int slot)
     g_left[w].viewers = 0;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
-            g_left[w].viewers |= 1u << i;
+            g_left[w].viewers |= 1ull << i;
         g_left[w].told[i] = g_told[i][slot];
     }
 }

@@ -161,7 +161,7 @@ static void send_checksum_request(int peer_slot, int round)
 }
 
 /* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
-static u32 g_seat_held;
+static u64 g_seat_held;
 
 static void send_settings_and_gameinit(int peer_slot);
 
@@ -170,7 +170,7 @@ void bc_start_checksums(int slot)
     /* Our own captains need no look at their files. */
     if (g_peers.peers[slot].captain) {
         g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;
-        if (bc_seat_wreck_seconds(slot) > 0.0f) g_seat_held |= 1u << slot;
+        if (bc_seat_wreck_seconds(slot) > 0.0f) g_seat_held |= 1ull << slot;
         else send_settings_and_gameinit(slot);
         return;
     }
@@ -313,7 +313,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
-    const i32 first = bc_late_torpedo_ids(peer_slot - 1, 
+    const i32 first = bc_late_torpedo_ids(bc_seat_of(peer_slot), 
                                         g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
@@ -474,10 +474,10 @@ static void send_settings_and_gameinit(int peer_slot)
      * Player slot in Settings is the game-level slot (0-based), not the
      * network peer index. Stock dedi sends slot=0 for first joiner.
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
-    u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+    u8 game_slot = bc_seat_of(peer_slot);
     if (peer->captain) {
         u8 numbers[5] = { BC_MSG_CAPTAIN_NUMBERS };
-        const i32 first = bc_next_ship_number(game_slot);
+        const i32 first = bc_next_ship_number(peer_slot);
         memcpy(numbers + 1, &first, 4);
         bc_queue_reliable(peer_slot, numbers, (int)sizeof(numbers));
     }
@@ -715,10 +715,14 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
     if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
+    /* In a crowd each has a fixed place: the people first, then the captains, so those
+     * past the game's seats are captains and share the last one. */
+    const int first = g_crowd && captain ? g_info.maxplayers + 1 : 1;
+    const int last = !g_crowd || captain ? g_info.maxplayers + of_captains
+                                         : g_info.maxplayers;
     slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
-                               bc_ms_now(), burning);
+         : bc_peers_add_player_from(&g_peers, from, first, last, bc_ms_now(), burning);
     if (slot >= 0) g_peers.peers[slot].captain = captain;
     if (slot < 0) {
         TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
@@ -746,7 +750,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
         TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
 
     bc_forget_seat_wrecks(slot);
-    g_seat_held &= ~(1u << slot);
+    g_seat_held &= ~(1ull << slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
@@ -865,7 +869,7 @@ void bc_handle_checksum_response(int peer_slot,
             if (!(g_seat_held >> peer_slot & 1u))
                 LOG_INFO("handshake", "slot=%d waits %.1f s for the seat's wreck to go",
                          peer_slot, bc_seat_wreck_seconds(peer_slot));
-            g_seat_held |= 1u << peer_slot;
+            g_seat_held |= 1ull << peer_slot;
             return;
         }
         send_settings_and_gameinit(peer_slot);
@@ -948,6 +952,6 @@ void bc_seat_wait_tick(void)
             if (bc_seat_wreck_seconds(i) > 0.0f) continue;
             send_settings_and_gameinit(i);
         }
-        g_seat_held &= ~(1u << i);      /* started, or gone meanwhile */
+        g_seat_held &= ~(1ull << i);      /* started, or gone meanwhile */
     }
 }

@@ -826,7 +826,7 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
         { "-p x", "-p wants" },               { "-p 0", "-p wants" },
         { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
         { "--max 18", "--max wants" },        { "--max 8x", "--max wants" },
-        { "--captains 17", "--captains wants" },
+        { "--captains 35", "--captains wants" },
         { "--max 9 --captains 9", "8 players and 9 captains are 17" },
         { "--system 0", "--system wants" },   { "--system 100", "--system wants" },
         { "--system 10", "There is no map 10" },        /* only a mod's data has */

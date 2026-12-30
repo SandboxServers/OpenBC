@@ -240,8 +240,8 @@ bool bc_combat_can_fire_torpedo(const bc_ship_state_t *ship,
 {
     const char *why = tube_refuses(ship, cls, tube_idx);
     if (bc_tel_on && tube_idx >= 0 && tube_idx < BC_MAX_TORPEDO_TUBES) {
-        static struct { u32 ship; const char *why; } last[32][BC_MAX_TORPEDO_TUBES];
-        int slot = ship->owner_slot < 32 ? ship->owner_slot : 0;
+        static struct { u32 ship; const char *why; } last[64][BC_MAX_TORPEDO_TUBES];
+        int slot = ship->owner_slot < 64 ? ship->owner_slot : 0;
         if (last[slot][tube_idx].ship != ship->instance || last[slot][tube_idx].why != why) {
             last[slot][tube_idx].ship = ship->instance;
             last[slot][tube_idx].why = why;
@@ -484,8 +484,8 @@ static const char *bank_refuses(const bc_ship_state_t *ship, const bc_ship_class
 static void tell_bank(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int ss_idx,
                       int bank, bc_vec3_t local, const char *why)
 {
-    static struct { u32 ship; const char *why; } last[32][BC_MAX_PHASER_BANKS];
-    int slot = ship->owner_slot < 32 ? ship->owner_slot : 0;
+    static struct { u32 ship; const char *why; } last[64][BC_MAX_PHASER_BANKS];
+    int slot = ship->owner_slot < 64 ? ship->owner_slot : 0;
     if (last[slot][bank].ship == ship->instance && last[slot][bank].why == why) return;
     last[slot][bank].ship = ship->instance;
     last[slot][bank].why = why;

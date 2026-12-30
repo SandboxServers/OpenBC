@@ -33,7 +33,7 @@
 #  include <unistd.h>
 #endif
 
-#define MAX_BOTS          16      /* a full server */
+#define MAX_BOTS          34      /* a full server, with --crowd */
 /* Between the start places of more captains than a row takes: past the 10 km they
  * keep from each other. */
 #define GRID_SPACING      70.0f
@@ -447,6 +447,14 @@ static void spawn(bot_t *b, u32 now)
     do {        /* until it is nobody's: the starbase has one of the first player's */
         /* A captain goes on where the server says its seat's numbers ended. */
         id = bc_ship_number(b->net.slot, b->net.first_id, b->ids++, RESPAWN_ID_STEP);
+    /* A captain on the last seat shares its byte (--crowd): the server has given it a
+     * block of that seat's numbers, round again at the block's end. */
+    if (g_captain && b->net.slot == BC_CROWD_SEAT && b->net.first_id) {
+        const i32 at = b->net.first_id - BC_CROWD_FIRST_ID;
+        const i32 block = at - at % BC_CROWD_BLOCK;
+        id = BC_CROWD_FIRST_ID + block +
+             (at - block + (b->ids - 1) * RESPAWN_ID_STEP) % BC_CROWD_BLOCK;
+    }
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
@@ -1163,8 +1171,10 @@ int main(int argc, char **argv)
         if (placed == 0 && g_bot_count > 8) {
             /* A square about the usual place: a row of so many would be crowded. */
             b->start = places[0];
-            b->start.x += ((f32)(i % 4) - 1.5f) * GRID_SPACING;
-            b->start.z += ((f32)(i / 4) - 1.5f) * GRID_SPACING;
+            int side = 4;
+            while (side * side < g_bot_count) side++;
+            b->start.x += ((f32)(i % side) - 0.5f * (f32)(side - 1)) * GRID_SPACING;
+            b->start.z += ((f32)(i / side) - 0.5f * (f32)(side - 1)) * GRID_SPACING;
         } else {
             const int given = placed ? placed : 1;
             b->start = places[i < given ? i : given - 1];

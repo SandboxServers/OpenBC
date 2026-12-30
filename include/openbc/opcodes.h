@@ -163,7 +163,7 @@
 #define BC_SHIP_NUMBER_STEP        0x80
 #define BC_PERSON_NUMBER_ROOM      0x4000      /* past a person's ship, for those */
 
-#define BC_MAX_PLAYERS             17
+#define BC_MAX_PLAYERS             40     /* TRIAL: more than a client's 16 with --crowd */
 #define BC_DEFAULT_SEATS           9       /* the server's own and eight */
 /* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
 #define BC_BASE_SLOT               BC_MAX_PLAYERS

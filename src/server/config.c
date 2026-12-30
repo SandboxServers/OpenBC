@@ -1,4 +1,5 @@
 #include "openbc/config.h"
+#include "openbc/game_builders.h"
 #include "openbc/nearest.h"
 #include "toml/toml.h"
 
@@ -88,7 +89,7 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
     cfg->port = (uint16_t)port;
     take_int(cfg, server, "server", "max_players", 1, OBC_SEATS_MAX, false,
              &cfg->max_players);
-    take_int(cfg, server, "server", "captains", 0, OBC_SEATS_MAX - 1, false,
+    take_int(cfg, server, "server", "captains", 0, BC_CROWD_MOST, false,
              &cfg->captains);
 
     toml_value_t value;

@@ -21,7 +21,7 @@
 #  define RC_FN static
 #endif
 
-#define RC_MAX_SHIPS   24      /* 16 players and a starbase, with room */
+#define RC_MAX_SHIPS   48      /* 34 players and a starbase, with room */
 #define RC_MAX_PLAYERS 128      /* the numbers go up to 126 before one is used again */
 #define RC_MAX_ENTRIES 16
 #define RC_MAX_CHILDREN 8

@@ -11,7 +11,7 @@
  * limit is -1 for none, else what fits the byte clients are told it in, 255 meaning
  * none there. */
 #define OBC_PORT_MAX        65535
-#define OBC_SEATS_MAX       BC_MAX_PLAYERS      /* one of them the server's own */
+#define OBC_SEATS_MAX       17                  /* one of them the server's own */
 #define OBC_SYSTEM_MAX      99      /* the original has 9, a mod may have more */
 #define OBC_ROUND_LIMIT_MAX 254
 #define OBC_RESTART_MAX     86400
