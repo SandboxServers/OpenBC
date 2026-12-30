@@ -548,7 +548,7 @@ def Clock():
     if pMenus is None:
         return
     Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
-        pMenus.g_iTimeLimit, sys.getrefcount(None))
+        pMenus.g_iTimeLimit, sys.getrefcount(None), pMenus.g_iFragLimit)
 
 
 def Pilot():
