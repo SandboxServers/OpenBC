@@ -823,6 +823,15 @@ def run(a):
             elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN [FROM]]
                 captains(*(x if "." in x else int(x) for x in words[1:]))
                 answer = "started"
+            elif words[0] == "picture":     # picture NAME TAG: of that game's window
+                game = sides[words[1].lower()]
+                game.window.bring_up()
+                watch(3)
+                game.poll()
+                import window_picture
+                got = game.window.handle and window_picture.take(
+                    game.window.handle, path(f"{words[1].lower()}-{words[2]}.png"))
+                answer = "taken" if got else "no picture"
             elif what == "kill crew":       # the captains step's program, all in it at once
                 end(crowds[-1])
                 answer = "killed"

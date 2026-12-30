@@ -1605,6 +1605,9 @@ def Act(pShip, sWhat, lArgs):
         if pSystem is None:
             return "no such system"
         pSystem.SetPowerPercentageWanted(string.atof(lArgs[1]) / 100.0)
+    elif sWhat == "scorewindow":        # the score window, as its key brings it up or away
+        import Multiplayer.MissionMenusShared
+        Multiplayer.MissionMenusShared.DoScoreWindow()
     elif sWhat == "phasers":
         pShip.GetPhaserSystem().SetPowerLevel(string.atoi(lArgs[0]))
     elif sWhat == "ammo":

@@ -17691,5 +17691,117 @@
      }
     ]
    }
+  ],
+  "thirtytwopics": [
+   {
+    "version": 1,
+    "about": "Thirty-two captains and two stock players, drawn: pictures of the flight view and the score window of each. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 90,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha flying",
+      "watch": 2,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta flying",
+      "watch": 2,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "scorewindow",
+      "watch": 5,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha scores",
+      "watch": 2,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta scorewindow",
+      "watch": 5,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta scores",
+      "watch": 2,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "scorewindow",
+      "watch": 60,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha later",
+      "watch": 2,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
