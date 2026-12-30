@@ -11,7 +11,17 @@ jobs:
   timeoutInMinutes: 25
   strategy:
     matrix:
-      Windows:
+      Windows1:
+        vmImage: 'windows-latest'
+      Windows2:
+        vmImage: 'windows-latest'
+      Windows3:
+        vmImage: 'windows-latest'
+      Windows4:
+        vmImage: 'windows-latest'
+      Windows5:
+        vmImage: 'windows-latest'
+      Windows6:
         vmImage: 'windows-latest'
   pool:
     vmImage: $(vmImage)
