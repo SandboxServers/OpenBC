@@ -82,6 +82,34 @@
       {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
       {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+    "version": 4,
+    "about": "SENSE-05: as burnleave has it: Alpha, a Sovereign about 60 from Beta's Bird of Prey at alert 0, aims the phasers at the sensor array, a warp nacelle and the warp core in turn, then takes Gamma and Beta again and fires without aiming. Read: the health of every system of Beta's as its own game has it, after each volley. (Versions 1 to 3 had a Sovereign 150 ahead, whose rear shield took every volley.)",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "15 60 0", "team": 0}, "Beta": {"ship": 6, "at": "0 0 0", "team": 0}, "Gamma": {"ship": 5, "at": "300 150 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The systems' health in Beta's own game after each volley.",
+    "steps": [
+      {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "aim Sensor_Array", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "aim Port_Warp", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "aim Warp_Core", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "target Gamma", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
   }],
   "targetkeys": [{
     "version": 1,
