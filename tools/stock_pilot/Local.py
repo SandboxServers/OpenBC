@@ -607,7 +607,9 @@ def Collisions(pGame):
     if not g_bCollisions:
         g_bCollisions = 1
         for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
-                             (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
+                             (App.ET_HOST_OBJECT_COLLISION, ".Reported"),
+                             (App.ET_TRACTOR_BEAM_STARTED_HITTING, ".BeamOn"),
+                             (App.ET_TRACTOR_BEAM_STOPPED_HITTING, ".BeamOff")):
             App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
 
 
@@ -648,10 +650,6 @@ def Account(pGame):
         g_bHits = 1
         App.g_kEventManager.AddBroadcastPythonFuncHandler(App.ET_WEAPON_HIT, pGame,
                                                           __name__ + ".Hit")
-        App.g_kEventManager.AddBroadcastPythonFuncHandler(
-            App.ET_TRACTOR_BEAM_STARTED_HITTING, pGame, __name__ + ".BeamOn")
-        App.g_kEventManager.AddBroadcastPythonFuncHandler(
-            App.ET_TRACTOR_BEAM_STOPPED_HITTING, pGame, __name__ + ".BeamOff")
     if g_iTicks % 10:
         return
     for pShip in Ships(None):
