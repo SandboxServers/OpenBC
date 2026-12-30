@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**76 of 344 checks are closed.** 899 runs are on record.
+**76 of 344 checks are closed.** 902 runs are on record.
 
 ## By milestone
 
@@ -363,9 +363,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ne51-nebula5 | SENSE-03 | 2026-12-29 | 1a90960b nebula watcher moves e56fffed86eb | Inconclusive | every step reads the same on both (tools/sense_table.py): the sensor lists after each move |
-| ne52-nebula5 | SENSE-03 | 2026-12-29 | 1a90960b nebula watcher moves e56fffed86eb | Inconclusive | every step reads the same on both (tools/sense_table.py): the sensor lists after each move |
-| ne53-nebula5 | SENSE-03 | 2026-12-29 | 1a90960b nebula watcher moves e56fffed86eb | Inconclusive | every step reads the same on both (tools/sense_table.py): the sensor lists after each move |
 | nf61-nebula6 | SENSE-03 | 2026-12-29 | none | In progress | lost at 4900, seen and near again at 5000; readings after moves (formula in SetClass::GetDistance) |
 | nf62-nebula6 | SENSE-03 | 2026-12-29 | none | In progress | lost at 4900, seen and near again at 5000; readings after moves (formula in SetClass::GetDistance) |
 | nf63-nebula6 | SENSE-03 | 2026-12-29 | none | In progress | lost at 4900, seen and near again at 5000; readings after moves (formula in SetClass::GetDistance) |
@@ -383,3 +380,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | vn1-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: modem player 8.0 a second (125 ms), wired 10.0 |
 | vo2-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: modem player 8.0 a second (125 ms), wired 10.0 |
 | vo3-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: modem player 8.0 a second (125 ms), wired 10.0 |
+| bm1-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
+| bm2-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
+| bm3-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
