@@ -1735,6 +1735,20 @@ def Act(pShip, sWhat, lArgs):
             sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
             if sSystem[:5] == "Multi":
                 sSystem = "MRegion" + sModule[-1]
+            if lArgs:                                   # a set of an earlier map
+                for sOther in ("Albirea", "Poseidon"):
+                    if lArgs[0][:len(sOther)] == sOther:
+                        sSystem = sOther
+            sHeld = ""
+            for sOther in ("Albirea", "Poseidon"):
+                pOther = App.TGString()
+                pOther.SetString(sOther)
+                if pNames.HasString(sOther):
+                    pOther = pNames.GetString(sOther)
+                pEntry = pCourse.GetSubmenuW(pOther)
+                if pEntry is not None and not App.IsNull(pEntry):
+                    sHeld = sHeld + sOther + " "
+            Log("course systems", sHeld)
             if pNames.HasString(sSystem):
                 pName = pNames.GetString(sSystem)
             else:
