@@ -27,6 +27,8 @@
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
 #   survey=7      when hosting: write down what each phaser bank can hit
 #   sound=1       let the game be heard; without it, it is silent
+#   quiet=1       once it flies: read nothing of any ship, log no message, take no
+#                 order; only take a new ship when its own is gone
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
 #   collisions=1  write down every collision this copy raises, or is told of
@@ -52,7 +54,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -259,7 +261,7 @@ def Start(pTopWindow):
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
     pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
-    if Order("bare", "0") != "1":
+    if Order("bare", "0") != "1" and Order("quiet", "0") != "1":
         App.g_kEventManager.AddBroadcastPythonFuncHandler(
             App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
     AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
@@ -320,10 +322,35 @@ def Begin(pTopWindow, pOldEvent):
 # A bare host, to see how the game does with as little of this file in it as can be:
 # once it hosts, nothing more is read, asked of the game or written.
 g_bDone = 0
+g_bQuiet = 0
+
+
+# With "quiet", once it flies: as near a player with no pilot as can be.
+def Again():
+    import Multiplayer.MissionShared
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame) or Multiplayer.MissionShared.g_bGameOver:
+        return
+    pShip = pGame.GetPlayer()
+    if pShip is None or App.IsNull(pShip):
+        pSet = Multiplayer.MissionShared.g_pStartingSet
+        pMenus = MissionMenus()
+        if pMenus is not None and pSet is not None and not App.IsNull(pSet):
+            Finish(pMenus, string.atoi(Order("ship", "0")))
 
 
 def Tick(pObject, pEvent):
-    global g_iTicks, g_bDone
+    global g_iTicks, g_bDone, g_bQuiet
+    if g_bQuiet:
+        g_iTicks = g_iTicks + 1
+        if g_iTicks % 50 == 0:
+            try:
+                Again()
+            except:
+                Error()
+                SaveLog()
+        pObject.CallNextHandler(pEvent)
+        return
     if g_bDone:
         pObject.CallNextHandler(pEvent)
         return
@@ -333,7 +360,10 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
-        if Order("bare", "0") == "1" and g_sState == "hosting":
+        if Order("quiet", "0") == "1" and g_sState == "flying":
+            g_bQuiet = 1
+            Log("state", "quiet")
+        elif Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()

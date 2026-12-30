@@ -689,6 +689,7 @@ def run(a):
                     # captains of the server's own, in seats beside the players'
                     *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *(["--fresh-music"] if setup.get("fresh music") else []),
+                    *(["--no-fresh-music"] if setup.get("no fresh music") else []),
                     *(["--stress-music", str(setup["stress music"])]
                       if setup.get("stress music") else []),
                     *(["--crowd"] if setup.get("crowd") else []),
