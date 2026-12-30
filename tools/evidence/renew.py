@@ -25,9 +25,8 @@ TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
 MOST = 30       # originals named for a job: a command line holds no endless list
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
-# A difference counts only against originals flown on the same machine: the original itself
-# comes out otherwise on some (a shield refill of 82 on one, 70 on others, 29 Dec).
-ELSEWHERE = 'NEEDS AN ORIGINAL FROM THE SAME MACHINE'
+# The judges' one rule for a difference across machines is stock_controls.on_same_machine.
+ELSEWHERE = stock_controls.ELSEWHERE
 SUPERSEDED = 'superseded'       # how the note of a row begins that a later judging replaces
 MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 # Of what the grader wants alike (stock_controls.ALIKE_RUNS): what a job names for the farm to
@@ -50,12 +49,6 @@ def about_of(folder):
             return json.load(f)
     except (OSError, ValueError):
         return None
-
-
-def flown_on(folder):
-    """The machine a run was flown on. Runs from before the farm name none: they were
-    flown on this PC."""
-    return (about_of(folder) or {}).get('machine') or 'this-pc'
 
 
 def superseded(row):
@@ -253,7 +246,8 @@ def verdict_of(text):
 
 def compare(stock, ours, scatter, again=()):
     done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'stock_controls.py'), '--compare', stock, ours,
-                           '--scatter', *scatter, *(['--again', *again] if again else [])],
+                           *(['--scatter', *scatter] if scatter else []),     # none: an empty list is no option
+                           *(['--again', *again] if again else [])],
                           capture_output=True, text=True, errors='replace', check=False,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     with open(os.path.join(ours, 'compared-renewal.txt'), 'w', encoding='utf-8') as f:
@@ -427,14 +421,22 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             # only one of them in three runs, and ours with the other then reads as different
             verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
-            if verdict == 'DIFFERENT':
-                here = [s for s in kin if flown_on(s) == flown_on(path)]
-                if not here:
-                    verdict = ELSEWHERE
-                elif len(here) < len(kin):      # again, beside this machine's originals alone
-                    first = here[i % len(here)]
-                    verdict = compared(first, path, [s for s in here if s != first],
-                                       [p for p in again if p != path])
+            mine = about_of(path) or {}
+            # our server stopping needs no original to be a difference (stock_controls.broke)
+            if verdict == 'DIFFERENT' and not mine.get('server stopped'):
+                def beside(here, _):
+                    if not here:
+                        return None
+                    one = here[i % len(here)]
+                    return one, compared(one, path, [s for s in here if s != one],
+                                         [p for p in again if p != path])
+                settled = stock_controls.on_same_machine([(s, about_of(s) or {}) for s in kin], [(path, mine)], beside)
+                if settled:
+                    machine, judged = settled[0]
+                    first, verdict = judged if judged else (first, ELSEWHERE)
+                    if not judged:      # the run's own file must not go on saying DIFFERENT
+                        with open(os.path.join(path, 'compared-renewal.txt'), 'a', encoding='utf-8') as f:
+                            f.write(f'{ELSEWHERE}: {machine}\n')
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
             group = sort_of(path, job['version'])

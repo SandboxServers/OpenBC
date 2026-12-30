@@ -870,20 +870,37 @@ def flown_on(about):
 
 
 def on_same_machine(pool, judged, again, used=None):
-    """What all the judges do with a difference. pool: [(original, its run.json)] of every
-    original there is; used: those of them the difference was found against, all of pool if
-    not said; judged: the run.json of the runs that differed. again(originals) judges beside
-    those alone and returns its result, None if they are too few to say. Returns None if
-    the difference stands as found, (None, machines) if it is not settled (ELSEWHERE), else
-    (again's result, machines)."""
-    machines = {flown_on(a) for a in judged}
-    lacking = machines - {flown_on(a) for _, a in pool}
-    if lacking:
-        return None, ", ".join(sorted(lacking))
-    if all(flown_on(a) in machines for _, a in (pool if used is None else used)):
+    """What all the judges do with a difference: each machine's runs against its own
+    originals. Sets that only name the same machines are not enough, as their mix alone
+    then reads as a difference. pool: [(original, its run.json)] of every original there
+    is; used: those of them the difference was found against, all of pool if not said;
+    judged: [(run, its run.json)] of the runs that differed. again(originals, runs) judges
+    one machine's and returns its result, None where they are too few to say. Returns None
+    if the difference stands as found (one machine flew them all), else
+    [(machine, again's result)] for every machine that flew a judged run."""
+    machines = sorted({flown_on(a) for _, a in judged})
+    if len(machines) == 1 and all(flown_on(a) == machines[0]
+                                  for _, a in (pool if used is None else used)):
         return None
-    result = again([x for x, a in pool if flown_on(a) in machines])
-    return result, ", ".join(sorted(machines))
+    return [(m, again([x for x, a in pool if flown_on(a) == m],
+                      [x for x, a in judged if flown_on(a) == m])) for m in machines]
+
+
+def by_machine(results, verdict_of, differs=None, matches=None):
+    """(verdict, [(machine, result)] it rests on, machines with too few) of
+    on_same_machine()'s list. One machine that differs is enough; else one with too few
+    leaves it unsettled, so that splitting the runs never passes them."""
+    differs, matches = differs or DIFFERENT, matches or MATCHED
+    found = [(m, r) for m, r in results if r is not None and verdict_of(r) == differs]
+    if found:
+        return differs, found, []
+    lacking = [m for m, r in results if r is None]
+    if lacking:
+        return ELSEWHERE, [], lacking
+    other = [(m, r) for m, r in results if verdict_of(r) != matches]
+    if other:
+        return verdict_of(other[0][1]), other, []
+    return matches, results, []
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 def map_name(number):
     """What a game calls the map of that number: the last two are the campaign's."""
@@ -904,8 +921,11 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # does not matter here; the original's random seed is not known at all. "game start ms": whether
 # the games' clocks began at values drawn apart or all at the helper's one: with them apart
 # a shield just switched off stops nothing, on the original too (29 Dec, repairs 5).
+# "tractor announced": a game may keep its tractor beam to itself (original-defects.md),
+# and then nobody else's copy tows, on either server.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms")
+              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms",
+              "tractor announced")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
@@ -1340,6 +1360,26 @@ def invalid(steps, scene, bot=False):
     return None
 
 
+def tractor_announced(folder):
+    """For each ship that held a tractor beam on its own screen, whether any other copy
+    of the game showed it too: "Alpha no, Beta yes". None if no beam was held, or if the
+    run has no other copy's log to say so."""
+    held, told, copies = set(), set(), set()
+    for log in glob.glob(os.path.join(glob.escape(folder), "*.log")):
+        who = os.path.splitext(os.path.basename(log))[0]
+        with open(log, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                row = line.rstrip("\n").split("\t")
+                if len(row) < 5 or row[2] != "gear":
+                    continue
+                copies.add(who)
+                if any(w.startswith("tractor=") and w.endswith("/1") for w in row[4].split()):
+                    (held if row[3].lower() == who else told).add(row[3])
+    if not held or len(copies) < 2:
+        return None
+    return ", ".join(f"{s} {'yes' if s in told else 'no'}" for s in sorted(held))
+
+
 def load(folder):
     """The steps of a run, and what else is known about it."""
     out = []
@@ -1349,6 +1389,10 @@ def load(folder):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
         out.append(json.loads(text) if text.strip() else nothing)
+    if out[1]:              # read from the logs, so that older runs say it as well
+        announced = tractor_announced(folder)
+        if announced is not None:
+            out[1]["tractor announced"] = announced
     return out
 
 

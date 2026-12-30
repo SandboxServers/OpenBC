@@ -15,7 +15,7 @@
 
 ## Proof
 
-Reachable by a player (tow): Marauder on a Galaxy at rest and flying off (z-tow), same pull and top speed under the beam. By lab order (hold mode, for mods): towhold, a Vor'cha holds a Galaxy flying at 60 percent; distance at each step within 1 unit, 6 headless runs each. To do: rotation, energy, other pairs of ships
+Reachable by a player (tow): Marauder on a Galaxy at rest and flying off (z-tow), same pull and top speed under the beam. By lab order (hold mode, for mods): towhold, a Vor'cha holds a Galaxy flying at 60 percent; distance at each step within 1 unit, 6 headless runs each. To do: rotation, energy, other pairs of ships. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towhold 6 of 6 on the original, 6 of 6 on ours
 
 **Finding:** checked
 

@@ -607,7 +607,9 @@ def Collisions(pGame):
     if not g_bCollisions:
         g_bCollisions = 1
         for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
-                             (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
+                             (App.ET_HOST_OBJECT_COLLISION, ".Reported"),
+                             (App.ET_TRACTOR_BEAM_STARTED_HITTING, ".BeamOn"),
+                             (App.ET_TRACTOR_BEAM_STOPPED_HITTING, ".BeamOff")):
             App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
 
 
@@ -688,6 +690,30 @@ def Draws(pShip):
         for i in range(len(lParts)):
             Log("draws", sTime, pShip.GetName(), sPower,
                 "%d/%d/%d" % (i + 1, len(lParts), len(lLine)), lParts[i])
+
+
+# tractorhit: game time, on or off, whose beam, what it hits
+def BeamOn(pObject, pEvent):
+    BeamAt("on", pEvent)
+    pObject.CallNextHandler(pEvent)
+
+
+def BeamOff(pObject, pEvent):
+    BeamAt("off", pEvent)
+    pObject.CallNextHandler(pEvent)
+
+
+def BeamAt(sHow, pEvent):
+    try:
+        pBeam = App.TractorBeamProjector_Cast(pEvent.GetSource())
+        pShip = App.ShipClass_Cast(pEvent.GetDestination())
+        sOn = "-"
+        if pShip is not None and not App.IsNull(pShip):
+            sOn = pShip.GetName()
+        Log("tractorhit", "%.2f" % App.g_kUtopiaModule.GetGameTime(), sHow,
+            pBeam.GetParentShip().GetName(), sOn)
+    except:
+        Error()
 
 
 def Hit(pObject, pEvent):
@@ -1397,6 +1423,8 @@ class NoMenu:
 #   place X Y Z        beside NAME X Y Z      there at once, or that far from a ship
 #   face NAME                                 pointed at that ship at once, and still
 #   hull NAME VALUE    the host only: what is left of a ship's hull
+#   charge NAME [MAIN BACKUP]                 that ship's batteries in this copy of the
+#                      game, in percent of full; without them, only written down
 #   end                the host only: the round is over, as at a limit
 #   boot NAME          the host only: that player is put out, as by its menu
 #   cycle next|prev|nearest|clear             the target keys
@@ -1459,6 +1487,19 @@ def Act(pShip, sWhat, lArgs):
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
                 pOther.GetHull().SetCondition(string.atof(lArgs[1]))
+                return "done"
+        return "no ship"
+    if sWhat == "charge":               # every copy of the game counts its own
+        for pOther in Ships(None):
+            if pOther.GetName() == lArgs[0]:
+                pPower = pOther.GetPowerSubsystem()
+                Power(pOther)           # as it was
+                if len(lArgs) > 2:
+                    pPower.SetMainBatteryPower(
+                        pPower.GetMainBatteryLimit() * string.atof(lArgs[1]) / 100.0)
+                    pPower.SetBackupBatteryPower(
+                        pPower.GetBackupBatteryLimit() * string.atof(lArgs[2]) / 100.0)
+                    Power(pOther)
                 return "done"
         return "no ship"
     if sWhat == "boot":                 # the host only: what its menu's Boot button does
@@ -1685,6 +1726,10 @@ def Gear(pOther):
     lGear.append("power=" + string.join(lPower, ","))
     sGear = string.join(lGear, " ")
     if not g_dGear.has_key(pOther.GetObjID()) or g_dGear[pOther.GetObjID()] != sGear:
+        sBefore = g_dGear.get(pOther.GetObjID(), "")
+        if Is(pTractors) and sBefore and \
+           (string.find(sBefore, "/1 alert") < 0) != (string.find(sGear, "/1 alert") < 0):
+            Power(pOther)               # the batteries as a beam starts or ends
         g_dGear[pOther.GetObjID()] = sGear
         Log("gear", pOther.GetName(), sGear)
 

@@ -124,8 +124,10 @@ void bc_keep_empty_server_open(void);
  * and they were not in this one. Then what tells that they were, and the clock, which
  * stands still while the captains are alone. */
 void bc_round_for_first_person(u32 ip);
+/* Captains with no person among them, or nobody at all on a server with captains. */
+bool bc_captains_alone(void);
 void bc_note_person_left(u32 ip);
-void bc_hold_round_clock(f32 step);
+void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
 
 /* The numbers a seat's ships have had, so that no captain repeats one: a game that has
  * had a number may not take it again. Never forgotten while the server runs. */

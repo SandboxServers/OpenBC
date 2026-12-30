@@ -15,7 +15,7 @@
 
 ## Proof
 
-Reachable by a player (tow): towfar, beam firing at 78 units, not firing by 231 when read, same on both, 6 headless runs each. Pull mode is reachable only by a mod or a lab order and is not flown. To do: the exact distance the tow breaks at, the shortest range
+Reachable by a player (tow): towfar, beam firing at 78 units, not firing by 231 when read, same on both, 6 headless runs each. Pull mode is reachable only by a mod or a lab order and is not flown. To do: the exact distance the tow breaks at, the shortest range. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towfar 6 of 6 on each
 
 **Finding:** checked
 

@@ -61,6 +61,19 @@ static bool do_order(const char *words)
     int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
     if (n == 2 && strcmp(what, "boot") == 0)      /* a player is put out */
         return bc_boot_by_name(ship);
+    f32 main_pc, backup_pc;
+    if (n == 4 && strcmp(what, "charge") == 0) {  /* that ship's batteries, percent */
+        int who = slot_of(ship);
+        if (who < 0 || !number(value, &main_pc) || !number(system, &backup_pc))
+            return false;
+        const bc_ship_class_t *c =
+            bc_registry_get_ship(&g_registry, g_peers.peers[who].class_index);
+        if (!c) return false;
+        g_peers.peers[who].ship.main_battery = c->main_battery_limit * main_pc / 100.0f;
+        g_peers.peers[who].ship.backup_battery =
+            c->backup_battery_limit * backup_pc / 100.0f;
+        return true;
+    }
     bool hull = n == 3 && strcmp(what, "hull") == 0;
     f32 to;
     if (!hull && (n != 4 || strcmp(what, "condition") != 0)) return false;

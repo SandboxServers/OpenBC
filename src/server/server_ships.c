@@ -176,6 +176,8 @@ void bc_server_ships_tick(f32 dt)
     bc_gunnery_stop(&g_guns, BC_BASE_SLOT);
     /* Its script says so also when the round is over by then: the clock ran out before
      * the starbase died, or it died of a torpedo still in the air. */
+    /* Among captains it ends nothing: the first person gets a new round. */
+    if (bc_captains_alone()) return;
     if (p->ship.dying_time <= 0.0f && (!g_game_ended || (g_base_lost && !g_end_said))) {
         g_end_said = true;
         bc_end_round(BC_END_REASON_STARBASE_DEAD, "starbase_dead");

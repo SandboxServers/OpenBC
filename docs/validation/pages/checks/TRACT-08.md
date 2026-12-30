@@ -15,7 +15,7 @@
 
 ## Proof
 
-towhurt: emitters set to nothing by the host and one restored: positions within 2 units on both, 6 headless runs each; the system reads as firing throughout on both, so what the loss does to the beam is not shown. towwreck: the ship held destroys itself, the holder flies off; same positions on both. To do: mode switch, power, cloak, late join
+towhurt: emitters set to nothing by the host and one restored: positions within 2 units on both, 6 headless runs each; the system reads as firing throughout on both, so what the loss does to the beam is not shown. towwreck: the ship held destroys itself, the holder flies off; same positions on both. To do: mode switch, power, cloak, late join. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towhurt and towwreck 6 of 6 on each
 
 **Finding:** checked
 
