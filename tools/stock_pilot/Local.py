@@ -27,6 +27,8 @@
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
 #   survey=7      when hosting: write down what each phaser bank can hit
 #   sound=1       let the game be heard; without it, it is silent
+#   keepnone=1    hold a million more references to None, which the game's own
+#                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
 #                 order; only take a new ship when its own is gone
 #   often=1       write down shields and hulls at every tick, not once a second
@@ -54,7 +56,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -257,6 +259,9 @@ def Start(pTopWindow):
     Log("state", "started")
     ReadOrders()
     Hush()
+    if Order("keepnone", "0") == "1":
+        import sys
+        sys.openbc_none = [None] * 1000000
     ET_BEGIN = App.UtopiaModule_GetNextEventType()
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
@@ -346,6 +351,8 @@ def Tick(pObject, pEvent):
         if g_iTicks % 50 == 0:
             try:
                 Again()
+                NoneRefs()
+                SaveLog()
             except:
                 Error()
                 SaveLog()
@@ -367,6 +374,8 @@ def Tick(pObject, pEvent):
             g_bDone = 1
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
+        if g_iTicks % 10 == 0 and Order("bare", "0") != "1":
+            NoneRefs()
     except:
         Error()
     SaveLog()
@@ -1833,6 +1842,12 @@ def Music(pShip):
         g_sMusic = sNow
         g_fMusic = time.time()
         Log("music", sState, sLooked, sNearest, sOwn, len(Ships(pShip)))
+
+
+# How many references None has: once a second.
+def NoneRefs():
+    import sys
+    Log("nonerefs", sys.getrefcount(None))
 
 
 def Report():
