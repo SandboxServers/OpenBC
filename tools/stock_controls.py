@@ -655,27 +655,31 @@ def run(a):
             if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
-            process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
-                    "--bind", "127.0.0.1", "--data", data,
-                    # a mod's data brings the list of its files (tools/mod_data.py)
-                    *(["--manifest", os.path.join(data, "hashes.json")]
-                      if os.path.isfile(os.path.join(data, "hashes.json")) else []),
-                    "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
-                    "--record", path("sent.tsv"), "--system", str(system),
-                    *(["--lab-orders", path("host.orders")] if host_orders else []),
-                    "-m", f"Multiplayer.Episode.{mission}.{mission}",
-                    # player seats; --max counts the server's own too
-                    *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
-                    # the server's own, as its owner would run them
-                    *(["--captains", str(setup["captains"])] if "captains" in setup else []),
-                    *server_rounds(scene),
-                    *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
-                    # for flights with and without the early removal of wrecks
-                    *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
-                    *(["--time-limit", str(limits["time"])] if "time" in limits else []),
-                    *(["--frag-limit", str(limits["frags"])] if "frags" in limits
-                      else []),
-                    *(["--kill-limit"] if limits.get("points") == 0 else []))
+            def start_server(again=""):
+                return program("openbc-server.exe", "-p", str(a.port), "--no-master",
+                        "--bind", "127.0.0.1", "--data", data,
+                        # a mod's data brings the list of its files (tools/mod_data.py)
+                        *(["--manifest", os.path.join(data, "hashes.json")]
+                          if os.path.isfile(os.path.join(data, "hashes.json")) else []),
+                        "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
+                        "--record", path(f"sent{again}.tsv"), "--system", str(system),
+                        *(["--lab-orders", path("host.orders")] if host_orders else []),
+                        "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                        # player seats; --max counts the server's own too
+                        *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                        # the server's own, as its owner would run them
+                        *(["--captains", str(setup["captains"])] if "captains" in setup else []),
+                        *server_rounds(scene),
+                        *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
+                        # for flights with and without the early removal of wrecks
+                        *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
+                        *(["--time-limit", str(limits["time"])] if "time" in limits else []),
+                        *(["--frag-limit", str(limits["frags"])] if "frags" in limits
+                          else []),
+                        *(["--kill-limit"] if limits.get("points") == 0 else []),
+                    output=f"openbc-server{again}.exe.out")
+
+            process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
@@ -767,6 +771,13 @@ def run(a):
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
+            elif words == ["server", "again"] and a.server == "ours":
+                programs[0].kill()          # what it knew of the players goes with it
+                programs[0].wait(20)
+                start_server("2")
+                programs[0] = programs.pop()
+                game_clock.sleep(3)
+                answer = "restarted"
             elif words[0] == "leave" and words[1] == "Beta" and a.other == "bot":
                 answer = "left" if beta.quit() else "did not leave"
             elif words[0] == "drop" and words[1] == "Beta" and a.other == "bot":
