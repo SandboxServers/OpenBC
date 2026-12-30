@@ -4,9 +4,10 @@
 const R = {d: null, error: '', at: 0, pick: null};
 const HUES = {Alpha: '#338ced', Beta: '#e76624', Gamma: '#00a888', Delta: '#d28e05'}, hue = g => HUES[g.who] || 'var(--ink2)';
 const n0 = x => x == null ? 'not known' : Math.round(x).toLocaleString('en-US');
-const mins = s => s == null ? 'not known' : s < 90 ? Math.round(s) + ' s' : Math.round(s / 60) + ' min';
+const mins = s => s == null ? 'not known' : s < 90 ? Math.round(s) + ' s' : s >= 10800 ? Math.round(s / 3600) + ' h' : Math.round(s / 60) + ' min';
 const total = g => g.aboard.reduce((n, [a, b]) => n + b - a, 0);
-const fix = g => g.fix == null ? 'not told' : g.fix ? 'in place' : 'not there';
+const fix = g => g.reserve ? (g.fix ? 'in place, with a large reserve' : 'the large reserve only') : g.fix == null ? 'not told' : g.fix ? 'in place' : 'not there';
+const helped = g => g.reserve && !g.fix ? 'with the large reserve only' : g.fix == null ? '' : g.fix ? 'with the fix' : 'without the fix';
 const chose = g => ({accepted: 'said OK to it', refused: 'said Cancel to it'})[g.choice] || '';
 const END = {crashed: '▲ crashed', refused: 'said Cancel and went back', left: 'left as planned', stayed: '✓ flew to the end', unknown: 'its log stops early; why isn’t known'};
 const shot = x => x == null ? 'not known' : `${n0(x.torpedo)} and ${n0(x.pulse)}`;
@@ -21,7 +22,7 @@ async function load() {
 }
 // One sentence a game: what became of its count.
 function sentence(g) {
-  const from = (g.line.find(p => p[0] >= g.joined + 30) || g.line[0])[1], a = Math.max(...g.line.map(p => p[1])), b = g.line[g.line.length - 1][1], with_ = g.fix == null ? '' : g.fix ? ' with the fix' : ' without the fix';
+  const from = (g.line.find(p => p[0] >= g.joined + 30) || g.line[0])[1], a = Math.max(...g.line.map(p => p[1])), b = g.line[g.line.length - 1][1], with_ = helped(g) && ' ' + helped(g);
   if (g.why === 'crashed') return `<b>${esc(g.who)}</b>${with_} crashed after ${mins(g.ended - g.joined)} with ${n0(b)} left of ${n0(a)}.`;
   if (from - b < 6) return `<b>${esc(g.who)}</b>${with_} kept its reserve: ${n0(b)} at the end.`;
   return `<b>${esc(g.who)}</b>${with_} went down from ${n0(from)} to ${n0(b)} in ${mins(g.ended - g.joined)}.${g.left ? ` At that pace it would last about ${mins(g.left)} more (estimated).` : ''}${g.ships_left ? ` It fell only when ${g.who} lost a ship, by about ${n0(g.falls[0] / g.deaths)} each time, and not for shots.` : ''}`;
@@ -34,12 +35,12 @@ function chart(r) {
   R.scale = {to, games};
   return `<div id="rgchart" style="position:relative;touch-action:pan-y"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:260px;display:block" role="img" aria-label="What each game has left, over the test; the table below has the figures">
     ${each.map(v => `<line x1="0" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join('')}<line x1="0" x2="${w}" y1="${h}" y2="${h}" stroke="var(--ink2)" vector-effect="non-scaling-stroke"/>
-    ${games.map(g => `<path d="M${g.line.map(p => x(p[0]) + ',' + y(p[1])).join('L')}" fill="none" stroke="${hue(g)}" stroke-width="2.5" ${g.fix === false ? 'stroke-dasharray="7 4"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
+    ${games.map(g => `<path d="M${g.line.map(p => x(p[0]) + ',' + y(p[1])).join('L')}" fill="none" stroke="${hue(g)}" stroke-width="2.5" ${g.fix === false && !g.reserve ? 'stroke-dasharray="7 4"' : ''} vector-effect="non-scaling-stroke"/>`).join('')}
     <line id="rgcur" y1="0" y2="${h}" stroke="var(--ink)" vector-effect="non-scaling-stroke" style="display:none"/></svg>
     ${each.map(v => `<span class="faint num" style="position:absolute;left:4px;top:${y(v)}px;font-size:13px">${n0(v)}</span>`).join('')}
     ${games.filter(g => g.why === 'crashed').map(g => { const p = g.line[g.line.length - 1]; return `<b style="position:absolute;left:${x(p[0]) / 10}%;top:${y(p[1])}px;transform:translate(-100%,-110%);white-space:nowrap">▲ ${esc(g.who)} crashed</b>`; }).join('')}</div>
   <div class="faint num" style="position:relative;height:22px;font-size:13px">${marks.map(m => `<span style="position:absolute;left:${x(m * 60) / 10}%;transform:translateX(-50%)">${m} min</span>`).join('')}</div>
-  <p class="blegend">${games.map(g => `<span><i style="background:${hue(g)}"></i>${esc(g.who)}${g.fix == null ? '' : g.fix ? ', with the fix' : ', without it (dashed)'}</span>`).join('')}</p><p id="rgtip" class="num" style="min-height:1.6em"></p>`;
+  <p class="blegend">${games.map(g => `<span><i style="background:${hue(g)}"></i>${esc(g.who)}${helped(g) && ', ' + helped(g)}${g.fix === false && !g.reserve ? ' (dashed)' : ''}</span>`).join('')}</p><p id="rgtip" class="num" style="min-height:1.6em"></p>`;
 }
 function table(r) {
   const g = r.games, line = (name, of, about = '') => `<tr><th scope="row">${name}${about ? `<div class="faint">${about}</div>` : ''}</th>${g.map(x => `<td class="num">${of(x)}</td>`).join('')}</tr>`;

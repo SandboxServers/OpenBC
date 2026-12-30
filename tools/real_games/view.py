@@ -17,9 +17,10 @@ import traceback
 
 ID = 'realgames'
 LABEL = 'Original games'
-VERSION = 2             # of what is kept: another one is read anew
+VERSION = 3             # of what is kept: another one is read anew
 STEP = 10               # seconds between two points of a line
 LOADING = 2             # the first lines of a .frames file, a second each, are the game's start
+RESERVE = 100000        # a count the game never has by itself: about 10,000 is its own
 FIXED = 4               # handlers the fix puts in place of the game's
 END = 30                # a log that stops so near the run's end was stopped with it
 LOG = re.compile(r'([a-z]+)(\d*)\.log')
@@ -184,6 +185,7 @@ def read(folder):
             g['shots'] = mine[i] if i < len(mine) else None
         g['why'] = why(g, max(x['ended'] for x in games))
         g['fix'] = fixed(g)
+        g['reserve'] = any(p[1] > RESERVE for p in g['line'])        # the fix's other half: a large reserve put by
         around, rest = g['falls'] or (0, 0)
         steps = g['fix'] and around > 0 and rest < around / 10      # it falls with its ships and not with time
         g['left'] = pace(g['line'], end) if g['why'] != 'crashed' and not steps else None
