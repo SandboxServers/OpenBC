@@ -204,11 +204,7 @@ int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
         (*budget)--;                    /* a datagram was consumed, empty or not */
         if (received == 0) continue;    /* empty datagram: dropped, read the next */
 
-        /* A datagram with no source address or port (0.0.0.0, or port 0) is never a real
-         * peer; the stack hands these up only for spoofed or malformed traffic. Drop it
-         * like an empty one, so it is never matched to a seat -- least of all the server's
-         * own seat (slot 0), whose address is all zero -- and so the server never records
-         * a port-0 address it would later fail to answer. */
+        /* Without a source address or port there is nobody to answer: as an empty one. */
         if (addr.sin_addr.s_addr == 0 || addr.sin_port == 0) continue;
 
         if (from) {
