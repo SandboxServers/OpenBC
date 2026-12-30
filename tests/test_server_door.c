@@ -1115,7 +1115,8 @@ static bool answers_on(u16 port, int tries)
     for (int i = 0; i < tries && !said; i++) {
         bc_socket_send(&s, &at, query, sizeof(query) - 1);
         Sleep(100);
-        said = bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0;
+        while (!said && bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0)
+            said = from.ip == at.ip && from.port == at.port;   /* not a stray packet */
     }
     bc_socket_close(&s);
     return said;
