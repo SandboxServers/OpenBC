@@ -764,6 +764,12 @@ def run(a):
     def captains(count, seconds, respawn=None, address="127.0.0.3"):
         """Captains in one program, as on a public game: they fight by themselves, and
         write down what each was sent and where it saw every ship."""
+        if setup.get("captains apart") and count > 1:
+            # each from an address of their own: an original server takes one from each
+            for i in range(count):
+                captains(1, seconds, respawn, "127.0.1.%d" % (10 + i))
+            return
+        which = len(crowds)
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                 "--data", data,
@@ -771,8 +777,8 @@ def run(a):
                 "--from", address, "--count", str(count), "--mind", str(random.randrange(1, 1000)),
                 "--finish", "--deck", "--duration", str(seconds),
                 *(["--respawn", str(respawn)] if respawn else []),
-                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
-                output="openbc-bot-captains.out")
+                "--capture", path("captains%d.txt" % which if which else "captains.txt"), "--track", path("captains%d.tsv" % which if which else "captains.tsv"),
+                output="openbc-bot-captains%s.out" % (which or ""))
         crowds[-1] = programs[-1]
 
     def churn(count):
