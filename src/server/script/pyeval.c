@@ -445,6 +445,7 @@ static void broken(py_vm *vm) { pyi_stop(vm, "stopped: broken compiled code"); }
 
 static bool from_import(py_vm *vm, py_val module, py_val name, py_dict *into, py_code *c, py_val *fast)
 {
+    if (!pyi_submodule(vm, module, name)) return false;
     if (!strcmp(STR(name)->s, "*")) {
         if (module.kind != PY_MODULE) return true;
         py_dict *d = MOD(module)->dict;
@@ -724,6 +725,7 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
             if (arg > 3) broken(vm);
             if (arg == 3) sp--;                 /* a traceback */
             py_val value = arg >= 2 ? POP() : NUL, exc = arg ? POP() : NUL;
+            if (!arg) { exc = vm->caught; value = vm->caught_value; }   /* once more */
             while (exc.kind == PY_TUPLE && SEQ(exc)->n) { pyi_work(vm, 0); exc = SEQ(exc)->v[0]; }
             vm->trace[0] = '\0';
             why = EXCEPTION;
@@ -768,7 +770,11 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
             if (vm->exc.kind) why = EXCEPTION;
             else continue;
         }
-        if (why == EXCEPTION) came_through(vm, c, line);
+        if (why == EXCEPTION) {
+            /* Whoever failed says why. If not, a fault of ours: no script goes on with it. */
+            if (!vm->exc.kind) pyi_stop(vm, "stopped: something failed without saying why");
+            came_through(vm, c, line);
+        }
 
         while (why != NOT && nb) {
             block b = blocks[--nb];
@@ -777,7 +783,11 @@ static py_val run(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals, py_v
                 if (why == BREAK) { why = NOT; at = b.handler; }
             } else if (b.kind == FINALLY || why == EXCEPTION) {
                 if (why == EXCEPTION) {
-                    if (b.kind == EXCEPT) make_instance(vm);
+                    if (b.kind == EXCEPT) {
+                        make_instance(vm);
+                        vm->caught = vm->exc;
+                        vm->caught_value = vm->exc_value;
+                    }
                     PUSH(NONE);                 /* where a traceback would be */
                     PUSH(vm->exc_value);
                     PUSH(vm->exc);
@@ -840,7 +850,12 @@ py_val pyi_eval(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals,
             if (fast[i].kind && !pyi_put(vm, locals, c->vars->v[i], fast[i])) return NUL;
     vm->top = had + room;
     vm->depth++;
+    /* As in Python 1.5, what a function caught is what its bare raise means, also after
+     * the except; when it returns, its caller's is that again. */
+    const py_val caught = vm->caught, caught_value = vm->caught_value;
     py_val r = run(vm, c, globals, locals, fast);
+    vm->caught = caught;
+    vm->caught_value = caught_value;
     vm->depth--;
     vm->top = had;
     return r;

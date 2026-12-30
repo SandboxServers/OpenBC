@@ -21,6 +21,7 @@ static bool is_folder(const char *path)
 bool bc_scripts_open(const char *game, const char *list, bool any, char *why, size_t room)
 {
     char folder[300];
+    bc_scripts_close();                         /* whatever comes: not the ones from before */
     int n = snprintf(folder, sizeof(folder), "%s/scripts", game);
     if (n < 0 || (size_t)n >= sizeof(folder) || !is_folder(folder)) {
         snprintf(why, room, "there is no folder %s/scripts: --scripts wants the folder of the "
@@ -39,7 +40,6 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
         }
         snprintf(names[count], NAME_ROOM, "Effects");
         modules[count] = names[count];
-        bc_scripts_close();
         g_files = script_files_open(folder, list, modules, count + 1, any, why, room);
     } else snprintf(why, room, "there is no memory for the list of scripts");
     free(names);

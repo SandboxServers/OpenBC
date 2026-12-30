@@ -53,15 +53,15 @@ py_val pyi_format(py_vm *vm, py_val fmt, py_val args)
             if (p < end && *p == '*') {
                 py_val w = args.kind == PY_TUPLE ? py_at(args, next++) : NUL;
                 if (w.kind != PY_INT) return py_raise(vm, "TypeError", "* wants int");
-                width[part] = w.u.i;
+                width[part] = w.u.i < 0 ? 0 : w.u.i;    /* as in 1.5: not to the left */
                 p++;
             }
             while (p < end && isdigit((unsigned char)*p) && width[part] < 10000)
                 width[part] = (width[part] < 0 ? 0 : width[part]) * 10 + (*p++ - '0');
-            if (width[part] > 1000 || width[part] < -1000)
+            if (width[part] > 1000)
                 return py_raise(vm, "ValueError", "a width of over 1000");
         }
-        if (width[0] != -1) at += snprintf(spec + at, sizeof(spec) - (size_t)at, "%d", width[0]);
+        if (width[0] > 0) at += snprintf(spec + at, sizeof(spec) - (size_t)at, "%d", width[0]);
         while (p < end && (*p == 'l' || *p == 'h' || *p == 'L')) p++;
         if (p >= end) return py_raise(vm, "ValueError", "incomplete format");
         char kind = *p++, buf[1500];
@@ -77,10 +77,16 @@ py_val pyi_format(py_vm *vm, py_val fmt, py_val args)
         }
         if (width[1] >= 0 && kind != 'c') at += snprintf(spec + at, sizeof(spec) - (size_t)at, ".%d", width[1]);
         switch (kind) {
-        case 's': case 'r': {
-            py_string *s = pyi_repr(vm, v, kind == 's');
+        case 's': case 'r': case 'c': {
+            py_string *s;
+            if (kind == 'c') {
+                if (v.kind == PY_STR && STR(v)->len == 1) v = py_int((u8)STR(v)->s[0]);
+                if (v.kind != PY_INT) return py_raise(vm, "TypeError", "%%c requires int or char");
+                buf[0] = (char)v.u.i;
+                s = pyi_str(vm, buf, 1);
+            } else s = pyi_repr(vm, v, kind == 's');
             if (!s) return NUL;
-            size_t len = width[1] >= 0 && (u32)width[1] < s->len ? (size_t)width[1] : s->len;
+            size_t len = kind != 'c' && width[1] >= 0 && (u32)width[1] < s->len ? (size_t)width[1] : s->len;
             size_t wide = width[0] < 0 ? 0 : (size_t)width[0];
             py_string *t = pyi_str(vm, NULL, wide > len ? wide : len);
             bool left = memchr(spec, '-', 6) != NULL;
@@ -89,12 +95,6 @@ py_val pyi_format(py_vm *vm, py_val fmt, py_val args)
             pyi_add(vm, out, OBJ(PY_STR, t));
             continue;
         }
-        case 'c':
-            if (v.kind == PY_STR && STR(v)->len == 1) v = py_int((u8)STR(v)->s[0]);
-            if (v.kind != PY_INT) return py_raise(vm, "TypeError", "%%c requires int or char");
-            buf[0] = (char)v.u.i;
-            pyi_add(vm, out, py_strn(vm, buf, 1));
-            continue;
         case 'd': case 'i': case 'u': case 'o': case 'x': case 'X': {
             double d = py_number(v, NAN);
             if (!(d >= -2147483648.0 && d <= 4294967295.0))
@@ -197,6 +197,8 @@ FN(list_extend)
 {
     ARGS(1, 1);
     WANT(0, PY_LIST);
+    /* paid for here: a list that has the room already costs nothing to add to */
+    pyi_work(vm, (size_t)SEQ(arg[0])->n * sizeof(py_val));
     for (int i = 0, k = SEQ(arg[0])->n; i < k; i++) pyi_add(vm, SEQ(self), SEQ(arg[0])->v[i]);
     return NONE;
 }
@@ -465,9 +467,16 @@ FN(b_filter)
     for (int i = 0; item_of(vm, arg[1], i, &v); i++) {
         py_val r = arg[0].kind == PY_NONE ? v : py_apply(vm, arg[0], &v, 1);
         if (!r.kind) return NUL;
-        if (py_true(vm, r)) pyi_add(vm, q, v);
+        bool stays = py_true(vm, r);
+        if (vm->exc.kind) return NUL;
+        if (stays) pyi_add(vm, q, v);
     }
     if (vm->exc.kind) return NUL;
+    if (arg[1].kind == PY_STR) {                /* of a string: a string */
+        py_string *s = pyi_str(vm, NULL, (size_t)q->n);
+        for (int i = 0; i < q->n; i++) s->s[i] = STR(q->v[i])->s[0];
+        return OBJ(PY_STR, s);
+    }
     if (arg[1].kind == PY_TUPLE) return py_tuple(vm, q->v, q->n);
     return OBJ(PY_LIST, q);
 }
@@ -613,7 +622,10 @@ FN(b_import)
     ARGS(1, 4);
     WANT(0, PY_STR);
     bool last = n < 4 || py_true(vm, arg[3]);   /* the game's own scripts count on the last */
-    return pyi_import(vm, STR(arg[0])->s, n > 1 && arg[1].kind == PY_DICT ? DICT(arg[1]) : NULL, last);
+    py_val m = pyi_import(vm, STR(arg[0])->s, n > 1 && arg[1].kind == PY_DICT ? DICT(arg[1]) : NULL, last);
+    for (int i = 0; m.kind && n > 3 && i < py_len(arg[3]); i++)
+        if (!pyi_submodule(vm, m, SEQ(arg[3])->v[i])) return NUL;
+    return m;
 }
 
 /* --- modules and their files --- */
@@ -691,9 +703,39 @@ static py_val load(py_vm *vm, const char *full, py_val parent)
     m = py_module(vm, full, NULL);
     pyi_name(vm, MOD(m)->dict, "__file__", py_str(vm, file));
     if (package) pyi_name(vm, MOD(m)->dict, "__path__", py_str(vm, full));
-    if (!run_module(vm, m, code).kind) return NUL;
+    /* One that raises stays among the modules half done, and the next import finds it so:
+     * Python did that until 2.4, the game does. */
+    MOD(m)->loading = true;
+    bool ran = run_module(vm, m, code).kind;
+    MOD(m)->loading = false;
+    if (!ran) return NUL;
     if (parent.kind) pyi_name(vm, MOD(parent)->dict, strrchr(full, '.') + 1, m);
     return m;
+}
+
+/* One that a limit of ours ended is another matter: no game ever saw it half done. */
+void pyi_forget_unloaded(py_vm *vm)
+{
+    py_dict *d = vm->modules;
+    for (int i = 0; d && i < d->used; i++)
+        if (d->e[i].value.kind == PY_MODULE && MOD(d->e[i].value)->loading)
+            pyi_del(vm, d, d->e[i].key);
+}
+
+/* from package import name: a name the package does not have may be a module in it. */
+bool pyi_submodule(py_vm *vm, py_val package, py_val name)
+{
+    char full[420];
+    if (package.kind != PY_MODULE || name.kind != PY_STR || !pyi_is_name(STR(name)->s) ||
+        strchr(STR(name)->s, '.') || !pyi_named(vm, MOD(package)->dict, "__path__").kind ||
+        pyi_find(vm, MOD(package)->dict, name).kind) return !vm->exc.kind;
+    if (MOD(package)->name->len > 200) return true;
+    if (vm->depth >= PY_DEPTH - 20) { py_raise(vm, "RuntimeError", "maximum recursion depth exceeded"); return false; }
+    snprintf(full, sizeof(full), "%s.%s", MOD(package)->name->s, STR(name)->s);
+    vm->depth += 3;
+    load(vm, full, package);
+    vm->depth -= 3;
+    return !vm->exc.kind;
 }
 
 /* The parts of a.b.c one after the other, below a package or from the top. */

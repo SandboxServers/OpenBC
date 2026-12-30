@@ -7,11 +7,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#  include <dirent.h>
+#endif
 
 #define MOST_FILES 1000
 #define MOST_ONE   (512 * 1024)                 /* bytes in one file */
 #define MOST_BYTES (24 * 1024 * 1024)           /* in all of them */
 #define MOST_LIST  (4 * 1024 * 1024)
+#define MOST_LOOKS 40000                        /* files asked for, there or not */
 #define MODS       32                           /* on the list */
 #define NAME_ROOM  224
 #define WAY        "sha256 without the time stamp"      /* how the list hashes, said in it */
@@ -28,7 +32,7 @@ typedef struct {
 struct script_files {
     char folder[300], name[80];
     one *file;
-    int count, unknown;
+    int count, unknown, looks;
     size_t bytes;
     char *list;                                 /* the text of it */
     const char *mod[MODS], *end[MODS];          /* where each mod's lines are in it */
@@ -116,11 +120,50 @@ static int in_mod(const script_files *f, int mod, const one *o)
 
 /* --- the files --- */
 
+/* The game does not mind the case of a file's name, so nothing here does. */
 static one *held(script_files *f, const char *path)
 {
+    size_t n = strlen(path);
     for (int i = 0; i < f->count; i++)
-        if (!strcmp(f->file[i].path, path)) return &f->file[i];
+        if (strlen(f->file[i].path) == n && same_name(f->file[i].path, path, n)) return &f->file[i];
     return NULL;
+}
+
+/* Reads a file whose name may be written otherwise on the disk. at: where the part of full
+ * begins that is looked for. The very name first, then the others in the order of their
+ * letters, so that it is the same file each time. */
+static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
+{
+    char *text = read_all(full, MOST_ONE, len, when);
+#ifndef _WIN32                                          /* there the system does it */
+    size_t n = strcspn(full + at, "/");
+    const bool last = !full[at + n];
+    char part[NAME_ROOM], tried[NAME_ROOM] = "", best[NAME_ROOM];
+    if (text || !n || n >= sizeof(part)) return text;
+    memcpy(part, full + at, n);
+    part[n] = '\0';
+    while (!text) {
+        full[at - 1] = '\0';
+        DIR *folder = opendir(full);
+        full[at - 1] = '/';
+        if (!folder) break;
+        best[0] = '\0';
+        for (const struct dirent *e; (e = readdir(folder)) != NULL;)
+            if (strlen(e->d_name) == n && same_name(e->d_name, part, n) &&
+                strcmp(e->d_name, tried) > 0 && (!best[0] || strcmp(e->d_name, best) < 0))
+                memcpy(best, e->d_name, n + 1);
+        closedir(folder);
+        if (!best[0]) break;
+        memcpy(tried, best, n + 1);
+        memcpy(full + at, best, n);
+        text = last ? read_all(full, MOST_ONE, len, when)
+                    : read_as_named(full, at + n + 1, len, when);
+    }
+    memcpy(full + at, part, n);
+#else
+    (void)at;
+#endif
+    return text;
 }
 
 /* False: it must not go on. Not there is fine. */
@@ -128,12 +171,13 @@ static bool take(script_files *f, const char *path)
 {
     char full[600];
     if (held(f, path) || strlen(path) >= NAME_ROOM) return true;
+    if (++f->looks > MOST_LOOKS) return stop(f, "The scripts ask for too many files, at %s", path);
     if (f->count == MOST_FILES) return stop(f, "The scripts use more than %d files", MOST_FILES);
     one *o = &f->file[f->count];
     memset(o, 0, sizeof(*o));
     memcpy(o->path, path, strlen(path) + 1);
     snprintf(full, sizeof(full), "%s/%s", f->folder, path);
-    o->text = read_all(full, MOST_ONE, &o->len, &o->when);
+    o->text = read_as_named(full, strlen(f->folder) + 1, &o->len, &o->when);
     if (!o->text) return true;
     f->count++;
     f->bytes += o->len;
@@ -178,6 +222,21 @@ static bool take_module(script_files *f, const char *package, const char *name)
         *p = had;
         if (!had) return true;
     }
+}
+
+/* Whether the module itself was found, not only a package it would be in. */
+static bool has_module(script_files *f, const char *name)
+{
+    static const char *const END[] = { ".pyc", ".py", "/__init__.pyc", "/__init__.py" };
+    char path[NAME_ROOM], file[NAME_ROOM + 16];
+    int n = snprintf(path, sizeof(path), "%s", name);
+    if (n <= 0 || n >= (int)sizeof(path)) return false;
+    for (char *p = path; *p; p++) if (*p == '.') *p = '/';
+    for (int i = 0; i < 4; i++) {
+        snprintf(file, sizeof(file), "%s%s", path, END[i]);
+        if (held(f, file)) return true;
+    }
+    return false;
 }
 
 /* All that a piece of code can import by name. */
@@ -291,15 +350,8 @@ script_files *script_files_open(const char *folder, const char *list, const char
     f->file = calloc(MOST_FILES, sizeof(*f->file));
     bool good = f->file && read_list(f, list);
     for (int i = 0; good && i < count; i++) {
-        int had = f->count;
         good = take_module(f, "", modules[i]);
-        char path[NAME_ROOM + 8];
-        snprintf(path, sizeof(path), "%s", modules[i]);
-        for (char *p = path; *p; p++) if (*p == '.') *p = '/';
-        bool there = f->count > had;
-        for (int k = 0; !there && k < f->count; k++)
-            there = !strncmp(f->file[k].path, path, strlen(path));
-        if (good && !there) good = stop(f, "There is no script %s in %s", modules[i], folder);
+        if (good && !has_module(f, modules[i])) good = stop(f, "There is no script %s in %s", modules[i], folder);
     }
     for (int i = 0; good && i < f->count; i++) good = follow(f, i);
     if (good && judge(f)) return f;

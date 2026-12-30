@@ -26,6 +26,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pyc15                                                    # noqa: E402
+from script_reader import Files                                 # noqa: E402
 
 HEAD = """Scripts of the game and its mods that OpenBC's server runs. Checksums only.
 Made by tools/known_scripts.py from the mods' archives; a change by hand makes it invalid.
@@ -67,20 +68,21 @@ def imports(code, package):
 
 
 def in_archive(path):
-    """{path below scripts: bytes} of the scripts in an archive."""
+    """{path below scripts in small letters: (as it is written, bytes)} of the scripts in
+    an archive. The game does not mind the case, and of two the later is unpacked last."""
     with zipfile.ZipFile(path) as z:
-        return {n[8:]: z.read(n) for n in z.namelist()
+        return {n[8:].lower(): (n[8:], z.read(n)) for n in z.namelist()
                 if n.lower().startswith("scripts/") and n.lower().endswith((".py", ".pyc"))}
 
 
 def used(game, path, wanted):
     """The compiled file the game itself wrote for a source of the archive's, or None."""
-    source, made = (os.path.join(game, "scripts", *p.split("/")) for p in (path, path + "c"))
-    if not os.path.isfile(source) or not os.path.isfile(made):
+    source, made = (game.path(*p.split("/")) for p in (path, path + "c"))
+    if not source or not made or not os.path.isfile(source) or not os.path.isfile(made):
         return None
     with open(source, "rb") as f:
         if f.read() != wanted:
-            sys.exit(f"{path} in {game} is not the archive's: take a game folder made from it")
+            sys.exit(f"{path} in {game.folder} is not the archive's: take a game folder made from it")
     with open(made, "rb") as f:
         data = f.read()
     same = len(data) > 8 and struct.unpack("<I", data[4:8])[0] == int(os.path.getmtime(source))
@@ -90,33 +92,36 @@ def used(game, path, wanted):
 def reached(files, game, start):
     """{path: (bytes, where from)} of the scripts named and all they import."""
     found, todo, seen, unused = {}, [], set(), []
-    for name in start:
-        inside = [p[:-4] for p in files if p.endswith(".pyc") and
-                  p.startswith(name.replace(".", "/") + "/")]
-        todo += [p.replace("/", ".") for p in inside] or [name]
+    game = Files(os.path.join(game, "scripts"))
+    for name in start:                              # a folder: its sources as well
+        inside = {p.rpartition(".")[0] for p in files
+                  if p.startswith(name.lower().replace(".", "/") + "/")}
+        todo += [p.replace("/", ".") for p in sorted(inside)] or [name]
     while todo:
         name = todo.pop()
-        if name in seen or name.split(".")[0] in OURS or not re.fullmatch(
+        if name.lower() in seen or name.split(".")[0] in OURS or not re.fullmatch(
                 r"[\w -]+(\.[\w -]+)*", name, re.A):
             continue
-        seen.add(name)
+        seen.add(name.lower())
         parts = name.split(".")
         todo += [".".join(parts[:n]) for n in range(1, len(parts))]
-        base = "/".join(parts)
+        base = "/".join(parts).lower()
         for path in (base + ".py", base + "/__init__.py"):
-            made, where = files.get(path + "c"), "archive"
+            compiled, made = files.get(path + "c", (None, None))
+            where = "archive"
             if path in files:
-                found[path] = (files[path], "archive")
-                wrote = used(game, path, files[path])
+                path, source = files[path]
+                found[path] = (source, "archive")
+                wrote = used(game, path, source)
                 if not wrote:
                     unused.append(path)
                     continue
                 if not made or digest(path + "c", wrote) != digest(path + "c", made):
                     where = "written by the original game from the source above"
-                made = wrote
+                compiled, made = compiled or path + "c", wrote
             if made:
-                found[path + "c"] = (made, where)
-                package = path.rpartition("/")[0].replace("/", ".")
+                found[compiled] = (made, where)
+                package = compiled.rpartition("/")[0].replace("/", ".")
                 todo += imports(code_of(made), package)
     return found, unused
 
@@ -152,7 +157,7 @@ def add(a):
     if not found:
         sys.exit("nothing found")
     with open(a.archive, "rb") as f:
-        whole = hashlib.file_digest(f, "sha256").hexdigest()
+        whole = hashlib.sha256(f.read()).hexdigest()        # older Pythons have no file_digest
     mods = read_list(a.list)
     mods[a.add] = [f"mod\t{a.add}", f"archive\t{whole}\t{os.path.basename(a.archive)}"] + [
         f"file\t{digest(p, data)}\t{len(data)}\t{p}" +
@@ -165,7 +170,7 @@ def add(a):
 
 def check(a):
     """Hold an installed game against the list."""
-    results = {}
+    results, game = {}, Files(os.path.join(a.check, "scripts"))
     for mod, lines in read_list(a.list).items():
         same, other = 0, []
         for line in lines:
@@ -173,9 +178,9 @@ def check(a):
                 f = part.split("\t")
                 if f[0] != "file":
                     continue
-                path = os.path.join(a.check, "scripts", *f[3].split("/"))
+                path = game.path(*f[3].split("/"))
                 data = b""
-                if os.path.isfile(path):
+                if path and os.path.isfile(path):
                     with open(path, "rb") as h:
                         data = h.read()
                 if digest(f[3], data) == f[1]:
@@ -183,7 +188,9 @@ def check(a):
                 else:
                     other.append(f[3] + (" is another" if data else " is not there"))
         results[mod] = (same, other)
-    mod = max(results, key=lambda m: results[m][0], default=None)
+    # One that is all there before one that has as many and more that are not
+    mod = max(results, key=lambda m: (bool(results[m][0]) and not results[m][1], results[m][0]),
+              default=None)
     if not mod or not results[mod][0]:
         print("none of the known mods")
         return 1

@@ -345,7 +345,7 @@ static py_code *finish(parser *s, const char *name)
     c->code = pyi_str(s->vm, u->code->s, (size_t)u->size);
     c->file = pyi_str(s->vm, s->file, strlen(s->file));
     c->name = pyi_str(s->vm, name, strlen(name));
-    if (c->locals > 4096 || !pyi_check(c, &c->stack)) { wrong(s, "too large or too deep to run"); return NULL; }
+    if (c->locals > 4096 || !pyi_check(s->vm, c, &c->stack)) { wrong(s, "too large or too deep to run"); return NULL; }
     return c;
 }
 

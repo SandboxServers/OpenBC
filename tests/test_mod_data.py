@@ -396,7 +396,7 @@ def test_a_ship_has_the_hull_of_its_model():
                       ("../../../outside.nif", "outside.nif is not there"),
                       ("/outside.nif", "is not there"), ("C:/outside.nif", "is not there")):
         report, found = made({
-            **WRITTEN, "../data/models/Heron.NIF": box, "../data/Models/Broken.nif": box[:-40],
+            **WRITTEN, "../data/models/Heron.NIF": box, "../data/models/Broken.nif": box[:-40],
             "../../outside.nif": box, "ships/Heron.py": modelled("Heron", "Heron.nif"),
             "ships/Tower.py": modelled("Tower", file)})
         hull = found["ships/heron/hull.json"]

@@ -64,16 +64,20 @@ static bool reach(place *p, i32 *queue, int *queued, int size, int at, int low, 
     return true;
 }
 
-bool pyi_check(const py_code *c, int *stack)
+bool pyi_check(py_vm *vm, const py_code *c, int *stack)
 {
     const u8 *code = (const u8 *)c->code->s;
     const int size = (int)c->code->len;
     int most = 0, queued = 0;
     bool good = false;
     if (size < 1 || size > 0x100000) return false;
-    place *p = calloc((size_t)size, sizeof(*p));
-    i32 *queue = malloc((size_t)size * sizeof(*queue));
-    if (!p || !queue) goto done;
+    /* Paid for like all else, and held by vm: a limit may end the call in here. */
+    const size_t room = (size_t)size * (sizeof(place) + sizeof(i32));
+    vm->scratch = pyi_mem(vm, NULL, 0, room);
+    vm->scratch_size = room;
+    memset(vm->scratch, 0, room);
+    place *p = vm->scratch;
+    i32 *queue = (i32 *)(p + size);
 
     for (int at = 0, more = 0; at < size;) {            /* each instruction by itself */
         int op = code[at], arg = 0, takes;
@@ -101,6 +105,7 @@ bool pyi_check(const py_code *c, int *stack)
     if (!reach(p, queue, &queued, size, 0, 0, 0)) goto done;
     while (queued) {
         int from = queue[--queued], at = from, op, arg = 0, more = 0, takes;
+        pyi_work(vm, 0);
         p[from].waits = 0;
         if (code[at] == 143) { more = code[at + 1] | code[at + 2] << 8; at += 3; }
         if (at >= size) goto done;
@@ -130,8 +135,7 @@ bool pyi_check(const py_code *c, int *stack)
     if (stack) *stack = most;
     good = stack || most <= c->stack;
 done:
-    free(p);
-    free(queue);
+    pyi_free_files(vm);
     return good;
 }
 
@@ -220,7 +224,7 @@ static py_val object(reader *r)
                         .flags = flags, .line = line, .code = STR(code), .file = STR(file),
                         .name = STR(name), .consts = SEQ(consts), .names = SEQ(names),
                         .vars = SEQ(vars) };
-        if (pyi_check(c, NULL)) v = OBJ(PY_CODE, c);
+        if (pyi_check(vm, c, NULL)) v = OBJ(PY_CODE, c);
         break;
     }
     default: r->bad = true; break;

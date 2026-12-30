@@ -123,6 +123,47 @@ def test_a_source_that_is_not_the_archives_is_refused():
     in_place(go)
 
 
+def test_a_weapon_that_comes_as_source_only_is_not_left_out():
+    def go(folder):
+        place = Place(folder, {**FILES, "Weapons/Stone.py": b"import Menu\n"})
+        result, _ = place.add()
+        assert "Weapons/Stone.py" in str(result) and "not used" in str(result), result
+        place.put("Weapons/Stone.pyc", script("Menu", when=WHEN))
+        assert place.add()[0] == 0
+        assert {"Weapons/Stone.py", "Weapons/Stone.pyc", "Menu.pyc"} < set(place.paths())
+    in_place(go)
+
+
+def test_the_case_of_a_name_is_nothing():
+    def go(folder):
+        files = {("sparks.pyc" if p == "Sparks.pyc" else p.replace("Weapons/P", "weapons/p").replace("W", "w")): d
+                 for p, d in FILES.items()}
+        place = Place(folder, files)
+        assert place.add()[0] == 0
+        assert place.paths() == ["sparks.pyc", "weapons/__init__.pyc", "weapons/pebble.pyc"]
+        assert place.run("--check", place.game)[0] == 0
+        os.rename(os.path.join(place.game, "scripts", "sparks.pyc"),
+                  os.path.join(place.game, "scripts", "SPARKS.pyc"))
+        assert place.run("--check", place.game)[0] == 0
+    in_place(go)
+
+
+def test_the_mod_that_is_all_there_is_named():
+    def go(folder):
+        more = {**FILES, "Weapons/Stone.pyc": script()}
+        place = Place(folder, more)
+        assert place.add("Above 1.0")[0] == 0           # the same and one more
+        os.remove(os.path.join(place.game, "scripts", "Weapons", "Stone.pyc"))
+        assert place.run("--check", place.game)[0] == 1
+        with zipfile.ZipFile(place.zip, "w") as z:
+            for path, data in FILES.items():
+                z.writestr("scripts/" + path, data)
+        assert place.add()[0] == 0
+        result, said = place.run("--check", place.game)
+        assert result == 0 and said.startswith("Pebbles 1.0: "), said
+    in_place(go)
+
+
 def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
     def go(folder):
         place = Place(folder, FILES)
