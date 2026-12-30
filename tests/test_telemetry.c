@@ -234,9 +234,7 @@ TEST(a_silent_store_fills_the_spool)
 }
 
 /* A store that refuses for longer than it rests between tries, while rows keep coming:
- * the ring does not fill, and every row is handed on, none dropped. On Windows a refused
- * connect holds the sender for all of its 3 s: at this rate the ring takes 7 s and more
- * to fill, which leaves 4 s for waiting for a processor. */
+ * the ring does not fill, and every row is handed on, none dropped. */
 TEST(a_long_silent_store_loses_no_row)
 {
     const bc_tel_config_t c = { .sink = "http://127.0.0.1:9", .run = "long" };
@@ -249,8 +247,8 @@ TEST(a_long_silent_store_loses_no_row)
      * raised a class for its length: the sender stays under the teller, over the load. */
     SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
 #endif
-    for (int i = 0; i < 1400; i++) {            /* 10,000 rows a second for 14 s and more */
-        for (int j = 0; j < 100; j++) TEL("row", -1, TEL_N("i", j));
+    for (int i = 0; i < 700; i++) {             /* 20,000 rows a second for 7 s and more */
+        for (int j = 0; j < 200; j++) TEL("row", -1, TEL_N("i", j));
         pause_ms(10);
     }
     bc_tel_stop(PATIENT);

@@ -144,6 +144,8 @@ def farm_zip(target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
         for name in KIT:
             z.write(os.path.join(HERE, name), name)
+        # loads a flight's telemetry from the machine that flew it (worker.hand_in)
+        z.write(os.path.join(HERE, "..", "telemetry", "store.py"), "store.py")
 
 
 JOIN = r"""@echo off

@@ -140,6 +140,16 @@ FROM (SELECT run, source, proc, minute, min(first_ts) AS first_ts, max(last_ts) 
       FROM openbc.producer_minute GROUP BY run, source, proc, minute)
 GROUP BY run, source, proc;
 
+-- Rows sent here are only counted, by the store's answer, and kept nowhere (store.py).
+CREATE TABLE IF NOT EXISTS openbc.counting (line String) ENGINE = Null;
+
+-- Where the rows of a file that was loaded in part wait, to be told from those already
+-- there. Emptied by time.
+CREATE TABLE IF NOT EXISTS openbc.incoming AS openbc.events
+ENGINE = MergeTree ORDER BY (run, proc, seq);
+ALTER TABLE openbc.incoming ADD COLUMN IF NOT EXISTS arrived DateTime('UTC') DEFAULT now();
+ALTER TABLE openbc.incoming MODIFY TTL arrived + INTERVAL 1 DAY;
+
 -- A flight in openbc.keep is kept whole: every row of it, events and detail alike.
 -- The manifest is what it held when it was kept; kept_check says whether it still does.
 CREATE TABLE IF NOT EXISTS openbc.manifest
@@ -173,10 +183,18 @@ CREATE TABLE IF NOT EXISTS openbc.kept_seen
 ENGINE = ReplacingMergeTree(ts)
 ORDER BY (run, proc, source, event);
 
+-- A flight in the manifest that no check has counted yet, as on a store just brought up to
+-- date, is listed too: neither whole nor damaged (NULL), checked at 0.
 CREATE OR REPLACE VIEW openbc.kept_check DEFINER = admin SQL SECURITY DEFINER AS
-SELECT run, proc, source, event, rows_wanted, rows_here, rows_here >= rows_wanted AS complete,
-       ts AS checked
-FROM openbc.kept_seen FINAL;
+SELECT run, proc, source, event, rows_wanted, toNullable(rows_here) AS rows_here,
+       toNullable(rows_here >= rows_wanted) AS complete, ts AS checked
+FROM openbc.kept_seen FINAL
+UNION ALL
+SELECT run, proc, source, event, max(rows), CAST(NULL, 'Nullable(UInt64)'),
+       CAST(NULL, 'Nullable(UInt8)'), toDateTime(0, 'UTC')
+FROM openbc.manifest
+WHERE (run, proc, event) NOT IN (SELECT run, proc, event FROM openbc.kept_seen)
+GROUP BY run, proc, source, event;
 
 -- The flights kept whole: evidence in docs/validation, crashes, differences.
 -- cap.sh adds those the flights and verdicts tables name; anybody who writes may add more.

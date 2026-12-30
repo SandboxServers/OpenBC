@@ -294,7 +294,7 @@ TEST(telemetry_knows_the_starbase_by_its_seat)
     ASSERT(bc_tel_start(&c));
     bc_server_ships_start();
     TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
-    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
+    bc_tel_stop(3000);
     g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 
     static char text[65536];

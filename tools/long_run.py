@@ -860,6 +860,8 @@ def run(a):
                     server.game.poll()
                 if second:
                     second.game.poll()
+                if watcher:
+                    watcher.game.poll()     # so that both checks read the same lines
                 if watcher and watcher.game.last("message"):
                     refusals = 0
                 if watcher and watcher.refused():

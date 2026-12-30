@@ -953,7 +953,7 @@ The manual got its first round of red ink, too: 28 corrections, some of them com
 
 > An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
 
-## pr 261 | open | 2026-12-30T11:26Z | Read the label
+## pr 261 | merged | 2026-12-30T12:10Z | Read the label
 = Nothing changes in the game. Our test pages now say what they rest on, our tools stopped dropping things, and every command in the manual has been checked.
 
 A sickbay can have the best medicine in the quadrant. If the bottle has no label, nobody should drink it.
