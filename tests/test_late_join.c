@@ -2032,7 +2032,7 @@ static bc_reliable_queue_t *a_player_loading(void)
 
 static void says_ready(int slot)
 {
-    const u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
     bc_handle_payload(slot, ready, (int)sizeof(ready));
 }
 
@@ -2074,7 +2074,7 @@ TEST(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing)
 {
     bc_reliable_queue_t *q = a_player_loading();
     seat_one_flies(bc_make_ship_id(0));
-    const u8 destruct = BC_OP_HOST_MSG;
+    u8 destruct = BC_OP_HOST_MSG;
     bc_handle_payload(1, &destruct, 1);
     const bool gone = !g_peers.peers[1].has_ship;
     says_ready(2);
