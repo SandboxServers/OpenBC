@@ -120,6 +120,9 @@ int bc_peers_add(bc_peer_mgr_t *mgr, const bc_addr_t *addr);
  * rested, else the one that has rested longest. Nobody waits for a seat.
  * burning, if given, holds for each seat the seconds its last wreck still burns: such a
  * seat is taken only when no other is free, the one that is done soonest. */
+/* The same, among the seats first..last only. */
+int bc_peers_add_player_from(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int first, int last,
+                             u32 now_ms, const float *burning);
 int bc_peers_add_player(bc_peer_mgr_t *mgr, const bc_addr_t *addr, int max_seats,
                         u32 now_ms,
                         const float *burning);

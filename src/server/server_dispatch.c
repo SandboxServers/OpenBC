@@ -141,6 +141,34 @@ static const char *peer_name(int slot)
     return fallback;
 }
 
+u8 bc_seat_of(int peer_slot)
+{
+    if (peer_slot <= 0) return 0;
+    return (u8)(peer_slot > BC_CROWD_SEAT ? BC_CROWD_SEAT : peer_slot - 1);
+}
+
+i32 bc_first_ship_id(int peer_slot)
+{
+    const i32 first = bc_make_ship_id(bc_seat_of(peer_slot));
+    return g_crowd && peer_slot > BC_CROWD_SEAT
+         ? first + (peer_slot - BC_CROWD_SEAT - 1) * BC_CROWD_BLOCK : first;
+}
+
+int bc_peer_of_object(i32 object_id)
+{
+    const int seat = bc_object_id_to_slot(object_id);
+    if (seat < 0) return -1;
+    if (!g_crowd || seat != BC_CROWD_SEAT) return seat + 1;
+    /* A captain's block is the one its ship is numbered in. */
+    const i32 block = (object_id - BC_CROWD_FIRST_ID) / BC_CROWD_BLOCK;
+    for (int i = BC_CROWD_SEAT + 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->state != PEER_EMPTY && p->object_id > 0 &&
+            (p->object_id - BC_CROWD_FIRST_ID) / BC_CROWD_BLOCK == block) return i;
+    }
+    return -1;
+}
+
 /* Resolve an object ID to its owning player's name.
  * bc_object_id_to_slot() returns game_slot (0-based), but peers[]
  * uses peer_slot (1-based for humans).  game_slot 0 = peer_slot 1. */
@@ -148,10 +176,8 @@ static const char *object_owner_name(i32 object_id)
 {
     /* Its id would read as the first player's. */
     if (bc_server_ship_slot(object_id) >= 0) return peer_name(BC_BASE_SLOT);
-    int game_slot = bc_object_id_to_slot(object_id);
-    if (game_slot < 0) return "???";
-    int peer_slot = game_slot + 1;
-    if (peer_slot >= BC_MAX_PLAYERS) return "???";
+    int peer_slot = bc_peer_of_object(object_id);
+    if (peer_slot < 0 || peer_slot >= BC_MAX_PLAYERS) return "???";
     return peer_name(peer_slot);
 }
 
@@ -162,10 +188,8 @@ int find_peer_by_object(i32 object_id)
 {
     int own = bc_server_ship_slot(object_id);
     if (own >= 0) return own;
-    int game_slot = bc_object_id_to_slot(object_id);
-    if (game_slot < 0) return -1;
-    int peer_slot = game_slot + 1;
-    if (peer_slot >= BC_MAX_PLAYERS) return -1;
+    int peer_slot = bc_peer_of_object(object_id);
+    if (peer_slot < 0 || peer_slot >= BC_MAX_PLAYERS) return -1;
     if (!g_peers.peers[peer_slot].has_ship) return -1;
     return peer_slot;
 }
@@ -2397,7 +2421,7 @@ static bool names_anothers(int peer_slot, const u8 *payload, int len)
     if (len < at + 4) return false;
     u32 id = (u32)payload[at] | (u32)payload[at + 1] << 8 |
              (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
-    if (bc_object_id_to_slot((i32)id) == peer_slot - 1) return false;
+    if (bc_object_id_to_slot((i32)id) == bc_seat_of(peer_slot)) return false;
 
     if (first_drop(peer_slot, payload[0])) {
         LOG_WARN("cheat", "slot=%d sent 0x%02X with 0x%08X, not a number of its own, "
@@ -2639,8 +2663,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (!g_game_ended &&
             bc_parse_python_exploding_event(payload, payload_len, &expl_ev)) {
             int victim_slot = -1;
-            int vgs = bc_object_id_to_slot(expl_ev.dest_object_id);
-            if (vgs >= 0 && vgs + 1 < BC_MAX_PLAYERS) victim_slot = vgs + 1;
+            const int vps = bc_peer_of_object(expl_ev.dest_object_id);
+            if (vps > 0 && vps < BC_MAX_PLAYERS) victim_slot = vps;
 
             /* Anti-spoof: a client may only report the death of ITS OWN ship.
              * The victim's object id must map back to the sending peer. Without
@@ -2657,11 +2681,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                                      expl_ev.source_object_id == 0;
                 int killer_slot = -1;
                 if (!self_destruct) {
-                    int kgs = bc_object_id_to_slot(expl_ev.source_object_id);
+                    const int kps = bc_peer_of_object(expl_ev.source_object_id);
                     if (bc_is_valid_player_id(expl_ev.killer_id))
                         killer_slot = bc_player_slot_of(&g_player_ids, expl_ev.killer_id);
-                    else if (kgs >= 0 && kgs + 1 < BC_MAX_PLAYERS)
-                        killer_slot = kgs + 1;
+                    else if (kps > 0 && kps < BC_MAX_PLAYERS)
+                        killer_slot = kps;
                     /* A killer slot that is not an active player ship yields
                      * no kill credit (e.g. AI / departed peer). */
                     if (killer_slot > 0 &&
@@ -2944,7 +2968,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_OBJ_CREATE_TEAM:
     case BC_OP_OBJ_CREATE: {
         bc_object_create_header_t hdr;
-        u8 auth_owner_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+        u8 auth_owner_slot = bc_seat_of(peer_slot);
         bool header_ok = bc_parse_object_create_header(payload, payload_len, &hdr);
         bc_ship_blob_header_t bhdr;
         bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4 &&
@@ -3050,8 +3074,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 clear_target_damage_ledger(peer_slot);
             peer->object_id = bhdr.object_id;
         } else {
-            int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
-            peer->object_id = bc_make_ship_id(game_slot);
+            peer->object_id = bc_first_ship_id(peer_slot);
         }
         forget_late_repairs(peer->object_id);   /* of a wreck that had the number */
 
@@ -3181,9 +3204,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          *
          * It carries the player's number, as the scores do. */
         {
-            u8 gs_join = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
             u8 wp_join = (u8)bc_player_id_of(&g_player_ids, peer_slot);
-            i32 sid_join = bc_make_ship_id(gs_join);
+            i32 sid_join = bc_first_ship_id(peer_slot);
 
             u8 dpkt[20];
             int dlen = bc_delete_player_ui_build(

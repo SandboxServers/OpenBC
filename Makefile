@@ -261,7 +261,7 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server runs the bot program in this one
-$(BUILD)/tests/test_captains$(EXE): | $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-bot$(EXE)
+$(BUILD)/tests/test_captains$(EXE) $(BUILD)/tests/test_crowd$(EXE): | $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-bot$(EXE)
 
 # The server's own code again
 $(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_send$(EXE) $(BUILD)/tests/test_captain_secret$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))

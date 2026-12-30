@@ -302,7 +302,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
-    const i32 first = bc_late_torpedo_ids(peer_slot - 1, 
+    const i32 first = bc_late_torpedo_ids(bc_seat_of(peer_slot), 
                                         g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
@@ -463,7 +463,7 @@ static void send_settings_and_gameinit(int peer_slot)
      * Player slot in Settings is the game-level slot (0-based), not the
      * network peer index. Stock dedi sends slot=0 for first joiner.
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
-    u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+    u8 game_slot = bc_seat_of(peer_slot);
     len = bc_settings_build(payload, sizeof(payload),
                             g_game_time, g_collision_dmg, false,
                             game_slot, g_map_name,
@@ -696,10 +696,13 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
     if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person();
+    /* In a crowd the captains sit past a client's places, the people below them. */
+    const int first = g_crowd && captain ? BC_CROWD_SEAT + 1 : 1;
+    const int last = !g_crowd ? g_info.maxplayers + of_captains
+                   : captain ? BC_CROWD_SEAT + of_captains : g_info.maxplayers;
     slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
-                               bc_ms_now(), burning);
+         : bc_peers_add_player_from(&g_peers, from, first, last, bc_ms_now(), burning);
     if (slot >= 0) g_peers.peers[slot].captain = captain;
     if (slot < 0) {
         TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),

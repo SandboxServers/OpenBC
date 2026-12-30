@@ -425,6 +425,11 @@ static void spawn(bot_t *b, u32 now)
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
         id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
+    /* A server's captain on the last seat may share it with others (--crowd): its own
+     * block of that seat's numbers, round again at the block's end. */
+    if (g_captain && b->net.slot == BC_CROWD_SEAT)
+        id = BC_CROWD_FIRST_ID + (i32)(b - g_bots) * BC_CROWD_BLOCK +
+             (b->ids - 1) % (BC_CROWD_BLOCK / RESPAWN_ID_STEP) * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */

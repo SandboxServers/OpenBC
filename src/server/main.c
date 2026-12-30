@@ -135,6 +135,8 @@ static void usage(const char *prog)
         "  --captains <n>     Computer captains beside the players, run by the server\n"
         "                     (openbc-bot next to it). They take no player's seat;\n"
         "                     players and captains together are at most 16\n"
+        "  --crowd            TRIAL: captains beyond the game's 16 seats (at most 15\n"
+        "                     players and 16 captains)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
@@ -207,6 +209,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
+    { "--crowd", false },
     { "--data", true },
     { "--manifest", true },
     { "--collision", false },
@@ -512,6 +515,8 @@ int main(int argc, char **argv)
         } else if (strcmp(argv[i], "--score-limit") == 0) {
             g_use_score_limit = true;
             score_limit_asked = true;
+        } else if (strcmp(argv[i], "--crowd") == 0) {
+            g_crowd = true;
         } else if (strcmp(argv[i], "--kill-limit") == 0) {
             g_use_score_limit = false;
         } else if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
@@ -599,7 +604,12 @@ int main(int argc, char **argv)
     g_bound_ip = bind_ip;
     {
         const int people = max_players > 1 ? max_players - 1 : 1;
-        if (people + captains > BC_CLIENT_SEATS) {
+        if (g_crowd && people > BC_CROWD_SEAT) {
+            fprintf(stderr, "With --crowd the captains share one of the game's %d seats: "
+                    "at most %d players\n", BC_CLIENT_SEATS, BC_CROWD_SEAT);
+            return 1;
+        }
+        if (!g_crowd && people + captains > BC_CLIENT_SEATS) {
             fprintf(stderr, "%d players and %d captains are %d, and the game holds %d: "
                     "lower --max or --captains\n", people, captains, people + captains,
                     BC_CLIENT_SEATS);
@@ -1386,9 +1396,8 @@ int main(int argc, char **argv)
                     if (team_id == BC_TEAM_NONE) team_id = rp->ship.team_id;
                     if (team_id == BC_TEAM_NONE) team_id = 0;
 
-                    int gs = i > 0 ? i - 1 : 0;
                     bc_ship_init(&rp->ship, rcls, rp->respawn_class,
-                                 bc_make_ship_id(gs), (u8)i, team_id);
+                                 bc_first_ship_id(i), (u8)i, team_id);
                     bc_ship_shuffle_clocks(&rp->ship);
                     f32 spawn_x = (f32)(rand() % 4001) - 2000.0f;
                     f32 spawn_y = (f32)(rand() % 1001) - 500.0f;

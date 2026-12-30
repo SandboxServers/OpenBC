@@ -154,7 +154,7 @@
  * game holds 16 places and a client indexes them with the seat byte unchecked, so
  * there is never a 17th. Its menu stops at 8, which is our default; more is the
  * choice of whoever hosts. */
-#define BC_MAX_PLAYERS             17
+#define BC_MAX_PLAYERS             32     /* TRIAL: more than a client's 16 with --crowd */
 #define BC_DEFAULT_SEATS           9       /* the server's own and eight */
 /* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
 #define BC_BASE_SLOT               BC_MAX_PLAYERS

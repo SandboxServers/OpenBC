@@ -92,6 +92,7 @@ extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
+extern bool        g_crowd;             /* TRIAL: captains beyond a client's places */
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
 extern int         g_restart_after;
@@ -121,6 +122,12 @@ void bc_keep_empty_server_open(void);
 
 /* Before the first person among captains takes a seat: a new round, if it has a limit. */
 void bc_round_for_first_person(void);
+
+/* The seat a client knows this peer by, the first number of its ships, and whose ship
+ * has this number (-1: nobody's). In a crowd the captains share a seat. */
+u8  bc_seat_of(int peer_slot);
+i32 bc_first_ship_id(int peer_slot);
+int bc_peer_of_object(i32 object_id);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds
