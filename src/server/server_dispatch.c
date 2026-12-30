@@ -2346,7 +2346,9 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                 return;
             }
             if (((su.dirty & 0x01) &&
-                    (!isfinite(su.pos_x) || !isfinite(su.pos_y) || !isfinite(su.pos_z))) ||
+                    (!isfinite(su.pos_x) || !isfinite(su.pos_y) || !isfinite(su.pos_z) ||
+                     fabsf(su.pos_x) >= BC_POS_LIMIT || fabsf(su.pos_y) >= BC_POS_LIMIT ||
+                     fabsf(su.pos_z) >= BC_POS_LIMIT)) ||
                 ((su.dirty & 0x02) &&
                     (!isfinite(su.delta_x) || !isfinite(su.delta_y) || !isfinite(su.delta_z))) ||
                 ((su.dirty & 0x04) &&
@@ -3067,9 +3069,13 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_ship_blob_header_t bhdr;
         bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4 &&
             bc_parse_ship_blob_header(payload + 3, payload_len - 3, &bhdr);
-        /* A place that is no number would stay with the ship, and nothing could hit it. */
+        /* A place that is no number, or one so far out the follow step would overflow to
+         * NaN, would stay with the ship, and nothing could hit it. */
         if (have_ship_blob && (!isfinite(bhdr.pos_x) || !isfinite(bhdr.pos_y) ||
-                               !isfinite(bhdr.pos_z))) {
+                               !isfinite(bhdr.pos_z) ||
+                               fabsf(bhdr.pos_x) >= BC_POS_LIMIT ||
+                               fabsf(bhdr.pos_y) >= BC_POS_LIMIT ||
+                               fabsf(bhdr.pos_z) >= BC_POS_LIMIT)) {
             LOG_WARN("cheat", "slot=%d ship created nowhere, rejecting", peer_slot);
             break;
         }
