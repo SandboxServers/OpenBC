@@ -689,6 +689,7 @@ def run(a):
                     # captains of the server's own, in seats beside the players'
                     *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *(["--fresh-music"] if setup.get("fresh music") else []),
+                    *(["--crowd"] if setup.get("crowd") else []),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
