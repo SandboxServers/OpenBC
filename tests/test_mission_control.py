@@ -558,7 +558,15 @@ class BothSides:
         self.mine.port, self.mine.began = None, time.monotonic()
 
     def connect(self, *args, **more):
-        c = self.real(*args, **more)
+        """A busy PC now and then lets a connection time out before the server hears of it. That is tried
+        again, as nothing was asked yet; whatever goes wrong once connected is not."""
+        for again in (True, True, False):
+            try:
+                c = self.real(*args, **more)
+                break
+            except TimeoutError:
+                if not again:
+                    raise
         self.mine.port = c.getsockname()[1]
         return c
 
@@ -725,6 +733,14 @@ class Door(unittest.TestCase):
             self.assertRegex(ask(nobody.getsockname()), 'in ask:.*the server: never taken')
         with unittest.mock.patch('socket.socket.connect', side_effect=TimeoutError('no')):
             self.assertRegex(ask(address), 'connect:.*no connection')
+        real, late = socket.socket.connect, [TimeoutError('no'), TimeoutError('no')]
+
+        def connect(c, to):
+            if late:
+                raise late.pop()
+            return real(c, to)
+        with unittest.mock.patch('socket.socket.connect', connect):     # the third time it comes about
+            self.assertRegex(ask(address), 'answered: .* 200 ')
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
         for size in ('9999', '99999999999', '-5', 'x'):
