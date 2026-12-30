@@ -114,6 +114,17 @@ def lost(out):
                 for line in f]
 
 
+def refused(out):
+    """The watchers that found the server full, from refused.tsv: who, its log, the
+    refusal in a row and when. They never got in, so they are no lost games."""
+    table = os.path.join(out, "refused.tsv")
+    if not os.path.exists(table):
+        return []
+    with open(table, encoding="utf-8") as f:
+        return [dict(zip(("who", "log", "in a row", "noticed"), line.rstrip("\n").split("\t")))
+                for line in f]
+
+
 def seen(out):
     """What the client that stays saw the second one do, in samples of about a second:
     proof that it happened, not only that it was ordered."""
@@ -340,7 +351,8 @@ def main(argv=None):
         json.dump(now, f)
     facts.update({"flown seconds": round(time.time() - began), "ended": why,
                   "exit": status, "counts": total, "findings": findings,
-                  "shots shown": shots(a.out), "lost": lost(a.out)})
+                  "shots shown": shots(a.out), "lost": lost(a.out),
+                  "refused": refused(a.out)})
     facts["traffic kept"] = keep_traffic or bool(findings)
     say()
     try:
