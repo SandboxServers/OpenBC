@@ -2664,6 +2664,24 @@ TEST(a_launched_torpedo_goes_by_name_past_the_mark)
     launch_past_below_bot_and_shooter(BC_OP_TORPEDO_FIRE, 6);
 }
 
+TEST(a_shot_without_room_for_its_name_goes_as_it_is)
+{
+    launch_past_below_bot_and_shooter(BC_OP_TORPEDO_FIRE, 6);
+    const u8 fire[] = { BC_OP_TORPEDO_FIRE, 9, 8, 7 };
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    const int before = q->count, bytes = q->bytes;
+    g_named_shots_after = 1;
+    q->bytes = BC_RELIABLE_MAX_BYTES - 50;      /* the object takes more, the message less */
+    heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
+    bc_torpedo_launched(0, 1);
+    ASSERT_EQ(q->count, before);
+    bc_shot_over(fire, sizeof(fire));
+    g_named_shots_after = -1;
+    ASSERT_EQ(q->count, before + 1);
+    ASSERT(memcmp(q->last->data + q->last->len - sizeof(fire), fire, sizeof(fire)) == 0);
+    q->bytes -= BC_RELIABLE_MAX_BYTES - 50 - bytes;
+}
+
 TEST(a_launched_bolt_goes_by_name_past_the_mark)
 {
     launch_past_below_bot_and_shooter(BC_OP_PULSE_FIRE, 12);
@@ -2896,5 +2914,6 @@ TEST_MAIN_BEGIN()
     RUN(named_shots_are_the_ones_nobody_would_hear);
     RUN(a_salvo_is_heard_once_however_many_cannons);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
+    RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
 TEST_MAIN_END()

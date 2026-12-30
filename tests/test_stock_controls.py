@@ -397,8 +397,11 @@ FAKE_BOT = """
 import os, sys, time
 seen = 0
 while True:
-    with open(sys.argv[1]) as f:
-        lines = f.read().splitlines()
+    try:
+        with open(sys.argv[1]) as f:
+            lines = f.read().splitlines()
+    except PermissionError:     # just being replaced: the bot looks again too
+        continue
     for line in lines[seen:]:
         number, words = line.split(" ", 1)
         print("chatter")
