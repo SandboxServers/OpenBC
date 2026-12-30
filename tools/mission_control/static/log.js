@@ -7,8 +7,8 @@ function readLog(text) {
     const part = line.split(' | ');
     if (line.startsWith('# ')) chapters.push({id: part[0].slice(2), title: part[1], about: part[2], entries: []});
     else if (line.startsWith('## ')) {
-      const [kind, name] = part[0].slice(3).split(' '), pr = kind === 'pr' ? +name : 0;
-      e = {id: pr ? 'pr-' + pr : name, pr, state: pr ? part[1] : '', at: Date.parse(part[pr ? 2 : 1]) / 1000, title: part.slice(pr ? 3 : 2).join(' | '), gist: '', text: [], note: []};
+      const [kind, name, ...more] = part[0].slice(3).split(' '), pr = kind === 'pr' ? +name : 0;
+      e = {id: pr ? 'pr-' + pr : name, pr, also: more.map(Number), state: pr ? part[1] : '', at: Date.parse(part[pr ? 2 : 1]) / 1000, title: part.slice(pr ? 3 : 2).join(' | '), gist: '', text: [], note: []};
       chapters[chapters.length - 1].entries.push(e);
     } else if (line.startsWith('= ')) e.gist = line.slice(2);
     else if (line.startsWith('> ')) e.note.push(line.slice(2));
@@ -36,7 +36,7 @@ const picture = t => { const [files, says] = t.slice(2).split(' | '); return `<f
 const stateOf = e => S.pulls?.pulls?.find(p => p.number === e.pr)?.state || e.state;       // GitHub's word is newer than the file's
 const STATE = {open: 'Not in the server yet', closed: 'Not used'};
 function logEntry(e, short) {
-  const change = e.pr ? repoUrl() ? out(`${repoUrl()}/pull/${e.pr}`, `Change #${e.pr}`) : `Change #${e.pr}` : '<b>Milestone</b>', state = e.pr && STATE[stateOf(e)];
+  const link = n => repoUrl() ? out(`${repoUrl()}/pull/${n}`, `Change #${n}`) : `Change #${n}`, change = e.pr ? [e.pr, ...e.also].map(link).join(' · ') : '<b>Milestone</b>', state = e.pr && STATE[stateOf(e)];
   return `<article class="clog${e.pr ? '' : ' mile'}" id="log-${esc(e.id)}"><p class="when">Stardate <span class="num">${stardate(e.at)}</span> · ${esc(logDay(e.at))} · ${change}${state ? ` · <span class="warn">${state}</span>` : ''}</p>
     <h3>${short ? `<a href="#log/${esc(e.id)}" data-f="le${esc(e.id)}">${inline(e.title)}</a>` : inline(e.title)}</h3><p class="gist">${inline(e.gist)}</p>${short ? '' : e.text.map(t => t.startsWith('! ') ? picture(t) : `<p>${inline(t)}</p>`).join('') + (e.note.length ? `<aside><b>Developers’ note</b>${e.note.map(t => `<p>${inline(t)}</p>`).join('')}</aside>` : '')}</article>`;
 }
@@ -54,7 +54,7 @@ function logView() {
       <nav class="chapters" aria-label="Chapters">${before ? chapterLink(before, `<small>Chapter before</small><b>${esc(before.title)}</b>`) : ''}<a class="chapter" href="#log" data-f="chall"><small>Back to</small><b>All chapters</b></a>${next ? chapterLink(next, `<small>Next chapter</small><b>${esc(next.title)}</b>`) : ''}</nav></div>`;
   }
   const open_ = newestEntries().filter(e => e.pr && stateOf(e) === 'open');
-  const known = new Set(LOG.flatMap(x => x.entries).map(e => e.pr)), late = new Map();
+  const known = new Set(LOG.flatMap(x => x.entries).flatMap(e => [e.pr, ...e.also])), late = new Map();
   for (const p of S.pulls?.pulls || []) if (p.state === 'merged' && !known.has(p.number)) late.set(p.number, p.title);
   const missing = [...late].map(([n, title]) => `<li>${repoUrl() ? out(`${repoUrl()}/pull/${n}`, `Change #${n}`) : `Change #${n}`}: ${esc(title)}</li>`).join('');
   return `<div class="stack">${panel('', 'Read it from the start', null, `<div class="chapters">${LOG.map((x, i) => chapterLink(x, `<small>Chapter ${i + 1} · ${esc(logSpan(x))}</small><b>${esc(x.title)}</b><span>${esc(x.about)}</span><small>${plural(x.entries.length, 'entry', 'entries')}</small>`)).join('')}</div>`)}

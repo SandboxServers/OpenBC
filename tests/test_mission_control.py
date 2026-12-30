@@ -305,8 +305,45 @@ class Folders(unittest.TestCase):
         os.remove(os.path.join(home, 'watcher3.log'))
         for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
             self.assertIsNone(count(**more), more)
+        # A newer record names the lost ones, also one whose silence was too short to tell; one without a ship stays out.
+        named = [{'who': 'watcher', 'log': 'watcher.log'}, {'who': 'second', 'log': 'second.log'}, {'who': 'second', 'log': 'second3.log'}]
+        self.assertEqual(count(lost=named)['lost'], 3)                      # and second2, which nobody noticed
+        self.assertEqual(count(lost=[])['lost'], 2)
         os.makedirs(home + '/none')
         self.assertIsNone(scoreboard.lives(info, scoreboard.Logs(home + '/none', '*.log')))
+
+    def test_a_session_we_cut_off_lost_nothing_by_its_end(self):
+        home = os.path.join(self.dir, 'cut')
+        os.makedirs(home)
+
+        def game(name, *rows):
+            self.write(home, name, ''.join(f'1\t{at}\t{what}\n' for at, what in rows))
+        info = {'began': 1000, 'flown seconds': 5000, 'counts': {}, 'ended': 'the server ended with 1'}
+        cut = {**info, 'cut off by us': 'cut off by us'}
+        game('watcher.log', (1010, 'state\tflying'), (5000, 'message\t7'), (5001, 'ship\tWatcher'))
+        lost = lambda of: scoreboard.lives(of, scoreboard.Logs(home, '*.log'))['lost']
+        self.assertEqual((lost(info), lost(cut)), (1, 0))                   # the record was closed long after the games
+        game('watcher2.log', (5095, 'state\tstarted'))
+        self.assertEqual(lost(cut), 1)                                      # lost before the cut: another had to come
+        self.assertEqual((scoreboard.server_end(info), scoreboard.server_end(cut)), ('ended', 'stopped'))
+
+    def test_losses_of_the_game_that_comes_and_goes_are_matched_one_by_one(self):
+        home = os.path.join(self.dir, 'second')
+        os.makedirs(home)
+
+        def game(name, *rows):
+            self.write(home, name, ''.join(f'1\t{at}\t{what}\n' for at, what in rows))
+        info = {'began': 1000, 'flown seconds': 5000}
+        lost = lambda n, **more: (lambda d: (d['lost'], d['never']))(scoreboard.lives({**info, 'counts': {'second lost': n}, **more}, scoreboard.Logs(home, '*.log')))
+        game('second.log', (1010, 'state\tflying'), (2000, 'message\t7'), (2001, 'ship\tSecond'))                 # crashed: only the count knows
+        game('second2.log', (5000, 'state\tflying'), (5930, 'message\t7'), (6000, 'ship\tSecond'))                # silent at the very end: only its log knows
+        self.assertEqual(lost(1), (2, 0))
+        self.assertEqual(lost(0), (1, 0))                                   # then the first left on purpose
+        self.assertEqual(lost(0, lost=[{'who': 'second', 'log': 'second.log'}]), (2, 0))
+        game('second2.log', (4000, 'state\tflying'), (4900, 'message\t7'), (4990, 'ship\tSecond'))                # silent, and noted for it
+        self.assertEqual((lost(1), lost(2)), ((1, 0), (2, 0)))
+        game('second2.log', (4000, 'message\t32'), (4090, 'act\tfly 100'))                                        # noted, but it never had a ship
+        self.assertEqual((lost(1), lost(2)), ((0, 1), (1, 1)))
 
     def test_the_newest_build_that_flew_enough_is_told(self):
         def s(started, build, hours, server='ours', up=False, lost=0):
@@ -1598,6 +1635,42 @@ class Battle(unittest.TestCase):
                      '1 of 2 torpedoes', 'worst took 40 ms'):
             self.assertIn(part, said)
 
+    def test_a_battle_from_the_track_file_alone(self):
+        """No seats, no hits, no headings: names tell the ships apart, and what is not known is not said to be none."""
+        def row(key, name):
+            return [key, 0, -1, 'Galaxy', name, 0, 0, 3] + [1.0, 2.0, 3.0, 0, 0, 0, 5.0, 0, 0] + [100.0] * 7 + [-1]
+        asked = []
+
+        def ask(request, timeout):
+            q = request.data.decode()
+            asked.append(q)
+            mine = "source = 'server track'" in q
+            found = (('max(game_time) AS game', [{'server': 'ours' if mine else '', 'scene': 's', 'machine': '', 'build': 'b', 'first': 900.0, 'last': 990.0, 'game': 0}]),
+                     ("argMin(n['x'], ts) AS x", [row(11, 'Captain2'), row(12, 'John Doe'), row(13, 'Captain2')]),
+                     ("event = 'track.death'", [[40.0, 'ship.lost', 11, 0, '', 0, 'Galaxy']]), ('quantile(0.5)(n[\'took_us\'])', [[0, None, None, 0, 0]]),
+                     ('producer_health', [{'run': 'run-1', 'last': 990.0, 'ended': 1}]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        d = battle.Battles(self.path, ask).get('run-1')
+        self.assertEqual((d['track'], d['live'], d['clock'], d['spread'], d['hits']), (True, False, 'wall', None, []))
+        self.assertEqual([(p['who'], p['key']) for p in d['players']], [('Captain2', 11), ('John Doe', 12)])
+        self.assertEqual([m[:3] for m in d['marks']], [[40.0, 'ship.lost', 11]])
+        self.assertTrue(any("cityHash64(n['object'], s['name'])" in q and "n['dead']" in q for q in asked))
+        self.assertEqual([p['who'] for p in battle.public(d)['players']], ['Captain2', 'Player 1'])
+        self.assertNotIn('John', json.dumps(battle.public(d)))
+        own = battle.Battles(self.path, self.ask).get('run-1')          # a server that told by itself is read as before
+        self.assertFalse(own['track'])
+        self.assertFalse(any("source = 'server track'" in q or 'cityHash64(n[' in q for q in self.asked))
+
+    def test_the_list_marks_what_a_track_file_told(self):
+        def ask(request, timeout):
+            q = request.data.decode()
+            found = ((battle.RUNS, [{'run': r, 'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b', 'started': 5, 'track': t} for r, t in (('a', 0), ('b', 1), ('c', 1))]),
+                     (battle.TRACKED % "'b', 'c'", [{'run': 'b', 'ships': 3, 'lost': 1}]), ('uniqIf(slot', [{'run': 'a', 'event': 'ship.state', 'n': 9, 'slots': 2}]),
+                     ('uniqExact(run, ship)', [{'n': 0}]), ('sum(ticks)', [{'ticks': 0, 'took': 0, 'worst': 0, 'late': 0}]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        got = [(r['run'], r.get('track', False), r['ships'], r['hits'], r['lost'], r['live']) for r in battle.look(self.path, ask)['runs']]
+        self.assertEqual(got, [('a', False, 2, 0, 0, False), ('b', True, 3, None, 1, False), ('c', True, None, None, None, False)])
+
     def test_a_modded_ship_is_never_a_stock_one(self):
         self.mod = 'A Mod 1.0'
         d = battle.Battles(self.path, self.ask).get('run-1')
@@ -1818,10 +1891,11 @@ class Designs(unittest.TestCase):
             self.assertTrue(entries)
             for e in entries:
                 head, *lines = [x for x in e.split('\n') if x]
-                m = re.fullmatch(r'(?:pr (\d+) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
+                m = re.fullmatch(r'(?:pr (\d+(?: \d+)*) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
                 self.assertTrue(m, head)
                 time.strptime(m[3], '%Y-%m-%dT%H:%MZ')
-                (prs if m[1] else names).append(m[1] or m[2])
+                prs += (m[1] or '').split()
+                names += [m[2]] if m[2] else []
                 self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
                 self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
                 self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
@@ -1892,13 +1966,16 @@ class Designs(unittest.TestCase):
             const gone = 'only this-pc could take it: not heard from, or paused';
             show(['a', gone, 8], ['b', gone, 3], ['a', 'waits: ram is not proven undrawn', 9], ['b', 'no machine takes it: x', 2], ['b', 'for y, which has not joined', 1]);
             show(['a', '<i>held</i>', 1]);
-            show();"""]
+            show();
+            show(['a', 'refused: its <pilot>', 4], ['b', gone, 1]);"""]
         said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout.split('\n')
         self.assertIn("|23 waiting fights can't start right now|9| waiting for proof", said[0])
         self.assertIn('|11| waiting for a machine that is paused or silent|3| no machine takes them as things are|', said[0])
         self.assertIn('not heard from, or paused: 8 of a, 3 of b|', said[0])
         self.assertIn("|1 waiting fight can't start right now|1| held back|&lt;i&gt;held", said[1])
         self.assertEqual(said[2], '')
+        self.assertIn('4 fights were refused and will not fly|its &lt;pilot&gt;: 4 of a|', said[3])
+        self.assertIn("|1 waiting fight can't start right now|", said[3])
 
     def test_no_added_view_can_take_a_place_of_the_page(self):
         text = flights.read_text(web.__file__)

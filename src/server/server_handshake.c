@@ -294,6 +294,58 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         if (there[i]) introduce(i, slot);
 }
 
+/* Announcements waiting for their introduction to be acknowledged: to, about. The
+ * order number is that in which they were made; 0 = none waits. */
+#define ANNOUNCE_SIZE 20
+static struct { u32 order; int len; u8 msg[ANNOUNCE_SIZE]; }
+    g_waiting[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
+static u32 g_announced;
+
+static bool introduction_unacknowledged(int to, int about)
+{
+    const u8 id = (u8)bc_player_id_of(&g_player_ids, about);
+    /* [type][length and flags: 2][number: 2], then the player's own number */
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].system_out.first; e; e = e->next)
+        if (e->data[0] == BC_TRANSPORT_KEEPALIVE && e->len > 5 && e->data[5] == id)
+            return true;
+    return false;
+}
+
+void bc_announce_player(int to, int about, const u8 *msg, int len)
+{
+    if (len <= ANNOUNCE_SIZE && introduction_unacknowledged(to, about)) {
+        g_waiting[to][about].order = ++g_announced;
+        g_waiting[to][about].len = len;
+        memcpy(g_waiting[to][about].msg, msg, (size_t)len);
+        return;
+    }
+    g_waiting[to][about].order = 0;
+    bc_queue_reliable(to, msg, len);
+}
+
+void bc_announce_release(int to)
+{
+    if (to <= 0 || to >= BC_MAX_PLAYERS) return;
+    for (;;) {
+        int next = -1;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (g_waiting[to][i].order &&
+                (next < 0 || g_waiting[to][i].order < g_waiting[to][next].order) &&
+                !introduction_unacknowledged(to, i))
+                next = i;
+        if (next < 0) return;
+        g_waiting[to][next].order = 0;
+        bc_queue_reliable(to, g_waiting[to][next].msg, g_waiting[to][next].len);
+    }
+}
+
+/* A seat is given up: nothing waits for it or about it any more. */
+static void forget_announcements(int slot)
+{
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        g_waiting[slot][i].order = g_waiting[i][slot].order = 0;
+}
+
 static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
 {
     bc_torpedo_object_t object = {
@@ -773,6 +825,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
     bc_shots_leave(slot);
+    forget_announcements(slot);
     if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
         bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {

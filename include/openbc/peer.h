@@ -72,6 +72,7 @@ typedef struct {
     i32                 kills;             /* Kill count */
     i32                 deaths;            /* Death count */
     bool                captain;         /* one of the server's own computer captains */
+    u32                 arrived;         /* counts up with every connection: who came first */
     bool                not_the_game;    /* openbc-bot, which says so with its ready:
                                           * it has no shots to run out of */
     bc_inbox_t          inbox;           /* Reliable messages coming in */
@@ -101,6 +102,7 @@ typedef struct {
     /* Seats left by somebody who had flown, and when, see bc_peers_add_player(). */
     bool      vacated[BC_MAX_PLAYERS];
     u32       vacated_ms[BC_MAX_PLAYERS];
+    u32       arrivals;                /* connections taken so far */
 } bc_peer_mgr_t;
 
 /* How long a seat rests. Its next player's ship gets the same object number, and a

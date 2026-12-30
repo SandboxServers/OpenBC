@@ -67,6 +67,7 @@ typedef struct {
     bool touching[RC_MAX_SHIPS];    /* in contact with that ship last time */
     int  moves[RC_MAX_SHIPS];       /* its transform_updates when last looked at */
     u32  moved_ms[RC_MAX_SHIPS];    /* when it was last told to be somewhere */
+    bot_cloak_t cloaks[RC_MAX_SHIPS];
     u32  died_ms[RC_MAX_SHIPS];     /* 0 = alive */
     int  made[RC_MAX_SHIPS];        /* the ship that is the time of */
     int  follow_id;           /* number of the player who gave the order, or -1 */
@@ -186,6 +187,13 @@ static void watch_ships(bot_t *b, u32 now)
     }
 }
 
+static bool fully_cloaked(const bot_t *b, const rc_ship_t *s, u32 now)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, s->species);
+    return bot_fully_cloaked(&b->cloaks[s - b->world.ships], now,
+                             cls ? cls->cloak_time : 0.0f);
+}
+
 /* Where a ship is now. Between updates it is taken to fly on, as every client
  * does with the ships of others; two ships would otherwise meet at different
  * times for each of them. */
@@ -287,6 +295,10 @@ static void take_message(void *ctx, const u8 *payload, int len)
 
     int bad = b->world.malformed;
     rc_on_message(&b->world, payload, len);
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        bot_cloak_told(&b->cloaks[i], s->present ? s->id : -1, s->cloak_bit, now);
+    }
     if (b->world.malformed > bad && bad == 0) {
         char hex[3 * 64 + 1] = "";
         for (int i = 0; i < len && i < 64; i++)
@@ -552,7 +564,7 @@ static void fight(bot_t *b, const rc_ship_t *me, const rc_ship_t *target, u32 no
         aim.vel = at.vel;
         aim.fwd = (bc_vec3_t){ target->fwd[0], target->fwd[1], target->fwd[2] };
         aim.up = (bc_vec3_t){ target->up[0], target->up[1], target->up[2] };
-        aim.cloaked = target->cloak_bit == 1;
+        aim.cloaked = fully_cloaked(b, target, now);
     }
     int held = b->ship.phasers_held;
     learn_health(b, me);
@@ -579,7 +591,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.vel = at.vel;
         c->ship.fwd = at.fwd;
         c->ship.up = at.up;
-        c->ship.cloaked = s->cloak_bit == 1;
+        c->ship.cloaked = fully_cloaked(b, s, now);
         c->radius = at.radius;
         /* The class's radius, as the server has it, not the reach of the hull. */
         c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
@@ -630,7 +642,7 @@ static int seen_ships(bot_t *b, u32 now, bot_seen_t *seen)
         x->ship.vel = at.vel;
         x->ship.fwd = at.fwd;
         x->ship.up = at.up;
-        x->ship.cloaked = s->cloak_bit == 1;
+        x->ship.cloaked = fully_cloaked(b, s, now);
     }
     return count;
 }

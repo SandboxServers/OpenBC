@@ -9,12 +9,17 @@ Every line of every log becomes a row: ship.state, ship.systems, shot.launch and
 shot.state under our own names, the rest as pilot.<kind> with the line's words. A flight
 with a packet log (<name>.packets.trace) also has net.packet.in/out and msg.in/out. `server` says which server
 the flight was against, `source` which log saw it (server, alpha, beta, ...). Hull and
-shields are in per cent here (hull_pct, shield_pct.*): the original tells no points."""
+shields are in per cent here (hull_pct, shield_pct.*): the original tells no points.
+
+A flight against our server that told no telemetry of its own has the server's side from
+its track file (server.tsv) instead, under source "server track": ship.state and
+ship.systems in the same shape, and track.spawn, track.hit, track.death, track.gone."""
 
 import argparse
 import datetime
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -161,7 +166,8 @@ def rows(folder, species=None):
     """Every row of one flight, without the mod's texts when it was flown with one."""
     mod = mod_of(folder)
     if not mod:
-        return log_rows(folder, classes() if species is None else species)
+        species = classes() if species is None else species
+        return itertools.chain(log_rows(folder, species), track_rows(folder, species))
     return unnamed(log_rows(folder, {}), mod)      # no stock names for a mod's numbers
 
 
@@ -226,6 +232,83 @@ def log_rows(folder, species):
                 yield row(float(field[1]), *out)
         yield row(float(said[-1][1]), "telemetry.end", {"told": seq + 1, "lost": 0}, {})
     yield from packet_rows(folder, run, scene, server)
+
+
+def track_rows(folder, species):
+    """Our server's side of a flight that told no telemetry, from its track file: it has
+    where every ship was and how it stood, five times a second."""
+    path, log = os.path.join(folder, "server.tsv"), os.path.join(folder, "server.log")
+    if not os.path.isfile(path) or glob.glob(os.path.join(glob.escape(folder),
+                                                          "telemetry-server-*")):
+        return
+    if os.path.isfile(log) and next(lines(log), None):
+        return          # a pilot wrote it: the original was the server
+    try:
+        with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+            about = json.load(f)
+        scene = (str(about.get("scene") or "").split() or [""])[0]
+        build = str(about.get("openbc_build") or "").rsplit(" ", 1)[0]     # not the mark
+    except (OSError, ValueError, AttributeError):
+        scene, build = "", ""
+    number_of = {cls: number for number, (cls, _) in species.items()}
+    names_of = {cls: names for cls, names in species.values()}
+    run, stem, seq, base, stood = run_name(folder), "server track", 0, None, {}
+    said = {"from": stem}
+
+    def row(wall, name, n, s):
+        nonlocal seq
+        seq += 1
+        when = datetime.datetime.fromtimestamp(wall, datetime.timezone.utc)
+        return dict(base, ts=when.strftime("%Y-%m-%d %H:%M:%S.%f"), event=name, seq=seq, n=n, s=s)
+
+    with open(path, encoding="utf-8", errors="replace") as f:
+        head = f.readline().rstrip("\n").split("\t")
+        wall = 0.0
+        for line in f:
+            if not line.endswith("\n"):
+                break
+            field = dict(zip(head, line[:-1].split("\t")))
+            try:
+                if field["source"] != "server":
+                    continue
+                wall, number = int(field["wall_ms"]) / 1000, int(field["ship_id"], 0) & 0xFFFFFFFF
+                n = numbers(object=number, x=float(field["x"]), y=float(field["y"]),
+                            z=float(field["z"]), speed=float(field["speed"]),
+                            species=number_of.get(field["class"]))
+                if float(field["hull"]) >= 0:       # below: not known
+                    n["hull_pct"] = float(field["hull"])
+                if field["shields"] != "-":
+                    for face, value in zip(FACES, field["shields"].split(",")):
+                        n["shield_pct." + face] = float(value)
+                parts = [float(v) for v in re.split(r"[|,]", field["subsystems"])] \
+                    if field["subsystems"] != "-" else []
+            except (KeyError, ValueError):
+                continue
+            if base is None:
+                base = {"proc": int(hashlib.sha256(("%s/%s/%s" % (run, stem, wall)).encode())
+                                    .hexdigest()[:13], 16),
+                        "server": "ours", "run": run, "source": stem, "machine": "",
+                        "scene": scene, "build": build, "slot": -1, "other": -1}
+                yield row(wall, "producer.start", {}, said)
+            about_ship = {"name": field["name"], "class": field["class"], "from": stem}
+            if field["kind"] == "ship":
+                n["dead"] = int(field["detail"] == "wreck")
+                yield row(wall, "ship.state", n, about_ship)
+                if parts and stood.get(number) != parts:        # only when it changes
+                    stood[number] = parts
+                    names = names_of.get(field["class"], [])
+                    if len(names) != len(parts):
+                        names = ["system%d" % i for i in range(len(parts))]
+                    values = {"object": number}
+                    for key, value in zip(names, parts):
+                        values[key if key not in values else "%s 2" % key] = value
+                    yield row(wall, "ship.systems", values, dict(about_ship, unit="per cent"))
+            else:
+                if field["detail"] != "-":
+                    about_ship["detail"] = field["detail"]
+                yield row(wall, "track." + field["kind"], n, about_ship)
+    if base is not None:
+        yield row(wall, "telemetry.end", {"told": seq + 1, "lost": 0}, {})
 
 
 def opcode_names():

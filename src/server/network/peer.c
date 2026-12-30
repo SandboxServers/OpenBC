@@ -56,6 +56,10 @@ static int take_seat(bc_peer_mgr_t *mgr, int slot, const bc_addr_t *addr)
         *cid = -1;
     }
     bc_outbox_init(&mgr->peers[slot].outbox);
+    {
+        volatile u32 *came = (volatile u32 *)&mgr->peers[slot].arrived;
+        *came = ++mgr->arrivals;
+    }
     mgr->count++;
     return slot;
 }
