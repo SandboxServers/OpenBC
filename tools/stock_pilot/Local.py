@@ -76,7 +76,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "why", "each", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots", "senses", "alter", "music", "mute")
+         "shots", "senses", "alter", "music", "mute", "light")
 g_dOrders = {}
 g_iLine = 0
 g_bEach = 0                 # set by the order each=1, until the pilot flies
@@ -105,7 +105,7 @@ def Log(*lWhat):
     global g_iLine, g_bNews
     # The game never frees a setting's old text, so every line costs memory for good.
     # "mute" leaves out the lines that come all the time.
-    if g_dOrders.has_key("mute") and lWhat[0] in ("ship", "parts", "message", "gear",
+    if (g_dOrders.has_key("mute") or g_dOrders.has_key("light")) and lWhat[0] in ("ship", "parts", "message", "gear",
                                                   "table", "radius", "shot"):
         return
     lOut = [str(g_iLine), "%.3f" % time.time()]
@@ -455,7 +455,10 @@ def Tick(pObject, pEvent):
             Log("state", "quiet")
         elif Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
-        elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
+        elif (g_iTicks % 10 == 0 or Order("often", "0") == "1") and \
+             Order("light", "0") != "1":
+            # "light", for long flights: the report of every ship, every second, and the
+            # lines above cost the game some 60 MB an hour among 64 ships
             Report()
         if Order("bare", "0") != "1" and \
            (g_iTicks % 10 == 0 or Order("events", "0") == "1" or
