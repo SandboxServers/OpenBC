@@ -48,6 +48,12 @@ KINDS = ("Mission1", "Mission1", "Mission2", "Mission1", "Mission1", "Mission3",
          "Mission5")
 
 
+def coin(what, host, session):
+    """Half of the sessions, drawn from host and number, each question by itself: CRCs of
+    names that differ only in what they begin with fall alike or unlike every time."""
+    return hashlib.sha256(f"{what} {host}:{session}".encode()).digest()[0] % 2 == 0
+
+
 def plan(host, session):
     """(hours, server) of a host's session, counted from 0."""
     first = zlib.crc32(f"lane {host}".encode()) % 3
@@ -190,7 +196,7 @@ def main(argv=None):
     facts["seating"] = "quiet first" if quiet else "first seat fires"
     # Half the sessions' captains stay on a target until it is down, to compare kills,
     # deaths and freezes; drawn from host and number, so that no kind of session has it.
-    finish = zlib.crc32(f"finish {a.host}:{a.session}".encode()) % 2 == 0
+    finish = coin("finish", a.host, a.session)
     facts["captains finish"] = finish
     # What the captains sent and got is large, so one session in three keeps it even
     # with nothing found: each host then has some for both servers.
@@ -203,13 +209,11 @@ def main(argv=None):
     # A real server also fills at once, after a round: another one in four of ours tries it.
     rush = server == "ours" and a.session % 4 == 3
     facts["first joins"] = "at once" if rush else "apart"
-    own = SERVER_CAPTAINS if server == "ours" and \
-        zlib.crc32(f"captains {a.host}:{a.session}".encode()) % 2 == 0 else 0
+    own = SERVER_CAPTAINS if server == "ours" and coin("captains", a.host, a.session) else 0
     facts["server captains"] = own
     if own:     # they join as the server starts and take the lowest seats, before any
         facts["seating"] = "server captains first" + (", one captain quiet" if quiet else "")
-    named = server == "ours" and \
-        zlib.crc32(f"named {a.host}:{a.session}".encode()) % 2 == 0
+    named = server == "ours" and coin("named", a.host, a.session)
     facts["named shots after"] = NAMED_AFTER if named else None
     if a.plan:
         print(json.dumps(facts))

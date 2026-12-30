@@ -100,12 +100,12 @@ class Recordings:
 PLAIN = 30          # minutes a job of the farm may take when nobody says otherwise
 
 
-def bounds(usual, minutes=None):
+def bounds(usual, minutes=None, general=None):
     """How long a flight is meant to take, and after how long it is far too long. usual: such flights'
-    median, None without any on record. minutes: what its job may take, which says something only
+    median, None without any on record; then general, that of all flights, stands in. minutes: what its job may take, which says something only
     where somebody asked for more than every job gets."""
     asked = 60 * minutes if isinstance(minutes, (int, float)) and minutes > PLAIN else 0
-    return {'typical': usual or asked or None, 'limit': max(3 * (usual or 0), 600, asked), 'asked': asked}
+    return {'typical': usual or asked or general, 'limit': max(3 * (usual or general or 0), 600, asked), 'asked': asked}
 
 
 def typical(ends):
@@ -288,8 +288,7 @@ class Flights:
                               'session': session_of(ps, p, pids, [p['cmd'].replace('\\', '/')], sessions)})
 
         def job(name, scene, server, state, elapsed=0, minutes=None, **more):
-            own = bounds(typ.get((scene, server)), minutes)
-            own['typical'] = own['typical'] or usual
+            own = bounds(typ.get((scene, server)), minutes, usual)
             return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed, 'modded': False,
                          'about': about.get(scene, '')}, **own, **more)
 

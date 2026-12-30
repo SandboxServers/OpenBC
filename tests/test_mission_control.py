@@ -123,6 +123,12 @@ class Alarms(unittest.TestCase):
             self.assertEqual('stuck:a1-ram-ours' in keys(snap), found, (usual, minutes, elapsed))
             self.assertEqual('nothing-ends' in keys(snap), minutes == 60 and found, (usual, minutes, elapsed))
 
+    def test_a_scene_without_history_is_measured_by_all_the_others(self):
+        self.assertEqual(flights.bounds(None, None, 400), {'typical': 400, 'limit': 1200, 'asked': 0})
+        self.assertEqual(flights.bounds(None, 60, 400), {'typical': 3600, 'limit': 3600, 'asked': 3600})
+        self.assertEqual(flights.bounds(100, None, 400), {'typical': 100, 'limit': 600, 'asked': 0})
+        self.assertEqual(flights.bounds(None), {'typical': None, 'limit': 600, 'asked': 0})
+
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))
 
@@ -274,7 +280,7 @@ class Folders(unittest.TestCase):
         os.makedirs(home)
 
         def game(name, start, ship=None, word=None, end=None):
-            rows = [(start, 'state\tstarted'), (start + 1, 'message\t32'), (ship, 'parts\t1'), (ship and ship + 1, 'parts\t2'), (word, 'message\t7'), (end, 'ship\tWatcher')]
+            rows = [(start, 'state\tstarted'), (start + 1, 'message\t32'), (ship and start + 2, 'parts\t9'), (ship, 'state\tflying'), (ship and ship + 1, 'parts\t2'), (word, 'message\t7'), (end, 'ship\tWatcher')]
             self.write(home, name, ''.join(f'{i}\t{at}\t{what}\n' for i, (at, what) in enumerate(rows) if at) + '9\t12')
         info = {'began': 1000, 'flown seconds': 7200, 'counts': {'watcher lost': 1, 'second lost': 1}}
         game('watcher.log', 1000, 1010, 2010, 2011)             # lost; the next one comes half an hour later
@@ -282,11 +288,15 @@ class Folders(unittest.TestCase):
         game('second.log', 1100, 1110, 1410, 1412)              # left on purpose
         game('second2.log', 1500, 1510, 1810, 4000)             # the server had dropped it long before
         game('second3.log', 4100)                               # never got a ship
+        self.write(home, 'second4.log', '1\t4200\tstate\tchoosing a ship\n2\t4201\tparts\t9\n3\t4900\tmessage\t7\n')     # nor this one, though it saw the others'
         self.write(home, 'server.log', '')
         self.write(home, 'watcher.txt', '')
         count = lambda **more: scoreboard.lives({**info, **more}, scoreboard.Logs(home, '*.log'))
-        self.assertEqual({k: sorted(v) if k == 'aboard' else v for k, v in count().items()}, {'aboard': [300, 300, 1000, 4370], 'lost': 2, 'never': 1})
+        self.assertEqual({k: sorted(v) if k == 'aboard' else v for k, v in count().items()}, {'aboard': [300, 300, 1000, 4370], 'lost': 2, 'never': 2})
         self.assertEqual(count(counts={'second lost': 3})['lost'], 4)       # ended by themselves, which only the session knows
+        self.assertEqual(count(counts={'watcher lost': 0})['lost'], 2)      # a second watcher came, so the first was lost
+        self.assertEqual(count(counts={'watcher lost': 2})['lost'], 3)      # lost just before the end, too late for another
+        self.assertEqual(count(**{'flown seconds': 9000}, counts={'watcher lost': 2})['lost'], 3)       # silent and recorded is one loss
         for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
             self.assertIsNone(count(**more), more)
         # A newer record names the lost ones, also one whose silence was too short to tell; one without a ship stays out.
@@ -304,7 +314,7 @@ class Folders(unittest.TestCase):
             self.write(home, name, ''.join(f'1\t{at}\t{what}\n' for at, what in rows))
         info = {'began': 1000, 'flown seconds': 5000, 'counts': {}, 'ended': 'the server ended with 1'}
         cut = {**info, 'cut off by us': 'cut off by us'}
-        game('watcher.log', (1010, 'parts\t1'), (5000, 'message\t7'), (5001, 'ship\tWatcher'))
+        game('watcher.log', (1010, 'state\tflying'), (5000, 'message\t7'), (5001, 'ship\tWatcher'))
         lost = lambda of: scoreboard.lives(of, scoreboard.Logs(home, '*.log'))['lost']
         self.assertEqual((lost(info), lost(cut)), (1, 0))                   # the record was closed long after the games
         game('watcher2.log', (5095, 'state\tstarted'))
