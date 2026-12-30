@@ -1282,6 +1282,29 @@ TEST(inbox_puts_parts_together)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
+/* A message is sent when a packet has it as a message, not when its bytes turn up in
+ * another message's body. */
+TEST(only_a_message_of_its_own_counts_as_sent)
+{
+    static bc_reliable_queue_t q;
+    const u8 payload[2] = { 0x2C, 7 };
+    const bc_reliable_entry_t *e = bc_reliable_add(&q, BC_TRANSPORT_RELIABLE, payload, 2, 0);
+    ASSERT(e != NULL);
+
+    /* [direction][count], then an unreliable message that holds the whole of e */
+    u8 pkt[64] = { 0x01, 1, BC_TRANSPORT_RELIABLE, 0, 0 };
+    pkt[3] = (u8)(3 + e->len);
+    memcpy(pkt + 5, e->data, (size_t)e->len);
+    bc_reliable_on_wire(&q, pkt, 5 + e->len, 100);
+    ASSERT(q.first->unsent);
+
+    memcpy(pkt + 2, e->data, (size_t)e->len);
+    bc_reliable_on_wire(&q, pkt, 2 + e->len, 200);
+    ASSERT(!q.first->unsent);
+    ASSERT_EQ_INT(200, (int)q.first->sent_ms);
+    bc_reliable_clear(&q);
+}
+
 TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
 {
     static bc_inbox_t in;
@@ -1878,6 +1901,7 @@ TEST_MAIN_BEGIN()
     /* Fragment reassembly -- error paths */
     RUN(inbox_gives_each_message_once_and_in_order);
     RUN(inbox_puts_parts_together);
+    RUN(only_a_message_of_its_own_counts_as_sent);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
     RUN(inbox_takes_every_part_of_the_one_due_when_full);
     RUN(inbox_holds_what_piles_up_behind_a_lost_message);
