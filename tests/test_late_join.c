@@ -2730,12 +2730,15 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     g_named_shots_after = -1;
 }
 
+/* The time heard_by_seat_2()'s shots are fired at, moved on by the tests. */
+static u32 fired_at_ms = 5000;
+
 /* Whether seat 2 is sent the fire message at once, so that it hears the launch. */
 static bool heard_by_seat_2(bool bolt, bool sounds, i32 cannon, i32 target)
 {
     const u8 fire[] = { bolt ? BC_OP_PULSE_FIRE : BC_OP_TORPEDO_FIRE, 1, 2, 3 };
     const bc_fired_t shot = { .bolt = bolt, .sounds = sounds, .weapon = cannon,
-                             .target = target };
+                             .target = target, .at_ms = fired_at_ms };
     const int before = g_peers.peers[2].reliable_out.count;
     bc_shot_fired(1, &shot, fire, sizeof(fire));
     const bool heard = g_peers.peers[2].reliable_out.count > before;
@@ -2784,6 +2787,32 @@ TEST(named_shots_are_the_ones_nobody_would_hear)
     ASSERT(!heard_by_seat_2(true, true, 11, 0x4003ffff));
     g_named_shots_after = -1;
     ASSERT(heard_by_seat_2(false, false, 1, 0));        /* off: all as they are */
+}
+
+TEST(a_salvo_is_heard_once_however_many_cannons)
+{
+    one_ship();
+    g_peers.peers[2].addr.ip = 0x0c000001;
+    bc_shots_join(2);
+    g_named_shots_after = 1000;
+
+    /* A mod's ship with 52 cannons, all at once. */
+    fired_at_ms += 1000;
+    int heard = 0;
+    for (int i = 0; i < 52; i++) {
+        heard += heard_by_seat_2(true, true, 100 + i, 0);
+        bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    }
+    ASSERT_EQ(heard, 1);
+
+    /* Other cannons belong to the salvo for 100 ms from its first bolt, no longer. */
+    fired_at_ms += 1000;
+    ASSERT(heard_by_seat_2(true, true, 11, 0));
+    fired_at_ms += 100;
+    ASSERT(!heard_by_seat_2(true, true, 12, 0));
+    fired_at_ms += 1;
+    ASSERT(heard_by_seat_2(true, true, 13, 0));
+    g_named_shots_after = -1;
 }
 
 TEST_MAIN_BEGIN()
@@ -2865,6 +2894,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
+    RUN(a_salvo_is_heard_once_however_many_cannons);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
 TEST_MAIN_END()

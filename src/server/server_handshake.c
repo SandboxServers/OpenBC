@@ -378,13 +378,12 @@ static void count_shot(int slot)
  * when its cannon is already in the last one, or the last one began a while ago: told
  * from the messages alone, so that salvos held up and arriving together stay apart. */
 #define SALVO_MS 100
-#define SALVO_CANNONS 16
+#define SALVO_CANNONS BC_MAX_PHASER_BANKS    /* a mod's ship may have dozens */
 static struct { u32 began_ms; int count; i32 cannon[SALVO_CANNONS]; }
     g_salvo[BC_MAX_PLAYERS];
 
-static bool begins_salvo(int shooter_slot, i32 cannon)
+static bool begins_salvo(int shooter_slot, i32 cannon, u32 now)
 {
-    const u32 now = bc_ms_now();
     int n = g_salvo[shooter_slot].count;
     bool begins = !n || n == SALVO_CANNONS ||
                   now - g_salvo[shooter_slot].began_ms > SALVO_MS;
@@ -431,7 +430,7 @@ static const char *shot_name(void)
 void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, int len)
 {
     bool sounds = shot->sounds;
-    if (shot->bolt && !begins_salvo(shooter_slot, shot->weapon)) sounds = false;
+    if (shot->bolt && !begins_salvo(shooter_slot, shot->weapon, shot->at_ms)) sounds = false;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         g_shot_owed[i] = false;
         if (g_peers.peers[i].state < PEER_IN_GAME || !counts_shots(i)) continue;
