@@ -18,8 +18,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* What one call may take, and all calls of one tick together: 200,000 steps are 1 to 5 ms of
- * a tick's 33, whatever the script does. A mod's special torpedo takes 1,500 to 2,700. */
+/* What one call may take, and all calls of one tick together: 200,000 steps are 1 to 9 ms of
+ * a tick's 33 on a processor of 2012, whatever the script does. A mod's special torpedo
+ * takes 1,500 to 2,700. */
 #define CALL_STEPS  100000u
 #define TICK_STEPS  200000u
 #define START_STEPS 40000000u                   /* loading them, once */

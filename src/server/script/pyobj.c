@@ -24,8 +24,9 @@ void pyi_work(py_vm *vm, size_t bytes)
 
 void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
 {
-    /* Asking for it costs more than filling it, and a big block is new to the system too. */
-    pyi_work(vm, 256 + (want > 4096 ? want * 5 : want));
+    /* Asking for it costs more than filling it, and a big block is new to the system too:
+     * on a processor of 2012 its pages take some 5 ns a byte. */
+    pyi_work(vm, 256 + (want > 4096 ? want * 10 : want));
     if (vm->inside && want > had && vm->bytes + (want - had) > vm->host.memory)
         pyi_stop(vm, "stopped: the scripts use too much memory");
     void *q = realloc(p, want ? want : 1);
