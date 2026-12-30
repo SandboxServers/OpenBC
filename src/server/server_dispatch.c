@@ -1810,6 +1810,39 @@ void bc_tractor_hold_step(int slot, f32 dt)
 
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
  * used for the tractor beam. */
+/* How fast one player's torpedo and pulse bolts are relayed to everyone else. The refill is
+ * set just above the fastest a stock ship can fire with every tube and pulse bank held down
+ * (the Bird-of-Prey's two disruptors, ~10 bolts/s), so a real player never loses a shot,
+ * and the deep burst lets the first volley and a reliable catch-up after a stall through
+ * whole. A bolt that overflows the bucket is dropped before it is parsed, applied or
+ * relayed; the number held back is logged once, when fire resumes. Each held-back bolt
+ * spends a token of PATIENCE, which refills over time -- so the odd clip over a long
+ * evening is forgiven and never adds up, while a sustained flood empties it in well under a
+ * second and the player is thrown out. (A player pinned just under the refill cannot be
+ * told from a real Bird-of-Prey and is not thrown out; the slow cumulative case is held off
+ * instead by --named-shots-after on the public image.) */
+#define FIRE_BURST       512
+#define FIRE_REFILL      12
+#define PATIENCE_DEPTH   128
+#define PATIENCE_REFILL  2
+
+static bool fire_flood_drops(int peer_slot)
+{
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const u32 now = bc_ms_now();
+    u32 held = 0, spent = 0;
+    if (bc_token_take(&peer->fire_bucket, FIRE_BURST, FIRE_REFILL, now, &held)) {
+        if (held)
+            LOG_INFO("combat", "%s: %u shots held back", peer_name(peer_slot), held);
+        return false;
+    }
+    if (!bc_token_take(&peer->patience, PATIENCE_DEPTH, PATIENCE_REFILL, now, &spent)) {
+        LOG_WARN("combat", "%s: too many shots too fast, thrown out", peer_name(peer_slot));
+        bc_throw_out(peer_slot);
+    }
+    return true;
+}
+
 static void note_start_firing(int peer_slot, const u8 *payload, int len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
@@ -3044,6 +3077,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_TORPEDO_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_torpedo_event_t ev;
         if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
@@ -3140,6 +3174,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_PULSE_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_pulse_event_t ev;
         if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);
