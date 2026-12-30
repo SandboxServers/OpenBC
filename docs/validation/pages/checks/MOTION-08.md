@@ -1,4 +1,4 @@
-# MOTION-08: Reachable in multiplayer (Orbit Planet, Intercept). On map 7 ours puts the ship where the original does, in both players' views, including a stop short of the sun in the way (3 pairs). Cancellation under damage or tow, targeting and weapons during it: not tried
+# MOTION-08: In-system warp on map 7 puts the ship where the original does, in both views (3 pairs). Interruption, targeting and weapons during it: not tried.
 
 [All checks](../README.md) > [Helm and host simulation](../categories/helm-and-host-simulation.md) > MOTION-08
 
