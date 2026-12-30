@@ -50547,5 +50547,338 @@
      }
     ]
    }
+  ],
+  "audible16long": [
+   {
+    "version": 1,
+    "about": "Three hours: fourteen captains and two players who fight all the time; one joins after ten minutes, the other leaves and comes back halfway; shots named by hearing from the 2000th. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 14,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "rejoin",
+      "watch": 40,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ],
+    "menus": true
+   }
   ]
 }
