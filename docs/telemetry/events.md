@@ -78,6 +78,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `score.part` | server | a player's share of a kill | damage done, score |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
+| `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has been in |
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
 | `ship.lost` | server | a ship was destroyed | class and species number, where, how long it burns |
 | `ship.state` | server | each tick, for each ship | class and species number, motion, hull, shields, batteries, cloak, weapons |

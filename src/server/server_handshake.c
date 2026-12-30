@@ -315,6 +315,7 @@ static void send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
 
 /* Shots a player's game has been in; see bc_shot_fired() in the header. */
 static u32 g_shots[BC_MAX_PLAYERS];
+static bool g_shot_named[BC_MAX_PLAYERS];  /* told of: it began */
 static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
 
 /* What those who have left had come to, by the address they came from. */
@@ -333,6 +334,7 @@ void bc_shots_join(int slot)
         if (g_left_shots[i].shots && g_left_shots[i].ip == ip &&
             (most < 0 || g_left_shots[i].shots > g_left_shots[most].shots))
             most = i;
+    g_shot_named[slot] = false;
     g_shots[slot] = most < 0 ? 0 : g_left_shots[most].shots;
     if (most >= 0) g_left_shots[most].shots = 0;
 }
@@ -355,6 +357,12 @@ void bc_shot_fired(int shooter_slot, const u8 *payload, int len)
         if (i != shooter_slot && g_named_shots_after >= 0 &&
             g_shots[i] >= (u32)g_named_shots_after)
             g_shot_owed[i] = true;
+        if (g_shot_owed[i] && !g_shot_named[i]) {
+            g_shot_named[i] = true;
+            LOG_INFO("game", "slot=%d is sent others' shots by name from shot %u",
+                     i, (unsigned)g_shots[i]);
+            if (bc_tel_on) TEL("shots.named", i, TEL_N("shots", g_shots[i]));
+        }
         g_shots[i]++;
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
