@@ -636,6 +636,9 @@ class Worker(lane.WorkerLane):
     def waiting_mb(self):
         size = 0
         for path in glob.glob(self.path("results", "*", "*.zip")):
+            # one the scheduler wants no more is kept, but waits for nothing
+            if os.path.exists(os.path.join(os.path.dirname(path), "refused.json")):
+                continue
             try:
                 size += os.path.getsize(path)
             except FileNotFoundError:       # just handed over and cleared away
