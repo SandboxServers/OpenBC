@@ -25,8 +25,11 @@ menus asking. It changes no file of the game or of a mod, and flight and damage 
 
 ## It stays on your PC
 
-The file is kept in your game's folder `scripts/Multiplayer`, so it also works when you play on other servers, until
-you remove it. A server that offers it sees that you have it and doesn't ask.
+The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
+have it and doesn't ask.
+
+It should also work when you play on other servers, because the game loads the scripts in that folder when you join any
+server. We know this from reading the game's scripts and haven't yet seen it happen.
 
 **To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
 
