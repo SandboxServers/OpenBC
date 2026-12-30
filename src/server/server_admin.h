@@ -4,6 +4,7 @@
 #include "openbc/types.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /*
  * The owner's commands, one table for the console (--console) and the remote
@@ -19,6 +20,9 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx);
 /* A chat line of the server's, "SERVER: text", to one seat or (0) to everybody in the
  * game. False for no text, or if it could not be queued. */
 bool bc_server_say(int seat, const char *text);
+
+/* The line as it may go into a log: a password in it is left out. */
+void bc_admin_logged(const char *line, char *out, size_t cap);
 
 /* What "status" calls this build. */
 void bc_admin_set_build(const char *build);

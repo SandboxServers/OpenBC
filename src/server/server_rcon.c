@@ -360,7 +360,9 @@ static void do_line(conn_t *c, int len, u32 now)
         else shown[k++] = (char)ch;
     }
     shown[k] = '\0';
-    bc_log_say("rcon", "%s: %s%s", c->who, shown, clean ? "" : " (refused: control bytes)");
+    char logged[BC_RCON_LINE];
+    bc_admin_logged(shown, logged, sizeof(logged));
+    bc_log_say("rcon", "%s: %s%s", c->who, logged, clean ? "" : " (refused: control bytes)");
     a.len = 0;
     bool done = false;
     if (clean) done = g_rcon.run(command, add_line, &a);

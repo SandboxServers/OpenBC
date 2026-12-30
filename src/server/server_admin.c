@@ -409,6 +409,35 @@ static bool cmd_shutdown(const to_t *to, char *args)
     return true;
 }
 
+static bool cmd_password(const to_t *to, char *args)
+{
+    static char password[64];
+    if (!*args) {
+        say(to, g_password[0] ? "a password is set" : "no password");
+        return true;
+    }
+    const bool none = strcmp(args, "none") == 0;
+    size_t n = 0;
+    while (args[n] >= 0x20 && args[n] <= 0x7e) n++;
+    if (args[n] || n >= sizeof(password)) {
+        say(to, "a password is at most 63 plain characters");
+        return false;
+    }
+    snprintf(password, sizeof(password), "%s", none ? "" : args);
+    g_password = password;                  /* asked of who comes from now on */
+    g_info.password = !none;                /* and the browser says so */
+    say(to, none ? "password taken off" : "password set");
+    return true;
+}
+
+void bc_admin_logged(const char *line, char *out, size_t cap)
+{
+    const char *at = line;
+    while (*at == ' ') at++;
+    const bool secret = strncmp(at, "password ", 9) == 0;
+    snprintf(out, cap, "%s", secret ? "password ..." : line);
+}
+
 static const struct {
     const char *name, *args;
     bool (*run)(const to_t *, char *);
@@ -423,6 +452,7 @@ static const struct {
     { "end",     "",               cmd_end },
     { "restart", "",               cmd_restart },
     { "shutdown", " SECONDS [TEXT] | cancel", cmd_shutdown },
+    { "password", " [TEXT|none]",  cmd_password },
 };
 #define COMMAND_COUNT (sizeof(COMMANDS) / sizeof(COMMANDS[0]))
 
@@ -441,10 +471,11 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx)
     for (size_t i = 0; i < COMMAND_COUNT; i++) {
         if (verb != strlen(COMMANDS[i].name) || memcmp(words, COMMANDS[i].name, verb) != 0)
             continue;
-        if (!COMMANDS[i].args[0] == !*args) return COMMANDS[i].run(&to, args);
+        if ((COMMANDS[i].args[0] && COMMANDS[i].args[1] == '[') ||
+            !COMMANDS[i].args[0] == !*args) return COMMANDS[i].run(&to, args);
         say(&to, "usage: %s%s", COMMANDS[i].name, COMMANDS[i].args);
         return false;
     }
-    say(&to, "commands: status players say tell kick ban unban end restart shutdown");
+    say(&to, "commands: status players say tell kick ban unban end restart shutdown password");
     return verb == 4 && memcmp(words, "help", 4) == 0;
 }
