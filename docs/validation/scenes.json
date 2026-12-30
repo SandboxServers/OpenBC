@@ -17611,5 +17611,83 @@
      }
     ]
    }
+  ],
+  "gonecrew": [
+   {
+    "version": 1,
+    "about": "Two captains who say of themselves the address the watching player uses for the server, gone at one instant, with two stock players looking on who also speak to each other. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "trace": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 0 0",
+      "team": 0
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "captains 2 900 10 127.0.0.1",
+      "watch": 90,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "chat here",
+      "watch": 5,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta chat there",
+      "watch": 5,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "kill crew",
+      "watch": 150,
+      "answer": "killed",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "chat after",
+      "watch": 5,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta chat too",
+      "watch": 10,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

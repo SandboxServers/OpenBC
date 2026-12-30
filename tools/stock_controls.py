@@ -637,18 +637,19 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
-    def captains(count, seconds, respawn=None):
+    def captains(count, seconds, respawn=None, address="127.0.0.3"):
         """Captains in one program, as on a public game: they fight by themselves, and
         write down what each was sent and where it saw every ship."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--from", address, "--count", str(count), "--mind", str(random.randrange(1, 1000)),
                 "--finish", "--deck", "--duration", str(seconds),
                 *(["--respawn", str(respawn)] if respawn else []),
                 "--capture", path("captains.txt"), "--track", path("captains.tsv"),
                 output="openbc-bot-captains.out")
+        crowds[-1] = programs[-1]
 
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
@@ -818,9 +819,12 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
-            elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN]
-                captains(*(int(x) for x in words[1:]))
+            elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN [FROM]]
+                captains(*(x if "." in x else int(x) for x in words[1:]))
                 answer = "started"
+            elif what == "kill crew":       # the captains step's program, all in it at once
+                end(crowds[-1])
+                answer = "killed"
             elif words[:2] == ["kill", "games"]:    # kill games NAME...: all at one instant
                 gone = [sides.pop(w.lower()) for w in words[2:]]
                 if os.name == "nt":
