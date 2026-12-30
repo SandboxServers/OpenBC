@@ -14,6 +14,13 @@
 #define BC_TORPEDO_TURN_FACTOR     1.5f
 #define BC_TORPEDO_GUIDANCE_FACTOR 1.25f
 
+/* One that is guided for less than this many seconds, as many of a mod's are, is
+ * steered in steps this long, whatever the length of a tick: the original steers once a
+ * picture, on a host that draws nothing 64 times a second. In a whole tick such a one
+ * would turn all the way at once and come in from another side. */
+#define BC_TORPEDO_BRIEF_GUIDANCE  1.0f
+#define BC_TORPEDO_FINE_STEP       (1.0f / 64.0f)
+
 typedef struct {
     bool      active;
     int       shooter_slot;
@@ -36,6 +43,8 @@ typedef struct {
     f32       guidance;         /* seconds of guidance, and those left */
     f32       guidance_left;
     f32       max_turn;         /* rad/s with all its guidance left */
+    bool      brief;            /* steered in fine steps */
+    f32       owed;             /* and the time since the last of them */
     u64       trace;            /* telemetry: what fired it */
     u32       shot;             /* and its number, never used again */
     u32       shooter_instance; /* the ship that fired it, whatever the seat has now */
@@ -77,6 +86,10 @@ void bc_torpedo_mgr_init(bc_torpedo_mgr_t *mgr);
  * factors above for a guided one, and otherwise pointed at where the target will
  * be. dir is a unit vector. target is NULL if there is none.
  * Returns slot index, or -1 if full. */
+/* Is this kind guided so briefly that it is steered in fine steps? None of the game's
+ * own is. */
+bool bc_torpedo_is_brief(const bc_projectile_def_t *kind);
+
 int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
                       int shooter_slot, i32 target_id, bc_vec3_t aim,
                       const bc_torpedo_target_t *target,

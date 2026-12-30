@@ -38,6 +38,16 @@ static bc_vec3_t turn_to(bc_vec3_t dir, bc_vec3_t want, f32 limit)
         bc_vec3_scale(side, sinf(limit) / across)));
 }
 
+static bool is_guided(const bc_projectile_def_t *kind)
+{
+    return kind->max_angular_accel > 0.0f && kind->guidance_lifetime > 0.0f;
+}
+
+bool bc_torpedo_is_brief(const bc_projectile_def_t *kind)
+{
+    return is_guided(kind) && kind->guidance_lifetime < BC_TORPEDO_BRIEF_GUIDANCE;
+}
+
 int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
                       int shooter_slot, i32 target_id, bc_vec3_t aim,
                       const bc_torpedo_target_t *target,
@@ -46,8 +56,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         bc_torpedo_t *t = &mgr->torpedoes[i];
         if (t->active) continue;
-        bool guided = kind->max_angular_accel > 0.0f &&
-                      kind->guidance_lifetime > 0.0f;
+        bool guided = is_guided(kind);
         if (!guided && target)
             dir = lead(pos, speed, target);
 
@@ -70,6 +79,8 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
                     ? kind->guidance_lifetime * BC_TORPEDO_GUIDANCE_FACTOR : 0.0f;
         t->guidance_left = t->guidance;
         t->max_turn = kind->max_angular_accel * BC_TORPEDO_TURN_FACTOR;
+        t->brief = bc_torpedo_is_brief(kind);
+        t->owed = 0.0f;
         mgr->count++;
         t->trace = 0;
         t->shot = bc_tel_next_shot();
@@ -119,6 +130,57 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
     t->guidance_left -= dt;
 }
 
+/* Take a torpedo one step on, and see what it meets on the way. */
+static void move(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_target_fn get_target,
+                 bc_torpedo_meet_fn meet, bc_torpedo_hit_fn on_hit, void *user_data)
+{
+    bc_torpedo_t *t = &mgr->torpedoes[i];
+
+    steer(t, dt, get_target, user_data);
+    bc_vec3_t from = t->pos;
+    t->pos = bc_vec3_add(from, bc_vec3_scale(t->dir, t->speed * dt));
+    t->from = from;
+    t->lifetime -= dt;
+
+    i32 ship_id = -1;
+    bc_vec3_t point = t->pos;
+    bool hit = meet && meet(t->shooter_slot, from, t->pos, &ship_id, &point,
+                            user_data);
+    if (bc_tel_on) {
+        bc_tel_cause(t->trace, 0);
+        bc_tel_shot(t->shot, t->shooter_slot, t->shooter_instance);
+        TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
+            TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
+            TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
+            TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
+    }
+    bool done = t->lifetime <= 0.0f;
+    if (hit) {
+        f32 left = on_hit ? on_hit(t, ship_id, point, user_data) : 0.0f;
+        /* A planet or a rock (no ship) uses it up. */
+        if (ship_id < 0 || left <= 0.0f) done = true;
+        else {
+            t->damage_radius *= left / t->damage;
+            t->damage = left;
+        }
+    }
+    if (bc_tel_on) {
+        if (done)
+            TEL("shot.end", t->shooter_slot, TEL_N("id", i), TEL_N("hit", hit),
+                TEL_S("why", hit ? "hit" : "lifetime over"),
+                TEL_N("ship", hit ? ship_id : -1), TEL_N("x", point.x),
+                TEL_N("y", point.y), TEL_N("z", point.z));
+    }
+    if (done) {
+        t->active = false;
+        mgr->count--;
+    }
+    if (bc_tel_on) {
+        bc_tel_shot(0, -1, 0);
+        bc_tel_cause(0, 0);
+    }
+}
+
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
                       bc_torpedo_target_fn get_target,
                       bc_torpedo_meet_fn meet,
@@ -131,48 +193,17 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
         bc_torpedo_t *t = &mgr->torpedoes[i];
         if (!t->active) continue;
 
-        steer(t, dt, get_target, user_data);
-        bc_vec3_t from = t->pos;
-        t->pos = bc_vec3_add(from, bc_vec3_scale(t->dir, t->speed * dt));
-        t->from = from;
-        t->lifetime -= dt;
-
-        i32 ship_id = -1;
-        bc_vec3_t point = t->pos;
-        bool hit = meet && meet(t->shooter_slot, from, t->pos, &ship_id, &point,
-                                user_data);
-        if (bc_tel_on) {
-            bc_tel_cause(t->trace, 0);
-            bc_tel_shot(t->shot, t->shooter_slot, t->shooter_instance);
-            TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
-                TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
-                TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
-                TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
-        }
-        bool done = t->lifetime <= 0.0f;
-        if (hit) {
-            f32 left = on_hit ? on_hit(t, ship_id, point, user_data) : 0.0f;
-            /* A planet or a rock (no ship) uses it up. */
-            if (ship_id < 0 || left <= 0.0f) done = true;
-            else {
-                t->damage_radius *= left / t->damage;
-                t->damage = left;
+        f32 rest = dt;
+        if (t->brief) {
+            t->owed += dt;
+            while (t->active && t->guidance_left > 0.0f && t->owed >= BC_TORPEDO_FINE_STEP) {
+                t->owed -= BC_TORPEDO_FINE_STEP;
+                move(mgr, i, BC_TORPEDO_FINE_STEP, get_target, meet, on_hit, user_data);
             }
+            if (!t->active || t->guidance_left > 0.0f) continue;
+            rest = t->owed;                 /* straight on from here */
+            t->owed = 0.0f;
         }
-        if (bc_tel_on) {
-            if (done)
-                TEL("shot.end", t->shooter_slot, TEL_N("id", i), TEL_N("hit", hit),
-                    TEL_S("why", hit ? "hit" : "lifetime over"),
-                    TEL_N("ship", hit ? ship_id : -1), TEL_N("x", point.x),
-                    TEL_N("y", point.y), TEL_N("z", point.z));
-        }
-        if (done) {
-            t->active = false;
-            mgr->count--;
-        }
-        if (bc_tel_on) {
-            bc_tel_shot(0, -1, 0);
-            bc_tel_cause(0, 0);
-        }
+        if (rest > 0.0f) move(mgr, i, rest, get_target, meet, on_hit, user_data);
     }
 }
