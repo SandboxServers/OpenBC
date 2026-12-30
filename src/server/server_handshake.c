@@ -739,6 +739,14 @@ static struct { bool due; u32 at_ms; } g_quiet_line[BC_MAX_PLAYERS];
 static u32 g_killed_at;
 static bool g_anyone_killed;
 
+/* The line is owed from the first shot that comes silent for being far off. */
+static void owe_quiet_line(int slot)
+{
+    if (g_told[slot] || g_quiet_line[slot].due) return;
+    g_quiet_line[slot].due = true;
+    g_quiet_line[slot].at_ms = bc_ms_now();
+}
+
 static void forget_warning(int slot)
 {
     g_warning[slot].left = 0;
@@ -762,13 +770,13 @@ static void warn_of_the_crash(int slot)
     if (bc_tel_on) TEL("shots.warned", slot, TEL_N("shots", g_shots[slot]));
 }
 
-/* A chat line from the server to one player. */
-static void tell(int slot, const char *text)
+/* A chat line from the server to one player; false: there was no room for it. */
+static bool tell(int slot, const char *text)
 {
     u8 chat[160];
     const int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0),
                                   false, text);
-    if (len > 0) bc_queue_reliable(slot, chat, len);
+    return len > 0 && bc_queue_reliable(slot, chat, len);
 }
 
 /* Behind a warning, which matters more, and not while a kill's line is likely up. */
@@ -777,10 +785,16 @@ static void say_quiet_line(int slot, u32 now_ms, bool kill_up)
     if (!g_quiet_line[slot].due || (i32)(now_ms - g_quiet_line[slot].at_ms) < 0) return;
     if (g_warning[slot].left) return;
     if (kill_up && now_ms - g_quiet_line[slot].at_ms < WARN_HELD_MS) return;
+    if (g_peers.peers[slot].state < PEER_IN_GAME) {
+        g_quiet_line[slot].due = false;
+        return;
+    }
+    /* Between rounds, or with no room for it, the line waits. */
+    if (g_game_ended || !tell(slot,
+            "Long battle: distant shots are now silent to keep your game from closing."))
+        return;
     g_quiet_line[slot].due = false;
-    if (g_peers.peers[slot].state < PEER_IN_GAME || g_game_ended) return;
     g_told[slot] = true;
-    tell(slot, "Long battle: distant shots are now silent to keep your game from closing.");
     LOG_INFO("game", "slot=%d told: distant shots are silent", slot);
 }
 
@@ -813,10 +827,7 @@ static void count_shot(int slot)
     if (g_torpedo_fix) warn_of_the_crash(slot);
     if (g_shot_named[slot] || named_mark() < 0 || g_shots[slot] < (u32)named_mark()) return;
     g_shot_named[slot] = true;
-    if (!g_told[slot] && !g_game_ended) {
-        g_quiet_line[slot].due = true;
-        g_quiet_line[slot].at_ms = bc_ms_now();
-    }
+    owe_quiet_line(slot);
     LOG_INFO("game", "slot=%d past the mark: %u shots without a name",
              slot, (unsigned)g_shots[slot]);
     if (bc_tel_on) TEL("shots.named", slot, TEL_N("shots", g_shots[slot]));
@@ -881,6 +892,8 @@ void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, 
             g_shot_owed[i] = !sounds ||
                              (g_shots[i] >= (u32)named_mark() &&
                               !concerns(i, shooter_slot, shot->target));
+        /* With the mark at 0 nothing need ever be counted before shots fall silent. */
+        if (sounds && g_shot_owed[i] && g_peers.peers[i].has_ship) owe_quiet_line(i);
         if (!g_shot_owed[i]) count_shot(i);
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
