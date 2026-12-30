@@ -355,6 +355,33 @@ TEST(lowered_shields_still_cost_the_host_their_power)
            kept_in_batteries(vorcha, false, true) + 1000.0f);
 }
 
+/* Lowered facings with room fill without costing more than the draw already takes. */
+TEST(lowered_facings_refill_on_the_power_already_drawn)
+{
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    static bc_ship_state_t full, drained;
+    bc_ship_state_t *both[2] = { &full, &drained };
+    for (int k = 0; k < 2; k++) {
+        bc_ship_init(both[k], vorcha, 0, bc_make_ship_id(0), 1, 0);
+        for (int i = 0; i < vorcha->ser_list.count; i++)
+            if (vorcha->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
+                both[k]->subsys_enabled[i] = false;
+        both[k]->main_battery = both[k]->backup_battery = 1000.0f;
+    }
+    drained.shield_hp[0] = drained.shield_hp[1] = 0.0f;
+    for (int i = 0; i < 640; i++)
+        for (int k = 0; k < 2; k++) {
+            bc_ship_power_tick(both[k], vorcha, 1.0f / 32.0f);
+            bc_combat_shield_tick(both[k], vorcha, 1.0f, 1.0f / 32.0f);
+        }
+    ASSERT(drained.shield_hp[0] > 0.0f);
+    ASSERT(fabsf(full.main_battery + full.backup_battery -
+                 drained.main_battery - drained.backup_battery) < 1.0f);
+}
+
 static void shields_switched(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool on)
 {
     for (int i = 0; i < cls->ser_list.count; i++)
@@ -440,6 +467,7 @@ TEST_MAIN_BEGIN()
     RUN(power_sliders_of_a_stock_client);
     RUN(a_cloaked_ship_does_not_pay_for_its_shields);
     RUN(lowered_shields_still_cost_the_host_their_power);
+    RUN(lowered_facings_refill_on_the_power_already_drawn);
     RUN(shields_are_down_while_cloaked_and_back_after);
     RUN(shields_hold_until_their_next_charge);
 TEST_MAIN_END()

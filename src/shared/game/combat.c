@@ -1131,7 +1131,9 @@ f32 bc_combat_collision_damage_path2(f32 collision_energy, f32 ship_mass,
 
 /* Shields that are off fill as well, though they stop nothing. Each facing takes its
  * share of a second's normal power, wherever the slider is, turns it into a second's
- * charge without loss, and gives back what it has no room for. */
+ * charge without loss, and gives back what it has no room for. Shields that a player
+ * lowered are paid for by the generator's own draw (see ship_power.c), unless it is
+ * set to 0: those take nothing more here. */
 static void charge_lowered_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     int entry = find_ser_entry_by_hp_index(cls, find_subsys_by_type(cls, "shield"));
@@ -1139,14 +1141,15 @@ static void charge_lowered_shields(bc_ship_state_t *ship, const bc_ship_class_t 
     f32 share = cls->ser_list.entries[entry].normal_power / (f32)BC_MAX_SHIELD_FACINGS;
     if (share <= 0.0f) return;
 
+    bool paid = bc_cloak_shields_active(ship) && ship->power_pct[entry] > 0;
     for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
-        bc_ship_take_power(ship, share);
+        if (!paid) bc_ship_take_power(ship, share);
         f32 charge = cls->shield_recharge[i];
         if (charge <= 0.0f) continue;
         f32 room = fmaxf(cls->shield_hp[i] - ship->shield_hp[i], 0.0f);
         f32 gain = fminf(charge, room);
         ship->shield_hp[i] += gain;
-        bc_ship_return_power(ship, cls, share * (charge - gain) / charge);
+        if (!paid) bc_ship_return_power(ship, cls, share * (charge - gain) / charge);
     }
 }
 

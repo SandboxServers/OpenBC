@@ -175,6 +175,9 @@ TEST(lowered_shields_use_the_backup_battery_next)
     const bc_ship_class_t *cls = fresh(5);
     ASSERT(cls != NULL);
     ASSERT(switch_type(cls, "shield", false));
+    for (int i = 0; i < cls->ser_list.count; i++)       /* at 0 the recharge itself pays */
+        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD)
+            ASSERT(bc_ship_set_power(&g_ship, cls, i, 0));
     memset(g_ship.shield_hp, 0, sizeof(g_ship.shield_hp));
     g_ship.main_battery = 100.0f;
     g_ship.backup_battery = 5000.0f;
