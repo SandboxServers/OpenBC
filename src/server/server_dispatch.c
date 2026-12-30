@@ -426,6 +426,16 @@ static void end_or_say_again(i32 reason, const char *why)
 }
 
 /* Captains with no person among them: no limit ends their round. */
+/* In the game, the server's captains not counted: an hour of them alone would otherwise
+ * hand the next person a game time of days. */
+int bc_people_present(void)
+{
+    int n = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) n++;
+    return n;
+}
+
 bool bc_captains_alone(void)
 {
     if (bc_captains_seats() <= 0) return false;
@@ -1588,7 +1598,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
     return true;
 }
 
-static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                          i32 *out_id, bc_vec3_t *out_point);
 
 /* A point in the ship's own frame */
@@ -1614,10 +1624,15 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     bc_vec3_t point = to, rock;
     i32 id;
     int slot = target_slot;
-    if (nearest_ship(shooter_slot, from, to, &id, &point))
+    const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
+    if (!bc_same_place(shooter, &g_peers.peers[target_slot].ship)) {
+        g_beam_missed = "in another place";
+        return -1;
+    }
+    if (nearest_ship(shooter_slot, shooter->place, from, to, &id, &point))
         slot = find_hit_ship(id);
     g_beam_missed = "reached";
-    if (bc_world_stops(&g_world, from, point, true, &rock)) {
+    if (bc_world_stops(&g_world, shooter->place, from, point, true, &rock)) {
         g_beam_missed = "a body is in the way";
         return -1;
     }
@@ -1708,6 +1723,7 @@ static void note_tractor_start(int peer_slot, const bc_ship_class_t *cls,
     bc_ship_state_t *ship = &g_peers.peers[peer_slot].ship;
     int target_slot = find_peer_by_object(ev->target_id);
     if (target_slot < 0 || target_slot == peer_slot) return;
+    if (!bc_same_place(ship, &g_peers.peers[target_slot].ship)) return;
     const bc_ship_class_t *target_cls =
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     bool known = ship->tractor_target_id == ev->target_id;
@@ -1742,7 +1758,8 @@ static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
     const tractor_line_t *line = user_data;
     i32 met = 0;
     bc_vec3_t point;
-    bool other = bc_torpedo_meet(line->holder_slot, from, to, &met, &point, NULL) &&
+    bool other = bc_torpedo_meet(line->holder_slot, g_peers.peers[line->holder_slot].ship.place,
+                                 from, to, &met, &point, NULL) &&
                  met != line->target_id;
     if (!other) met = 0;
     if (in_the_way[line->holder_slot] != met) {
@@ -1778,8 +1795,10 @@ void bc_tractor_hold_step(int slot, f32 dt)
     const bc_ship_class_t *target_cls =
         target ? bc_registry_get_ship(&g_registry, target->class_index) : NULL;
     /* A target that cloaks is forgotten: the beam does not come back with it. */
+    /* One that warps away is forgotten the same way. */
     if (!target_cls || !target->ship.alive ||
-        target->ship.object_id != line.target_id || !bc_cloak_can_fire(&target->ship)) {
+        target->ship.object_id != line.target_id || !bc_cloak_can_fire(&target->ship) ||
+        !bc_same_place(ship, &target->ship)) {
         note_tractor_stop(slot);
         return;
     }
@@ -1791,6 +1810,35 @@ void bc_tractor_hold_step(int slot, f32 dt)
 
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
  * used for the tractor beam. */
+/* How fast one player's torpedo and pulse bolts are passed on. The refill is just above
+ * the fastest a stock ship fires with every tube and pulse bank held down (the
+ * Bird-of-Prey's two disruptors, about 10 bolts a second), so a real player never loses a
+ * shot, and the deep burst lets the first volley and what a stalled line catches up with
+ * through whole. A bolt over the limit is dropped before it is parsed. Each spends a token
+ * of PATIENCE, which refills: the odd one over a long evening is forgiven, and a player who
+ * goes on is thrown out. */
+#define FIRE_BURST       512
+#define FIRE_REFILL      12
+#define PATIENCE_DEPTH   128
+#define PATIENCE_REFILL  2
+
+static bool fire_flood_drops(int peer_slot)
+{
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const u32 now = bc_ms_now();
+    u32 held = 0, spent = 0;
+    if (bc_token_take(&peer->fire_bucket, FIRE_BURST, FIRE_REFILL, now, &held)) {
+        if (held)
+            LOG_INFO("combat", "%s: %u shots held back", peer_name(peer_slot), held);
+        return false;
+    }
+    if (!bc_token_take(&peer->patience, PATIENCE_DEPTH, PATIENCE_REFILL, now, &spent)) {
+        LOG_WARN("combat", "%s: too many shots too fast, thrown out", peer_name(peer_slot));
+        bc_throw_out(peer_slot);
+    }
+    return true;
+}
+
 static void note_start_firing(int peer_slot, const u8 *payload, int len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
@@ -1891,8 +1939,8 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
         return;
     }
-    /* A beam cannot follow a ship that cloaks. */
-    if (!bc_cloak_can_fire(target)) {
+    /* A beam cannot follow a ship that cloaks, or one in another place. */
+    if (!bc_cloak_can_fire(target) || !bc_same_place(&shooter->ship, target)) {
         release_phasers(shooter_slot);
         return;
     }
@@ -1902,7 +1950,8 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
         shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
-            &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
+            &g_world, shooter->ship.place,
+            bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     bc_combat_phaser_reaches(&shooter->ship, cls, target,
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
@@ -1963,16 +2012,17 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
     out->vel = ship->vel;
     out->accel = ship->accel;
     out->cloaked = ship->cloak_state == BC_CLOAK_CLOAKED;
+    out->place = ship->place;
     return true;
 }
 
 /* A planet, a sun or a rock uses a torpedo up: it hits no ship then (id -1). */
-bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data)
 {
     (void)user_data;
-    bool met = nearest_ship(shooter_slot, from, to, out_id, out_point);
-    if (!bc_world_stops(&g_world, from, met ? *out_point : to, false, out_point))
+    bool met = nearest_ship(shooter_slot, place, from, to, out_id, out_point);
+    if (!bc_world_stops(&g_world, place, from, met ? *out_point : to, false, out_point))
         return met;
     *out_id = -1;
     return true;
@@ -1980,7 +2030,7 @@ bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 
 /* The first ship on the way of a shot. It meets a ship at its shields, or at its hull
  * where they are down. A ship whose shape is not in the data is met as a ball. */
-static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                          i32 *out_id, bc_vec3_t *out_point)
 {
     bc_vec3_t step = bc_vec3_sub(to, from);
@@ -1992,6 +2042,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
+        if (!bc_places_meet(place, p->ship.place)) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, p->class_index);
         if (!cls) continue;
@@ -2106,12 +2157,29 @@ void bc_lose_leaving_ship(int slot)
 
 /* --- Planets, suns and nebulae --- */
 
+/* 0x1F, as the original's host sends it to everybody when a ship comes out of warp:
+ * [1f][ship:4][length:4][name of the region, its end counted]. */
+static void tell_arrival(i32 ship_id, const char *region)
+{
+    u8 msg[9 + BC_MAP_NAME];
+    const i32 n = (i32)strlen(region) + 1;
+    msg[0] = BC_OP_ENTER_SET;
+    memcpy(msg + 1, &ship_id, 4);
+    memcpy(msg + 5, &n, 4);
+    memcpy(msg + 9, region, (size_t)n);
+    bc_send_to_all(msg, 9 + n, true);
+}
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
+    if (bc_ship_warp_tick(ship, dt)) {
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
+        tell_arrival(ship->object_id, g_world.places[ship->place]);
+    }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
     memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
@@ -2178,6 +2246,10 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     if (!cls) return "ignored: unknown ship";
 
+    /* Nothing rams across places, or on the way between them. */
+    if (!bc_same_place(ship, source_slot >= 0 ? &g_peers.peers[source_slot].ship : ship))
+        return "ignored: in another place";
+
     if (source_slot >= 0) {
         const bc_peer_t *source = &g_peers.peers[source_slot];
         const bc_ship_class_t *other =
@@ -2210,6 +2282,23 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     }
     return apply_collision_to_ship(target_slot, force, points,
                                    count > 0 ? count : 1) ? NULL : "no damage";
+}
+
+/* A warp to another place of the map. The message names the region's script, as
+ * "Systems.Albirea.Albirea1", and after it come the place to arrive and the warp time.
+ * The event filter has seen that the length fits the name. */
+static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
+{
+    if (len < 34 || !peer->has_ship || len != 34 + payload[17]) return;
+    const char *name = (const char *)payload + 18;
+    int from = payload[17];
+    while (from > 0 && name[from - 1] != '.') from--;
+    const int to = bc_world_place(&g_world, name + from, payload[17] - from);
+    if (to < 0) return;
+    f32 warp_time;
+    memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
+    bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, g_world.places[to]);
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
@@ -2928,6 +3017,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_START_WARP:
         /* As the original's host: passed on without a look at the drive. That it is
          * working is for the player's own helm to see to (HelmMenuHandlers.py). */
+        note_warp(peer_slot, peer, payload, payload_len);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
@@ -2983,6 +3073,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_TORPEDO_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_torpedo_event_t ev;
         if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
@@ -3079,6 +3170,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_PULSE_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_pulse_event_t ev;
         if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);

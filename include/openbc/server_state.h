@@ -130,6 +130,8 @@ void bc_keep_empty_server_open(void);
 void bc_round_for_first_person(u32 ip);
 /* Captains with no person among them, or nobody at all on a server with captains. */
 bool bc_captains_alone(void);
+/* In the game, the captains not counted */
+int bc_people_present(void);
 void bc_note_person_left(u32 ip);
 void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
 

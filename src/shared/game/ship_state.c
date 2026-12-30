@@ -133,6 +133,33 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
     ship->vel = ship->accel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
+/* The original's host lets a ship out of warp the warp time and this much after its
+ * game began it: 8.55 to 8.59 s at a warp time of 5, measured on a stock server. */
+#define WARP_BESIDES 3.55f
+
+void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
+{
+    if (!(warp_time >= 0.0f && warp_time <= 60.0f)) warp_time = 5.0f;
+    ship->place = BC_PLACE_WARPING;
+    ship->warp_to = to;
+    ship->warp_left = warp_time + WARP_BESIDES;
+}
+
+bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)
+{
+    if (ship->place != BC_PLACE_WARPING) return false;
+    ship->warp_left -= dt;
+    if (ship->warp_left > 0.0f) return false;
+    ship->place = ship->warp_to;
+    const bc_vec3_t ref = ship->pos_ref;
+    ship->fwd = ship->told.fwd;
+    ship->up = ship->told.up;
+    ship->speed = ship->told.speed;
+    bc_ship_place(ship, ship->told.pos.x, ship->told.pos.y, ship->told.pos.z);
+    ship->pos_ref = ref;        /* the game's next steps are counted from it */
+    return true;
+}
+
 int bc_ship_hull_index(const bc_ship_class_t *cls)
 {
     for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++) {

@@ -28,6 +28,15 @@
  * on a slow disk or link, so three minutes never turns a real joiner away. */
 #define BC_JOIN_LIMIT_MS          180000
 
+/* How long a peer may stay in the checksum phase without its first round of files
+ * validating. It is counted from join_start, which send_checksum_request stamps when
+ * round 0 is sent -- after the file box, if there was one -- so a person's time at the
+ * box is not in it. Sized well above a real first answer: the slowest first answer
+ * measured over fifteen thousand joins was under five seconds, so thirty seconds leaves
+ * a real joiner on a bad link or a slow machine ample room. A peer that keeps the seat
+ * this long without answering has it taken back. */
+#define BC_FIRST_ANSWER_MS        30000
+
 /* A longer game message is cut into parts of this size, header included. */
 #define BC_RELIABLE_PART_SIZE     412
 

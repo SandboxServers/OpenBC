@@ -35,13 +35,25 @@ Start it from this folder, so that it finds data, manifests and server.toml:
     Windows:        openbc-server.exe --console
     Linux, macOS:   ./openbc-server --console
 
+It is ready when it says "Listening on port 22101". Windows asks the first time whether
+to let it through the firewall: allow it on private networks, or nobody else can join.
+Friends join from the game's multiplayer menu; from outside your home your router has to
+forward UDP port 22101. Ctrl+C stops the server.
+
 Add --no-master to stay off the public server lists, and --captains 2 for two computer
 captains. Settings are in server.toml.
 
-To talk to all players or throw one out from outside the server's window, see [rcon] in
-server.toml; the client is tools/rcon.py, which needs Python 3.
+Remote administration (to message or throw out players from a script): take the # off
+[rcon], port and secret_file in server.toml, put a secret of at least 16 characters in
+the file rcon.secret (on Linux and macOS: chmod 600 rcon.secret), start the server, then
+with Python 3:
 
-The hosting guide: https://github.com/SandboxServers/OpenBC/tree/main/docs/host
+    python3 tools/rcon.py --port 22200 --secret-file rcon.secret status     (Linux, macOS)
+    python tools/rcon.py --port 22200 --secret-file rcon.secret status      (Windows)
+
+"help" in place of "status" lists the commands.
+
+The hosting guide, step by step: https://github.com/SandboxServers/OpenBC/tree/main/docs/host
 """
 
 

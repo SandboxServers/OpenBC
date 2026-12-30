@@ -1,4 +1,5 @@
 #include "openbc/torpedo_tracker.h"
+#include "openbc/ship_state.h"
 #include "openbc/movement.h"
 #include "openbc/log.h"
 #include "openbc/telemetry.h"
@@ -53,6 +54,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
 
         t->active = true;
         t->shooter_slot = shooter_slot;
+        t->place = 0;               /* the caller says where it was fired */
         t->net_type = kind->wire_kind ? kind->wire_kind : kind->net_type_id;
         t->shooter_ship = -1;
         t->shooter_number = t->system_len = 0;
@@ -105,7 +107,8 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
 {
     bc_torpedo_target_t target;
     if (t->target_id < 0 || t->guidance_left <= 0.0f) return;
-    if (get_target && get_target(t->target_id, t->aim, &target, user_data)) {
+    if (get_target && get_target(t->target_id, t->aim, &target, user_data) &&
+        bc_places_meet(t->place, target.place)) {
         if (target.cloaked) {
             target.point = t->last_seen;
             target.vel = target.accel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
@@ -139,7 +142,7 @@ void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
 
         i32 ship_id = -1;
         bc_vec3_t point = t->pos;
-        bool hit = meet && meet(t->shooter_slot, from, t->pos, &ship_id, &point,
+        bool hit = meet && meet(t->shooter_slot, t->place, from, t->pos, &ship_id, &point,
                                 user_data);
         if (bc_tel_on) {
             bc_tel_cause(t->trace, 0);

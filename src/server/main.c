@@ -194,7 +194,8 @@ static void usage(const char *prog)
         "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     shots aimed at it or fired within 60 units are heard, and\n"
+        "                     its player is told so, once.\n"
         "                     These and its own still use it up. A game that used up\n"
         "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");
@@ -420,6 +421,18 @@ static int players_present(void)
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state > PEER_WAITING) n++;
     return n;
+}
+
+
+/* Theirs was taken from the clock as it stood when they joined: they join again. */
+static void restart_captains(void)
+{
+    const int seats = bc_captains_seats();
+    if (seats <= 0) return;
+    bc_captains_change(seats);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+            bc_handle_peer_disconnect(i, false);
 }
 
 /* Precedence: command line, then environment, then server.toml. */
@@ -762,38 +775,6 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
-    /* Read before any child is started: none gets the secret. */
-    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
-    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
-        rcon_secret_file = g_server_cfg.rcon_secret_file;
-    if (!rcon_bind)
-        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
-    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
-    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
-    int rcon_secret_len = 0;
-    u32 rcon_ip = 0;
-    {
-        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
-                                           rcon_secret, &rcon_secret_len);
-        if (rcon_port) {
-            unsigned a, b, c, d;
-            char more;
-            if (!wrong && !rcon_secret_len)
-                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
-            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
-                a > 255 || b > 255 || c > 255 || d > 255) {
-                wrong = "--rcon-bind wants an address like 127.0.0.1";
-            } else {
-                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
-                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
-            }
-            if (wrong) {
-                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
-                return 1;
-            }
-        }
-    }
-
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1238,6 +1219,40 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    /* Read with the log open, and before any child is started: none gets the secret. */
+    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
+    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
+        rcon_secret_file = g_server_cfg.rcon_secret_file;
+    if (!rcon_bind)
+        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
+    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
+    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
+    int rcon_secret_len = 0;
+    u32 rcon_ip = 0;
+    {
+        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
+                                           rcon_secret, &rcon_secret_len);
+        if (rcon_port) {
+            unsigned a, b, c, d;
+            char more;
+            if (!wrong && !rcon_secret_len)
+                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
+            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                wrong = "--rcon-bind wants an address like 127.0.0.1";
+            } else {
+                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
+            }
+            if (wrong) {
+                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                bc_net_shutdown();
+                bc_log_shutdown();
+                return 1;
+            }
+        }
+    }
+
     if (rcon_port) {
         const bc_rcon_cfg_t rcon = { rcon_ip, (u16)rcon_port, rcon_allow_public,
                                      rcon_secret, rcon_secret_len, bc_admin_do };
@@ -1496,8 +1511,9 @@ int main(int argc, char **argv)
             u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
-            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
+            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, bc_people_present());
             bc_game_clock_restarted(dropped);
+            if (dropped > 0.0f) restart_captains();
             const f32 before = g_game_time;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
             bc_hold_round_clock(before, g_game_time, dropped);
@@ -1530,6 +1546,12 @@ int main(int argc, char **argv)
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
+                    } else if (bc_join_first_answer_overdue(i, now)) {
+                        /* Connected and still sending, but its first round of file
+                         * checks has not validated in time -- take the seat back. */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: no first checksum answer in time", i);
+                        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
                     } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
                         /* Alive (still sending keepalives) but never finishing its
                          * checksum rounds -- a stuck or deliberate join holding a seat.

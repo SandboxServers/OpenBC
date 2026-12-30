@@ -74,6 +74,8 @@ static bool same_names(const u8 *a_name, int a_len, const u8 *b_name, int b_len)
 
 static bool same_star_system(const bc_peer_t *a, const bc_peer_t *b)
 {
+    /* Whoever has no ship in space is nowhere yet, and is told of all. */
+    if (in_space(a) && in_space(b) && !bc_same_place(&a->ship, &b->ship)) return false;
     int a_len = 0, b_len = 0;
     const u8 *a_name = bc_star_system_of(a, &a_len), *b_name = bc_star_system_of(b, &b_len);
     return same_names(a_name, a_len, b_name, b_len);
@@ -142,6 +144,7 @@ static void send_wreck_if_due(int viewer, int w, f32 base)
 
     int len = 0;
     const u8 *star = bc_star_system_of(v, &len);
+    if (in_space(v) && !bc_same_place(&v->ship, &g_left[w].ship)) return;
     if (!same_names(star, len, g_left[w].star_len ? g_left[w].star : NULL,
                     g_left[w].star_len)) return;
 
@@ -165,7 +168,8 @@ void bc_updates_bounce(f32 dt)
         for (int j = i + 1; j < BC_MAX_PLAYERS; j++) {
             bc_peer_t *b = &g_peers.peers[j];
             const bc_ship_class_t *b_cls = bc_registry_get_ship(&g_registry, b->class_index);
-            if (!b_cls || !in_space(b) || !same_star_system(a, b)) continue;
+            if (!b_cls || !in_space(b) || !same_star_system(a, b) ||
+                !bc_same_place(&a->ship, &b->ship)) continue;
             bc_ships_bounce(&a->ship, a_cls, &b->ship, b_cls, &g_touching[i][j], dt);
         }
     }
@@ -181,7 +185,11 @@ static void send_if_due(int viewer, int owner, f32 base)
 
     if (!cls || !in_space(p)) return;
     if (viewer != owner) {
-        if (!same_star_system(v, p)) return;
+        if (!same_star_system(v, p)) {
+            /* Told all afresh when the two meet again: nothing was sent meanwhile. */
+            if (in_space(v) && !bc_same_place(&v->ship, &p->ship)) memset(rec, 0, sizeof(*rec));
+            return;
+        }
         interval = bc_viewer_interval(
             base, bc_vec3_len(bc_vec3_sub(v->ship.pos, p->ship.pos)));
     }
