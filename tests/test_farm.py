@@ -904,6 +904,27 @@ def test_a_large_recording_nobody_wants_holds_up_no_other():
         assert os.path.exists(os.path.join(out, "t1", "run.json"))
 
 
+def test_the_board_is_told_where_a_job_stands():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def poll(stage):
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical(
+                {"free": 1, "running": ["t-0"], "stages": {"t-0": stage}}))
+            return r.farm.status()["jobs"][0].get("stage")
+
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        assert "stage" not in r.farm.status()["jobs"][0]
+        said = {"stage": "sending", "since": 5, "sent": 1, "bytes": 2, "why": "x" * 200}
+        assert poll({**said, "more": 1}) == {**said, "why": "x" * 80}
+        assert poll({"stage": "lunch"}) is None
+        w.stage("t-0", "flying")
+        w.stage("t-0", "packing")
+        assert w.stages["t-0"]["stage"] == "packing" and w.stages["t-0"]["since"]
+
+
 def test_a_recording_not_taken_is_said_once():
     with Round() as r:
         r.submit({})

@@ -775,6 +775,11 @@ class Farm(lane.SchedulerLane):
                 record = self.queue.get(ident)
                 if record and record["state"] == "leased" and record["worker"] == worker:
                     record["heard"] = now
+                    stage = stage_said(said.get("stages"), ident)
+                    if stage:
+                        record["stage"] = stage
+                    else:       # a worker that says nothing of it
+                        record.pop("stage", None)
                 else:
                     cancel.append(ident)
             # What it was given and no longer says it flies is free again.
@@ -1037,6 +1042,10 @@ class Farm(lane.SchedulerLane):
                  "runner": r["job"].get("runner"), "session": r["job"].get("session"),
                  "build": r["job"].get("build")}
                 for ident, r in self.queue.items()]
+        for job in jobs:
+            stage = self.queue[job["id"]].get("stage")
+            if stage and job["state"] == "leased":
+                job["stage"] = stage
         now = int(time.time())
         jobs = [j for j in jobs if j["state"] in ("queued", "leased")
                 or now - (j["ended"] or now) < 86400]
@@ -1085,6 +1094,23 @@ class Farm(lane.SchedulerLane):
         for name, machine in self.machines.items():
             machine["qualified"] = self.trusted(name)
         wire.write_json(self.path("machines.json"), self.machines)
+
+
+STAGES = ("flying", "packing", "waiting", "sending", "held")
+
+
+def stage_said(stages, ident):
+    """What a worker says of where a job stands, only as far as it is of the form."""
+    said = stages.get(ident) if isinstance(stages, dict) else None
+    if not isinstance(said, dict) or said.get("stage") not in STAGES:
+        return None
+    kept = {"stage": said["stage"]}
+    for key in ("since", "sent", "bytes"):
+        if type(said.get(key)) is int and 0 <= said[key] < 1 << 50:
+            kept[key] = said[key]
+    if isinstance(said.get("why"), str):
+        kept["why"] = said["why"][:80]
+    return kept
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
