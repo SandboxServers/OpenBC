@@ -3,7 +3,13 @@
 After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
 offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
 
-The crash has not yet been shown to be cured by the file in a game with stock games.
+**It puts the crash off a long way. It isn't shown to cure it.** We tested the file three times, for about an hour,
+with stock games and a test server flying 64 computer captains, the games' windows minimized:
+
+- A game without the file closed after 8 to 9 minutes, all three times.
+- All six games with the file were still running at the end of the hour.
+- The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
+  still took about 50 to 150 of it.
 
 ## The box you see when you join
 
@@ -30,9 +36,6 @@ you're let in without it.
 
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
-
-It may not cure the crash completely. In tests, games with the file still lost some of this memory each time their ship
-came back, and that is being looked into.
 
 ## It stays on your PC
 
