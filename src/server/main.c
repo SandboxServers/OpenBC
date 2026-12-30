@@ -179,6 +179,10 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --named-shots-after <n>  Once a stock client has been in n shots, send it\n"
+        "                     others' torpedoes and bolts as named objects, silent,\n"
+        "                     so that a long battle does not crash it (default:\n"
+        "                     never; 0 = from the start)\n"
         "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
         "                     at each new ship. As the original, and a player who keeps\n"
         "                     a ship while a dozen others come freezes\n"
@@ -254,6 +258,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--friendly-fire", false },
+    { "--named-shots-after", true },
     { "--no-checksum", false },
     { "--no-friendly-fire", false },
     { "--master", true },
@@ -597,6 +602,10 @@ int main(int argc, char **argv)
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
             g_fresh_music = false;
+        } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
+            g_named_shots_after = (int)n;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {

@@ -2576,6 +2576,47 @@ TEST(a_leavers_points_count_for_one_team)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* --named-shots-after: a game past the mark gets others' torpedoes as named objects
+ * in place of the fire message, one before it the message, and the shooter nothing. */
+TEST(named_shots_begin_for_each_game_at_the_mark)
+{
+    one_ship();
+    g_peers.peers[3].state = PEER_IN_GAME;
+    g_peers.peers[2].addr.ip = 0x0100007f;
+    g_peers.peers[3].addr.ip = 0x0200007f;
+    bc_shots_join(2);
+    bc_shots_join(3);
+    g_named_shots_after = 2;
+    const u8 fire[] = { BC_OP_TORPEDO_FIRE, 1, 2, 3 };
+
+    for (int i = 0; i < 2; i++) {
+        bc_shot_fired(1, fire, sizeof(fire));
+        bc_shot_over(fire, sizeof(fire));
+    }
+    ASSERT_EQ(g_peers.peers[1].reliable_out.count, 0);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 2);
+    ASSERT_EQ(g_peers.peers[3].reliable_out.count, 2);
+
+    /* Past the mark, with no launch: the message after all. */
+    bc_shot_fired(1, fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 2);
+    bc_shot_over(fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 3);
+
+    /* A game that rejoins from the same address is where it was; a new one is not. */
+    bc_shots_leave(2);
+    bc_shots_join(2);
+    g_peers.peers[3].addr.ip = 0x0300007f;
+    bc_shots_leave(3);
+    g_peers.peers[3].addr.ip = 0x0400007f;
+    bc_shots_join(3);
+    bc_shot_fired(1, fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 3);
+    ASSERT_EQ(g_peers.peers[3].reliable_out.count, 4);
+    bc_shot_over(fire, sizeof(fire));
+    g_named_shots_after = -1;
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
     RUN(other_capitals_do_not_take_over_a_score);
@@ -2653,4 +2694,5 @@ TEST_MAIN_BEGIN()
     RUN(mission5_time_and_restart_with_the_limit_almost_reached);
     RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
+    RUN(named_shots_begin_for_each_game_at_the_mark);
 TEST_MAIN_END()

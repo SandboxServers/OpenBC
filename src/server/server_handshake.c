@@ -294,6 +294,101 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         if (there[i]) introduce(i, slot);
 }
 
+static void send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
+{
+    bc_torpedo_object_t object = {
+        .id = id, .kind = t->net_type,
+        .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
+        .system = t->system, .system_len = t->system_len,
+        .shooter_ship = t->shooter_ship, .target = t->target_id,
+        .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
+    for (int s = 1; s < BC_SHIP_SLOTS; s++) {
+        const bc_peer_t *p = &g_peers.peers[s];
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+        if (cls && p->has_ship && p->ship.object_id == t->target_id)
+            object.aim_bound = cls->radius;
+    }
+    u8 msg[128];
+    int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
+    if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+}
+
+/* Shots a player's game has been in; see bc_shot_fired() in the header. */
+static u32 g_shots[BC_MAX_PLAYERS];
+static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
+
+/* What those who have left had come to, by the address they came from. */
+#define SHOT_ADDRESSES 256
+static struct { u32 ip, shots; } g_left_shots[SHOT_ADDRESSES];
+static int g_left_shots_next;
+
+void bc_shots_join(int slot)
+{
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
+    const u32 ip = g_peers.peers[slot].addr.ip;
+    /* Of several games at one address the one that had come furthest: named too early
+     * costs a sound, too late the game. */
+    int most = -1;
+    for (int i = 0; i < SHOT_ADDRESSES; i++)
+        if (g_left_shots[i].shots && g_left_shots[i].ip == ip &&
+            (most < 0 || g_left_shots[i].shots > g_left_shots[most].shots))
+            most = i;
+    g_shots[slot] = most < 0 ? 0 : g_left_shots[most].shots;
+    if (most >= 0) g_left_shots[most].shots = 0;
+}
+
+void bc_shots_leave(int slot)
+{
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS || !g_shots[slot]) return;
+    g_left_shots[g_left_shots_next].ip = g_peers.peers[slot].addr.ip;
+    g_left_shots[g_left_shots_next].shots = g_shots[slot];
+    g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
+    g_shots[slot] = 0;
+}
+
+void bc_shot_fired(int shooter_slot, const u8 *payload, int len)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        g_shot_owed[i] = false;
+        if (p->state < PEER_IN_GAME || p->captain) continue;
+        if (i != shooter_slot && g_named_shots_after >= 0 &&
+            g_shots[i] >= (u32)g_named_shots_after)
+            g_shot_owed[i] = true;
+        g_shots[i]++;
+    }
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != shooter_slot && !g_shot_owed[i] && g_peers.peers[i].state >= PEER_IN_GAME)
+            bc_queue_reliable(i, payload, len);
+}
+
+void bc_shot_over(const u8 *payload, int len)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_shot_owed[i]) {
+            g_shot_owed[i] = false;
+            bc_queue_reliable(i, payload, len);
+        }
+}
+
+/* The torpedo just launched, by name, to those the fire message was kept from. */
+static void send_named(const bc_torpedo_t *t)
+{
+    static u32 number;
+    char name[16];
+    if (!t->net_type) return;
+    number++;
+    snprintf(name, sizeof(name), "~%x", number);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!g_shot_owed[i]) continue;
+        g_shot_owed[i] = false;
+        const i32 first = bc_late_torpedo_ids(i - 1,
+                              g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
+        /* Above the numbers of a newcomer's torpedoes, round and round. */
+        send_torpedo(i, t, first + 0x1000 + (i32)(number % 0x8000u), name);
+    }
+}
+
 void bc_torpedo_launched(int index, int shooter_slot)
 {
     if (index < 0 || index >= BC_MAX_TORPEDOES) return;
@@ -308,6 +403,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
     t->shooter_ship = shooter->ship.object_id;
+    send_named(t);
 }
 
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
@@ -319,22 +415,7 @@ static void send_torpedoes(int peer_slot)
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
 
-        bc_torpedo_object_t object = {
-            .id = first + i, .kind = t->net_type,
-            .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
-            .system = t->system, .system_len = t->system_len,
-            .shooter_ship = t->shooter_ship, .target = t->target_id,
-            .shooter_number = t->shooter_number, .aim = t->aim };
-        for (int s = 1; s < BC_SHIP_SLOTS; s++) {
-            const bc_peer_t *p = &g_peers.peers[s];
-            const bc_ship_class_t *cls =
-                bc_registry_get_ship(&g_registry, p->class_index);
-            if (cls && p->has_ship && p->ship.object_id == t->target_id)
-                object.aim_bound = cls->radius;
-        }
-        u8 msg[128];
-        int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
-        if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+        send_torpedo(peer_slot, t, first + i, NULL);
     }
 }
 
@@ -607,6 +688,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         TEL_N("deaths", g_peers.peers[slot].deaths));
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
+    bc_shots_leave(slot);
     if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
         bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {

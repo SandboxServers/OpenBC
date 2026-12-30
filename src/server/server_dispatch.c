@@ -2886,7 +2886,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Relay torpedo visual to all others (strict N-1:1 ratio, no filtering).
          * Stock BC relays all weapon fire unconditionally. Anti-cheat checks
          * only gate server-side damage computation, not the visual relay. */
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        bc_shot_fired(peer_slot, payload, payload_len);
 
         if (g_registry_loaded && peer->has_ship) {
             show_who_fires(&peer->ship);
@@ -2966,7 +2966,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                  ev.has_target ? object_owner_name(ev.target_id) : "");
 
         /* Everyone else is shown every shot; the checks are about its damage. */
-        bc_relay_to_others(peer_slot, payload, payload_len, true);
+        bc_shot_fired(peer_slot, payload, payload_len);
         if (!g_registry_loaded || !peer->has_ship) break;
 
         show_who_fires(&peer->ship);
@@ -3206,6 +3206,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
+        if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
@@ -3381,6 +3382,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                  peer_slot, opcode, name ? name : "?", payload_len);
         break;
     }
+    if (opcode == BC_OP_TORPEDO_FIRE || opcode == BC_OP_PULSE_FIRE)
+        bc_shot_over(payload, payload_len);
 }
 
 /* --- Packet handler --- */

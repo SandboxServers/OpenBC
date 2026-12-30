@@ -90,6 +90,7 @@ extern bool        g_collision_dmg;
 extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
 extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern bool        g_friendly_fire;
+extern int         g_named_shots_after;   /* see bc_shot_fired(); -1: never */
 extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;

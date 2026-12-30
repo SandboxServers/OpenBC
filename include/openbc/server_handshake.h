@@ -27,6 +27,22 @@ void bc_send_late_join_state(int peer_slot, bool listed);
 /* A player has fired: keep with the torpedo of this number what a late joiner is told. */
 void bc_torpedo_launched(int index, int shooter_slot);
 
+/* A stock client loses two of a count it cannot refill each time its scripts ask a
+ * torpedo without a name for its name, and crashes when it runs out, after some 5,200
+ * shots. So once a player's game has been in --named-shots-after shots, its own ones
+ * included, others' shots reach it as torpedo objects with a name instead of the fire
+ * message.
+ * For each fire message: bc_shot_fired() passes it on to those who get it as it is, the
+ * launch tracked by bc_torpedo_launched() goes to the rest by name, and bc_shot_over()
+ * sends the message to any of the rest that no launch reached. */
+void bc_shot_fired(int shooter_slot, const u8 *payload, int len);
+void bc_shot_over(const u8 *payload, int len);
+
+/* A player is in the game, or has gone: the count goes with the address they come from,
+ * for a game that was not restarted still has its own. */
+void bc_shots_join(int slot);
+void bc_shots_leave(int slot);
+
 /* Record who a player is, from their identity message (type 0x00 without its
  * first two bytes), or from their address if body is NULL.  The first time,
  * introduce them and every other known player to each other. */
