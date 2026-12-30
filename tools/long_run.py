@@ -60,7 +60,7 @@ from stock_controls import close_all                        # noqa: E402
 ENOUGH = 100e9
 HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
-DEAF = 60               # seconds without a message: the server has dropped a game
+DEAF = 75               # seconds without a message: the server has dropped a game
 HOLD = 1800             # how long a hung game is kept when hold-frozen asks for one
 SILENT = 60     # seconds the server may take to give such a player up
 
