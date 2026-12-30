@@ -1359,6 +1359,8 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
     f32 again = 0.0f;
     bc_hits_t hits = {0};
+    if (!target_cls->hull.known)
+        local_hit = bc_combat_rough_hit(&target->ship, target_cls, from, local_hit);
     if (target_cls->hull.known) {
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
         bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(aim, from));

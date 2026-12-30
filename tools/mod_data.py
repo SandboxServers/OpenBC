@@ -6,7 +6,7 @@
 
 GAMEFOLDER is the installed game with the mod in it, the folder that has scripts/ in it.
 OUT is a new folder. It gets the ships and projectiles with the numbers the mod counts
-them by, the maps, the game modes, the file hashes players are checked against, and
+them by, the shape of each ship's hull out of its model, the maps, the game modes, the file hashes players are checked against, and
 report.txt: what was read, what was left out and why.
 
 --mode says for which mission: a mod may count its ships differently in each. A name
@@ -33,6 +33,7 @@ import scrape_bc
 import scrape_maps
 from scrape_maps import Anything
 import mission_script
+import nif
 from mission_script import dotted
 from script_reader import Files, Reader, Unreadable
 
@@ -418,6 +419,72 @@ def figures_of(job):
     return found
 
 
+def model_of(folder, script):
+    """The model a ship's script names. Only what is in a listing of the game's folder is
+    found, so nothing outside of it."""
+    named = set(re.findall(r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+                           Files(folder).text("ships", script)))
+    if len(named) != 1:
+        raise Unreadable("its script names no model" if not named else
+                         "its script names several models")
+    name = named.pop()
+    path = Files(os.path.dirname(os.path.abspath(folder))).path(*re.split(r"[/\\]+", name))
+    if not path or not os.path.isfile(path):
+        raise Unreadable(f"{name} is not there")
+    return path
+
+
+def outdated(folder, out):
+    """The ships in an earlier OUT whose shape is not that of their model today."""
+    found, ships = [], os.path.join(out, "ships")
+    for name in sorted(os.listdir(ships)) if os.path.isdir(ships) else []:
+        try:
+            with open(os.path.join(ships, name, "ship.json"), encoding="utf-8") as f:
+                ship = json.load(f)["name"]
+            with open(os.path.join(ships, name, "hull.json"), encoding="utf-8") as f:
+                was = json.load(f)["model_sha256"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue                    # no shape, or none of this tool's
+        try:
+            now = nif.digest(model_of(folder, ship))
+        except (OSError, Unreadable):
+            now = None
+        if now != was:
+            found.append(str(ship))
+    return found
+
+
+def shape_of(job):
+    """The hull of one ship from its model, in a process of its own, or why there is none."""
+    folder, script = job
+    try:
+        return nif.hull(model_of(folder, script))
+    except (Unreadable, nif.NotAModel) as e:
+        return f"its model was not read: {e}"
+    except Exception as e:          # pylint: disable=broad-except
+        return f"its model was not read: {type(e).__name__} {e}"[:200]
+
+
+def read_shapes(folder, ships, jobs, tell):
+    """{a ship's folder: its hull}. A ship gets its size from it too: half the diagonal of
+    the box around it, which for the stock ships is at most 14 % off what the game says."""
+    work = [(folder, ship["name"]) for ship in ships]
+    if jobs == 1:
+        found = [shape_of(job) for job in work]
+    else:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            found = list(pool.map(shape_of, work))
+    shapes = {}
+    for ship, shape in zip(ships, found):
+        if isinstance(shape, str):
+            tell.odd(f"{ship['species_id']} {ship['name']}", f"{shape}; the server takes a box "
+                     "around its systems for its hull")
+            continue
+        shapes[ship["folder"]] = shape
+        ship["radius"] = round(math.dist(shape["low"], shape["high"]) / 2, 4)
+    return shapes
+
+
 def own_folder(name, number, taken):
     """A folder no other ship has, whatever is left of its name on a disk."""
     base = re.sub(r"[^a-z0-9_-]", "", name.lower()) or "ship"
@@ -774,7 +841,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     if not folder:
         sys.exit(f"{game_dir} has no scripts folder: give the folder the game is in")
     if os.path.isdir(out) and os.listdir(out):
-        sys.exit(f"{out} has something in it already: give a new folder")
+        old = outdated(folder, out)
+        sys.exit(f"{out} has something in it already: give a new folder" + (
+            f". It is out of date: the mod has other models by now for {', '.join(old)}"
+            if old else ""))
     checked = hashes(game_dir)
     empty = never_started(checked)
     if empty:
@@ -809,7 +879,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     seconds = timings(files, tell)
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, game_dir, out, tell)
+    shapes = read_shapes(folder, ships, jobs, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
+    for name, shape in shapes.items():
+        scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)
     listing = os.path.join(out, "manifest.json")
     with open(listing, encoding="utf-8") as f:
         scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
@@ -836,9 +909,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
             inside > (server_room("manifest.h", "BC_MANIFEST_MAX_SUB_FILES") or inside)):
         tell.say(f"The server refuses hashes.json today: it has {max(most, inside)} files in "
                  "one folder. Without --manifest it starts, and checks nobody's files.")
-    tell.say("No ship has its size and shape, which its scripts do not say. The server guesses "
-             "the size from how far the ship's systems reach, and takes a ball for the shape: "
-             "where shots hit the hull and when ships collide is provisional.")
+    tell.say(f"Ships with the shape of their hull, from their models: {len(shapes)} of "
+             f"{len(ships)}. Their size is taken from it and can be off by some percent.")
+    tell.say("The shapes belong to the models they were read from. After an update of the mod "
+             "make all of this again, in a new folder.")
     text = tell.finish()
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

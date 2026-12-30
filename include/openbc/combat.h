@@ -203,6 +203,13 @@ f32 bc_combat_apply_torpedo(bc_ship_state_t *target,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit);
 
+/* Where a shot from `from` (world space) at the point `aim` of a ship without a hull shape
+ * hits it, in the ship's own frame: where it comes into the box around the middles of the
+ * ship's systems, half as far off for the stock ships as one with their radii would be.
+ * The point aimed at itself is inside the ship, and every shot would hit the same system. */
+bc_vec3_t bc_combat_rough_hit(const bc_ship_state_t *target, const bc_ship_class_t *cls,
+                              bc_vec3_t from, bc_vec3_t aim);
+
 /* What a shot on its way from one point to another, in world space, meets of a ship
  * whose hull shape is known. A facing below 10% stops nothing. */
 typedef enum { BC_STRIKE_NONE, BC_STRIKE_SHIELD, BC_STRIKE_HULL } bc_strike_t;
