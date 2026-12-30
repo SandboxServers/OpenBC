@@ -1589,6 +1589,19 @@ def NotByHand():
 
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "controls":             # what a player could use: input, then each menu
+        pTop = App.TopWindow_GetTopWindow()
+        sOut = "mouse %d keys %d" % (pTop.IsMouseInputAllowed(), pTop.IsKeyboardInputAllowed())
+        pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+        pWindow = App.TacticalControlWindow_GetTacticalControlWindow()
+        for sName in ("Helm", "Tactical", "Commander", "Science", "Engineer"):
+            pMenu = pWindow.FindMenu(pNames.GetString(sName))
+            if pMenu is None:
+                sOut = sOut + " " + sName + " none"
+            else:
+                sOut = sOut + " %s %d" % (sName, pMenu.IsEnabled())
+        App.g_kLocalizationManager.Unload(pNames)
+        return sOut
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to

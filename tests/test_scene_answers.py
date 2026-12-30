@@ -11,7 +11,7 @@ import scenes                                                       # noqa: E402
 # What stock_controls.py answers itself, by the order's first word.
 HARNESS = {"join": {"joined", "not let in"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
            "crowd": {"started"}, "captains": {"started"},
-           "query": {"answered"}, "order": {"ordered"}, "admin": {"ordered"},
+           "query": {"answered"}, "order": {"ordered"}, "admin": {"ordered"}, "controls": {"done"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},
            "later": {"scheduled"},
            "server": {"restarted"}, "picture": {"taken"}}
