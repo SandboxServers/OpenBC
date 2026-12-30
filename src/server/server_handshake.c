@@ -218,13 +218,13 @@ static bool introduction_unacknowledged(int to, int about)
  * until MissionInit, and what went before it, is acknowledged. */
 #define LEFT 1
 static struct { u8 how, seat; } g_held[BC_MAX_PLAYERS][BC_LAST_PLAYER_ID + 1];
-/* lost: MissionInit was given up unanswered, so the game never had it. */
+/* lost: MissionInit found no room or was given up unanswered, so the game never had it. */
 static struct { bool pending, lost; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
 
-void bc_mission_init_queued(int to)
+void bc_mission_init_queued(int to, bool queued)
 {
     g_mission_init[to].pending = true;
-    g_mission_init[to].lost = false;
+    g_mission_init[to].lost = !queued;
     g_mission_init[to].seq = (u16)(g_peers.peers[to].reliable_out.next_seq - 1);
 }
 
@@ -245,23 +245,26 @@ static bool loading(int to)
     return false;
 }
 
-static void send_leaver(int to, u8 id, int how, int seat)
+static bool send_leaver(int to, u8 id, int how, int seat)
 {
     if (how == LEFT) {
         u8 goodbye[5] = { id, 0, 0, 0, 0 };
         told_address(goodbye + 1, seat);
-        bc_queue_system(to, BC_TRANSPORT_CONNECT_ACK, goodbye, (int)sizeof(goodbye));
-    } else {
-        const u8 boot[2] = { (u8)(how - 1), id };
-        bc_queue_system(to, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+        return bc_queue_system(to, BC_TRANSPORT_CONNECT_ACK, goodbye, (int)sizeof(goodbye));
     }
+    const u8 boot[2] = { (u8)(how - 1), id };
+    return bc_queue_system(to, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
 }
 
 static void send_held_leaver(int to, u8 id)
 {
     if (id > BC_LAST_PLAYER_ID || !g_held[to][id].how) return;
-    send_leaver(to, id, g_held[to][id].how, g_held[to][id].seat);
+    if (!send_leaver(to, id, g_held[to][id].how, g_held[to][id].seat)) return;  /* later */
     g_held[to][id].how = 0;
+    /* Their game takes the leaver off its list seconds from now, by the number: it rests
+     * from here, not from when its holder left. */
+    g_player_ids.resting[id] = true;
+    g_player_ids.left_ms[id] = bc_ms_now();
 }
 
 static void tell_leaving(int to, int about, int how)

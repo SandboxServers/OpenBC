@@ -196,7 +196,29 @@ TEST(a_number_with_a_notice_waiting_is_not_given_out)
     const i32 number = bc_player_id_of(&g_player_ids, 1);
     bc_handle_peer_disconnect(1, false);
     g_player_ids.last = (u8)(number - 1);                       /* its turn again */
+    g_player_ids.scored[number] = false;
     g_player_ids.left_ms[number] = bc_ms_now() - 2 * BC_PLAYER_ID_REST_MS;
+    g_accept_new_players = true;
+    const bc_addr_t from = { .ip = 0x0200007F, .port = 9 };
+    bc_handle_connect(&from, 77);
+    const int seat = bc_peers_find(&g_peers, &from);
+    ASSERT(seat > 0);
+    ASSERT(bc_player_id_of(&g_player_ids, seat) != number);
+}
+
+/* A client takes a leaver off its list some seconds after the notice, by the number. */
+TEST(a_number_rests_from_when_its_notice_went)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    g_player_ids.left_ms[number] = bc_ms_now() - 2 * BC_PLAYER_ID_REST_MS;  /* long ago */
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    acknowledge_game(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);
+    g_player_ids.last = (u8)(number - 1);                       /* its turn again */
+    g_player_ids.scored[number] = false;
     g_accept_new_players = true;
     const bc_addr_t from = { .ip = 0x0200007F, .port = 9 };
     bc_handle_connect(&from, 77);
@@ -256,6 +278,31 @@ TEST(a_lost_mission_init_keeps_leaver_notices_back)
     ASSERT(g_peers.peers[3].reliable_out.first == NULL);
     bc_announce_release(3);                                 /* 3 answers something else */
     ASSERT_EQ_INT(leaver_notices(3, number), 0);
+}
+
+/* No room for MissionInit, or for the notice itself: the notice waits on. */
+TEST(a_leaver_notice_waits_where_there_was_no_room)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    const u8 word[2] = { 0x2C, 0 };
+    bc_peer_t *p = &g_peers.peers[3];
+    while (bc_reliable_add(&p->reliable_out, BC_TRANSPORT_RELIABLE, word, 2, bc_ms_now())) {}
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* finds no room */
+    bc_reliable_clear(&p->reliable_out);
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_reliable_clear(&p->reliable_out);
+    while (bc_reliable_add(&p->system_out, BC_TRANSPORT_KEEPALIVE, word, 2, bc_ms_now())) {}
+    bc_announce_release(3);                                     /* no room for it */
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+    bc_reliable_clear(&p->system_out);
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);
 }
 
 /* Comings and goings while somebody loads use the numbers up: none is given twice, and
@@ -3275,9 +3322,11 @@ TEST_MAIN_BEGIN()
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
+    RUN(a_number_rests_from_when_its_notice_went);
     RUN(waiting_leaver_notices_are_forgotten_and_strangers_need_none);
     RUN(a_given_up_introduction_is_made_again_before_the_announcement);
     RUN(a_lost_mission_init_keeps_leaver_notices_back);
+    RUN(a_leaver_notice_waits_where_there_was_no_room);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
