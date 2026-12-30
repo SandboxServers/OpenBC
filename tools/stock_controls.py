@@ -324,6 +324,17 @@ def pace(ran, found, asked, speed):
 # How long our server is given to go when asked, before it is killed. It tells its players
 # and writes out what it holds, its telemetry with the rest.
 ASK_WAIT = 8
+# Then it is asked a second time, which leaves its players untold: by now their games are
+# closed and answer no goodbye, for which it would wait 15 s.
+ASK_AGAIN = 1.5
+
+
+def under_wine():
+    """There the Ctrl+Break does not reach the server: seen on a farm machine."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    return hasattr(ctypes.WinDLL("ntdll"), "wine_get_version")
 
 
 def behind_launcher(launcher):
@@ -351,12 +362,17 @@ def ask(program, seconds, behind=None):
         return True
 
     server, kill = behind or (gone, None)   # without behind, end() kills what stays
-    try:
-        # Only ever to a program that began a group of its own: see start_server().
-        program.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
-    except OSError:     # no console to send it through
-        server = lambda wait: False
-    if server(seconds):
+    def signalled():
+        # Only ever to a group of its own, see start_program(), and only while the server
+        # in it lives. By its number: the launcher that began the group may be gone.
+        try:
+            os.kill(program.pid, signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
+        except OSError:     # no console to send it through
+            return False
+        return True
+
+    first = min(ASK_AGAIN, seconds)
+    if signalled() and (server(first) or signalled() and server(seconds - first)):
         return "asked"
     if kill:
         kill()
@@ -377,7 +393,7 @@ def end(program, seconds=ASK_WAIT):
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
     if getattr(program, "asked_to_stop", False) and program.poll() is None:
         behind = behind_launcher(program.pid) if launched else None
-        if behind or not launched:
+        if (behind or not launched) and not under_wine():
             program.how = ask(program, seconds, behind)
         else:
             program.how = "killed"
