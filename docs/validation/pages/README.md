@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 266 of 344 checks are not closed.
+**This is not an all-clear:** 265 of 344 checks are not closed.
 
 0 are final and 22 are ready for the next release.
 
@@ -39,7 +39,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Shields](categories/shields.md) |  |  |  |  |  | 5 | 3 | 8 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  |  | 1 |  |  | 7 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
-| [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  |  |  |  | 6 | 3 | 9 |
+| [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  | 1 |  |  | 6 | 2 | 9 |
 | [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 3 | 7 | 10 |
 | [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 22 | 56 | 4 | 1 | 193 | 68 | 344 |
+| **All** |  | 22 | 57 | 4 | 1 | 193 | 67 | 344 |

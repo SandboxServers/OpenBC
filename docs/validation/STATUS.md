@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**78 of 344 checks are closed.** 920 runs are on record.
+**79 of 344 checks are closed.** 921 runs are on record.
 
 ## By milestone
 
@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 |  | 15 | 12 |  | 3 |  |  | 5 |
 | M2 World consistency | 102 | 5 | 56 | 1 | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 22 | 57 | 1 |  | 1 |  | 2 |  |
+| M4 Combat simulation | 83 | 21 | 57 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
-| **All** | **344** | **68** | **193** | **17** | **42** | **4** | **1** | **12** | **7** |
+| **All** | **344** | **67** | **193** | **18** | **42** | **4** | **1** | **12** | **7** |
 
 ## Seen on a build, not fixed
 
@@ -313,6 +313,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-04 | Fly circles, sharp turns and abrupt stops, then stop sending input | tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, MATCHED by the tool against limits from the original runs' own spread (turn_hits.py likewise for where hits land): told turning median/95% original 1.40/3.01, ours 1.25/2.68; straight 0.47/1.12, 0.31/1.06; speed change 0.83/1.45, 0.78/1.34; stopped 0.62/1.22, 0.50/0.93. Seen turning 1.65/2.86, 1.65/2.63. Silent owner: scene silentflight, alike. Hit location: scene turnhits, tools/turn_hits.py, 3 runs a server each: undrawn at 40-90 ms 4.1 s behind the turn on both (worst halt 221 ms): matched by these three pairs. The drawn pairs agree (3.9 and 4.0 s) but do not count: five of their six runs halted 575 to 909 ms, over the 500 ms a scene without a limit is allowed, and all on a PC not trusted for measuring. To fly again on a trusted one |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see. In the logs of those six runs, on all twelve screens, the shields' power returns (off) as the decloak ends and the shields switch on 0.99 to 1.01 s later |  |
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Tap, hold, release, a second press while held and release after changes of target (scene refire 5, three pairs, next2 322a169): all matched, and in the banks' own log the same banks start and stop within about 0.2 s. Which weapon is selected and the other two groups held across a change of target: scene stopone. The taps are not read on the screen, only in the banks' log. A lit strip at 3 of 5 charge or more fired on every press inside the arc, and one under 3 gave no beam until it reached 3, on both (same scenes). Renewed on 53602b3 (scene controls, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats. |  |
+| BEAM-04 | Drain first bank to exhaustion while a second is eligible, interrupt as it recharges | handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank charges read from each copy's own records and the same to two places: one bank of the two that bear fires at a time, about 5.5 s each from full; with both dry and the button held, a bank starts again at a charge of 3.0 and fires about 3.4 s; presses at up to 2.16 are refused. Not covered: other ship types, and banks in different arcs. |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 
 ## Different on purpose
@@ -368,7 +369,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| m22-nebula7 | SENSE-03 | 2026-12-29 | none | In progress | exactly reversed: the outer ship identifies the inner one, which sees nothing |
 | m23-nebula7 | SENSE-03 | 2026-12-29 | none | In progress | exactly reversed: the outer ship identifies the inner one, which sees nothing |
 | vm1-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
 | vm1-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
@@ -388,3 +388,4 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | vp2-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp3-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | towhurt3-20261229 | TRACT-08 | 2026-12-29 | 26cce1b6 | Matched | Six runs each, all matched: the beam ends when the emitter holding the ship is destroyed, and a repaired emitter does not start it again. |
+| handoff-20261229 | BEAM-04 | 2026-12-29 | 26cce1b6 | Matched | Three runs each, all matched. One bank fires at a time, the next takes over when it runs dry, and a dry bank starts again by itself at a charge of 3.0 while the button is held. |
