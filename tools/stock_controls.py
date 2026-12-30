@@ -363,6 +363,16 @@ def ask(program, seconds, behind=None):
     return "killed"
 
 
+def start_program(command, name, **how):
+    """Start one of our programs. Our server is asked to stop at the end, which takes a
+    group of its own."""
+    ours = name == "openbc-server.exe"
+    program = subprocess.Popen(command, **how, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+                               if ours and os.name == "nt" else 0)
+    program.asked_to_stop = ours
+    return program
+
+
 def end(program, seconds=ASK_WAIT):
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
     if getattr(program, "asked_to_stop", False) and program.poll() is None:
@@ -479,13 +489,9 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
-        # Ours is asked to stop at the end, which takes a group of its own.
-        ours = name == "openbc-server"
-        programs.append(subprocess.Popen(
-            start + [exe, *options], cwd=ROOT, env=own, stdout=out, stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if ours and os.name == "nt" else 0))
-        programs[-1].asked_to_stop = ours
+        programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
+                                      stdout=out, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL))
         return programs[-1]
 
     def watch(seconds):
