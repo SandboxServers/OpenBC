@@ -594,7 +594,7 @@ def run(a):
     os.environ.pop("OPENBC_GAME_SEARCH", None)
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
-    patience = 90 if menus else 40      # the way through the menus takes longer
+    patience = setup.get("patience", 90 if menus else 40)   # menus take longer
     stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
