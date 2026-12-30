@@ -60634,5 +60634,234 @@
    ],
    "menus": true
   }
+ ],
+ "costpulse": [
+  {
+   "version": 1,
+   "about": "A Bird of Prey alone with one captain fires only its pulse for ten minutes: what each shot uses of its game's count. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 1,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha pulse nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "costtorp": [
+  {
+   "version": 1,
+   "about": "A Bird of Prey alone with one captain fires only its torpedoes for ten minutes: what each shot uses of its game's count. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 1,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha torpedoes nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "rejoinshort": [
+  {
+   "version": 1,
+   "about": "Six captains and two players; after five minutes the first leaves and comes back through the menus, five minutes more. Shots named from the 2000th. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 6,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 40,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "rejoin",
+     "watch": 40,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
  ]
 }
