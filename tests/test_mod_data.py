@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import mod_data                                                 # noqa: E402
 import script_reader                                            # noqa: E402
+from test_nif import GOOD as A_BOX                              # noqa: E402
 from script_reader import Files, Reader, Unreadable             # noqa: E402
 from test_pyc15 import op, pyc                                  # noqa: E402
 
@@ -383,6 +384,27 @@ def test_systems_get_their_own_settings_and_numbers():
     # Tubes has none, and the game tells of it as of any other.
     assert [e.get("weapons") for e in order if e["name"] in ("Guns", "Tubes")] == [
         None, "torpedo_tube"]
+
+
+def test_a_ship_has_the_hull_of_its_model():
+    def modelled(name, file):
+        return model(name).replace('"HardpointFile"',
+                                   f'"FilenameHigh": "data/Models/{file}", "HardpointFile"')
+
+    box = A_BOX
+    for file, why in (("Broken.nif", "its model was not read: it ends"),
+                      ("../../../outside.nif", "outside.nif is not there"),
+                      ("/outside.nif", "is not there"), ("C:/outside.nif", "is not there")):
+        report, found = made({
+            **WRITTEN, "../data/models/Heron.NIF": box, "../data/Models/Broken.nif": box[:-40],
+            "../../outside.nif": box, "ships/Heron.py": modelled("Heron", "Heron.nif"),
+            "ships/Tower.py": modelled("Tower", file)})
+        hull = found["ships/heron/hull.json"]
+        assert hull["low"] == [-1, -2, -0.5] and hull["high"] == [1, 2, 0.5]
+        assert found["ships/heron/ship.json"]["radius"] == 2.2913
+        assert "ships/tower/hull.json" not in found, file
+        assert "radius" not in found["ships/tower/ship.json"], file
+        assert "from their models: 1 of 2" in report and why in report, (file, report)
 
 
 def test_a_map_is_read():

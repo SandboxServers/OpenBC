@@ -6,7 +6,7 @@
 
 GAMEFOLDER is the installed game with the mod in it, the folder that has scripts/ in it.
 OUT is a new folder. It gets the ships and projectiles with the numbers the mod counts
-them by, the maps, the game modes, the file hashes players are checked against, and
+them by, the shape of each ship's hull out of its model, the maps, the game modes, the file hashes players are checked against, and
 report.txt: what was read, what was left out and why.
 
 --mode says for which mission: a mod may count its ships differently in each. A name
@@ -33,6 +33,7 @@ import scrape_bc
 import scrape_maps
 from scrape_maps import Anything
 import mission_script
+import nif
 from mission_script import dotted
 from script_reader import Files, Reader, Unreadable
 
@@ -416,6 +417,47 @@ def figures_of(job):
         if other != found:
             found[2].append("its source and its compiled file differ; the source was taken")
     return found
+
+
+def shape_of(job):
+    """The hull of one ship from its model, in a process of its own, or why there is none."""
+    folder, script = job
+    try:
+        named = set(re.findall(
+            r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+            Files(folder).text("ships", script)))
+        if len(named) != 1:
+            return "its script names no model" if not named else "its script names several models"
+        name = named.pop()
+        # Only what is in a listing of the game's folder is found, so nothing outside of it.
+        path = Files(os.path.dirname(os.path.abspath(folder))).path(*re.split(r"[/\\]+", name))
+        if not path or not os.path.isfile(path):
+            return f"its model {name} is not there"
+        return nif.hull(path)
+    except (Unreadable, nif.NotAModel) as e:
+        return f"its model was not read: {e}"
+    except Exception as e:          # pylint: disable=broad-except
+        return f"its model was not read: {type(e).__name__} {e}"[:200]
+
+
+def read_shapes(folder, ships, jobs, tell):
+    """{a ship's folder: its hull}. A ship gets its size from it too: half the diagonal of
+    the box around it, which for the stock ships is at most 14 % off what the game says."""
+    work = [(folder, ship["name"]) for ship in ships]
+    if jobs == 1:
+        found = [shape_of(job) for job in work]
+    else:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            found = list(pool.map(shape_of, work))
+    shapes = {}
+    for ship, shape in zip(ships, found):
+        if isinstance(shape, str):
+            tell.odd(f"{ship['species_id']} {ship['name']}", f"{shape}; the server takes a box "
+                     "around its systems for its hull")
+            continue
+        shapes[ship["folder"]] = shape
+        ship["radius"] = round(math.dist(shape["low"], shape["high"]) / 2, 4)
+    return shapes
 
 
 def own_folder(name, number, taken):
@@ -809,7 +851,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     seconds = timings(files, tell)
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, game_dir, out, tell)
+    shapes = read_shapes(folder, ships, jobs, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
+    for name, shape in shapes.items():
+        scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)
     listing = os.path.join(out, "manifest.json")
     with open(listing, encoding="utf-8") as f:
         scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
@@ -836,9 +881,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
             inside > (server_room("manifest.h", "BC_MANIFEST_MAX_SUB_FILES") or inside)):
         tell.say(f"The server refuses hashes.json today: it has {max(most, inside)} files in "
                  "one folder. Without --manifest it starts, and checks nobody's files.")
-    tell.say("No ship has its size and shape, which its scripts do not say. The server guesses "
-             "the size from how far the ship's systems reach, and takes a ball for the shape: "
-             "where shots hit the hull and when ships collide is provisional.")
+    tell.say(f"Ships with the shape of their hull, from their models: {len(shapes)} of "
+             f"{len(ships)}. Their size is taken from it and can be off by some percent.")
+    tell.say("The shapes belong to the models they were read from. After an update of the mod "
+             "make all of this again, in a new folder.")
     text = tell.finish()
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
