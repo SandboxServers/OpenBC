@@ -70,6 +70,7 @@ typedef struct {
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
+    bool fresh_music;           /* see --no-fresh-music */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /

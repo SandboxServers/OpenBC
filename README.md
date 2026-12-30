@@ -102,8 +102,8 @@ Options:
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
-  --fresh-music      Trial: keep stock clients from freezing in a busy game, by having
-                     their combat music start afresh at each new ship (default: off)
+  --no-fresh-music   Do not have stock clients start their combat music afresh at each new
+                     ship. As the original, and players freeze in a busy game
   --keep-wrecks      Never remove a wreck early or delay a newcomer, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
