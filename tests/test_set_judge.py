@@ -116,6 +116,9 @@ def test_pilot_proof():
         assert "one pilot a side" in unlike([a], [b], True)          # nothing is tried
         assert "of the original" in unlike([a], [run("e", "q", "ours")], True)
         assert "not the same helper" in unlike([a], [run("f", "q", helper="h")], True)
+        undrawn = run("g", "q", no_draw="64")
+        assert "all drawn or all undrawn" in unlike([a], [undrawn], True)
+        assert unlike([run("h", "p", no_draw="64")], [undrawn], True) is None
         with mock.patch.object(set_judge.grader, "compare", return_value="MATCHED") as held, \
                 mock.patch.object(set_judge, "unlike", return_value=None):
             try:

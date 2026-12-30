@@ -32,6 +32,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import validation_screen
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RECORDS = os.path.join(ROOT, 'docs', 'validation')
@@ -144,6 +145,14 @@ def experiment(run):
     return tuple((k, ' '.join(run.get(k, '').split())) for k in keys)
 
 
+def counted(check, runs):
+    """The matching runs that may close a check: what was seen undrawn on a scene not
+    proven to read the same so is on record, and is no part of a proof or a claim."""
+    proven = validation_screen.proven_undrawn()
+    return [r for r in runs if r['case_id'] == check and r['status'] == 'Matched'
+            and not validation_screen.seen_undrawn_only(r, proven)]
+
+
 def claim(check, runs, closure=None):
     """What a release confirmed, as 12 hex: the check's status, lane, action, grade and source,
     the experiments its matching runs were and what they may differ by, and the way it was
@@ -151,7 +160,7 @@ def claim(check, runs, closure=None):
     summary, its evidence and which runs they were may change without the claim changing."""
     def plain(text):
         return ' '.join(str(text).split())
-    flown = sorted({experiment(r) for r in runs if r['case_id'] == check['id'] and r['status'] == 'Matched'})
+    flown = sorted({experiment(r) for r in counted(check['id'], runs)})
     said = [plain(check.get(k, '')) for k in ('status', 'lane', 'action', 'grade', 'source')]
     said += [plain(closure['way']) if closure else '', json.dumps(flown)]
     return hashlib.sha256('\n'.join(said).encode('utf-8')).hexdigest()[:12]
@@ -417,7 +426,7 @@ def release_rows(name, commit, date, checks, runs, closures, held):
         if state_of(c, held, {}) != 'Prefinal':
             continue
         proof = closures[c['id']]['way'] if c['id'] in closures else \
-            ' '.join(r['run_id'] for r in runs if r['case_id'] == c['id'] and r['status'] == 'Matched')
+            ' '.join(r['run_id'] for r in counted(c['id'], runs))
         rows.append({'release': name, 'date': date, 'commit': commit, 'check': c['id'], 'status': c['status'],
                      'claim': claim(c, runs, closures.get(c['id'])), 'standing': 'holds', 'recorded_proof': proof})
     return rows
@@ -425,7 +434,7 @@ def release_rows(name, commit, date, checks, runs, closures, held):
 
 # everything a verdict rests on: a release refuses uncommitted changes to any of it
 RESTS_ON = ['src', 'include', 'data', 'manifests', 'tools', 'tests', 'Makefile'] + \
-    [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json')]
+    [f'docs/validation/{n}' for n in ('checks.csv', 'runs.csv', 'closures.csv', 'scenes.json', 'proven-undrawn.txt')]
 
 
 def sound():

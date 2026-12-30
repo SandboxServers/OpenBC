@@ -523,9 +523,19 @@ def render(root):
         if why:
             raise SystemExit(f"{name}: not copied into a website: {why}")
         place = name[len("docs/"):]
-        if place in output or place.lower() == MARKER:
+        if place in output:
             raise SystemExit(f"{name}: the build writes a file of its own with that name")
         output[place] = data
+    # Names that could not all be written, found now rather than half way through: the
+    # list's own name anywhere in a path, and a folder with the name of a file.
+    written = {place.lower() for place in output}
+    for place in sorted(output):
+        parts = place.lower().split("/")
+        if MARKER in parts:
+            raise SystemExit(f"{place}: the build keeps its list under the name {MARKER}")
+        for end in range(1, len(parts)):
+            if "/".join(parts[:end]) in written:
+                raise SystemExit(f"{place}: the build writes a file where this needs a folder")
     return output, sorted(set(broken))
 
 

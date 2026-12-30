@@ -34,7 +34,14 @@ def test_differ():
     assert found["problems"] == ["round 1: points of 2: the server has 400, beta 399"], found
 
 
+def test_no_list_told():
+    found = run("0\t1.0\tstate\tflying\n5\t70.0\tstate\tflying\n")
+    assert found["lists"] == 1 and found["problems"] == [
+        "round 1: beta told no score list before its end"], found
+
+
 if __name__ == "__main__":
     test_agree()
     test_differ()
-    print("2/2 passed")
+    test_no_list_told()
+    print("3/3 passed")

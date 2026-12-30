@@ -76,7 +76,10 @@ def check(folder):
                 if first is not None and first < at < last}
         for name, seen in here.items():
             before = [tables for when, tables in seen if when < at]
-            theirs = before[-1] if before else []
+            if not before:          # nothing told is not an empty list
+                problems.append(f"round {number}: {name} told no score list before its end")
+                continue
+            theirs = before[-1]
             mine = {(TABLES[i], n): v for i, t in enumerate(theirs) if i < len(TABLES)
                     for n, v in t.items()}
             checked += 1

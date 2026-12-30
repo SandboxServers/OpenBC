@@ -166,6 +166,19 @@ def test_what_is_brought_along():
                 pass
 
 
+def test_names_that_could_not_be_written():
+    # the list's name as a folder, or a folder named as a file the build makes: refused
+    # before there is anything in the folder
+    with tempfile.TemporaryDirectory() as tmp:
+        for number, name in enumerate(('.openbc-docs-site/p.png', 'a/.OpenBC-docs-site/p.png',
+                                       '.openbc-docs-site/b.md', 'style.css/p.png', 'index.html/p.png')):
+            root = repository(os.path.join(tmp, f'repo{number}'),
+                              {'docs/README.md': f'# Home\n\n[a]({name})\n', 'docs/' + name: '# B\n'})
+            out = os.path.join(tmp, f'site{number}')
+            code, said = run(out, '--root', root)
+            assert code not in (0, None) and not os.path.exists(out), (name, said)
+
+
 def test_markdown_the_pages_use():
     page = docs_site.Page(
         '# A `[b]` c, d\n## Twice\n## Twice\n\n1. one\n   - inner **bold** and *it*\n2. two\n\n'

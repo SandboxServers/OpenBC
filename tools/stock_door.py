@@ -50,8 +50,9 @@ def family(root):
     return found
 
 
-def freeze(game, seconds, wait=time.sleep):
-    """Stop a copy of the game for a while, and with it everything it sends."""
+def stoppers():
+    """How a process is opened, stopped, let go on and closed: each False or None when
+    the system refuses."""
     from ctypes import wintypes as w
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenProcess.restype = w.HANDLE
@@ -59,18 +60,33 @@ def freeze(game, seconds, wait=time.sleep):
     kernel.CloseHandle.argtypes = [w.HANDLE]
     nt = ctypes.WinDLL("ntdll")
     nt.NtSuspendProcess.argtypes = nt.NtResumeProcess.argtypes = [w.HANDLE]
-    held = [h for h in (kernel.OpenProcess(0x0800, False, pid)      # suspend and resume
-                        for pid in family(game.process.pid)) if h]
-    if not held:
-        raise SystemExit("cannot stop Beta's game")
-    for process in held:
-        nt.NtSuspendProcess(process)
+    return (lambda pid: kernel.OpenProcess(0x0800, False, pid),     # suspend and resume
+            lambda h: nt.NtSuspendProcess(h) >= 0,                  # an NTSTATUS
+            nt.NtResumeProcess, kernel.CloseHandle)
+
+
+def freeze(game, seconds, wait=time.sleep, api=None):
+    """Stop a copy of the game for a while, and with it everything it sends. All of it
+    or none: a run whose game went on sending must not count as stopped."""
+    opened, stop, go_on, close = api or stoppers()
+    held, stopped = [], []
     try:
+        for pid in family(game.process.pid):
+            process = opened(pid)
+            if not process:
+                raise SystemExit(f"cannot stop the game: process {pid} does not open")
+            held.append(process)
+            if not stop(process):
+                raise SystemExit(f"cannot stop the game: process {pid} goes on")
+            stopped.append(process)
+        if not stopped:
+            raise SystemExit("cannot stop the game: it has no process")
         wait(seconds)       # a runner goes on reading what the others say
     finally:
+        for process in stopped:
+            go_on(process)
         for process in held:
-            nt.NtResumeProcess(process)
-            kernel.CloseHandle(process)
+            close(process)
 
 
 def news(game, since):

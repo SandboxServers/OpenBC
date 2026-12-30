@@ -16,6 +16,7 @@ import collections
 import json
 import math
 import os
+import re
 import statistics
 import sys
 
@@ -25,8 +26,8 @@ import world_check                                          # noqa: E402
 
 UPDATE = 0x1C
 PLAYERS = {"127.0.0.1": "Alpha", "127.0.0.2": "Beta", "127.0.0.3": "Gamma"}
-GAMES = {"alpha": "127.0.0.1:1", "beta": "127.0.0.2:1", "beta2": "127.0.0.2:2",
-         "gamma": "127.0.0.3:1"}       # a game's log, and the address a tap would give it
+GAMES = {"alpha": "127.0.0.1", "beta": "127.0.0.2", "gamma": "127.0.0.3"}
+CAPTURE = re.compile(r"(alpha|beta|gamma)(\d*)\.packets\.trace$")     # a number: joined again
 BANDS = (170, 228, 343)         # where the original tells less often
 NEAR_EDGE = 5.0                 # samples this close to an edge are left out
 QUIET = 3.0                     # a longer gap is a ship that was not there
@@ -63,10 +64,13 @@ def from_games(run):
     """The tap's lines, made from the packet logs of the players' games: when each game
     sent or read a packet, instead of when it passed between them."""
     lines = []
-    for log, player in GAMES.items():
-        path = os.path.join(run, log + ".packets.trace")
-        if not os.path.exists(path):
+    for name in sorted(os.listdir(run)):
+        capture = CAPTURE.match(name)
+        if not capture:
             continue
+        # each connection by an address of its own, as a tap would give it
+        player = f"{GAMES[capture[1]]}:{int(capture[2] or 1)}"
+        path = os.path.join(run, name)
         with open(path, encoding="ascii") as f:
             rows = [row for row in (line.split() for line in f)
                     if len(row) == 6 and not row[3].startswith("255.")]
@@ -84,6 +88,14 @@ def told(run):
     tap = os.path.join(run, "wire.tsv")
     if os.path.exists(tap):
         return wire_view.messages(tap)
+    try:
+        with open(os.path.join(run, "run.json"), encoding="utf-8") as f:
+            speed = json.load(f).get("speed")
+    except FileNotFoundError:
+        speed = None
+    if speed not in (None, 1):
+        raise ValueError("flown accelerated: its packet logs tell the wall's time and the rest "
+                         "the game's, so only a tap says when")
     return wire_view.decoded(from_games(run))
 
 
@@ -134,7 +146,9 @@ def by_step(run, viewer="Alpha", about="Beta", settle=1.5):
         steps = json.load(f)
     out = []
     for step in steps:
-        inside = [t for t in times if step["began"] + settle <= t < step["ended"]]
+        # "watched": when the action had been answered; "began" is before it was ordered
+        start = step.get("watched") or step["began"]
+        inside = [t for t in times if start + settle <= t < step["ended"]]
         gaps = [b - a for a, b in zip(inside, inside[1:])]
         out.append((step["what"], len(inside), statistics.median(gaps) if gaps else None))
     return out
