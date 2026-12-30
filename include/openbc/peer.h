@@ -72,6 +72,8 @@ typedef struct {
     i32                 kills;             /* Kill count */
     i32                 deaths;            /* Death count */
     bool                captain;         /* one of the server's own computer captains */
+    bool                not_the_game;    /* openbc-bot, which says so with its ready:
+                                          * it has no shots to run out of */
     bc_inbox_t          inbox;           /* Reliable messages coming in */
     bc_reliable_queue_t reliable_out;    /* Game messages sent, until ACKed */
     bc_reliable_queue_t system_out;      /* The transport's own: who is who, goodbyes */
