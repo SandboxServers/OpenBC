@@ -348,9 +348,10 @@ def Tick(pObject, pEvent):
     global g_iTicks, g_bDone, g_bQuiet
     if g_bQuiet:
         g_iTicks = g_iTicks + 1
-        if g_iTicks % 50 == 0:
+        if g_iTicks % 10 == 0:
             try:
-                Again()
+                if g_iTicks % 50 == 0:
+                    Again()
                 NoneRefs()
                 SaveLog()
             except:
