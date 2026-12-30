@@ -15,7 +15,7 @@
 
 ## Proof
 
-None yet.
+30 December, scenes match and matchnoram, three pairs each (tag TX): without the ram points are 11184 on ours in the run the judge could not place, 11135 to 11328 on the original. With it, the original has two fights: Beta survives the ram (one of its runs, 10679 points, 1596 to 1627 for each later kill) or dies with Alpha (10495 and 10557, 1457 to 1490 a kill); all three of ours are the second (10469 to 10502, 1444 to 1499 a kill). The first kill, before the ram, is the same (1690 to 1735 original, 1678 to 1705 ours). Every match run on file, over several builds: Beta dies too in 13 of 18 runs of the original (10021 to 11136 points) and 23 of 27 of ours (10469 to 11183), so no lean to fewer points on ours. A score says nothing of collision against weapon damage: not split. Apart from that, at the opening collision while flying in, ours lost about 0.4 of a point more hull in matchnoram (93.73 against 94.12 on the flying ship, 3 pairs); pooled with the match runs, which are alike up to there, the ranges overlap. It does not show in the first kill's points.
 
 **Test or tool:** docs/guides/staged-fights.md
 
