@@ -908,3 +908,28 @@ It comes in three parts, and two are aboard. The third, change #258, brings a ne
 > The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
 
 > Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.
+
+## pr 259 | open | 2026-12-30T09:04Z | Good manners
+= Joining should no longer freeze your game, or crash the game of somebody already aboard. Lowered shields cost power as they should, and the right person gets to restart a round.
+
+Good manners matter on a starship, and the first rule is to let people get through the door.
+
+If somebody else's ship appeared at just the wrong moment while you were loading, your game tripped over it. Full screen, it picked itself up and went on. In a window it stopped at its error console and waited there for good. It didn't take a crowd: one ship was enough. We went through our recorded joins. Of 25 where a ship turned up at that moment, about half froze. Of nearly 18,000 where none did, not one.
+
+From what we read in the original's code, it sends those ships too. Ours now lets you get in first, and then tells you about all the ships at once.
+
+The next rule is about introductions. When a new officer steps onto the bridge, you hear who they are first and that they've joined second. The original doesn't always manage that order. Now and then the notice overtakes the introduction, your game looks up somebody it has never heard of, and it crashes. Our server now holds the notice back until your game has the introduction in hand.
+
+We fixed the goodbyes too. If your game stood still for a long time and then says farewell to a server that has already given up on it, it gets an answer, as it does from the original, and knows at once that it's out. Nobody should have to say goodbye to an empty room.
+
+Then there's the shields. Going to green alert lowers them, but on the original they go on drawing power, and now they do on ours. If you've been doing that to fill your batteries, we're sorry: on our server it worked far too well. Turning the shields' power down to nothing still helps, on both.
+
+And who may restart a round? The player who has been there longest, and never a computer captain. They have enough power as it is.
+
+If you run a server, the log now names a player who has left as the one who fired their torpedoes, instead of blaming the server, and it writes down the final score before a new round wipes the board.
+
+> The joins that are to prove the first repair are being flown as we write this. We haven't looked for the same fault in missions that come with mods.
+
+> We haven't checked the shield changes in games that drew their picture on a screen, and we haven't tried lowering them from the engineering panel. The original game shows its Restart button only to the host, so on a dedicated server you won't see one.
+
+> In mission control, battles whose server sent us no telemetry can be watched too. Ships are dots there, not arrows, because nobody wrote down which way they were facing.
