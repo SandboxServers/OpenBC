@@ -17534,5 +17534,149 @@
      ]
     }
    ]
+  }, {
+   "version": 2,
+   "about": "Mission3, the two factions: a side talks among itself, a kill across sides scores, one leaves and comes back on the other side, and then flies that side's enemy's hull (only the player's own menu keeps to a side's ships; neither host checks it). As 1, with 30 s before the leaver comes back: after 10 the original gave no menu (its known trouble with a quick return).",
+   "setup": {"mission": "Mission3", "map": 3, "Alpha": {"apart": 10, "ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 6, "at": "0 15 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+   "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "teamchat for our side",
+     "watch": 2,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Beta shield 1 falls"
+     ]
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack until Beta",
+     "groups": [
+      "points"
+     ],
+     "watch": 20,
+     "answer": "lost",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1",
+      "Alpha points rise",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 30,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta choosing",
+     "watch": 10,
+     "answer": "joined",
+     "look": "scores players",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "team Beta 0",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "teamchat now on one side",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta hears 45"
+     ]
+    },
+    {
+     "do": "team Beta 1",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat apart again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    }
+   ]
   }]
 }
