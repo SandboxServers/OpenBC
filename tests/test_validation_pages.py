@@ -57,6 +57,15 @@ def test_an_undrawn_run_is_no_part_of_a_proof():
     assert 'docs/validation/proven-undrawn.txt' in pages.RESTS_ON
 
 
+def test_a_page_says_what_was_seen_undrawn_only():
+    def run(screen, scene):
+        return {'screen': screen, 'scene': scene}
+    proven, other = run('undrawn', 'controls 1 x'), run('undrawn', 'shieldgen 1 x')
+    assert pages.undrawn_note([proven, run('drawn', 'shieldgen 1 x')]) == []
+    assert 'Every run listed here (scene shieldgen)' in pages.undrawn_note([other])[0]
+    assert '1 of the 2 runs listed here' in pages.undrawn_note([other, proven])[0]
+
+
 def test_a_commit_alone_changes_nothing():
     old = [{'check': 'A-1', 'state': 'holds', 'commit': 'aaa', 'changes': '', 'date': '2027-01-02'}]
     new = [dict(old[0], commit='bbb')]
@@ -225,6 +234,7 @@ if __name__ == '__main__':
     test_states()
     test_release_gate()
     test_an_undrawn_run_is_no_part_of_a_proof()
+    test_a_page_says_what_was_seen_undrawn_only()
     test_pages_hide_disk_paths_and_say_how_known()
     test_a_commit_alone_changes_nothing()
     test_release_rows()
@@ -241,4 +251,4 @@ if __name__ == '__main__':
     test_a_run_of_the_original_alone_is_not_a_paired_one()
     test_another_number_of_peers_is_another_claim()
     test_a_release_with_nothing_ready_is_refused()
-    print('19/19 passed')
+    print('20/20 passed')

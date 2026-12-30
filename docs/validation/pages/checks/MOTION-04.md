@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene turnhits) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, MATCHED by the tool against limits from the original runs' own spread (turn_hits.py likewise for where hits land): told turning median/95% original 1.40/3.01, ours 1.25/2.68; straight 0.47/1.12, 0.31/1.06; speed change 0.83/1.45, 0.78/1.34; stopped 0.62/1.22, 0.50/0.93. Seen turning 1.65/2.86, 1.65/2.63. Silent owner: scene silentflight, alike. Hit location: scene turnhits, tools/turn_hits.py, 3 runs a server each: undrawn at 40-90 ms 4.1 s behind the turn on both (worst halt 221 ms): matched by these three pairs. The drawn pairs agree (3.9 and 4.0 s) but do not count: five of their six runs halted 575 to 909 ms, over the 500 ms a scene without a limit is allowed, and all on a PC not trusted for measuring. To fly again on a trusted one Reopened 30 December: the three pairs (scene turnhits) flew undrawn and turnhits is not proven the same undrawn; 3 drawn pairs are missing.
 
 **Test or tool:** tests/test_world_convergence.c

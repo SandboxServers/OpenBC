@@ -139,18 +139,24 @@ def by_step(run, viewer="Alpha", about="Beta", settle=1.5):
     numbers = {number for view in views.values() if view.player == about
                for number, name in view.ships if name == about}
     host = next(a for a, name in PLAYERS.items() if name == viewer)
-    times = [t for t, way, at, _, body in told(run)
-             if way == "S>C" and at == host and len(body) >= 5 and body[0] == UPDATE
-             and wire_view.ship_of(body) & 0xFFFFFFFF in numbers]
+    # by ship: after a respawn a wreck and its successor bear one name, and the time
+    # from one's update to the other's is no gap of either
+    ships = collections.defaultdict(list)
+    for t, way, at, _, body in told(run):
+        if way == "S>C" and at == host and len(body) >= 5 and body[0] == UPDATE \
+                and wire_view.ship_of(body) & 0xFFFFFFFF in numbers:
+            ships[wire_view.ship_of(body) & 0xFFFFFFFF].append(t)
     with open(os.path.join(run, "steps.json"), encoding="utf-8") as f:
         steps = json.load(f)
     out = []
     for step in steps:
         # "watched": when the action had been answered; "began" is before it was ordered
         start = step.get("watched") or step["began"]
-        inside = [t for t in times if start + settle <= t < step["ended"]]
-        gaps = [b - a for a, b in zip(inside, inside[1:])]
-        out.append((step["what"], len(inside), statistics.median(gaps) if gaps else None))
+        inside = [[t for t in times if start + settle <= t < step["ended"]]
+                  for times in ships.values()]
+        gaps = [b - a for times in inside for a, b in zip(times, times[1:])]
+        out.append((step["what"], sum(map(len, inside)),
+                    statistics.median(gaps) if gaps else None))
     return out
 
 

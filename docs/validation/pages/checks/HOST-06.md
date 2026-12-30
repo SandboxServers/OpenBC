@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** Every run listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Three pairs (q8 to q10): two of one name (the second gets a 1), the first leaving, another taking the free seat: count, names and order the same, and Dedicated Server gone from the first player on. Respawn not flown; the answer holds no scores or teams 2026-12-29, farm (m0-checks, on 53602b3): three pairs, after a respawn: same count, names and order. Reopened 30 December: its three matching pairs (stock_host.py --scene states) flew without a drawn screen, and nothing proves that reads the same; 3 drawn pairs are missing.
 
 **Finding:** checked

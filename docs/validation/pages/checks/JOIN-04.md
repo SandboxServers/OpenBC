@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. 2026-12-29, farm (m0-checks m0r1 to m0r3, on 53602b3): Rook, Rook, rook become Rook, Rook1, rook2; the third destroys itself and every one of the three is told the death on the line of rook2, alike in all six. Only a death was scored; a renamed player's kill was not. Reopened 30 December: the three pairs of one build (Rook,Rook,rook) flew undrawn (unproven) and the older drawn pairs are of single kinds; 2 drawn pairs are missing.
 
 **Note:** Prior c483f14 duplicate names

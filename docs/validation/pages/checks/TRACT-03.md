@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** Every run listed here (scene towpath) flew without a drawn screen, where that is not shown to read the same as a drawn one. It says nothing yet about players who see the game.
+
 towpath: both ships end within 1 unit of where they do on the original, 6 headless runs each. The towed Galaxy comes along only about 9 units while the tower flies 63, on both. Not measured: banking, the engine penalty of the emitters. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towpath 5 of 6 on each, and the one untold run of each came out the same
 
 **Finding:** checked

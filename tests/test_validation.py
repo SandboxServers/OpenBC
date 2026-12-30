@@ -259,6 +259,18 @@ def screen_cases():
         yield "the path as written picks between two of one name", [
             validation.validation_screen.screen_of_run(f"{top}/x1-stock", both)
             for top in ("fights-a", "fights-b")] == ["drawn", "undrawn"], both["x1-stock"]
+        put("fights-c/note.txt", "")
+        put("fights-d/y1-stock/join.json", "{}")
+        put("fights-d/y1-stock/alpha.frames", "1\t2\t30\n")
+        named = validation.validation_screen.index([tmp + "/fights-a", tmp + "/fights-c",
+                                                    tmp + "/fights-d"])
+        yield "a flight of the same name elsewhere says nothing of the one named", [
+            validation.validation_screen.screen_of_run(e, named)
+            for e in ("fights-c/x1-stock", "lab: fights-c, x1-stock and x1-ours",
+                      "x1-stock", "fights-d/y1-stock")] == ["", "", "drawn", "drawn"], named
+        yield "a note's words are no flights", validation.validation_screen.screen_of_run(
+            "fights-d/y1-stock; tools/stock_controls.py: 403 on ours, 404 on stock", named) \
+            == "drawn", ""
         ours = put("list.txt", "# why\nram\ngone\n")
         put("shared/proven-scenes", "ram 3\nbeam\n")
         said = validation.validation_screen.take_over(ours, os.path.join(tmp, "shared"))

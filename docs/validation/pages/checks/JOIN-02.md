@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 15 of the 21 runs listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Two seats, one taken (tools/stock_seats.py), three pairs of each: two clients started at once for the last seat (r1, r4, r5) - one gets it, the other is told Too many players, on both. A client ended as soon as its connect was answered (h2, h3, h4) still holds the seat 5 s later and no longer a minute later, on both; what the ended client had itself said was not captured, the statements rest on the next client and the browser. Pairs h1, r2 and r3 are withdrawn (two games in one folder), and with r2 the triple browser entry once reported. Not measured: the second after which the seat comes free, and the same connect arriving twice. fights-m1-seats, fights-m1-seats2 2026-12-29, farm (m0-checks, on 53602b3): three pairs each: at 10 and 20 s the seat is refused and listed, at 30 s refused though no longer listed, at 45 s taken; the same connect arriving twice behaves alike. m0a2 at 30 s does not count (the client was fully in), leaving two pairs there. Reopened 30 December: only 2 matching pairs of one kind were drawn, the rest flew undrawn (unproven); 1 drawn pair is missing.
 
 **Test or tool:** tests/test_join_flow.c

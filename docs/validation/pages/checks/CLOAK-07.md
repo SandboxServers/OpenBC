@@ -15,7 +15,9 @@
 
 ## Proof
 
-Device at half, set by the original host's pilot, then asked to cloak (scene cloakorder 2, enb2, packets): the player's game sends cloak on at once although the device is disabled, the original host leaves the shields up, the others see the device switched on, and the ship cloaks by itself once repair passes the threshold, with no further word from the player. Ours cloaked any device with condition left and took the shields off while the player's screen showed them up; fixed (test_registry: damaged_cloak_waits_for_repair). The fix is not yet held against the original in a paired game, since only the original's host can set a condition. To do: damaged while cloaked farm 2026-12-29, scenes cloakorder and cloakhidden, 3 pairs each matched, now that our server takes the same damage order; undrawn only, cloakhidden has no drawn comparison.
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene cloakhidden) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+Device at half, set by the original host's pilot, then asked to cloak (scene cloakorder 2, enb2, packets): the player's game sends cloak on at once although the device is disabled, the original host leaves the shields up, the others see the device switched on, and the ship cloaks by itself once repair passes the threshold, with no further word from the player. Ours cloaked any device with condition left and took the shields off while the player's screen showed them up; fixed (test_registry: damaged_cloak_waits_for_repair). At first the fix could not be held against the original, since only the original's host could set a condition. Our server takes the same damage order now: farm 2026-12-29, scenes cloakorder and cloakhidden (damaged while cloaked), 3 pairs each matched; undrawn only, cloakhidden has no drawn comparison.
 
 **Finding:** fixed
 

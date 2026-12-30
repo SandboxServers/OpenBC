@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 4 of the 10 runs listed here (scene teamchange) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Three pairs (ffa3 4, three game clients, read from the wire): one kill with a third player present, the same messages to all three, restart alike. Not tried: a winner (the limit counts 10000 points a step, one kill is about 1500), every allowed hull, three-way fights. Change of side at the next menu (teamchange 1, four pairs, one undrawn and three drawn): the damage done before counts for the new side, the team message and ships are passed on alike. Change of side graded (teamchange 5, three pairs, all matched; the earlier rows were read from the logs, their scene could not be graded). Restart and the hold after it (ffa3 4, four pairs on f5b3823, fights f5b3823-ffa3): the same once the original's ghost ship is read past (DIFF-13); player 2's points and one shield reading still differ.
 
 **Test or tool:** docs/planning/gamemode-system.md
