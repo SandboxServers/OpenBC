@@ -20,7 +20,7 @@ import struct
 
 UNIT = 0.01                     # of the game, to one of the model
 CELLS = (96, 160, 192)          # as the stock ships' (hull_shapes.py)
-MOST_BYTES = 64 * 1024 * 1024   # the largest known has a twentieth of that
+MOST_BYTES = 64 * 1024 * 1024   # far more than any ship needs
 MOST_BLOCKS = 100_000
 MOST_NAME = 4096
 MOST_DEEP = 64                  # nodes in nodes
