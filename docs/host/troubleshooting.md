@@ -93,9 +93,9 @@ join later. A new round sets everything up again. If it happens again, [report i
 Start with `--tick-report` and look at the server's lines; see [Sizing and performance](sizing-and-performance.md#measure-your-own).
 `Long tick` means the server fell behind. If only one player stutters, look at their PC and line.
 
-If a player's game stands still for longer and longer, in a long match with many respawns, it is likely
-[a fault of the game itself](../play/unusual-behaviour.md#the-original-does-this-too). A new ship of their own clears
-it.
+If a player's game stops at each new ship, longer every time, it is a
+[fault in the game's combat music](../play/unusual-behaviour.md#the-game-that-stands-still). A new ship of their own
+starts the count again. No server setting cures it.
 
 ## The server stopped by itself
 

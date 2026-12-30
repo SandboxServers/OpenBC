@@ -22,7 +22,17 @@ Recorded on the original server. OpenBC doesn't try to fix what happens inside y
 | A new ship flies off at great speed. | It appeared on a leftover wreck. OpenBC clears the wreck first. | [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
 | Another player's ship explodes beside you and you take no damage. | Player ships' explosions hurt nobody. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | A system you switched doesn't take effect: your tractor beam shows but tows nothing, or your shields are still up for the server. | A new ship's game can keep the first switch of a system to itself, until the host switches that system. It happens more on some PCs. | [original defects](../validation/original-defects.md) |
-| Your game stands still, for seconds and then for about a minute, or crashes. | Comes after many new ships have appeared while you flew the same one: others dying and coming back. Seen in the starbase mode and in a busy free-for-all, on the original's server and on ours. Getting a new ship of your own clears it. No server setting is known to stop it. The cause is partly inferred. | [original defects](../validation/original-defects.md) |
+| While you keep your own ship, your game stops for a moment each time a new ship appears, longer every time, until it no longer comes back. | A fault in the original game's combat music, not in your PC or connection, on the original's server and on ours. A new ship of your own starts the count again. No server setting cures it; with fewer players it only takes longer. | [Details below](#the-game-that-stands-still), [original defects](../validation/original-defects.md) |
+
+### The game that stands still
+
+- **Read** in the scripts and the rebuilt engine: the range check behind the combat music adds its event handlers
+  again each time its group changes and never removes them. The engine takes the duplicates, so the work doubles with
+  each new ship.
+- **Measured** with two players of the original game in one long game: the first stop of 0.2 seconds came around the
+  8th to 10th new ship of others, and the game never came back after about the 14th or 15th. An
+  [older record](../validation/original-defects.md) puts the long stop after 15 to 21.
+- **Seen** in play records: a new ship of your own clears it.
 
 ## Our gaps
 
