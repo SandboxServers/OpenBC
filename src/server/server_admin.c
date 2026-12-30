@@ -45,6 +45,7 @@ static void say(const to_t *to, const char *fmt, ...)
 
 static struct { u32 count, sum, longest; } g_ticks[2];
 static u32 g_tick_last, g_span_began;
+static u64 g_up_ms;                          /* since the first tick: not the match clock */
 static bool g_ticked;
 static const char *g_build = "unknown";
 
@@ -64,6 +65,7 @@ static void note_tick(u32 now_ms)
     }
     const u32 gap = now_ms - g_tick_last;
     g_tick_last = now_ms;
+    g_up_ms += gap;
     g_ticks[0].count++;
     g_ticks[0].sum += gap;
     if (gap > g_ticks[0].longest) g_ticks[0].longest = gap;
@@ -137,10 +139,9 @@ static void shown_name(const bc_peer_t *peer, char *shown, size_t cap)
     size_t k = 0;                       /* as it can be typed back */
     for (; peer->name[k] && k + 1 < cap; k++) {
         const unsigned char ch = (unsigned char)peer->name[k];
-        shown[k] = (ch < 0x20 || ch > 0x7e) ? '?' : (char)ch;
+        shown[k] = (ch < 0x20 || ch > 0x7e) ? '?' : ch == ' ' ? '_' : (char)ch;
     }
     shown[k] = '\0';
-    while (k && shown[k - 1] == ' ') shown[--k] = '_';      /* seen, and not cut off */
 }
 
 static int seat_named(const to_t *to, const char *name)
@@ -174,7 +175,7 @@ static bool cmd_status(const to_t *to, char *args)
         if (!seated(i)) continue;
         if (g_peers.peers[i].captain) captains++; else people++;
     }
-    const u32 up = (u32)g_game_time;
+    const u32 up = (u32)(g_up_ms / 1000u);
     say(to, "version %s", g_build);
     if (g_down.on)
         say(to, "shutting down in %d s", (int)((i32)(g_down.at - bc_ms_now()) + 999) / 1000);
@@ -207,8 +208,11 @@ bool bc_server_say(int seat, const char *text)
                                   bc_player_id_of(&g_player_ids, 0), false, line);
     if (len <= 0) return false;
     if (seat) return bc_queue_reliable(seat, msg, len);
-    bc_send_to_all(msg, len, true);
-    return true;
+    bool queued = true;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME)
+            queued = bc_queue_reliable(i, msg, len) && queued;
+    return queued;
 }
 
 static bool cmd_say(const to_t *to, char *args)
@@ -221,6 +225,14 @@ static bool cmd_say(const to_t *to, char *args)
 static bool cmd_tell(const to_t *to, char *args)
 {
     char *text = strchr(args, ' ');
+    /* "tell Beta Two hello" with a Beta and a Beta Two: not sent to a guess. */
+    for (char *end = text ? strchr(text + 1, ' ') : NULL; end; end = strchr(end + 1, ' ')) {
+        *end = '\0';
+        const bool longer = bc_seat_by_name(args) > 0;
+        if (longer) say(to, "that may be for %s: type a name's spaces as _", args);
+        *end = ' ';
+        if (longer) return false;
+    }
     if (text) {
         *text++ = '\0';
         while (*text == ' ') text++;
@@ -247,13 +259,12 @@ static bool cmd_kick(const to_t *to, char *args)
 
 /* --- The ban list, a file the door reads again at every connect --- */
 
+/* An address as the ban list's reader takes it, written one way. */
 static bool dotted(const char *s, char *out, size_t cap)
 {
-    unsigned a, b, c, d;
-    char more;
-    if (sscanf(s, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
-        a > 255 || b > 255 || c > 255 || d > 255) return false;
-    snprintf(out, cap, "%u.%u.%u.%u", a, b, c, d);
+    u8 part[4];
+    if (!bc_ban_address(s, part)) return false;
+    snprintf(out, cap, "%u.%u.%u.%u", part[0], part[1], part[2], part[3]);
     return true;
 }
 
@@ -286,12 +297,14 @@ static int ban_line_remove(const char *address)
     int gone = 0;
     bool ok = true;
     while (ok && fgets(line, sizeof(line), in)) {
-        const char *s = line + strspn(line, " \t");
-        const size_t n = strcspn(s, " \t\r\n");
-        if (n == strlen(address) && memcmp(s, address, n) == 0 &&
-            s[n + strspn(s + n, " \t\r\n")] == '\0') gone++;
+        char entry[sizeof(line)], same[20];
+        snprintf(entry, sizeof(entry), "%s", line + strspn(line, " \t"));
+        size_t n = strlen(entry);
+        while (n && strchr(" \t\r\n", entry[n - 1])) entry[--n] = '\0';
+        if (dotted(entry, same, sizeof(same)) && strcmp(same, address) == 0) gone++;
         else ok = fputs(line, out) >= 0;
     }
+    if (ferror(in)) ok = false;         /* half a list must not replace the whole */
     fclose(in);
     ok = (fclose(out) == 0) && ok;
 #ifdef _WIN32
@@ -339,7 +352,11 @@ static bool cmd_ban(const to_t *to, char *args)
         say(to, "cannot write the ban list %s", g_banlist_path);
         return false;
     }
-    bc_ban_refresh(g_banlist_path, false);
+    if (!bc_ban_refresh(g_banlist_path, false)) {
+        say(to, "%s is written to %s, but the list cannot be read: not in force yet",
+            address, g_banlist_path);
+        return false;
+    }
     say(to, "banned %s", address);
     throw_out_listed(to);
     return true;
@@ -358,7 +375,11 @@ static bool cmd_unban(const to_t *to, char *args)
             g_banlist_path);
         return false;
     }
-    bc_ban_refresh(g_banlist_path, false);
+    if (!bc_ban_refresh(g_banlist_path, false)) {
+        say(to, "%s is taken out of %s, but the list cannot be read: not in force yet",
+            address, g_banlist_path);
+        return false;
+    }
     say(to, "unbanned %s", address);
     return true;
 }
@@ -462,7 +483,8 @@ void bc_admin_logged(const char *line, char *out, size_t cap)
 {
     const char *at = line;
     while (*at == ' ') at++;
-    const bool secret = strncmp(at, "password ", 9) == 0;
+    /* Anything after the word: a tab, taken out of the log, leaves no space there. */
+    const bool secret = strncmp(at, "password", 8) == 0 && at[8] != '\0';
     snprintf(out, cap, "%s", secret ? "password ..." : line);
 }
 
@@ -490,6 +512,10 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx)
     const to_t to = { out, ctx };
     char words[WIDTH];
     while (*line == ' ') line++;
+    if (strlen(line) >= sizeof(words)) {    /* cut short it could mean something else */
+        say(&to, "command too long");
+        return false;
+    }
     snprintf(words, sizeof(words), "%s", line);
     size_t n = strlen(words);
     while (n && (words[n - 1] == ' ' || words[n - 1] == '\r')) words[--n] = '\0';

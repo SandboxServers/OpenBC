@@ -57,7 +57,7 @@ void bc_ban_set_retry(u32 ms)
     g_retry_ms = ms;
 }
 
-static bool dotted(const char *line, u8 part[4])
+bool bc_ban_address(const char *line, u8 part[4])
 {
     unsigned n[4];
     char rest;
@@ -139,7 +139,7 @@ bool bc_ban_refresh(const char *path, bool may_look_up)
         }
         ban_t *ban = &g_bans[g_ban_count];
         memset(ban, 0, sizeof(*ban));
-        if (dotted(line, ban->part)) {
+        if (bc_ban_address(line, ban->part)) {
             ban->known = true;
         } else if (host_name(line)) {
             snprintf(ban->name, sizeof(ban->name), "%s", line);

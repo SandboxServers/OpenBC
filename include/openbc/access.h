@@ -30,6 +30,9 @@
  * False if it could not be read whole; then the list is what it was. */
 bool bc_ban_refresh(const char *path, bool may_look_up);
 
+/* Whether a ban list line is an address, and which. */
+bool bc_ban_address(const char *line, u8 part[4]);
+
 /* Is the address (network order) on the list as last read? Never waits. */
 bool bc_ban_listed(u32 ip);
 
