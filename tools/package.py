@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAMS = ("openbc-server", "openbc-bot")
 FOLDERS = ("data", "manifests")             # of these, only what the server reads
 READ_BY_SERVER = (".json", ".txt")
-FILES = ("server.toml", "LICENSE", "LICENSE-THIRD-PARTY")
+FILES = ("server.toml", "LICENSE", "LICENSE-THIRD-PARTY", "tools/rcon.py")
 
 README = """OpenBC server {version}, commit {commit}
 
@@ -37,6 +37,9 @@ Start it from this folder, so that it finds data, manifests and server.toml:
 
 Add --no-master to stay off the public server lists, and --captains 2 for two computer
 captains. Settings are in server.toml.
+
+To talk to all players or throw one out from outside the server's window, see [rcon] in
+server.toml; the client is tools/rcon.py, which needs Python 3.
 
 The hosting guide: https://github.com/SandboxServers/OpenBC/tree/main/docs/host
 """

@@ -66,6 +66,8 @@ typedef struct {
     /* [game] */
     char map[64];             /* Capped at GameSpy missionscript field size */
     int  system;              /* Star system index 1-9 */
+    char maps[192];           /* A new map each round, "1,4,9"; empty = off */
+    bool maps_shuffled;       /* shuffled rather than in the list's order */
     int  time_limit;          /* Minutes; -1 = no limit */
     int  restart_after;       /* Seconds from a round to the next; 0 = never */
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
@@ -116,6 +118,12 @@ typedef struct {
     /* [[modules]] */
     obc_module_cfg_t modules[OBC_CFG_MODULES_MAX];
     int              module_count;
+
+    /* [rcon]: off without a port and a secret */
+    int      rcon_port;
+    char     rcon_secret_file[260];
+    char     rcon_bind[20];           /* empty: 127.0.0.1 */
+    bool     rcon_allow_public;
 
     bool refused;             /* a file was given that may not be run with */
 } obc_server_cfg_t;

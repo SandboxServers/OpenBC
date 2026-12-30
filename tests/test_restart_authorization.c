@@ -1,4 +1,4 @@
-/* ports: 29816 29832-29833 */
+/* ports: 29816 29817 29831-29833 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/opcodes.h"
@@ -184,10 +184,119 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* The system byte of the next MissionInit, -1 if the restart comes first or neither. */
+static int map_told_before_restart(bc_test_client_t *cli, int timeout_ms)
+{
+    u32 start = bc_ms_now();
+    int map = -1;
+    while ((int)(bc_ms_now() - start) < timeout_ms) {
+        int msg_len = 0;
+        const u8 *msg = test_client_recv_msg(cli, &msg_len, 150);
+        if (!msg || msg_len <= 0) continue;
+        /* No time limit goes with a change of map: see bc_rotation_tick(). */
+        if (msg[0] == BC_MSG_MISSION_INIT && msg_len >= 4) map = msg[3] == 255 ? msg[2] : -2;
+        if (msg[0] == BC_MSG_RESTART) return map;
+    }
+    return -1;
+}
+
+/* With a list of maps every round is on the next, told to the players who stay. */
+TEST(each_round_is_on_the_next_map)
+{
+    bool srv_ok = false, a_ok = false, b_ok = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a, b;
+    const u8 restart[1] = { BC_MSG_RESTART };
+    const int expected[4] = { 4, 7, 1, 4 };
+
+    CHECK(bc_net_init());
+    g_test_server_args[0] = "--maps";
+    g_test_server_args[1] = "4,7,1";
+    g_test_server_args[2] = "--time-limit";
+    g_test_server_args[3] = "20";
+    CHECK(test_server_start(&srv, RESTART_PORT - 1, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&a, RESTART_PORT - 1, "Host", 0, GAME_DIR));
+    a_ok = true;
+    CHECK(test_client_connect(&b, RESTART_PORT - 1, "Guest", 1, GAME_DIR));
+    b_ok = true;
+    test_client_drain(&a, 250);
+    test_client_drain(&b, 250);
+
+    for (int i = 0; i < 4; i++) {
+        CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
+        CHECK(map_told_before_restart(&a, 2000) == expected[i]);
+        CHECK(map_told_before_restart(&b, 2000) == expected[i]);
+    }
+
+cleanup:
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
+static bool names_region(bc_test_client_t *cli, const char *region, int timeout_ms)
+{
+    u32 start = bc_ms_now();
+    const size_t n = strlen(region);
+    while ((int)(bc_ms_now() - start) < timeout_ms) {
+        int len = 0;
+        const u8 *msg = test_client_recv_msg(cli, &len, 150);
+        /* the server's own ship has no team byte: BC_OP_OBJ_CREATE */
+        if (!msg || len <= 0 ||
+            (msg[0] != BC_OP_OBJ_CREATE && msg[0] != BC_OP_OBJ_CREATE_TEAM)) continue;
+        for (int i = 0; i + (int)n <= len; i++)
+            if (memcmp(msg + i, region, n) == 0) return true;
+    }
+    return false;
+}
+
+/* The server's own ship is told in the region the new map's data names, which for the
+ * original's eighth and ninth is not the name of their scripts. */
+TEST(a_change_of_map_takes_the_region_from_its_data)
+{
+    bool srv_ok = false, a_ok = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a;
+    const u8 restart[1] = { BC_MSG_RESTART };
+    const char *const regions[4] = { "Albirea3", "Poseidon2", "Multi1", "Albirea3" };
+
+    CHECK(bc_net_init());
+    g_test_server_mission = "Multiplayer.Episode.Mission5.Mission5";
+    g_test_server_args[0] = "--maps";
+    g_test_server_args[1] = "8,9,1";
+    CHECK(test_server_start(&srv, 29817, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&a, 29817, "Host", 0, GAME_DIR));
+    a_ok = true;
+    test_client_drain(&a, 400);
+
+    for (int i = 0; i < 4; i++) {
+        CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
+        CHECK(names_region(&a, regions[i], 3000));
+        test_client_drain(&a, 200);
+    }
+
+cleanup:
+    g_test_server_mission = NULL;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 #undef CHECK
 
 TEST_MAIN_BEGIN()
     RUN(restart_requires_host_slot);
     RUN(a_lost_ships_number_brings_no_other);
     RUN(a_ship_is_created_once);
+    RUN(each_round_is_on_the_next_map);
+    RUN(a_change_of_map_takes_the_region_from_its_data);
 TEST_MAIN_END()

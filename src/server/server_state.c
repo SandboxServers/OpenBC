@@ -39,21 +39,18 @@ bc_torpedo_mgr_t   g_torpedoes;
 bc_world_t         g_world;
 
 /* System lookup table: index 1-9 maps to SpeciesToSystem key + display name.
- * Keys come from Multiplayer/SpeciesToSystem.py.
- * Display names come from the BC multiplayer system selector (observable).
- * Multi1 = Asteroids confirmed.  Other mappings are alphabetical best-guess
- * and may need correction from live testing.
- * A mod has others, and counts them its own way: the name in the data of the map that is
- * played replaces what is here. */
+ * Keys come from Multiplayer/SpeciesToSystem.py. The names are what the original's map
+ * menu shows for those keys, from its data/TGL/Systems.TGL.
+ * A mod has others, and counts them its own way: see bc_rotation_name_map(). */
 bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
     [0] = { NULL,       NULL },            /* unused (1-based indexing) */
-    [1] = { "Multi1",   "Asteroids" },     /* confirmed */
-    [2] = { "Multi2",   "Cloudy" },
-    [3] = { "Multi3",   "Planetorama" },
-    [4] = { "Multi4",   "Showers" },
-    [5] = { "Multi5",   "Space" },
-    [6] = { "Multi6",   "StarSystem" },
-    [7] = { "Multi7",   "Sunny" },
+    [1] = { "Multi1",   "Asteroids" },
+    [2] = { "Multi2",   "Planetorama" },
+    [3] = { "Multi3",   "Space" },
+    [4] = { "Multi4",   "Sunny" },
+    [5] = { "Multi5",   "Cloudy" },
+    [6] = { "Multi6",   "Showers" },
+    [7] = { "Multi7",   "Star System" },
     [8] = { "Albirea3", "Albirea" },       /* campaign map; the region ships are in */
     [9] = { "Poseidon2", "Poseidon" },     /* the same */
 };

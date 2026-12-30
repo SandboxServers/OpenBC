@@ -35,6 +35,39 @@ static void str_copy(char *dst, size_t dstsz, const char *src)
 /* The file being read, for what is said about it. */
 static const char *g_reading = "server.toml";
 
+static void refuse_maps(obc_server_cfg_t *cfg)
+{
+    fprintf(stderr, "config: %s: [game].maps takes a list of map numbers like [1, 4, 9], "
+            "and [game].map_order \"listed\" or \"shuffled\"\n", g_reading);
+    cfg->refused = true;
+}
+
+/* The rotation: [game].maps and [game].map_order. */
+static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
+{
+    toml_value_t order = toml_table_string(game, "map_order");
+    if (order.ok) {
+        cfg->maps_shuffled = strcmp(order.u.s, "shuffled") == 0;
+        if (!cfg->maps_shuffled && strcmp(order.u.s, "listed") != 0) refuse_maps(cfg);
+        free(order.u.s);
+    }
+    toml_array_t *maps = toml_table_array(game, "maps");
+    if (!maps) return;
+    cfg->maps[0] = '\0';
+    size_t used = 0;
+    for (int i = 0; i < toml_array_len(maps); i++) {
+        toml_value_t map = toml_array_int(maps, i);
+        int n = !map.ok || map.u.i < 1 || map.u.i > OBC_SYSTEM_MAX ? -1
+              : snprintf(cfg->maps + used, sizeof(cfg->maps) - used, "%s%d",
+                         used ? "," : "", (int)map.u.i);
+        if (n < 0 || used + (size_t)n >= sizeof(cfg->maps)) {
+            refuse_maps(cfg);
+            return;
+        }
+        used += (size_t)n;
+    }
+}
+
 /* A number the file may hold: absent leaves *out alone; anything but a whole number
  * from least to most (or -1 where that means none) refuses the file. */
 static void take_int(obc_server_cfg_t *cfg, const toml_table_t *table,
@@ -117,6 +150,25 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
     }
 }
 
+static void process_rcon_section(toml_table_t *root, obc_server_cfg_t *cfg)
+{
+    toml_table_t *rcon = toml_table_table(root, "rcon");
+    if (!rcon) return;
+    take_int(cfg, rcon, "rcon", "port", 1, OBC_PORT_MAX, false, &cfg->rcon_port);
+    toml_value_t value = toml_table_string(rcon, "secret_file");
+    if (value.ok) {
+        str_copy(cfg->rcon_secret_file, sizeof(cfg->rcon_secret_file), value.u.s);
+        free(value.u.s);
+    }
+    value = toml_table_string(rcon, "bind");
+    if (value.ok) {
+        str_copy(cfg->rcon_bind, sizeof(cfg->rcon_bind), value.u.s);
+        free(value.u.s);
+    }
+    value = toml_table_bool(rcon, "allow_public");
+    if (value.ok) cfg->rcon_allow_public = value.u.b != 0;
+}
+
 static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     toml_table_t *game = toml_table_table(root, "game");
@@ -129,6 +181,7 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     }
 
     take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
+    take_maps(cfg, game);
     take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
              &cfg->time_limit);
     take_int(cfg, game, "game", "restart_after", 0, OBC_RESTART_MAX, false,
@@ -390,6 +443,7 @@ static const known_key_t KEYS[] = {
     { "server", "name", KEY_TEXT }, { "server", "password", KEY_TEXT },
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
+    { "game", "maps", KEY_LIST }, { "game", "map_order", KEY_TEXT },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
     { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "friendly_fire", KEY_BOOL },
@@ -605,6 +659,7 @@ static void warn_unused(const obc_server_cfg_t *cfg, const toml_table_t *root,
 static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     process_server_section(root, cfg);
+    process_rcon_section(root, cfg);
     process_game_section(root, cfg);
     process_data_section(root, cfg);
     process_gamespy_section(root, cfg);
