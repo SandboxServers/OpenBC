@@ -59,13 +59,10 @@ static void send_answer(void *ctx, const u8 *data, int len)
     if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
-void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
-                       const u8 *data, int len)
+/* What the server says of itself as things stand. People only are counted and named:
+ * the original's list reads one name more than the count, and showed a captain. */
+void bc_refresh_query_info(void)
 {
-    char addr_str[32];
-    bc_addr_to_string(from, addr_str, sizeof(addr_str));
-    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
-
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
     /* People only: the captains take no seat anybody could have had. */
@@ -75,6 +72,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
             g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
+
+    /* The map of now, for list sites */
+    snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+             g_all_maps ? "All maps" :
+             g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
+             g_system_table[g_system_index].name ? g_system_table[g_system_index].name : "");
 
     /* The players by number, which is the order they came in. The server's own
      * entry is listed only until the first of them has got in, as by the original. */
@@ -89,7 +92,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
             if (g_peers.peers[i].state == PEER_EMPTY ||
-                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
+                g_peers.peers[i].state == PEER_WAITING || g_peers.peers[i].captain ||
+                its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
@@ -97,6 +101,16 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         snprintf(g_info.player_names[g_info.player_count++],
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
+}
+
+void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
+                       const u8 *data, int len)
+{
+    char addr_str[32];
+    bc_addr_to_string(from, addr_str, sizeof(addr_str));
+    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
+
+    bc_refresh_query_info();
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
@@ -3663,7 +3677,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
-        g_dedi_listed = false;
+        if (!peer->captain) g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
