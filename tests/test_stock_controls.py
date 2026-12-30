@@ -1263,7 +1263,7 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
-OF_A_MOD = ("allsides",)        # scenes with a ship the original game does not have
+OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borground")        # scenes with a ship the original game does not have
 
 
 def checks(verdicts, by_scene):
