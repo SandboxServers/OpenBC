@@ -20,7 +20,7 @@ Type a command and press Enter. The answer appears in the log.
 | `ban <name>` | Adds the player's address to the ban list and removes everyone on it. An address works too. |
 | `unban <address>` | Takes the address out of the ban list. |
 | `end` | Ends the round. |
-| `restart` | Ends the round if need be and starts the next at once. |
+| `restart` | Ends the round if need be and starts the next at once, or, while a ship is in warp, as soon as [nobody is](server-toml.md). Says which. |
 | `shutdown <seconds> <text>` | Tells the players, then stops the server. The text is optional. `shutdown cancel` calls it off. |
 | `password <text>` | Changes the password for those who join from now on. `password none` removes it. |
 | `captains <n>` | Changes the number of computer captains. |

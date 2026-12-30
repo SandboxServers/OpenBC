@@ -1295,27 +1295,75 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
-/* A player's game whose map is changed while their ship is between two places stops for
- * good a few seconds later (seen on Albirea and Poseidon, 3 of 3; a plain restart there
- * is harmless). So a change of map waits until nobody has been in warp for a while, and
- * where that does not come, the round starts on the same map and the next one changes. */
-/* After the last has come out: its game still runs the end of its warp script. A change
- * 3.2 s after arriving froze it, 3.4 s did not (undrawn games, 8 flights). */
-#define WARP_SETTLED_SEC 10.0f
-#define WARP_HOLD_SEC    30.0f      /* the longest a change waits */
+/* A player's game whose ship is taken while it is between two places is left with its
+ * warp half done. With a change of map it sent nothing more some 10 s later (3 of 3 on
+ * Albirea); restarted on the same map, at its next press of Warp (3 of 3). So every new
+ * round waits until nobody has been in warp for a while. After the warp time and those
+ * seconds a change 3.2 s after arriving still froze the game, 3.4 s did not (undrawn
+ * games, 8 flights). */
+#define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
+#define WARP_SHORT_SEC    5.0f      /* what will do after WARP_EASE_SEC */
+#define WARP_EASE_SEC    30.0f
+#define WARP_WARN_SEC    80.0f
+#define WARP_REMOVE_SEC  90.0f      /* who has warped again and again is removed */
 
 static bool g_round_waits;                      /* a new round is waiting */
+static bool g_round_may_change;                 /* and may be on another map */
+static bool g_round_warned;
 static f32  g_round_waited;
-static f32  g_round_no_warp = WARP_SETTLED_SEC;
+static struct {
+    bool warping;                   /* at the last tick */
+    bool warped;                    /* since the last new round */
+    f32  since;                     /* seconds since it was last between places */
+    int  warps;                     /* begun while the round waited, one under way too */
+} g_warper[BC_MAX_PLAYERS];
 
-static bool somebody_warping(void)
+static bool in_the_game(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return slot != BC_BASE_SLOT && p->state >= PEER_IN_GAME && !p->captain;
+}
+
+static bool somebody_warping(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return in_the_game(slot) && p->has_ship && p->ship.alive &&
+           p->ship.place == BC_PLACE_WARPING;
+}
+
+static bool warp_settled(int slot, f32 seconds)
+{
+    if (!in_the_game(slot)) return true;
+    return !somebody_warping(slot) &&
+           !(g_warper[slot].warped && g_warper[slot].since < seconds);
+}
+
+static bool nobody_in_warp(void)
+{
+    const f32 need = g_round_waits && g_round_waited >= WARP_EASE_SEC ? WARP_SHORT_SEC
+                                                                    : WARP_SETTLED_SEC;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (!warp_settled(i, need)) return false;
+    return true;
+}
+
+static void watch_warps(f32 dt)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        const bc_peer_t *p = &g_peers.peers[i];
-        if (i != BC_BASE_SLOT && p->state >= PEER_IN_GAME && !p->captain && p->has_ship &&
-            p->ship.alive && p->ship.place == BC_PLACE_WARPING) return true;
+        if (!in_the_game(i)) {
+            memset(&g_warper[i], 0, sizeof(g_warper[i]));
+            continue;
+        }
+        const bool warping = somebody_warping(i);
+        if (warping) {
+            if (!g_warper[i].warping && g_round_waits) g_warper[i].warps++;
+            g_warper[i].warped = true;
+            g_warper[i].since = 0.0f;
+        } else {
+            g_warper[i].since += dt;
+        }
+        g_warper[i].warping = warping;
     }
-    return false;
 }
 
 /* With nobody there, a round that is over makes way for a new one, and the clock of
@@ -1355,17 +1403,28 @@ static int send_mission_init(int peer_slot)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(bool may_change_map)
 {
-    if (may_change_map && bc_rotation_next() != g_system_index &&
-        (somebody_warping() || g_round_no_warp < WARP_SETTLED_SEC)) {
+    if (!nobody_in_warp()) {
         if (!g_round_waits) {
             g_round_waits = true;
+            g_round_warned = false;
+            g_round_may_change = false;
             g_round_waited = 0.0f;
+            for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+                g_warper[i].warping = somebody_warping(i);
+                g_warper[i].warps = g_warper[i].warping ? 1 : 0;
+                if (g_warper[i].warping) {
+                    g_warper[i].warped = true;
+                    g_warper[i].since = 0.0f;
+                }
+            }
             LOG_INFO("game", "A player is in warp: the new round waits");
-            bc_server_say(0, "New map when nobody is in warp.");
+            bc_server_say(0, "New round when nobody is in warp.");
         }
+        g_round_may_change = g_round_may_change || may_change_map;
         return;
     }
     g_round_waits = false;
+    memset(g_warper, 0, sizeof(g_warper));
 
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
@@ -1400,10 +1459,11 @@ static void start_new_round(bool may_change_map)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
-void bc_restart_round(const char *why)
+bool bc_restart_round(const char *why)
 {
     end_or_say_again(BC_END_REASON_OVER, why);
     start_new_round(true);
+    return g_round_waits;
 }
 
 /* The first person finds a whole round, not what the captains have used up of one;
@@ -1420,22 +1480,38 @@ void bc_round_for_first_person(u32 ip)
         start_new_round(g_game_ended);
 }
 
+/* While a new round waits for the warps to be over. Who warps again and again is told,
+ * and then removed: they can join again, where their game would have stopped. Who warped
+ * once meanwhile is waited for. */
+static void tick_waiting_round(f32 dt)
+{
+    g_round_waited += dt;
+    if (!nobody_in_warp() && g_round_waited >= WARP_REMOVE_SEC) {
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            if (g_warper[i].warps < 2 || warp_settled(i, WARP_SHORT_SEC)) continue;
+            char line[96];
+            snprintf(line, sizeof(line), "%s is removed, so the new round can start.",
+                     peer_name(i));
+            bc_server_say(0, line);
+            LOG_WARN("game", "slot=%d warped again and again: removed for the new round", i);
+            bc_throw_out(i);
+        }
+    } else if (!g_round_warned && g_round_waited >= WARP_WARN_SEC && !nobody_in_warp()) {
+        g_round_warned = true;
+        bc_server_say(0, "Stop warping: who goes on is removed, for the new round.");
+    }
+    if (nobody_in_warp()) start_new_round(g_round_may_change);
+}
+
 /* Original clients have no button for the next round, so it comes by itself some time
  * after the end of the last. Not in the original. */
 void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
-    g_round_no_warp = somebody_warping() ? 0.0f : g_round_no_warp + dt;
+    watch_warps(dt);
     if (g_round_waits) {
         waited = 0.0f;
-        g_round_waited += dt;
-        if (g_round_no_warp >= WARP_SETTLED_SEC) {
-            start_new_round(true);
-        } else if (g_round_waited >= WARP_HOLD_SEC) {
-            LOG_INFO("game", "Still in warp after %.0f s: the new round is on this map",
-                     (double)WARP_HOLD_SEC);
-            start_new_round(false);
-        }
+        tick_waiting_round(dt);
         return;
     }
     if (!g_game_ended || g_restart_after <= 0) {
