@@ -7,7 +7,17 @@ You need this when one PC is too slow for the number of runs you want. Jobs with
 copy of the game, and Windows on the scheduler. Jobs of bots only need no game. Use only machines you own: the game
 files are copied to them.
 
-![Workers ask the scheduler for jobs and send recordings back.](images/farm.drawio.svg)
+![A worker asks the scheduler for a job; the scheduler leases one that fits; the worker fetches the game and programs, flies, reports that it is still flying, then sends the recording and says it's done. After 90 seconds of silence the job goes back to the queue.](images/farm.drawio.svg)
+
+The worker always asks and the scheduler answers. A job that doesn't move is one of these:
+
+| What you see | Means | Look at |
+|---|---|---|
+| `not flown:` with a reason | No machine fits: trust, mod, seats or system | `farm.py status`, then [qualify the machine](worker-qualification.md) if it's trust |
+| `waits:` after a machine | That machine is busy, paused, on battery or short of memory or disk | Wait, or change `worker.json` |
+| Running, but the worker is silent | After 90 seconds the job goes back into the queue | `worker.log` and `load.tsv`, see [Diagnose a waiting or silent flight](stuck-job.md) |
+
+Trust is given apart for drawn fights and for each speed.
 
 > [!CAUTION]
 > A worker runs programs that the scheduler sends. Whoever controls the scheduler's PC, or holds a worker's key, can run
@@ -74,15 +84,8 @@ A Linux machine can work as well, running the games under Proton with `tools/far
 
 ## Trust a worker first
 
-A new machine's results don't count until it has flown known scenes with the known verdicts:
-
-```powershell
-python tools\farm\farm.py qualify <name> --state <farm> --bin <bin-folder> --out <new-folder> --reference <original-runs>
-```
-
-It flies `controls`, `deaths` and `ram` on both servers on that machine and holds them against original runs flown on
-the scheduler's PC with the same programs. It needs 30 reference runs of each scene, from at least three separate
-sittings. Trust is per machine and per speed. Qualify again after its Windows or hardware changes.
+A new machine's results don't count until it has flown known scenes with the known verdicts, and trust is per machine,
+per speed or drawn mode, and per game copy. See [Commission and retire a worker](worker-qualification.md).
 
 ## Fly jobs
 
@@ -114,8 +117,12 @@ python tools\farm\farm.py bots --state <farm> --bin <bin-folder> --out <results-
 | `farm.py report --since 24h` | fights, halts and load, with farm names only |
 | `farm.py campaign ...` | long sessions on every worker |
 
+A job's **queue age** runs from when you hand it in, and its **active time** from when a machine takes it. A job can be
+old without anything being wrong. To find out, see [Diagnose a waiting or silent flight](stuck-job.md).
+
 A run that didn't fly, or that counts neither way at speed, is flown again, at most three tries, each in its own folder.
-A run from a machine that isn't trusted says `machine trusted: false` in its `run.json`.
+A try that broke off is sent home too where it can be; keep it, and count it as not flown. A run from a machine that
+isn't trusted says `machine trusted: false` in its `run.json`.
 
 ## Check that it works
 

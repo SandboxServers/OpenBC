@@ -81,7 +81,7 @@ correct. Pass 1 confirms both stay LOCAL-ONLY on the stock host.
 
 ### Cross-references
 
-- Pass 1 source memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
+- Pass 1 source memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
 - Companion bug report (new): `20260529-repair-completion-silent-drop.md`
 - Companion bug report (new): `20260529-explosion-overemission.md`
 
@@ -175,7 +175,7 @@ Anchor xrefs:
 
 Full evidence chain with addresses and decompile excerpts:
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\networking-mid-tgmessage-cleanroom-validation-20260528.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/networking-mid-tgmessage-cleanroom-validation-20260528.md`
 
 This memo documents the v5 validation of the TGMessage routing spec against
 `docs/protocol/tgmessage-routing.md`. Headline finding: the "Automatic Relay (C++ Layer)"
@@ -306,11 +306,11 @@ Cross-references:
 ## Cross-References
 
 - **Pass 1 memo (binary-truth catalog, source of the 2026-05-29 revisions)**:
-  `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\networking-mid-tgmessage-cleanroom-validation-20260528.md`
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tgmessage-routing-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\protocol\tgmessage-routing.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\tgmessage-routing-cleanroom.md`
+  `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/networking-mid-tgmessage-cleanroom-validation-20260528.md`
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tgmessage-routing-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/protocol/tgmessage-routing.md`
+- STBC doc: `STBC-Dedicated-Server/docs/networking/tgmessage-routing-cleanroom.md`
 - Companion bug (new): `20260529-repair-completion-silent-drop.md` — REPAIR_COMPLETED + REPAIR_CANNOT_BE_COMPLETED not emitted (playability bug)
 - Companion bug (new): `20260529-explosion-overemission.md` — 0x29 per-tick emission audit
 - Related bug: `20260221-self-destruct-death-pipeline.md` (anomaly #2: spurious 0x14 on death)

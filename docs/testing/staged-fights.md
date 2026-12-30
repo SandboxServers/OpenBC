@@ -12,6 +12,15 @@ can do it too, if you have a [lab](build-the-lab.md).
 | Stock games only, to see what ends the original server | `tools/stock_fight.py` | yes, and Windows |
 | Stock games doing fixed steps | [`tools/stock_controls.py`](compare-with-the-original.md) | yes, and Windows |
 
+## What each route can show
+
+| Route | At most you can say | You can't say |
+|---|---|---|
+| Bots only | our server follows the rules the script works out, survives, leaves nothing behind | that a stock game or the original does the same |
+| Stock games against bots | what a stock game is told and does on each server | that two people would see it |
+| Stock games, drawn, compared | the two servers match for that scene and build | anything about other scenes |
+| Undrawn or faster | the same as drawn, for a scene [proven that way](rendering.md) | anything about the screen, or an unproven scene |
+
 ## Fly bots only
 
 Build first, then:
@@ -106,6 +115,7 @@ Both happened in these fights, and both would hit a player's game too:
 ## Related
 
 - [Run the test farm](test-farm.md)
+- [Grade an endurance campaign](endurance.md)
 - [Staged fights and measured values](../guides/staged-fights.md)
 
 *Applies to: `tools/staged_fights.py`, `tools/bot_fight.py`, `tools/soak.py`, `tools/long_run.py` and `tools/ladder.py`.*

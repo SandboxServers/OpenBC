@@ -33,7 +33,10 @@ In team modes each player chooses a team. In Defenders vs Attackers there's a st
 
 - **Points** come from damage. When a ship is destroyed, each player who damaged it gets one point for every 10 units
   of damage to its shields and hull. Damage to a ship that survives the round earns nothing.
-- **A kill** goes to the player who finishes the ship off.
+- **A kill** goes to the player who finishes the ship off. When a player's game reports its own death and names a
+  killer, the server gives the kill only if its records show that the named player damaged the ship's shields or hull.
+  Otherwise the death counts and nobody gets the kill
+  ([`server_dispatch.c`](../../src/server/server_dispatch.c), `g_damage_ledger`).
 - **A death** is counted for each ship a player loses.
 - **Collisions, planets and suns** give nobody points or a kill for the harm they do.
 - **Leaving** while you have a ship counts as losing it.
@@ -64,6 +67,10 @@ server adds up the damage of all players to their own teams during a round.
 | Too much team damage. | `friendly_fire_mode = "strict"`. |
 
 With no limit set, a Deathmatch round goes on until you stop the server.
+
+What has been compared with the original in each mode is listed under
+[Compatibility](../play/compatibility.md#game-modes). The names in the server browser column are the codes the server
+sends; we haven't checked every label a game shows for them.
 
 ## The next round
 

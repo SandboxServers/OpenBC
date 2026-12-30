@@ -10,7 +10,23 @@ flies in it.
 > [the unit and integration tests](unit-and-integration-tests.md) and the bot-only fights in
 > [Run fights with nobody at the PC](staged-fights.md#fly-bots-only).
 
-![A script gives orders to three game copies on one Windows PC.](images/lab.drawio.svg)
+![On one Windows PC, lab scripts drive one host, the original or openbc-server, and two player copies, Alpha and Beta, over dashed control lines; the games play against the host over thick lines. Reports are kept in a run folder outside the game copies.](images/lab.drawio.svg)
+
+A comparison changes one thing: whether the original server (`dedi`) or openbc-server holds the game. The two player
+copies, scene, pilot and clock helper stay the same. In the picture, the thick lines are the game's own traffic and the
+dashed ones are the scripts giving orders and reading reports.
+
+## What belongs to whom
+
+| Part | Whose | May you share it? |
+|---|---|---|
+| Your installed game | yours | no, and the lab never changes it |
+| The three copies | yours, disposable | no |
+| The lab's scripts, pilot and launcher | the repository | yes |
+| Run folders | your experiment | only your own logs and numbers, without addresses or names; no game files |
+| Rows in `docs/validation` | the record | yes |
+
+**Without the game** you can still contribute: the tests, bot-only fights and reading the records need none.
 
 ## Prerequisites
 
@@ -77,6 +93,11 @@ firewall access. The original server takes one player from each address, so give
 `<bin-folder>` is where your built programs are. Each window prints what its pilot reports: the server's should reach a
 `state` of `hosting`, and the player's one of `flying`. The same lines are in `dedi.log` and `alpha.log`. If a game
 crashed, it left `stbc.RPT` in its own folder.
+
+## Restore the lab
+
+The copies are disposable. If one is broken, stop all games, delete that copy and make it again from your installed
+game, with steps 2 to 4 above. Run folders are apart from the copies and stay.
 
 ## Draw nothing, so games are cheap
 

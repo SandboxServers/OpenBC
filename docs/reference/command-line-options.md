@@ -2,16 +2,26 @@
 
 This page lists every option of `openbc-server` and `openbc-bot`.
 
+Jump to: [server](#openbc-server) · [bot](#openbc-bot) · [environment variables](#environment-variables).
+If the server won't start, look up its message in [Messages and exit codes](diagnostics.md).
+
 ## openbc-server
 
 ```text
 openbc-server [options]
 ```
 
+The smallest command for a first test, from the OpenBC folder, keeps the server off the public lists:
+
+```sh
+openbc-server --no-master
+```
+
 - An option wins over [server.toml](server-toml.md). A default below is what you get with neither.
 - A word that isn't an option, or an option without its value, stops the server before it starts.
 - A number out of range stops the server too.
 - When you repeat an option, the last one counts. `--master` and `--telemetry-tag` are the exceptions: each one adds another.
+- The order things happen in at start is in [Startup order](startup-contract.md).
 - Paths are read from the folder you start the server in. See [Files and folders](files-and-folders.md).
 
 ### Game and players
@@ -53,7 +63,7 @@ openbc-server [options]
 |---|---|---|
 | `--master <host:port>` | built-in list | Announces the server to this master server instead. Repeat it for more, up to 16. |
 | `--no-master` | off | Announces the server to no master server. |
-| `--no-lan` | off | Leaves the local search port alone, so the server doesn't show in a local network search. It can't be combined with `-p` set to that port. |
+| `--no-lan` | off | Leaves the extra search port 6500 alone. It doesn't hide the server: the game port still answers, and the game's own search asks UDP 22101 to 22201. It can't be combined with `-p` set to that port. |
 | `--lan-port <port>` | `6500` | Answers local searches on this port instead. It's meant for tests. |
 
 ### Logging and recording
@@ -98,6 +108,12 @@ Telemetry is off until you name a place for it. See [Telemetry](../telemetry/REA
 
 ```text
 openbc-bot --join <host>[:<port>] [options]
+```
+
+The smallest command, with the server on the same PC:
+
+```sh
+openbc-bot --join 127.0.0.1
 ```
 
 An option that takes a list has its values separated by commas, one for each bot. A short list starts over. A word

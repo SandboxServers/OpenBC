@@ -7,60 +7,66 @@
 - The server reads `server.toml` from the folder you start it in, or the file you name with `--config`.
 - Without `--config`, a missing file is fine.
 - A [command-line option](command-line-options.md) wins over the file.
-- A file that can't be parsed, is larger than 1 MB, or has a number out of range stops the server. The message says
-  what's wrong.
-- An unknown section or key, or a value of the wrong kind, is warned about and passed over.
+- A file that can't be parsed or read, or is larger than 1 MB, stops the server. The message says what's wrong.
+- A whole-number key with a value out of range, or with something that isn't a whole number, stops the server.
+- An unknown section or key, or a value of the wrong kind for any other key, is warned about and passed over. The
+  default applies.
 - Text longer than the server can hold is cut short, with a warning.
+- A list longer than its limit loses the extra entries, with a warning.
+- The file is read once, at start. Restart the server after you change it. Only the [ban list](files-and-folders.md#ban-list)
+  is read again while the server runs.
+- Every setting is for the one server that reads the file. A round or a player can't have its own.
 
 ## `[server]`
 
-| Key | Default | Values | What it does |
-|---|---|---|---|
-| `port` | `22101` | 1 to 65535 | UDP port the server listens on. |
-| `max_players` | `9` | 1 to 9 | Seats, one of them the server's own. |
-| `name` | `"OpenBC Server"` | text | Name shown in server browsers. |
-| `password` | `""` | text | Password players must give. Empty means none. |
-| `log_level` | `"info"` | `quiet`, `error`, `warn`, `info`, `debug`, `trace` | How much is logged. |
-| `log_file` | `""` | path | Log file. Empty means a new file for each start. |
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `port` | `22101` | 1 to 65535 | UDP port the server listens on. | `-p` |
+| `max_players` | `9` | 1 to 9 | Seats, one of them the server's own. | `--max` |
+| `name` | `"OpenBC Server"` | text | Name shown in server browsers. | `-n` |
+| `password` | `""` | text | Password players must give. Empty means none. | `--password` |
+| `log_level` | `"info"` | `quiet`, `error`, `warn`, `info`, `debug`, `trace` | How much is logged. | `--log-level`, `-q`, `-v`, `-vv` |
+| `log_file` | `""` | path | Log file. Empty means a new file for each start. | `--log-file` |
 
 ## `[game]`
 
-| Key | Default | Values | What it does |
-|---|---|---|---|
-| `map` | `"Multiplayer.Episode.Mission1.Mission1"` | mission name | [Game mode](game-modes-and-scoring.md). |
-| `system` | `1` | 1 to 9 | [Star system](game-modes-and-scoring.md#star-systems). |
-| `time_limit` | `-1` | 1 to 254, or -1 | Minutes in a round. -1 means none. |
-| `restart_after` | `30` | 0 to 86400 | Seconds from the end of a round to the next. 0 means no new round while anyone stays. |
-| `frag_limit` | `-1` | 1 to 254, or -1 | Ends the round at this many times 10,000 points. -1 means none. |
-| `collision_damage` | `true` | `true`, `false` | Ships take damage when they collide. |
-| `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. |
-| `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. |
-| `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. |
-| `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. |
-| `friendly_fire_warning_points` | `100.0` | number | In `warning` and `strict`, team damage that brings a warning. 0 or less turns it off. |
-| `difficulty` | `1` | 0 to 2 | Not used yet. |
-| `respawn_time` | `10` | 0 to 3600 | Not used yet. |
-| `mode_file` | `""` | path | Not used yet. |
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `map` | `"Multiplayer.Episode.Mission1.Mission1"` | mission name | [Game mode](game-modes-and-scoring.md). | `-m` |
+| `system` | `1` | 1 to 9 | [Star system](game-modes-and-scoring.md#star-systems). | `--system` |
+| `time_limit` | `-1` | 1 to 254, or -1 | Minutes in a round. -1 means none. | `--time-limit` |
+| `restart_after` | `30` | 0 to 86400 | Seconds from the end of a round to the next. 0 means no new round while anyone stays. | `--restart-after` |
+| `frag_limit` | `-1` | 1 to 254, or -1 | Ends the round at this many times 10,000 points. -1 means none. | `--frag-limit` |
+| `collision_damage` | `true` | `true`, `false` | Ships take damage when they collide. | `--no-collision` |
+| `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
+| `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. | `--friendly-fire` |
+| `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. | none |
+| `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. | none |
+| `friendly_fire_warning_points` | `100.0` | number | In `warning` and `strict`, team damage that brings a warning. 0 or less turns it off. | none |
+| `difficulty` | `1` | 0 to 2 | Not used yet. | none |
+| `respawn_time` | `10` | 0 to 3600 | Not used yet. | none |
+| `mode_file` | `""` | path | Not used yet. | none |
 
 ## `[data]`
 
-| Key | Default | Values | What it does |
-|---|---|---|---|
-| `registry` | `""` | path | [Ship data](ship-data.md) folder or file. Empty means the one in `data/`. |
-| `manifest` | `""` | path | Manifest of the game files players must have. Empty means the one in `manifests/`. |
-| `mod_packs` | `[]` | list of paths, up to 8 | Not used yet. |
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `registry` | `""` | path | [Ship data](ship-data.md) folder or file. Empty means the one in `data/`. | `--data` |
+| `manifest` | `""` | path | Manifest of the game files players must have. Empty means the one in `manifests/`. | `--manifest` |
+| `mod_packs` | `[]` | list of paths, up to 8 | Not used yet. | none |
 
 ## `[gamespy]`
 
 These keys set how the server is found.
 
-| Key | Default | Values | What it does |
-|---|---|---|---|
-| `enabled` | `true` | `true`, `false` | `false` does what `--no-master` and `--no-lan` do. |
-| `lan_discovery` | `true` | `true`, `false` | `false` does what `--no-lan` does. |
-| `master` | `[]` | list of `"<host>:<port>"`, up to 16 | Master servers to use. Empty means `masterserver.txt`, or the built-in list. |
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `enabled` | `true` | `true`, `false` | `false` does what `--no-master` and `--no-lan` do. | `--no-master` with `--no-lan` |
+| `lan_discovery` | `true` | `true`, `false` | `false` does what `--no-lan` does: it closes port 6500 and doesn't hide the server. | `--no-lan` |
+| `master` | `[]` | list of `"<host>:<port>"`, up to 16 | Master servers to use. Empty means `masterserver.txt`, or the built-in list. | `--master` |
 
 `--master` on the command line replaces the list and turns announcing back on. `--lan-port` turns local search back on.
+`--no-master` and `--no-lan` hold whatever the file says.
 
 ## `[master]`
 
@@ -72,17 +78,17 @@ These keys set how the server is found.
 
 Telemetry is off while `address` is empty. See [Telemetry](../telemetry/README.md).
 
-| Key | Default | Values | What it does |
-|---|---|---|---|
-| `address` | `""` | `file:<path>` or `http://<host>:<port>` | Where to tell what the server does. |
-| `user` | `""` | text | User name for the store. |
-| `password` | `""` | text | Password for the store. |
-| `key` | `""` | text | Key that names and addresses are hashed with. |
-| `run` | `""` | text | Names this session. Empty means one is made up. |
-| `machine` | `""` | text | Names this PC. |
-| `scene` | `""` | text | Says what is being played. |
-| `build` | `""` | text | Says which build this is. |
-| `personal` | `false` | `true`, `false` | Sends names, addresses and message contents as they are. |
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `address` | `""` | `file:<path>` or `http://<host>:<port>` | Where to tell what the server does. | `--telemetry` |
+| `user` | `""` | text | User name for the store. | `--telemetry-user` |
+| `password` | `""` | text | Password for the store. | none |
+| `key` | `""` | text | Key that names and addresses are hashed with. | none |
+| `run` | `""` | text | Names this session. Empty means one is made up. | `--telemetry-run` |
+| `machine` | `""` | text | Names this PC. | `--telemetry-machine` |
+| `scene` | `""` | text | Says what is being played. | `--telemetry-scene` |
+| `build` | `""` | text | Says which build this is. | `--telemetry-build` |
+| `personal` | `false` | `true`, `false` | Sends names, addresses and message contents as they are. | `--telemetry-personal` |
 
 ## `[[modules]]`
 
@@ -96,6 +102,17 @@ Each `[[modules]]` section loads one module, up to 16. See [Module guide](../mod
 | `config` | `{}` | table, up to 32 keys | Settings the module reads. |
 
 A module that can't be loaded, or has neither `dll` nor `lua`, stops the server.
+
+## Which wins
+
+The built-in default comes first, the file replaces it, and an option replaces the file
+([Startup order](startup-contract.md)). With `port = 22110` in the file:
+
+| You start | The server listens on |
+|---|---|
+| `openbc-server` | 22110 |
+| `openbc-server -p 22120` | 22120 |
+| `openbc-server --config <missing>` | Nothing: it stops, because the file you named isn't there. |
 
 ## Example
 
@@ -112,6 +129,9 @@ time_limit = 20
 [gamespy]
 enabled = false                # friends join by address
 ```
+
+With this file the start shows `Listening on port 22101 (8 max players)`, the ninth seat being the server's own, and
+`Server name: Friday night | System: Multi3 (TDM)`.
 
 *Applies to the main branch. There are no releases yet.*
 

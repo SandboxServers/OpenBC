@@ -3,7 +3,20 @@
 openbc-server is a single program that does the job of the host in a Bridge Commander multiplayer game, without the
 game. Unchanged Bridge Commander 1.1 games join it over the network, and it needs no game installed.
 
-![openbc-server between the players and the master servers, with the files it reads and writes](images/server-architecture.drawio.svg)
+![Stock games and openbc-bot talk to openbc-server over UDP. On the server computer, the network part, the simulation with the starbase and the sending part work in turn; the server reads its files, writes logs and, only if asked, sends telemetry. Master servers are optional.](images/server-architecture.drawio.svg)
+
+## What runs where
+
+| Thing | Where it runs |
+|---|---|
+| A player's game | On the player's computer. It flies the player's ship. |
+| openbc-server | On one computer. It keeps the shared copy of every ship. |
+| A [bot](bots.md) | A separate program, `openbc-bot`, that joins over the network like a player. |
+| The starbase in the starbase mission | Inside the server. It has no computer or connection of its own. |
+| Master servers | Elsewhere on the internet. Optional: `--no-master` keeps you off them. |
+| Telemetry collector | Wherever you point it. Off unless you name one. |
+
+A game needs no bot, no recorder and no collector.
 
 ## The parts
 
@@ -13,21 +26,32 @@ game. Unchanged Bridge Commander 1.1 games join it over the network, and it need
 | Joining and relaying | Gives a newcomer a seat, checks the password, the ban list and the game files, and passes messages between players. |
 | Simulation | Keeps its own copy of every ship: power, weapons, shields, damage, repair, cloak, tractor beam and score. |
 | Sending | Collects what each player needs to know and sends it in bundles. |
+| Writers | Separate threads that write the logs and recordings, so the game doesn't wait for the disk. |
 
-The server runs these in one loop, about 30 times a second. It hands the writing of logs and recordings to separate
-threads, so that a slow disk doesn't hold up the game.
+## One turn of the loop
+
+One loop runs the game. It reads every waiting packet as soon as it can, and about 30 times a second it does one tick,
+in this order:
+
+![Packets are read as they arrive and replies queued. Each tick then runs seven phases: clock, each ship, world, shots, views, time limit, send.](images/server-tick.drawio.svg)
+
+1. Advances the game clock and, about once a second, drops silent players and tells the master servers.
+2. For each ship: power, movement, planets and nebulae, shields, weapon charge, phasers, cloak, repair, tractor beam.
+3. The starbase, burning wrecks, players waiting for a seat, and ships pushing apart.
+4. Moves every torpedo and pulse shot.
+5. Works out what each player is told about each ship.
+6. Checks the time limit.
+7. Sends what is queued for each player, and sends again what wasn't acknowledged in time.
+
+Weapon charge and repair step three times a second, and power is generated once a second. The order is in
+[`main`](../../src/server/main.c).
 
 ## Who decides what
 
 Each player's game flies its own ship and tells the server where it is. The server follows that, and decides what
-happens to the ship:
-
-- Whether a shot hits, which shield takes it, and what it damages.
-- Where torpedoes fly.
-- How power, repairs and cloaking proceed.
-- Who gets the points.
-
-In the starbase mission, the server also flies the starbase. No player owns it.
+happens to the ship: whether a shot hits and what it damages, where torpedoes fly, how power and repairs go, and who
+gets the points. See [Who decides what](who-decides-what.md), and
+[Where each decision is made](../papers/authority.md) for the detail.
 
 > [!IMPORTANT]
 > The server can only referee when it has ship data. If it finds none in `data/`, it passes messages on and leaves
@@ -38,7 +62,7 @@ In the starbase mission, the server also flies the starbase. No player owns it.
 | Port | Used for |
 |---|---|
 | UDP 22101 | The game, server browser questions, and messages to the master servers. You can change it with `-p`. |
-| UDP 6500 | Server browser questions on your local network. `--no-lan` leaves this port closed. |
+| UDP 6500 | An extra port for local search questions. `--no-lan` closes it; the game port still answers. |
 
 By default the server registers with public master servers, so it appears in the public server list. To stay off the
 list, start it with `--no-master`.

@@ -31,6 +31,35 @@ Put a file named `telemetry.on` in the `data` folder beside your programs (`<bin
 
 Keep the settings file outside the repository.
 
+## Follow one shot to its damage
+
+A torpedo or pulse has its own number, `shot`, on its launch, flight, hit and damage. `proc` and `seq` name one event,
+and `trace` ties together what one packet or shot led to. A ship has its own number too, `ship`.
+
+```bash
+python tools/telemetry/store.py --config <settings-file> ask "SELECT ts, game_time, event, ship, ship_other, shot, n FROM openbc.events WHERE run = 'my-flight' AND shot = <number> ORDER BY ts"
+```
+
+Expect `shot.launch`, `shot.state` while it flies, `shot.end`, and where it did damage a `hit`. The `shield.absorb` and
+`damage.system` rows of that moment may not carry the number: find them by ship and time. A missing step is either something that didn't happen or a row that didn't arrive: check the
+loss counters first. Phaser damage has no flying shot; look for `phaser.damage` and `hit` by ship and time. The fields
+are in [events.md](../telemetry/events.md).
+
+Keep two times apart. `game_time` is the server's, and says what the rules saw. `ts` is the machine's clock, and says
+when a row was made. The original's rows are on the games' clock with hull in per cent. Line the two servers up by
+events, not by time of day. See [Time alignment and missing observations](clocks.md).
+
+## When counts disagree
+
+| You see | Check |
+|---|---|
+| The server's log and the store differ | `telemetry.lost`, gaps in `seq`, a spool file not yet loaded |
+| A run has rows but no `telemetry.end` | it was cut off: the tail can't be counted |
+| Two flights share a run name | tell them apart by `proc` |
+| Totals include odd numbers | modded flights: query the `unmodded_` views |
+
+Don't settle a difference from a store with missing rows. Fly again.
+
 ## Get the original's side
 
 The original server sends no telemetry. The lab's pilot writes logs, and this turns them into the same events ours
@@ -97,6 +126,8 @@ says so when it stops.
 ## Related
 
 - [Telemetry settings and retention](../telemetry/README.md)
+- [Follow telemetry to storage](../operations/collector.md)
+- Before you share a file, see [Privacy and telemetry](../host/privacy-and-telemetry.md)
 - [Compare OpenBC with the original](compare-with-the-original.md)
 
 *Applies to: openbc-server, openbc-bot and `tools/telemetry/`.*

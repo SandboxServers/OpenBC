@@ -5,7 +5,26 @@ and let the grader compare what the players saw.
 
 You need a [lab](build-the-lab.md), which takes your own legitimate copy of the game and Windows.
 
-![One scene, run several times on each server, graded against each other.](images/comparison.drawio.svg)
+![One scene is flown three times or more on the original and on openbc-server. If the runs are fit to judge, the grader compares them against the original's own scatter and says matched, different or to be confirmed. If not, there is no verdict.](images/comparison.drawio.svg)
+
+Fit to judge means the runs are alike and finished, the thing you test happened, and the original agrees with itself.
+Otherwise you get `NO COMPARISON` or `INCONCLUSIVE`: fix the cause and fly again. After `TO BE CONFIRMED`, fly two more
+of ours. How far the original varies from itself is in [stock-scatter.md](../validation/stock-scatter.md).
+
+For your first time, follow one short example: [Compare one reproducible encounter](first-pair.md).
+
+Before the grader's verdict means anything, the two sides have to be alike: same scene and version, game copy, pilot,
+clock helper, kind of other player and link; every step flown; and the original steady against itself. Three runs in
+which the thing never happened are three runs of nothing.
+
+## A rejected pair and a usable one
+
+| Record | What happened | Verdict |
+|---|---|---|
+| `e1-controls` of [LAB-02](../validation/pages/checks/LAB-02.md) | the original ran on map 3 and ours on map 1. 29 of 34 steps came out the same | `Inconclusive`: it proves nothing either way |
+| `typed1` to `typed3` of [HOST-10](../validation/pages/checks/HOST-10.md) | same roster script, names and setup on both, every player told the same names | `Matched` for that variant, on that build |
+
+A high share of equal steps doesn't rescue a pair that isn't alike.
 
 ## What a scene is
 
@@ -165,6 +184,9 @@ with `--help` for its options.
 
 ## Related
 
+- [Variation and replication](statistics.md)
+- [When headless or accelerated evidence counts](rendering.md)
+- [Time alignment and missing observations](clocks.md)
 - [What "proven" means](what-proven-means.md)
 - [Read the validation records](read-the-validation-records.md)
 

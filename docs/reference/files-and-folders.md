@@ -3,29 +3,41 @@
 The server looks for its files in the folder you start it from, not the folder the program is in. Start it from the
 OpenBC folder, or name each file with an [option](command-line-options.md).
 
+## How paths are read
+
+- A path in an option or in `server.toml` that isn't absolute starts at the folder you started in. It doesn't start
+  at the folder of the settings file.
+- `--config` names the settings file itself. Nothing else moves with it.
+- A module path in `server.toml` has to be relative, without `..`. Write it with a folder, such as
+  `modules/<name>.so`: a bare name is looked up where the system keeps its libraries.
+
 ## What the server reads
 
-| File or folder | What it is | If it's missing |
-|---|---|---|
-| `server.toml` | [Settings](server-toml.md). | The defaults apply. |
-| `manifests/*.json` | Manifest of the game files players must have. | Players aren't checked, and the server says so. |
-| `data/<set>/` | [Ship data](ship-data.md). | The server passes messages on and leaves damage to the players' games. |
-| `banlist.txt` | [Who may not join](#ban-list). | Nobody is banned. |
-| `masterserver.txt` | [Your own master servers](#master-server-list). | The built-in list applies. |
-| Module libraries | Named in `[[modules]]`. | The server doesn't start. |
+None of these is required to start. Without the manifest and the ship data the server does much less.
+
+| File or folder | What it is | If it's missing | Secret? | Keep at an upgrade? |
+|---|---|---|---|---|
+| `server.toml` | [Settings](server-toml.md). | The defaults apply. A file named with `--config` must exist. | If it holds a password or telemetry key | Yes. Compare it with the new one. |
+| `manifests/*.json` | Manifest of the game files players must have. | Players aren't checked, and the server warns. | No | Take the one that came with the program. |
+| `data/<set>/` | [Ship data](ship-data.md). | The server passes messages on and leaves damage to the players' games. | No | Take the one that came with the program. |
+| `banlist.txt` | [Who may not join](#ban-list). | Nobody is banned. A file named with `--banlist` must be readable. | Holds addresses | Yes |
+| `masterserver.txt` | [Your own master servers](#master-server-list). | The built-in list applies. | No | Yes |
+| Module libraries | Named in `[[modules]]`. | The server doesn't start. | No | Rebuild for the new server if it asks. |
 
 With more than one manifest or data set to choose from, the server doesn't start until you name one.
 
 ## What the server writes
 
-| File | When | Contents |
-|---|---|---|
-| `openbc-<date>-<time>.log` | Each start, unless `--no-log-file` | The log. The name uses your local time. |
-| The `--track` file | When asked | A tab-separated table of ships' positions and health. |
-| The `--record` file | When asked | What players send, for `openbc-replay`. |
-| The `file:` telemetry target | When telemetry is on | Events. A name ending in `.zst` is compressed. |
+| File | When | Contents | Secret? |
+|---|---|---|---|
+| `openbc-<date>-<time>.log` | Each start, unless `--no-log-file` | The log. The name uses your local time. | Addresses, names and chat |
+| The `--log-file` file | When asked | The log. Replaced at each start. | Addresses, names and chat |
+| The `--track` file | When asked | A tab-separated table of ships' positions and health. | Players' names |
+| The `--record` file | When asked | What players send, for `openbc-replay`. | Everything players send |
+| The `file:` telemetry target | When telemetry is on | Events. A name ending in `.zst` is compressed. | Names and addresses are hashed, unless `--telemetry-personal` |
 
-The server never removes old logs. Delete them yourself when you no longer need them.
+The server never removes old logs. Delete them yourself when you no longer need them. Look through any of these files
+before you give it to somebody; see [Privacy and telemetry](../host/privacy-and-telemetry.md).
 
 A log line looks like this: time since start, level, area, message.
 

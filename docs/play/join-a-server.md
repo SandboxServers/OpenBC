@@ -11,6 +11,8 @@ nothing to install.
 - On the internet: the server's address, from the host. On a local network you can search for it instead.
 - The password, if the host set one.
 
+A host can send you all of this in one message; see [Send a friend an invitation](../start/invite.md).
+
 ## Join
 
 1. In the game's multiplayer menu, choose to join a game.
@@ -32,10 +34,12 @@ them. If either ship is missing, see [My friend can't see my ship](friend-cant-s
 
 ## Leave and come back
 
-You can rejoin right away. The server remembers your score by your player name, so use the same name to get it back.
+You can come back after a few seconds. Within the same round, the server remembers your score by your player name, so
+use exactly the same name. See [Leave, reconnect or change ships](return.md).
 
 ## Related
 
+- [Your first shared round](first-round.md)
 - [Why was I refused?](why-was-i-refused.md)
 - [Differences from the original server](differences-from-the-original.md)
 

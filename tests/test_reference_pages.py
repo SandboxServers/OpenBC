@@ -5,7 +5,7 @@ import os
 import re
 import unittest
 
-from test_options import between, keys, read, server_table
+from test_options import between, keys, read, server_table, strings
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
@@ -200,6 +200,24 @@ class Others(unittest.TestCase):
             read_keys |= set(re.findall(r'json_get\(\w+, "(\w+)"\)',
                                         read("src", "shared", "game", name)))
         self.assertEqual(read_keys - set(ticked(page("ship-data.md"))), set())
+
+    def test_every_message_is_one_the_server_has(self):
+        said = []
+        for path, _, names in os.walk(os.path.join(ROOT, "src")):
+            for name in names:
+                if name.endswith(".c"):
+                    # one line for each run of adjacent literals, as C joins them
+                    for run in re.findall(r'(?:"(?:[^"\\\n]|\\.)*"\s*)+', read(path, name)):
+                        said.append(strings(run))
+        said = "\n".join(said)
+        told = 0
+        for cells in rows(page("diagnostics.md")):
+            if len(cells) < 4:
+                continue                               # the exit codes
+            for part in ticked(cells[0])[0].split("..."):
+                self.assertIn(part.strip(), said, cells[0])
+            told += 1
+        self.assertGreater(told, 30)
 
     def test_links_lead_somewhere(self):
         folder = os.path.join(ROOT, "docs", "reference")

@@ -1,0 +1,31 @@
+# Special effects and mission behavior
+
+On a modded game, what a mod's weapons and missions do by script on the host does not happen on OpenBC.
+
+## State on main
+
+| Part | On OpenBC |
+|---|---|
+| Looks: effects, explosions, models, sounds, menus | the player's own game does these |
+| Extra damage or drains a weapon applies by script on the host | not run |
+| Mission rules of the mod, waves and computer ships | not run; the server flies only the stock [starbase](../papers/matches/station.md) |
+| Messages a mod invents | not passed on to other players |
+| Cloak timings | the stock values, fixed |
+
+## When something is missing
+
+The server does not report that a mod's rule is absent. You see it only as a difference: a special weapon that does
+ordinary damage, or a mode that has no enemies. Compare against the original server with the same mod before you rely
+on a mode.
+
+## What has been observed
+
+One pair of runs with an experimental build and BC Remastered destroyed a ship by torpedoes only. The kill paid 1,653
+points on the original server and 980 on ours. This is one run each, not graded, and the cause has not been
+established. The record is in the lab, not in the repository.
+
+## Next step
+
+Fly each special weapon by itself on both servers and record shields, hull and power on two screens.
+
+*Applies to the main branch at `b1a00877`; the observation is from an experimental build of 29 December 2026.*

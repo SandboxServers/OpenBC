@@ -3,6 +3,9 @@
 The server takes every ship, weapon and map from the JSON files in `data/vanilla-1.1/`. This page lists what's in
 them. For what they're for, see [How the server checks files and knows the ships](../how-it-works/file-checks-and-data.md).
 
+Jump to: [ships](#ships) · [projectiles](#projectiles) · [files](#folder-layout). How the server loads them, and what
+happens to a missing file, is in [Profile metadata and schema](profile-format.md).
+
 ## Ships
 
 `--ship` of `openbc-bot` takes the name in the second column. Capital letters don't matter.

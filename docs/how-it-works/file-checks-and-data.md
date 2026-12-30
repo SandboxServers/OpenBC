@@ -1,9 +1,18 @@
 # How the server checks files and knows the ships
 
-openbc-server needs no game files. It checks players' files against a list of fingerprints, and it gets ships and
-maps from data files that come with OpenBC.
+openbc-server needs no game files. It checks players' files against a list of fingerprints, and it gets ships and maps
+from data files that come with OpenBC. These are two separate things, and a player can pass the first and still fail
+the second.
 
-![Tools make a manifest and data files from an installed game; the server compares a joining player's fingerprints with the manifest.](images/file-checks.drawio.svg)
+![Your game's file fingerprints meet the manifest in the file check, which admits you. Then your ship meets the ship data in the ship check; an accepted ship is passed on, and a friend seeing it turn is the proof. The tools that make both files are optional.](images/file-checks.drawio.svg)
+
+Read it from the top: passing the first check gets you in, passing the second gets your ship seen. You don't need the
+tools to host: OpenBC comes with the manifest and data files.
+
+| Artifact | Used by | Decides |
+|---|---|---|
+| The manifest | The file check, when a player joins | Whether the player gets in |
+| The ship data | The ship check and the simulation, when a player flies | Whether others see the ship, and what happens to it |
 
 ## The manifest
 
@@ -52,9 +61,18 @@ figures changes what the server does, but players whose games hold other figures
 Use `--data <folder>` to name another data folder. Support for mods is planned: the `mod_packs` setting is read but
 does nothing yet.
 
+## Passed the check, still invisible
+
+A player can pass the file check, pick a ship, see it on their own screen and be invisible to everyone else. The
+server refuses a ship that isn't in its data, may not be flown, or has other systems than the data lists. The file
+check can't see this, because it compares files and this compares the ship the game sends.
+[What happens when a player joins](a-player-joins.md#your-ship-on-your-screen-and-on-theirs) has the cases, and
+[I can fly, but my friend can't see my ship](../play/friend-cant-see-my-ship.md) has the fix and the two-person test.
+
 ## Next steps
 
 - [What happens when a player joins](a-player-joins.md)
+- [The file challenge and its limits](../papers/session/files.md), the technical paper
 
 *Applies to the main branch. There are no releases yet.*
 

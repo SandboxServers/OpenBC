@@ -3,12 +3,22 @@
 Friends on the internet reach your server only if UDP port 22101 gets through your router and your PC's firewall. On
 your own network, only the firewall matters.
 
+There are two ways in:
+
+1. **At home, by LAN search.** The friend's game asks your network on UDP ports 22101 to 22201. Your server answers on
+   its game port, 22101 by default, and the game is played on that port. The router isn't involved.
+2. **From the internet, by address.** The friend enters your public address. The router forwards UDP 22101 to your PC,
+   and the game is played on that port.
+
 ![A friend on the internet comes through the router's forwarded port; a PC at home finds it by LAN search.](images/ports.drawio.svg)
 
-| Port | Used for | Forward it on the router? |
+| Port (default) | Used for | Forward it on the router? |
 |---|---|---|
-| UDP 22101 | The game. | Yes. |
-| UDP 6500 | Searching the local network. | No. |
+| UDP 22101 | The game, and the game's own search. | Yes, for friends on the internet. |
+| UDP 6500 | A second port that answers searches. Optional. | No. |
+
+The search ports are read from the original's code. The game's search shouldn't need port 6500; `--no-lan` closes it.
+See [Public or private](public-or-private.md#who-can-find-the-server).
 
 ## Prerequisites
 
@@ -27,7 +37,7 @@ sudo ufw allow 22101/udp
 sudo ufw allow 6500/udp
 ```
 
-Other Linux firewalls need the same two UDP ports.
+The second rule is only for the optional port. Other Linux firewalls need the same.
 
 ## Forward the port on your router
 
@@ -44,13 +54,23 @@ Keep port 22101. We haven't checked how a player enters another port in the game
 
 Ask a friend outside your home to join by your public address. A test from inside your own network doesn't tell you.
 
-If it fails, compare your router's status page with what a "what is my address" website shows. If they differ, your
-internet provider shares one public address among several homes, and forwarding can't work. Ask the provider for a
-public address of your own.
+## It works at home but not from outside
+
+Work down this list. Watch the server's window for `Player connected from` while your friend tries.
+
+1. **The line appears:** the port is open. Read the lines after it; see [Troubleshooting](troubleshooting.md).
+2. **No line, and your friend used an address like `192.168...` or `10...`:** that's your local address. Send the public
+   one.
+3. **No line, and the public address is right:** check the forward rule (UDP, port 22101, your PC's current local
+   address) and the firewall rule.
+4. **Still no line:** compare the address on your router's status page with what a "what is my address" website shows.
+   If they differ, your internet provider probably shares one public address among several homes, and forwarding can't
+   work. Ask the provider for a public address of your own.
 
 ## Related
 
 - [Public or private](public-or-private.md)
 - [Troubleshooting](troubleshooting.md#a-friend-gets-no-answer)
 
-*Applies to the main branch (there are no releases yet), on Windows and Linux.*
+*Applies to the main branch (there are no releases yet), on Windows and Linux. We haven't run a recorded test through a
+router from outside.*

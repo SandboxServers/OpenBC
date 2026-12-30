@@ -1,7 +1,7 @@
 # Why openbc-server works the way it does
 
-openbc-server aims to be indistinguishable from the original server to a stock game, while running unattended and
-shipping no game files. Where those aims pull apart, the choice is written down.
+openbc-server aims to look like the original server to a stock game, while running unattended and shipping no game
+files. Where those aims pull apart, the choice is written down.
 
 ## The wire protocol is the contract
 
@@ -18,31 +18,40 @@ flies your ship, as with the original, so controls feel the same. See [Who decid
 The server needs no installed game. Figures live in data files and file checks use fingerprints. The price: where the
 original sends a player its own copy of a changed script, openbc-server can only refuse.
 
-## One small C program
+## One small C program, one game loop
 
 The server is written in C, builds with Make, and aims at Windows, Linux and macOS. One loop runs the game on a fixed
-33 millisecond grid, because some system clocks tick too coarsely to time each step from the last one. Logs and
-recordings are written by separate threads, so a slow disk doesn't stall a game.
+33 millisecond grid, because some system clocks tick too coarsely to time each step from the last one.
+
+Logs and recordings are written by separate threads through queues of a fixed size. The console queue holds 256 KiB
+and the log file queue 8 MiB. When a queue is full, the server drops the line, counts it, and says so in the log, at
+most once a minute. That means a slow disk normally costs you log lines, not game time. It isn't a guarantee: if a
+writer thread can't be started, the file is written directly and a slow disk can hold up the game, and the server
+warns you. It also logs any tick that takes longer than 33 milliseconds.
 
 ## Made to run unattended
 
-Nobody sits at a dedicated server, so it does some things the original doesn't:
+Nobody sits at a dedicated server, so it does some things the original doesn't. The dates and reasons come from the
+[list of differences we keep on purpose](../validation/deliberate-differences.md). That list records who decided and
+why, but no condition for undoing a choice.
 
-| Behaviour | Why |
-|---|---|
-| The next round starts by itself; `--restart-after 0` turns this off. | Stock games have no button for it. |
-| Players who arrive after a round wait for the next one. | A full restart shouldn't be needed to fill seats. |
-| A ban also applies to the address the packets come from. | A game can state any address. |
-| A wreck can be removed early when it would spoil the next ship; `--keep-wrecks` turns this off. | A defect of the original can hide or throw the new ship. |
-| A returning player keeps their score. | The original's scripts say this was intended. |
+| Behaviour | Instead of | Why | Decision |
+|---|---|---|---|
+| Players who arrive after a round wait for the next one. | The original closes until its operator restarts it. | A full restart shouldn't be needed to fill seats. | DIFF-04, 2026-12-28 |
+| A ban also applies to the address the packets come from. | Only the address the game states. | A game can state any address. | DIFF-05, 2026-12-28 |
+| A returning player keeps their score. | It starts at zero. | The original's scripts say it was meant to be kept. | DIFF-01, 2026-12-27 |
+| A wreck can be removed early when it would spoil the next ship; `--keep-wrecks` turns this off. | The wreck stays. | A defect of the original can hide or throw the new ship. | DIFF-13, 2026-12-28 |
 
-The full lists are in [differences we keep on purpose](../validation/deliberate-differences.md) and
-[defects of the original](../validation/original-defects.md).
+The next round also starts by itself after 30 seconds; `--restart-after 0` turns this off. The server's code says why:
+stock games have no button for it. That list has no entry for this one, so no decision record is linked here.
+
+What the original gets wrong and what we do about each is in [defects of the original](../validation/original-defects.md).
 
 ## Evidence before claims
 
 Passing our own tests shows that the server does what we meant, not what the original does. A behaviour counts as
-matching only when the evidence says so. See [Validation](../validation/README.md).
+matching only when the evidence says so. See [Validation](../validation/README.md) and
+[What can legitimately be inferred](../papers/evidence.md).
 
 ## Next steps
 

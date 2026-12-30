@@ -1,13 +1,14 @@
 # Run the server as a service
 
-A service starts your server with the PC and restarts it if it fails. On Linux, use systemd. OpenBC has no Windows
-service, so on Windows you can start it when you sign in.
+A Linux service starts your server with the PC and starts it again if it fails. OpenBC has no Windows service; on
+Windows you can [start it when you sign in](windows-sign-in.md).
 
 ## Prerequisites
 
-A server that [works when you start it yourself](README.md). Stop it first, so the port is free.
+- A Linux PC that uses systemd.
+- A server that [works when you start it yourself](quickstart-linux.md). Stop it first, so the port is free.
 
-## Linux
+## Set it up
 
 1. Create the service file:
 
@@ -33,8 +34,8 @@ A server that [works when you start it yourself](README.md). Stop it first, so t
    WantedBy=multi-user.target
    ```
 
-   `WorkingDirectory` matters: the server looks there for its files. `--no-log-file` leaves the log to the system's
-   journal. Remove `--no-master` for a [public server](public-or-private.md).
+   `WorkingDirectory` matters: the server looks there for its files. Remove `--no-master` for a
+   [listed server](public-or-private.md).
 
 3. Start it now and at every boot:
 
@@ -43,22 +44,66 @@ A server that [works when you start it yourself](README.md). Stop it first, so t
    sudo systemctl enable --now openbc
    ```
 
-**Check:** `systemctl status openbc` says `active (running)`. `journalctl -u openbc -f` shows the log.
+## Check that it works
 
-`sudo systemctl stop openbc` stops it and tells the players first. A service takes no typed commands, so you can't
-`kick`.
+```bash
+systemctl status openbc
+sudo journalctl -u openbc -b
+```
 
-## Windows
+The status says `active (running)`, and the journal shows the three startup lines from the
+[quickstart](quickstart-linux.md#check-that-it-works).
 
-1. Press Windows+R, type `shell:startup` and press Enter.
-2. Right-drag your `start.bat` into that folder and choose **Create shortcuts here**.
-3. Set the PC not to sleep, in **Settings**, **System**, **Power**.
+Then restart the PC and run the two commands again. That shows the server comes back by itself.
 
-The server now starts when you sign in, in a window you can see and type into. It doesn't start before you sign in,
-and it isn't restarted if it stops.
+## Stop, start and restart
 
-**Check:** sign out and in again. The server's window opens.
+```bash
+sudo systemctl stop openbc
+sudo systemctl start openbc
+sudo systemctl restart openbc
+```
 
-*Applies to the main branch (there are no releases yet), on Windows and Linux.*
+Stopping tells the players first. A restart ends the running game, and scores aren't kept. Restart after you change
+`server.toml`. A service takes no typed commands, so you can't `kick`; use the
+[ban list](passwords-and-bans.md#refuse-the-next-join) to keep somebody out from their next join.
+
+## Where the output goes
+
+With `--no-log-file`, everything the server prints goes to the system's journal: the startup lines, the log and error
+messages. To follow it, or to copy one day's lines without dates and your PC's name:
+
+```bash
+sudo journalctl -u openbc -f
+sudo journalctl -u openbc --since today -o cat
+```
+
+## If it doesn't stay running
+
+When the server can't start, for example because the port is taken or the settings are wrong, systemd tries a few times
+and then gives up. The journal says why. Fix the cause, then:
+
+```bash
+sudo systemctl reset-failed openbc
+sudo systemctl start openbc
+```
+
+## Turn it off again
+
+```bash
+sudo systemctl disable --now openbc
+```
+
+To remove it altogether, delete `/etc/systemd/system/openbc.service` and run `sudo systemctl daemon-reload`. You can
+then start the server by hand as in the [quickstart](quickstart-linux.md), from the same folder.
+
+## Related
+
+- [Read the log](read-the-log.md)
+- [Upgrade and roll back](upgrade-and-roll-back.md)
+
+*Applies to the main branch (there are no releases yet), on Linux. The unit file passed `systemd-analyze verify`, and
+starting, restarting, stopping and the journal were tried with a temporary user service under WSL. Start at boot wasn't
+tried.*
 
 <!-- to revisit when in main: server.toml setting: unlisted but found at home -->

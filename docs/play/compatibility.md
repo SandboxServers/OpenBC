@@ -1,39 +1,65 @@
 # Compatibility
 
-What you can join with and play, and how far each part has been checked.
+You can join an OpenBC server with an unchanged Bridge Commander 1.1; mods are experimental and nothing about them is
+promised.
+
+This page is about the server on the main branch, read at commit `b1a00877` on 2026-12-29. There are no releases, so
+another commit may behave differently. For the server's platforms and builds, see the
+[version and platform matrix](../reference/compatibility.md).
 
 ## Game and computers
 
 | Item | Status |
 |---|---|
-| Bridge Commander 1.1, unchanged | Supported. |
-| Other game versions | Not tried. |
+| Bridge Commander 1.1, unchanged | What the server is made and compared for. |
+| Other game versions | Not tried ([JOIN-19](../validation/pages/checks/JOIN-19.md)). |
 | Players per server | Up to eight. |
-| Server on Windows or Linux | Supported. The server needs no game installed. |
-| Server on macOS | Builds, but nobody has run it by hand. |
+| Server on Windows or Linux | Built and run. The server needs no game installed. |
+| Server on macOS | Built online. Nobody has run it by hand or joined it with a game. |
+
+## Getting in is three steps
+
+Each step can succeed while the next one fails.
+
+| Step | What it shows | What it doesn't show |
+|---|---|---|
+| The file check passes | The files the server checks match. | That your ship will be accepted. |
+| The server accepts your ship | The host's log says `ship initialized:`. | That another player sees it properly. |
+| Another player targets your ship and watches it turn | You're flying together. | That every weapon and rule behaves as on the original. |
 
 ## Ways to find a server
 
 | Way | Status |
 |---|---|
-| Local network search | Tried with the stock game. |
+| Local network search | Tried with the stock game ([HOST-03](../validation/pages/checks/HOST-03.md)). |
 | Join by address | Tried with the stock game. |
 | Internet server list | The server announces itself to master servers. Not tried with the stock game. |
 
 ## Game modes
 
-| Mode | Status |
-|---|---|
-| Deathmatch | Works. Still being compared with the original, including a match played to a winner. |
-| Team deathmatch | Matches the original with two players. More players, changing sides and a winner are still to be tried. |
-| Faction deathmatch (Federation against the others) | Choosing sides hasn't been tried. |
-| Starbase defense | Works in the situations tried. A whole match hasn't been played through. |
+| Mode | What has been compared with the original | Not yet |
+|---|---|---|
+| Deathmatch | Three players and a change of side behave alike ([MODE-02](../validation/pages/checks/MODE-02.md)). | A match played to a winner. |
+| Team deathmatch | Two players match ([MODE-03](../validation/pages/checks/MODE-03.md)). | Three players, changing sides, a winner. |
+| Faction deathmatch | Nothing: choosing sides hasn't been run ([MODE-04](../validation/pages/checks/MODE-04.md)). | All of it. |
+| Defenders vs Attackers | The starbase stands, fires and dies as on the original ([MODE-06](../validation/pages/checks/MODE-06.md)). | A whole match by itself. |
 
 The host picks the mode and one of the nine star systems. Not every system has been tried with every mode.
 
+## The starbase and the end of a round
+
+These are separate things, and they don't stand at the same point.
+
+| What happens | State |
+|---|---|
+| The starbase is destroyed and the round ends | Matches the original in the runs made ([MODE-07](../validation/pages/checks/MODE-07.md)). Running out of time and near-simultaneous deaths aren't tried. |
+| The starbase's explosion hurts ships nearby | The original does, OpenBC doesn't ([DAMAGE-06](../validation/pages/checks/DAMAGE-06.md)). |
+| The next round starts clean | Restarts with a burning wreck behave alike. Held beams and torpedoes across a restart aren't tried ([END-11](../validation/pages/checks/END-11.md)). |
+
 ## Mods
 
-Playing with mods hasn't been tested. With the standard setup, this is what happens:
+Mods are experimental. The main branch has no mod support, and we have no recorded test of a modded game on it. Read
+from the code, this is what the standard setup does:
 
 | Your change | Result |
 |---|---|
@@ -42,13 +68,11 @@ Playing with mods hasn't been tested. With the standard setup, this is what happ
 | You added extra files | You're let in. |
 | You changed files the server doesn't check, such as other scripts | The file check lets you in. |
 | Your ship's figures differ from the server's | You're removed when you fly. |
-| Your ship has a system the server's copy of that ship doesn't | The server refuses the ship. You stay connected and can still see it, but nobody else does. |
+| Your ship has a system the server's copy of that ship doesn't | The server refuses the ship. You stay connected, but nobody else sees you. |
 | A mod sends messages of its own | The server doesn't pass on messages it doesn't know. |
 
-A host can give the server its own file fingerprints and ship data for a mod. That setup isn't tested either, and
-game rules added by a mod don't run on the server.
-
-A host can also turn the file check off, or run the server without fingerprints. The server then accepts any files.
+A host can give the server its own manifest and ship data. That setup is experimental too, and game rules added by a
+mod don't run on the server. A host who turns the file check off lets any files in, which doesn't make a mod work.
 
 ## How this is checked
 
@@ -59,5 +83,6 @@ A host can also turn the file check off, or run the server without fingerprints.
 
 - [Join a server](join-a-server.md)
 - [Differences from the original server](differences-from-the-original.md)
+- [Is this expected in multiplayer?](unusual-behaviour.md)
 
 *Applies to the main branch. There are no releases yet.*

@@ -10,7 +10,19 @@ Install Git and a C compiler for your system, as shown below. Then:
 ```bash
 git clone https://github.com/SandboxServers/OpenBC.git
 cd OpenBC
+git rev-parse --short HEAD
 ```
+
+The last command prints the commit. Write it down: there are no releases or tags yet, and every build calls itself
+`OpenBC Server v0.1.0`.
+
+To build one particular commit, such as the one you ran before:
+
+```bash
+git checkout <commit>
+```
+
+Git warns that you're in a "detached HEAD" state. That's expected. To go back to the newest, run `git checkout main`.
 
 ## Linux
 
@@ -48,8 +60,8 @@ There's no one-click way to build on Windows. The easier way is to build inside 
    cp build-win/openbc-server.exe .
    ```
 
-The `OpenBC` folder in your Windows user folder is now a server folder. Go on with step 5 of the
-[Windows quickstart](quickstart-windows.md#steps).
+The `OpenBC` folder in your Windows user folder is now a server folder, and the program in it is
+`openbc-server.exe`. Go on with step 4 of the [Windows quickstart](quickstart-windows.md#steps).
 
 The online build uses [MSYS2](https://www.msys2.org/) instead: in its MINGW32 shell, with the packages
 `mingw-w64-i686-gcc` and `make`, it runs `make PLATFORM=Windows CC=gcc`. We haven't tried that by hand.
@@ -64,20 +76,46 @@ xcode-select --install
 git clone https://github.com/SandboxServers/OpenBC.git
 cd OpenBC
 make server
-./build/openbc-server --no-master
 ```
+
+The program is `build/openbc-server`.
 
 ## Check that it works
 
+Start the new program from the source folder, listening on this PC only:
+
 ```bash
-./build/openbc-server --help
+./build/openbc-server --no-master --bind 127.0.0.1
 ```
 
-On Windows, run `.\openbc-server.exe --help` in the server folder. You see the list of options.
+On Windows, in the server folder:
+
+```bat
+.\openbc-server.exe --no-master --bind 127.0.0.1
+```
+
+You see these three lines. Stop the server with Ctrl+C.
+
+```text
+Listening on port 22101 (8 max players)
+Checksum validation: on (manifest loaded)
+Damage authority: server (17 ships, 15 projectiles)
+```
+
+This shows that the program runs and finds its files. It doesn't show that a game can join it. For that, take off
+`--bind 127.0.0.1` and follow a quickstart.
+
+## What has been tried
+
+| System | Built | Run by hand |
+|---|---|---|
+| Linux | online, and under WSL | under WSL, with computer players |
+| Windows | online (MSYS2); under WSL (cross-compiled) | the online build's program was started; the WSL one wasn't, for this page |
+| macOS | online | no |
 
 ## Related
 
-- [Quickstart for Linux](quickstart-linux.md)
+- [Choose a compatible build and data set](../start/builds.md)
 - [Upgrade and roll back](upgrade-and-roll-back.md)
 
 *Applies to the main branch (there are no releases yet), on Windows, Linux and macOS.*

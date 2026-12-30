@@ -2,7 +2,7 @@
 
 **Date**: 2026-02-20
 **Log file**: `build/openbc-20260220-130201.log`
-**Session**: 22 seconds active gameplay (Cady2, Sovereign class, 1 player)
+**Session**: 22 seconds active gameplay (Sovereign class, 1 player)
 **Server**: OpenBC build
 
 ---

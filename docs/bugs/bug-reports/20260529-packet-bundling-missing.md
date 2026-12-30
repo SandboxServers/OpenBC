@@ -106,9 +106,9 @@ described in `docs/bugs/ack-outbox-deadlock.md`.
 
 Full evidence chain with all addresses, decompile excerpts, and pseudocode for all 4 passes:
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\packet-bundling-validation-20260528.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/packet-bundling-validation-20260528.md`
 
-STBC-side doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\packet-bundling.md`
+STBC-side doc: `STBC-Dedicated-Server/docs/networking/packet-bundling.md`
 (new doc derived from the memo)
 
 ---
@@ -173,10 +173,10 @@ UDP datagram. Stock's transport queue-and-drain pattern (per-peer outbox + tick-
 
 ## Cross-References
 
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\packet-bundling-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\packet-bundling.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\ack-outbox-deadlock.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\fragmented-ack-bug.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\networking\netimmerse-transport-deep-dive.md`
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/packet-bundling-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/networking/packet-bundling.md`
+- STBC doc: `STBC-Dedicated-Server/docs/networking/ack-outbox-deadlock.md`
+- STBC doc: `STBC-Dedicated-Server/docs/networking/fragmented-ack-bug.md`
+- STBC doc: `STBC-Dedicated-Server/docs/networking/netimmerse-transport-deep-dive.md`
 - OpenBC: `../OpenBC/docs/bugs/ack-outbox-deadlock.md` — the Pass-4 gate IS this deadlock
 - OpenBC: `../OpenBC/docs/bugs/fragmented-reliable-ack-bug.md` — related fragment ACK bug

@@ -4,6 +4,13 @@ You can build OpenBC and run all its own tests on Windows, Linux or macOS, witho
 code does what we meant. To show that it does what the original does, see
 [Compare OpenBC with the original](compare-with-the-original.md).
 
+## The least to run
+
+| You changed | Run | Also |
+|---|---|---|
+| Only documentation | `python tests/test_docs_pages.py`, `python tests/test_reference_pages.py`, `python tools/validation.py check` | no build needed |
+| Gameplay or protocol code | `make -j4 all tests`, `make test-fast`, `make test-lab` | to claim it matches the original, [fly it](compare-with-the-original.md) |
+
 ## Prerequisites
 
 | System | You need |
@@ -95,6 +102,10 @@ that ran nothing fails. It needs no build.
 ## Check that it works
 
 Each runner ends with a line like `=== N passed, 0 failed ===` and exits with code 0.
+
+A run that tested nothing must not pass. A C test program in which no case ran prints `FAIL: no test case ran`; a
+Python test has to print `N/N passed` with N above zero. If you use `OBC_TEST_FILTER`, check that the case you meant
+is named in the output.
 
 ## What the tests cover
 

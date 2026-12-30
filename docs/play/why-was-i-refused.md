@@ -1,9 +1,26 @@
 # Why was I refused?
 
-You tried to join and didn't get in, or you were put out of a game. Find what you saw below. The causes are listed
-with the most likely first.
+You tried to join and didn't get in, or you were put out of a game: find what your screen said, then fix that.
 
-![Banned, password, free seat, round over and game files, each with what you're told if it fails.](images/join-checks.drawio.svg)
+## Find what you saw
+
+| Your screen | Go to |
+|---|---|
+| A file or folder is named | [A file differs](#the-message-names-a-file-or-folder) |
+| Wrong password | [Password](#the-password-is-wrong) |
+| The server is full | [Full](#the-server-is-full) |
+| You're banned | [Banned](#youre-banned) |
+| The version is wrong | [Version](#the-game-version-is-wrong) |
+| Nothing, or your search finds no game | [No answer](#theres-no-answer-at-all) |
+| You wait and then the game drops you | [Waiting for a round](#nothing-happens-after-a-round) |
+| You were in and were put out | [Put out](#you-were-put-out-of-a-game) |
+| You're in, but others don't see your ship | [My friend can't see my ship](friend-cant-see-my-ship.md) |
+
+![The checks in order: ban, password, free seat, result showing, game files, then your ship. A wait resumes when the round starts or ends after about 46 seconds; a ship the server won't accept gives no message.](images/join-checks.drawio.svg)
+
+The server checks, in this order: ban, password, a free seat, then your game files. If a round's result is showing, you
+wait, and carry on when the next round starts or are dropped after about 46 seconds. Only then do you choose a ship,
+which the server checks too. A ship it won't accept gives you no message: you see it, and your friend doesn't.
 
 ## The message names a file or folder
 
@@ -22,16 +39,10 @@ send, so it refuses instead.
 
 ## The server is full
 
-A server has room for eight players at most, and the host can set fewer.
+A server has room for eight players at most, and the host can set fewer. A player who just left can still count for a
+moment.
 
 **Fix:** wait until someone leaves, then try again.
-
-## Nothing happens after a round
-
-If you join while the results of a round are showing, you wait and come in with the next round. If the next round
-doesn't start within about 45 seconds, your game is disconnected.
-
-**Fix:** try again. If it keeps happening, ask the host whether the server starts new rounds by itself.
 
 ## You're banned
 
@@ -55,6 +66,13 @@ Your game finds nothing, or gives up after a while.
 - **A local network search finds nothing:** you and the server have to be on the same network, and the host can turn
   local search off. Join by address instead.
 
+## Nothing happens after a round
+
+If you join while the results of a round are showing, you wait and come in with the next round. If the next round
+doesn't start within about 45 seconds, your game is disconnected.
+
+**Fix:** try again. If it keeps happening, ask the host whether the server starts new rounds by itself.
+
 ## You were put out of a game
 
 | What happened | Why | What to do |
@@ -67,7 +85,5 @@ Your game finds nothing, or gives up after a while.
 
 - [Join a server](join-a-server.md)
 - [Compatibility](compatibility.md)
-
-Got in, but nobody can see you? See [My friend can't see my ship](friend-cant-see-my-ship.md).
 
 *Applies to the main branch. There are no releases yet.*

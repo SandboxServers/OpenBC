@@ -1,52 +1,56 @@
 # Differences from the original server
 
-An OpenBC server is meant to play like the game's own server, and in a few places it does something else on purpose.
-This page lists what you might notice as a player.
+OpenBC is meant to play like the game's own server; where you notice something else, it's either on purpose or a gap
+we haven't closed.
 
-## Joining and leaving
+The last column links the check that records it. `DIFF` numbers are rows in
+[deliberate differences](../validation/deliberate-differences.md), which also says who decided. This page was read
+against main at `b1a00877`; each check page names the builds its runs used.
 
-| What you notice | Original server | OpenBC |
-|---|---|---|
-| You leave and come back | Your score starts at zero. | Your score is kept under your player name. It counts toward the round's limit, so the round can end sooner. |
-| You rejoin right away | You wait, or the return can fail and crash your game. | You're let in at once. |
-| You join after a round has ended | New players can't get in until the host starts the server again. | You wait while the results are shown and join the next round. |
-| Everyone leaves after a round | The server locks up until it's restarted. | The server stays open. |
+## On purpose
 
-## Rounds
+| What you notice | Original server | OpenBC | Why | Record |
+|---|---|---|---|---|
+| You leave and come back in the same round | Your score starts at zero. | Your score is kept under your player name. It counts toward the round's limit, so the round can end sooner. | The original's scripts show the score was meant to be kept. | DIFF-01, [JOIN-22](../validation/pages/checks/JOIN-22.md) |
+| You join after a round has ended | New players stay out until the host starts the server again. | You wait while the results are shown and join the next round. | A server shouldn't need a restart to fill its seats. | DIFF-04, [END-17](../validation/pages/checks/END-17.md), [JOIN-09](../validation/pages/checks/JOIN-09.md) |
+| A ship hardpoint file is missing from your game | Lets you in. | Refuses you. | Otherwise a changed file could slip past the check. | DIFF-02, [JOIN-06](../validation/pages/checks/JOIN-06.md) |
+| You changed a multiplayer script | Offers you its own copy. | Refuses you and names the file. | OpenBC ships no game files to send. | DIFF-03, [JOIN-20](../validation/pages/checks/JOIN-20.md) |
+| The host banned an address | Checks the address your game reports. | Also checks the address your game connects from. | A game can report any address. | DIFF-05, [JOIN-13](../validation/pages/checks/JOIN-13.md) |
+| A new ship appears where an old wreck was | The wreck can still be on your screen and throw the new ship off course. | The wreck is cleared first. The host can turn this off. | It hides a fault of the original. | DIFF-13, [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
+| Another player sends settings for the whole game | The host seems to act on them (read in the source, not tried). | Dropped. | Any player could change the game for all. | DIFF-15 |
 
-- A new round starts by itself. The host can change the delay or turn this off.
-- The clock of the first round starts when the first player connects, not when the server starts.
+## Different, with no decision recorded
 
-## Game files and fair play
+| What you notice | Original server | OpenBC | Record |
+|---|---|---|---|
+| You rejoin within seconds | You can be kept waiting about 15 seconds, or the return fails and your game crashes. | You're let in, except within 2 seconds of leaving. | DIFF-10, [JOIN-12](../validation/pages/checks/JOIN-12.md) |
+| Everyone leaves after a round | The server stays locked until it's restarted. | The server stays open. | DIFF-09, [END-09](../validation/pages/checks/END-09.md) |
+| The clock of the first round | Runs from the server's start. | Starts when players arrive. | [END-15](../validation/pages/checks/END-15.md), recorded as wanted |
+| Torpedoes fired faster than the server counts | No limit is known. | Damage is counted for one torpedo per 0.3 seconds on average, in bursts of up to 8. Every shot is still shown. | DIFF-11 |
+| Collisions between ships far apart | Not checked, as far as recorded. | Ignored. | DIFF-12 |
 
-| Situation | Original server | OpenBC |
-|---|---|---|
-| A ship hardpoint file is missing from your game | Lets you in. | Refuses you, because this way a changed file could slip past the check. |
-| You changed a multiplayer script | Offers you its own copy. | Refuses you and names the file. |
-| The host banned an address | Checks the address your game reports. | Also checks the address your game connects from. |
+## Gaps we haven't closed
 
-The server also ignores some things that only a tampered game would send, such as another player changing the game's
-settings, or collisions between ships that are far apart. It limits how fast torpedo hits can count.
+These aren't on purpose.
 
-## Other players' wrecks
-
-When a player takes a new ship, the server first clears the old wreck from your screen. The original leaves it, which
-can cause trouble. The host can keep the original behavior.
+| What you notice | Record |
+|---|---|
+| After a ram, one hit goes a little deeper into a ship on OpenBC, and the first kill then comes late more often. | [DAMAGE-01](../validation/pages/checks/DAMAGE-01.md) |
+| The starbase's explosion damages ships nearby on the original. It doesn't on OpenBC. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
+| Ramming can leave one small system badly hurt on OpenBC that keeps some health on the original. The cause isn't found. | [DAMAGE-08](../validation/pages/checks/DAMAGE-08.md) |
+| In an older build, shots into a dying ship damaged less on OpenBC. It has to be tried again. | [END-03](../validation/pages/checks/END-03.md) |
 
 ## The host's controls
 
 The server has no menus. The host runs it with options, files and typed commands.
 
-## Differences we haven't closed
+## Not measured
 
-These aren't on purpose:
+Much of the game is still being compared. A behavior that isn't listed here isn't proven to be the same.
+[Where stock parity stands](../validation/STATUS.md) has each check.
 
-- After a ram, one hit goes a little deeper into a ship on OpenBC than on the original, and the first kill then comes
-  late more often.
-- When the starbase explodes, the original server damages ships nearby. OpenBC doesn't.
+## Related
 
-Many parts of the game are still being compared. [Where stock parity stands](../validation/STATUS.md) has the
-current state, and [deliberate differences](../validation/deliberate-differences.md) has the reasons behind the
-choices above.
+- [Is this expected in multiplayer?](unusual-behaviour.md)
 
 *Applies to the main branch. There are no releases yet.*

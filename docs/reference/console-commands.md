@@ -13,6 +13,25 @@ Type a command and press Enter. The answer appears in the log.
 | `players` | Lists the players, including those waiting for the next round. |
 | `kick <name>` | Removes the player with that name. |
 
+## Example
+
+With one player in, `players` answers in this form:
+
+```text
+[00:03:12.004] [INFO ] [console] player <name>
+```
+
+To remove somebody, type `kick <name>` with the spelling that `players` printed. The answer is one of:
+
+- `kicked <name>`: the player was removed.
+- `kicked nobody: no one player is called <name>`: no player has that name, or more than one fits. Run `players`
+  again and copy the spelling. If two names look the same as shown, typing can't tell them apart.
+- `commands: players, kick NAME`: the line wasn't a command.
+
+A waiting player is listed by `players` too and can be removed the same way.
+
+A server run as a service has no window to type in, so these commands aren't there.
+
 ## Names
 
 - Type the name as `players` shows it. Capital letters matter.
