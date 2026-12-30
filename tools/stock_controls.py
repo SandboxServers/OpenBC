@@ -846,7 +846,9 @@ def run(a):
                     "--from", "127.0.%d.%d" % (generation[i] % 250, 10 + i), "--name", name,
                     "--ship", "galaxy", "--pos", "%d,%d,0" % (600 + 40 * (i % 7), 40 * (i // 7)),
                     "--behavior", "idle", "--weapons", "none", "--respawn", "1",
-                    "--duration", "900", "--orders", files[i], output=name.lower() + ".out")
+                    "--duration", str(setup.get("churn seconds", 900)), "--orders", files[i],
+                    *(["--teams"] if setup.get("churn teams") else []),
+                    output=name.lower() + ".out")
 
         def say(i, word):
             done[i] += 1
