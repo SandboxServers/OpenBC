@@ -428,6 +428,11 @@ def run(a):
             os.environ["OPENBC_GAME_MODEM"] = "1"
         else:
             os.environ.pop("OPENBC_GAME_MODEM", None)
+        # openbc-play --music-fix, for the games of a scene that asks for it
+        if setup.get("music fix"):
+            os.environ["OPENBC_MUSIC_FIX"] = "1"
+        else:
+            os.environ.pop("OPENBC_MUSIC_FIX", None)
         game.doing(f"{a.scene}: starting", server)
         game.together = games
         game.__enter__()

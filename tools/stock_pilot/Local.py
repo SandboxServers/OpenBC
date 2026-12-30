@@ -54,7 +54,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots", "senses", "alter")
+         "shots", "senses", "alter", "music")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -1281,8 +1281,14 @@ def Fly(pShip):
     fSpeed = g_fSpeed
     if pTarget is not None:
         pShip.SetTarget(pTarget.GetName())
-        pShip.TurnTowardLocation(pTarget.GetWorldLocation())
-        if sDo == "ram":
+        kAt = pTarget.GetWorldLocation()
+        if sDo == "away":               # to the other side of where it is
+            vHere = pShip.GetWorldLocation()
+            kAt.SetXYZ(2.0 * vHere.x - kAt.x, 2.0 * vHere.y - kAt.y, 2.0 * vHere.z - kAt.z)
+        pShip.TurnTowardLocation(kAt)
+        if sDo == "away":
+            fSpeed = 1.0
+        elif sDo == "ram":
             fSpeed = 1.0
         else:
             sWant = sDo
@@ -1757,6 +1763,43 @@ def Percent(pSystem):
 # ship: name id player x y z vx vy vz hull six-facings dead
 # parts: id last health,... health of each system and its parts, in the order of
 #        the game's own messages, * for 100%; over several lines, the last has 1
+g_sMusic = ""
+g_fMusic = 0.0
+
+
+# With the order "music": the combat music's state, how often the music fix has
+# looked again at its group (- without the fix), the nearest ship and its own.
+def Music(pShip):
+    global g_sMusic, g_fMusic
+    import sys
+    sState = "-"
+    sLooked = "-"
+    if sys.modules.has_key("DynamicMusic"):
+        pMachine = getattr(sys.modules["DynamicMusic"], "pStateMachine", None)
+        if pMachine is not None and hasattr(pMachine, "GetMusicState"):
+            sState = str(pMachine.GetMusicState())
+    if sys.modules.has_key("Conditions.ConditionInRange"):
+        pClass = getattr(sys.modules["Conditions.ConditionInRange"], "ConditionInRange", None)
+        sLooked = str(getattr(pClass, "openbc_looked_again", "-"))
+    sOwn = "-"
+    sNearest = "-"
+    if pShip is not None and not App.IsNull(pShip):
+        sOwn = str(pShip.GetObjID())
+        fBest = None
+        for pOther in Ships(pShip):
+            if pOther.GetObjID() != pShip.GetObjID():
+                fDistance = Distance(pShip, pOther)
+                if fBest is None or fDistance < fBest:
+                    fBest = fDistance
+        if fBest is not None:
+            sNearest = "%.0f" % fBest
+    sNow = sState + " " + sOwn
+    if sNow != g_sMusic or time.time() - g_fMusic >= 30.0:
+        g_sMusic = sNow
+        g_fMusic = time.time()
+        Log("music", sState, sLooked, sNearest, sOwn, len(Ships(pShip)))
+
+
 def Report():
     pShip = None
     pGame = App.Game_GetCurrentGame()
@@ -1766,6 +1809,8 @@ def Report():
         return
     Scores()
     Players()
+    if Order("music", "0") == "1":
+        Music(pShip)
     for pOther in Ships(pShip):
         Gear(pOther)
         if Order("trace", "") == "1":

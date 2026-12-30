@@ -16542,5 +16542,114 @@
      }
     ]
    }
+  ],
+  "keptplain": [
+   {
+    "version": 1,
+    "about": "One stock player keeps one ship while fourteen captains die and come back, without openbc-play's music fix; it waits far off, then flies among them and away again. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 900 10",
+      "watch": 540,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha away nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 45,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "keptcured": [
+   {
+    "version": 1,
+    "about": "One stock player keeps one ship while fourteen captains die and come back, with openbc-play's music fix; it waits far off, then flies among them and away again. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "music fix": true
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 900 10",
+      "watch": 540,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha away nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 45,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
