@@ -30,7 +30,7 @@ TEST(a_number_comes_round_again_last)
 
     /* Round to the start: 2 is still taken, 3 is free again */
     for (int id = 5; id <= BC_LAST_PLAYER_ID; id++)
-        ASSERT_EQ_INT(bc_player_id_take(&ids, 2, 60000), id);
+        if (id != BC_UNUSED_PLAYER_ID) ASSERT_EQ_INT((int)bc_player_id_take(&ids, 2, 60000), id);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 2, 60000), 3);
 }
 
@@ -41,13 +41,48 @@ TEST(a_number_rests_before_it_is_used_again)
     memset(&ids, 0, sizeof(ids));
     u32 now = 0xFFFFF000u;                  /* the clock wraps meanwhile */
     for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
-        ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now + (id > 2 ? 10000 : 0)), id);
+        if (id != BC_UNUSED_PLAYER_ID)
+            ASSERT_EQ_INT((int)bc_player_id_take(&ids, 1, now + (id > 2 ? 10000 : 0)), id);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now + 10000 + BC_PLAYER_ID_REST_MS + 1), 2);
     /* All rest: the one that has waited longest in turn is taken all the same */
     memset(&ids, 0, sizeof(ids));
     for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
-        bc_player_id_take(&ids, 1, now);
+        if (id != BC_UNUSED_PLAYER_ID) bc_player_id_take(&ids, 1, now);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now), 2);
+}
+
+/* A server that runs for days: the numbers go round, past the one never given. */
+TEST(numbers_go_round_without_92_and_those_in_use)
+{
+    bc_player_ids_t ids;
+    memset(&ids, 0, sizeof(ids));
+    ASSERT_EQ_INT((int)bc_player_id_take(&ids, 1, 0), 2);      /* stays all along */
+    u32 now = 0;
+    for (int n = 0; n < 1000; n++) {
+        now += BC_PLAYER_ID_REST_MS + 1;
+        const i32 id = bc_player_id_take(&ids, 2, now);
+        ASSERT(id != BC_UNUSED_PLAYER_ID && id != 2);
+        ASSERT(id >= BC_FIRST_PLAYER_ID && id <= BC_LAST_PLAYER_ID);
+    }
+}
+
+TEST(a_number_that_holds_a_score_is_passed_over)
+{
+    bc_player_ids_t ids;
+    memset(&ids, 0, sizeof(ids));
+    u32 now = 0;
+    bc_player_id_take(&ids, 1, now);                            /* 2 */
+    bc_player_id_leave(&ids, 1, now);
+    bc_player_id_keep(&ids, 2);
+    for (int n = 0; n < 300; n++) {
+        now += BC_PLAYER_ID_REST_MS + 1;
+        ASSERT((int)bc_player_id_take(&ids, 1, now) != 2);
+    }
+    /* Every number holds one: they are given again in turn all the same */
+    for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
+        bc_player_id_keep(&ids, id);
+    const i32 first = bc_player_id_take(&ids, 1, now + BC_PLAYER_ID_REST_MS + 1);
+    ASSERT(first >= BC_FIRST_PLAYER_ID && first != BC_UNUSED_PLAYER_ID);
 }
 
 TEST(nobody_and_out_of_range)
@@ -71,5 +106,7 @@ TEST_MAIN_BEGIN()
     RUN(numbers_of_a_fresh_server);
     RUN(a_number_comes_round_again_last);
     RUN(a_number_rests_before_it_is_used_again);
+    RUN(numbers_go_round_without_92_and_those_in_use);
+    RUN(a_number_that_holds_a_score_is_passed_over);
     RUN(nobody_and_out_of_range);
 TEST_MAIN_END()
