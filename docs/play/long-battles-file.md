@@ -13,29 +13,34 @@ it **recommends Cancel**. It also says you can't join without them.
 
 ![The game's warning box about files from the host, over a black screen, with an OK button and a Cancel button](images/long-battles-file-box.png)
 
-**You can join without this file.** Press **Cancel**, then join again: you're let in and aren't offered it.
+**You can join without this file.** Press **Cancel**, then join again with the same name: you're let in and
+aren't offered it.
 
 | You choose | What happens |
 |---|---|
 | **OK** | The game keeps the file and you join. |
 | **Cancel** | You leave the server. Join again to play without the file. |
 
-The server offers the file once while it runs, so after **Cancel** you aren't asked again until the server is started
-anew. If you leave the box unanswered for two minutes, the server puts you out; join again and you're let in without
-it. If your game can't write the file, you're let in without it.
+The server offers you the file once while it runs. It knows you by your address and player name, so after **Cancel**,
+join again with the same name. You aren't asked again until the server is started anew. If you leave the box unanswered
+for two minutes, the server puts you out; join again and you're let in without it. If your game can't write the file,
+you're let in without it.
 
 ## What the file does
 
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
 
+It may not cure the crash completely. In tests, games with the file still lost some of this memory each time their ship
+came back, and that is being looked into.
+
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
 have it and doesn't ask.
 
-It should also work when you play on other servers, because the game loads the scripts in that folder when you join any
-server. We know this from reading the game's scripts and haven't yet seen it happen.
+It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
+you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
 
 **To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
 
