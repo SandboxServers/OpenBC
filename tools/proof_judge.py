@@ -24,7 +24,9 @@ NOT PROVEN over more than one machine is judged again machine by machine
 than the proof takes and none differs, the book says NEEDS AN ORIGINAL FROM THE SAME
 MACHINE. The scene is then unfinished, and judged again when asked. So of the undrawn runs that count, those of the
 drawn originals' machine are taken first, by name. A book row whose reason begins with
-'superseded' counts no longer: the scene is judged again.
+'superseded' counts no longer: the scene is judged again. A PROVEN one so marked takes
+its scene off --list until a new PROVEN puts it back; --also names further books whose
+PROVEN rows stand too (the --six book, when judging three).
 """
 import argparse
 import collections
@@ -153,12 +155,41 @@ def add_to_list(path, scene):
         f.write((b"" if have.endswith(b"\n") else end) + scene.encode() + end)
 
 
+def rows_of(path):
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        return [x.rstrip("\r\n").split("\t") for x in f if x.strip()]
+
+
+def replaced(row):
+    return len(row) > 3 and row[3].startswith("superseded")
+
+
+def unproven(books):
+    """Scenes whose proof was superseded and that no book proves anew."""
+    rows = [row for book in books for row in rows_of(book) if row[2:3] == ["PROVEN"]]
+    standing = {row[0] for row in rows if not replaced(row)}
+    return {row[0] for row in rows if replaced(row)} - standing
+
+
+def take_off_list(path, scenes_):
+    with open(path, "rb") as f:
+        lines = f.read().splitlines(keepends=True)
+    keep = [x for x in lines if x.strip().decode() not in scenes_]
+    if keep != lines:
+        with open(path + ".new", "wb") as f:
+            f.write(b"".join(keep))
+        os.replace(path + ".new", path)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--book", required=True)
     ap.add_argument("--list")
+    ap.add_argument("--also", nargs="*", default=[])
     ap.add_argument("--six", action="store_true")
     ap.add_argument("--skip", nargs="*", default=[])
     a = ap.parse_args(argv)
@@ -166,13 +197,13 @@ def main(argv=None):
         ap.error("--six takes the scenes three of each left UNDECIDED, by name")
     each = EXTENDED if a.six else EACH
     done, unsettled = set(), set()
-    if os.path.exists(a.book):
-        with open(a.book, encoding="utf-8") as f:
-            for row in (x.rstrip("\r\n").split("\t") for x in f if x.strip()):
-                if len(row) > 3 and row[2] == grader.ELSEWHERE:
-                    unsettled.add((row[0], row[3]))     # unfinished: judged again
-                elif not (len(row) > 3 and row[3].startswith("superseded")):
-                    done.add(row[0])
+    for row in rows_of(a.book):
+        if len(row) > 3 and row[2] == grader.ELSEWHERE:
+            unsettled.add((row[0], row[3]))     # unfinished: judged again
+        elif not replaced(row):
+            done.add(row[0])
+    if a.list and os.path.exists(a.list):
+        take_off_list(a.list, unproven([a.book, *a.also]))
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue

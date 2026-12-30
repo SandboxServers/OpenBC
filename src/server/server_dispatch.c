@@ -1154,6 +1154,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     peer->respawn_timer = 0.0f;
     peer->respawn_class = -1;
     bc_ship_start_dying(&peer->ship, cls, seconds);
+    g_ship_losses[slot]++;
     process_ship_kill(killer_slot, killer_gone, slot);
     generate_damage_events(slot, hp_before, cls);
 

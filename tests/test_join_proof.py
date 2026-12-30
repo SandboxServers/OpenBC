@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import stock_controls                                       # noqa: E402
 from stock_join import ROOT, as_expected, class_name, joined, proof  # noqa: E402
+from stock_join import rejoin_limit                         # noqa: E402
 
 CONNECT = "[INFO ] [net] Player connected from 127.0.0.1:1 -> slot 1 (1/8), connect key 1\n"
 UP = "[INFO ] [game] slot=1 ship initialized: Nova (species=3, hull=6000, repair_obj=0x1)\n"
@@ -70,10 +71,16 @@ def test_the_right_player_left():
     assert ask("done", None, said) == "not booted"
 
 
+def test_a_delayed_rejoin_has_its_delay_on_top():
+    assert rejoin_limit("start", 90, 120) == 210     # or a wait over the limit never passes
+    assert rejoin_limit("in", 90, 120) == 90 == rejoin_limit("start", 90, 0)
+
+
 if __name__ == "__main__":
     test_the_servers_word()
     test_joined()
     test_the_ship_by_name()
     test_a_refusal_needs_the_gate()
     test_the_right_player_left()
-    print("5/5 passed")
+    test_a_delayed_rejoin_has_its_delay_on_top()
+    print("6/6 passed")
