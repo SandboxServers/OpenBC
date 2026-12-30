@@ -53,7 +53,7 @@ openbc-server --no-master
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
-| `--named-shots-after <n>` | never | Once a player's game has been in `<n>` torpedo and pulse shots, 0 to 1000000, sends it the other ships' shots in a silent form, so that [a long battle doesn't crash it](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). 0 starts at once. |
+| `--named-shots-after <n>` | never | Once a player's game has been in `<n>` torpedo and pulse shots, 0 to 1000000, sends it the other ships' shots in a silent form, so that [a long battle crashes it much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle): those shots use up nothing, the player's own still do. 0 starts at once. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
 
 ### Files and data
