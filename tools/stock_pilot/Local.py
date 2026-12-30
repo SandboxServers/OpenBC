@@ -27,6 +27,8 @@
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
 #   survey=7      when hosting: write down what each phaser bank can hit
 #   sound=1       let the game be heard; without it, it is silent
+#   events=1      None's count at every tick, and before and after each ship and
+#                 torpedo that is made, enters or leaves a set, or is destroyed
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -56,7 +58,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -375,7 +377,8 @@ def Tick(pObject, pEvent):
             g_bDone = 1
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
-        if g_iTicks % 10 == 0 and Order("bare", "0") != "1":
+        if Order("bare", "0") != "1" and \
+           (g_iTicks % 10 == 0 or Order("events", "0") == "1"):
             NoneRefs()
     except:
         Error()
@@ -546,6 +549,8 @@ def Pilot():
         return
     if Order("collisions", "") == "1":
         Collisions(pGame)
+    if Order("events", "") == "1":
+        Events(pGame)
     import Multiplayer.MissionMenusShared
     import Multiplayer.MissionShared
     pShared = Multiplayer.MissionMenusShared
@@ -1849,6 +1854,73 @@ def Music(pShip):
 def NoneRefs():
     import sys
     Log("nonerefs", sys.getrefcount(None))
+
+
+# With "events": one line per thing that comes or goes. The counts are None's before
+# anything is asked of the thing, after that, and after the handlers behind this one.
+g_pEventsOf = None
+
+
+def Events(pGame):
+    global g_pEventsOf
+    if g_pEventsOf == pGame.GetObjID():
+        return
+    g_pEventsOf = pGame.GetObjID()
+    for sType, sName in (("ET_OBJECT_CREATED", ".Made"), ("ET_ENTERED_SET", ".Entered"),
+                         ("ET_EXITED_SET", ".Exited"), ("ET_OBJECT_EXPLODING", ".Exploding"),
+                         ("ET_OBJECT_DESTROYED", ".Destroyed"),
+                         ("ET_TORPEDO_ENTERED_SET", ".TorpedoIn"),
+                         ("ET_TORPEDO_EXITED_SET", ".TorpedoOut")):
+        App.g_kEventManager.AddBroadcastPythonFuncHandler(getattr(App, sType), pGame,
+                                                          __name__ + sName)
+
+
+def Came(sWhat, pObject, pEvent):
+    import sys
+    iBefore = sys.getrefcount(None)
+    sKind, iID = "?", 0
+    try:
+        pThing = pEvent.GetDestination()
+        iID = pThing.GetObjID()
+        if pThing.IsTypeOf(App.CT_SHIP):
+            sKind = "ship"
+        elif pThing.IsTypeOf(App.CT_TORPEDO):
+            sKind = "torpedo"
+        else:
+            sKind = "other"
+    except:
+        pass
+    iRead = sys.getrefcount(None)
+    pObject.CallNextHandler(pEvent)
+    Log("event", sWhat, sKind, iID, iBefore, iRead, sys.getrefcount(None))
+
+
+def Made(pObject, pEvent):
+    Came("made", pObject, pEvent)
+
+
+def Entered(pObject, pEvent):
+    Came("entered", pObject, pEvent)
+
+
+def Exited(pObject, pEvent):
+    Came("exited", pObject, pEvent)
+
+
+def Exploding(pObject, pEvent):
+    Came("exploding", pObject, pEvent)
+
+
+def Destroyed(pObject, pEvent):
+    Came("destroyed", pObject, pEvent)
+
+
+def TorpedoIn(pObject, pEvent):
+    Came("torpedo in", pObject, pEvent)
+
+
+def TorpedoOut(pObject, pEvent):
+    Came("torpedo out", pObject, pEvent)
 
 
 def Report():
