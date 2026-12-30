@@ -135,9 +135,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return good
 
     def drain(self):
-        """Reads and throws away what is left of the request's body. To close with something unread
-        resets the connection, and the answer is lost on its way. Not for ever, and not without end."""
-        left, until = min(getattr(self, 'unread', 0), 1 << 20), time.monotonic() + 2
+        """Reads and throws away what is left of the request's body. Not for ever, and not without end."""
+        left, until = min(getattr(self, 'unread', 0), 1 << 20), time.monotonic() + self.timeout
         self.unread = 0
         try:
             while left > 0 and time.monotonic() < until:
@@ -151,12 +150,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
         finally:
             self.connection.settimeout(self.timeout)
 
-    def send_error(self, *args, **more):
-        self.drain()
-        super().send_error(*args, **more)
+    def finish(self):
+        """To close with something unread, or still to come, resets the connection, and the answer is lost
+        on its way. So the answer goes out at once, and the rest is read after it, however late it comes."""
+        if getattr(self, 'unread', 0):
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+            except OSError:                         # whoever asked has gone
+                self.unread = 0
+            self.drain()
+        super().finish()
 
     def send(self, code, body, kind='application/json', extra=()):
-        self.drain()
         if len(body) > 1400 and not kind.startswith('font/') and 'gzip' in self.headers.get('Accept-Encoding', ''):
             body = gzip.compress(body, 5)
             extra = (*extra, ('Content-Encoding', 'gzip'))
