@@ -16247,6 +16247,137 @@
      "events": []
     }
    ]
+  }, {
+   "version": 5,
+   "about": "As 4, with 4 seconds after the second restart before Beta leaves (at none, a screen was read while the round changed over), and Beta's new ship no longer expected after Beta has gone.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 2}, "seats": 3},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 12,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 4,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "scores lost round",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": []
+    }
+   ]
   }
  ]
 }
