@@ -411,11 +411,15 @@ def case_an_unproven_scene_seen_undrawn_closes_nothing():
 def case_an_unproven_scene_waits_for_its_proof():
     with tempfile.TemporaryDirectory() as tmp:
         def planned():
-            return [x.get("waits") for x in renew.waiting([{"scene": "s"}, {"scene": "t"}], tmp)]
-        assert planned() == [None, None], "no list, nothing to go by"
+            jobs = [{"scene": scene, "drawn": drawn} for drawn in (False, True) for scene in "st"]
+            return [x.get("waits") for x in renew.waiting(jobs, tmp)]
+        assert planned() == [None] * 4, "no list, nothing to go by"
         with open(os.path.join(tmp, "proven-scenes"), "w", encoding="utf-8") as f:
             f.write("t\n")
-        assert planned() == [renew.WAITS, None]
+        # undrawn ones wait for the proof; drawn ones, proven or not, only for this PC
+        assert planned() == [renew.WAITS, None, renew.LATER, renew.LATER]
+        open(os.path.join(tmp, renew.LIFT), "w").close()
+        assert planned() == [renew.WAITS, None, None, None]
 
 
 def case_originals_flown_in_place_of_those_planned():
