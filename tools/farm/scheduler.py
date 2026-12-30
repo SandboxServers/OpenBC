@@ -1137,14 +1137,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
 
     def refuse(self, status, sign=None):
-        """Say no without reading what came. A little is read all the same, or the
-        answer is lost with the connection."""
+        """Say no without keeping what came. It is read off all the same, or the answer
+        is lost with the connection: of a signed request up to a whole upload, of anybody
+        else's only a little."""
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        if 0 < length <= 1 << 20:
-            self.rfile.read(length)
+        if 0 < length <= (UPLOAD if sign else 1 << 20):
+            while length:
+                block = self.rfile.read(min(int(length), 1 << 20))
+                if not block:
+                    break
+                length -= len(block)
         self.reply(status, sign=sign)
 
     def signed(self, farm, method):

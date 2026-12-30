@@ -854,6 +854,22 @@ def test_large_server_telemetry_stays_on_the_machine():
         worker.HELD = was
 
 
+def test_a_large_upload_hears_that_it_is_not_wanted():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        packed = pathlib.Path(r.tmp, "run.zip")
+        packed.write_bytes(os.urandom(20 << 20))
+        r.farm.queue["t-0"]["note"] = "cancelled"
+        try:
+            w.scheduler.ask("POST", "/v1/result/t-0/1", packed)
+            raise AssertionError("taken")
+        except urllib.error.HTTPError as error:
+            assert error.code == 404, error.code
+
+
 def test_a_recording_not_taken_is_said_once():
     with Round() as r:
         r.submit({})
