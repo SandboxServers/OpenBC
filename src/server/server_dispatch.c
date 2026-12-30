@@ -1631,11 +1631,20 @@ typedef struct { int holder_slot; i32 target_id; } tractor_line_t;
 /* Another ship in the way ends a beam for as long as it is there. */
 static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
 {
+    static i32 in_the_way[BC_SHIP_SLOTS];       /* to say it once */
     const tractor_line_t *line = user_data;
-    i32 met;
+    i32 met = 0;
     bc_vec3_t point;
-    return bc_torpedo_meet(line->holder_slot, from, to, &met, &point, NULL) &&
-           met != line->target_id;
+    bool other = bc_torpedo_meet(line->holder_slot, from, to, &met, &point, NULL) &&
+                 met != line->target_id;
+    if (!other) met = 0;
+    if (in_the_way[line->holder_slot] != met) {
+        in_the_way[line->holder_slot] = met;
+        if (other)
+            LOG_INFO("combat", "%s's tractor beam meets %s first",
+                     peer_name(line->holder_slot), peer_name(find_hit_ship(met)));
+    }
+    return other;
 }
 
 void bc_tractor_hold_step(int slot, f32 dt)
