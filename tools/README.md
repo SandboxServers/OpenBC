@@ -237,6 +237,11 @@ running game only. If the picture misbehaves, `--keep-qpc` before the path leave
 the performance counter alone, but that is the clock behind the stutter.
 Source: `tools/steady_clock/`, test: `tests/test_client_clock.c`.
 
+**Broken, do not use or merge (2026-12-29):** all 6 flights with `--music-fix` stopped
+right after the game's start, without a tick or a frame. Likely, not shown: the
+import hook in `site.py` does not suit the game's Python 1.5. It was tested only
+against a Python 3 stand-in.
+
 `--music-fix` before the path (or `OPENBC_MUSIC_FIX=1`) is for the client that
 stands still longer and longer as new ships appear: the combat music's range check
 adds its event handlers again with every new enemy ship. It needs the folder
