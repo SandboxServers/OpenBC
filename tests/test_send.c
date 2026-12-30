@@ -72,6 +72,22 @@ TEST(a_new_ship_starts_the_music_afresh)
     bc_reliable_clear(q);
 }
 
+/* Whoever is still loading gets no ship, by any way: the client's script stops on it. */
+TEST(no_ship_goes_to_a_player_who_is_loading)
+{
+    ASSERT(a_line_to_a_player());
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    const u8 ship[8] = { BC_OP_OBJ_CREATE_TEAM }, nobodys[8] = { BC_OP_OBJ_CREATE, 0, 0x08, 0x80 };
+    const u8 other[2] = { 0x2C, 0 };
+    g_peers.peers[2].state = PEER_LOBBY;
+    ASSERT(!bc_queue_reliable(2, ship, sizeof(ship)));
+    ASSERT(!bc_queue_reliable(2, nobodys, sizeof(nobodys)));
+    ASSERT_EQ_INT(q->count, 0);
+    ASSERT(bc_queue_reliable(2, other, sizeof(other)));
+    ASSERT_EQ_INT(q->count, 1);
+    bc_reliable_clear(q);
+}
+
 /* A message that finds the packet full flushes it and waits for the next one: it has
  * not been sent, and neither has a part of a long one that is still to go. */
 TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
@@ -107,5 +123,6 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
 TEST_MAIN_BEGIN()
     RUN(a_message_held_up_before_it_leaves_is_sent_once);
     RUN(a_new_ship_starts_the_music_afresh);
+    RUN(no_ship_goes_to_a_player_who_is_loading);
     RUN(what_a_full_packet_leaves_behind_is_not_taken_for_sent);
 TEST_MAIN_END()
