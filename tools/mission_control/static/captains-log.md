@@ -1061,7 +1061,7 @@ Three times, the one who had said Cancel was gone before the tea was cold. The o
 
 Winning in the same nebula for the ninth time gets old. The original has no way to play another map each round. Now a server can go through a list of maps, one each round, and you stay in the game while the stars change around you. We flew it through all nine maps and back again, with two original games and eight computer captains. It's off unless the owner turns it on.
 
-Then we tried to catch it out. Somebody was still flying when the map changed. Somebody else came in at that very moment. In our flights with original games, both came through. And sixteen ships flew three full rounds of Deathmatch without losing anybody on the way.
+Then we tried to catch it out. The map changed 18 times with three original games aboard, somebody still flying as it did. In one more flight, somebody joined at the very moment of the change, five times over. Everybody came through.
 
 There's one catch. The original's clock runs too fast after a change of map. So your game isn't sent a time limit then, and the server tells you in the chat how long is left.
 
@@ -1070,5 +1070,7 @@ The computer captains have been to finishing school. In team games they split ev
 If you run a server, you can now send messages, remove or ban somebody, start a new round, change the number of captains or announce a shutdown, all without sitting in front of it. It's off until you set it up, and then only the server's own computer can reach it, unless you say otherwise.
 
 > The script against the crash in long battles, still off unless a server's owner offers it, now also puts a large reserve by. We tried the reserve on its own among 64 computer captains: two original games flew the hour with it, and the one without closed after about 9 minutes. That's one flight, without a picture, and longer ones are still to come. So we still don't call it cured.
+
+> All the flights with a change of map ran without a picture. So did a longer one, with eight original games and eight computer captains: three rounds of Deathmatch, 20 minutes each, and nobody lost. That was one run, on a slightly older version, before the new maps and the captains' new manners.
 
 > Grazing shots: ours counts some hits that the original misses. We've measured it and written it down. It isn't mended yet.
