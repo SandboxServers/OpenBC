@@ -179,9 +179,8 @@ int bc_world_visit(bc_world_t *world, const char *name, int len)
     if (here >= 0) return here;
     for (int i = 0; i < world->elsewhere_count; i++)
         if (is_named(world->elsewhere[i], name, len)) return BC_MAX_PLACES + i;
-    /* No stock game gets past the table; who does shares its last place. */
-    if (world->elsewhere_count == BC_MAX_ELSEWHERE)
-        return BC_MAX_PLACES + BC_MAX_ELSEWHERE - 1;
+    /* No stock game gets past the table. What is past it is one place without a name. */
+    if (world->elsewhere_count == BC_MAX_ELSEWHERE) return BC_MAX_PLACES + BC_MAX_ELSEWHERE;
     char *kept = world->elsewhere[world->elsewhere_count];
     memcpy(kept, name, (size_t)len);
     kept[len] = '\0';

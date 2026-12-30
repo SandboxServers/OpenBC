@@ -119,7 +119,89 @@ TEST(captains_of_one_program_never_fly_the_same_ship_twice_at_once)
     }
 }
 
+/* With every map at once a captain alone goes to where somebody is, by a warp, and a new
+ * round in the middle of one finds it at the start again. On one map it never goes. */
+TEST(a_captain_goes_where_somebody_is_by_a_warp)
+{
+    bot_t *b = &g_bots[0];
+    bc_addr_t host;
+    ASSERT(bc_net_init());
+    ASSERT(bc_registry_load_dir(&g_reg, g_data));
+    ASSERT(bot_resolve("127.0.0.1:9", &host));
+    for (int maps = 1; maps <= 2; maps++) {
+        memset(g_bots, 0, sizeof(g_bots));
+        g_bot_count = 1;
+        g_mind = true;
+        snprintf(b->net.name, sizeof(b->net.name), "Captain");
+        ASSERT(bot_client_open(&b->net, &host));
+        b->net.on_message = on_message;
+        b->net.ctx = b;
+        b->net.state = b->shown_state = BOT_IN_GAME;
+        b->net.slot = 1;
+        b->net.wire_slot = 2;
+        b->net.system_index = 3;
+        b->systems[0] = maps > 1 ? 1 : 3;
+        b->systems[1] = 3;
+        b->system_count = maps;
+        bot_mind_init(&b->mind, 5, 0.0f);
+        u32 now = bc_ms_now();
+        b->spawn_due = true;
+        b->spawn_at_ms = now;
+        bot_tick(b, now, 0.01f);
+        ASSERT(b->flying && b->ship.st.place == 0);
+
+        rc_ship_t *who = &b->world.ships[RC_MAX_SHIPS - 1];
+        who->present = true;
+        who->id = 0x4007FFFF;
+        who->species = 1;
+        who->owner = 5;
+        who->team = 6;
+        who->pos[0] = 500.0f;
+        snprintf(who->region, sizeof(who->region), "Multi1");
+        int waited = 0;
+        for (; waited < 600 && !b->warp_ms; waited++) {
+            bot_tick(b, now += 100u, 0.1f);
+            delivered(b);
+            b->net.heard_ms = now;
+        }
+        ASSERT(maps > 1 ? waited > 140 && waited < 460 : waited == 600);
+        if (maps == 1) continue;
+        ASSERT_EQ_INT(BC_PLACE_WARPING, b->ship.st.place);
+        ASSERT(bc_vec3_dist(b->warp_out, (bc_vec3_t){ 500.0f, 0.0f, 0.0f }) < 111.0f);
+        for (int i = 0; i < 80; i++) {
+            bot_tick(b, now += 100u, 0.1f);
+            delivered(b);
+            b->net.heard_ms = now;
+        }
+        ASSERT(b->warp_ms && bc_vec3_dist(b->ship.st.pos, b->warp_out) < 0.01f);
+        u8 msg[16] = { BC_OP_ENTER_SET };
+        const i32 n = 7;
+        memcpy(msg + 1, &b->ship.st.object_id, 4);
+        memcpy(msg + 5, &n, 4);
+        memcpy(msg + 9, "Multi1", 7);
+        on_message(b, msg, 16);
+        bot_tick(b, now += 100u, 0.1f);
+        ASSERT(!b->warp_ms && b->flying);
+        ASSERT(strcmp(here(b), "Multi1") == 0 && b->ship.st.place > 0);
+
+        snprintf(who->region, sizeof(who->region), "Multi3");
+        for (int i = 0; i < 1200 && !b->warp_ms; i++) {
+            bot_tick(b, now += 100u, 0.1f);
+            delivered(b);
+            b->net.heard_ms = now;
+        }
+        ASSERT(b->warp_ms != 0);
+        hear_opcode(b, BC_MSG_RESTART);
+        ASSERT(!b->flying);
+        for (int i = 0; i < 50 && !b->flying; i++) bot_tick(b, now += 100u, 0.1f);
+        ASSERT(b->flying && !b->warp_ms && b->ship.st.place == 0);
+        ASSERT(strcmp(here(b), "Multi3") == 0);
+    }
+    g_mind = false;
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_captain_goes_where_somebody_is_by_a_warp);
     RUN(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart);
     RUN(captains_of_one_program_never_fly_the_same_ship_twice_at_once);
 TEST_MAIN_END()

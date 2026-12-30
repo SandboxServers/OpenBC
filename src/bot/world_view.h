@@ -13,6 +13,7 @@
 
 #include <string.h>
 #include "openbc/types.h"
+#include "openbc/world.h"
 
 /* Header-only, so a file that uses only part of it must not warn. */
 #ifdef __GNUC__
@@ -35,8 +36,8 @@ typedef struct {
     u8   team;                    /* 0xFF when created by 0x02 (no team byte) */
     u8   species;
     char name[34];                /* player name from the spawn message */
-    char region[24];              /* where on the map: the spawn's, later 0x1F's */
-    char bound[24];               /* in warp: the region it goes to, */
+    char region[BC_MAP_NAME];     /* where on the map: the spawn's, later 0x1F's */
+    char bound[BC_MAP_NAME];      /* in warp: the region it goes to, */
     f32  arrives[3];              /* and where it comes out there */
     f32  pos[3];
     f32  base[3];                 /* last absolute position; 0x02 offsets from it */
