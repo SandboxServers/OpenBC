@@ -904,8 +904,11 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # does not matter here; the original's random seed is not known at all. "game start ms": whether
 # the games' clocks began at values drawn apart or all at the helper's one: with them apart
 # a shield just switched off stops nothing, on the original too (29 Dec, repairs 5).
+# "tractor announced": a game may keep its tractor beam to itself (original-defects.md),
+# and then nobody else's copy tows, on either server.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms")
+              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms",
+              "tractor announced")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
@@ -1340,6 +1343,26 @@ def invalid(steps, scene, bot=False):
     return None
 
 
+def tractor_announced(folder):
+    """For each ship that held a tractor beam on its own screen, whether any other copy
+    of the game showed it too: "Alpha no, Beta yes". None if no beam was held, or if the
+    run has no other copy's log to say so."""
+    held, told, copies = set(), set(), set()
+    for log in glob.glob(os.path.join(glob.escape(folder), "*.log")):
+        who = os.path.splitext(os.path.basename(log))[0]
+        with open(log, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                row = line.rstrip("\n").split("\t")
+                if len(row) < 5 or row[2] != "gear":
+                    continue
+                copies.add(who)
+                if any(w.startswith("tractor=") and w.endswith("/1") for w in row[4].split()):
+                    (held if row[3].lower() == who else told).add(row[3])
+    if not held or len(copies) < 2:
+        return None
+    return ", ".join(f"{s} {'yes' if s in told else 'no'}" for s in sorted(held))
+
+
 def load(folder):
     """The steps of a run, and what else is known about it."""
     out = []
@@ -1349,6 +1372,10 @@ def load(folder):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
         out.append(json.loads(text) if text.strip() else nothing)
+    if out[1]:              # read from the logs, so that older runs say it as well
+        announced = tractor_announced(folder)
+        if announced is not None:
+            out[1]["tractor announced"] = announced
     return out
 
 
