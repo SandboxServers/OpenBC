@@ -2614,6 +2614,19 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 3);
     ASSERT_EQ(g_peers.peers[3].reliable_out.count, 4);
     bc_shot_over(fire, sizeof(fire));
+
+    /* Two games at one address, gone and back: both are taken for the further. */
+    g_peers.peers[3].addr.ip = 0x0100007f;
+    bc_shots_leave(2);
+    bc_shots_leave(3);
+    bc_shots_join(3);
+    bc_shots_join(2);
+    bc_shot_fired(1, fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 4);
+    ASSERT_EQ(g_peers.peers[3].reliable_out.count, 4);
+    bc_shot_over(fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, 5);
+    ASSERT_EQ(g_peers.peers[3].reliable_out.count, 5);
     g_named_shots_after = -1;
 }
 

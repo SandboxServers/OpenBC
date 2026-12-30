@@ -318,52 +318,73 @@ static u32 g_shots[BC_MAX_PLAYERS];
 static bool g_shot_named[BC_MAX_PLAYERS];  /* told of: it began */
 static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
 
-/* What those who have left had come to, by the address they came from. */
+/* The furthest any game at an address had come when it left. */
 #define SHOT_ADDRESSES 256
 static struct { u32 ip, shots; } g_left_shots[SHOT_ADDRESSES];
 static int g_left_shots_next;
 
+static int left_at(u32 ip)
+{
+    for (int i = 0; i < SHOT_ADDRESSES; i++)
+        if (g_left_shots[i].shots && g_left_shots[i].ip == ip) return i;
+    return -1;
+}
+
 void bc_shots_join(int slot)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
-    const u32 ip = g_peers.peers[slot].addr.ip;
-    /* Of several games at one address the one that had come furthest: named too early
-     * costs a sound, too late the game. */
-    int most = -1;
-    for (int i = 0; i < SHOT_ADDRESSES; i++)
-        if (g_left_shots[i].shots && g_left_shots[i].ip == ip &&
-            (most < 0 || g_left_shots[i].shots > g_left_shots[most].shots))
-            most = i;
+    /* Which of several games at one address this is cannot be told, so each is taken
+     * for the furthest: named too early costs a sound, too late the game. */
+    const int at = left_at(g_peers.peers[slot].addr.ip);
     g_shot_named[slot] = false;
-    g_shots[slot] = most < 0 ? 0 : g_left_shots[most].shots;
-    if (most >= 0) g_left_shots[most].shots = 0;
+    g_shots[slot] = at < 0 ? 0 : g_left_shots[at].shots;
 }
 
 void bc_shots_leave(int slot)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS || !g_shots[slot]) return;
-    g_left_shots[g_left_shots_next].ip = g_peers.peers[slot].addr.ip;
-    g_left_shots[g_left_shots_next].shots = g_shots[slot];
-    g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
+    const u32 ip = g_peers.peers[slot].addr.ip;
+    int at = left_at(ip);
+    if (at < 0) {
+        at = g_left_shots_next;
+        g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
+        g_left_shots[at].ip = ip;
+        g_left_shots[at].shots = 0;
+    }
+    if (g_shots[slot] > g_left_shots[at].shots) g_left_shots[at].shots = g_shots[slot];
     g_shots[slot] = 0;
+}
+
+/* Whether the next shot a game is in is to have a name; with count, it is in it. */
+static bool next_shot_named(int slot, bool others)
+{
+    const bool named = others && g_named_shots_after >= 0 &&
+                       g_shots[slot] >= (u32)g_named_shots_after;
+    if (named && !g_shot_named[slot]) {
+        g_shot_named[slot] = true;
+        LOG_INFO("game", "slot=%d is sent others' shots by name from shot %u",
+                 slot, (unsigned)g_shots[slot]);
+        if (bc_tel_on) TEL("shots.named", slot, TEL_N("shots", g_shots[slot]));
+    }
+    g_shots[slot]++;
+    return named;
+}
+
+/* A name no other torpedo has had lately. */
+static const char *shot_name(void)
+{
+    static u32 number;
+    static char name[16];
+    snprintf(name, sizeof(name), "~%x", ++number);
+    return name;
 }
 
 void bc_shot_fired(int shooter_slot, const u8 *payload, int len)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        g_shot_owed[i] = false;
-        if (p->state < PEER_IN_GAME || p->captain) continue;
-        if (i != shooter_slot && g_named_shots_after >= 0 &&
-            g_shots[i] >= (u32)g_named_shots_after)
-            g_shot_owed[i] = true;
-        if (g_shot_owed[i] && !g_shot_named[i]) {
-            g_shot_named[i] = true;
-            LOG_INFO("game", "slot=%d is sent others' shots by name from shot %u",
-                     i, (unsigned)g_shots[i]);
-            if (bc_tel_on) TEL("shots.named", i, TEL_N("shots", g_shots[i]));
-        }
-        g_shots[i]++;
+        g_shot_owed[i] = p->state >= PEER_IN_GAME && !p->captain &&
+                         next_shot_named(i, i != shooter_slot);
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (i != shooter_slot && !g_shot_owed[i] && g_peers.peers[i].state >= PEER_IN_GAME)
@@ -375,6 +396,8 @@ void bc_shot_over(const u8 *payload, int len)
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_shot_owed[i]) {
             g_shot_owed[i] = false;
+            /* No launch to send by name: this one is still paid for. */
+            if (bc_tel_on) TEL("shots.unnamed", i, TEL_N("shots", g_shots[i]));
             bc_queue_reliable(i, payload, len);
         }
 }
@@ -382,18 +405,17 @@ void bc_shot_over(const u8 *payload, int len)
 /* The torpedo just launched, by name, to those the fire message was kept from. */
 static void send_named(const bc_torpedo_t *t)
 {
-    static u32 number;
-    char name[16];
     if (!t->net_type) return;
-    number++;
-    snprintf(name, sizeof(name), "~%x", number);
+    const char *name = NULL;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (!g_shot_owed[i]) continue;
         g_shot_owed[i] = false;
+        if (!name) name = shot_name();
         const i32 first = bc_late_torpedo_ids(i - 1,
                               g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
         /* Above the numbers of a newcomer's torpedoes, round and round. */
-        send_torpedo(i, t, first + 0x1000 + (i32)(number % 0x8000u), name);
+        static u32 id;
+        send_torpedo(i, t, first + 0x1000 + (i32)(++id % 0x8000u), name);
     }
 }
 
@@ -423,7 +445,8 @@ static void send_torpedoes(int peer_slot)
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
 
-        send_torpedo(peer_slot, t, first + i, NULL);
+        const bool named = next_shot_named(peer_slot, true);
+        send_torpedo(peer_slot, t, first + i, named ? shot_name() : NULL);
     }
 }
 
