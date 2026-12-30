@@ -37,6 +37,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_fight                                                  # noqa: E402
 import game_clock                                           # noqa: E402
+import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
@@ -236,8 +237,10 @@ def facts(a, data):
     games = [(a.lab, x) for x in {a.copy, *(["client2"] if a.other == "client" else [])}]
     if getattr(a, "third", None):               # Gamma's, from another lab
         games.append((a.third, "client"))
-    build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
+    native = native_server.wanted(a.bin, under_wine()) if ours else None
+    build = digest(native or os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
+            **({"server system": "linux"} if native else {}),
             **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
@@ -390,6 +393,9 @@ def start_program(command, name, **how):
 
 
 def end(program, seconds=ASK_WAIT):
+    if getattr(program, "native", False):   # the Linux server beside games under Wine
+        program.how = program.stop(seconds)
+        return
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
     if getattr(program, "asked_to_stop", False) and program.poll() is None:
         behind = behind_launcher(program.pid) if launched else None
@@ -492,10 +498,22 @@ def run(a):
 
     def program(name, *options, output=None):
         exe = os.path.abspath(os.path.join(a.bin, name))
+        native = (native_server.wanted(a.bin, under_wine())
+                  if name == "openbc-server.exe" else None)
         extra, secret = telemetry_options(a, name, len(telling))
+        if native and secret:       # no password goes to it: its rows go to a file
+            extra = ["--telemetry", "file:" + os.path.join(
+                os.path.abspath(a.out), "telemetry-server-0.jsonl.zst"), *extra[4:]]
+            secret = {}
         if extra:
             telling.append(name)
             options = (*options, *extra)
+        if native:
+            if game_clock.SPEED != 1:
+                raise SystemExit("the Linux server runs at the games' own speed only")
+            programs.append(native_server.Server(
+                native, list(options), path(output or name + ".out"), a.out, ROOT))
+            return programs[-1]
         out = open(path(output or name + ".out"), "w", encoding="utf-8")
         start, own = [], env
         if game_clock.SPEED != 1:   # the launcher gives it the games' clock, no more
