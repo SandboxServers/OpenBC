@@ -46,7 +46,7 @@ four UDP ports to that address.
 |---|---|
 | `settings/server.toml` | Shared by the four: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
 | `settings/banlist.txt` | What each server's own ban list starts from; after that `ban` and `unban` change the server's own |
-| `.env` | `OPENBC_SERVERS` (which run: `dm tdm uvn def`), `OPENBC_MAPS` (`1,2,…,7`: a new map each round; empty: one map. 8 and 9 are left out while warping home on Albirea kills a player), `OPENBC_LOG_FLOOD_CAP` (`yes`), `OPENBC_NAMED_SHOTS_AFTER` (`1900`: from there on a stock game gets distant shots silently, so that [a long battle ends it much later](../../docs/play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle); empty: never), `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
+| `.env` | `OPENBC_SERVERS` (which run: `dm tdm uvn def`), `OPENBC_MAPS` (`1,2,…,9`: a new map each round; empty: one map), `OPENBC_LOG_FLOOD_CAP` (`yes`), `OPENBC_NAMED_SHOTS_AFTER` (`1900`: from there on a stock game gets distant shots silently, so that [a long battle ends it much later](../../docs/play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle); empty: never), `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
 | `telemetry.env` | `OPENBC_TELEMETRY_PASSWORD`, `OPENBC_TELEMETRY_KEY` and the like. Never in the repository |
 
 `OPENBC_MAPS` and `OPENBC_LOG_FLOOD_CAP` need a server that has `--maps` and `--log-flood-cap`.
