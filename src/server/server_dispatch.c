@@ -782,6 +782,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
                                       extra, extra_count < SCORE_CHANGE_ENTRIES
                                                  ? extra_count : SCORE_CHANGE_ENTRIES);
     if (slen > 0) bc_send_to_all(sc, slen, true);
+    bc_note_kill(bc_ms_now());
     for (int i = SCORE_CHANGE_ENTRIES; i < extra_count; i++)
         tell_score(extra[i].player_id);
 
@@ -2678,6 +2679,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
         bc_handle_checksum_response(peer_slot, msg);
+        return;
+    }
+
+    if (opcode == BC_OP_FILE_TRANSFER_ACK) {
+        bc_handle_file_received(peer_slot);
         return;
     }
 

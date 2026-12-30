@@ -58,8 +58,15 @@ connection.
 - A player without a ship loses none. Restarting your game starts the count again, so restart it between long matches.
 - The message that stops the freeze above doesn't prevent this.
 
+### The file the server may offer you
+
+A host who turns on `--torpedo-fix` has the server offer your game one small file against this crash. What the box
+means, what the file does and how to remove it: [the file a server may offer you](long-battles-file.md).
+
+### Putting the crash off instead
+
 The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't cure it. It's off unless the
-host gives it. Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
+host gives it, or turns on `--torpedo-fix` (then for players without the file only, from 2,000). Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
 
 | When | What you hear of them |
 |---|---|

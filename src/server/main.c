@@ -182,7 +182,9 @@ static void usage(const char *prog)
         "  --no-friendly-fire No effect\n"
         "  --named-shots-after <n>  Send stock clients others' shots as named objects,\n"
         "                     which make no launch sound, so that a long battle\n"
-        "                     crashes them much later (default: never). From the\n"
+        "                     crashes them much later (default: never; 2000 with\n"
+        "                     --torpedo-fix, for players without the fix only;\n"
+        "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
         "                     shots aimed at it or fired within 60 units are heard.\n"
@@ -194,6 +196,9 @@ static void usage(const char *prog)
         "                     at each new ship. As the original, and a player who keeps\n"
         "                     a ship while a dozen others come freezes\n"
         "  --fresh-music      Do so (default)\n"
+        "  --torpedo-fix      Offer stock clients our own script against the crash\n"
+        "                     in long games. Their game asks them first\n"
+        "  --no-torpedo-fix   Do not (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -269,6 +274,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--torpedo-fix", false },
+    { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
     { "--named-shots-after", true },
     { "--no-checksum", false },
@@ -507,6 +514,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
+    g_torpedo_fix    = g_server_cfg.torpedo_fix;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -622,10 +630,19 @@ int main(int argc, char **argv)
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
             g_fresh_music = false;
+        } else if (strcmp(argv[i], "--torpedo-fix") == 0) {
+            g_torpedo_fix = true;
+        } else if (strcmp(argv[i], "--no-torpedo-fix") == 0) {
+            g_torpedo_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
-            g_named_shots_after = (int)n;
+            if (strcmp(argv[i + 1], "off") == 0) {
+                i++;
+                g_named_shots_after = -2;       /* not even beside --torpedo-fix */
+            } else {
+                if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
+                g_named_shots_after = (int)n;
+            }
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
@@ -785,6 +802,15 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "--no-lan with -p %u: not starting", port);
         bc_log_shutdown();
         return 1;
+    }
+
+    /* For pictures in the lab: the warnings at a few shots instead of thousands. */
+    const char *warn_at = getenv("OPENBC_LAB_WARN_AT");
+    unsigned first, second;
+    if (warn_at && no_master && sscanf(warn_at, "%u,%u", &first, &second) == 2) {
+        g_warn_at[0] = first;
+        g_warn_at[1] = second;
+        LOG_INFO("lab", "torpedo warnings at %u and %u shots", first, second);
     }
 
     /* A lab's server is never one that players are sent to. */
@@ -1382,6 +1408,7 @@ int main(int argc, char **argv)
                              console, file, tracked, recorded);
                 }
                 bc_waiting_tick(now);
+                bc_client_fix_tick(now);
 
                 /* Timeout stale peers (skip slot 0 = dedi) */
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
