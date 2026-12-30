@@ -1238,6 +1238,11 @@ def test_tractor_announced():
         write("server")
         check("no beam at all", said(), None)
 
+    step = {"alpha": {"ships": {"Alpha": {"gear": "tractor=1/1 alert=2"},
+                                "Beta": {"gear": None}}}}
+    check("the beam alone is compared", stock_controls.seen(step, "alpha", "beam"),
+          {"Alpha's tractor": "1/1"})
+
 
 def main():
     # A hundred scenes and the cases take minutes in a row
