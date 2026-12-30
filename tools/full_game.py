@@ -72,6 +72,39 @@ def server(path):
     return seats, ticks, refused, fired
 
 
+def classes_and_starts(path, people=("Alpha", "Beta")):
+    """(times two captains had one class at once, collisions within five seconds of a
+    spawn) from our server's log."""
+    names, flying, spawned = {}, {}, {}
+    doubled, inside = [], []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            stamp = re.match(r"\[(\d+):(\d+):([\d.]+)\]", line)
+            if not stamp:
+                continue
+            at = int(stamp[1]) * 3600 + int(stamp[2]) * 60 + float(stamp[3])
+            got = re.search(r"slot=(\d+) player name: (.+?)\s*$", line)
+            if got:
+                names[got[1]] = got[2]
+                continue
+            got = re.search(r"slot=(\d+) ship initialized: (.+?) \(species=", line)
+            if got:
+                name = names.get(got[1], "slot " + got[1])
+                if name not in people and got[2] in [v for k, v in flying.items() if k != name]:
+                    doubled.append(f"{stamp[0]} {name}: a second {got[2]}")
+                if name not in people:
+                    flying[name] = got[2]
+                spawned[name] = at
+                continue
+            got = re.search(r"\[combat\] (.+?) destroyed (?:by|in) ", line)
+            if got:
+                flying.pop(got[1], None)
+            got = re.search(r"Collision: (.+?) took ([\d.]+)", line)
+            if got and at - spawned.get(got[1], -99) < 5:
+                inside.append(f"{stamp[0]} {got[1]} took {got[2]}")
+    return doubled, inside
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -96,6 +129,9 @@ def main():
             print(f"  our server: {len(seats)} names, highest seat {max(seats.values(), default=None)}, "
                   f"Beta in seat {seats.get('Beta')}: destroyed {fired['destroyed Beta']}, "
                   f"spawned {fired['spawned Beta']}")
+            doubled, inside = classes_and_starts(log)
+            print(f"  two captains in one class at once: {len(doubled)} {'; '.join(doubled[:3])}")
+            print(f"  collisions within 5 s of a spawn: {len(inside)} {'; '.join(inside[:3])}")
             for line in refused[:5]:
                 print("     ", line)
             for line in ticks[-5:]:

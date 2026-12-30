@@ -16142,6 +16142,109 @@
       "events": []
      }
     ]
+   },
+   {
+    "version": 2,
+    "about": "A full game: a stock player, fourteen captains in one program and a second stock player, who comes last, holds the last seat, leaves and comes back, over the end of a round and into the next. Our server only. Judged by tools/full_game.py.",
+    "menus": true,
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "restart after": 20,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 0 0"
+     },
+     "Beta": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 60 0"
+     },
+     "limits": {
+      "time": 15
+     }
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 1700 10",
+      "watch": 60,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 45,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 270,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "leave Beta",
+      "watch": 45,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 240,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait until the round is over",
+      "watch": 60,
+      "answer": "over",
+      "look": "",
+      "events": [],
+      "within": 420
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 300,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
    }
-  ]
+ ]
 }
