@@ -212,6 +212,8 @@ static void usage(const char *prog)
         "                     of them is run yet\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
+        "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
+        "                     flood the log (off by default; for public servers)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
         "                     are still answered, so the home network may still find it\n"
@@ -280,6 +282,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--friendly-fire", false },
     { "--named-shots-after", true },
     { "--no-checksum", false },
+    { "--log-flood-cap", false },
     { "--no-friendly-fire", false },
     { "--master", true },
     { "--no-master", false },
@@ -648,6 +651,8 @@ int main(int argc, char **argv)
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
             g_no_checksum = true;
+        } else if (strcmp(argv[i], "--log-flood-cap") == 0) {
+            bc_log_flood_cap(true);
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
