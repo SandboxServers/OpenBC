@@ -254,6 +254,22 @@ static int as_dialling_game(void)
     return 1;
 }
 
+/* PYTHONPATH of a game with the music fix: our scripts folder, then what it had */
+static int as_cured_game(void)
+{
+    static char path[4 * MAX_PATH];
+    DWORD len = GetEnvironmentVariableA("PYTHONPATH", path, sizeof(path));
+    if (len == 0 || len >= sizeof(path)) return 2;
+    char *had = strchr(path, ';');
+    if (!had || strcmp(had + 1, "C:\\theirs") != 0) return 3;
+    *had = '\0';
+    char *name = strrchr(path, '\\');
+    if (!name || strcmp(name + 1, "openbc-scripts") != 0) return 4;
+    char site[4 * MAX_PATH + 16];
+    snprintf(site, sizeof(site), "%s\\site.py", path);
+    return GetFileAttributesA(site) == INVALID_FILE_ATTRIBUTES ? 5 : 0;
+}
+
 static int launch(const char *options, const char *game_options)
 {
     static char self[MAX_PATH], folder[MAX_PATH], command[4 * MAX_PATH];
@@ -309,6 +325,22 @@ TEST(all_clocks_can_be_left_alone)
     ASSERT_EQ_INT(fresh, 0);
 }
 
+TEST(the_music_fix_is_given_to_the_games_python)
+{
+    SetEnvironmentVariableA("PYTHONPATH", "C:\\theirs");
+    int flag = launch("--music-fix", "--as-cured-game");
+    int both = launch("--keep-qpc --music-fix", "--as-cured-game");
+    SetEnvironmentVariableA("OPENBC_MUSIC_FIX", "1");
+    int variable = launch("", "--as-cured-game");
+    SetEnvironmentVariableA("OPENBC_MUSIC_FIX", NULL);
+    int off = launch("", "--as-cured-game");
+    SetEnvironmentVariableA("PYTHONPATH", NULL);
+    ASSERT_EQ_INT(flag, 0);
+    ASSERT_EQ_INT(both, 0);
+    ASSERT_EQ_INT(variable, 0);
+    ASSERT_EQ_INT(off, 3);      /* what it had, and nothing of ours */
+}
+
 TEST(game_options_and_exit_code_pass_through)
 {
     ASSERT_EQ_INT(launch("", "--exit-with \"4 2\""), 42);
@@ -357,6 +389,7 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--as-dialling-game") == 0) return as_dialling_game();
     if (argc == 2 && strcmp(argv[1], "--as-renderer") == 0) return as_renderer();
+    if (argc == 2 && strcmp(argv[1], "--as-cured-game") == 0) return as_cured_game();
     if (argc == 2 && strcmp(argv[1], "--as-game") == 0) return as_game();
     if (argc == 2 && strcmp(argv[1], "--as-fast-game") == 0) return as_fast_game();
     if (argc == 2 && strcmp(argv[1], "--as-late-game") == 0) return as_late_game();
@@ -368,6 +401,7 @@ int main(int argc, char **argv)
     RUN(a_game_can_be_given_another_start);
     RUN(performance_counter_can_be_left_alone);
     RUN(all_clocks_can_be_left_alone);
+    RUN(the_music_fix_is_given_to_the_games_python);
     RUN(game_options_and_exit_code_pass_through);
     RUN(the_game_can_have_another_port);
     RUN(the_game_can_run_without_drawing);

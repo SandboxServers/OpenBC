@@ -1,7 +1,10 @@
 /* openbc-play: starts the stock client with clocks that begin near zero, so it
  * runs smoothly on a PC that has been up for days. See clock_dll.c.
  *
- *   openbc-play [--keep-qpc] "C:\path\to\game.exe" [the game's own options]
+ *   openbc-play [--keep-qpc] [--music-fix] "C:\path\to\game.exe" [the game's own options]
+ *
+ * --music-fix (or OPENBC_MUSIC_FIX=1) cures the stall that grows with every new
+ * enemy ship: see scripts/site.py. Off unless asked for.
  */
 #include <windows.h>
 #include <stdio.h>
@@ -70,16 +73,48 @@ static bool load_clock(HANDLE process)
     return done && loaded != 0;
 }
 
+/* Have the game's own Python run openbc-scripts\site.py from beside us, by way of
+ * PYTHONPATH. g_dll names a file of our folder, and slash its last separator. */
+static bool use_music_fix(const wchar_t *slash)
+{
+    static wchar_t folder[MAX_PATH], site[MAX_PATH], path[32768];
+    size_t own = (size_t)(slash + 1 - g_dll);
+    if (own + sizeof("openbc-scripts\\site.py") > MAX_PATH) return false;
+    memcpy(folder, g_dll, own * sizeof(wchar_t));
+    wcscpy(folder + own, L"openbc-scripts");
+    wcscpy(site, folder);
+    wcscat(site, L"\\site.py");
+    /* A semicolon separates the folders of PYTHONPATH */
+    if (GetFileAttributesW(site) == INVALID_FILE_ATTRIBUTES || wcschr(folder, L';'))
+        return false;
+
+    wcscpy(path, folder);
+    size_t n = wcslen(path);
+    DWORD room = (DWORD)(sizeof(path) / sizeof(path[0]) - n - 1);
+    DWORD had = GetEnvironmentVariableW(L"PYTHONPATH", path + n + 1, room);
+    if (had >= room) return false;
+    if (had) path[n] = L';';
+    return SetEnvironmentVariableW(L"PYTHONPATH", path) != 0;
+}
+
 int main(void)
 {
+    char asked[2];
+    bool music = GetEnvironmentVariableA("OPENBC_MUSIC_FIX", asked, sizeof(asked)) == 1 &&
+                 asked[0] == '1';
     const wchar_t *rest = next_word(GetCommandLineW(), g_game, MAX_PATH);
     rest = next_word(rest, g_game, MAX_PATH);
-    if (wcscmp(g_game, L"--keep-qpc") == 0) {
-        SetEnvironmentVariableA("OPENBC_CLOCK_KEEP_QPC", "1");
+    for (;;) {
+        if (wcscmp(g_game, L"--keep-qpc") == 0)
+            SetEnvironmentVariableA("OPENBC_CLOCK_KEEP_QPC", "1");
+        else if (wcscmp(g_game, L"--music-fix") == 0)
+            music = true;
+        else
+            break;
         rest = next_word(rest, g_game, MAX_PATH);
     }
     if (!g_game[0]) {
-        fprintf(stderr, "Usage: openbc-play [--keep-qpc] <game.exe> [game options]\n");
+        fprintf(stderr, "Usage: openbc-play [--keep-qpc] [--music-fix] <game.exe> [game options]\n");
         return 2;
     }
 
@@ -91,6 +126,13 @@ int main(void)
     memcpy(slash + 1, L"openbc-clock.dll", 17 * sizeof(wchar_t));
     if (GetFileAttributesW(g_dll) == INVALID_FILE_ATTRIBUTES)
         return fail("openbc-clock.dll must be in the same folder as openbc-play");
+
+    if (music) {
+        if (!use_music_fix(slash))
+            return fail("the music fix needs openbc-scripts\\site.py beside openbc-play, "
+                        "in a folder without a semicolon in its path");
+        fprintf(stderr, "openbc-play: music fix on\n");
+    }
 
     len = GetFullPathNameW(g_game, MAX_PATH, g_folder, NULL);
     if (len == 0 || len >= MAX_PATH) return fail("bad path to the game");

@@ -167,7 +167,12 @@ $(BUILD)/openbc-replay$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(REPLAY_OBJ)
 # --- Launcher for the stock client (Windows only, like the client itself) ---
 # Its clocks start near zero, so the game stays smooth on a PC that is up for days.
 ifeq ($(PLATFORM),Windows)
-PLAY_BIN := $(BUILD)/openbc-play$(EXE) $(BUILD)/openbc-clock.dll
+PLAY_BIN := $(BUILD)/openbc-play$(EXE) $(BUILD)/openbc-clock.dll $(BUILD)/openbc-scripts/site.py
+
+# openbc-play --music-fix: what the game's own Python is given to run.
+$(BUILD)/openbc-scripts/site.py: tools/steady_clock/scripts/site.py
+	@mkdir -p $(@D)
+	cp $< $@
 
 $(BUILD)/openbc-play$(EXE): tools/steady_clock/launcher.c
 	@mkdir -p $(@D)

@@ -237,6 +237,12 @@ running game only. If the picture misbehaves, `--keep-qpc` before the path leave
 the performance counter alone, but that is the clock behind the stutter.
 Source: `tools/steady_clock/`, test: `tests/test_client_clock.c`.
 
+`--music-fix` before the path (or `OPENBC_MUSIC_FIX=1`) is for the client that
+stands still longer and longer as new ships appear: the combat music's range check
+adds its event handlers again with every new enemy ship. It needs the folder
+`openbc-scripts` beside `openbc-play`. The music goes on; no game file is changed.
+Leave it off where the game is to be the original as it is.
+
 For tests the same DLL can have the game draw nothing (`OPENBC_NO_DRAW`), or record
 how often it hands over a picture (`OPENBC_FRAME_LOG`): see
 [staged fights](../docs/guides/staged-fights.md#without-a-graphics-card-windows).
