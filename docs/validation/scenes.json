@@ -18527,5 +18527,279 @@
  "shieldleft": [{"players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 6.0}, "tolerance_from": "A long burst takes a little more or less each time.", "version": 1, "about": "A Bird-of-Prey's bolts into a shuttle's rear shield until it gives way: for every bolt, how much the shield takes and how much gets through.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0}, "Beta": {"ship": 6, "at": "0 -15 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": []}, {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "hurt", "events": ["Alpha shield 1 falls"]}, {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "hurt", "events": []}]}],
  "aimcore": [{"version": 1, "about": "Sweeps' aimparts 5 with the original's host writing down every hit: where a phaser aimed at a Bird-of-Prey's warp core lands.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "15 60 0", "team": 0}, "Gamma": {"ship": 5, "at": "300 150 0", "team": 0}, "limits": {"survey": 5}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "The systems' health in Beta's own game after each volley.", "steps": [{"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta aim Sensor_Array", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "beta aim Port_Warp", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "beta aim Warp_Core", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "beta target Gamma", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}]}],
  "fragkills": [{"version": 1, "about": "The match of the scene frags to a limit of five kills instead of points, then the next round.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 5, "points": 0}}, "players": ["Alpha", "Beta"], "tolerance": {"points": 35}, "tolerance_from": "As in the scene frags.", "steps": [{"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]}, {"do": "fight until the round is over", "watch": 3, "answer": "over", "look": "scores round messages", "events": ["round over", "Alpha points rise"]}, {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "chat after the round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}, {"do": "restart", "watch": 15, "answer": "sent", "look": "scores lost messages round", "events": ["round on"]}, {"do": "chat in the next round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}, {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]}, {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores lost messages round", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise"]}, {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}]}],
- "towdead": [{"version": 1, "about": "The towing ship's four tractor projectors set to 71 percent, under their disabled point of 75, then a tow of a ship that flies on: whether it is held.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 10 0", "team": 0, "often": 1}, "limits": {"often": 1, "survey": 5}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta fly 15", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fly 15", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "tractor 0", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Aft_Tractor_1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Aft_Tractor_2", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Forward_Tractor_1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Forward_Tractor_2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "tow 1", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta fly 20", "watch": 8, "answer": "done", "look": "", "events": []}, {"do": "beta fly 0", "watch": 8, "answer": "done", "look": "", "events": []}, {"do": "tow 0", "watch": 8, "answer": "done", "look": "", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}]
+ "towdead": [{"version": 1, "about": "The towing ship's four tractor projectors set to 71 percent, under their disabled point of 75, then a tow of a ship that flies on: whether it is held.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 10 0", "team": 0, "often": 1}, "limits": {"often": 1, "survey": 5}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta fly 15", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fly 15", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "tractor 0", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Aft_Tractor_1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Aft_Tractor_2", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Forward_Tractor_1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "host condition Alpha 1065 Forward_Tractor_2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "tow 1", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta fly 20", "watch": 8, "answer": "done", "look": "", "events": []}, {"do": "beta fly 0", "watch": 8, "answer": "done", "look": "", "events": []}, {"do": "tow 0", "watch": 8, "answer": "done", "look": "", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+ "warpin7": [
+  {
+   "version": 1,
+   "about": "MOTION-08: on map 7 Alpha warps inside the system with the helm's Intercept button, to Planet 2, Planet 3 and back to Planet 1, then toward Planet 5 with the sun in the way; then Beta intercepts Alpha's ship. Predicted from the source: the ship turns first, flies at 75 a second, stops 295 short of the target's bound, or where its path meets another object's bound and 50 more. Read: where each game has both ships, every tick.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 7,
+    "Alpha": {
+     "ship": 5,
+     "at": "1750 0 800",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "1750 150 800",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "Nothing is damaged; the reading is where each game has the ships.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warp Planet 2",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warp Planet 3",
+     "watch": 45,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warp Planet 1",
+     "watch": 45,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warp Planet 5",
+     "watch": 40,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warp off",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warp Alpha",
+     "watch": 45,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "places8": [
+  {
+   "version": 1,
+   "about": "MOTION-09: on map 8 (Albirea) Alpha warps to Albirea 1 with Set Course and the Warp button while Beta stays, both fire on each other from apart, Beta follows and fires there, then Alpha comes back to Albirea 3. Predicted from the source: the host moves its copy of Alpha too and tells the others with message 0x1F; it sends a player only the ships of the place its own ship is in, so neither sees the other move and neither can hit the other from apart. Read: in each game, which place every ship is in, where, its hull, shields and target.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 6,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta face Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }

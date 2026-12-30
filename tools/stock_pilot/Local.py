@@ -1257,6 +1257,49 @@ def Ships(pShip):
     return lShips
 
 
+# On a map whose system has several places: every ship in every one of them, as this
+# game has it, and the ship it targets; the own ship's planets when it changes place.
+PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp")
+g_sPlace = ""
+
+
+def Places(pShip):
+    global g_sPlace
+    pSet = App.g_kSetManager.GetSet("Albirea1")
+    if pSet is None or App.IsNull(pSet):
+        pSet = App.g_kSetManager.GetSet("Poseidon1")
+        if pSet is None or App.IsNull(pSet):
+            return
+    if pShip is not None and not App.IsNull(pShip):
+        pSet = pShip.GetContainingSet()
+        if pSet is not None and not App.IsNull(pSet) and pSet.GetName() != g_sPlace:
+            g_sPlace = pSet.GetName()
+            lNames = []
+            for pObject in pSet.GetClassObjectList(App.CT_PLANET):
+                lNames.append(pObject.GetName())
+            Log("bodies", g_sPlace, string.join(lNames, ","))
+    for sSet in PLACES:
+        pSet = App.g_kSetManager.GetSet(sSet)
+        if pSet is None or App.IsNull(pSet):
+            continue
+        for pObject in pSet.GetClassObjectList(App.CT_SHIP):
+            pOther = App.ShipClass_Cast(pObject)
+            if pOther is None or App.IsNull(pOther):
+                continue
+            vAt = pOther.GetWorldLocation()
+            sTarget = "-"
+            pTarget = pOther.GetTarget()
+            if pTarget is not None and not App.IsNull(pTarget):
+                sTarget = pTarget.GetName()
+            sShields = ""
+            pShields = pOther.GetShields()
+            if pShields is not None and not App.IsNull(pShields):
+                for i in range(6):
+                    sShields = sShields + "%.0f," % pShields.GetCurShields(i)
+            Log("in", sSet, pOther.GetName(), "%.1f" % vAt.x, "%.1f" % vAt.y, "%.1f" % vAt.z,
+                Percent(pOther.GetHull()), sShields, sTarget)
+
+
 # With the order "senses": the sensors' range, then for each other ship in the set its
 # name, how far it is, and whether it is visible, near, far and known to them.
 def Senses(pShip):
@@ -1389,6 +1432,21 @@ def Fly(pShip):
         Log("firing", sWant)
 
 
+# A ship, or anything else in the own ship's set, by its name; for a planet also the
+# place and radius this game has for it.
+def Thing(pShip, sName):
+    for pOther in Ships(pShip):
+        if pOther.GetName() == sName:
+            return pOther
+    pThing = App.ObjectClass_GetObject(pShip.GetContainingSet(), sName)
+    if pThing is None or App.IsNull(pThing):
+        return None
+    vAt = pThing.GetWorldLocation()
+    Log("thing", sName, "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
+        "%.3f" % pThing.GetRadius())
+    return pThing
+
+
 def TryAct():
     global g_sActed
     sAct = Order("act", "")
@@ -1482,10 +1540,13 @@ class NoMenu:
 #   end                the host only: the round is over, as at a limit
 #   boot NAME          the host only: that player is put out, as by its menu
 #   cycle next|prev|nearest|clear             the target keys
-#   warp NAME|off      the helm's Intercept button, in-system warp and all
+#   warp NAME|off      the helm's Intercept button, in-system warp and all; a ship or
+#                      any other thing in the set, a planet by its name ("Planet 2")
+#   orbit NAME         the helm's Orbit Planet entry for that planet
 #   probe              the science menu's Launch Probe button (greyed out in
 #                      multiplayer, which this goes past: for mods and the lab)
-#   course             Set Course: the map's system and then the set in it, as clicks
+#   course [SET]       Set Course: the map's system and then the set in it, as clicks;
+#                      SET one of the system's places ("Albirea1"), else the own one
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
@@ -1647,7 +1708,9 @@ def Act(pShip, sWhat, lArgs):
             # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
             sModule = pShip.GetContainingSet().GetRegionModule()
             pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
-            sSystem = "MRegion" + sModule[-1]
+            sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
+            if sSystem[:5] == "Multi":
+                sSystem = "MRegion" + sModule[-1]
             if pNames.HasString(sSystem):
                 pName = pNames.GetString(sSystem)
             else:
@@ -1663,10 +1726,15 @@ def Act(pShip, sWhat, lArgs):
             pSystem.SendActivationEvent()
             Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
             # An entry that opens a list is followed by a click on the set in it.
-            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(pShip.GetContainingSet().GetName()))
+            sSet = pShip.GetContainingSet().GetName()
+            if lArgs:
+                sSet = lArgs[0]
+            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(sSet))
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()
-                Log("course set", pShip.GetContainingSet().GetName(), "warp armed", pButton.IsEnabled())
+                Log("course set", sSet, "warp armed", pButton.IsEnabled())
+            elif lArgs:
+                return "no such set"
         else:
             if not pButton.IsEnabled():
                 return "disabled"
@@ -1677,13 +1745,20 @@ def Act(pShip, sWhat, lArgs):
         if lArgs[0] == "off":
             MissionLib.SetPlayerAI("Helm", None)
             return "done"
-        for pOther in Ships(pShip):
-            if pOther.GetName() == lArgs[0]:
-                import AI.Player.InterceptTarget
-                MissionLib.SetPlayerAI("Helm",
-                                       AI.Player.InterceptTarget.CreateAI(pShip, pOther))
-                return "done"
-        return "no such ship"
+        pOther = Thing(pShip, string.join(lArgs, " "))
+        if pOther is None:
+            return "no such ship"
+        import AI.Player.InterceptTarget
+        MissionLib.SetPlayerAI("Helm", AI.Player.InterceptTarget.CreateAI(pShip, pOther))
+        return "done"
+    elif sWhat == "orbit":              # the helm's Orbit Planet menu
+        import MissionLib
+        pPlanet = App.Planet_Cast(Thing(pShip, string.join(lArgs, " ")))
+        if pPlanet is None:
+            return "no such planet"
+        import AI.Player.OrbitPlanet
+        MissionLib.SetPlayerAI("Helm", AI.Player.OrbitPlanet.CreateAI(pShip, pPlanet))
+        return "done"
     elif sWhat == "aim":
         pTarget = App.ShipClass_Cast(pShip.GetTarget())
         if pTarget is None:
@@ -1865,6 +1940,7 @@ def Report():
         return
     Scores()
     Players()
+    Places(pShip)
     for pOther in Ships(pShip):
         Gear(pOther)
         if Order("trace", "") == "1":
@@ -1880,6 +1956,8 @@ def Report():
         if g_dRadius.get(pOther.GetObjID()) != sRadius:
             g_dRadius[pOther.GetObjID()] = sRadius
             Log("radius", pOther.GetName(), pOther.GetObjID(), sRadius, pOther.GetHull().GetCondition())
+        if pOther.IsDoingInSystemWarp():
+            Log("warping", pOther.GetName())
         vAt = pOther.GetWorldLocation()
         vGo = pOther.GetVelocityTG()
         vFace = pOther.GetWorldForwardTG()
