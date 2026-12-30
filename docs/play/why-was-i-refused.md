@@ -40,7 +40,8 @@ send, so it refuses instead.
 ## The server is full
 
 A server has room for eight players unless the host set another number, up to 16. A player who just left can still count for a
-moment.
+moment. If your game crashed or lost the connection and you come straight back, the server may hold your old seat until
+it has heard nothing from it for 45 seconds.
 
 **Fix:** wait until someone leaves, then try again.
 

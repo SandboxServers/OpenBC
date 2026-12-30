@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [MODE-04](../checks/MODE-04.md) | Inconclusive | Recorded notes, no paired runs | Choosing sides in the faction mode has not been run yet; the problem that stopped all team scenes in the lab is worked around. |
+| [MODE-04](../checks/MODE-04.md) | Inconclusive | Recorded notes, no paired runs | Which ships a side may pick is limited only in the player's own menu; neither server refuses any. The faction mode itself has not been compared yet. |
 | [MODE-01](../checks/MODE-01.md) | In progress | Measured in paired games, not complete | The missions on offer are listed and most have been started. Not every map has been tried with every mission. |
 | [MODE-02](../checks/MODE-02.md) | In progress | Measured in paired games, not complete | Free for all with three players and a change of side behave alike. No match has been played to a winner. |
 | [MODE-03](../checks/MODE-03.md) | In progress | Measured in paired games, not complete | Team deathmatch with two players matches the original. Three players, changing sides and a winner are still to be tried. |
