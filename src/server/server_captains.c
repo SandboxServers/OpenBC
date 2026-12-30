@@ -38,6 +38,7 @@
 static int  g_seats;
 static char g_secret[SECRET_LEN + 1];
 static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512], g_side0[32];
+static u32 g_wanted_seed;
 static u32  g_ended_ms, g_started_ms;
 static int  g_short_ends, g_error;         /* why the last start failed, the system's */
 static bool g_wanted, g_running, g_teams;
@@ -204,13 +205,18 @@ static bool g_known;                    /* how to start them */
 static bool begin(void);
 
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
-                       bool teams, const char *side0)
+                       bool teams, const char *side0, u32 seed)
 {
     bc_captains_program(exe_of, g_exe, sizeof(g_exe));
     g_teams = teams;
-    /* It goes on a command line: a name with a quote or a backslash is none. */
-    snprintf(g_side0, sizeof(g_side0), "%s",
-             teams && side0 && !strpbrk(side0, "\"\\") ? side0 : "");
+    /* It goes on a command line, where these two cannot be handed on as they are. */
+    if (teams && side0 && strpbrk(side0, "\"\\")) {
+        LOG_ERROR("captains", "The mission's side0_faction has a quote or a backslash, "
+                  "which cannot be handed to the captains: take it out of the name");
+        return false;
+    }
+    snprintf(g_side0, sizeof(g_side0), "%s", teams && side0 ? side0 : "");
+    g_wanted_seed = seed;
     u8 ip[4] = { 127, 0, 0, 1 };
     if (bound) memcpy(ip, &bound, 4);
     snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
@@ -234,7 +240,8 @@ static bool begin(void)
 #endif
     snprintf(g_count, sizeof(g_count), "%d", g_seats);
     /* Other captains' ways at each start of the server */
-    snprintf(g_seed, sizeof(g_seed), "%u", (unsigned)(bc_ms_now() % 100000u) + 1u);
+    snprintf(g_seed, sizeof(g_seed), "%u",
+             g_wanted_seed ? (unsigned)g_wanted_seed : (unsigned)(bc_ms_now() % 100000u) + 1u);
     g_wanted = true;
     g_started_ms = bc_ms_now();
     g_running = run();

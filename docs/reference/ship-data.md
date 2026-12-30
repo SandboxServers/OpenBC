@@ -149,8 +149,8 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 The server looks for `gamemodes/<mission>.json`, the last part of the mission's script name in lower case. The keys are
 `script` (the whole mission name), `teams`, `starbase` (a species number, or none), `spectators`, `short_name` (for the
 server list) and `unsupported` (a reason; the server then refuses to start it). `side0_faction`, in a team game, names the faction whose ships the first side's computer captains fly, the other side's flying all the rest; `data/vanilla-1.1` has it for Mission3, as the original's ship menu does. The four stock missions are known without
-a file, unless the data's `version` isn't `vanilla...`. The files in `data/vanilla-1.1/gamemodes` have other names, so
-the server doesn't read them.
+a file, unless the data's `version` isn't `vanilla...`. Of the files in `data/vanilla-1.1/gamemodes` the server reads `mission3.json`; the others
+have other names, so it doesn't.
 
 ## Timings
 
