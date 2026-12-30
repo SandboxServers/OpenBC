@@ -85,12 +85,16 @@ static bool ask_list(void)
     return used > 0;
 }
 
+/* A player who is not read for long takes late re-sends for news: read while waiting. */
+static bc_test_client_t *g_reading;
+
 /* Until the list names so many, and no longer than this. */
 static bool names_within(int names, int ms)
 {
     for (int waited = 0; waited < ms; waited += 500) {
         if (ask_list() && g_names == names) return true;
-        Sleep(200);
+        if (g_reading) test_client_drain(g_reading, 200);
+        else Sleep(200);
     }
     return false;
 }
@@ -157,6 +161,9 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     b_ok = false;
 
 #ifdef __linux__
+    test_client_drain(&a, 6000);             /* the ships of the new round are in */
+    const int before = first.made;
+    g_reading = &a;
     {
         char command[64];
         snprintf(command, sizeof(command), "pkill -KILL -P %d openbc-bot", (int)srv.pid);
@@ -165,12 +172,14 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(names_within(1, 3000));            /* Ann alone, without waiting for silence */
     CHECK(names_within(CAPTAINS + 1, 40000));
     CHECK(g_people == 1);
+    g_reading = NULL;
     test_client_drain(&a, 6000);             /* the new ones make their ships */
-    CHECK(first.made >= 2 * CAPTAINS);
+    CHECK(first.made >= before + CAPTAINS);
     CHECK(first.repeated == 0);
 #endif
 
 cleanup:
+    g_reading = NULL;
     if (b_ok) test_client_disconnect(&b);
     if (a_ok) test_client_disconnect(&a);
     memset(g_test_server_args, 0, sizeof(g_test_server_args));

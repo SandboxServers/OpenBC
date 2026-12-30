@@ -1211,10 +1211,6 @@ int main(int argc, char **argv)
     fflush(stdout);     /* only bc_log() does it by itself */
 
     bc_server_ships_start();
-    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
-                           bc_mode()->teams))
-        LOG_WARN("captains", "The server goes on without them");
-
     /* Initialize event bus and load modules */
     obc_event_bus_init();
     if (g_server_cfg.module_count > 0) {
@@ -1231,6 +1227,11 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+
+    /* After all that may still end the start: nothing is left running behind it. */
+    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
+                           bc_mode()->teams))
+        LOG_WARN("captains", "The server goes on without them");
 
     /* Diagnostic: check for ghost peers created during startup/probe.
      * Only slot 0 (dedi) should be non-empty at this point. */
