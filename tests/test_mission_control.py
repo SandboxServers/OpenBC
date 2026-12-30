@@ -363,6 +363,29 @@ class Folders(unittest.TestCase):
             said['refs/remotes/'] = ''
             self.assertEqual(records.newest_ref(self.config), 'origin/main')
 
+    def test_a_branch_behind_the_records_of_main_is_not_shown(self):
+        repo = os.path.join(self.dir, 'behind')
+        os.makedirs(os.path.join(repo, 'docs', 'validation'))
+        self.write(repo, records.PATH, 'id\n1\n')
+
+        def git(*args):
+            subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', *args], cwd=repo, check=True, capture_output=True)
+
+        def commit(ref, name, text):
+            self.write(repo, name, text)
+            git('add', '-A'), git('commit', '-qm', 'x'), git('update-ref', ref, 'HEAD')
+        main, ours = 'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-1'
+        shown = lambda: records.leading(unittest.mock.Mock(repo=repo), 'origin/work/pr-1')
+        git('init', '-q')
+        commit(main, 'code.c', '1')
+        commit(ours, records.PATH, 'id\n1\n2\n')
+        self.assertEqual(shown(), 'origin/work/pr-1')                        # it is ahead
+        git('checkout', '-q', main)
+        commit(main, 'code.c', '2')
+        self.assertEqual(shown(), 'origin/work/pr-1')                        # only code went on in main
+        commit(main, records.PATH, 'id\n1\n3\n')
+        self.assertEqual(shown(), 'origin/main')
+
     def test_a_server_that_lasted_is_told_apart_from_a_lost_game(self):
         for why, end in (('the hours are up', 'lasted'), ('the server ended with 1; no captain ever flew', 'ended'),
                          ('20 joins failed one after another', 'nobody'), ('stop is there', 'stopped'),
