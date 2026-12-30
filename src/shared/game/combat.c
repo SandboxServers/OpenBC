@@ -389,10 +389,11 @@ static bc_vec3_t beam_from(const bc_subsystem_def_t *ss, bc_vec3_t local)
 
 /* Damage a bank does in seconds of fire at a point in the ship's frame. */
 static f32 beam_damage(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                       int ss_idx, bc_vec3_t local, f32 seconds)
+                       int ss_idx, bc_vec3_t local, f32 met_at, f32 seconds)
 {
     const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
-    f32 dist = bc_vec3_dist(local, beam_from(ss, local));
+    /* The original measures to the bubble or the hull the beam meets. */
+    f32 dist = met_at > 0.0f ? met_at : bc_vec3_dist(local, beam_from(ss, local));
     f32 reach = dist > ss->max_damage_distance
               ? ss->max_damage_distance / dist : 1.0f;
     f32 level = ship->phaser_level == 0 ? 0.25f : 0.5f;
@@ -431,7 +432,8 @@ f32 bc_combat_phaser_release(bc_ship_state_t *ship, const bc_ship_class_t *cls,
         for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
             if (ship->phaser_held[bank] <= 0.0f) continue;
             f32 damage = beam_damage(ship, cls, find_phaser_subsys(cls, bank),
-                                     local, ship->phaser_held[bank]);
+                                     local, ship->phaser_reach[bank],
+                                     ship->phaser_held[bank]);
             if (hits) hits[bank] = damage;
             total += damage;
         }
@@ -628,7 +630,7 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
         if (*held > 0.0f && (!*firing || *held > BC_BEAM_DAMAGE_SEC)) {
             f32 done = *held;
             if (*firing) done = BC_BEAM_DAMAGE_SEC * floorf(done / BC_BEAM_DAMAGE_SEC);
-            f32 damage = beam_damage(ship, cls, i, local, done);
+            f32 damage = beam_damage(ship, cls, i, local, ship->phaser_reach[bank], done);
             *held -= done;
             if (hits) hits[bank] = damage;
             total += damage;
@@ -947,6 +949,26 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
     if (*facing >= 0 && facing_holds(target, cls, *facing, within)) return BC_STRIKE_SHIELD;
     if (!within && bc_hull_trace(cls, a, b, local)) return BC_STRIKE_HULL;
     return BC_STRIKE_NONE;
+}
+
+void bc_combat_phaser_reaches(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                              const bc_ship_state_t *target,
+                              const bc_ship_class_t *target_cls)
+{
+    memset(ship->phaser_reach, 0, sizeof(ship->phaser_reach));
+    if (!cls || !target || !target_cls || !target_cls->hull.known) return;
+    bc_vec3_t aim = bc_combat_ship_to_world(target, ship->phaser_aim);
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) {
+        if (find_phaser_subsys(cls, bank) < 0) continue;
+        bc_vec3_t from = bc_combat_beam_start(ship, cls, bank, aim);
+        /* A little past the aim, so one aimed at the surface itself still meets it. */
+        bc_vec3_t to = bc_vec3_add(aim, bc_vec3_normalize(bc_vec3_sub(aim, from)));
+        int facing = -1;
+        bc_vec3_t local;
+        if (bc_combat_strike(target, target_cls, from, to, &facing, &local) != BC_STRIKE_NONE)
+            ship->phaser_reach[bank] =
+                bc_vec3_dist(from, bc_combat_ship_to_world(target, local));
+    }
 }
 
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
