@@ -148,7 +148,7 @@ static bool open_server(int seats)
 {
     Sleep(2100);    /* who has just left is not let in again for 2 seconds */
     bc_log_init(LOG_ERROR, NULL);
-    if (!bc_net_init() || !bc_socket_open(&g_socket, SD_PORT)) return false;
+    if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), SD_PORT)) return false;
     bc_peers_init(&g_peers);
     g_peers.peers[0].state = PEER_LOBBY;
     g_peers.count = 1;
