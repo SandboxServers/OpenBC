@@ -2423,6 +2423,25 @@ def Cure():
     Log("state", "cured")
 
 
+# The ships a report is about. With very many, a report would be more lines than the
+# log holds between two saves, and what was said just before would be lost: then the
+# own ship and every fourth other one, in turn, and a longer log.
+g_iReport = 0
+def Reported(pShip):
+    global g_iReport, LINES
+    lShips = Ships(pShip)
+    if len(lShips) <= 40:
+        return lShips
+    LINES = 1500
+    g_iReport = g_iReport + 1
+    lSome = []
+    for i in range(len(lShips)):
+        if i % 4 == g_iReport % 4 or (pShip is not None and
+                                      lShips[i].GetName() == pShip.GetName()):
+            lSome.append(lShips[i])
+    return lSome
+
+
 def Report():
     pShip = None
     pGame = App.Game_GetCurrentGame()
@@ -2434,7 +2453,7 @@ def Report():
     Players()
     if Order("music", "0") == "1":
         Music(pShip)
-    for pOther in Ships(pShip):
+    for pOther in Reported(pShip):
         Gear(pOther)
         if Order("trace", "") == "1":
             Power(pOther)
