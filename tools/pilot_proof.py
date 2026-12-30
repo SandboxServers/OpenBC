@@ -19,15 +19,16 @@ The rule, fixed before any flight it judges:
    is counted by the shares. Any other new run that cannot be judged refuses the proof:
    what was spoiled from outside is marked so in its run.json, what was flown again is
    given in its place, and why is said with the proof.
-2. Else every reading is compared as group_judge.py compares groups: how often each value
-   came, all readings at once (Westfall and Young). DIFFERENT where the family's p is
-   ALPHA or less.
+2. Else every reading, the ships' systems among them, is compared as group_judge.py
+   compares groups: how often each value came, all readings at once (Westfall and Young).
+   Each machine's runs against its own, ALPHA shared among the machines. DIFFERENT where
+   one machine's family p is its share of ALPHA or less.
 3. Else MATCHED, and with it named: every value the old side never showed, and how big a
    change in a share these numbers of runs would have found four times in five.
 
 Numbers within the scene's tolerance are one value to the shares, as to group_judge.py.
 
-Fewer than LEAST good runs a side is UNDECIDED: with 3 against 3 nothing can be found.
+Fewer than LEAST good runs a side on any machine is UNDECIDED: with 3 against 3 nothing can be found.
 """
 import json
 import math
@@ -78,11 +79,11 @@ def found_from(share, n, m, critical):
     return None
 
 
-def critical_of(smallest):
-    """The own p a value may have at most for the family to be ALPHA or less: the split
-    that is one too many sets it. Where hardly anything varies, ALPHA itself."""
+def critical_of(smallest, alpha=ALPHA):
+    """The own p a value may have at most for the family to be alpha or less: the split
+    that is one too many sets it. Where hardly anything varies, alpha itself."""
     ordered = sorted(smallest)
-    return min(ALPHA, ordered[int(ALPHA * len(ordered))] - 1e-12)
+    return min(alpha, ordered[int(alpha * len(ordered))] - 1e-12)
 
 
 def never_shown(old, new, tolerance):
@@ -112,11 +113,14 @@ def certain(old, new):
         if not all(name in run for run in old):
             continue
         usual = {run[name][1] for run in old}
+        # Points are measured, though their reading's name is that of a sure one.
+        if any(run[name][0] == "points" for run in old):
+            continue
         event = name.endswith(" happened")
         # Only what is sure may not be missing: another reading a run lacks is a gap in
         # its record, which the shares count, and an event it lacks was not asked.
         gone = sum(name not in run for run in new)
-        if gone and not event and grader.SURE.search(name) and "points" not in name:
+        if gone and not event and grader.SURE.search(name):
             lines.append(f"{name}: in every old run, missing from {gone} new")
             continue
         if len(usual) != 1:
@@ -148,8 +152,7 @@ def judge(old, new):
                 except (OSError, ValueError):
                     pass
             about = about or {}
-            outside = about and (grader.outside_limit(about)
-                                 or grader.untrusted(about, folder))
+            outside = about and (grader.spoiled(about) or grader.untrusted(about, folder))
             if outside:     # nothing of the pilot's doing
                 lines.append(f"left out: {folder}: {outside}")
                 continue
@@ -160,13 +163,16 @@ def judge(old, new):
             why = problem or (None if about else "no run.json") or (None if steps else "no record")
             if not why:
                 marks.add(about.get("scene"))
-                why = grader.invalid(steps, scenes.find(about["scene"]), False)
+                scene = scenes.find(about["scene"])
+                bad = grader.invalid(steps, scene, about.get("other") == "bot") or ""
+                if number and ("pilot failed" in bad or "wrote nothing" in bad):
+                    broke.append(f"{bad}: {folder}")
+                    continue
+                why = grader.unfit(steps, about, scene, folder)
             if not why:
                 side.append((folder, steps, about))
                 continue
-            if number and ("pilot failed" in why or "wrote nothing" in why):
-                broke.append(f"{why}: {folder}")
-            elif number:
+            if number:
                 refused.append(f"a new run cannot be judged: {why}: {folder}")
             else:
                 lines.append(f"left out: {folder}: {why}")
@@ -184,19 +190,39 @@ def judge(old, new):
     why = set_judge.unlike(*[[f for f, _, _ in side] for side in sides], True)
     if why:
         return NO_COMPARISON, lines + [why]
-    machines = [{a.get("machine") for _, _, a in side} for side in sides]
+    machines = [{grader.flown_on(a) for _, _, a in side} for side in sides]
     if machines[0] != machines[1]:
         return NO_COMPARISON, lines + [f"not the same machines: {machines[0]} and {machines[1]}"]
     scene = scenes.find(sides[0][0][2]["scene"])
-    tolerance = scene.get("tolerance", {})
-    before, after = ([group_judge.values_of(s, a, scene, f) for f, s, a in side]
-                     for side in sides)
-    word, more = decide(before, after, scene.get("tolerance", {}))
-    return word, lines + more
+    groups = [[(f, a, values(f, s, a, scene)) for f, s, a in side] for side in sides]
+    blind = group_judge.without_base([[(f, v) for f, _, v in group] for group in groups])
+    # Each machine by itself: it comes out otherwise on some, and pooled, their mix reads
+    # as a difference, or one machine's hides another's.
+    words = []
+    for machine in sorted(machines[0]):
+        before, after = ([v for _, a, v in group if grader.flown_on(a) == machine]
+                         for group in groups)
+        word, more = decide(before, after, scene.get("tolerance", {}),
+                            ALPHA / len(machines[0]))
+        words.append(word)
+        lines += [f"on {machine}:", *more] if len(machines[0]) > 1 else more
+    word = next((x for x in (DIFFERENT, UNDECIDED) if x in words), MATCHED)
+    if word == MATCHED and blind:
+        return NO_COMPARISON, lines + [f"{group_judge.NO_BASE} in {len(blind)} runs, "
+                                       f"as {blind[0]}"]
+    return word, lines
 
 
-def decide(before, after, tolerance):
-    """(word, lines) of the good runs' values, the old pilot's and the new one's."""
+def values(folder, steps, about, scene):
+    """group_judge.values_of() of a run with its ships' systems, which steps.json leaves
+    out. The restart ghost is read past first: it drops what it had of the old ship."""
+    steps, _ = grader.past_ghosts(steps, scene, about, folder)
+    return group_judge.values_of(grader.with_systems(steps, folder), about, scene, folder)
+
+
+def decide(before, after, tolerance, alpha=ALPHA):
+    """(word, lines) of the good runs' values, the old pilot's and the new one's, of one
+    machine. alpha: this machine's part of ALPHA."""
     lines = certain(before, after)
     counts = f"{len(after)} new runs against {len(before)}"
     if lines:
@@ -207,12 +233,12 @@ def decide(before, after, tolerance):
     family, found = group_judge.compare_groups(before, after, tolerance, smallest)
     strange = never_shown(before, after, tolerance)
     lines += [f"never on the old side: {x}" for x in strange]
-    if family <= ALPHA:
+    if family <= alpha:
         for p, name, column in found[:8]:
             lines.append(f"  {name}: p {p:.4f}: {group_judge.shown(column[:len(before)])} | "
                          f"{group_judge.shown(column[len(before):])}")
         return DIFFERENT, lines + [f"{counts}, family p {family:.4f}"]
-    critical = critical_of(smallest)
+    critical = critical_of(smallest, alpha)
     can = []
     for share in FROM:
         other = found_from(share, len(before), len(after), critical)
