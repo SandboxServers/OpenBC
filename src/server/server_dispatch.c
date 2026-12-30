@@ -2148,8 +2148,9 @@ bool bc_world_step(int slot, f32 dt)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
     if (bc_ship_warp_tick(ship, dt)) {
-        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
-        tell_arrival(ship->object_id, g_world.places[ship->place]);
+        const char *region = bc_world_place_name(&g_world, ship->place);
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
+        tell_arrival(ship->object_id, region);
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -2264,12 +2265,12 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     const char *name = (const char *)payload + 18;
     int from = payload[17];
     while (from > 0 && name[from - 1] != '.') from--;
-    const int to = bc_world_place(&g_world, name + from, payload[17] - from);
+    const int to = bc_world_visit(&g_world, name + from, payload[17] - from);
     if (to < 0) return;
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
-    LOG_DEBUG("game", "slot=%d warps to %s", slot, g_world.places[to]);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,

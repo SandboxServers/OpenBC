@@ -238,6 +238,11 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
     int len = owner->spawn_len, name_len, systems;
 
     if (len <= 0 || len > (int)sizeof(msg)) return;
+    /* A ship on the map of an earlier round, or on the way there: a game that joined since
+     * has no such map. It hears of the ship when that comes back, and asks for it then. */
+    if (owner->has_ship &&
+        (owner->ship.place == BC_PLACE_WARPING ? owner->ship.warp_to : owner->ship.place)
+            >= BC_MAX_PLACES) return;
     memcpy(msg, owner->spawn_payload, (size_t)len);
 
     if (cls && owner->has_ship && len > NAME) {

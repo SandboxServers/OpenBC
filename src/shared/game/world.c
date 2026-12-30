@@ -159,6 +159,34 @@ int bc_world_place(const bc_world_t *world, const char *name, int len)
     return -1;
 }
 
+static bool is_named(const char *held, const char *name, int len)
+{
+    return strlen(held) == (size_t)len && memcmp(held, name, (size_t)len) == 0;
+}
+
+int bc_world_visit(bc_world_t *world, const char *name, int len)
+{
+    if (!world->place_count || !name || len <= 0 || len >= BC_MAP_NAME) return -1;
+    const int here = bc_world_place(world, name, len);
+    if (here >= 0) return here;
+    for (int i = 0; i < world->elsewhere_count; i++)
+        if (is_named(world->elsewhere[i], name, len)) return BC_MAX_PLACES + i;
+    /* No stock game gets past the table; who does shares its last place. */
+    if (world->elsewhere_count == BC_MAX_ELSEWHERE)
+        return BC_MAX_PLACES + BC_MAX_ELSEWHERE - 1;
+    char *kept = world->elsewhere[world->elsewhere_count];
+    memcpy(kept, name, (size_t)len);
+    kept[len] = '\0';
+    return BC_MAX_PLACES + world->elsewhere_count++;
+}
+
+const char *bc_world_place_name(const bc_world_t *world, u8 place)
+{
+    if (place < world->place_count) return world->places[place];
+    const int k = (int)place - BC_MAX_PLACES;
+    return k >= 0 && k < world->elsewhere_count ? world->elsewhere[k] : "";
+}
+
 /* --- Ships --- */
 
 const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,
