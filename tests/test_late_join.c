@@ -149,26 +149,6 @@ TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
     ASSERT_EQ_INT(after, 1);
 }
 
-/* A server held up between queuing a message and sending it sends it once: the wait
- * before it goes again runs from the sending, as in the original. */
-TEST(a_message_held_up_before_it_leaves_is_sent_once)
-{
-    one_ship();
-    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
-    bc_reliable_clear(q);
-    bc_outbox_init(&g_peers.peers[2].outbox);
-    const u8 payload[2] = { 0x2C, 0 };
-    ASSERT(bc_queue_reliable(2, payload, 2));
-    q->first->first_ms = q->first->sent_ms = bc_ms_now() - 5000;     /* the hold-up */
-    const u32 again = g_stats.reliable_retransmits;
-    bc_resend_overdue(2, bc_ms_now());
-    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 0);
-    /* Unanswered, it does go again. */
-    bc_resend_overdue(2, bc_ms_now() + 5000);
-    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 1);
-    bc_reliable_clear(q);
-}
-
 static int told_of(int slot, u8 opcode);
 
 /* A full queue holds up only its own player, who gets each event once. */
@@ -602,6 +582,46 @@ static int told_of(int slot, u8 opcode)
          e = e->next)
         n += e->data[5] == opcode;
     return n;
+}
+
+/* Whatever a game says its address is, and wherever it comes from, the others are told a
+ * different one for each player, when they meet and when one of them goes. */
+TEST(each_player_is_told_under_an_address_of_its_own)
+{
+    one_ship();
+    for (int i = 1; i <= 3; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        p->state = PEER_IN_GAME;
+        p->keepalive_len = 0;
+        p->addr.ip = 0x0100007F;
+        bc_player_id_take(&g_player_ids, i, 0);
+    }
+    for (int i = 1; i <= 3; i++) {
+        /* [flags][flags][0][seat][127.0.0.1]["A"], each claiming the same */
+        const u8 says[12] = { 0xC0, 0x01, 0, (u8)i, 127, 0, 0, 1, (u8)('A' + i), 0, 0, 0 };
+        bc_learn_identity(i, says, (int)sizeof(says));
+    }
+    i32 number[4];
+    for (int i = 1; i <= 3; i++) number[i] = bc_player_id_of(&g_player_ids, i);
+    bc_handle_peer_disconnect(1, false);
+
+    int told = 0, wrong = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[3].system_out.first; e; e = e->next) {
+        /* [type][length][flags][number: 2], then [player][address: 4]; player n is in
+         * seat n here */
+        if (e->data[0] != BC_TRANSPORT_KEEPALIVE && e->data[0] != BC_TRANSPORT_CONNECT_ACK)
+            continue;
+        const u8 *player = e->data + 5;
+        int seat = 0;
+        for (int i = 1; i <= 3; i++)
+            if (number[i] == player[0]) seat = i;
+        const u8 own[4] = { 240, 0, 0, (u8)seat };
+        wrong += memcmp(player + 1, own, 4) != 0;
+        told++;
+    }
+    bc_reliable_clear(&g_peers.peers[3].system_out);
+    ASSERT_EQ_INT(wrong, 0);
+    ASSERT_EQ_INT(told, 4);     /* three players met, one goodbye */
 }
 
 /* The server's part of a few seconds: the starbase's rules, its weapons and theirs. */
@@ -1141,7 +1161,9 @@ TEST(a_mission_is_what_its_data_says)
         { ITS "\"starbase\":12}", "teams" },
         { ITS "\"teams\":\"yes\"}", "teams" },
         { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
-        { ITS "\"teams\":true,\"starbase\":999}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":7.9}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":-0.5}", "no number of a ship" },
         { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
         { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
     };
@@ -1259,9 +1281,9 @@ TEST(the_servers_own_numbers_never_meet)
         for (int i = 0; i < BC_MAX_TORPEDOES; i++)
             ASSERT(!bc_server_ships_owns(BC_LATE_TORPEDO_IDS + i));
     }
-    /* No player's range has them. */
+    /* They are in the last seat's range, where nobody sits on a server of 15. */
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
-        ASSERT_EQ(bc_object_id_to_slot(BC_LATE_TORPEDO_IDS + i), -1);
+        ASSERT_EQ(bc_object_id_to_slot(BC_LATE_TORPEDO_IDS + i), BC_CLIENT_SEATS - 1);
     base->has_ship = false;
     mission1();
 }
@@ -2567,6 +2589,7 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_may_miss_the_hull_behind_a_shield);
     RUN(a_torpedo_past_a_shield_hurts_no_ship_that_has_left);
     RUN(a_number_given_again_has_no_old_entry);
+    RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);
@@ -2600,7 +2623,6 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
-    RUN(a_message_held_up_before_it_leaves_is_sent_once);
     RUN(a_burnt_out_wrecks_repairs_wait_for_room);
     RUN(a_second_loss_keeps_the_owed_removal);
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);

@@ -109,13 +109,13 @@ import Choices
 %sdef InitNetwork(iToID):
 	kStream = App.TGBufferStream()
 	kStream.WriteChar(chr(53))
-	kStream.WriteChar(chr(8))
-	kStream.WriteChar(chr(1))
+	kStream.WriteChar(chr(Shared.g_iPlayerLimit))
+	kStream.WriteChar(chr(Shared.g_iSystem))
 	if (Shared.g_iTimeLimit == -1):
 		kStream.WriteChar(chr(255))
 	else:
 		kStream.WriteChar(chr(Shared.g_iTimeLimit))
-		kStream.WriteInt(Shared.g_iTimeLeft)
+		kStream.WriteInt(Shared.g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime()))
 	if (Shared.g_iFragLimit == -1):
 		kStream.WriteChar(chr(255))
 	else:
@@ -138,7 +138,7 @@ BASE = '''def CreateStarbase():
 			pBase = loadspacehelper.CreateShip("Nobody", pSet, "Base", "")
 '''
 WAVES = "def Wave():\n\tpShip = loadspacehelper.CreateShip(\"Heron\", None, \"One\", \"\")\n"
-BYTE = "\tkStream.WriteChar(chr(0))\n"
+BYTE = "\tkStream.WriteChar(chr(Shared.g_SpecMode))\n"
 EFFECTS = '''import App
 def ObjectExploding(pObject):
 	if (pObject.GetLifeTime() > 1000000.0):
@@ -229,8 +229,15 @@ FOLDERS = {
 }
 
 
+# What the game has compiled once it was started.
+STARTED = {"App.pyc": b"app", "Autoexec.pyc": b"auto", "ships/Any.pyc": b"any",
+           "mainmenu/menu.pyc": b"menu", "Multiplayer/Any.pyc": b"any"}
+
+
 def write(folder, files):
-    for name, text in files.items():
+    for name, text in {**(STARTED if files else {}), **files}.items():
+        if text is None:
+            continue
         path = os.path.join(folder, "scripts", *name.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
@@ -310,6 +317,40 @@ def test_what_a_mission_is_comes_from_its_script():
     assert "Mission5: it has ships" not in report
 
 
+def test_a_start_message_is_known_by_what_it_says():
+    """The same kinds of values in the same places are not yet the same message."""
+    script, where = START % ("", "", ""), mod_data.mission_script
+    shared = ("import App\nSTART = App.MAX_MESSAGE_TYPES + %d\ng_iSystem = 1\n")
+
+    def told(text, number=10, more=""):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {"M.py": text, "Shared.py": shared % number + more})
+            files = Files(os.path.join(folder, "scripts"))
+            return where.start_message(files, files.tree("M"))
+    named = script.replace("chr(53)", "chr(Shared.START)")
+    assert told(script) == told(named) == where.ORIGINAL, told(script)
+    assert told(START % ("", BYTE, "")) == where.SPECTATORS
+    assert told(named, 11) != where.ORIGINAL
+    assert told(named, more="def Other():\n\tglobal START\n\tSTART = 9\n") != where.ORIGINAL
+    seats, system = "chr(Shared.g_iPlayerLimit)", "chr(Shared.g_iSystem)"
+    for old, new in (
+            ("chr(53)", "chr(54)"), ("chr(53)", "chr(Shared.g_iWhat)"),
+            (seats, system), (system, seats), (system, "chr(1)"),
+            (system, "chr(Other.g_iSystem + 1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iTimeLimit == 0)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iTimeLimit != -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iFragLimit == -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Other.g_iTimeLimit == -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "Shared.g_iTimeLimit"),
+            ("g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime())", "g_iTimeLeft"),
+            ("chr(Shared.g_iFragLimit)", "chr(Shared.g_iFragLimit * 2)"),
+            ("\tkStream = App", "\tShared.g_iSystem = 4\n\tkStream = App"),
+            ("\tpMessage.SetDataFromStream(kStream)\n", ""),
+            ("\tpMessage.SetData", "\tif Shared.g_x:\n\t\tpMessage.SetData")):
+        assert old in script, old
+        assert told(script.replace(old, new, 1)) not in (where.ORIGINAL, where.SPECTATORS), new
+
+
 def test_timings_come_from_the_scripts():
     cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
     _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",
@@ -357,6 +398,71 @@ def test_a_map_is_read():
     assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
 
 
+def test_a_map_has_the_name_the_game_gives_it():
+    def ring(name="Ring", more=""):
+        text = WRITTEN["Systems/Ring/Ring.py"].replace('"Ring"', f'"{name}"')
+        return made({**WRITTEN, "Systems/Ring/Ring.py": text.replace(
+            "\tRing_S.Initialize(pSet)\n", f"\tRing_S.Initialize(pSet)\n{more}")})
+    assert ring("The Ring")[1]["maps/system-1.json"]["name"] == "The Ring"
+    planets = ('\tfor i in range(%d):\n\t\tpPlanet = App.Planet_Create(9.0, "a.nif")\n'
+               '\t\tpSet.AddObjectToSet(pPlanet, "More %%d" %% i)\n')
+    assert len(ring(more=planets % 125)[1]["maps/system-1.json"]["bodies"]) == 128
+    for (report, found), why in ((ring("R" * 64), "its name is too long"),
+                                 (ring("R\xe9ng"), "more than plain letters"),
+                                 (ring(more=planets % 126), "129 planets, suns and asteroids")):
+        assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"Odd.pyc": pyc([op(83)], (None,), ())})
+        files, source = Files(os.path.join(folder, "scripts")), script_reader.pyc15.source
+        for wrong in (AttributeError("no such thing"), AssertionError(), ZeroDivisionError()):
+            def fails(path):
+                raise wrong
+            script_reader.pyc15.source = fails
+            try:
+                files.text("Odd")
+                said = "read"
+            except Unreadable as e:
+                said = str(e)
+            finally:
+                script_reader.pyc15.source = source
+            assert said.startswith("Odd.pyc cannot be read"), said
+
+
+def test_a_slot_that_cannot_be_is_not_counted_up_to():
+    at = "ships/Hardpoints/HeronHP.py"
+    text = WRITTEN[at]
+    assert "SetMaxTorpedoes(1, 5)" in text, text
+    for wrong in ("1000000000, 5", "4, 5", "-1, 5", "1.5, 5", "1, 5000000"):
+        report, found = made({**WRITTEN, at: text.replace("SetMaxTorpedoes(1, 5)",
+                                                          f"SetMaxTorpedoes({wrong})")})
+        assert "ships/heron/ship.json" not in found, (wrong, report)
+
+
+def test_which_starbase_is_not_guessed():
+    head = "def CreateStarbase():\n"
+    make = "\tpBase = loadspacehelper.CreateShip(%s, None, \"Base\", \"\")\n"
+    for body, base in (('\ts = "Heron"\n\tif Shared.g_x:\n\t\ts = "Tower"\n' + make % "s", None),
+                       ('\tif Shared.g_x:\n\t\ts = "Tower"\n\telse:\n\t\ts = "Heron"\n'
+                        + make % "s", None),
+                       ('\ts = "Heron"\n\tif Shared.g_x:\n\t\tt = 1\n' + make % "s", "Heron"),
+                       ('\ts = "Heron"\n\ts = Shared.Which()\n' + make % "s", None),
+                       ('\ts = "Heron"\n\tfor s in ("Tower", "Heron"):\n\t\tpass\n'
+                        + make % "s", None),
+                       ('\ts = "Tower"\n\tif s == "Tower":\n\t\ts = "Heron"\n' + make % "s",
+                        "Heron")):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {"Mission.py": head + body, "Shared.py": "g_x = 1\n"})
+            files = Files(os.path.join(folder, "scripts"))
+            try:
+                found = mod_data.mission_script.starbase(files, files.tree("Mission"))
+            except Unreadable:
+                found = None
+            assert found == base, (body, found)
+
+
 def test_a_list_from_folders():
     report, found = made(FOLDERS)
     numbers = {n: found[f"ships/{n}/ship.json"]["species_id"]
@@ -386,8 +492,30 @@ def test_it_stops_where_it_does_not_know_how_the_mod_counts():
             assert "something in it already" in str(e)
 
 
+def test_a_game_that_was_never_started_is_refused():
+    for name, where in (("App.pyc", "scripts/App.pyc"), ("mainmenu/menu.pyc", "scripts/mainmenu"),
+                        ("Multiplayer/Any.pyc", "scripts/Multiplayer")):
+        why = stops({**{k: v for k, v in WRITTEN.items() if name[:4] not in k
+                        or k.endswith(".py")}, name: None})
+        assert why.startswith(f"{where} is not there") and "start the game once" in why, why
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"mainmenu/New.py": "", "mainmenu/menu.py": "", "ships/any.py": "",
+                       "mainmenu/deeper/Not.py": "", "ships/Deeper/Too.py": ""})
+        assert mod_data.uncompiled(folder) == ["scripts/ships/Deeper/Too.py",
+                                               "scripts/mainmenu/New.py"]
+    assert "the game has not compiled them yet" in made(WRITTEN)[0]
+
+
+def test_ships_of_like_names_get_a_folder_each():
+    taken = set()
+    given = [mod_data.own_folder(name, number, taken) for number, name in enumerate(
+        ("Ship!", "Ship-3", "Ship?", "SHIP", "Ship-4", "Ship-3", "?"), 1)]
+    assert given[:2] == ["ship", "ship-3"] and len(set(given)) == 7 == len(taken), given
+
+
 def test_the_hashes_are_those_of_the_game():
-    _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x"})
+    _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x",
+                      "mainmenu/Beam.PYC": b"y"})
     hashes = found["hashes.json"]
     assert hashes["version_string_hash"] == "0x7E0CE243"
     assert [d["path"] for d in hashes["directories"]] == [
@@ -398,6 +526,8 @@ def test_the_hashes_are_those_of_the_game():
         d["dir_name_hash"] for d in shipped]
     assert [f["filename"] for f in hashes["directories"][0]["files"]] == ["App.pyc"]
     assert hashes["directories"][2]["subdirs"][0]["files"][0]["filename"] == "heronhp.pyc"
+    # The game asks Windows for *.pyc, which gives it both.
+    assert [f["filename"] for f in hashes["directories"][3]["files"]] == ["Beam.PYC", "menu.pyc"]
 
 
 def read(text, call="Go", **files):
@@ -419,6 +549,15 @@ def test_the_reader_reckons_as_the_game_does():
                 "\t\tprint 'none'\n\t\treturn `5` <> '5'\n") == 0
 
 
+def test_old_words_in_a_text_are_only_text():
+    assert read("def Go():\n\tprint 'x'  # don't\n"
+                "\treturn '0123', \"a <> `b`\", 'it\\'s 010', 010 <> 8, `7`\n") == (
+        "0123", "a <> `b`", "it's 010", 0, "7")
+    assert read("def Go():\n\ta = '''one\n0123 <> two'''\n\tprint '''three\nfour'''\n"
+                "\treturn a, \"'\", 010, \"'\"  # 010 <> \"\n") == (
+        "one\n0123 <> two", "'", 8, "'")
+
+
 def test_the_reader_has_no_way_out():
     with tempfile.TemporaryDirectory() as folder:
         mark = os.path.join(folder, "mark").replace("\\", "/")
@@ -436,6 +575,7 @@ def test_the_reader_has_no_way_out():
             "a = 'a'\n\twhile 1: a = a + a", "a = [1]\n\twhile 1: a = a + a",
             "a = [1]\n\tfor i in a: a.append(i)",
             "a = 3\n\twhile 1: a = a * a",
+            "import string\n\ta = ['a' * 90000] * 90000\n\treturn string.join(a, '')",
             "a = b = (1,)\n\tfor i in range(99): a, b = (a, a), (b, b)\n\treturn a == b",
             "a = b = (1,)\n\tfor i in range(99): a = (a, a)\n\treturn {a: 1}",
         ]

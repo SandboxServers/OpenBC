@@ -117,11 +117,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* Stock BC emits a fixed MissionInit playerLimit byte (0x08).
- * This value is protocol-facing and does not mirror GameSpy maxplayers. */
+/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
+ * or the server's own where it takes more, as the original's host sends its own. */
 static int bc_mission_init_total_slots(void)
 {
-    return BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers > BC_MISSION_INIT_PLAYER_LIMIT
+        ? g_info.maxplayers : BC_MISSION_INIT_PLAYER_LIMIT;
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -1084,7 +1085,8 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
-    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_DATA("class", cls->name), TEL_S("why", why),
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name), TEL_S("why", why),
+        TEL_N("species", cls->species_id),
         TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
         TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
@@ -1279,6 +1281,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     f32 hull_before = target->ship.hull_hp;
 
     bc_vec3_t from_dir = bc_vec3_sub(from, target->ship.pos);
+    f32 again = 0.0f;
     bc_hits_t hits = {0};
     if (target_cls->hull.known) {
         bc_vec3_t aim = bc_combat_ship_to_world(&target->ship, local_hit);
@@ -1295,11 +1298,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         if (hits.hull > 0.0f)
             bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
-        bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
-                                from_dir, local_hit);
+        again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
+                                        from_dir, local_hit);
     else
-        bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
-                               from_dir, local_hit);
+        again = bc_combat_apply_weapon(&target->ship, target_cls, damage, damage_radius,
+                                       from_dir, local_hit);
 
     /* Points are for the full strength of every hit, not for the health it cost: what
      * gets through a shield counts there and again at the hull, and so does what only
@@ -1307,7 +1310,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     if (!target_cls->hull.known)
         bc_combat_count_hit(&hits, damage, shield_before - total_shields(&target->ship),
                             memcmp(hp_snap, target->ship.subsystem_hp, sizeof(hp_snap)) != 0 ||
-                            target->ship.hull_hp < hull_before);
+                            target->ship.hull_hp < hull_before, again);
 
     if (bc_tel_on) {
         TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
@@ -3124,7 +3127,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
-         * Byte[1] is stock's fixed player-limit byte (0x08). */
+         * Byte[1] is the player limit. */
         u8 mi[32];
         i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
         int total_slots = bc_mission_init_total_slots();

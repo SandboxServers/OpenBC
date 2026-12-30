@@ -61,7 +61,7 @@ void bc_ship_move_tick(bc_ship_state_t *ship, f32 engine_efficiency, f32 dt)
 }
 
 /* v turned about the direction of `by`, through as many radians as it is long */
-static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t by)
+bc_vec3_t bc_vec3_turned(bc_vec3_t v, bc_vec3_t by)
 {
     f32 angle = bc_vec3_len(by);
     if (angle < 1e-7f) return v;
@@ -162,8 +162,8 @@ static void follow_step(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     bc_vec3_t by = bc_vec3_add(bc_vec3_scale(ship->spin, dt),
                                bc_vec3_scale(spin_accel, 0.5f * dt * dt));
     ship->spin = bc_vec3_add(ship->spin, bc_vec3_scale(spin_accel, dt));
-    ship->fwd = bc_vec3_normalize(turned(ship->fwd, by));
-    ship->up = turned(ship->up, by);
+    ship->fwd = bc_vec3_normalize(bc_vec3_turned(ship->fwd, by));
+    ship->up = bc_vec3_turned(ship->up, by);
     ship->up = bc_vec3_normalize(bc_vec3_sub(
         ship->up, bc_vec3_scale(ship->fwd, bc_vec3_dot(ship->up, ship->fwd))));
 }

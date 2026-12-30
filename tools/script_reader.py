@@ -12,7 +12,6 @@ Files finds a script by its dotted name, as source or compiled (tools/pyc15.py).
 import ast
 import os
 import re
-import struct
 import warnings
 
 import pyc15
@@ -70,9 +69,11 @@ class Files:
             with open(path, encoding="latin-1") as f:
                 return f.read()
         try:
-            return named_imports(pyc15.source(path))
-        except (ValueError, KeyError, IndexError, TypeError, struct.error,
-                RecursionError, OverflowError) as e:
+            text = pyc15.source(path)
+            if len(text) > MOST_TEXT:
+                raise ValueError("it is too large")
+            return named_imports(text)
+        except Exception as e:      # whatever a damaged file leads to, it is this one file's
             raise Unreadable(f"{os.path.basename(path)} cannot be read: {e}") from None
 
     def tree(self, *parts):
@@ -128,15 +129,26 @@ def parsed(text, name):
     raise Unreadable(problem)
 
 
+TEXTS = re.compile(r"""'''.*?'''|\"\"\".*?\"\"\"|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\#[^\n]*""",
+                   re.S)
+
+
 def old_words(text):
-    """What Python 1.5 wrote differently."""
+    """What Python 1.5 wrote differently, outside of texts and remarks."""
+    kept = []
+
+    def put_away(match):
+        kept.append(match[0])
+        return f"\ue000{len(kept) - 1}\ue000"       # no letter, and in no script
+
+    text = TEXTS.sub(put_away, text.replace("\ue000", "?"))
     for old, new in ((r"^(\s*)(?:print|exec)\b.*$", r"\1pass"),
                      (r"^(\s*except\s+[\w.]+)\s*,\s*(\w+)\s*:", r"\1 as \2:"),
                      (r"^(\s*raise\s+[\w.]+)\s*,.*$", r"\1"),
                      (r"<>", "!="), (r"`([^`\n]*)`", r"str(\1)"),
                      (r"(?<![\w.])0(\d+)(?![\w.])", r"0o\1")):
         text = re.sub(old, new, text, flags=re.M)
-    return text
+    return re.sub("\ue000(\\d+)\ue000", lambda match: kept[int(match[1])], text)
 
 
 class Module:
@@ -176,7 +188,7 @@ class Texts(Anything):
         return text.strip()
 
     def join(self, words, between=" "):
-        if len(words) * len(between) > 100_000:
+        if sum(map(len, words)) + len(words) * len(between) > 100_000:
             raise Unreadable("a text that is too long")
         return between.join(words)
 

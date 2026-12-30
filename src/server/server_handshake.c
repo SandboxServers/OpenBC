@@ -172,6 +172,16 @@ void bc_start_checksums(int slot)
 /* In what is told: [player][address:4], then the name */
 #define IDENTITY_NAME 5
 
+/* The address a player is told under: one of its own, made from its seat, in a range no
+ * host has (240.0.0.0/8). Neither the one it says it has nor the one it comes from is
+ * passed on; the games talk through the server. */
+static void told_address(u8 address[4], int seat)
+{
+    address[0] = 240;
+    address[1] = address[2] = 0;
+    address[3] = (u8)seat;
+}
+
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
 {
@@ -223,12 +233,13 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         d[1] = 0x01;
         d[2] = 0x00;
         d[3] = (u8)bc_player_id_of(&g_player_ids, slot);
-        memcpy(d + 4, &peer->addr.ip, 4);
         d[8] = 'P';  d[9] = 0;
         d[10] = (u8)('0' + slot);  d[11] = 0;
         d[12] = 0;   d[13] = 0;
         peer->keepalive_len = 14;
     }
+    if (peer->keepalive_len >= 8)
+        told_address(peer->keepalive_data + 4, slot);
     if (!first) return;
     u8 asked[sizeof(peer->keepalive_data)];         /* the name as it came */
     int asked_len = peer->keepalive_len;
@@ -289,12 +300,13 @@ void bc_torpedo_launched(int index, int shooter_slot)
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
+    const i32 first = bc_late_torpedo_ids(peer_slot - 1, g_info.maxplayers >= BC_CLIENT_SEATS);
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
 
         bc_torpedo_object_t object = {
-            .id = BC_LATE_TORPEDO_IDS + i, .kind = t->net_type,
+            .id = first + i, .kind = t->net_type,
             .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
             .system = t->system, .system_len = t->system_len,
             .shooter_ship = t->shooter_ship, .target = t->target_id,
@@ -506,12 +518,12 @@ static void send_settings_and_gameinit(int peer_slot)
  *     -- is suppressed, which is exactly the threat described in issue #40.
  *
  * The ring buffer holds the last BC_CONNECT_RATE_SLOTS disconnected IPs.
- * With 16 slots and a 2-second window this comfortably covers every
- * realistic scenario (BC_MAX_PLAYERS is 9).
+ * With 32 slots and a 2-second window this comfortably covers every
+ * realistic scenario, a full house of 16 leaving at once included.
  * ---------------------------------------------------------------------------
  */
 #define BC_CONNECT_RATE_LIMIT_MS  2000  /* 2-second cooldown after disconnect */
-#define BC_CONNECT_RATE_SLOTS     16    /* ring-buffer size; ≥ BC_MAX_PLAYERS  */
+#define BC_CONNECT_RATE_SLOTS     32    /* ring-buffer size; ≥ BC_MAX_PLAYERS  */
 
 typedef struct {
     u32 ip;              /* network-byte-order IPv4 address           */
@@ -554,7 +566,7 @@ static void tell_of_leaver(int slot, bool timed_out)
     const u8 id = (u8)bc_player_id_of(&g_player_ids, slot);
     const u8 boot[2] = { BC_BOOT_TIMED_OUT, id };
     u8 goodbye[5] = { id, 0, 0, 0, 0 };
-    memcpy(goodbye + 1, &g_peers.peers[slot].addr.ip, 4);
+    told_address(goodbye + 1, slot);
 
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i == slot || g_peers.peers[i].state < PEER_WAITING) continue;
@@ -774,7 +786,7 @@ void bc_handle_checksum_response(int peer_slot,
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             /* Full hex dump for debugging */
             int dump_len = msg->payload_len < 128 ? msg->payload_len : 128;
@@ -838,7 +850,7 @@ void bc_handle_checksum_response(int peer_slot,
                   peer_slot, round, msg->payload_len);
     } else {
         /* Parse and validate against manifest */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);

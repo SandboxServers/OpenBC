@@ -7,6 +7,7 @@ watches it is not told the game's. What a flight did not tell is None, never nou
 """
 import collections
 import concurrent.futures
+import itertools
 import re
 import threading
 import time
@@ -18,6 +19,7 @@ NAME = re.compile(r'[\w.:+/-]{1,160}')      # a farm flight is session/try
 FACES = ('front', 'rear', 'top', 'bottom', 'left', 'right')
 LIVE = 20               # seconds without a row after which a flight no longer counts as live
 SILENT = 6 * 3600         # a flight that never said it ended, and told nothing for so long, is over
+PART, PARTED = 600, 1200  # a flight longer than the second is shown in parts of the first, in seconds
 MOST = 20000            # rows of one kind for one flight
 
 RUNS = ('SELECT p.run AS run, any(p.server) AS server, any(p.scene) AS scene, any(p.machine) AS machine, '
@@ -106,6 +108,18 @@ HEAD = ("SELECT any(server) AS server, any(scene) AS scene, any(machine) AS mach
         "FROM openbc.events WHERE event = 'ship.state' AND source = 'server' AND run = '{run}' FORMAT JSON")
 
 
+def stretch(long, live, part=None):
+    """(how many parts a flight of so many seconds has, the number of the one shown, from, to).
+    None are 0 parts; the last minutes of a live one have no number."""
+    if long <= PARTED:
+        return 0, None, -1.0, 1e12
+    parts = int(long / PART + .5)               # a short rest belongs to the last
+    if part is None and live:
+        return parts, None, float(long - PART), 1e12
+    shown = min(part or 0, parts - 1)
+    return parts, shown, float(shown * PART) or -1.0, float((shown + 1) * PART) if shown + 1 < parts else 1e12
+
+
 def by_wall(head):
     """Whether a flight goes by the wall clock from its first word, not by game time: the
     original's watcher tells no game time that could be used."""
@@ -113,7 +127,8 @@ def by_wall(head):
 
 
 SHIP = "if(ship > 0, ship, toUInt32(n['object']))"
-OF = "FROM openbc.events WHERE event = '{event}' AND source = 'server' AND run = '{run}' AND {t} > {since}"
+OF = "FROM openbc.events WHERE event = '{event}' AND source = 'server' AND run = '{run}' AND {t} > {since} AND {t} <= {until}"
+HASHED = re.compile(r'#[0-9a-f]{16}')         # a name the sender did not want to tell
 TRACK = (f"SELECT {SHIP} AS k, floor({{t}} / {{step}}) AS b, any(slot) AS slot, anyIf(s['class'], s['class'] != '') AS class, "
          "anyIf(s['name'], s['name'] != '') AS name, any(n['team']) AS team, any(conn) AS conn, max(n['species']) AS species, "
          + ', '.join(f"argMin(n['{c}'], ts) AS {c}" for c in ('x', 'y', 'z', 'fx', 'fy', 'fz', 'speed', 'cloak', 'dying')) +
@@ -129,7 +144,7 @@ FLYING = (f"SELECT round(floor({{t}} * 2) / 2, 1) AS b, shot, argMin(n['x'], ts)
 LANDED = (f"SELECT round({{t}}, 2), shot, n['hit'], n['x'], n['y'], n['z'] {OF} ORDER BY ts LIMIT {MOST} FORMAT JSONCompact")
 MARKS = ("SELECT round({t}, 2), event, ship, ship_other, s['why'], n['state'], s['class'] FROM openbc.events "
          "WHERE event IN ('kill', 'ship.lost', 'cloak.state', 'player.connect', 'player.leave', 'round.start', 'round.end') "
-         "AND source = 'server' AND run = '{run}' AND {t} > {since} ORDER BY ts LIMIT 4000 FORMAT JSONCompact")
+         "AND source = 'server' AND run = '{run}' AND {t} > {since} AND {t} <= {until} ORDER BY ts LIMIT 4000 FORMAT JSONCompact")
 SYSTEMS = (f"SELECT {SHIP} AS k, floor({{t}} / {{slow}}) * {{slow}} AS b, argMin(n, ts) AS health, any(s['class']) AS class {OF} "
            'GROUP BY k, b, cityHash64(mapKeys(n)) ORDER BY b LIMIT 20000 FORMAT JSONCompact')     # a ship of many systems tells them in two rows
 PARTS = ('timers', 'ships', 'world', 'torpedoes', 'updates', 'respawn', 'flush', 'tell')
@@ -138,7 +153,7 @@ SERVER = ("SELECT floor({t} / {coarse}) * {coarse} AS b, avg(n['took_us']), max(
 SPREAD = ("SELECT count(), quantile(0.5)(n['took_us']), quantile(0.99)(n['took_us']), max(n['took_us']), argMax({t}, n['took_us']) "
           f'{OF} FORMAT JSONCompact')
 TRAFFIC = ("SELECT slot, event, sum(n['len']), count() FROM openbc.events WHERE event IN ('net.packet.in', 'net.packet.out') "
-           "AND source = 'server' AND run = '{run}' AND slot >= 0 GROUP BY slot, event FORMAT JSONCompact")
+           "AND source = 'server' AND run = '{run}' AND slot >= 0{when} GROUP BY slot, event FORMAT JSONCompact")
 TRIPS = f"SELECT slot, quantile(0.5)(n['rtt_ms']), quantile(0.95)(n['rtt_ms']), sum(n['resent'] > 0), count() {OF} AND n['known'] = 1 GROUP BY slot FORMAT JSONCompact"
 WORDS = (f"SELECT s['name'] AS name, sum(n['len']) AS bytes, count() {OF} AND name != '' GROUP BY name ORDER BY bytes DESC LIMIT 10 FORMAT JSONCompact")
 MISSES = f"SELECT ship, count(), countIf(n['missed'] = 1 OR other != n['wanted']) {OF} GROUP BY ship FORMAT JSONCompact"
@@ -148,6 +163,20 @@ NAMES = ("SELECT conn, any(s['name']) {of} AND conn > 0 AND s['name'] != '' "
 # How much of each is read at most; what comes to it is said to be cut short.
 LIMITS = {'track': (60000, 'ships'), 'hits': (MOST, 'hits'), 'shots': (MOST, 'launches'), 'flying': (60000, 'torpedo paths'),
           'landed': (MOST, 'ends of shots'), 'marks': (4000, 'comings and goings'), 'systems': (20000, 'systems')}
+
+
+# What 100 % is, over the whole flight: a ship may be hurt already when a part begins.
+FULL = (f"SELECT {SHIP} AS k, max(if(mapContains(n, 'hull'), n['hull'], n['hull_pct'])), "
+        + ', '.join(f"max(if(mapContains(n, 'shield.{f}'), n['shield.{f}'], n['shield_pct.{f}']))" for f in FACES) +
+        f", max(n['battery.main']) {OF} GROUP BY k FORMAT JSONCompact")
+# Our own captains say who they are while they fly; the server tells a name only when somebody
+# leaves. A row for each of their programs and its seat: the same captain in the same ship number
+# may fly twice, with somebody else in between. Whoever is none of ours is a person, and called by a number where everybody can look.
+CAPTAINS = ("SELECT toUInt32(n['object']), s['bot'], toUnixTimestamp64Milli(min(ts)), toUnixTimestamp64Milli(max(ts)) FROM openbc.events "
+            "WHERE event = 'bot.ship' AND source = 'bot' AND run = '{run}' AND s['bot'] != '' GROUP BY 1, 2, proc, slot LIMIT 4000 FORMAT JSONCompact")
+SEATED = (f"SELECT conn, toUInt32(n['object']), toUnixTimestamp64Milli(min(ts)), toUnixTimestamp64Milli(max(ts)) {OF} "
+          'AND conn > 0 GROUP BY 1, 2 LIMIT 8000 FORMAT JSONCompact')
+WHOLE = f'SELECT {SHIP} AS k, maxMap(n) {OF} GROUP BY k FORMAT JSONCompact'
 
 
 def percent(value, full):
@@ -186,6 +215,32 @@ def name_types(ships):
         s['class'] = s['class'] or (f"ship type {s['species']}" if s['species'] else '')
 
 
+def crew(seated, captains, names):
+    """{conn: (a captain's name or '', a person's number or 0)}. A ship's number is used again,
+    so the time must fit too. A person who comes back keeps the number once the name is told.
+    Captains whose names were kept back are told apart by a number of their own."""
+    flown, out, numbers, hidden = collections.defaultdict(list), {}, {}, {}
+    free = (n for n in itertools.count(1) if f'Captain {n}' not in {c[1] for c in captains})
+    for o, name, a, b in captains:
+        flown[int(o)].append((int(a), int(b), name))
+    best = {}
+    for conn, o, a, b in seated:
+        best.setdefault(int(conn), (0, ''))
+        for a2, b2, name in flown[int(o)]:
+            best[int(conn)] = max(best[int(conn)], (min(int(b), b2) - max(int(a), a2), name))
+    for conn in sorted(best):
+        long, name = best[conn]
+        if long > 0:
+            if HASHED.fullmatch(name):
+                if name not in hidden:
+                    hidden[name] = f'Captain {next(free)}'
+                name = hidden[name]
+            out[conn] = (name, 0)
+        else:
+            out[conn] = ('', numbers.setdefault(names.get(conn) or conn, len(numbers) + 1))
+    return out
+
+
 def by_player(ships):
     """One player may fly several ships after another. Each ship learns its player: the
     first of the ships. A seat may be taken by somebody else later, so the connection tells who it is."""
@@ -199,15 +254,33 @@ def by_player(ships):
     return list(players.values())
 
 
+def together(players, ships):
+    """One entry for whoever left and came back: the same captain, or the same person."""
+    out, seen = [], {}
+    for p in players:
+        who = p['captain'] or p['person']
+        old = seen.setdefault(who, p) if who else p
+        if old is p:
+            out.append(p)
+            continue
+        old['slot'] = p['slot']
+        old['classes'] += [c for c in p['classes'] if c not in old['classes']]
+        for s in ships.values():
+            if s['player'] == p['key']:
+                s['player'] = old['key']
+    return out
+
+
 def left(marks):
     """The same marks, with a ship its player took along told apart from one lost."""
     gone = {(m[2], m[0]) for m in marks if m[1] == 'player.leave'}
     return [[m[0], 'ship.left', *m[2:]] if m[1] == 'ship.lost' and (m[4] == 'player left' or (m[2], m[0]) in gone and m[3] <= 0) else m for m in marks]
 
 
-def changes(rows):
-    """Each ship's systems, only where they changed: [time, {system: per cent}]."""
-    out, full, last = {}, {}, {}
+def changes(rows, most=()):
+    """Each ship's systems, only where they changed: [time, {system: per cent}]. `most` tells
+    the most each had over the whole flight, where the rows are only a part of it."""
+    out, full, last = {}, {(int(k), name): float(v) for k, health in most for name, v in health.items()}, {}
     for k, _, health, _ in rows:            # first the most each ever had: a system may be hurt when first seen
         for name, v in health.items():
             full[int(k), name] = max(full.get((int(k), name), 0.0), float(v))
@@ -251,6 +324,10 @@ def tally(hits, landed, misses, player):
             'beams': [sum(int(m[1]) for m in misses), int(sum(float(m[2]) for m in misses))] if misses else None}
 
 
+def moment(s):
+    return f'{s:.0f} s' if s < 600 else f'{int(s) // 3600}:{int(s) // 60 % 60:02}:{int(s) % 60:02}'
+
+
 def findings(d):
     """What stands out, in a sentence each, and what it is counted from."""
     out, ships = [], {s['key']: s for s in d['ships']}
@@ -258,6 +335,8 @@ def findings(d):
 
     def name(k):
         p = players.get(ships[k]['player'] if k in ships else k)
+        if p and p.get('who'):
+            return p['who'] + (f' ({p["classes"][0]})' if len(p['classes']) == 1 else '')
         return (p['name'] or '/'.join(p['classes']) or f'ship {k}') + (f' {p["slot"]}' if p['slot'] is not None else '') if p else 'a ship'
     t = d['tally']
     dealt, taken = collections.Counter(), collections.Counter()
@@ -271,7 +350,7 @@ def findings(d):
         out.append([f'{name(k)} did the most damage: {most:,.0f}, {share:.0f} % of all.', 'every hit the server counted'])
     losses = [m for m in d['marks'] if m[1] == 'ship.lost']
     if losses:
-        out.append([f'{len(losses)} ship{"s" if len(losses) > 1 else ""} lost, the first after {losses[0][0]:.0f} s ({name(losses[0][2])}).', 'ship.lost'])
+        out.append([f'{len(losses)} ship{"s" if len(losses) > 1 else ""} lost, the first after {moment(losses[0][0])}: {name(losses[0][2])}.', 'ship.lost'])
     faces = [(v, k, i) for k, f in t['faces'].items() for i, v in enumerate(f)]
     if faces and max(faces)[0]:
         v, k, i = max(faces)
@@ -288,7 +367,7 @@ def findings(d):
         limit = 33333
         slow = f'The server needed {s["p99"] / 1000:.1f} ms or less for 99 of 100 ticks; it has 33 ms.'
         if s['worst'] > limit:
-            slow += f' Its worst took {s["worst"] / 1000:.0f} ms, after {s["at"]:.0f} s.'
+            slow += f' Its worst took {s["worst"] / 1000:.0f} ms, after {moment(s["at"])}.'
         out.append([slow, f'{s["n"]:,} ticks'])
     if sum(w[1] for w in d['words']):
         whole, top = sum(w[1] for w in d['words']), d['words'][0]
@@ -314,15 +393,16 @@ class Battles:
         at, report = self.told
         if last and (not report or report['run'] != last) and time.time() - at > 300:
             d = self.get(last)
-            report = d and {'run': last, 'findings': d['findings'], 'plain': public(d)['findings'], 'long': d['long'], 'classes': [c for p in d['players'] for c in p['classes']]}
+            report = d and {'run': last, 'findings': d['findings'], 'plain': public(d)['findings'], 'long': d['long'], 'part': bool(d['parts']), 'classes': [c for p in d['players'] for c in p['classes']]}
             self.told = (time.time(), report)
         return dict(out, report=report)
 
-    def get(self, run, since=-1.0):
-        """The whole flight, or of one that is live only what came after `since`."""
+    def get(self, run, since=-1.0, part=None):
+        """The whole flight, or of one that is live only what came after `since`. Of a long one a
+        part: the one asked for, else the last minutes while it is live and the first when it is over."""
         if not NAME.fullmatch(run or ''):
             return None
-        key = (run, since)
+        key = (run, since, part)
 
         def fresh(at, d):       # over: once and for all; silent but not over: rows may still come
             return d and time.time() - at < (float('inf') if d['over'] else 1.5 if d['live'] else 15)
@@ -337,17 +417,17 @@ class Battles:
                 at, d = self.kept.get(key, (0, None))
                 if fresh(at, d):
                     return d
-            d = self.read(run, since)
+            d = self.read(run, since, part)
             with self.lock:
                 if d:
                     self.kept[key] = (time.time(), d)
-                while len(self.kept) > 12:
+                while len(self.kept) > 20:
                     self.kept.popitem(last=False)
                 if len(self.running) > 200:
                     self.running.clear()
             return d
 
-    def read(self, run, since):
+    def read(self, run, since, part=None):
         def read(rows):
             head = rows(HEAD.format(run=run))[0]
             if not head['server']:
@@ -358,15 +438,24 @@ class Battles:
             over = bool(ends and int(ends[0]['ended'])) or time.time() - last > SILENT
             t = f'(toUnixTimestamp64Milli(ts) / 1000 - {first})' if original else 'game_time'
             long = last - first if original else float(head['game'])
+            live, whole_flight = not over and time.time() - last < LIVE, long
+            parts, shown, began, until = stretch(long, live, part)
+            began = max(since, began)
+            if parts:
+                long = PART if since >= 0 else (long if until > long else until) - max(0, began)
             step = next((s for s in (.2, .5, 1, 2, 5, 10) if long / s <= 1500), 30)
-            fill = {'run': run, 't': t, 'since': repr(float(since)), 'step': step, 'slow': max(2, step * 4), 'coarse': max(1, round(long / 240))}
-            whole = dict(fill, since='-1.0')
+            fill = {'run': run, 't': t, 'since': repr(float(began)), 'until': repr(float(until)),
+                    'when': f' AND {t} > {began!r} AND {t} <= {until!r}' if parts else '', 'step': step, 'slow': max(2, step * 4), 'coarse': max(1, round(long / 240))}
+            whole = dict(fill, since='-1.0', until='1e12')
             asked = {'track': (TRACK, 'ship.state', fill), 'hits': (HITS, 'hit', fill), 'shots': (SHOTS, 'shot.launch', fill),
                      'flying': (FLYING, 'shot.state', fill), 'landed': (LANDED, 'shot.end', fill), 'marks': (MARKS, '', fill)}
             if since < 0:
-                asked.update(systems=(SYSTEMS, 'ship.systems', whole), server=(SERVER, 'tick', whole), spread=(SPREAD, 'tick', whole),
-                             traffic=(TRAFFIC, '', whole), trips=(TRIPS, 'msg.ack', whole), words=(WORDS, 'msg.out', whole),
-                             misses=(MISSES, 'phaser.damage', whole), names=(NAMES, 'player.leave', whole))
+                asked.update(systems=(SYSTEMS, 'ship.systems', fill), server=(SERVER, 'tick', fill), spread=(SPREAD, 'tick', fill),
+                             traffic=(TRAFFIC, '', fill), trips=(TRIPS, 'msg.ack', fill), words=(WORDS, 'msg.out', fill),
+                             misses=(MISSES, 'phaser.damage', fill), names=(NAMES, 'player.leave', whole),
+                             seated=(SEATED, 'ship.state', whole), captains=(CAPTAINS, '', whole))
+                if parts:
+                    asked.update(full=(FULL, 'ship.state', whole), most=(WHOLE, 'ship.systems', whole))
             with concurrent.futures.ThreadPoolExecutor(6) as pool:
                 got = dict(zip(asked, pool.map(lambda a: rows(a[0].format(event=a[1], **a[2])), asked.values())))
             ships = ships_of(got['track'], original)
@@ -375,7 +464,7 @@ class Battles:
                 name_types(ships)
             d = {'run': run, 'server': head['server'], 'scene': head['scene'], 'machine': head['machine'], 'build': head['build'], 'modded': mod,
                  'first': first, 'last': last, 'long': long, 'step': step, 'clock': 'wall' if original else 'game',
-                 'over': over, 'live': not over and time.time() - last < LIVE, 'since': since,
+                 'over': over, 'live': live, 'since': since, 'whole': whole_flight, 'parts': parts, 'part': shown, 'part_s': PART,
                  'hits': [[float(r[0]), int(r[1]), int(r[2]), r[3], *(round(float(x), 2) for x in r[4:7]), int(r[7]), *(round(float(x), 2) for x in r[8:11]), int(r[11])] for r in got['hits']],
                  'shots': [[float(r[0]), int(r[1]), int(r[2]), r[3], *(round(float(x), 2) for x in r[4:])] for r in got['shots']],
                  'flying': [[float(r[0]), int(r[1]), *(round(float(x), 2) for x in r[2:])] for r in got['flying']],
@@ -392,11 +481,15 @@ class Battles:
                 name_types(ships)
             d['players'] = by_player(ships)
             names = {int(conn): name for conn, name in got['names']}      # told when somebody goes, not while they fly
+            seats = crew(got['seated'], got['captains'], names)
             for p in d['players']:
-                p['who'] = names.get(ships[p['key']]['conn'], '')
-            full = shares(ships)
+                conn = ships[p['key']]['conn']
+                p['captain'], p['person'] = seats.get(conn, ('', 0))
+                p['who'] = p['captain'] or names.get(conn, '') or (f'Player {p["person"]}' if p['person'] else '')
+            d['players'] = together(d['players'], ships)
+            full = shares(ships, {int(k): [float(x) for x in v] for k, *v in got['full'] if int(k) in ships} if parts else None)
             d['full'] = {k: v for k, v in full.items()}
-            d['systems'] = changes(got['systems'])
+            d['systems'] = changes(got['systems'], got['most'] if parts else ())
             d['tick'] = {'parts': PARTS, 'rows': [[round(float(x), 1) for x in r] for r in got['server']]}
             n, p50, p99, worst, at = got['spread'][0]
             d['spread'] = {'n': int(n), 'p50': float(p50), 'p99': float(p99), 'worst': float(worst), 'at': float(at)} if int(n) else None
@@ -417,13 +510,14 @@ class Battles:
 
 
 def public(d):
-    """Without the players' names, also in what stands out. Of a mod only its name and its
+    """Without the names of people, also in what stands out: they are Player 1, Player 2. Our own captains keep theirs. Of a mod only its name and its
     ships' names may be seen by everybody, not what it calls their systems."""
     if d is None:
         return None
-    d = dict(d, ships=[dict(s, name='') for s in d['ships']], players=[dict(p, name='', who='') for p in d.get('players', [])])
+    d = dict(d, ships=[dict(s, name='') for s in d['ships']], players=[
+        dict(p, name='', who=p.get('captain') or (f'Player {p["person"]}' if p.get('person') else '')) for p in d.get('players', [])])
     if d.get('modded') and 'systems' in d:
-        d['systems'] = {}
+        d['systems'] = None             # the page then says that they are not shown
     if 'findings' in d:
         d['findings'] = findings(d)
     return d

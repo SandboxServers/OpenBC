@@ -1,0 +1,32 @@
+# TRACT-03: Towing ahead, round a turn and braking moves the towed ship as on the original, which is very little.
+
+[All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-03
+
+> [!WARNING]
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+
+**How it is known:** Measured in paired games, not complete.
+
+## What is checked
+
+**Do:** Tow while accelerating, braking and banking
+
+**It passes when:** Measure trailing position, both trajectories and emitter engine penalty
+
+## Proof
+
+towpath: both ships end within 1 unit of where they do on the original, 6 headless runs each. The towed Galaxy comes along only about 9 units while the tower flies 63, on both. Not measured: banking, the engine penalty of the emitters
+
+**Finding:** checked
+
+**Test or tool:** tools/stock_controls.py
+
+**Issue:** 213
+
+**Fixed or seen in:** de7846dd
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-towpath-20261229"></a>towpath-20261229 | 2026-12-29 |  | towpath 2 7c32143f | original 1.1 dedicated server | de7846dd | Matched | 6 runs each, both ships where the original has them |

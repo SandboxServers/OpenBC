@@ -117,7 +117,7 @@ def index(root, cache=None, also=()):
 
 
 def alike(run):
-    return tuple(str(run["about"].get(k)) for k in grader.ALIKE_RUNS)
+    return tuple(grader.said(run["about"], k) for k in grader.ALIKE_RUNS)
 
 
 def originals_for(run, runs):
