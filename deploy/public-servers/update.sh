@@ -33,6 +33,10 @@ remember() {
 
 pending=
 for s in $servers; do
+    # One that an override of its own gives another image is not this update's to move.
+    image=$(OPENBC_TAG=$new docker compose config --images $s 2>/dev/null) || image=
+    [ -z "$image" ] || [ "$image" = "openbc-server:$new" ] ||
+        { echo "$s is left alone: it is set to $image"; continue; }
     [ "$(running_on $s)" = "openbc-server:$new" ] || pending="$pending $s"
 done
 [ -n "$pending" ] || { remember; echo "all servers are on $new"; exit 0; }

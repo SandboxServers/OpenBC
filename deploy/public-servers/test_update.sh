@@ -15,6 +15,7 @@ cat > "$t/bin/docker" <<'D'
 s=$STATE
 case "$1 $2" in
     "image inspect") exit 0 ;;
+    "compose config") if [ -f "$s/own-$4" ]; then cat "$s/own-$4"; else echo "openbc-server:$OPENBC_TAG"; fi ;;
     "compose ps") [ -f "$s/img-$4" ] && echo "id-$4"; exit 0 ;;
     "inspect -f") cat "$s/img-${4#id-}" ;;
     "compose exec")
@@ -91,4 +92,9 @@ for n in tdm uvn def; do [ ! -e "$t/s/img-$n" ] || fail "$n was started though o
 reset; rm "$t/s"/img-*; echo 'OPENBC_SERVERS="dm dmx"' >> "$t/.env"; echo 0 > "$t/s/people-dmx"
 run new || fail "the fifth server: $(cat "$t/s/out")"
 on dm new; on dmx new
+reset; echo 'OPENBC_SERVERS="dm dmx"' >> "$t/.env"; echo openbc-server:maps > "$t/s/own-dmx"
+echo openbc-server:maps > "$t/s/img-dmx"; echo 3 > "$t/s/people-dmx"
+run new || fail "one with its own image: $(cat "$t/s/out")"
+on dm new; on dmx maps
+! grep -q 'dmx' "$t/s/log" || fail "a server with its own image was spoken to or moved"
 echo "update: all passed"
