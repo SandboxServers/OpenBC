@@ -525,6 +525,8 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
+        if "OBC_STALL" in os.environ:      # a trial build's bot that is to stall
+            own = dict(os.environ if own is None else own, OBC_STALL=os.environ["OBC_STALL"])
         programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
                                          stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL))
