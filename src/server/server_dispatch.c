@@ -1323,18 +1323,19 @@ static void reset_round_for_restart(void)
  * nobody has been in warp for a while. A change of map 3.2 s after a ship arrived still
  * froze its game, 3.4 s did not (undrawn games, 8 flights). */
 #define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
-#define WARP_WARN_SEC    80.0f
-#define WARP_REMOVE_SEC  90.0f      /* who has warped again and again is removed */
+#define WARP_ASK_SEC     45.0f      /* of waiting: everybody is asked not to warp */
+#define WARP_HEEDED_SEC  10.0f      /* a warp begun this long after that goes against it */
+#define WARP_REMOVE_SEC  90.0f      /* who has gone against it is removed */
 
 static bool g_round_waits;                      /* a new round is waiting */
 static bool g_round_may_change;                 /* and may be on another map */
-static bool g_round_warned;
 static f32  g_round_waited;
+static f32  g_round_asked;          /* at what wait, below zero before */
 static struct {
     bool warping;                   /* at the last tick */
     bool warped;                    /* since the last new round */
     f32  since;                     /* seconds since it was last between places */
-    int  warps;                     /* begun while the round waited, one under way too */
+    bool went_on;                   /* began a warp after being asked not to */
     bool owed_end;                  /* the end of the round is still to be sent */
     i32  owed_to;                   /* that player's number: the seat may change hands */
     i32  end_reason;
@@ -1396,6 +1397,9 @@ static void send_owed_end(int slot)
 
 static void watch_warps(f32 dt)
 {
+    if (g_round_waits) g_round_waited += dt;
+    const bool asked = g_round_waits && g_round_asked >= 0.0f &&
+                       g_round_waited >= g_round_asked + WARP_HEEDED_SEC;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (!in_the_game(i)) {
             memset(&g_warper[i], 0, sizeof(g_warper[i]));
@@ -1403,7 +1407,7 @@ static void watch_warps(f32 dt)
         }
         const bool warping = somebody_warping(i);
         if (warping) {
-            if (!g_warper[i].warping && g_round_waits) g_warper[i].warps++;
+            if (!g_warper[i].warping && asked) g_warper[i].went_on = true;
             g_warper[i].warped = true;
             g_warper[i].since = 0.0f;
         } else {
@@ -1454,12 +1458,12 @@ static void start_new_round(bool may_change_map)
     if (!nobody_in_warp()) {
         if (!g_round_waits) {
             g_round_waits = true;
-            g_round_warned = false;
+            g_round_asked = -1.0f;
             g_round_may_change = false;
             g_round_waited = 0.0f;
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 g_warper[i].warping = somebody_warping(i);
-                g_warper[i].warps = g_warper[i].warping ? 1 : 0;
+                g_warper[i].went_on = false;
                 if (g_warper[i].warping) {
                     g_warper[i].warped = true;
                     g_warper[i].since = 0.0f;
@@ -1530,25 +1534,24 @@ void bc_round_for_first_person(u32 ip)
         start_new_round(g_game_ended);
 }
 
-/* While a new round waits for the warps to be over. Who warps again and again is told,
- * and then removed: they can join again, where their game would have stopped. Who warped
- * once meanwhile is waited for. */
-static void tick_waiting_round(f32 dt)
+/* While a new round waits for the warps to be over. Somebody who warps a second time
+ * meanwhile does no wrong, so everybody is asked first; who warps all the same and keeps
+ * the round waiting to the end is removed, and can join again. Others are waited for. */
+static void tick_waiting_round(void)
 {
-    g_round_waited += dt;
     if (!nobody_in_warp() && g_round_waited >= WARP_REMOVE_SEC) {
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-            if (g_warper[i].warps < 2 || warp_settled(i, WARP_SETTLED_SEC)) continue;
+            if (!g_warper[i].went_on || !in_the_game(i)) continue;
             char line[96];
             snprintf(line, sizeof(line), "%s is removed, so the new round can start.",
                      peer_name(i));
             bc_server_say(0, line);
-            LOG_WARN("game", "slot=%d warped again and again: removed for the new round", i);
+            LOG_WARN("game", "slot=%d warped on while a new round waited: removed", i);
             bc_throw_out(i);
         }
-    } else if (!g_round_warned && g_round_waited >= WARP_WARN_SEC && !nobody_in_warp()) {
-        g_round_warned = true;
-        bc_server_say(0, "Stop warping: who goes on is removed, for the new round.");
+    } else if (!nobody_in_warp() && g_round_asked < 0.0f && g_round_waited >= WARP_ASK_SEC) {
+        g_round_asked = g_round_waited;
+        bc_server_say(0, "New round waiting: please don't warp until it starts.");
     }
     if (nobody_in_warp()) start_new_round(g_round_may_change);
 }
@@ -1561,7 +1564,7 @@ void bc_next_round_tick(f32 dt)
     watch_warps(dt);
     if (g_round_waits) {
         waited = 0.0f;
-        tick_waiting_round(dt);
+        tick_waiting_round();
         return;
     }
     if (!g_game_ended || g_restart_after <= 0) {
