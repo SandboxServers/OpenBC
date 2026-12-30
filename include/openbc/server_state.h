@@ -119,8 +119,12 @@ extern bc_friendly_fire_t g_ff;
 void bc_ff_reset_round(void);
 void bc_keep_empty_server_open(void);
 
-/* Before the first person among captains takes a seat: a new round, if it has a limit. */
-void bc_round_for_first_person(void);
+/* Before the first person among captains takes a seat: a new round, if it has a limit
+ * and they were not in this one. Then what tells that they were, and the clock, which
+ * stands still while the captains are alone. */
+void bc_round_for_first_person(u32 ip);
+void bc_note_person_left(u32 ip);
+void bc_hold_round_clock(f32 step);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds

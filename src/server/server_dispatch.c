@@ -427,6 +427,31 @@ static bool captains_alone(void)
     return true;
 }
 
+/* People who have left during this round, by address: it is still theirs when they are
+ * back, as their score is. */
+#define LEFT_KEPT 32
+static u32 g_left_people[LEFT_KEPT];
+static int g_left_count;
+
+void bc_note_person_left(u32 ip)
+{
+    g_left_people[g_left_count++ % LEFT_KEPT] = ip;
+}
+
+static bool left_this_round(u32 ip)
+{
+    for (int i = 0; i < g_left_count && i < LEFT_KEPT; i++)
+        if (g_left_people[i] == ip) return true;
+    return false;
+}
+
+/* The round's time stands still while the captains are alone in it. */
+void bc_hold_round_clock(f32 step)
+{
+    if (captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
+        g_round_end_time += step;
+}
+
 void bc_check_time_limit(void)
 {
     if (captains_alone()) return;
@@ -1138,6 +1163,7 @@ static void reset_round_for_restart(void)
     /* g_used stays: a new connection meets its numbers again */
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
+    g_left_count = 0;
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
         g_gone_scores[i].kills = g_gone_scores[i].deaths = 0;
         g_gone_scores[i].score = 0;
@@ -1207,11 +1233,12 @@ static void start_new_round(void)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
-/* The first person finds a whole round, not what the captains have used up of one.
- * Called before that person has a seat. */
-void bc_round_for_first_person(void)
+/* The first person finds a whole round, not what the captains have used up of one;
+ * one who was in this round finds it as it is. Called before that person has a seat. */
+void bc_round_for_first_person(u32 ip)
 {
-    if (captains_alone() && (g_time_limit > 0 || g_frag_limit > 0)) start_new_round();
+    if (captains_alone() && (g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip))
+        start_new_round();
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time

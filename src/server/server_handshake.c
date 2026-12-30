@@ -590,6 +590,8 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         TEL_N("deaths", g_peers.peers[slot].deaths));
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
+    if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
+        bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */
         u8 left[64];
@@ -695,7 +697,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     /* The seats the server list shows are the seats there are for people; the
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
-    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person();
+    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
     slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
          : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
