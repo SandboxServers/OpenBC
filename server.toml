@@ -33,6 +33,8 @@ fresh_music       = true           # Keep players' games from freezing in a busy
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/
 manifest  = ""                     # Hash manifest JSON; empty = auto-detect from manifests/
+scripts   = ""                     # Folder of a modded game: its weapons' scripts are checked, none is run yet
+allow_unknown_scripts = false      # true: also scripts not in manifests/known-scripts.txt
 # mod_packs = []                   # Not used yet
 
 [gamespy]

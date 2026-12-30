@@ -86,6 +86,8 @@ typedef struct {
     /* [data] */
     char registry[256];       /* Ship data directory; empty = auto-detect */
     char manifest_path[256];  /* Hash manifest JSON; empty = auto-detect */
+    char scripts[256];        /* Folder of a modded game: its scripts are checked, none is run yet */
+    bool allow_unknown_scripts;     /* also those not in manifests/known-scripts.txt */
     char mod_packs[OBC_CFG_MOD_PACKS_MAX][256];
     int  mod_pack_count;
 

@@ -40,6 +40,14 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
+| src/server/server_scripts.c | told | which scripts were checked | each call of one: none is made yet |
+| src/server/script/pyeval.c | none | runs a script; who calls it tells | |
+| src/server/script/pylib.c | none | runs a script; who calls it tells | |
+| src/server/script/pyobj.c | none | runs a script; who calls it tells | |
+| src/server/script/pyread.c | none | runs a script; who calls it tells | |
+| src/server/script/pyvm.c | none | runs a script; who calls it tells | |
+| src/server/script/script_files.c | none | says which files may run; who calls it tells | |
+| src/server/script/sha256.c | none | a hash | |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
 | src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
 | src/server/server_state.c | none | holds the values; who changes them tells | |
