@@ -1060,7 +1060,7 @@ def run(a):
                     ships[name] = {"gear": gear[4] if gear else None,
                                    "hull": ship[12] if ship else None,
                                    "shields": ship[13] if ship else None,
-                                   "at": [float(x) for x in ship[6:9]] if ship else None,
+                                   "at": stock_lab.numbers(ship[6:9]) if ship else None,
                                    "id": ship[4] if ship else None,
                                    "player": ship[5] if ship else None,
                                    "age": game_clock.now() - float(ship[1]) if ship else None,
@@ -1099,6 +1099,9 @@ def run(a):
             about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
+        lost = {g.role: g.lost for g in games if g.lost}
+        if lost:                    # by game: whose ship was at no place, and from when
+            about["no number"] = lost
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
@@ -1925,7 +1928,9 @@ def past_ghosts(steps, scene, about, folder):
                     continue
                 row = new[-1]
                 born = next(float(x[1]) for x in new if x[4] == row[4])
-                place = [float(x) for x in row[6:9]]
+                place = stock_lab.numbers(row[6:9])
+                if place is None:
+                    continue
                 place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],

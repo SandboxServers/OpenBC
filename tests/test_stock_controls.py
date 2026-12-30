@@ -1386,6 +1386,7 @@ class Game:
 
     def __init__(self, role, **orders):
         self.role, self.orders, self.window, self.lines = role, orders, self, []
+        self.lost = []
         self.began, self.ended = 0.0, 3.0        # real seconds in the run
         error = "TypeError: not a number (line 7 of RebuildPlayerList)"
         self.say("error", error) if role == "dedi" else self.say("scores", "2:0 2:0 ")
