@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 929 runs are on record.
+**79 of 344 checks are closed.** 934 runs are on record.
 
 ## By milestone
 
@@ -215,7 +215,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | END-08 | Force tie, reciprocal kills, score plus time expiry and empty team | Three pairs (tie 1, read from the wire): time runs out with nothing between the two: same end message (time), no winner from either. Whether both or one die in the ram is by chance on both. Not tried: two kills at once with a frag limit, score and time in one tick, an empty team. |  |
 | END-09 | Wait empty beyond limit, first join, first spawn, final departure, late reentry | Staged fight empty_then_full. The original locks up until its operator restarts it; ours stays open on purpose |  |
 | END-10 | Attempt join, fire, chat, change team, respawn and exit during results | Three pairs (results 1): nobody has a ship on the results screen on either server, so fire and the rest do nothing and nothing is passed on; chat there is as on the original (chatfoes, chatmates); joining is END-17. Not compared: leaving during the results (ours had begun the next round), changing team. |  |
-| END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Not tried: slot one gone, held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1). |  |
+| END-11 | Run two restarts with slot one gone, survivors, held beam, repairs and torpedo in flight | Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Scene nextround 5, five pairs on lab nodes (nr54, nr55, nr61 to nr63): a player dead at the restart, then one leaving 4 s after the next, all graded the same. On the original none of those who left got a ship on coming back (END-17). Not tried: held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1). |  |
 | END-12 | Kill a ship at full speed and in a turn, watch it from both screens until it is gone | Three pairs (wreckmoves 1, read from the logs, not by the grader): full speed kept, turn 10.3 deg/s on the owner's screen and 8.4 on the other on both servers, the two screens about 4 units apart at the end on both, place sent about 4.8 times a second while it burns (one long run of ours 3.9). How long it burns is by chance on both (5 to 14 s). |  |
 | END-14 | Start a server with a time limit, join after 0, 20 and 70 s, and let the round end and the next one start by itself | The time scene asks for the restart itself, so it does not show that rounds restart alone |  |
 | NET-02 | Delay, lose, duplicate and reorder reliable sends and acknowledgements | Loss only, 40 to 90 ms late each way. Our server refused what was more than 64 behind a lost message, and at 3% new ships reached it up to 16 s late (fights-world/v*; 4 of 39 over 2 s, original 0 of 42). With 512 held (ff119cc, 4491564): at 3% 1 of 60 at 2.5 s, original 0 of 62 (w*); at 10% 0 of 42, original 0 of 45 (x*). Not done: duplicates, reordering, retry cadence, sequence wrap |  |
@@ -370,11 +370,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| vo3-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: modem player 8.0 a second (125 ms), wired 10.0 |
-| bm1-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
-| bm2-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
-| bm3-burnleave | SENSE-02 | 2026-12-29 | e2d19788 burned 2 f14b919438a5 | Inconclusive | on both the range falls in steps with each volley from 1600: original ends at 1148, 1148, 1060, ours at 1136 three times; flown away it reads 1600 again |
-| vp1-view3two | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp2-view3two | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp3-view3two | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp1-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
@@ -390,3 +385,8 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | world-jg1-joindying23 | SPAWN-05 | 2026-12-29 | b9986ada 8f8781d8 47aa8cd79f9d | Matched | both: the joiner is listed while the wreck is still on the owner screen, never lists the wreck, lists the new ship; same scores |
 | world-jg2-joindying23 | SPAWN-05 | 2026-12-29 | b9986ada 8f8781d8 47aa8cd79f9d | Matched | both: the joiner is listed while the wreck is still on the owner screen, never lists the wreck, lists the new ship; same scores |
 | world-jg3-joindying23 | SPAWN-05 | 2026-12-29 | b9986ada 8f8781d8 47aa8cd79f9d | Matched | both: the joiner is listed while the wreck is still on the owner screen, never lists the wreck, lists the new ship; same scores |
+| life-nr54-nextround | END-11 | 2026-12-29 | f5ecb28a 5f3c990bd373 | Matched | Three restarts, one with a player dead and one with a player who left just after: same lists, scores and ships on both |
+| life-nr55-nextround | END-11 | 2026-12-29 | f5ecb28a 5f3c990bd373 | Matched | Three restarts, one with a player dead and one with a player who left just after: same lists, scores and ships on both |
+| life-nr61-nextround | END-11 | 2026-12-29 | f5ecb28a 5f3c990bd373 | Matched | Three restarts, one with a player dead and one with a player who left just after: same lists, scores and ships on both |
+| life-nr62-nextround | END-11 | 2026-12-29 | f5ecb28a 5f3c990bd373 | Matched | Three restarts, one with a player dead and one with a player who left just after: same lists, scores and ships on both |
+| life-nr63-nextround | END-11 | 2026-12-29 | f5ecb28a 5f3c990bd373 | Matched | Three restarts, one with a player dead and one with a player who left just after: same lists, scores and ships on both |
