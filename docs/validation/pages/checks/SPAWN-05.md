@@ -1,4 +1,4 @@
-# SPAWN-05: A late joiner sees holes shot into hulls, and joining while a destroyed ship is still there matches. Holes have not been compared one by one.
+# SPAWN-05: A late joiner sees holes shot into hulls. Joining after a self-destruct gives the same list of ships and scores; looks and deaths by weapons are not compared, nor holes one by one.
 
 [All checks](../README.md) > [World, lifecycle and recovery](../categories/world-lifecycle-and-recovery.md) > SPAWN-05
 

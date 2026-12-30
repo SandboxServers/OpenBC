@@ -578,6 +578,30 @@ def test_quiet_round():
     assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
 
 
+def test_a_later_order_that_fails():
+    """An order that fails in the timer's thread, or never comes due, fails its step:
+    the scene must not pass with "scheduled" when nothing was sent."""
+    class Game:
+        def __init__(self, fails):
+            self.fails, self.given = fails, []
+
+        def give(self, what):
+            if self.fails:
+                raise PermissionError("cannot write orders.cfg")
+            self.given.append(what)
+
+    for fails, seconds, answer in ((False, 0, "scheduled"),
+                                   (True, 0, "failed: cannot write orders.cfg"),
+                                   (False, 600, "failed: the scene ended before it was due")):
+        game, step = Game(fails), {"what": "later", "answer": "scheduled"}
+        pending = stock_controls.order_later(game, seconds, "selfdestruct")
+        if not seconds:
+            pending[0].join()
+        stock_controls.settle_later([(step, pending)])
+        assert step["answer"] == answer, step
+        assert game.given == (["selfdestruct"] if answer == "scheduled" else [])
+
+
 def test_player_name():
     """A menu join takes the name from options.cfg: it has to be there, and be ours."""
     name = stock_controls.stock_lab.with_player_name
@@ -1270,6 +1294,8 @@ def checks(verdicts, by_scene):
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_shared_addresses()
+    test_a_later_order_that_fails()
     test_past_ghosts()
     test_past_returns()
     test_ghost_place()
