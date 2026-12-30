@@ -1810,17 +1810,13 @@ void bc_tractor_hold_step(int slot, f32 dt)
 
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
  * used for the tractor beam. */
-/* How fast one player's torpedo and pulse bolts are relayed to everyone else. The refill is
- * set just above the fastest a stock ship can fire with every tube and pulse bank held down
- * (the Bird-of-Prey's two disruptors, ~10 bolts/s), so a real player never loses a shot,
- * and the deep burst lets the first volley and a reliable catch-up after a stall through
- * whole. A bolt that overflows the bucket is dropped before it is parsed, applied or
- * relayed; the number held back is logged once, when fire resumes. Each held-back bolt
- * spends a token of PATIENCE, which refills over time -- so the odd clip over a long
- * evening is forgiven and never adds up, while a sustained flood empties it in well under a
- * second and the player is thrown out. (A player pinned just under the refill cannot be
- * told from a real Bird-of-Prey and is not thrown out; the slow cumulative case is held off
- * instead by --named-shots-after on the public image.) */
+/* How fast one player's torpedo and pulse bolts are passed on. The refill is just above
+ * the fastest a stock ship fires with every tube and pulse bank held down (the
+ * Bird-of-Prey's two disruptors, about 10 bolts a second), so a real player never loses a
+ * shot, and the deep burst lets the first volley and what a stalled line catches up with
+ * through whole. A bolt over the limit is dropped before it is parsed. Each spends a token
+ * of PATIENCE, which refills: the odd one over a long evening is forgiven, and a player who
+ * goes on is thrown out. */
 #define FIRE_BURST       512
 #define FIRE_REFILL      12
 #define PATIENCE_DEPTH   128

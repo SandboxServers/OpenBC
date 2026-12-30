@@ -4,12 +4,9 @@
 #include "openbc/types.h"
 #include <stdbool.h>
 
-/* A single deep-burst, slow-refill token bucket, owned by the caller (one per player per
- * kind of relayed event, say). Zero-initialised is "untouched"; the first take fills it to
- * `burst`, so a bucket never starts empty. Used by the relay-flood limiter (N4) to bound
- * how fast one client can make the server fan an event out to everyone else, without ever
- * dropping a legitimate burst (a reliable catch-up flush after a stall, a round's opening
- * salvo). */
+/* A token bucket with a deep burst and a slow refill, owned by the caller (one per player
+ * and kind of event). Zeroed is "untouched": the first take fills it to `burst`, so a
+ * bucket never starts empty. */
 typedef struct {
     i32  tokens;   /* whole events it may still pass right now */
     u32  last;     /* when tokens were last refilled (ms) */

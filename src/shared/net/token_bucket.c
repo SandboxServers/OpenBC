@@ -1,5 +1,4 @@
-/* A single deep-burst, slow-refill token bucket (N4 relay-flood limiter). Kept pure and
- * caller-owned so it is driven straight from a test and held per-player with no lock.
+/* A token bucket with a deep burst and a slow refill, kept pure and owned by the caller.
  * See token_bucket.h. */
 #include "openbc/token_bucket.h"
 
