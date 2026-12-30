@@ -289,8 +289,27 @@ class Folders(unittest.TestCase):
         self.assertEqual(count(counts={'second lost': 3})['lost'], 4)       # ended by themselves, which only the session knows
         for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
             self.assertIsNone(count(**more), more)
+        # A newer record names the lost ones, also one whose silence was too short to tell; one without a ship stays out.
+        named = [{'who': 'watcher', 'log': 'watcher.log'}, {'who': 'second', 'log': 'second.log'}, {'who': 'second', 'log': 'second3.log'}]
+        self.assertEqual(count(lost=named)['lost'], 3)                      # and second2, which nobody noticed
+        self.assertEqual(count(lost=[])['lost'], 2)
         os.makedirs(home + '/none')
         self.assertIsNone(scoreboard.lives(info, scoreboard.Logs(home + '/none', '*.log')))
+
+    def test_a_session_we_cut_off_lost_nothing_by_its_end(self):
+        home = os.path.join(self.dir, 'cut')
+        os.makedirs(home)
+
+        def game(name, *rows):
+            self.write(home, name, ''.join(f'1\t{at}\t{what}\n' for at, what in rows))
+        info = {'began': 1000, 'flown seconds': 5000, 'counts': {}, 'ended': 'the server ended with 1'}
+        cut = {**info, 'cut off by us': 'cut off by us'}
+        game('watcher.log', (1010, 'parts\t1'), (5000, 'message\t7'), (5001, 'ship\tWatcher'))
+        lost = lambda of: scoreboard.lives(of, scoreboard.Logs(home, '*.log'))['lost']
+        self.assertEqual((lost(info), lost(cut)), (1, 0))                   # the record was closed long after the games
+        game('watcher2.log', (5095, 'state\tstarted'))
+        self.assertEqual(lost(cut), 1)                                      # lost before the cut: another had to come
+        self.assertEqual((scoreboard.server_end(info), scoreboard.server_end(cut)), ('ended', 'stopped'))
 
     def test_the_newest_build_that_flew_enough_is_told(self):
         def s(started, build, hours, server='ours', up=False, lost=0):
