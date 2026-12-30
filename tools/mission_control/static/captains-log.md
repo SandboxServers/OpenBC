@@ -801,3 +801,24 @@ That may look like a poor report card for a server you can already play on. It's
 > Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
 
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
+
+## pr 251 | open | 2026-12-30T01:05Z | Change the music
+= The server can keep your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
+
+Remember the freeze from the full house? A captain on the bridge had seen it before, and named it on sight: the original's own music, checking more and more every time somebody else gets a new ship, until the game stands still.
+
+We had filed that under "not ours to mend". It sits in the game on your computer, and we don't touch your game. But a server is allowed to talk. So after each new ship it can now send one small message, one the original already understands, and the music starts its count from the beginning. Nothing to download, nothing to click.
+
+We flew it six times. Three games with the message saw 32 to 39 new ships come in and never stopped for more than about a quarter of a second. Three games without it all froze.
+
+It's an option for now, and it's switched off. We haven't tried it in every mission, or with somebody joining halfway through.
+
+The full house itself is official, too. A server takes up to 16 players if its owner says so. Eight stays the default, as in the original's menu. We flew full games with original clients, and the scores came out the same on every screen.
+
+Computer captains got two lessons in manners. They no longer come back to life on top of somebody else, and after a ram they stop spinning like a dropped coin.
+
+Phasers now recharge by the same clock as the original's. And we have to correct our own chart of the nebula. We told you a ship inside is seen at half the usual range. It's stranger than that: each cloud has its own strength, and it matters how much of it lies between you. We copied that as it is, odd arithmetic included.
+
+For people who fly with mods, still experimental: six maps that our server had begun to turn away load again, and the tool that reads your modded game understands more of what it finds. If you run a server and give it the same option twice with two different values, it now refuses to start. Before, it dropped one of them and didn't say which.
+
+> Known and different: leave a game and come straight back, and the original can take it badly. We saw crashes, players who weren't there, and newcomers turned away. Ours lets you back in after about 6 seconds. We're keeping that one.
