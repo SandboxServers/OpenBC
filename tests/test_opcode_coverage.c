@@ -8,7 +8,7 @@
  * Covers:
  *   - Relay-only opcodes: StopFiringAt, ClientEvent, TorpTypeChange
  *   - Absorbed opcodes: PythonEvent2 (C->S only, not relayed)
- *   - Warp anti-cheat: alive relay
+ *   - Warp start relay, from a player with a ship
  *   - RequestObj
  *   - TeamMessage relay
  *   - Graceful disconnect (transport 0x06)
@@ -159,12 +159,12 @@ static void torp_type_change_relay(bc_test_client_t *cA, bc_test_client_t *cB)
 }
 
 /* ======================================================================
- * Warp anti-cheat
+ * Warp
  * ====================================================================== */
 
-static void start_warp_alive_relays(bc_test_client_t *cA, bc_test_client_t *cB)
+static void start_warp_relays(bc_test_client_t *cA, bc_test_client_t *cB)
 {
-    /* Newly-connected client has max HP, so StartWarp should relay */
+    /* A has a ship by now: what the server keeps of it must not stand in the way. */
     u8 payload[64];
     int len = test_event_message(payload, BC_OP_START_WARP, (u32)bc_make_ship_id(0));
     CHECK(test_client_send_reliable(cA, payload, len));
@@ -371,6 +371,19 @@ int main(void)
     test_client_drain(&clientA, 500);
     test_client_drain(&clientB, 500);
 
+    /* A has a ship, as a player in a game has: what the server checks of a ship it
+     * checks only then. */
+    u8 spawn[320];
+    int spawn_len = build_synthetic_spawn(spawn, sizeof(spawn), 0, 0);
+    if (spawn_len <= 0 || !test_client_send_reliable(&clientA, spawn, spawn_len)) {
+        printf("SETUP FAILED: client A's ship\n");
+        test_client_disconnect(&clientB);
+        test_client_disconnect(&clientA);
+        test_server_stop(&srv);
+        return 1;
+    }
+    test_client_drain(&clientB, 500);
+
     /* Relay tests */
 #define RUN2(fn) do { \
     int before = g_fail; \
@@ -392,7 +405,7 @@ int main(void)
     RUN2(client_event_dropped);
     RUN2(python_event2_absorbed);
     RUN2(torp_type_change_relay);
-    RUN2(start_warp_alive_relays);
+    RUN2(start_warp_relays);
     RUN1(request_obj_gone_gets_no_answer, &clientB);
     RUN2(request_obj_found_resends_spawn);
     RUN2(team_message_relay);

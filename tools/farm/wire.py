@@ -37,7 +37,7 @@ BOTS = re.compile(r"bots (\d{1,6}) ([1-8]) (\d{2,4})((?: [a-z0-9]{2,20}){1,8})")
 # client check and the words it takes (tools/stock_seats.py, stock_roster.py,
 # stock_host.py, stock_join.py). Nothing else is run.
 CHECK = re.compile(r"seats (race|halfway|twice|middle)( after (1[01][0-9]|120|[1-9]?[0-9]))?"
-                   r"|roster( waiting| names( [a-z0-9]{1,20}){3})?"
+                   r"|roster( waiting| names( [A-Za-z0-9]{1,20}){3})?"
                    r"|host (states|altered|defaults|ports)|join [1235]")
 WORLD = ("planet", "sun", "nebula", "tow")
 # What a job may switch on in the runner's environment, by name: nothing else.
@@ -444,7 +444,9 @@ def restore(store, files, folder, made, shared=lambda rel: False):
 
 FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed", "minutes",
           "switches", "draw", "tap", "link", "build", "programs", "tools", "game",
-          "session"]
+          "session", "mod"]
+# A modded game's name (run.json "mod"), "" for the game as sold.
+MOD = re.compile(r"([a-z0-9][a-z0-9.+_-]{0,59})?")
 
 
 def check_link(link):
@@ -487,7 +489,7 @@ def parse_link(words):
 # goes here too: sessions merge this code at different times, and machines that joined
 # earlier keep the code they got.
 OPTIONAL = {"runner": "scene", "switches": [], "minutes": 30, "draw": False, "tap": False,
-            "link": {}, "session": 0}
+            "link": {}, "session": 0, "mod": ""}
 
 
 def filled(job):
@@ -547,7 +549,7 @@ def check_job(job):
             "other": OTHERS, "speed": int, "seed": int, "minutes": int, "switches": list,
             "draw": bool, "tap": bool, "link": dict,
             "build": BUILD,
-            "programs": HASH, "tools": HASH, "game": HASH, "session": int}
+            "programs": HASH, "tools": HASH, "game": HASH, "session": int, "mod": MOD}
     if not isinstance(job, dict) or set(job) != set(want):
         raise ValueError("a job does not have the fields it should")
     for key, rule in want.items():

@@ -11,6 +11,9 @@
 #include "openbc/server_mode.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "openbc/server_send.h"
+#include "openbc/log.h"
+#include "server_console.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
 #include "server_updates.h"
@@ -144,6 +147,26 @@ TEST(a_wreck_removal_waits_for_room_and_is_sent_once)
     g_registry_loaded = false;
     ASSERT_EQ_INT(while_full, 0);
     ASSERT_EQ_INT(after, 1);
+}
+
+/* A server held up between queuing a message and sending it sends it once: the wait
+ * before it goes again runs from the sending, as in the original. */
+TEST(a_message_held_up_before_it_leaves_is_sent_once)
+{
+    one_ship();
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_outbox_init(&g_peers.peers[2].outbox);
+    const u8 payload[2] = { 0x2C, 0 };
+    ASSERT(bc_queue_reliable(2, payload, 2));
+    q->first->first_ms = q->first->sent_ms = bc_ms_now() - 5000;     /* the hold-up */
+    const u32 again = g_stats.reliable_retransmits;
+    bc_resend_overdue(2, bc_ms_now());
+    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 0);
+    /* Unanswered, it does go again. */
+    bc_resend_overdue(2, bc_ms_now() + 5000);
+    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 1);
+    bc_reliable_clear(q);
 }
 
 static int told_of(int slot, u8 opcode);
@@ -731,7 +754,40 @@ TEST(a_player_put_out_holds_no_beams)
     s->phaser_target_id = s->tractor_target_id = g_peers.peers[2].ship.object_id;
     ASSERT(phasers_do(30) > 0.0f);
 
-    bc_throw_out(1);
+    /* by the name the owner types, and nobody else by it */
+    snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Beta Two");
+    snprintf(g_peers.peers[2].name, sizeof(g_peers.peers[2].name), "Beta");
+    ASSERT(!bc_boot_by_name("Beta_Tw"));
+
+    /* the exact name goes before one that can only be typed like it, whoever came first */
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del Ta");
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del_Ta");
+    ASSERT(bc_boot_by_name("Del_Ta"));
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_REFUSED);
+    g_peers.peers[5].state = PEER_LOBBY;
+    snprintf(g_peers.peers[5].name, sizeof(g_peers.peers[5].name), "Del\xe9Ta");
+    snprintf(g_peers.peers[4].name, sizeof(g_peers.peers[4].name), "Del\xe8Ta");
+    ASSERT(!bc_boot_by_name("Del?Ta"));        /* either: neither */
+    ASSERT(g_peers.peers[4].state == PEER_LOBBY && g_peers.peers[5].state == PEER_LOBBY);
+    g_peers.peers[4].state = g_peers.peers[5].state = PEER_EMPTY;
+    ASSERT(!bc_boot_by_name("Gamma"));
+    ASSERT(!bc_console_do("kick"));
+    ASSERT(!bc_console_do("kick Gamma"));
+    ASSERT(bc_console_do("players"));
+    ASSERT(bc_console_do("  kick Beta Two \r"));
+    ASSERT(!bc_boot_by_name("Beta_Two"));      /* already on the way out */
+
+    /* a player still loading is put out as one who plays */
+    const int loading[] = { PEER_WAITING, PEER_CHECKSUMMING, PEER_CHECKSUMMING_FINAL, PEER_LOBBY };
+    for (int i = 0; i < 4; i++) {
+        g_peers.peers[3].state = loading[i];
+        snprintf(g_peers.peers[3].name, sizeof(g_peers.peers[3].name), "Gamma");
+        ASSERT(bc_boot_by_name("Gamma"));
+        ASSERT_EQ(g_peers.peers[3].state, PEER_REFUSED);
+    }
+    g_peers.peers[3].state = PEER_EMPTY;
+    ASSERT_EQ(g_peers.peers[2].state, PEER_IN_GAME);
     ASSERT_EQ(g_peers.peers[1].state, PEER_REFUSED);
     ASSERT(phasers_do(30) == 0.0f);
     ASSERT_EQ(s->phaser_target_id, -1);
@@ -960,10 +1016,25 @@ TEST(a_client_fires_no_weapon_its_ship_does_not_have)
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 1);
     int count = g_registry.ships[0].subsystem_count;
     g_registry.ships[0].subsystem_count = 0x40;
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x40);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
-    player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+    player_sends_event(BC_OP_SUBSYS_STATUS, mine + 0x41);
     ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 2);
+    /* A group of weapons is a system too, and the data may give any the last number. */
+    bc_ss_entry_t *group = &g_registry.ships[0].ser_list.entries[0];
+    u8 *numbered[] = { &group->part, &group->child_part[0] };
+    int children = group->child_count;
+    group->child_count = 1;
+    for (int i = 0; i < 2; i++) {
+        u8 was = *numbered[i];
+        *numbered[i] = BC_MAX_SUBSYSTEMS;
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        player_sends_event(BC_OP_SUBSYS_STATUS, mine + BC_MAX_SUBSYSTEMS + 1);
+        ASSERT_EQ(told_of(2, BC_OP_SUBSYS_STATUS), 3 + i);
+        *numbered[i] = was;
+    }
+    group->child_count = children;
     g_registry.ships[0].subsystem_count = count;
 
     bc_reliable_clear(heard);
@@ -1070,7 +1141,9 @@ TEST(a_mission_is_what_its_data_says)
         { ITS "\"starbase\":12}", "teams" },
         { ITS "\"teams\":\"yes\"}", "teams" },
         { ITS "\"teams\":true,\"starbase\":\"Heron\"}", "starbase" },
-        { ITS "\"teams\":true,\"starbase\":999}", "starbase" },
+        { ITS "\"teams\":true,\"starbase\":999}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":7.9}", "no number of a ship" },
+        { ITS "\"teams\":true,\"starbase\":-0.5}", "no number of a ship" },
         { ITS "\"teams\":true,\"starbase\":250}", "not among the ships" },
         { ITS "\"teams\":true,\"spectators\":2}", "spectators" },
     };
@@ -2058,6 +2131,50 @@ TEST(who_comes_back_has_what_was_earned_meanwhile)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* A game that says it has died and names a killer (no stock one does): the named player
+ * has the kill only with a hit of theirs on that ship in our own record. */
+static int reported_kill(f32 hit)
+{
+    one_ship();
+    teams();
+    g_team_mode = false;
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    const i32 other = bc_player_id_take(&g_player_ids, 2, 0);
+    p->ship.object_id = bc_make_ship_id(0);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    g_damage_ledger[1][2].hull_damage = hit;
+    g_player_kills[2] = g_player_deaths[1] = 0;
+    u8 msg[64];
+    const int len = bc_build_python_exploding_event(msg, sizeof(msg), 0,
+                                                    p->ship.object_id, other, 1.0f);
+    bc_handle_payload(1, msg, len);
+    return g_player_deaths[1] * 10 + g_player_kills[2];
+}
+
+TEST(a_reported_death_gives_a_kill_only_for_a_hit_we_saw)
+{
+    const int untouched = reported_kill(0.0f), hit = reported_kill(100.0f);
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    ASSERT_EQ_INT(untouched, 10);
+    ASSERT_EQ_INT(hit, 11);
+}
+
+/* A score is kept under the name as it was written. Nothing else says who is back, so
+ * other capitals are somebody else, who may come later though not at the same time. */
+TEST(other_capitals_do_not_take_over_a_score)
+{
+    damage_and_leave("Gone");
+    bc_lose_leaving_ship(1);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    g_player_scores[2] = 0;
+    bc_try_restore_reconnect_score(2, "gone");
+    const int other = g_player_scores[2];
+    bc_try_restore_reconnect_score(2, "Gone");
+    ASSERT_EQ_INT(other, 0);
+    ASSERT_EQ_INT(g_player_scores[2], 100);
+}
+
 TEST(more_contributors_than_one_message_takes_are_all_told)
 {
     damage_and_leave("Gone");
@@ -2440,6 +2557,8 @@ TEST(a_leavers_points_count_for_one_team)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
+    RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
     RUN(starbase_picks_only_targets_its_sensors_show);
     RUN(a_lost_ship_is_not_marked);
@@ -2483,6 +2602,7 @@ TEST_MAIN_BEGIN()
     RUN(a_joiner_while_the_starbase_burns);
     RUN(a_ship_is_made_only_in_its_senders_name);
     RUN(a_wreck_removal_waits_for_room_and_is_sent_once);
+    RUN(a_message_held_up_before_it_leaves_is_sent_once);
     RUN(a_burnt_out_wrecks_repairs_wait_for_room);
     RUN(a_second_loss_keeps_the_owed_removal);
     RUN(a_wreck_due_at_connect_is_removed_after_late_checks);

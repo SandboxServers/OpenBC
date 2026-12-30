@@ -3,6 +3,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
+#include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_state.h"
@@ -58,6 +59,8 @@ static bool do_order(const char *words)
         return true;
     }
     int n = sscanf(words, "%15s %33s %23s %47s %1s", what, ship, value, system, more);
+    if (n == 2 && strcmp(what, "boot") == 0)      /* a player is put out */
+        return bc_boot_by_name(ship);
     bool hull = n == 3 && strcmp(what, "hull") == 0;
     f32 to;
     if (!hull && (n != 4 || strcmp(what, "condition") != 0)) return false;

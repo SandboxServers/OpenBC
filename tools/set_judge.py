@@ -17,7 +17,7 @@ an odd one among them weighs in both sets. Else, where the original itself does 
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
 Whether a client at alert 0 tells the others that its shields went down goes by the
-machine it runs on (docs/protocol, original-defects). So a scene with an alert order is
+machine it runs on and where the games' clocks start (docs/validation/original-defects). So a scene with an alert order is
 UNDECIDED unless both sets hold the same kinds of machine.
 """
 import collections

@@ -559,22 +559,41 @@ TEST(hits_between_two_charges_bleed_alike)
 
 /* Where shots of a stock server met the shields of a Sovereign that sat still: points
  * in its own frame, from astern. */
+static bool goes_past(const bc_ship_state_t *ship, int bank)
+{
+    bool past[BC_MAX_PHASER_BANKS];
+    bc_combat_release_past_shields(ship, past);
+    return past[bank];
+}
+
+static int how_many_past(const bc_ship_state_t *ship)
+{
+    int n = 0;
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) n += goes_past(ship, bank);
+    return n;
+}
+
 /* Letting go of several banks, only the first one's last damage meets the shields. */
 TEST(past_the_first_bank_a_release_goes_through_the_shields)
 {
     bc_ship_state_t ship;
     memset(&ship, 0, sizeof(ship));
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ASSERT_EQ_INT(how_many_past(&ship), 0);
     ship.phaser_firing[2] = true;
     ship.phaser_lit[2] = 1.0f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 0);
+    ASSERT_EQ_INT(how_many_past(&ship), 0);
     ship.phaser_firing[3] = ship.phaser_firing[5] = true;
     ship.phaser_lit[3] = ship.phaser_lit[5] = 1.0f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), (1 << 3) | (1 << 5));
+    ASSERT(goes_past(&ship, 3) && goes_past(&ship, 5) && how_many_past(&ship) == 2);
 
     /* A beam still charging up is not the first: the one after it meets the shields. */
     ship.phaser_lit[2] = 0.1f;
-    ASSERT_EQ_INT(bc_combat_release_past_shields(&ship), 1 << 5);
+    ASSERT(goes_past(&ship, 5) && how_many_past(&ship) == 1);
+
+    /* a mod's ship has more banks than a number has bits */
+    ship.phaser_firing[BC_MAX_PHASER_BANKS - 1] = true;
+    ship.phaser_lit[BC_MAX_PHASER_BANKS - 1] = 1.0f;
+    ASSERT(goes_past(&ship, BC_MAX_PHASER_BANKS - 1) && how_many_past(&ship) == 2);
 
     /* One gone past them hurts the hull and leaves every facing as it was. */
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 5);
@@ -777,6 +796,55 @@ TEST(a_box_of_no_size_is_refused)
     ASSERT(!bc_hull_box_ok(none, odd));
 }
 
+/* A mod's ship has no hull shape. What goes through its shield counts there and at the hull
+ * again, as it does for a stock ship. */
+TEST(a_hit_without_a_hull_shape_counts_in_full)
+{
+    static const struct { f32 damage, shields_lost; bool hurt; f32 again, shields, hull; } HITS[] = {
+        { 100.0f, 100.0f, false,  0.0f, 100.0f,   0.0f },   /* the shield stops it */
+        { 100.0f,  60.0f, true,   0.0f, 100.0f,  40.0f },   /* it goes through */
+        { 100.0f,   0.0f, true,   0.0f,   0.0f, 100.0f },   /* there is none */
+        { 100.0f,   0.0f, true,  30.0f,   0.0f, 130.0f },   /* and a system is lost */
+        { 100.0f,   0.0f, false,  0.0f,   0.0f,   0.0f },   /* it did nothing */
+    };
+    for (size_t i = 0; i < sizeof(HITS) / sizeof(HITS[0]); i++) {
+        bc_hits_t hits = { 0 };
+        bc_combat_count_hit(&hits, HITS[i].damage, HITS[i].shields_lost, HITS[i].hurt,
+                            HITS[i].again);
+        ASSERT(hits.shields == HITS[i].shields && hits.hull == HITS[i].hull);
+    }
+}
+
+/* With the shields down, what a lost system had no health for hits once more, with a hull
+ * shape or without. Through a shield it does not. */
+TEST(a_lost_system_passes_the_rest_on_without_a_hull_shape_too)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(cls != NULL);
+    int part = -1;
+    for (int i = 0; i < cls->subsystem_count && part < 0; i++)
+        if (strcmp(cls->subsystems[i].type, "sensor") == 0) part = i;
+    ASSERT(part >= 0);
+    for (int up = 0; up < 2; up++) {
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 0, 0x40000000, 2, 0);
+        for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+            ship.shield_hp[f] = up ? cls->shield_hp[f] : 0.0f;
+        ship.subsystem_hp[part] = 40.0f;
+        f32 hull = ship.hull_hp;
+        bc_vec3_t ahead = { 0.0f, 100.0f, 0.0f };
+        f32 again = bc_combat_apply_weapon(&ship, cls, 100.0f, 0.01f, ahead,
+                                           cls->subsystems[part].damage_point);
+        if (up) {
+            ASSERT(again == 0.0f);
+        } else {
+            ASSERT(ship.subsystem_hp[part] == 0.0f);
+            ASSERT(fabsf(again - 60.0f) < 0.01f);
+            ASSERT(fabsf(hull - ship.hull_hp - 160.0f) < 0.05f);
+        }
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -806,4 +874,6 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);
+    RUN(a_hit_without_a_hull_shape_counts_in_full);
+    RUN(a_lost_system_passes_the_rest_on_without_a_hull_shape_too);
 TEST_MAIN_END()

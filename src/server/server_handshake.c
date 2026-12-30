@@ -13,6 +13,7 @@
 #include "openbc/player_ids.h"
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
+#include "openbc/module_loader.h"
 #include "openbc/log.h"
 #include "server_updates.h"
 #include "server_tel.h"
@@ -731,7 +732,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
         pi.wire_id   = player_id;
         pi.addr_ip   = from->ip;
         pi.addr_port = from->port;
-        obc_event_fire(NULL, OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
+        obc_event_fire(obc_module_api_current(), OBC_EVENT_PLAYER_CONNECTED, slot, &pi);
     }
 
     /* Connect answer and first ChecksumReq go in one packet, as from a stock dedi.
@@ -773,7 +774,7 @@ void bc_handle_checksum_response(int peer_slot,
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             /* Full hex dump for debugging */
             int dump_len = msg->payload_len < 128 ? msg->payload_len : 128;
@@ -837,7 +838,7 @@ void bc_handle_checksum_response(int peer_slot,
                   peer_slot, round, msg->payload_len);
     } else {
         /* Parse and validate against manifest */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);

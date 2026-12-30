@@ -111,6 +111,8 @@ typedef struct {
                                                    * has not been done yet */
     f32        phaser_look[BC_MAX_PHASER_BANKS];  /* since it looked for a target last */
     f32        phaser_drain[BC_MAX_PHASER_BANKS]; /* since it was last discharged */
+    f32        phaser_rested[BC_MAX_PHASER_BANKS]; /* steps of that clock it did not fire
+                                                    * in and has not been charged for */
 
     /* The ship the tractor beam is held on, see tractor.h */
     i32        tractor_target_id; /* -1 = none */
@@ -205,6 +207,9 @@ void bc_ship_dying_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 d
  * from the ship data, or the next free number where the data has none. Must be called after bc_ship_init(). */
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
+
+/* No system of such a ship has a number further above the ship's own than this. */
+int bc_ship_last_part(const bc_ship_class_t *cls);
 
 /* Serialize ship state into an ObjectCreateTeam ship blob.
  * Returns bytes written, or -1 on error. */

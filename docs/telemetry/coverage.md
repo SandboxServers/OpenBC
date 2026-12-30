@@ -36,6 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
+| src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
@@ -70,6 +71,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |
 | src/shared/game/world.c | todo | | planets and nebulae acting on ships |
 | src/shared/json/json_parse.c | none | parsing; its callers tell of failures | |
+| src/shared/text/nearest.c | none | pure arithmetic on a mistyped option | |
 | src/shared/protocol/buffer.c | todo | | reads past the end |
 | src/shared/protocol/cipher.c | none | pure arithmetic | |
 | src/shared/protocol/client_transport.c | todo | | the test clients' side |

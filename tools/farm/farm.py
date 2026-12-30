@@ -349,7 +349,7 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
         job = {"id": f"j{stamp}-{i}", "runner": "world" if world else "scene",
                "scene": scene, "server": server, "other": other, "speed": speed,
                "seed": seed, "minutes": minutes, "switches": list(switches), "draw": drawn,
-               "link": link or {}, "tap": tap, "session": 0,
+               "link": link or {}, "tap": tap, "session": 0, "mod": "",
                "mark": "" if world else scenes.name_of(scene, scenes.SCENES[scene][-1]),
                "build": build.replace("/", "-"), **marks}    # a branch in it is welcome
         wire.check_job(job)
@@ -522,7 +522,7 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
             job = {"id": f"j{stamp}-{i}-{j}", "runner": "bots", "scene": "bots",
                    "server": "ours", "other": "bot", "speed": 1, "seed": 0,
                    "minutes": seconds // 60 + 4, "switches": [], "draw": False, "tap": False,
-                   "link": {}, "session": 0, "build": build.replace("/", "-"),
+                   "link": {}, "session": 0, "mod": "", "build": build.replace("/", "-"),
                    "mark": " ".join(["bots", str(seed), str(count), str(seconds), *ships]),
                    **marks, "programs": programs}
             wire.check_job(job)
@@ -546,7 +546,7 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
                 job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
                        "server": server, "other": "client", "speed": 1, "seed": 0,
                        "minutes": 30, "switches": [], "draw": False, "tap": False,
-                       "link": {}, "session": 0, "mark": word,
+                       "link": {}, "session": 0, "mod": "", "mark": word,
                        "build": build.replace("/", "-"), **marks}
                 wire.check_job(job)
                 records.append({"job": job, "name": f"{tag}{n}-{label}-{server}",
@@ -620,6 +620,17 @@ def register(state, args):
         raise ValueError("no game copy yet: farm.py game --from a lab")
     return {"programs": store.add(programs_files(args.bin)),
             "tools": store.add(tools_files(ROOT)), "game": game}
+
+
+def mark_modded(state, records, mod, lab):
+    """These jobs are of a modded game, the copy in lab: its files are kept beside the
+    stock game's and go only to the machines that hold the mod."""
+    if not (mod and lab):
+        raise ValueError("--mod and --game go together")
+    game = wire.Store(os.path.join(state, "store")).add(game_files(lab))
+    for record in records:
+        record["job"].update(mod=mod, game=game)
+        wire.check_job(record["job"])
 
 
 def would_be(state, game, programs, scenes_flown):
@@ -1014,7 +1025,9 @@ def main(argv=None):
             arg("--drawn", action="store_true"),
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
-                help="flown with another pilot than the references': not for the tables"))
+                help="flown with another pilot than the references': not for the tables"),
+            arg("--mod", default="", help="a mod's label: only machines that hold it fly these"),
+            arg("--game", help="with --mod: the lab that has the modded game"))
     command("check", state, *flown, arg("tag"),
             arg("words", nargs="+", help='as "seats race" "roster" "host states"'),
             arg("--runs", type=int, default=1, help="flights of each, a server"),
@@ -1113,6 +1126,8 @@ def main(argv=None):
                             link, tap,
                             a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
         wish_system(records, a.system)
+        if a.mod or a.game:
+            mark_modded(a.state, records, a.mod, a.game)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
         if a.wait:

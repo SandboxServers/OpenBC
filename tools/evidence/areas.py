@@ -26,6 +26,7 @@ FILES = {
     'src/server/script/*': [NOTHING],           # runs a mod's scripts; none in a stock game
     'src/server/server_mode.c': ['scoring', 'round', 'ai', 'join'],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
+    'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
@@ -57,6 +58,7 @@ FILES = {
     'src/shared/game/viewer_update.c': ['updates'],
     'src/shared/game/world.c': ['world'],
     'src/shared/json/*': [SHARED],
+    'src/shared/text/*': [NOTHING],             # "did you mean", for a mistyped option
     'src/shared/protocol/cipher.c': ['transport'],
     'src/shared/protocol/buffer.c': ['transport'],
     'src/shared/protocol/game_builders.c': ['messages'],
@@ -82,7 +84,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'(?:handle|do)_game_message: case .*', 'messages'),
     (r'(?:handle|do)_game_message', SHARED),
     # named by their owners (2026-12-28)
-    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system',
+    (r'first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system',
      'messages updates ships'),
     (r'bc_relay_to_others|bc_send_to_all', 'messages transport'),
     (r'(?:bc_)?handle_packet', 'transport'),
@@ -132,16 +134,18 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|states_no_system|newer', 'updates ships'),
+    (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),
+    (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
-    (r'bc_combat_charge_(own_)?tick|charge_banks', 'weapons power'),
+    (r'bc_combat_charge_(own_)?tick|bc_combat_charge_step|charge_banks', 'weapons power'),
     (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
-    (r'lose_health|bc_combat_check_lost|hurt_ship|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
+    (r'bc_combat_count_hit', 'scoring'),
+    (r'lose_health|bc_combat_check_lost|hurt_ship|hurt_shapeless|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
     (r'generator_.*', 'shields power'),
     (r'bc_combat_beam_reaches', 'weapons'),
     (r'find_subsys_by_type|find_ser_entry_by_hp_index|condition', 'damage power'),

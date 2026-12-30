@@ -247,11 +247,26 @@ static void assign_part(bc_ship_state_t *ship, bool used[256], bool named_pass,
     if ((part != 0) != named_pass) return;
     if (part == 0) {
         part = 1;
-        while (used[part]) part++;
+        while (used[part] && part < 255) part++;
+        if (used[part]) return;                 /* the loader lets no such ship through */
     }
     used[part] = true;
     if (hp_index >= 0 && hp_index < BC_MAX_SUBSYSTEMS)
         ship->subsys_obj_id[hp_index] = ship->object_id + part;
+}
+
+int bc_ship_last_part(const bc_ship_class_t *cls)
+{
+    const bc_ss_list_t *sl = &cls->ser_list;
+    int last = sl->total_hp_slots > cls->subsystem_count ? sl->total_hp_slots
+                                                         : cls->subsystem_count;
+    for (int i = 0; i < sl->count; i++) {       /* those without a number fill the gaps */
+        const bc_ss_entry_t *e = &sl->entries[i];
+        if (e->part > last) last = e->part;
+        for (int c = 0; c < e->child_count; c++)
+            if (e->child_part[c] > last) last = e->child_part[c];
+    }
+    return last;
 }
 
 void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
