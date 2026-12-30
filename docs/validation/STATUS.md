@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**74 of 347 checks are closed.** 1214 runs are on record.
+**74 of 347 checks are closed.** 1220 runs are on record.
 
 ## By milestone
 
@@ -376,12 +376,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| VF1-seamw6 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
-| VA1-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA2-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA3-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA4-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA5-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
 | VA6-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
 | VA7-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
 | VA8-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
@@ -396,3 +390,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | VP1-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
 | VP2-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
 | VP3-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
+| life-g3-1-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-2-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-3-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-1-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-2-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-3-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
