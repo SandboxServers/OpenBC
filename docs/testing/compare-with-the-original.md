@@ -133,21 +133,42 @@ both servers, who got it, whether reliably, and which bytes differ.
 
 ## Replay a recorded game
 
-You can play one game's messages into both servers, with no stock games. Take the messages from a tapped run, or from
-the `sent.tsv` of any game on openbc-server (made with `openbc-server --record <file>`):
+You can play what the players of one game sent into both servers, with no stock games. Take it from the `sent.tsv` of
+any game on openbc-server (made with `openbc-server --record <file>`).
 
-```bash
-python tools/wire_view.py <tapped-run-folder> --messages messages.tsv
-openbc-server -p 23700 --no-master --data data/vanilla-1.1
-openbc-replay --join 127.0.0.1:23700 --in messages.tsv --out ours.tsv
-python tools/compare_battles.py messages.tsv ours.tsv
-```
+`sent.tsv` holds only what the players sent, so it can't be compared with anything by itself
+(`compare_battles.py` says `NO COMPARISON`). The reference is that file joined with what the original answers to it:
 
-Run the server in its own window. The programs are in your build folder.
+1. Replay into the original server, started in your lab:
+
+   ```bash
+   openbc-replay --join <original>:<port> --from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt --in sent.tsv --out original.tsv
+   ```
+
+2. Replay into openbc-server, run in its own window:
+
+   ```bash
+   openbc-server -p 23700 --no-master --data data/vanilla-1.1
+   openbc-replay --join 127.0.0.1:23700 --in sent.tsv --out ours.tsv
+   ```
+
+3. Join the players' messages with the original's answers, and compare:
+
+   ```bash
+   cat sent.tsv original.tsv > reference.tsv
+   python tools/compare_battles.py reference.tsv ours.tsv
+   ```
+
+   In PowerShell, make the file with `cmd /c copy /b sent.tsv+original.tsv reference.tsv`.
+
+The programs are in your build folder.
+
+A tapped run can't be replayed yet: `wire_view.py <run-folder> --messages` writes each player as an address, where
+`openbc-replay` and `compare_battles.py` read a player number.
 
 `openbc-replay` joins as each player and sends what they sent, when they sent it. The players don't react, so once a
-ship dies at another moment the two games part ways. To see how much is chance, replay into the original server too,
-with `--from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt`. Use `--until` and `--ship` to narrow the
+ship dies at another moment the two games part ways. To see how much is chance, replay into the original twice and
+compare those two. Use `--until` and `--ship` to narrow the
 comparison, and `--cut short.tsv` to keep only the part up to the first difference.
 
 `tools/read_trace.py <trace> --out <messages>` reads a packet trace of the original server made by a tool that isn't in

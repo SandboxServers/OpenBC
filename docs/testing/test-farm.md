@@ -28,7 +28,7 @@ Trust is given apart for drawn fights and for each speed.
 In these commands `<farm>` is the scheduler's folder and `<address>` is this PC's address on your local network.
 
 1. Make the clean copy of the game that workers fetch, from a [lab](build-the-lab.md) with `dedi`, `client` and
-   `client2`:
+   `client2`. For bot fights only, skip this step: `farm.py bots` needs no game.
 
    ```powershell
    python tools\farm\farm.py game --state <farm> --from <lab-folder>
@@ -74,7 +74,7 @@ To stop a worker, run `stop-worker.cmd` or close its window. To remove it, delet
 To use the scheduler's own PC as a worker too:
 
 ```powershell
-python tools\farm\farm.py local --state <farm> --dir <worker-folder>
+python tools\farm\farm.py local --state <farm> --dir <worker-folder> --address <address>
 python tools\farm\farm.py work --dir <worker-folder>
 ```
 
@@ -106,6 +106,8 @@ python tools\farm\farm.py bots --state <farm> --bin <bin-folder> --out <results-
 ```
 
 ## Watch and steer it
+
+Each of these also takes `--state <farm>`, the scheduler's folder.
 
 | Command (all with `--state <farm>`) | Does |
 |---|---|

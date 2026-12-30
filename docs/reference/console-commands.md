@@ -3,8 +3,10 @@
 With `--console`, you can type commands to a running server to see who's in and to remove a player.
 
 ```sh
-openbc-server --console
+./build/openbc-server --console
 ```
+
+In the downloaded Windows folder, write `.\openbc-server.exe` instead.
 
 Type a command and press Enter. The answer appears in the log.
 
