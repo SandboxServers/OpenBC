@@ -21841,6 +21841,150 @@
      "events": []
     }
    ]
-  }
+  },
+ {
+  "about": "A player comes back in the middle of a change of map: the host restarts 1 to 7 seconds after they begin to.",
+  "version": 2,
+  "setup": {
+   "mission": "Mission1",
+   "map": 1,
+   "maps": "2,3,4,5,6,7,1",
+   "captains": 8,
+   "Alpha": {
+    "apart": 10,
+    "ship": 8,
+    "shots": "1"
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 5
+   },
+   "Gamma": {
+    "apart": 10,
+    "ship": 5
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "steps": [
+   {
+    "do": "join Gamma",
+    "watch": 10,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 12,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 1 restart",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "gamma rejoin",
+    "watch": 40,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 12,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 2 restart",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "gamma rejoin",
+    "watch": 40,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 12,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 3 restart",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "gamma rejoin",
+    "watch": 40,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 12,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 5 restart",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "gamma rejoin",
+    "watch": 40,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 12,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "later 7 restart",
+    "watch": 0,
+    "answer": "scheduled",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "gamma rejoin",
+    "watch": 40,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
  ]
 }
