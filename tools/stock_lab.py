@@ -447,6 +447,13 @@ class StockGame:
             game_clock.sleep(0.25)
         return None
 
+    def in_ship(self, name, seconds):
+        """Wait until this game flies: it says so, or it reports a ship under its
+        player's name. The line that says so comes once, and the burst of a join into
+        a crowd can write over it before it is read; the reports keep coming."""
+        return self.wait(lambda f: (f[2] == "state" and f[3].startswith("flying"))
+                         or f[2:4] == ["ship", name], seconds, clock=time.time)
+
     def in_state(self, name):
         """Whether the last state it has reported is this one. Does not wait."""
         for game in self.together:

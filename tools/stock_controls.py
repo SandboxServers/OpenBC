@@ -659,7 +659,7 @@ def run(a):
         if setup.get("bare"):
             bare_join()
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
-        flying = alpha.state("flying", patience)
+        flying = alpha.in_ship("Alpha", patience)
         if setup.get("hang dump"):      # a look inside, stuck or not
             import hang_dump
             for pid in children(alpha.process.pid, "stbc.exe", lambda _, p: p):
@@ -679,7 +679,8 @@ def run(a):
                          # For a scene that asks: from the server's own address, as
                          # the first player and every captain of a server come.
                          "127.0.0.1" if setup.get("own address") else "127.0.0.2")
-            if not beta.state("choosing" if choosing else "flying", patience):
+            if not (beta.state("choosing", patience) if choosing
+                    else beta.in_ship("Beta", patience)):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             in_now(beta)
             return beta
@@ -766,7 +767,7 @@ def run(a):
         lab, copy = (third, "client") if third else (a.lab, "client2")
         gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
                       "127.0.0.1" if setup.get("own address") else "127.0.0.3")
-        if not gamma.state("flying", patience):
+        if not gamma.in_ship("Gamma", patience):
             raise SystemExit("Gamma got no ship")
         in_now(gamma)
         return gamma

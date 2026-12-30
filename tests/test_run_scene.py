@@ -50,6 +50,9 @@ class Game:
     def state(self, *a):
         return ["0", "0", "state", "flying"]
 
+    def in_ship(self, *a):
+        return self.state()
+
     def wait(self, *a):
         return None
 
