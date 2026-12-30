@@ -42,6 +42,8 @@
 #   linger=N      without a ship, wait N seconds before taking a new one
 #   tally=1       once it flies, count the None each of the engine's text getters
 #                 hands back and who asked (CountNones.py), and say so once a minute
+#   tubes=1       once a second, each torpedo tube of the own ship: loaded, when it
+#                 last fired, and whether the triggers are held
 #   paths=1       every tick, where each torpedo and bolt in flight is
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
@@ -72,7 +74,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -1973,10 +1975,33 @@ def Music(pShip):
         Log("music", sState, sLooked, sNearest, sOwn, len(Ships(pShip)))
 
 
+def Tubes():
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame):
+        return
+    pShip = pGame.GetPlayer()
+    if pShip is None or App.IsNull(pShip):
+        return
+    pTorps = pShip.GetTorpedoSystem()
+    if pTorps is None or App.IsNull(pTorps):
+        return
+    lTubes = []
+    for i in range(pTorps.GetNumChildSubsystems()):
+        pTube = App.TorpedoTube_Cast(pTorps.GetChildSubsystem(i))
+        if pTube is not None and not App.IsNull(pTube):
+            lTubes.append("%d/%d@%.1f delay %.0f" % (pTube.GetNumReady(), pTube.GetMaxReady(),
+                                                    pTube.GetLastFireTime(),
+                                                    pTube.GetReloadDelay()))
+    Log("tubes", "%.1f" % App.g_kUtopiaModule.GetGameTime(), pTorps.IsTryingToFire(),
+        pTorps.GetNumReady(), string.join(lTubes, ";"))
+
+
 # How many references None has: once a second.
 def NoneRefs():
     import sys
     Log("nonerefs", sys.getrefcount(None))
+    if Order("tubes", "0") == "1":
+        Tubes()
     if Order("view", "0") == "1":
         View()
     if Order("held", "0") == "1" and g_iTicks % 10 == 0:

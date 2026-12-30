@@ -38461,5 +38461,75 @@
     ],
     "menus": true
    }
+  ],
+  "reloadtubes": [
+   {
+    "version": 1,
+    "about": "As reload, with each side writing its tubes' own state once a second. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "Alpha": {
+      "ship": 7,
+      "at": "0 0 0",
+      "team": 0,
+      "tubes": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 15 0",
+      "team": 0,
+      "tubes": 1
+     },
+     "limits": {
+      "survey": 3
+     }
+    },
+    "players": [
+     "Alpha",
+     "Beta"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "target Beta",
+      "watch": 5,
+      "answer": "done",
+      "look": "gear",
+      "events": [
+       "Alpha target=Beta"
+      ]
+     },
+     {
+      "do": "do pulse",
+      "watch": 30,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "do hold",
+      "watch": 5,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "do torpedoes",
+      "watch": 100,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "do hold",
+      "watch": 5,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
