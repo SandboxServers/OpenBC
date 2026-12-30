@@ -10,6 +10,7 @@ import functools
 import gzip
 import http.client
 import http.server
+import importlib.util
 import io
 import ipaddress
 import json
@@ -1523,6 +1524,85 @@ class Views(unittest.TestCase):
             os.environ.pop('OPENBC_TELEMETRY_STORE', None)
             if was is not None:
                 os.environ['OPENBC_TELEMETRY_STORE'] = was
+
+
+class RealGames(unittest.TestCase):
+    """tools/real_games: what is said of each original game, from the files its pilot and the server leave."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('real_games_view', os.path.join(ROOT, 'tools', 'real_games', 'view.py'))
+        cls.view = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.view)
+
+    def write(self, folder, name, joined, counts, extra=(), handlers=None, frames=()):
+        """A game that begins at 1000, comes in at `joined` and counts every 10 s from then on."""
+        rows = [(1000, 'state', 'started'), (1001, 'nonerefs', 7446), *extra]
+        if joined:
+            rows += [(joined - 1, 'network', 'status 2, host 1'), (joined, 'told', 'Connection completed.  Loading...'), (joined + 1, 'state', 'flying')]
+            rows += [(joined + 2 + 10 * i, 'nonerefs', n, *(() if handlers is None else (handlers, 1))) for i, n in enumerate(counts)]
+            rows += [(joined + 3, 'message', 25, ''), (joined + 4, 'message', 26, ''), (joined + 5, 'message', 26, ''), (joined + 5, 'message', 7, '')]
+        with open(os.path.join(folder, name + '.log'), 'w') as f:
+            f.write(''.join('\t'.join(map(str, (i, *r))) + '\n' for i, r in enumerate(sorted(rows, key=lambda r: r[0]))) + '99\t12')
+        with open(os.path.join(folder, name + '.frames'), 'w') as f:
+            f.write(''.join(f'1000\t60\t0\t60\t0\t900\t{n}\n' for n in frames))
+
+    def record(self, folder, **more):
+        with open(os.path.join(folder, 'run.json'), 'w') as f:
+            json.dump(dict({'scene': 'three 1 abc', 'server': 'ours', 'began': 990, 'ended': 1330, 'openbc_build': 'b1', 'no_draw': '64'}, **more), f)
+
+    def test_three_games_side_by_side(self):
+        with tempfile.TemporaryDirectory() as d:
+            falls = [10000 - 100 * i for i in range(31)]
+            self.write(d, 'alpha', None, (), [(1004, 'network', 'status 2, host 1'), (1005, 'dialog', 'pressed', 'Cancel')], frames=(5000, 4000, 20, 25))
+            self.write(d, 'alpha2', 1020, falls, [(1100, 'state', 'dead'), (1110, 'state', 'flying')], handlers=0, frames=(5000, 4000, 20, 2600, 30))
+            self.write(d, 'beta', 1020, [10459] * 31, [(1005, 'dialog', 'pressed', 'OK')], handlers=4)
+            self.write(d, 'gamma', 1020, [300, 200, 5])
+            open(os.path.join(d, 'gamma.rpt'), 'w').close()
+            with open(os.path.join(d, 'server.log'), 'w') as f:
+                for who, n in (('Alpha', 1), ('Alpha', 3), ('Captain4', 9), ('Beta', 2)):
+                    f.write(f'[1] [INFO ] [net] slot=1 player name: {who}\n' + f'[1] [INFO ] [combat] {who} fired pulse -> Captain7\n' * n)
+                f.write('[1] [INFO ] [combat] Beta fired torpedo (no lock)\n')
+            self.record(d)
+            run = self.view.read(d)
+            refused, falling, kept, gone = run['games']
+            self.assertEqual([g['why'] for g in run['games']], ['refused', 'stayed', 'stayed', 'crashed'])
+            self.assertEqual([g['fix'] for g in run['games']], [None, False, True, None])     # nobody looked: not known
+            self.assertEqual((refused['joined'], refused['line'], refused['seen']), (None, [], None))
+            self.assertEqual(falling['line'][-1][1], 7000)
+            self.assertAlmostEqual(falling['left'], 700, delta=5)                             # 10 a second
+            self.assertEqual((falling['deaths'], falling['stall']), (1, [2.6, 3.0]))           # not the seconds of its start
+            self.assertAlmostEqual(sum(b - a for a, b in falling['aboard']), 291, delta=2)
+            self.assertIsNone(kept['left'])
+            self.assertEqual(gone['line'][-1][1], 5)
+            self.assertEqual(kept['seen'], {'torpedo': 1, 'pulse': 2})
+            self.assertEqual([refused['shots'], falling['shots'], kept['shots'], gone['shots']], [{'torpedo': 0, 'pulse': 1}, {'torpedo': 0, 'pulse': 3}, {'torpedo': 1, 'pulse': 2}, None])
+            self.assertIsNone(run['quiet'])
+            self.record(d, **{'server args': ['--named-shots-after', '2000']})
+            self.assertTrue(self.view.read(d)['quiet'])
+
+    def test_a_recording_is_read_once_and_again_when_it_grew(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, keep = os.path.join(d, 'runs', 'a', 'one'), os.path.join(d, 'state', 'kept.json')
+            os.makedirs(one)
+            self.record(one)
+            runs = self.view.Runs([os.path.join(d, 'runs')], keep)
+            runs.load()
+            self.assertEqual([r for _, r in runs.known.values()], [None])                      # no game in it counted
+            self.write(one, 'beta', 1020, [10459] * 4, handlers=4)
+            runs.load()
+            self.assertEqual(len(runs.known[one][1]['games']), 1)
+            again = self.view.Runs([os.path.join(d, 'runs')], keep)
+            with open(keep) as f:
+                again.known = json.load(f)
+            with unittest.mock.patch.object(self.view, 'read', side_effect=AssertionError('read again')):
+                again.load()
+                self.assertEqual([r['id'] for r in again.look()['runs']], ['a/one'])
+                for _ in range(200):
+                    if not again.busy:
+                        break
+                    time.sleep(.05)
+            self.assertFalse(again.busy)
+            self.assertEqual(len(again.known), 1)
 
 
 class SeenBy(unittest.TestCase):
