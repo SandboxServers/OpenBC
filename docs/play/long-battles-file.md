@@ -3,7 +3,7 @@
 After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
 offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
 
-**It puts the crash off a long way. It isn't shown to cure it.** We tested the file three times, for about an hour,
+**It puts the crash off a long way. It isn't shown to cure it.** We tested version 1 of the file three times, for about an hour,
 with stock games and a test server flying 64 computer captains, the games' windows minimized:
 
 - A game without the file closed after 8 to 9 minutes, all three times.
@@ -37,10 +37,19 @@ you're let in without it.
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
 
+The menus aren't the only place the game loses this memory. For the others, the file also puts a reserve by, which
+takes about 16 MB of your game's memory until you close the game.
+
+We tested the reserve on its own, without the change to the menus, for about an hour with 64 computer captains. Both
+games that had it were still running at the end and had used less than 2 percent of it. The game without it closed after
+about 9 minutes. The whole file hasn't yet been tested in battles much longer than that, so it may not cure the crash
+completely.
+
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
-have it and doesn't ask.
+have its version and doesn't ask. If you kept an older version, **OK** on a server with a newer one replaces it as you
+join.
 
 It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
 you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
