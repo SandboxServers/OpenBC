@@ -51,11 +51,22 @@ connection.
 - A player without a ship loses none. Restarting your game starts the count again, so restart it between long matches.
 - The message that stops the freeze above doesn't prevent this.
 
-The host can give the server `--named-shots-after <n>`. After your game has been in `<n>` shots, other ships' torpedoes
-and bolts reach you in a form that uses up nothing. Flight and damage are the same, but you no longer hear other ships'
-pulse cannons, or torpedoes fired as a group. This puts the crash off and doesn't remove it: your own shots still use
-up the count. Unless the host gives the option, the server
-doesn't do this, and it hasn't been proven over long games. [The record](../validation/original-defects.md) has the
+The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't remove it. It's off unless
+the host gives it, and this form of it is only now being flown. Flight and damage are the same. What you hear of the
+**other ships'** torpedoes and pulse shots changes:
+
+| When | What you hear of them |
+|---|---|
+| From the start | A torpedo fired on its own makes no launch sound, as in the original. A salvo of pulse bolts is heard as one bolt, quieter. |
+| After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). |
+| After 3,500 of those | None. |
+
+- Your own shots always count. A ship that fires disruptors without a pause can still run out in about an hour.
+- Restarting your game starts its count again. Leaving to the menu doesn't.
+- The server counts by your address and isn't told of a restart. After one, you can still hear fewer shots than you
+  need to, until the host restarts the server.
+
+[The record](../validation/original-defects.md) has the
 measurements.
 
 ## Our gaps
