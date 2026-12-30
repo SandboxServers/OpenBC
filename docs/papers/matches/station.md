@@ -4,7 +4,7 @@ In Defenders vs Attackers the server flies the starbase itself. The round ends w
 
 In short for players: the starbase shoots at attackers only, and destroying it wins for the attackers.
 
-**Scope:** main branch, stock data, `Mission5`, read at commit `3d4c0b7f`. With a mod's data, any mission whose file
+**Scope:** main branch, stock data, `Mission5`, read at commit `3d4c0b7f`. Numbers and order checked against ed287389. With a mod's data, any mission whose file
 names a `starbase` is run the same way (experimental).
 
 ## Vocabulary and ownership

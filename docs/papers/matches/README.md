@@ -14,4 +14,4 @@ Read them in this order.
 Still open: a free-for-all played to a winner, three or more players in team modes, a faction match, two deaths in the
 same instant as a limit, and a whole starbase match between stock games.
 
-Read at commit `b1a00877`.
+Read at commit `b1a00877`. Numbers and order checked against ed287389.

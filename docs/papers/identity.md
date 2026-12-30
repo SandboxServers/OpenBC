@@ -6,6 +6,7 @@ For a player: leaving and coming back can give you a new number and a new ship, 
 remains yours.
 
 Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Numbers and order checked against ed287389.
 
 ## The identifiers
 
@@ -79,7 +80,7 @@ has no accounts.
 
 | Check | Status |
 |---|---|
-| [JOIN-04](../validation/pages/checks/JOIN-04.md) same names | In progress |
+| [JOIN-04](../validation/pages/checks/JOIN-04.md) same names | Matched |
 | [JOIN-17](../validation/pages/checks/JOIN-17.md) names and numbers told | Matched |
 | [JOIN-21](../validation/pages/checks/JOIN-21.md) kill after leaving | In progress |
 | [JOIN-22](../validation/pages/checks/JOIN-22.md) returning score | Deviation |

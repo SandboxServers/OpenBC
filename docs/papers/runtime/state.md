@@ -4,7 +4,7 @@ Almost everything about a game is held in the server's memory and is gone when i
 
 For a host: there is no saved game and no lasting score board.
 
-Read at commit `b1a00877`. Read, not run.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
 
 ## By lifetime
 

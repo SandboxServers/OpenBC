@@ -6,7 +6,7 @@ The server passes a warp notice on to the other players and does nothing else wi
 
 ## Claim and scope
 
-The start-warp message (`0x10`) in OpenBC at `b1a00877`. Very little is known; this paper says what the code does and
+The start-warp message (`0x10`) in OpenBC at `b1a00877`. Numbers and order checked against ed287389. Very little is known; this paper says what the code does and
 what to try.
 
 ## Vocabulary and state

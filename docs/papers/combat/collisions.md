@@ -4,7 +4,7 @@ Your game detects a collision and reports it, and the server works out the damag
 
 *Player summary.* Ramming ignores shields. Each ship is hurt by its own game's report.
 
-*Scope.* Ships in a game with collisions on, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Ships in a game with collisions on, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

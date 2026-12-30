@@ -9,6 +9,7 @@ Before you pick a ship, team chat doesn't reach you.*
 
 Chat routing, names and team choice in OpenBC at `b1a00877`. Team rules and friendly fire belong to
 [teams](../matches/teams.md).
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -64,7 +65,7 @@ Nothing to compute. The handler sets no rate limit of its own.
 | Chat to all, including long and accented text, alive, dead and after a round | [MODE-09](../../validation/pages/checks/MODE-09.md), In progress. Chat from the lobby isn't tried. |
 | Chat and team chat messages as on the original | [TX-0x2C](../../validation/pages/checks/TX-0x2C.md), [TX-0x2D](../../validation/pages/checks/TX-0x2D.md), Proven, to renew |
 | Names and numbers at join | [JOIN-17](../../validation/pages/checks/JOIN-17.md), Matched, to renew |
-| Renamed players | [JOIN-04](../../validation/pages/checks/JOIN-04.md), In progress |
+| Renamed players | [JOIN-04](../../validation/pages/checks/JOIN-04.md), Matched, to renew |
 | Ours | [`tests/test_join_flow.c`](../../../tests/test_join_flow.c). Read, not run for this paper. |
 
 The team-chat audience for players without a ship is stated from the code. No record read here tries it.

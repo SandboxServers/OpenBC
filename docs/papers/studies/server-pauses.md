@@ -3,7 +3,7 @@
 A server can do its work in a few milliseconds and the game can still hitch. The pause can be in the server's writing,
 in the whole machine or in a player's game.
 
-**Scope:** observations of 28 and 29 December 2026. Traces and working notes are in the lab, **not in the repository**.
+**Scope:** observations of 28 and 29 December 2026. Numbers and order checked against ed287389. Traces and working notes are in the lab, **not in the repository**.
 The code is main at `b1a00877`.
 
 ## Three sources seen

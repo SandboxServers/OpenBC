@@ -5,7 +5,7 @@ openbc-server is one process; every player, including a bot, is a separate progr
 For a host: one program runs the game. Anything that only watches or records can fail without being part of the
 rules, though it still costs some of the same PC.
 
-Read at commit `b1a00877`. Read, not run.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
 
 ## What there is
 

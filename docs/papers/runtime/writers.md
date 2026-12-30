@@ -5,7 +5,7 @@ When an output cannot keep up, the server drops and counts lines rather than mak
 For a host: a console window with text selected, or a slow disk, should not freeze the game. It can leave holes in
 what was written, and the server says how many.
 
-Read at commit `b1a00877`. Read, not run.
+Read at commit `b1a00877`. Read, not run. Numbers and order checked against ed287389.
 
 ## The queues
 

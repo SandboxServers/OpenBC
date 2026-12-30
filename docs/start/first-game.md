@@ -60,8 +60,8 @@ missing, see [My friend can't see my ship](../play/friend-cant-see-my-ship.md).
 Stop the server and start it again with `--captains 1` added. It runs a [computer captain](../how-it-works/bots.md) for
 you to fight, which takes no player's seat. This needs the program `openbc-bot` in the same folder as the server:
 
-- **Windows:** the download of a build holds `openbc-bot.exe` beside `openbc-server.exe`. If yours doesn't, take a newer
-  build.
+- **Windows:** a build's download already holds `openbc-bot.exe` beside `openbc-server.exe`. Add `--captains 1` to the
+  line in `start.bat`. If your download has no `openbc-bot.exe`, take a newer build.
 - **Linux and macOS:** run `make bot` in the `OpenBC` folder. It puts `openbc-bot` in `build/`, beside the server.
 
 A fight with a

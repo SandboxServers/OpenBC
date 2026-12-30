@@ -5,7 +5,7 @@ it.
 
 In short for players: hurting a ship that survives the round earns nothing, and one point is about ten units of damage.
 
-**Scope:** main branch, stock data, read at commit `b1a00877`.
+**Scope:** main branch, stock data, read at commit `b1a00877`. Numbers and order checked against ed287389.
 
 ## State
 

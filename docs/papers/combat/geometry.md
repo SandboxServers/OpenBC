@@ -4,7 +4,7 @@ A shot meets your shields as an egg-shaped bubble around your ship, and your hul
 
 *Player summary.* Which shield side takes a hit depends on where the shot meets the bubble. Gaps and odd angles can behave a little differently from the original.
 
-*Scope.* Stock ships whose data has a hull shape. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock ships whose data has a hull shape. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

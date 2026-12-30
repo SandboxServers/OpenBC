@@ -9,6 +9,7 @@ the same name in the same round and your score is back.*
 
 How a seated player is removed and what survives, in OpenBC at `b1a00877`. The wire detail is in the
 [disconnect flow](../../network-flows/disconnect-flow.md). Scoring rules belong to [score](../matches/score.md).
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -74,7 +75,7 @@ instead of standing still.
 | Claim | Evidence |
 |---|---|
 | Leaving at any stage looks alike to the others | [JOIN-11](../../validation/pages/checks/JOIN-11.md), Matched, to renew |
-| Losing the host ends both clients alike; a same-key return differs | [JOIN-12](../../validation/pages/checks/JOIN-12.md), In progress |
+| Losing the host ends both clients alike; a same-key return differs | [JOIN-12](../../validation/pages/checks/JOIN-12.md), Different |
 | Old score returned | [JOIN-22](../../validation/pages/checks/JOIN-22.md), deliberate difference |
 | Torpedo kill after leaving is credited | [JOIN-21](../../validation/pages/checks/JOIN-21.md), In progress. Points after a cut-off aren't graded. |
 | Leaver's torpedoes hit, nobody credited, in one flown case | [SPAWN-07](../../validation/pages/checks/SPAWN-07.md), In progress |

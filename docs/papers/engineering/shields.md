@@ -4,7 +4,7 @@ Each of the six shield facings fills by itself on a clock, and weapons judge you
 
 *Player summary.* Lowering or raising shields takes effect for weapons at the next charge, a fraction of a second later. A damaged generator takes the shields away.
 
-*Scope.* Stock data, dedicated server with the registry loaded. How one hit is split between shield and hull is in [How much damage reaches the hull](../shield-settlement.md); this page covers charging and states. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock data, dedicated server with the registry loaded. How one hit is split between shield and hull is in [How much damage reaches the hull](../shield-settlement.md); this page covers charging and states. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -17,7 +17,7 @@ Each of the six shield facings fills by itself on a clock, and weapons judge you
 
 ## Who decides
 
-The player sends a switch message; the server applies it (`bc_ship_switch_system` in [`ship_power.c`](../../../src/shared/game/ship_power.c)) and passes it on. Only the server changes facing strength on its copy (`bc_combat_shield_tick` in [`combat.c`](../../../src/shared/game/combat.c)). Strengths a player sends are read and ignored (`bc_ship_apply_remote_power_state`). Everyone, the owner included, receives the server's facing bytes in health updates.
+The player sends a switch message; the server applies it (`bc_ship_switch_system` in [`ship_power.c`](../../../src/shared/game/ship_power.c)) and passes it on. Only the server changes facing strength on its copy (`bc_combat_shield_tick` in [`combat.c`](../../../src/shared/game/combat.c)). Strengths a player sends are ignored (`bc_parse_state_update` does not read them). Everyone, the owner included, receives the server's facing bytes in health updates.
 
 ## Order
 

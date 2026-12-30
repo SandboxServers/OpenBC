@@ -7,7 +7,7 @@ your sensors show nothing, and never on distance.*
 
 ## Claim and scope
 
-Sight and targeting in OpenBC at `3d4c0b7f`. Three views differ: the player's game, a bot, and the server. Cloaking is
+Sight and targeting in OpenBC at `3d4c0b7f`. Numbers and order checked against ed287389. Three views differ: the player's game, a bot, and the server. Cloaking is
 in [cloak](../engineering/cloak.md).
 
 ## Vocabulary and state
@@ -36,11 +36,12 @@ in [cloak](../engineering/cloak.md).
 1. No, if the observer's sensors don't see, or the target is fully cloaked.
 2. Yes, if sensor power is above 120 percent and neither ship is in a nebula.
 3. Yes, if the class has no range figure.
-4. Otherwise, yes within the sensor range. If the target is inside a nebula, the range is cut to the part that nebula
-   leaves (`sensors` in the map data, 0.5 on the stock nebula maps), and power above 100 percent adds nothing.
+4. Otherwise, yes if the distance to sensors is within the sensor range. That is the true distance plus, for each
+   nebula, (`sensors` - 1) times what it counts of the way (`sensors` is 0.5 on the stock nebula maps). A fault of the
+   original, copied, counts one part from the far end, so a ship can seem farther or nearer, even below zero.
 
-An observer inside a nebula, with its target outside, sees as far as ever, except that rule 2 no longer applies. This
-function serves only the server's own decisions and the bot's view.
+So a ship in a nebula may be lost at about half range, while a watcher inside can see much farther. This function
+serves only the server's own decisions and the bot's view.
 
 A player's beam isn't checked for sensor range: the server takes the target from the fire message.
 
@@ -49,25 +50,24 @@ A player's beam isn't checked for sensor range: the server takes the target from
 The Sovereign's class range is 2400. Derived: at 50 percent power, 2400 x 0.5 = 1200. With the sensor array also at 80
 percent condition, 1200 x 0.8 = 960. Below 50 percent condition (its disabled level) it sees nothing.
 
-The runs of [SENSE-01](../../validation/pages/checks/SENSE-01.md) read the same on both servers, but moved the ships in a
-way that doesn't dependably update what sensors list. So the distances and the 4 s identification time rest on reading
-the original's source, not on those runs.
+The runs of [SENSE-01](../../validation/pages/checks/SENSE-01.md), flown without moving ships by the lab, found the same
+distances on both servers and identification 4.0 s after a ship came near.
 
 ## Why
 
 | Behaviour | Kind of reason |
 |---|---|
 | Starbase uses its own sight | Compatibility: the original's weapons list only what their ship sees |
-| Half range on a ship in a nebula | Compatibility: measured on the original ([SENSE-03](../../validation/pages/checks/SENSE-03.md)) |
+| Nebulae bending the sensor distance | Compatibility: measured on the original ([SENSE-03](../../validation/pages/checks/SENSE-03.md)) |
 | Server not checking players' range | Unknown; the original's intent isn't known |
 
 ## Evidence
 
 | Claim | Evidence |
 |---|---|
-| Detection and identification distances | [SENSE-01](../../validation/pages/checks/SENSE-01.md), In progress. Not established: ships were moved by the lab. |
+| Detection and identification distances | [SENSE-01](../../validation/pages/checks/SENSE-01.md), In progress. Alike on both, without moving ships. |
 | Power and damage | [SENSE-02](../../validation/pages/checks/SENSE-02.md), In progress. Fully disabled sensors untried. |
-| Nebula | [SENSE-03](../../validation/pages/checks/SENSE-03.md), In progress. Measured on the original only; flown pairs on ours and scans are untried. |
+| Nebula | [SENSE-03](../../validation/pages/checks/SENSE-03.md), In progress. Flown on the original; ours has tests with computed numbers. A server-flown ship seen flying and scans are untried. |
 | Target cycling, subsystem aim | [SENSE-04](../../validation/pages/checks/SENSE-04.md), [SENSE-05](../../validation/pages/checks/SENSE-05.md), Open |
 | Alert levels | [SENSE-06](../../validation/pages/checks/SENSE-06.md), In progress |
 | Helm and tactical orders | [SENSE-07](../../validation/pages/checks/SENSE-07.md), Open |
@@ -83,8 +83,8 @@ SENSE checks 1 to 3 measure what stock games show. They don't test the server's 
 
 ## Reproduction and limits
 
-Next experiment: fly the nebula distances on our server, without moving ships, and hold them against SENSE-03's
-original runs. Unconfirmed: scans and identification on the server side.
+Next experiment: watch a server-flown ship in a nebula on our server and hold it against SENSE-03's original
+runs. Unconfirmed: scans and identification on the server side.
 
 ## Maintenance
 

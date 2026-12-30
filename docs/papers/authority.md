@@ -7,6 +7,7 @@ judgement is the one the others get.
 
 Read at commit `b1a00877`; the part on the server's own captains at `e283e1d1`. The code and tests named here were read,
 not run, for this page.
+Numbers and order checked against ed287389.
 
 Captains the server runs (`--captains`) are separate `openbc-bot` programs that connect like players, so the matrix
 below holds for them. The server knows them by a secret it makes at each start, accepted only from its own PC
@@ -26,8 +27,8 @@ result. "Seen by" gets it on a screen.
 
 | Decision | Input | Writes | Used by | Seen by |
 |---|---|---|---|---|
-| Who may join | Address, password, files | [main.c](../../src/server/main.c) `may_join`; [server_handshake.c](../../src/server/server_handshake.c) | Every later step | The joiner |
-| Seat, player number, name | The server; the name from the game | [peer.c](../../src/server/network/peer.c), `bc_learn_identity` | Scores, ownership | Everybody |
+| Who may join | Address, password, files | [server_dispatch.c](../../src/server/server_dispatch.c) `may_join`; [server_handshake.c](../../src/server/server_handshake.c) | Every later step | The joiner |
+| Seat, player number, name | The server; the name from the game | [peer.c](../../src/server/network/peer.c), [server_handshake.c](../../src/server/server_handshake.c) `bc_learn_identity` | Scores, ownership | Everybody |
 | Whether a ship is admitted | The game's ship message | [server_dispatch.c](../../src/server/server_dispatch.c) | Simulation | The others, only if admitted |
 | Where a player's ship is | The owner's position reports | `handle_state_update_input`, [movement.c](../../src/shared/game/movement.c) `bc_ship_follow_tick` | Hit tests | The others |
 | Power settings | The owner | [ship_power.c](../../src/shared/game/ship_power.c) | Weapons, shields, engines | Health in updates |

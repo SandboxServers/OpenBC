@@ -7,6 +7,7 @@ For a player: two things that look simultaneous are still handled one after the 
 is older than the server's.
 
 Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Numbers and order checked against ed287389.
 
 ## Clocks
 

@@ -2,7 +2,7 @@
 
 In team modes you choose a side, you can always hurt a teammate, and doing so costs you and your team points.
 
-**Scope:** main branch, stock data, Mission2, Mission3 and Mission5, read at commit `b1a00877`.
+**Scope:** main branch, stock data, Mission2, Mission3 and Mission5, read at commit `b1a00877`. Numbers and order checked against ed287389.
 
 ## State and control
 
@@ -16,7 +16,7 @@ The player's game requests a team. The server accepts it only for the sender's o
 passes it to everybody including the sender ([`BC_MSG_TEAM_MESSAGE`](../../../src/server/server_dispatch.c)). In
 Mission5, team 0 attacks and team 1 defends. We found no server check that limits a faction to its own ships.
 
-Team chat reaches your own side while you have a ship or your wreck is burning. Otherwise it reaches everyone
+Team chat reaches your own side while you have a ship or your wreck is burning. Otherwise it reaches everyone who has a ship
 ([`send_team_chat`](../../../src/server/server_dispatch.c)).
 
 ## Order and arithmetic

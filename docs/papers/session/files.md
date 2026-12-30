@@ -10,6 +10,7 @@ fine.*
 
 The file checks at join and the later test of ship figures, in OpenBC at `3d4c0b7f`. A plain account is in
 [how the server checks files](../../how-it-works/file-checks-and-data.md).
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

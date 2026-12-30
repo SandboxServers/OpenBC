@@ -6,7 +6,7 @@ the server flies a starbase.
 In short for players: deathmatch is everyone for themselves, two modes have two teams, and in Defenders vs Attackers
 one team defends a starbase that the server flies.
 
-**Scope:** openbc-server on the main branch, stock data, read at commit `3d4c0b7f`. Experimental mods are not covered
+**Scope:** openbc-server on the main branch, stock data, read at commit `3d4c0b7f`. Numbers and order checked against ed287389. Experimental mods are not covered
 (see [modding](../../modding/README.md)).
 
 ## State and who decides

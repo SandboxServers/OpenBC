@@ -5,7 +5,7 @@ arithmetic and how much has been tried on them.
 
 For a host: Windows and Linux are the ones to use. The macOS build has not been run by hand.
 
-Read at commit `b1a00877`. Read, not run; nothing was built for this page.
+Read at commit `b1a00877`. Read, not run; nothing was built for this page. Numbers and order checked against ed287389.
 
 ## Builds
 
@@ -54,7 +54,7 @@ on the 32-bit Windows compiler lost a peer's address. The project records this; 
 
 ## Other differences
 
-- Process memory in telemetry is read on Windows and Linux; on macOS it is told as 0.
+- Process memory in telemetry is read on Windows and Linux; on macOS the current figure is told as 0 (the peak is read).
 - Writer threads use each system's own primitives ([writer.c](../../../src/shared/log/writer.c)).
 
 ## What has been tried

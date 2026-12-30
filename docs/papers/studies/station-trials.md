@@ -3,7 +3,7 @@
 Our first sieges of the starbase started captains inside its hull. Many of their deaths came from the setup, on both
 servers.
 
-**Scope:** long lab sessions of Defenders vs Attackers with computer captains, 29 December 2026. Session logs are in
+**Scope:** long lab sessions of Defenders vs Attackers with computer captains, 29 December 2026. Numbers and order checked against ed287389. Session logs are in
 the lab, **not in the repository**. The corrected runner is [`long_run.py`](../../../tools/long_run.py) at `b1a00877`.
 
 ## What happened

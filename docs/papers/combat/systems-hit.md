@@ -4,7 +4,7 @@ What gets through the shields hurts the hull and every system near the point of 
 
 *Player summary.* One hit can damage several systems at once. You lose the ship when the hull, warp core or bridge is gone.
 
-*Scope.* Damage after the shields, stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Damage after the shields, stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

@@ -4,7 +4,7 @@ Every system on a ship has a place in a list, a health figure and an object numb
 
 *Player summary.* Damage lands on individual parts, such as one torpedo tube, and on the group they belong to. A part can stop working long before it is destroyed.
 
-*Scope.* Stock ship data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock ship data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

@@ -15,7 +15,7 @@ Put the new version in a new folder, try it there, and keep the old folder. To g
 Each program goes with the `data` and `manifests` of its own commit. Downloading two things at the same time doesn't
 make them match.
 
-- **Windows:** follow steps 1 to 3 of the [quickstart](quickstart-windows.md#steps), into a new folder.
+- **Windows:** follow steps 1 and 2 of the [quickstart](quickstart-windows.md#steps), into a new folder.
 - **Linux:** from the folder above `OpenBC`:
 
   ```bash

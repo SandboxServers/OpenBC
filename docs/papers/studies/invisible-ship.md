@@ -2,7 +2,7 @@
 
 Your own screen showing your ship does not prove that anyone else has it.
 
-**Scope:** joining and choosing a ship, main branch at `b1a00877`, and the original dedicated server where named.
+**Scope:** joining and choosing a ship, main branch at `b1a00877`, and the original dedicated server where named. Numbers and order checked against ed287389.
 
 ## The counterexamples
 

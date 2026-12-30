@@ -6,7 +6,7 @@ The server knows the planets, suns, rocks and nebulae of the chosen map and appl
 
 ## Claim and scope
 
-The map's effects in the server, OpenBC at `3d4c0b7f`. Ramming rocks and ships is in
+The map's effects in the server, OpenBC at `3d4c0b7f`. Numbers and order checked against ed287389. Ramming rocks and ships is in
 [collisions](../combat/collisions.md). The defended starbase is in [station](../matches/station.md).
 
 ## Vocabulary and state
@@ -14,7 +14,7 @@ The map's effects in the server, OpenBC at `3d4c0b7f`. Ramming rocks and ships i
 | Object | Fields used |
 |---|---|
 | Body: planet, sun or asteroid | Position, radius, extent (a wider glow; radius if not given), atmosphere depth, shield and hull damage |
-| Nebula | A set of spheres, shield and hull damage, and the part of their range sensors keep on a ship inside |
+| Nebula | A set of spheres, shield and hull damage, and what a way through it counts to sensors |
 
 ## Control
 
@@ -78,7 +78,7 @@ paired run read here.
 ## Interactions
 
 - A planet burn and weapon damage both count against the same shields.
-- A nebula shortens sight on a ship inside it, for stock games and for the server's own tests ([sensors](sensors.md)).
+- A nebula bends the distance sensors measure through it, for stock games and for the server's own tests ([sensors](sensors.md)).
 - A server without ship data runs none of this.
 
 ## Reproduction and limits

@@ -4,7 +4,7 @@ Your repair teams each work on one system at a time, and every damaged system jo
 
 *Player summary.* Clicking a system in engineering moves it up or down the queue. A destroyed system is not repaired.
 
-*Scope.* Stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock data, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

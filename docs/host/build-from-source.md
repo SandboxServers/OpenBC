@@ -57,12 +57,12 @@ There's no one-click way to build on Windows. The easier way is to build inside 
    cd /mnt/c/Users/<you>
    git clone https://github.com/SandboxServers/OpenBC.git
    cd OpenBC
-   make PLATFORM=Windows BUILD=build-win server
-   cp build-win/openbc-server.exe .
+   make PLATFORM=Windows BUILD=build-win server bot
+   cp build-win/openbc-server.exe build-win/openbc-bot.exe .
    ```
 
 The `OpenBC` folder in your Windows user folder is now a server folder, and the program in it is
-`openbc-server.exe`. Go on with step 4 of the [Windows quickstart](quickstart-windows.md#steps).
+`openbc-server.exe`. Go on with step 3 of the [Windows quickstart](quickstart-windows.md#steps).
 
 The online build uses [MSYS2](https://www.msys2.org/) instead: in its MINGW32 shell, with the packages
 `mingw-w64-i686-gcc` and `make`, it runs `make PLATFORM=Windows CC=gcc`. We haven't tried that by hand.

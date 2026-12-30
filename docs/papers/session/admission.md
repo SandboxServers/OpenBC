@@ -10,6 +10,7 @@ round has just ended, you wait for the next one.*
 This paper covers the connect request of a stock game, up to the start of the file checks. It was read in OpenBC at
 `b1a00877`. File checks are in [files](files.md), ship selection in [spawn](spawn.md), leaving in
 [disconnect](disconnect.md).
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -91,7 +92,7 @@ code.
 | Full server with two seats refuses with the same text | [JOIN-01](../../validation/pages/checks/JOIN-01.md), In progress. Larger servers not compared. |
 | Race for the last seat, a join given up halfway | [JOIN-02](../../validation/pages/checks/JOIN-02.md), Matched |
 | Same address and port again | [JOIN-03](../../validation/pages/checks/JOIN-03.md), In progress. Separate addresses and two behind one address are untried. |
-| Same names | [JOIN-04](../../validation/pages/checks/JOIN-04.md), In progress |
+| Same names | [JOIN-04](../../validation/pages/checks/JOIN-04.md), Matched, to renew |
 | Refusal reasons | [JOIN-15](../../validation/pages/checks/JOIN-15.md), In progress |
 | Ours | [`tests/test_server_door.c`](../../../tests/test_server_door.c), [`tests/test_access.c`](../../../tests/test_access.c). Read, not run for this paper. |
 

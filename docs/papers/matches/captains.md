@@ -5,7 +5,7 @@ A captain is `openbc-bot` flying by itself. It joins like a player and only send
 In short for players: captains pick weak and near targets, fly attack runs and sweeps, and sometimes break off, cloak
 or ram.
 
-**Scope:** `openbc-bot --mind`, main branch, read at commit `3d4c0b7f`. The decisions are made in `openbc-bot`, not in the
+**Scope:** `openbc-bot --mind`, main branch, read at commit `3d4c0b7f`. Numbers and order checked against ed287389. The decisions are made in `openbc-bot`, not in the
 server, also when the server [runs captains itself](../../how-it-works/bots.md#captains-the-server-runs-itself). The only
 ship the server flies is the [starbase](station.md).
 
@@ -20,7 +20,7 @@ and decides damage and score.
 The program steps about every 10 ms. Each step
 [`bot_mind_tick`](../../../src/bot/bot_mind.c):
 
-1. identifies ships within half its sensor range, less for a ship in a nebula;
+1. identifies ships within half its sensor range, the distance bent by any nebula;
 2. picks a target;
 3. plans a move and sets the cloak;
 4. flies;

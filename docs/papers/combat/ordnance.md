@@ -4,7 +4,7 @@ Your game fires the shot, the server flies its own copy of it and decides what i
 
 *Player summary.* Torpedoes that can steer follow their target for a few seconds. Pulse shots fly straight.
 
-*Scope.* Stock projectiles, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock projectiles, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

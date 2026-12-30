@@ -8,6 +8,7 @@ they tried, and no more.
 Read at commit `b1a00877`. The rules for status and comparison are in
 [what proven means](../testing/what-proven-means.md) and the [validation records](../validation/README.md); this page
 says how the papers use them.
+Numbers and order checked against ed287389.
 
 ## Kinds of statement
 
