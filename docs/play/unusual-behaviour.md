@@ -60,19 +60,8 @@ connection.
 
 ### The file the server may offer you
 
-A host who turns on `--torpedo-fix` has the server offer your game one small script against this crash. Your game shows
-its own warning about receiving a file, with **OK** and **Cancel**.
-
-- **OK** keeps the file and you join. It stops the bridge menus asking each torpedo for its name, which is what uses up
-  the count. It changes no file of the game or of a mod, and it stays active wherever you play, until you remove it.
-- **Cancel** takes you back out of the server. Join again and you're let in without it.
-- **To remove it**, delete `OpenBCTorpedoFix.py` and `OpenBCTorpedoFix.pyc` from the game's folder `scripts/Multiplayer`.
-- **Without the file** (you said Cancel, or your game couldn't write it), the other ships' shots lose their sound after
-  your game has had 2,000, [as described below](#putting-the-crash-off-instead), and a line appears on your screen at
-  2,000 and at 2,600: your game may close soon (said three times over). Restart it then, unless you have since you last played there. The server
-  can't tell a restarted game from one that rejoined.
-
-It hasn't yet been proven with stock games.
+A host who turns on `--torpedo-fix` has the server offer your game one small file against this crash. What the box
+means, what the file does and how to remove it: [the file a server may offer you](long-battles-file.md).
 
 ### Putting the crash off instead
 

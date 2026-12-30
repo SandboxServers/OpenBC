@@ -1,0 +1,58 @@
+# The file a server may offer you against the crash in long battles
+
+After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
+offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
+
+The crash has not yet been shown to be cured by the file in a game with stock games.
+
+## The box you see when you join
+
+Your game shows its own warning about receiving a file, with two buttons.
+
+| You choose | What happens |
+|---|---|
+| **OK** | The game keeps the file and you join. |
+| **Cancel** | You leave the server. Join again and you're let in without the file. |
+
+The server offers the file once while it runs, so after **Cancel** you aren't asked again until the server is started
+anew. If you leave the box unanswered for two minutes, the server puts you out; join again and you're let in without
+it. If your game can't write the file, you're let in without it.
+
+## What the file does
+
+The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
+menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
+
+## It stays on your PC
+
+The file is kept in your game's folder `scripts/Multiplayer`, so it also works when you play on other servers, until
+you remove it. A server that offers it sees that you have it and doesn't ask.
+
+**To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
+
+- `OpenBCTorpedoFix.py`
+- `OpenBCTorpedoFix.pyc`
+
+## Without the file
+
+On a server with `--torpedo-fix`:
+
+- After your game has had 2,000 of the other ships' torpedoes and pulse shots, you no longer hear new ones fired. You
+  still see them, and they hit as before. [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
+- At 2,000 and again at 2,600 shots, a line starting with `WARNING:` appears on your screen, three times over: your
+  game may close soon. Restart the game then, unless you have since you last played there. The server can't tell a
+  restarted game from one that left and joined again.
+
+The host can set another number than 2,000, or turn the quietening off.
+
+## Read the file yourself
+
+It's a short Python script, and all of it is in the server's source:
+[`client_fix.c`](../../src/shared/protocol/client_fix.c). On your PC, open `OpenBCTorpedoFix.py` in any text editor.
+
+## Related
+
+- [Is this expected in multiplayer?](unusual-behaviour.md)
+- [Known limitations and faults of the original game](original-game-faults.md)
+
+*Applies to servers run with `--torpedo-fix`, which is off by default. There are no releases yet.*
