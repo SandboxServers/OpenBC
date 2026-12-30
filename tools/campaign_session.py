@@ -206,6 +206,8 @@ def main(argv=None):
     own = SERVER_CAPTAINS if server == "ours" and \
         zlib.crc32(f"captains {a.host}:{a.session}".encode()) % 2 == 0 else 0
     facts["server captains"] = own
+    if own:     # they join as the server starts and take the lowest seats, before any
+        facts["seating"] = "server captains first" + (", one captain quiet" if quiet else "")
     named = server == "ours" and \
         zlib.crc32(f"named {a.host}:{a.session}".encode()) % 2 == 0
     facts["named shots after"] = NAMED_AFTER if named else None

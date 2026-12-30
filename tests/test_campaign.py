@@ -605,6 +605,8 @@ def half_of_ours_have_the_servers_captains():
             campaign_session.main(["--host", "somebody", "--session", str(session), "--plan"])
         facts = json.loads(out.getvalue())
         named[facts["server"], facts["named shots after"]] += 1
+        if bool(facts["server captains"]) != facts["seating"].startswith("server captains"):
+            return False
     if named["original", 2000] or not 16 <= named["ours", 2000] <= 32:
         return False
     a = long_run.parser().parse_args(["--bin", "b", "--out", "o", "--server-captains", "4"])
