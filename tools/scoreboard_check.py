@@ -3,7 +3,7 @@
 
     python tools/scoreboard_check.py FOLDER [FOLDER ...]
 
-FOLDER is a run with server.log and the players' logs (alpha.tsv, beta.tsv, ...). Before
+FOLDER is a run with server.log and the players' logs (alpha.log, beta.log, ...). Before
 the server empties its lists for the next round it logs what stood ([score] lines); each
 player who was there is held against it, and so against each other. From a script:
 check(folder) gives {"rounds": how many ends were checked, "problems": [...]}. Speed 1
@@ -69,8 +69,8 @@ def check(folder):
     ends = rounds(os.path.join(folder, "server.log"))
     problems, checked = [], 0
     players = {os.path.basename(p)[:-4]: lists(p)
-               for p in sorted(glob.glob(os.path.join(folder, "*.tsv")))
-               if os.path.basename(p) not in ("server.tsv", "captains.tsv", "sent.tsv")}
+               for p in sorted(glob.glob(os.path.join(folder, "*.log")))
+               if os.path.basename(p) != "server.log"}
     for number, (at, server) in enumerate(ends, 1):
         here = {name: seen for name, (first, last, seen) in players.items()
                 if first is not None and first < at < last}

@@ -17,9 +17,9 @@ def run(beta):
             with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
                 f.write(text)
         write("server.log", SERVER)
-        write("alpha.tsv", "0\t1.0\tstate\tflying\n"
+        write("alpha.log", "0\t1.0\tstate\tflying\n"
               "1\t50.0\tscores\t2:1 3:1 2:400\n2\t61.0\tscores\t2:0 3:0 2:0\n")
-        write("beta.tsv", beta)
+        write("beta.log", beta)
         return scoreboard_check.check(folder)
 
 
