@@ -13,6 +13,7 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
 #include "openbc/log.h"
+#include "server_captains.h"
 #include "server_console.h"
 #include "server_gunnery.h"
 #include "server_ships.h"
