@@ -136,6 +136,37 @@ TEST(answer_holds_only_what_was_asked)
     ASSERT(gs_is(&got, 0, GS_BASIC GS_INFO GS_RULES "\\player_0\\Alpha\\final\\"));
 }
 
+TEST(a_player_name_cannot_forge_reply_fields)
+{
+    /* The players reply is built from the names players choose. A backslash in a
+     * name would split the QR1 framing and let a player forge a key; gs_players must
+     * sanitize the name before it goes on the wire. */
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
+    snprintf(info.player_names[0], sizeof(info.player_names[0]),
+             "Eve\\numplayers\\99");
+
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\player_0\\Evenumplayers99\\final\\"));
+    /* the forged key must not appear as a key of its own */
+    ASSERT(!gs_has_key(got.data[0], got.len[0], "numplayers"));
+}
+
+TEST(an_ordinary_name_reaches_the_reply_byte_for_byte)
+{
+    /* Accents (UTF-8, bytes >= 0x80) and caret colour codes are left untouched: only
+     * the delimiter and control bytes are stripped. */
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
+    snprintf(info.player_names[0], sizeof(info.player_names[0]),
+             "^3J\xC3\xB6rg^7");          /* "Jörg" with colour codes */
+
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\player_0\\^3J\xC3\xB6rg^7\\final\\"));
+}
+
 TEST(answer_order_is_the_servers_not_the_querys)
 {
     bc_server_info_t info;
@@ -910,6 +941,8 @@ TEST_MAIN_BEGIN()
 
     /* Unit tests: response building */
     RUN(answer_holds_only_what_was_asked);
+    RUN(a_player_name_cannot_forge_reply_fields);
+    RUN(an_ordinary_name_reaches_the_reply_byte_for_byte);
     RUN(answer_order_is_the_servers_not_the_querys);
     RUN(unknown_and_unclosed_keys_get_only_final);
     RUN(query_number_rises_and_parts_count_from_one);

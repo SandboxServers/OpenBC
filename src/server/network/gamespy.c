@@ -165,8 +165,14 @@ static void gs_players(gs_answer_t *a, const bc_server_info_t *info)
 
     part[0] = '\0';
     for (int i = 0; i < info->player_count && i < BC_MAX_PLAYERS; i++) {
+        /* A player picks their own name; a backslash in it would otherwise split the
+         * QR1 reply and let them forge fields like numplayers or hostname. Strip the
+         * delimiter and control bytes only -- accents, colour codes and the rest of a
+         * normal name come through byte for byte. */
+        char safe[sizeof(info->player_names[0])];
+        bc_gamespy_sanitize_name(safe, sizeof(safe), info->player_names[i]);
         int n = snprintf(part + used, sizeof(part) - (size_t)used,
-                         "\\player_%d\\%s", i, info->player_names[i]);
+                         "\\player_%d\\%s", i, safe);
         if (n < 0 || used + n >= (int)sizeof(part)) break;
         used += n;
     }
