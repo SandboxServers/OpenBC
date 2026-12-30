@@ -342,6 +342,16 @@ class Original:
         return self.game.process.returncode
 
 
+def note_lost(table, who, player):
+    """A game that was lost: the server's last word it got, by its own clock, so that how
+    long it lived is not measured to when that was noticed. Returns the word's time."""
+    line = player.game.last("message")
+    word = line[1] if line else "-"
+    with open(table, "a", encoding="utf-8") as f:
+        f.write(f"{who}\t{os.path.basename(player.log)}\t{word}\t{time.time():.1f}\n")
+    return word
+
+
 class Watcher:
     """One stock client in a seat, holding still."""
 
@@ -741,6 +751,7 @@ def run(a):
             elif second and (second.game.process.poll() is not None or second.dropped()):
                 if second.quitting is None:         # nobody asked it to
                     tally.hour["second lost"] += 1
+                    note_lost(path("lost.tsv"), "second", second)
                     tell("Second", "its game ended")
                     report = os.path.join(a.second, "client", "stbc.RPT")
                     if os.path.exists(report):
@@ -833,6 +844,7 @@ def run(a):
                 if second:
                     second.game.poll()
                 if watcher and not watcher.look():
+                    word = note_lost(path("lost.tsv"), "watcher", watcher)
                     report = os.path.join(a.watch, "client", "stbc.RPT")
                     if os.path.exists(report):
                         shutil.copy(report, path(f"watcher{watchers}.rpt"))
@@ -853,7 +865,7 @@ def run(a):
                     tally.hour["watcher lost"] += 1
                     tell("Watcher", "was lost: its game ended, or it was dropped")
                     print(f"watcher lost at {time.time():.0f}, after "
-                          f"{time.time() - start:.0f} s", flush=True)
+                          f"{time.time() - start:.0f} s, last word at {word}", flush=True)
                 if held and time.time() >= held_until:
                     held.leave()
                     held = None
