@@ -563,6 +563,19 @@ static bc_transport_msg_t *tc_find_reliable_payload(bc_test_client_t *c,
  * Connect -> ConnectAck (batched with ChecksumReq round 0) -> keepalive name
  * -> 4 more checksum rounds -> receive Settings/GameInit -> send 0x2A ->
  * receive MissionInit. */
+/* A stock client's connect carries a key of its own for each attempt; with 0 the test
+ * client sends the short form, which has none. */
+static u32 tc_connect_key;
+
+static int tc_build_keyed_connect(u8 *out, u32 key)
+{
+    /* [dir][count][03][len][flags][number:u16][ip:4][key:4][empty password] */
+    const u8 msg[] = { BC_DIR_INIT, 1, BC_TRANSPORT_CONNECT, 15, 0xC0, 0, 0, 127, 0, 0, 1,
+                       (u8)key, (u8)(key >> 8), (u8)(key >> 16), (u8)(key >> 24), 0, 0 };
+    memcpy(out, msg, sizeof(msg));
+    return (int)sizeof(msg);
+}
+
 static bool tc_connect(bc_test_client_t *c, u16 port,
                        const char *name, u8 slot,
                        const char *game_dir,
@@ -587,6 +600,7 @@ static bool tc_connect(bc_test_client_t *c, u16 port,
     /* 1. Send Connect packet */
     u8 pkt[512];
     int len = bc_client_build_connect(pkt, sizeof(pkt), htonl(0x7F000001));
+    if (tc_connect_key) len = tc_build_keyed_connect(pkt, tc_connect_key);
     if (len <= 0) return false;
     tc_send_raw(c, pkt, len);
 

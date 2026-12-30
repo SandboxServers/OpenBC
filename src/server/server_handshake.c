@@ -907,6 +907,39 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     bc_handle_connect_as(from, key, false);
 }
 
+/* The seat of a player who is coming back, -1 for none. */
+static int silent_seat_of(const bc_addr_t *from, u32 key, u32 said, u32 now)
+{
+    int found = -1;
+    u32 longest = BC_REPLACE_SILENT_MS - 1;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->state == PEER_EMPTY || p->captain || p->connect_key == key ||
+            p->addr.ip != from->ip || p->said_ip != said)
+            continue;
+        if (now - p->last_recv_time > longest) {
+            longest = now - p->last_recv_time;
+            found = i;
+        }
+    }
+    return found;
+}
+
+void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said)
+{
+    if (!captain && bc_peers_find(&g_peers, from) < 0) {
+        const int old = silent_seat_of(from, key, said, bc_ms_now());
+        if (old >= 0) {
+            LOG_INFO("net", "slot=%d is asked for again after %u ms of silence", old,
+                     bc_ms_now() - g_peers.peers[old].last_recv_time);
+            bc_handle_peer_disconnect(old, false);
+        }
+    }
+    bc_handle_connect_as(from, key, captain);
+    const int slot = bc_peers_find(&g_peers, from);
+    if (slot >= 0) g_peers.peers[slot].said_ip = said;
+}
+
 void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
 {
     char addr_str[32];
