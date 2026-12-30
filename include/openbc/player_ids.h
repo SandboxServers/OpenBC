@@ -9,7 +9,8 @@
  * ship's create message and the first byte of every packet carry. It is not the seat.
  * As in the original, each newcomer gets the next number, and one that was given up
  * comes round again last, and not within 15 seconds: until then the clients still have
- * the old player in their list and delete them by number.
+ * the old player in their list and delete them by number. One under which a player who
+ * has left is still in the score list is passed over while there is another.
  */
 
 #define BC_HOST_PLAYER_ID     1
@@ -17,12 +18,16 @@
 #define BC_LAST_PLAYER_ID     110     /* the original goes to 126 */
 #define BC_FIRST_GUEST_ID     111     /* for those refused at the door */
 #define BC_PLAYER_ID_REST_MS  15000
+/* The original counts this one as taken from the start and never hands it out; it is
+ * the backslash, which the server list's answers are divided by. */
+#define BC_UNUSED_PLAYER_ID   0x5C
 
 typedef struct {
     u8   of_slot[BC_MAX_PLAYERS];             /* 0 = nobody there */
     u8   last;                                /* the newest number given */
     bool resting[BC_LAST_PLAYER_ID + 1];
     u32  left_ms[BC_LAST_PLAYER_ID + 1];
+    bool scored[BC_LAST_PLAYER_ID + 1];       /* the score list still has its last holder */
 } bc_player_ids_t;
 
 static inline bool bc_is_valid_player_id(i32 player_id)
@@ -54,6 +59,13 @@ static inline void bc_player_id_leave(bc_player_ids_t *ids, int slot, u32 now_ms
     ids->left_ms[id] = now_ms;
 }
 
+/* Who had this number has left and is still in the score list under it. */
+static inline void bc_player_id_keep(bc_player_ids_t *ids, i32 player_id)
+{
+    if (player_id >= BC_FIRST_PLAYER_ID && player_id <= BC_LAST_PLAYER_ID)
+        ids->scored[player_id] = true;
+}
+
 /* A number for who sits down there. With the few seats there are, one is always free. */
 static inline i32 bc_player_id_take(bc_player_ids_t *ids, int slot, u32 now_ms)
 {
@@ -61,21 +73,25 @@ static inline i32 bc_player_id_take(bc_player_ids_t *ids, int slot, u32 now_ms)
     bc_player_id_leave(ids, slot, now_ms);
 
     int id = ids->last < BC_FIRST_PLAYER_ID ? BC_FIRST_PLAYER_ID - 1 : ids->last;
-    int fallback = 0;
-    for (int i = BC_FIRST_PLAYER_ID; i <= BC_LAST_PLAYER_ID; i++) {
+    /* The first in turn that is free, has rested and holds no score; if there is none,
+     * one that holds a score before one that still rests. */
+    int best = 0, rank = 4;
+    for (int i = BC_FIRST_PLAYER_ID; i <= BC_LAST_PLAYER_ID && rank > 0; i++) {
         id = id >= BC_LAST_PLAYER_ID ? BC_FIRST_PLAYER_ID : id + 1;
-        if (bc_player_slot_of(ids, id) >= 0) continue;
-        if (ids->resting[id] && now_ms - ids->left_ms[id] <= BC_PLAYER_ID_REST_MS) {
-            if (fallback == 0) fallback = id;
-            continue;
+        if (id == BC_UNUSED_PLAYER_ID || bc_player_slot_of(ids, id) >= 0) continue;
+        const bool resting = ids->resting[id] &&
+                             now_ms - ids->left_ms[id] <= BC_PLAYER_ID_REST_MS;
+        const int its = (resting ? 2 : 0) + (ids->scored[id] ? 1 : 0);
+        if (its < rank) {
+            best = id;
+            rank = its;
         }
-        fallback = id;
-        break;
     }
-    ids->resting[fallback] = false;
-    ids->of_slot[slot] = (u8)fallback;
-    ids->last = (u8)fallback;
-    return fallback;
+    ids->resting[best] = false;
+    ids->scored[best] = false;
+    ids->of_slot[slot] = (u8)best;
+    ids->last = (u8)best;
+    return best;
 }
 
 /* The number of the n-th player, from 0, to join a server that has just started. */
