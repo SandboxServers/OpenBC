@@ -198,11 +198,10 @@ def stopper(on_signal):
             f"signal.signal(s, {on_signal})\n"
             "print('ready', flush=True)\n"
             "while True: time.sleep(0.05)\n")
-    program = subprocess.Popen(
-        [sys.executable, "-c", code], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+    # started as the runner starts our server, by the name it gives it
+    program = stock_controls.start_program([sys.executable, "-c", code], "openbc-server.exe",
+                                           stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
     assert program.stdout.readline().strip() == b"ready"
-    program.asked_to_stop = True
     return program
 
 
