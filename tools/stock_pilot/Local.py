@@ -31,6 +31,8 @@
 #                 torpedo that is made, enters or leaves a set, or is destroyed
 #   probenone=1   once, flying: what a call of each of many of the game's functions does to
 #                 None's count (with keepnone=1, or the count may reach zero)
+#   profile=N     with events=1: between "made" and "torpedo in" of the first N torpedoes,
+#                 every script function called, with None's count
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -60,7 +62,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -1902,8 +1904,24 @@ def Came(sWhat, pObject, pEvent):
     Log("event", sWhat, sKind, iID, iBefore, iRead, sys.getrefcount(None))
 
 
+g_iProfiled = 0
+
+
+def Profiler(pFrame, sEvent, pArg):
+    import sys
+    pCode = pFrame.f_code
+    Log("profile", sEvent, pCode.co_filename, pCode.co_name, sys.getrefcount(None))
+
+
 def Made(pObject, pEvent):
+    global g_iProfiled
     Came("made", pObject, pEvent)
+    pThing = pEvent.GetDestination()
+    if g_iProfiled < string.atoi(Order("profile", "0")) and pThing.IsTypeOf(App.CT_TORPEDO):
+        g_iProfiled = g_iProfiled + 1
+        import sys
+        Log("profile", "on", "", "", sys.getrefcount(None))
+        sys.setprofile(Profiler)
 
 
 def Entered(pObject, pEvent):
@@ -1923,6 +1941,9 @@ def Destroyed(pObject, pEvent):
 
 
 def TorpedoIn(pObject, pEvent):
+    if Order("profile", ""):
+        import sys
+        sys.setprofile(None)
     Came("torpedo in", pObject, pEvent)
 
 
@@ -2070,6 +2091,11 @@ def ProbeNone(pGame, pShip):
                 Sweep(sOf, pObject)
             except:
                 Error()
+    pPlayers = App.MultiplayerGame_Cast(pGame)
+    for i in xrange(5):
+        Probe("one call of game.SetPlayer", pGame.SetPlayer, (pGame.GetPlayer(),), 1, 1)
+        Probe("one call of mpgame.SetPlayer", pPlayers.SetPlayer, (pPlayers.GetPlayer(),), 1, 1)
+        Probe("one call of ship.GetName", pShip.GetName, (), 1, 1)
     Log("probe", "count at the end", sys.getrefcount(None))
     Log("probe", "done", "")
 
