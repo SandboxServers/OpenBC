@@ -1,0 +1,31 @@
+#!/bin/sh
+# What the server is started with, for an image whose server knows the newer options and for
+# one that does not.   sh test_entrypoint.sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+mkdir "$t/home" "$t/run" "$t/settings"
+printf '#!/bin/sh\ncat "%s/help"\n' "$t" > "$t/home/openbc-server"
+printf '#!/bin/sh\nshift 4\necho "$*" > "%s/started"\n' "$t" > "$t/home/openbc-logkeep"
+chmod +x "$t/home/openbc-server" "$t/home/openbc-logkeep"
+export OPENBC_HOME="$t/home" OPENBC_RUN_FOLDER="$t/run" OPENBC_SETTINGS_FOLDER="$t/settings"
+fail() { echo "FAIL: $*" >&2; cat "$t/started" "$t/said" >&2; exit 1; }
+start() { sh "$here/entrypoint.sh" -p 1 2> "$t/said"; }
+has() { grep -q -- "$1" "$t/started"; }
+newer() { printf '  --maps <n,n,...>   x\n  --maps-shuffled    x\n  --log-flood-cap    x\n  --rcon <port>   x\n' > "$t/help"; }
+older() { printf '  --max <n>   x\n  --maps-shuffled    x\n' > "$t/help"; }
+
+export OPENBC_MAPS=1,2,3 OPENBC_LOG_FLOOD_CAP=yes
+echo a-secret-of-sixteen-bytes > "$t/settings/rcon.secret"
+newer; start
+has '--maps 1,2,3' && has '--log-flood-cap' && has '--rcon 22200' && has '--no-master' || fail "newer server"
+[ ! -s "$t/said" ] || fail "complained about a server that knows them"
+older; start
+! has '--maps' && ! has '--log-flood-cap' && ! has '--rcon' || fail "an option an older server refuses"
+[ "$(grep -c 'does nothing' "$t/said")" = 3 ] || fail "what is left out is not said"
+newer; rm "$t/settings/rcon.secret"
+OPENBC_MAPS= OPENBC_LOG_FLOOD_CAP=no OPENBC_PUBLIC=yes start
+! has '--maps' && ! has '--log-flood-cap' && ! has '--rcon' && ! has '--no-master' || fail "switched off"
+has '-p 1$' || fail "the service's own arguments are lost"
+echo "entrypoint: all passed"
