@@ -84,4 +84,7 @@ class NativeServer(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    result = unittest.main(exit=False).result
+    good = result.testsRun - len(result.failures) - len(result.errors)
+    print(f"{good}/{result.testsRun} passed")
+    raise SystemExit(not result.wasSuccessful())
