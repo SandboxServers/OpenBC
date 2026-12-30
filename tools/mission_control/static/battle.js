@@ -22,6 +22,7 @@ const swatch = k => `<i style="${hollow(k) ? `background:none;box-shadow:inset 0
 const modWord = m => m === 'unnamed' ? 'an unnamed mod' : m;
 const runWord = r => `${r.scene || r.run}${r.modded ? ` (modded: ${modWord(r.modded)})` : ''}`;
 const serverWord = s => s === 'ours' ? 'our server' : 'the original';
+const TRACK_FILE = 'from the server’s track file, without its messages';
 const battleRuns = () => S.battles?.runs || [];
 const latest = () => battleRuns().find(r => r.live) || battleRuns().find(r => r.hits) || battleRuns()[0];
 
@@ -46,14 +47,14 @@ function battleView() {
       <div id="stage"><canvas aria-label="The battle from above and behind. Drag to turn it, scroll to come closer, click a ship to follow it."></canvas><div id="btags"></div><p id="bsay" role="status"></p></div>
       <div class="play"><button type="button" id="bplay"></button><button type="button" id="bprev" aria-label="Previous event">‹ event</button><button type="button" id="bnext" aria-label="Next event">event ›</button><span id="bclock" class="num"></span><div class="line"><canvas></canvas><input type="range" id="bseek" min="0" max="1000" step="1" aria-label="Time in the flight"></div>
         <label class="spd">Speed <select id="bspeed"><option value="1">1×</option><option value="4">4×</option><option value="16">16×</option></select></label><button type="button" id="blive" hidden>go live</button></div>
-      <div id="bstory"></div><details class="fold" data-k="b:read"><summary><span>How do I read this?</span></summary><div class="body"><p>Each arrow is a ship and points where it flies. The ring round it is its shields: a bright side is strong, a thin one is weak. A line from ship to ship is a beam, a dot is a torpedo or a pulse. The bar under a name is the hull.</p><p>Drag to turn the view, scroll or use + and − to come closer. Space plays and pauses, the arrow keys go five seconds. The buttons and the lists do the same without a mouse.</p></div></details></section>
+      <div id="bstory"></div><details class="fold" data-k="b:read"><summary><span>How do I read this?</span></summary><div class="body"><p>Each arrow is a ship and points where it flies. The ring round it is its shields: a bright side is strong, a thin one is weak. A round dot is a ship whose heading is not on record; its shields are in the list. A line from ship to ship is a beam, a dot is a torpedo or a pulse. The bar under a name is the hull.</p><p>Drag to turn the view, scroll or use + and − to come closer. Space plays and pauses, the arrow keys go five seconds. The buttons and the lists do the same without a mouse.</p></div></details></section>
     <div id="bships"></div><div id="bseen"></div><div id="bmore"></div></div>`;
 }
 let bframe = 0, blast = 0;
 function battleMount() {
   const box = $('#battle'); if (!box) return;
   const runs = battleRuns(), want = runOf() || latest()?.run;
-  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'}${r.modded ? ` · modded: ${esc(modWord(r.modded))}` : ''} · ${dur(now() - r.started)} ago</option>`).join('');
+  const pick = $('#bpick'), opts = runs.map(r => `<option value="${esc(r.run)}">${r.live ? '● ' : ''}${esc(r.run)}${r.scene && !r.run.includes(r.scene) ? ` (${esc(r.scene)})` : ''} · ${r.server === 'ours' ? 'ours' : 'original'}${r.track ? ', track file' : ''}${r.modded ? ` · modded: ${esc(modWord(r.modded))}` : ''} · ${dur(now() - r.started)} ago</option>`).join('');
   const bare = opts.replace(/· [^·]* ago/g, '');
   if (pick.dataset.of !== bare) { pick.innerHTML = opts; pick.dataset.of = bare; pick.value = want; }
   if (!box.dataset.on) { box.dataset.on = 1; battleHands(box); seenHands(box); if (B.d && B.run === want) { battleFill(); seenFill(); } }
@@ -192,11 +193,11 @@ function battlePaint() {
   const tags = [];
   here.map(([s, q]) => [s, q, see(q.x, q.y, q.z)]).filter(x => x[2]).sort((a, b) => a[2][2] - b[2][2]).forEach(([s, q, p]) => {
     const c = hueOf(s.key), foot = see(q.x, q.y, B.centre[2]); if (foot) { g.strokeStyle = '#8fb4e030'; g.lineWidth = 1; g.setLineDash([2, 4]); line(p, foot); g.setLineDash([]); }
-    const e = see(q.x + q.f[0], q.y + q.f[1], q.z + q.f[2]) || [p[0], p[1] - 1], a = Math.atan2(e[1] - p[1], e[0] - p[0]), z = Math.max(8, Math.min(19, p[2] * 1.4)), end = q.dying > 0;
+    const e = see(q.x + q.f[0], q.y + q.f[1], q.z + q.f[2]) || [p[0], p[1] - 1], a = Math.atan2(e[1] - p[1], e[0] - p[0]), z = Math.max(8, Math.min(19, p[2] * 1.4)), end = q.dying > 0, blind = Math.hypot(...q.f) < .01;        // a heading nobody told is not drawn
     g.save(); g.translate(p[0], p[1]); g.rotate(a); g.globalAlpha = q.cloak > 0 ? .35 : 1;
-    g.fillStyle = end ? '#ff8a4c' : c; g.beginPath(); g.moveTo(z, 0); g.lineTo(-z * .75, z * .62); g.lineTo(-z * .35, 0); g.lineTo(-z * .75, -z * .62); g.closePath(); if (hollow(s.key) && !end) { g.fillStyle = look3().field; g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); } else g.fill();
+    g.fillStyle = end ? '#ff8a4c' : c; g.beginPath(); if (blind) g.arc(0, 0, z * .6, 0, 7); else { g.moveTo(z, 0); g.lineTo(-z * .75, z * .62); g.lineTo(-z * .35, 0); g.lineTo(-z * .75, -z * .62); g.closePath(); } if (hollow(s.key) && !end) { g.fillStyle = look3().field; g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke(); } else g.fill();
     // front, right, rear, left; top and bottom are in the card.
-    [[0, 0], [5, Math.PI / 2], [1, Math.PI], [4, -Math.PI / 2]].forEach(([face, r]) => { const v = q.shields[face]; if (v == null) return; g.strokeStyle = v < 25 ? '#ff7a5c' : '#a9d4ff'; g.globalAlpha = (.12 + .8 * v / 100) * (q.cloak > 0 ? .3 : 1); g.lineWidth = 1 + 2 * v / 100; g.beginPath(); g.arc(0, 0, z * 1.55, r - .68, r + .68); g.stroke(); });
+    if (!blind) [[0, 0], [5, Math.PI / 2], [1, Math.PI], [4, -Math.PI / 2]].forEach(([face, r]) => { const v = q.shields[face]; if (v == null) return; g.strokeStyle = v < 25 ? '#ff7a5c' : '#a9d4ff'; g.globalAlpha = (.12 + .8 * v / 100) * (q.cloak > 0 ? .3 : 1); g.lineWidth = 1 + 2 * v / 100; g.beginPath(); g.arc(0, 0, z * 1.55, r - .68, r + .68); g.stroke(); });
     g.restore(); g.globalAlpha = 1;
     if (B.follow === s.key) { g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.arc(p[0], p[1], z * 2.1, 0, 7); g.stroke(); }
     tags.push([s, q, p, z]);
@@ -300,11 +301,12 @@ function battleFill() {
   const d = B.d; if (!$('#bmore')) return;
   if (d.live) B.was = d.run; const part_ = S.sending?.runs.find(r => r.run === d.run && r.state === 'gaps');
   $('#bsay').textContent = ''; $('#bspeed').value = B.speed;
-  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : B.was === d.run ? '<b>Ended</b> · ' : '<b>Replay</b> · '}${serverWord(d.server)}${d.modded ? ` · <b class="warn">with ${esc(modWord(d.modded))}, experimental</b>` : ''}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}${part_ ? ` · <span class="warn">▲ part of this recording is missing: ${percent(part_.arrived)} arrived</span>` : ''}`;
+  $('#bwhat').innerHTML = `${d.live ? '<b class="good">● live</b> · ' : B.was === d.run ? '<b>Ended</b> · ' : '<b>Replay</b> · '}${serverWord(d.server)}${d.modded ? ` · <b class="warn">with ${esc(modWord(d.modded))}, experimental</b>` : ''}${d.track ? ` · <b class="warn">${TRACK_FILE}</b>` : ''}${d.build ? ` · build ${esc(d.build)}` : ''} · ${clock(d.first)}${d.clock === 'wall' ? '' : ', by game time'}${part_ ? ` · <span class="warn">▲ part of this recording is missing: ${percent(part_.arrived)} arrived</span>` : ''}`;
   battleParts(); battleLine(); battleCards();
   const said = (title, body, cls) => `<section class="${cls || ''}"><h2><span>${title}</span></h2>${body}</section>`, none = t => `<p class="quiet">${t}</p>`;
   const stock = d.server !== 'ours';
-  let h = (d.parts ? `<p class="bpartsays">This game is ${dur(d.whole)} long and shown in parts. Everything below is counted in this part only: ${partWord(d)}.</p>` : '') + said('What stands out', d.findings.length ? `<ul class="bfind">${d.findings.map(([t, from]) => `<li>${esc(t)} <span class="faint">${esc(from)}</span></li>`).join('')}</ul>` : none(stock ? 'The original’s flights tell where the ships were and how whole, but no hits yet.' : 'Nothing to count yet.'));
+  let h = (d.parts ? `<p class="bpartsays">This game is ${dur(d.whole)} long and shown in parts. Everything below is counted in this part only: ${partWord(d)}.</p>` : '') + said('What stands out', d.findings.length ? `<ul class="bfind">${d.findings.map(([t, from]) => `<li>${esc(t)} <span class="faint">${esc(from)}</span></li>`).join('')}</ul>` : none(d.track ? 'No ship was lost.' : stock ? 'The original’s flights tell where the ships were and how whole, but no hits yet.' : 'Nothing to count yet.'));
+  if (d.track) h += none('This battle was read from the server’s track file afterwards. It holds where the ships were, their hull, shields and systems, and which were lost. Headings, shots, hits, messages and the server’s speed are not in it.');
   if (d.tally.pairs.length) {
     const ks = d.players.map(p => p.key).filter(k => d.tally.pairs.some(p => p[0] === k || p[1] === k)), most = Math.max(1, ...d.tally.pairs.map(p => p[3]));
     const cell = (a, b) => { const p = d.tally.pairs.find(x => x[0] === a && x[1] === b); return p ? `<td class="num" style="background:color-mix(in srgb, var(--blue) ${Math.round(8 + 62 * p[3] / most)}%, var(--card))" title="${p[2]} hits: ${big(p[4])} on shields, ${big(p[5])} on the hull">${big(p[3])}</td>` : '<td class="faint num">·</td>'; };

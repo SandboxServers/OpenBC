@@ -82,12 +82,10 @@ typedef struct {
     bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
     f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 
-    /* Shield-delay window during cloak transitions (Issue #192).
-     * Stock defers the shield-active state change by ShieldDelay (1.0s) on both
-     * cloak-begin and decloak-complete, producing a 1s vulnerability window on
-     * cloak-up and a 1s grace window on decloak. Implemented as a countdown:
-     * while shield_delay_timer > 0 the shield-active state is FROZEN at
-     * shield_active_now; when it reaches 0 the pending state takes effect. */
+    /* The shields around a cloak (CloakingSubsystem::StartTransition and
+     * CompleteDecloak). They stop the moment a cloak starts. After a decloak has
+     * run they come back only once ShieldDelay (1.0 s) is over: the timer counts
+     * that down, and shield_active_now stays 0 meanwhile. */
     f32        shield_delay_timer;     /* seconds remaining; 0 = no pending change */
     u8         shield_delay_pending;   /* shield-active state to apply when timer expires */
     u8         shield_active_now;      /* current (effective) shield-active state */

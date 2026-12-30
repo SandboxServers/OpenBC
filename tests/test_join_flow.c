@@ -789,6 +789,15 @@ TEST(introductions_and_game_messages_are_acknowledged_separately)
     second_ok = true;
     test_client_drain(&first, 300);
     CHECK(first.introductions[3] == 1);
+    /* The announcement waits for the introduction's acknowledgement; a line of chat
+     * is a game message that does not */
+    {
+        u8 chat[64];
+        int len = bc_build_chat(chat, sizeof(chat), 3,       /* the second's number */
+                                false, "hello");
+        CHECK(len > 0 && test_client_send_reliable(&second, chat, len));
+    }
+    test_client_drain(&first, 300);
     CHECK(first.seen_count > seen);
 
     /* Acknowledge the new game messages, but as if they were introductions */

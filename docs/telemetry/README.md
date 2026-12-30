@@ -91,7 +91,9 @@ out. If that cannot keep up, rows are dropped, and `telemetry.lost` says how man
 
 The original sends nothing. Its pilot script and the lab's runner write files, and
 `python tools/telemetry/stock.py FOLDER...` turns a run folder into the same events ours
-tell, with `server` saying which server was flown against.
+tell, with `server` saying which server was flown against. A flight against our server that
+told nothing of its own gets the server's side from its track file (`server.tsv`), as source
+`server track`: ships and systems only, no ticks or messages.
 
 Two finer traces are off unless asked for, by environment variables of the runner:
 

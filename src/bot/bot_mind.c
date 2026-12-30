@@ -744,7 +744,9 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     s->torpedo_range = torpedo_reach(s);
     s->volley = 2;        /* the players fired two as often as four */
     s->pilot_gate = true;
-    bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
+    /* Weapons go on while the own cloak is going up, as in the game. */
+    bot_ship_fire(s, target && bc_cloak_can_fire(&s->st) ? &target->ship : NULL,
+                  dt, emit, ctx);
     return target;
 }
 

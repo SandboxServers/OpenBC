@@ -64,6 +64,14 @@ void bc_shots_leave(int slot);
  * introduce them and every other known player to each other. */
 void bc_learn_identity(int slot, const u8 *body, int len);
 
+/* Queue for `to` the message that announces the player in seat `about` (0x17). A stock
+ * client that reads it before it has that player's introduction crashes, and the two
+ * travel in separate queues: while `to` has not acknowledged the introduction, the
+ * message is held back, and it is dropped if either of the two goes meanwhile. */
+void bc_announce_player(int to, int about, const u8 *msg, int len);
+/* `to` has acknowledged something of the transport's own: send what waited for it. */
+void bc_announce_release(int to);
+
 /* Tell the others that a player has left, or was not heard from any more, and lose
  * the ship as in any death. Then give up the seat. */
 void bc_handle_peer_disconnect(int slot, bool timed_out);

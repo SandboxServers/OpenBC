@@ -73,7 +73,7 @@ function seenFill() {
   if (E.by == null) {
     const n = E.list?.filter(x => x.clocks).length;
     return put(E.error ? wrap('Through a player’s eyes', `<p class="quiet">Cannot be read just now: ${esc(E.error)}</p>`) : !E.list ? '' : n ? wrap('Through a player’s eyes', `<p>${plural(n, 'player')} of this flight told what they saw. Pick one under “Seen by” to set it beside what was true.</p>`)
-      : `<p class="quiet">${E.list.length ? 'The players flew on another machine than the server, so the times cannot be set side by side.' : 'Nobody in this flight told what they saw: only our bots do.'}</p>`);
+      : `<p class="quiet">${E.list.length ? 'The players flew on another machine than the server, so the times cannot be set side by side.' : B.d.track ? 'What a player saw cannot be set beside a track file.' : 'Nobody in this flight told what they saw: only our bots do.'}</p>`);
   }
   const p = seenPlayer(), who = esc(eyesOf(p));
   if (!E.d) return put(wrap(`What ${who} saw`, `<p class="quiet">${E.error ? 'Cannot be read just now: ' + esc(E.error) : 'Reading what they saw…'}</p>`));

@@ -531,7 +531,12 @@ static void power_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls, f32 dt
             ship->efficiency[i] = 1.0f;
             continue;
         }
-        bool on = ship->subsys_enabled[i] && e->normal_power > 0.0f;
+        /* The original's host goes on drawing the generator's power for shields that a
+         * player lowered (measured: green alert, three pairs each of two scenes), and
+         * not for those a cloak holds off. The player's own game asks for nothing. */
+        bool switched_on = ship->subsys_enabled[i] ||
+                           (!own && e->format == BC_SS_FORMAT_SHIELD);
+        bool on = switched_on && e->normal_power > 0.0f;
         f32 had = ship->efficiency[i];
         /* A disabled system wants no power and so has none: a cloaking device
          * then drops the cloak. */
