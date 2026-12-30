@@ -1,6 +1,6 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
-     ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
+     ## pr N (and others it tells of) | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
      = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
@@ -861,8 +861,8 @@ Now the small print, in large letters. This is experimental. With the new hulls 
 
 > The original's own ships already had their hulls. For them, nothing changes.
 
-## pr 254 | open | 2026-12-30T05:46Z | A name for every torpedo
-= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it.
+## pr 254 | merged | 2026-12-30T08:55Z | A name for every torpedo
+= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it. We also found the player number that locked people out for good.
 
 You're two hours into the best fight of your life. No warning, no message, and then you're looking at your desktop.
 
@@ -882,8 +882,29 @@ Once your game has been through 2,000 shots without a name: everything else too,
 
 Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
 
-We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes. Nobody has judged yet how it looks and sounds, which is why it's off for now.
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes.
+
+Does a shot with a name still hit? We asked that separately: six games with it, six without, some 3,200 shots each. They hit just as often.
+
+Nobody has listened to it yet, though, so it's off until somebody with ears has.
+
+And one more, found on the way. Our server gives every newcomer a number, and the 91st since it started got number 92. Whoever drew it could knock as long as they liked. The server mistook everything they said for somebody browsing the server list, answered politely, and showed them the door after 45 seconds. After that it hit one newcomer in every 109. The original never hands that number out. It must have known something. Now ours doesn't either.
 
 > Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 
 > We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.
+
+## pr 256 255 258 | merged | 2026-12-30T08:55Z | The manual
+= There's a proper manual now: how to start, how to play with friends, and how to run your own server.
+
+Every ship has a manual. Most crews find it years later, under the captain's chair, still in its wrapping. We'd like you to find this one sooner.
+
+It starts where you do: a first game with friends, and what to do when something won't work. If you'd like to run a server, it takes you from the first start on Windows or Linux to getting her back on her feet after a bad night. And if you're the kind of person who opens panels to see what's behind them, there are short pages, with pictures, on how it all works.
+
+The engineers got a shelf of their own: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject.
+
+It comes in three parts, and two are aboard. The third, change #258, brings a new front page, every option and file looked up in one place, how we test and what we accept as proof, and a corner each for people who build mods and people who'd like to help.
+
+> The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
+
+> Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.

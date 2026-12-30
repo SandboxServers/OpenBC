@@ -1192,6 +1192,36 @@ def test_modded_jobs_stay_apart():
         assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
+def test_telemetry_whoever_submits():
+    """The worker switches telemetry on for a flight's programs: in a folder of their own,
+    so that the same programs still fly untold where that is asked for."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        scene = {"runner": "scene", "mod": ""}
+
+        def told(files, **job):
+            mark = w.store.add(files)
+            job = dict(scene, programs=mark, **job)
+            plain = os.path.join(folder, "programs", mark[:16])
+            wire.place(w.store, wire.manifest(open(w.store.bundle_path(mark), "rb").read(),
+                                              mark), plain)
+            w.fetch = lambda m: wire.manifest(open(w.store.bundle_path(m), "rb").read(), m)
+            got = w.telling(job, plain)
+            assert not os.path.exists(os.path.join(plain, "data", "telemetry.on")) \
+                or "data/telemetry.on" in files
+            return got != plain, os.path.exists(os.path.join(got, "data", "telemetry.on"))
+
+        can = {"openbc-server.exe": b"... --telemetry-tag ..."}
+        assert told(can) == (True, True)
+        assert told(can) == (True, True), "once more"
+        assert told(can, mod="bcr-1.2.3") == (False, False)
+        assert told(can, runner="check") == (False, False)
+        assert told({**can, "data/telemetry.off": b""}) == (False, False)
+        assert told({**can, "data/telemetry.on": b""}) == (False, True)
+        assert told({"openbc-server.exe": b"older"}) == (False, False)
+
+
 def test_one_port_check_beside_an_ordinary_fight():
     """A join or host check is weighed against what flies, fights without a mark too."""
     with Round() as r:
@@ -1508,8 +1538,53 @@ def test_no_seat_by_caps_or_pause_is_told():
         r.farm.machines["kitchen"]["info"] = {"paused": "cannot fly: no game"}
         assert "paused" in r.farm.stuck(record)
         r.farm.machines["kitchen"]["info"] = {}
+        r.farm.order_pause("kitchen", True, "quiet", only=record["owner"])
+        assert "paused" in r.farm.stuck(record), "it lets only jobs through that name it"
+        assert not r.farm.stuck({**record, "pin": "kitchen"})
+        r.farm.order_pause("kitchen", False)
         wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 0}})
         assert "caps.json" in r.farm.stuck(record)
+
+
+def test_pause_for_one_owner():
+    """A machine paused "for" an owner takes that owner's jobs that name it, one at a
+    time, and nothing else."""
+    with Round() as r:
+        r.join()
+        r.farm.order_pause("kitchen", True, "crowd", "h")
+        r.submit({}, {"scene": "arcs"}, tag="a")
+        r.farm.take_in()
+        first, second = r.farm.queue.values()
+        assert r.farm.held_back("kitchen", first)           # names nobody
+        first["pin"] = second["pin"] = "kitchen"
+        first["owner"], second["owner"] = "x", "h"
+        assert r.farm.held_back("kitchen", first)           # another's
+        assert not r.farm.held_back("kitchen", second)
+        first.update(state="leased", worker="kitchen")
+        assert r.farm.held_back("kitchen", second)          # one at a time
+        r.farm.order_pause("kitchen", True, "all")
+        first.update(state="done")
+        assert r.farm.held_back("kitchen", second)
+
+
+def test_the_record_says_whether_the_server_told():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder = tmp
+        marked = os.path.join(tmp, "programs")
+        os.makedirs(os.path.join(marked, "data"))
+        open(os.path.join(marked, "data", "telemetry.on"), "w").close()
+        said = []
+        for n, (programs, file) in enumerate((("", ""), (marked, ""), (marked, "x"))):
+            out = os.path.join(tmp, f"try{n}")
+            os.makedirs(out)
+            open(out + ".console", "w").close()
+            if file:
+                open(os.path.join(out, "telemetry-server.jsonl.zst"), "w").close()
+            who.pack(out, 0, programs=programs)
+            said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
+        # also where the runner wrote no run.json
+        assert said == ["no", "asked", "file"], said
 
 
 def test_no_undrawn_seat_is_told():
@@ -2359,6 +2434,20 @@ def test_other_pilot_refused():
                 farm_.order_again(ident)
             again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
             assert again == ["failed", "queued"], again
+            # Told on the board once a job, until a job of its name is accepted: and
+            # whoever hands one in gets a command that fails.
+            told = [(s["owner"], s["jobs"]) for s in farm_.status()["stuck"]
+                    if s["why"].startswith("refused: ")]
+            assert told == [("o", 1)], told
+            wire.write_json(os.path.join(tmp, "status.json"), farm_.status())
+            os.makedirs(os.path.join(tmp, "inbox"), exist_ok=True)
+            try:
+                farm.hand_in(tmp, [{"job": {"id": "b"}}, {"job": {"id": "a"}}])
+            except ValueError as error:
+                assert "1 of these 2 jobs refused: its pilot" in str(error), error
+                assert "--new-pilot" in str(error) and "other 1 are queued" in str(error)
+            else:
+                raise AssertionError("a refused job was handed in without a word")
         finally:
             scheduler.REFERENCE_PILOT = real
 
