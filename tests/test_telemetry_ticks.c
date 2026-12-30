@@ -130,7 +130,7 @@ void test_loop_wait(void)
 }
 
 /* One game in a process of its own, what the guests heard written to `out`. */
-static int run_session(bool telemetry, const char *out)
+static int run_session(bool telemetry, bool modded, const char *out)
 {
     char port[8];
     snprintf(port, sizeof(port), "%d", TICK_PORT);
@@ -141,6 +141,10 @@ static int run_session(bool telemetry, const char *out)
         args[n++] = "--telemetry";
         args[n++] = "file:" OUT_FILE;
         args[n++] = "--telemetry-personal";
+    }
+    if (modded) {
+        args[n++] = "--telemetry-tag";
+        args[n++] = "mod=A Mod 1.0";
     }
     if (!bc_net_init()) return 2;
     const int rc = server_main(n, args);
@@ -155,7 +159,7 @@ static int run_session(bool telemetry, const char *out)
 TEST(the_game_sends_the_same_with_telemetry_on)
 {
     static u8 off[sizeof(((heard_t *)0)->data)], on[sizeof(off)], again[sizeof(off)];
-    static char told[8 * 1024 * 1024];
+    static char told[8 * 1024 * 1024], modded[sizeof(told)];
     remove(OUT_FILE);
     ASSERT_EQ_INT(in_a_process("off", "ticks_off.bin"), 0);
     ASSERT_EQ_INT((int)contents(OUT_FILE, (u8 *)told, 16), -1);       /* off writes nothing */
@@ -169,11 +173,29 @@ TEST(the_game_sends_the_same_with_telemetry_on)
     /* the game did happen, ticks and fire and all, so the comparison means something */
     ASSERT(strstr(told, "\"event\":\"tick\"") != NULL);
     ASSERT(strstr(told, "\"event\":\"ship.") != NULL);
+    /* a ship's number names it where a mod has other ships */
+    ASSERT(strstr(told, "\"species\":5") != NULL);
+    /* of a mod, its systems are told by number, and none by the name in its data */
+    remove(OUT_FILE);           /* the sink adds to what is there */
+    ASSERT_EQ_INT(in_a_process("modded", "ticks_modded.bin"), 0);
+    const long n_mod = contents(OUT_FILE, (u8 *)modded, sizeof(modded) - 1);
+    ASSERT(n_mod > 0);
+    modded[n_mod] = '\0';
+    ASSERT(strstr(modded, "\"system0\":") != NULL);
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    for (int i = 0; i < g_registry.ship_count; i++)
+        for (int k = 0; k < g_registry.ships[i].subsystem_count; k++) {
+            char key[80];
+            if (!g_registry.ships[i].subsystems[k].name[0]) continue;
+            snprintf(key, sizeof(key), "\"%s\":", g_registry.ships[i].subsystems[k].name);
+            ASSERT(strstr(modded, key) == NULL);
+        }
 
     const long n_off = contents("ticks_off.bin", off, OUT_BYTES);
     const long n_on = contents("ticks_on.bin", on, OUT_BYTES);
     const long n_again = contents("ticks_again.bin", again, OUT_BYTES);
     remove(OUT_FILE);
+    remove("ticks_modded.bin");
     remove("ticks_off.bin");
     remove("ticks_on.bin");
     remove("ticks_again.bin");
@@ -188,7 +210,7 @@ TEST(the_game_sends_the_same_with_telemetry_on)
 
 int main(int argc, char **argv)
 {
-    if (argc == 3) return run_session(!strcmp(argv[1], "on"), argv[2]);
+    if (argc == 3) return run_session(strcmp(argv[1], "off"), !strcmp(argv[1], "modded"), argv[2]);
     g_self = argv[0];
     printf("Running %s\n", __FILE__);
     RUN(the_game_sends_the_same_with_telemetry_on);

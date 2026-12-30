@@ -61,6 +61,7 @@ bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
 /* Game settings */
 bool        g_collision_dmg = true;
 bool        g_clear_wrecks = true;
+bool        g_fresh_music = true;
 bool        g_friendly_fire = false;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */
@@ -107,7 +108,7 @@ f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
 /* Manifest / checksum validation */
 bc_manifest_t g_manifest;
 bool          g_manifest_loaded = false;
-bool          g_no_checksum = false;  /* auto-set when no manifest */
+bool          g_no_checksum = false;  /* --no-checksum */
 const char   *g_password = "";
 const char   *g_banlist_path = BC_BANLIST_DEFAULT;   /* as the original's, where it runs */
 

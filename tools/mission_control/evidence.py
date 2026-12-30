@@ -66,6 +66,20 @@ OF_A_RUN = {
 }
 
 
+def holding(rows, runs, closures, releases, standing):
+    """check -> the word its own page leads with (Final, Prefinal, To renew ...), by the rule of
+    tools/validation_pages.py. Nothing for records from before that, or without the tool."""
+    if not standing:
+        return {}
+    try:
+        import validation_pages as pages
+    except ImportError:
+        return {}
+    held = {r['check']: r for r in standing}
+    released = pages.confirmed(releases, rows, runs, closures)
+    return {r['id']: pages.state_of(r, held, released) for r in rows}
+
+
 def rows_of(text):
     return list(csv.DictReader(io.StringIO(text)))
 
@@ -188,8 +202,8 @@ class Evidence:
         main = run(['git', 'rev-parse', 'origin/main'], self.config.repo).strip()
         if (commit, main) == self.commit:
             return self.data
-        runs, keys = {}, set()
-        for r in rows_of(self.text(commit, 'runs.csv')):
+        runs, keys, all_runs = {}, set(), rows_of(self.text(commit, 'runs.csv'))
+        for r in all_runs:
             key, i = r['run_id'], 2
             while (r['case_id'], key) in keys:
                 key, i = f'{r["run_id"]} ({i})', i + 1
@@ -207,8 +221,12 @@ class Evidence:
         except ValueError:
             scenes = {}
         reference = re.search(r'https://github\.com/[^)\s]+/blob/[0-9a-f]{40}/src/game/', self.text(commit, 'CHECKLIST.md'))
+        closures, standing = rows_of(self.text(commit, 'closures.csv')), rows_of(self.text(commit, 'standing.csv'))
+        there = run(['git', 'ls-tree', '-r', '--name-only', commit, FOLDER + 'pages/'], self.config.repo).split()
         data = {'commit': commit, 'rows': {r['id']: r for r in rows}, 'runs': runs, 'rules': rules, 'scenes': scenes,
-                'closures': {r['id']: r for r in rows_of(self.text(commit, 'closures.csv'))},
+                'closures': {r['id']: r for r in closures},
+                'held': {r['check']: r for r in standing}, 'pages': set(there),
+                'now': holding(rows, all_runs, closures, rows_of(self.text(commit, 'releases.csv')), standing),
                 'main': {r['id']: r['status'] for r in main_rows}, 'words': words_of(self.text(commit, 'README.md')),
                 'reference': reference[0] if reference else '', 'changes': self.changes(commit)}
         with self.lock:
@@ -243,6 +261,8 @@ class Evidence:
         first = lambda key: (words.get(key) or [''])[0]
         return {
             'commit': data['commit'][:7], 'goal': GOAL,
+            # what the closed checks were last held against: it is a snapshot, not today
+            'held': next(({'commit': r['commit'][:7], 'date': r['date']} for r in data['held'].values()), None),
             'areas': {r['group']: AREAS.get(r['group'], '') for r in data['rows'].values()},
             'done_when': {k: v[1] for k, v in words.items() if re.fullmatch(r'M\d', k) and len(v) > 1},
             'meaning': {k: first(k) for k in {r['status'] for r in data['rows'].values()}},
@@ -251,7 +271,7 @@ class Evidence:
                     if r['status'] in ('Different', 'Deviation') or (r.get('finding') or '').strip() == 'seen'},
             'cells': [[r['id'], r['milestone'], r['status'], (r.get('finding') or '').strip(), r['action'], r['group'],
                        why(r, data['runs'].get(r['id'], []), data['closures'].get(r['id'])),
-                       len(data['runs'].get(r['id'], []))] for r in data['rows'].values()]}
+                       len(data['runs'].get(r['id'], [])), data['now'].get(r['id'], '')] for r in data['rows'].values()]}
 
     # ---- the inner levels, asked for one at a time
 
@@ -261,8 +281,10 @@ class Evidence:
         if not row:
             return None
         runs, words = d['runs'].get(case, []), d['words']
-        finding = (row.get('finding') or '').strip()
+        finding, held, page = (row.get('finding') or '').strip(), d['held'].get(case) or {}, f'{FOLDER}pages/checks/{case}.md'
         return {
+            'now': d['now'].get(case, ''), 'held': {k: held.get(k, '') for k in ('state', 'commit', 'date', 'changes')} if held else None,
+            'page': page if page in d['pages'] else '',
             'id': case, 'milestone': row['milestone'], 'group': row['group'], 'status': row['status'],
             'meaning': (words.get(row['status']) or [''])[0], 'why': why(row, runs, d['closures'].get(case)),
             'finding': finding, 'finding_means': (words.get(finding) or [''])[0] if finding else '',

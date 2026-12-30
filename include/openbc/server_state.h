@@ -88,6 +88,7 @@ extern bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
 extern bool        g_collision_dmg;
 extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
+extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;

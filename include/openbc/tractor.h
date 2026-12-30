@@ -38,10 +38,8 @@ bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
  * player of that game flies? Never a fully cloaked one. Above 120 percent power
  * everything outside a nebula; else what is within the ship's base range, scaled by
  * the power and the sensors' condition. With no range in the data, everything.
- * in_nebula: either ship is in one. A target in a nebula is seen only within the part
- * of that range the nebula leaves (nebula_sensors, 1 for a target outside any), and
- * power above 100 percent adds nothing to it. An observer inside, its target outside,
- * sees as far as ever. Both measured on map 5.
+ * in_nebula: either ship is in one. seen_distance: how far the target is to these
+ * sensors, bc_world_seen_distance, which nebulae make longer or shorter.
  *
  * Not for refusing what a player's own game has decided: that also goes on showing
  * whatever it has once identified, at any distance. Probes are not looked at. */
@@ -49,7 +47,7 @@ bool bc_ship_sees(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 f32 bc_ship_sensor_range(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
 bool bc_ship_sees_target(const bc_ship_state_t *observer, const bc_ship_class_t *cls,
-                         const bc_ship_state_t *target, bool in_nebula, f32 nebula_sensors);
+                         const bc_ship_state_t *target, bool in_nebula, f32 seen_distance);
 
 /* Is the system there, on, and not too damaged? One that is not lets go for good. */
 bool bc_tractor_works(const bc_ship_state_t *ship, const bc_ship_class_t *cls);

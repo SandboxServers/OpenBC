@@ -23,6 +23,8 @@
 #include "openbc/manifest.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
+#include "build_export.h"
+#include "build_id.h"
 #include "openbc/ship_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/combat.h"
@@ -114,6 +116,36 @@ static void posix_signal_handler(int sig)
 
 /* --- Main --- */
 
+/* The commit and its date this was built from. */
+static const char *build_name(void)
+{
+    static const char ours[] = OBC_BUILD_ID, packed[] = OBC_BUILD_EXPORT;
+    if (ours[0]) return ours;
+    return packed[0] != '$' ? packed : "from an unknown commit";
+}
+
+#define SERVER_VERSION "0.1.0"
+
+/* Without what it needs, the server must not stand in any list: it does not start. */
+static void report_missing(bool list, bool data)
+{
+    char here[512] = ".";
+#ifdef _WIN32
+    GetCurrentDirectoryA(sizeof(here), here);
+#else
+    if (!getcwd(here, sizeof(here))) snprintf(here, sizeof(here), ".");
+#endif
+    fprintf(stderr, "openbc-server: not starting.\n");
+    if (data)
+        fprintf(stderr, "  No ship data: looked for data/<version>/manifest.json in %s\n"
+                "  (or give --data <path>)\n", here);
+    if (list)
+        fprintf(stderr, "  No file list: looked for manifests/*.json in %s\n"
+                "  (or give --manifest <path>; --no-checksum runs without file checks)\n",
+                here);
+    fprintf(stderr, "  Start the server from the folder it was unpacked into.\n");
+}
+
 static void usage(const char *prog)
 {
     fprintf(stderr,
@@ -145,6 +177,10 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
+        "                     at each new ship. As the original, and a player who keeps\n"
+        "                     a ship while a dozen others come freezes\n"
+        "  --fresh-music      Do so (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -155,7 +191,8 @@ static void usage(const char *prog)
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
-        "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
+        "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
+        "                     are still answered, so the home network may still find it\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
         "  --console          Take commands typed here: players, kick NAME\n"
         "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
@@ -176,6 +213,7 @@ static void usage(const char *prog)
         "  -q                 Shorthand for --log-level quiet\n"
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
+        "  --version          Say which build this is\n"
         "  -h, --help         Show this help\n",
         prog);
 }
@@ -212,6 +250,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
+    { "--fresh-music", false },
+    { "--no-fresh-music", false },
     { "--friendly-fire", false },
     { "--no-checksum", false },
     { "--no-friendly-fire", false },
@@ -231,19 +271,22 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--config", true },
     { "-h", false },
     { "--help", false },
+    { "--version", false },
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
 /* Refused: a word that is no option, one without its value, or one with an option where
- * its value belongs, a misspelt one ("--password --no-mastre") included. */
+ * its value belongs, a misspelt one ("--password --no-mastre") included; and one given
+ * twice with two values (--master may), where one of them would be lost unsaid. */
 static bool options_known(int argc, char **argv)
 {
-    const char *names[OPTION_COUNT];
+    const char *names[OPTION_COUNT], *had[OPTION_COUNT] = { 0 };
     for (size_t o = 0; o < OPTION_COUNT; o++) names[o] = OPTIONS[o].name;
     for (int i = 1; i < argc; i++) {
-        if (strncmp(argv[i], "--password=", 11) == 0) continue;
+        const bool joined = strncmp(argv[i], "--password=", 11) == 0;
+        const char *word_here = joined ? "--password" : argv[i];
         size_t o = 0;
-        while (o < OPTION_COUNT && strcmp(argv[i], names[o]) != 0) o++;
+        while (o < OPTION_COUNT && strcmp(word_here, names[o]) != 0) o++;
         if (o == OPTION_COUNT) {
             /* Not what follows a '=': that may be a password with its option mistyped. */
             char word[64];
@@ -258,13 +301,19 @@ static bool options_known(int argc, char **argv)
         bool there = i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0;
         for (size_t n = 0; there && n < OPTION_COUNT; n++)
             there = strcmp(argv[i + 1], names[n]) != 0;
+        if (joined) there = true;
         if (!there) {
             fprintf(stderr, "openbc-server: %s wants a value (see --help)%s\n", argv[i],
                     strcmp(argv[i], "--password") != 0 ? "" :
                     "; --password=TEXT takes one that looks like an option");
             return false;
         }
-        i++;
+        const char *value = joined ? argv[i] + 11 : argv[++i];
+        if (had[o] && strcmp(had[o], value) != 0 && strcmp(names[o], "--master") != 0) {
+            fprintf(stderr, "openbc-server: %s is given twice, with two values\n", names[o]);
+            return false;
+        }
+        had[o] = value;
     }
     return true;
 }
@@ -379,6 +428,21 @@ int main(int argc, char **argv)
 
     if (!options_known(argc, argv)) return 1;
 
+    /* Asked before any file is read: a broken server.toml must not be in the way. */
+    for (int i = 1; i < argc; i++) {
+        size_t o = 0;
+        while (o < OPTION_COUNT && strcmp(argv[i], OPTIONS[o].name) != 0) o++;
+        if (o < OPTION_COUNT && OPTIONS[o].value) { i++; continue; }
+        if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
+            usage(argv[0]);
+            return 0;
+        }
+        if (strcmp(argv[i], "--version") == 0) {
+            printf("OpenBC Server " SERVER_VERSION " (%s)\n", build_name());
+            return 0;
+        }
+    }
+
     /* Pre-scan for --config (must resolve before obc_config_load). */
     const char *config_path = "server.toml";
     bool config_asked_for = false;
@@ -420,6 +484,7 @@ int main(int argc, char **argv)
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
+    g_fresh_music    = g_server_cfg.fresh_music;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -524,6 +589,10 @@ int main(int argc, char **argv)
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
             g_clear_wrecks = false;
+        } else if (strcmp(argv[i], "--fresh-music") == 0) {
+            g_fresh_music = true;
+        } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
+            g_fresh_music = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
@@ -569,15 +638,15 @@ int main(int argc, char **argv)
             log_level = LOG_DEBUG;
         } else if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             ++i; /* already handled in pre-scan; consume the argument */
-        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
-            usage(argv[0]);
-            return 0;
+        } else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0 ||
+                   strcmp(argv[i], "--version") == 0) {
+            /* answered above */
         }
     }
 
     /* The command line wins: a master or a LAN port named there switches back on what
      * the file switched off, and --no-master and --no-lan hold whatever else is said. */
-    if (file_no_gamespy && !cli_master_seen) no_master = true;
+    if ((file_no_gamespy || !g_server_cfg.gamespy_public) && !cli_master_seen) no_master = true;
     if (file_no_lan && !cli_lan_port_seen) no_lan = true;
 
     /* Issue #203: configure friendly-fire tracking from config (CLI flags
@@ -651,6 +720,10 @@ int main(int argc, char **argv)
 
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
+    char started[128];
+    snprintf(started, sizeof(started), "OpenBC Server " SERVER_VERSION " (%s)", build_name());
+    bc_log_mark(started);               /* at every level: the file is appended to */
+    LOG_INFO("init", "%s", started);
 
     /* The game's own port answers LAN queries too. */
     if (no_lan && port == lan_port) {
@@ -766,11 +839,7 @@ int main(int argc, char **argv)
         }
     }
 
-    if (!g_manifest_loaded && !g_no_checksum) {
-        LOG_WARN("init", "No manifest loaded, running in permissive mode");
-        LOG_WARN("init", "  Use --manifest <path> to enable checksum validation");
-        g_no_checksum = true;
-    }
+    const bool no_list = !g_manifest_loaded && !g_no_checksum;
     TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
         TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
         TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
@@ -888,7 +957,14 @@ int main(int argc, char **argv)
 #endif
     }
 
-    if (data_path) {
+    if (no_list || !data_path) {
+        report_missing(no_list, !data_path);
+        bc_log_mark("not starting: no ship data or no file list");
+        bc_log_shutdown();
+        return 1;
+    }
+
+    {
         bool ok = data_is_dir
             ? bc_registry_load_dir(&g_registry, data_path)
             : bc_registry_load(&g_registry, data_path);
@@ -930,9 +1006,14 @@ int main(int argc, char **argv)
     /* What the mission is, by the data if that says so */
     char why[700];
     if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
-        LOG_ERROR("init", "Cannot play %s: %s. Choose another mission with -m, or data that "
-                  "has this one with --data (tools/mod_data.py makes it from a modded game, "
-                  "and its report.txt says what it left out)", g_map_name, why);
+        fprintf(stderr, "openbc-server: not starting.\n"
+                "  Cannot play %s: %s.\n"
+                "  (choose another mission with -m, or give data that has this one with --data;\n"
+                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
+                "  left out)\n", g_map_name, why);
+        char mark[900];
+        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
+        bc_log_mark(mark);
         bc_log_shutdown();
         return 1;
     }
@@ -1070,6 +1151,10 @@ int main(int argc, char **argv)
         if (g_masters.count > 0)
             bc_master_probe(&g_masters, &g_socket, &g_info);
     }
+    const char *unchecked_and_listed = g_no_checksum && g_masters.count > 0
+        ? "Players' files are not checked, and the server is on the public list" : NULL;
+    if (unchecked_and_listed)
+        LOG_WARN("init", "%s", unchecked_and_listed);
 
 #ifdef _WIN32
     /* Create shutdown synchronization event (manual reset, initially unsignaled) */
@@ -1090,17 +1175,13 @@ int main(int argc, char **argv)
 #endif
 
     /* Startup banner (raw printf, not a log message) */
-    printf("OpenBC Server v0.1.0\n");
+    printf("OpenBC Server " SERVER_VERSION " (%s)\n", build_name());
     printf("Listening on port %u (%d max players)\n", port, g_info.maxplayers);
     printf("Server name: %s | System: %s (%s)\n", name,
            g_info.system, g_info.mapname);
     printf("Collision damage: %s\n", g_collision_dmg ? "on" : "off");
     printf("Score mode: %s\n", g_use_score_limit ? "score-limit" : "frag-limit");
-    if (g_manifest_loaded) {
-        printf("Checksum validation: on (manifest loaded)\n");
-    } else {
-        printf("Checksum validation: off (no manifest, permissive mode)\n");
-    }
+    printf("Checksum validation: %s\n", g_no_checksum ? "off (--no-checksum)" : "on");
     if (g_registry_loaded) {
         printf("Damage authority: server (%d ships, %d projectiles)\n",
                g_registry.ship_count, g_registry.projectile_count);
@@ -1120,6 +1201,8 @@ int main(int argc, char **argv)
                 printf("  + %s\n", g_masters.entries[i].hostname);
         }
     }
+    if (unchecked_and_listed)
+        printf("Note: %s.\n", unchecked_and_listed);
     printf("Press Ctrl+C to stop.\n\n");
     fflush(stdout);     /* only bc_log() does it by itself */
 
@@ -1301,16 +1384,17 @@ int main(int argc, char **argv)
                      * Fixed-step accumulator, mirroring the power 1 Hz gate;
                      * power_level is sampled per fixed step so charge rate
                      * stays correct while value updates happen at 3 Hz. */
+                    f32 cannons_dt = 0.0f;
                     p->ship.weapon_tick_accum += dt;
                     while (p->ship.weapon_tick_accum >= BC_WEAPON_TICK_INTERVAL) {
                         p->ship.weapon_tick_accum -= BC_WEAPON_TICK_INTERVAL;
-                        bc_combat_charge_tick(&p->ship, cls, 1.0f,
-                                              BC_WEAPON_TICK_INTERVAL);
+                        cannons_dt += BC_WEAPON_TICK_INTERVAL;
                         bc_combat_torpedo_tick(&p->ship, cls,
                                                BC_WEAPON_TICK_INTERVAL);
                     }
 
                     bc_phaser_hold_step(i, dt);
+                    bc_combat_charge_step(&p->ship, cls, 1.0f, cannons_dt);
 
                     /* Cloak state machine (energy-failure auto-decloak) */
                     f32 clk_eff = bc_powered_efficiency(&p->ship, cls, "cloak");

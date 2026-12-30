@@ -182,9 +182,9 @@ def log_rows(folder, species):
     chosen.sort()
 
     def flown(name, when):
-        """The species of the ship of that name first seen then."""
+        """The species number of the ship of that name first seen then."""
         found = [s for t, player, s in chosen if player == name and t <= when + 1.0]
-        return species.get(found[-1]) if found else None
+        return found[-1] if found else None
 
     run = run_name(folder)      # as our own server and bots call it
     scene, told_of = "", {"from": "pilot log"}
@@ -215,11 +215,13 @@ def log_rows(folder, species):
 
         yield row(float(said[0][1]), "producer.start", {}, told_of)
         for field in said:
-            out = event(field, of.get, ships, waiting, seen)
+            out = event(field, lambda obj: species.get(of.get(obj)), ships, waiting, seen)
             if field[2] == "ship" and len(field) >= 16:
                 number = int(field[4]) & 0xFFFFFFFF
                 if number not in of:        # a number is a new ship's when first seen
                     of[number] = flown(field[3], float(field[1]))
+                if out and of[number] is not None:      # the number stands for a mod's too
+                    out[1]["species"] = of[number]
             if out:
                 yield row(float(field[1]), *out)
         yield row(float(said[-1][1]), "telemetry.end", {"told": seq + 1, "lost": 0}, {})

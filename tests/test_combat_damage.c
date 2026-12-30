@@ -800,16 +800,48 @@ TEST(a_box_of_no_size_is_refused)
  * again, as it does for a stock ship. */
 TEST(a_hit_without_a_hull_shape_counts_in_full)
 {
-    static const struct { f32 damage, shields_lost; bool hurt; f32 shields, hull; } HITS[] = {
-        { 100.0f, 100.0f, false, 100.0f,   0.0f },      /* the shield stops it */
-        { 100.0f,  60.0f, true,  100.0f,  40.0f },      /* it goes through */
-        { 100.0f,   0.0f, true,    0.0f, 100.0f },      /* there is none, or no hull is left */
-        { 100.0f,   0.0f, false,   0.0f,   0.0f },      /* it did nothing */
+    static const struct { f32 damage, shields_lost; bool hurt; f32 again, shields, hull; } HITS[] = {
+        { 100.0f, 100.0f, false,  0.0f, 100.0f,   0.0f },   /* the shield stops it */
+        { 100.0f,  60.0f, true,   0.0f, 100.0f,  40.0f },   /* it goes through */
+        { 100.0f,   0.0f, true,   0.0f,   0.0f, 100.0f },   /* there is none */
+        { 100.0f,   0.0f, true,  30.0f,   0.0f, 130.0f },   /* and a system is lost */
+        { 100.0f,   0.0f, false,  0.0f,   0.0f,   0.0f },   /* it did nothing */
     };
     for (size_t i = 0; i < sizeof(HITS) / sizeof(HITS[0]); i++) {
         bc_hits_t hits = { 0 };
-        bc_combat_count_hit(&hits, HITS[i].damage, HITS[i].shields_lost, HITS[i].hurt);
+        bc_combat_count_hit(&hits, HITS[i].damage, HITS[i].shields_lost, HITS[i].hurt,
+                            HITS[i].again);
         ASSERT(hits.shields == HITS[i].shields && hits.hull == HITS[i].hull);
+    }
+}
+
+/* With the shields down, what a lost system had no health for hits once more, with a hull
+ * shape or without. Through a shield it does not. */
+TEST(a_lost_system_passes_the_rest_on_without_a_hull_shape_too)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 1);
+    ASSERT(cls != NULL);
+    int part = -1;
+    for (int i = 0; i < cls->subsystem_count && part < 0; i++)
+        if (strcmp(cls->subsystems[i].type, "sensor") == 0) part = i;
+    ASSERT(part >= 0);
+    for (int up = 0; up < 2; up++) {
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, cls, 0, 0x40000000, 2, 0);
+        for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
+            ship.shield_hp[f] = up ? cls->shield_hp[f] : 0.0f;
+        ship.subsystem_hp[part] = 40.0f;
+        f32 hull = ship.hull_hp;
+        bc_vec3_t ahead = { 0.0f, 100.0f, 0.0f };
+        f32 again = bc_combat_apply_weapon(&ship, cls, 100.0f, 0.01f, ahead,
+                                           cls->subsystems[part].damage_point);
+        if (up) {
+            ASSERT(again == 0.0f);
+        } else {
+            ASSERT(ship.subsystem_hp[part] == 0.0f);
+            ASSERT(fabsf(again - 60.0f) < 0.01f);
+            ASSERT(fabsf(hull - ship.hull_hp - 160.0f) < 0.05f);
+        }
     }
 }
 
@@ -843,4 +875,5 @@ TEST_MAIN_BEGIN()
     RUN(a_box_of_no_size_is_refused);
     RUN(a_coarse_shape_has_no_gaps);
     RUN(a_hit_without_a_hull_shape_counts_in_full);
+    RUN(a_lost_system_passes_the_rest_on_without_a_hull_shape_too);
 TEST_MAIN_END()

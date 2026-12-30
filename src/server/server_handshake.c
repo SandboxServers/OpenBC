@@ -185,6 +185,16 @@ void bc_start_checksums(int slot)
 /* In what is told: [player][address:4], then the name */
 #define IDENTITY_NAME 5
 
+/* The address a player is told under: one of its own, made from its seat, in a range no
+ * host has (240.0.0.0/8). Neither the one it says it has nor the one it comes from is
+ * passed on; the games talk through the server. */
+static void told_address(u8 address[4], int seat)
+{
+    address[0] = 240;
+    address[1] = address[2] = 0;
+    address[3] = (u8)seat;
+}
+
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
 {
@@ -242,12 +252,13 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         d[1] = 0x01;
         d[2] = 0x00;
         d[3] = (u8)bc_player_id_of(&g_player_ids, slot);
-        memcpy(d + 4, &peer->addr.ip, 4);
         d[8] = 'P';  d[9] = 0;
         d[10] = (u8)('0' + slot);  d[11] = 0;
         d[12] = 0;   d[13] = 0;
         peer->keepalive_len = 14;
     }
+    if (peer->keepalive_len >= 8)
+        told_address(peer->keepalive_data + 4, slot);
     if (!first) return;
     u8 asked[sizeof(peer->keepalive_data)];         /* the name as it came */
     int asked_len = peer->keepalive_len;
@@ -579,7 +590,7 @@ static void tell_of_leaver(int slot, bool timed_out)
     const u8 id = (u8)bc_player_id_of(&g_player_ids, slot);
     const u8 boot[2] = { BC_BOOT_TIMED_OUT, id };
     u8 goodbye[5] = { id, 0, 0, 0, 0 };
-    memcpy(goodbye + 1, &g_peers.peers[slot].addr.ip, 4);
+    told_address(goodbye + 1, slot);
 
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i == slot || g_peers.peers[i].state < PEER_WAITING) continue;

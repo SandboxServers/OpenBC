@@ -31,12 +31,14 @@ function stardate(at) {
 }
 const logDay = at => new Date(at * 1000).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'});
 const inline = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+// A line "! one.svg two.svg | what they show": pictures side by side, or one below the other on a phone.
+const picture = t => { const [files, says] = t.slice(2).split(' | '); return `<figure><div>${files.split(' ').map((f, i) => `<img src="log/${esc(f)}" alt="${i ? '' : esc(says)}" loading="lazy">`).join('')}</div><figcaption>${inline(says)}</figcaption></figure>`; };
 const stateOf = e => S.pulls?.pulls?.find(p => p.number === e.pr)?.state || e.state;       // GitHub's word is newer than the file's
 const STATE = {open: 'Not in the server yet', closed: 'Not used'};
 function logEntry(e, short) {
   const change = e.pr ? repoUrl() ? out(`${repoUrl()}/pull/${e.pr}`, `Change #${e.pr}`) : `Change #${e.pr}` : '<b>Milestone</b>', state = e.pr && STATE[stateOf(e)];
   return `<article class="clog${e.pr ? '' : ' mile'}" id="log-${esc(e.id)}"><p class="when">Stardate <span class="num">${stardate(e.at)}</span> · ${esc(logDay(e.at))} · ${change}${state ? ` · <span class="warn">${state}</span>` : ''}</p>
-    <h3>${short ? `<a href="#log/${esc(e.id)}" data-f="le${esc(e.id)}">${inline(e.title)}</a>` : inline(e.title)}</h3><p class="gist">${inline(e.gist)}</p>${short ? '' : e.text.map(t => `<p>${inline(t)}</p>`).join('') + (e.note.length ? `<aside><b>Developers’ note</b>${e.note.map(t => `<p>${inline(t)}</p>`).join('')}</aside>` : '')}</article>`;
+    <h3>${short ? `<a href="#log/${esc(e.id)}" data-f="le${esc(e.id)}">${inline(e.title)}</a>` : inline(e.title)}</h3><p class="gist">${inline(e.gist)}</p>${short ? '' : e.text.map(t => t.startsWith('! ') ? picture(t) : `<p>${inline(t)}</p>`).join('') + (e.note.length ? `<aside><b>Developers’ note</b>${e.note.map(t => `<p>${inline(t)}</p>`).join('')}</aside>` : '')}</article>`;
 }
 const logPath = () => { try { return decodeURIComponent(location.hash.slice(1).split('/')[1] || ''); } catch { return ''; } };
 const chapterOf = id => LOG?.find(c => c.id === id || c.entries.some(e => e.id === id));
