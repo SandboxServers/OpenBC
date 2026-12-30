@@ -180,6 +180,60 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+typedef struct { u8 side[256]; } sides_t;         /* by player number: team + 1 */
+
+static void hear_sides(void *ctx, const u8 *msg, int len)
+{
+    sides_t *s = ctx;
+    if (len >= 6 && msg[0] == BC_MSG_TEAM_MESSAGE && msg[5] < 2)
+        s->side[msg[1]] = (u8)(msg[5] + 1);
+    if (len >= 18 && msg[0] == BC_MSG_SCORE_INIT && msg[17] < 2)
+        s->side[msg[1]] = (u8)(msg[17] + 1);
+}
+
+/* In a team mission the captains take sides, as many on one as on the other. */
+TEST(captains_take_both_sides_of_a_team_mission)
+{
+    static bc_test_client_t a;
+    static sides_t sides;
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false, a_ok = false;
+    int fail = 0, on[2] = { 0, 0 };
+
+    FILE *toml = fopen("test_captain_teams.toml", "w");
+    CHECK(toml != NULL);
+    fputs("[game]\nmap = \"Multiplayer.Episode.Mission2.Mission2\"\n", toml);
+    fclose(toml);
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--config";
+    g_test_server_args[1] = "test_captain_teams.toml";
+    g_test_server_args[2] = "--captains";
+    g_test_server_args[3] = "6";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(names_within(6, 30000));
+    Sleep(3000);
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, &sides));
+    a_ok = true;
+    test_client_drain(&a, 3000);
+    for (int i = 0; i < 256; i++)
+        if (sides.side[i]) on[sides.side[i] - 1]++;
+    printf("(%d and %d) ", on[0], on[1]);
+    CHECK(on[0] == 3 && on[1] == 3);
+
+cleanup:
+    if (a_ok) test_client_disconnect(&a);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    remove("test_captain_teams.toml");
+    ASSERT(fail == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
+    RUN(captains_take_both_sides_of_a_team_mission);
 TEST_MAIN_END()

@@ -125,7 +125,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'end_game_locked|send_end_game|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open', 'round'),
     # only with --captains
-    (r'captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
+    (r'bc_captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),

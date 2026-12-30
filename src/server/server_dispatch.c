@@ -416,7 +416,7 @@ static void end_or_say_again(i32 reason, const char *why)
 }
 
 /* Captains with no person among them: no limit ends their round. */
-static bool captains_alone(void)
+bool bc_captains_alone(void)
 {
     if (bc_captains_seats() <= 0) return false;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -466,15 +466,15 @@ i32 bc_next_ship_number(int seat)
 }
 
 /* The round's time stands still while the captains are alone in it. */
-void bc_hold_round_clock(f32 step)
+void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
 {
-    if (captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
-        g_round_end_time += step;
+    if (bc_captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
+        g_round_end_time += now - before + dropped;     /* the time that went by */
 }
 
 void bc_check_time_limit(void)
 {
-    if (captains_alone()) return;
+    if (bc_captains_alone()) return;
     if (g_game_ended || g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
     if (bc_server_ships_dying()) return;
     end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
@@ -549,7 +549,7 @@ bool bc_mission_limit_rules(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_frag_limit <= 0 || bc_server_ships_dying() || captains_alone()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying() || bc_captains_alone()) return;
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
@@ -1227,7 +1227,8 @@ void bc_keep_empty_server_open(void)
     if (g_game_ended) {
         LOG_INFO("game", "Everybody has left: ready for a new round");
         reset_round_for_restart();
-    } else if (g_time_limit > 0) {
+    } else if (g_time_limit > 0 && bc_captains_seats() <= 0) {
+        /* With captains the clock is held while nobody is here: what is left stays. */
         g_round_end_time = g_game_time + (f32)g_time_limit * 60.0f;
     }
 }
@@ -1258,7 +1259,9 @@ static void start_new_round(void)
  * one who was in this round finds it as it is. Called before that person has a seat. */
 void bc_round_for_first_person(u32 ip)
 {
-    if (captains_alone() && (g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip))
+    if (!bc_captains_alone()) return;
+    /* A round without its starbase is over for a person, whoever was in it before. */
+    if (g_base_lost || ((g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip)))
         start_new_round();
 }
 
