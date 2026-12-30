@@ -119,6 +119,12 @@ typedef struct {
     obc_module_cfg_t modules[OBC_CFG_MODULES_MAX];
     int              module_count;
 
+    /* [rcon]: off without a port and a secret */
+    int      rcon_port;
+    char     rcon_secret_file[260];
+    char     rcon_bind[20];           /* empty: 127.0.0.1 */
+    bool     rcon_allow_public;
+
     bool refused;             /* a file was given that may not be run with */
 } obc_server_cfg_t;
 

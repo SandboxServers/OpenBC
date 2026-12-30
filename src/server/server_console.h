@@ -4,8 +4,8 @@
 #include <stdbool.h>
 
 /*
- * The owner's commands, typed into the running server (--console): "players" and
- * "kick NAME". A thread of its own waits for the keyboard; the server's thread does
+ * The owner's commands, typed into the running server (--console): those of
+ * server_admin.h. A thread of its own waits for the keyboard; the server's thread does
  * what was typed.
  */
 

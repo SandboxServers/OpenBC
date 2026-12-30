@@ -3,6 +3,7 @@
 #include "test_util.h"
 #include "openbc/log.h"
 #include "openbc/server_state.h"
+#include "server_admin.h"
 #include "server_console.h"
 #include <stdio.h>
 #include <string.h>
@@ -108,6 +109,28 @@ TEST(answers_wait_for_nobody_and_carry_no_escape_codes)
     ASSERT(bc_console_do("kick Ali ce_"));
 }
 
+/* An announced shutdown ends the server when its time is over, and not once called off. */
+TEST(an_announced_shutdown_can_be_called_off)
+{
+    bc_log_init(LOG_WARN, NULL);
+    g_running = true;
+    ASSERT(!bc_console_do("shutdown soon") && !bc_console_do("shutdown -1") &&
+           !bc_console_do("shutdown 3601") && !bc_console_do("shutdown cancel"));
+    ASSERT(bc_console_do("shutdown 90 update"));
+    bc_admin_tick(bc_ms_now() + 80000);
+    ASSERT(g_running);
+    ASSERT(bc_console_do("shutdown cancel"));
+    bc_admin_tick(bc_ms_now() + 100000);
+    ASSERT(g_running);
+    ASSERT(bc_console_do("shutdown 5"));
+    bc_admin_tick(bc_ms_now() + 4000);
+    ASSERT(g_running);
+    bc_admin_tick(bc_ms_now() + 5001);
+    ASSERT(!g_running);
+    g_running = true;
+}
+
 TEST_MAIN_BEGIN()
     RUN(answers_wait_for_nobody_and_carry_no_escape_codes);
+    RUN(an_announced_shutdown_can_be_called_off);
 TEST_MAIN_END()

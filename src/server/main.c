@@ -14,7 +14,9 @@
 #include "openbc/server_mode.h"
 #include "server_ships.h"
 #include "server_rotation.h"
+#include "server_admin.h"
 #include "server_console.h"
+#include "server_rcon.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
@@ -218,7 +220,13 @@ static void usage(const char *prog)
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
         "                     are still answered, so the home network may still find it\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --console          Take commands typed here: players, kick NAME\n"
+        "  --console          Take commands typed here: players, kick NAME, say TEXT...\n"
+        "  --rcon <port>      The same commands over TCP, from tools/rcon.py; needs a\n"
+        "                     secret of 16 bytes or more, from --rcon-secret-file or the\n"
+        "                     environment variable OPENBC_RCON_SECRET\n"
+        "  --rcon-secret-file <path>\n"
+        "  --rcon-bind <ip>   Where --rcon listens (default 127.0.0.1: reach it by ssh)\n"
+        "  --rcon-allow-public  Listen elsewhere than 127.0.0.1, without encryption\n"
         "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -250,6 +258,10 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "-m", true },
     { "--password", true },
     { "--console", false },
+    { "--rcon", true },
+    { "--rcon-secret-file", true },
+    { "--rcon-bind", true },
+    { "--rcon-allow-public", false },
     { "--banlist", true },
     { "--max", true },
     { "--captains", true },
@@ -449,6 +461,9 @@ int main(int argc, char **argv)
     u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
     bool console = false;
+    int rcon_port = 0;
+    const char *rcon_secret_file = NULL, *rcon_bind = NULL;
+    bool rcon_allow_public = false;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -573,6 +588,16 @@ int main(int argc, char **argv)
             g_password = argv[i] + 11;
         } else if (strcmp(argv[i], "--console") == 0) {
             console = true;
+        } else if (strcmp(argv[i], "--rcon") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--rcon", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            rcon_port = (int)n;
+        } else if (strcmp(argv[i], "--rcon-secret-file") == 0 && i + 1 < argc) {
+            rcon_secret_file = argv[++i];
+        } else if (strcmp(argv[i], "--rcon-bind") == 0 && i + 1 < argc) {
+            rcon_bind = argv[++i];
+        } else if (strcmp(argv[i], "--rcon-allow-public") == 0) {
+            rcon_allow_public = true;
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
@@ -724,6 +749,38 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
+    /* Read before any child is started: none gets the secret. */
+    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
+    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
+        rcon_secret_file = g_server_cfg.rcon_secret_file;
+    if (!rcon_bind)
+        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
+    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
+    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
+    int rcon_secret_len = 0;
+    u32 rcon_ip = 0;
+    {
+        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
+                                           rcon_secret, &rcon_secret_len);
+        if (rcon_port) {
+            unsigned a, b, c, d;
+            char more;
+            if (!wrong && !rcon_secret_len)
+                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
+            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                wrong = "--rcon-bind wants an address like 127.0.0.1";
+            } else {
+                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
+            }
+            if (wrong) {
+                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                return 1;
+            }
+        }
+    }
+
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1170,6 +1227,22 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    if (rcon_port) {
+        const bc_rcon_cfg_t rcon = { rcon_ip, (u16)rcon_port, rcon_allow_public,
+                                     rcon_secret, rcon_secret_len, bc_admin_do };
+        const char *wrong = bc_rcon_start(&rcon);
+        memset(rcon_secret, 0, sizeof(rcon_secret));
+        if (wrong) {
+            fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+            LOG_ERROR("init", "Remote administration on port %d: %s", rcon_port, wrong);
+            bc_net_shutdown();
+            bc_log_shutdown();
+            return 1;
+        }
+        LOG_INFO("init", "Remote administration on %s:%d", rcon_bind, rcon_port);
+    }
+    bc_admin_set_build(build_name());
+
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
      * Non-fatal if port is in use (e.g., another server instance).
@@ -1452,6 +1525,8 @@ int main(int argc, char **argv)
 
             /* === Simulation tick (every 100ms when registry loaded) === */
             bc_console_tick();
+            bc_admin_tick(now);
+            bc_rcon_tick(now);
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
@@ -1757,6 +1832,7 @@ int main(int argc, char **argv)
         bc_socket_close(&g_query_socket);
         g_query_socket_open = false;
     }
+    bc_rcon_stop();
     bc_socket_close(&g_socket);
 
     /* Release Winsock */

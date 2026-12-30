@@ -150,6 +150,25 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
     }
 }
 
+static void process_rcon_section(toml_table_t *root, obc_server_cfg_t *cfg)
+{
+    toml_table_t *rcon = toml_table_table(root, "rcon");
+    if (!rcon) return;
+    take_int(cfg, rcon, "rcon", "port", 1, OBC_PORT_MAX, false, &cfg->rcon_port);
+    toml_value_t value = toml_table_string(rcon, "secret_file");
+    if (value.ok) {
+        str_copy(cfg->rcon_secret_file, sizeof(cfg->rcon_secret_file), value.u.s);
+        free(value.u.s);
+    }
+    value = toml_table_string(rcon, "bind");
+    if (value.ok) {
+        str_copy(cfg->rcon_bind, sizeof(cfg->rcon_bind), value.u.s);
+        free(value.u.s);
+    }
+    value = toml_table_bool(rcon, "allow_public");
+    if (value.ok) cfg->rcon_allow_public = value.u.b != 0;
+}
+
 static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     toml_table_t *game = toml_table_table(root, "game");
@@ -640,6 +659,7 @@ static void warn_unused(const obc_server_cfg_t *cfg, const toml_table_t *root,
 static void process_toml(toml_table_t *root, obc_server_cfg_t *cfg)
 {
     process_server_section(root, cfg);
+    process_rcon_section(root, cfg);
     process_game_section(root, cfg);
     process_data_section(root, cfg);
     process_gamespy_section(root, cfg);
