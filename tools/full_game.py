@@ -105,6 +105,44 @@ def classes_and_starts(path, people=("Alpha", "Beta")):
     return doubled, inside
 
 
+def scores_against(folder):
+    """The deaths each client's score list gives, by name, against the deaths our server
+    logged, round by round: what the client last showed against what had happened."""
+    log = os.path.join(folder, "server.log")
+    rounds = [collections.Counter()]
+    with open(log, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if "[game] Next round" in line:
+                rounds.append(collections.Counter())
+            got = re.search(r"\[combat\] (.+?) destroyed by \S+ from ", line)
+            if got:
+                rounds[-1][got[1]] += 1
+    for path in sorted(glob.glob(os.path.join(folder, "alpha*.log")) +
+                       glob.glob(os.path.join(folder, "beta*.log"))):
+        names, deaths, tables, shown = {}, {}, collections.defaultdict(str), []
+        over = 0
+        for _, _, kind, rest in pilot_lines(path):
+            if kind == "players" and rest:
+                names.update(x.split(":", 1) for x in rest[0].split(",") if ":" in x)
+            elif kind == "table" and len(rest) > 1:
+                tables[rest[0]] += rest[1]
+            elif kind == "scores" and rest:
+                parts = rest[0].split()
+                table = tables.get("1") or (parts[1] if len(parts) > 1 else "")
+                deaths = {names.get(k, k): int(v) for k, v in
+                          (x.split(":") for x in table.strip(",").split(",") if ":" in x)}
+                tables.clear()
+            elif kind == "state" and rest and rest[0] == "round over":
+                over += 1
+                shown.append(dict(deaths))
+        shown.append(dict(deaths))
+        for n, table in enumerate(shown[:len(rounds)]):
+            wrong = {k: (table.get(k, 0), rounds[n][k]) for k in set(table) | set(rounds[n])
+                     if table.get(k, 0) != rounds[n][k]}
+            yield (os.path.basename(path)[:-4], n + 1, sum(table.values()),
+                   sum(rounds[n].values()), over, wrong)
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -132,6 +170,13 @@ def main():
             doubled, inside = classes_and_starts(log)
             print(f"  two captains in one class at once: {len(doubled)} {'; '.join(doubled[:3])}")
             print(f"  collisions within 5 s of a spawn: {len(inside)} {'; '.join(inside[:3])}")
+            for name, n, seen, truth, over, wrong in scores_against(folder):
+                print(f"  round {n} on {name}: deaths in its score list {seen}, on the server {truth}; "
+                      f"differ: {dict(list(wrong.items())[:4]) or 'none'}")
+            with open(log, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            print(f"  next rounds begun by the server: {text.count('[game] Next round')}; "
+                  f"Beta's name taken {len(re.findall('player name: Beta', text))} times")
             for line in refused[:5]:
                 print("     ", line)
             for line in ticks[-5:]:
