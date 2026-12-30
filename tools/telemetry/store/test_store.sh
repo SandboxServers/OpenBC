@@ -166,6 +166,22 @@ n = m.lines_in(who, files); print(n, m.hand_in(who, files, "handed/try1", n))' "
     rm rows.jsonl half.jsonl.zst whole.jsonl.zst writer.json
 fi
 
+# The check is stored but its note in the manifest is not: what was wanted is still wanted.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('unnoted', 'test')"
+fill 0 unnoted
+sh cap.sh >/dev/null
+ask "DELETE FROM openbc.manifest WHERE run = 'unnoted'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'unnoted' AND event = 'kill' SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+check "a check whose note failed is remembered" "3	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'unnoted'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'unnoted' SETTINGS mutations_sync = 1"
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'unnoted'"; done
+
+ask "INSERT INTO openbc.manifest (run, proc, source, event, rows, first_seq, last_seq)
+     VALUES ('unseen', 1, 'server', 'tick', 10, 1, 10)"
+check "a kept flight not yet counted is listed" "1	1	0" "SELECT count(), countIf(complete IS NULL), max(toUnixTimestamp(checked)) FROM openbc.kept_check WHERE run = 'unseen'"
+ask "DELETE FROM openbc.manifest WHERE run = 'unseen'"
+
 # A reserve of more than half the free disk is not yet a full disk.
 free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")
 KEEP_FREE_GB=$((free * 6 / 10)) sh setup.sh >/dev/null

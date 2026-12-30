@@ -183,10 +183,18 @@ CREATE TABLE IF NOT EXISTS openbc.kept_seen
 ENGINE = ReplacingMergeTree(ts)
 ORDER BY (run, proc, source, event);
 
+-- A flight in the manifest that no check has counted yet, as on a store just brought up to
+-- date, is listed too: neither whole nor damaged (NULL), checked at 0.
 CREATE OR REPLACE VIEW openbc.kept_check DEFINER = admin SQL SECURITY DEFINER AS
-SELECT run, proc, source, event, rows_wanted, rows_here, rows_here >= rows_wanted AS complete,
-       ts AS checked
-FROM openbc.kept_seen FINAL;
+SELECT run, proc, source, event, rows_wanted, toNullable(rows_here) AS rows_here,
+       toNullable(rows_here >= rows_wanted) AS complete, ts AS checked
+FROM openbc.kept_seen FINAL
+UNION ALL
+SELECT run, proc, source, event, max(rows), CAST(NULL, 'Nullable(UInt64)'),
+       CAST(NULL, 'Nullable(UInt8)'), toDateTime(0, 'UTC')
+FROM openbc.manifest
+WHERE (run, proc, event) NOT IN (SELECT run, proc, event FROM openbc.kept_seen)
+GROUP BY run, proc, source, event;
 
 -- The flights kept whole: evidence in docs/validation, crashes, differences.
 -- cap.sh adds those the flights and verdicts tables name; anybody who writes may add more.
