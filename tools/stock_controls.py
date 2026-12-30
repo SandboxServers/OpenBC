@@ -1066,8 +1066,9 @@ def run(a):
                 if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
                     step[n]["heard"] = heard(g)
             if setup.get("memory") and os.name == "nt":
-                step["memory"] = {n: stock_lab.private_bytes(g.let_go.job)
-                                  for n, g in sides.items() if getattr(g, "let_go", None)}
+                step["memory"] = {
+                    n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
+                    else f"no job: {type(g).__name__}" for n, g in sides.items()}
             done.append(step)
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)

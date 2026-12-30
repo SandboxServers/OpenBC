@@ -1275,8 +1275,10 @@ static int send_mission_init(int peer_slot)
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
+    /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
+    int time_limit = bc_rotation_on() ? -1 : g_time_limit;
     int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
-                                        g_time_limit, end_time, g_frag_limit);
+                                        time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return -1;
     if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
     LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
@@ -3318,6 +3320,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
         bc_mission_init_queued(peer_slot, send_mission_init(peer_slot));
+        if (first_join) bc_rotation_joined(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep

@@ -8,6 +8,9 @@
 #include "openbc/log.h"
 #include "openbc/server_state.h"
 #include "openbc/world.h"
+#include "server_admin.h"
+
+static const int WARN_MINUTES[] = { 10, 5, 1 };
 
 static int  g_listed[BC_ROTATION_MAX];
 static int  g_count;
@@ -17,6 +20,7 @@ static int  g_left_count_maps;
 static int  g_next;                     /* in order: where the list goes on */
 static int  g_queued;                   /* 0 = none */
 static int  g_drawn;                    /* the list's next, once asked for; 0 = none */
+static bool g_moved;                    /* the map was changed while running */
 static char g_data_dir[512];
 
 static bool map_exists(int system)
@@ -28,6 +32,7 @@ static bool map_exists(int system)
 bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size)
 {
     g_count = g_next = g_left_count_maps = g_queued = g_drawn = 0;
+    g_moved = false;
     g_shuffled = shuffled;
     if (!list || !*list) return true;
     const char *at = list;
@@ -131,6 +136,57 @@ bool bc_rotation_advance(void)
     if (!g_queued) g_drawn = 0;
     g_queued = 0;
     if (!system || system == g_system_index || !play(system)) return false;
+    g_moved = true;
     LOG_INFO("game", "Next map: %d, %s", system, g_info.system);
     return true;
+}
+
+bool bc_rotation_on(void)
+{
+    return g_count > 0 || g_moved;
+}
+
+/* Seconds left in the round, below zero where there is no limit or the round is over. */
+static float seconds_left(void)
+{
+    if (g_time_limit <= 0 || g_round_end_time < 0.0f || g_game_ended) return -1.0f;
+    return g_round_end_time - g_game_time;
+}
+
+void bc_rotation_joined(int seat)
+{
+    float left = seconds_left();
+    if (!bc_rotation_on() || left < 0.0f) return;
+    int minutes = (int)((left + 59.0f) / 60.0f);
+    char line[64];
+    snprintf(line, sizeof(line), "%d minute%s left in this round", minutes,
+             minutes == 1 ? "" : "s");
+    bc_server_say(seat, line);
+}
+
+void bc_rotation_tick(void)
+{
+    static float before = -1.0f;
+    static bool ended;
+    float left = seconds_left();
+    if (bc_rotation_on()) {
+        for (size_t i = 0; i < sizeof(WARN_MINUTES) / sizeof(WARN_MINUTES[0]); i++) {
+            float at = (float)WARN_MINUTES[i] * 60.0f;
+            /* Passed just now, in a round longer than that. */
+            if (WARN_MINUTES[i] >= g_time_limit || before <= at || left > at || left < 0.0f)
+                continue;
+            char line[64];
+            snprintf(line, sizeof(line), "%d minute%s left", WARN_MINUTES[i],
+                     WARN_MINUTES[i] == 1 ? "" : "s");
+            bc_server_say(0, line);
+        }
+        if (g_game_ended && !ended) {
+            char line[96];
+            snprintf(line, sizeof(line), "Round over. Next map: %s",
+                     g_system_table[bc_rotation_next()].name);
+            bc_server_say(0, line);
+        }
+    }
+    before = left;
+    ended = g_game_ended;
 }

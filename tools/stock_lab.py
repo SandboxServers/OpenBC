@@ -126,9 +126,10 @@ def start_with_us(command, **how):
     return process, let_go
 
 
-def private_bytes(job):
-    """The private memory of all that runs in a job of start_with_us, in bytes; None
-    where Windows will not say."""
+def job_memory(job):
+    """The memory of all that runs in a job of start_with_us, in bytes: "commit" (what it
+    has of the page file) and "working" (what of it is in memory); where Windows will
+    not say, text naming the step that failed and its error."""
     import ctypes
     from ctypes import wintypes
 
@@ -140,7 +141,7 @@ def private_bytes(job):
         _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + \
                    [(x, ctypes.c_size_t) for x in "abcdefghi"]
 
-    kernel = ctypes.WinDLL("kernel32")
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int,
                                                  ctypes.c_void_p, wintypes.DWORD,
                                                  ctypes.c_void_p)
@@ -151,17 +152,22 @@ def private_bytes(job):
     ids = Ids()
     if not kernel.QueryInformationJobObject(job, 3, ctypes.byref(ids), ctypes.sizeof(ids),
                                             None):
-        return None
-    total = 0
+        return f"job not listed, error {ctypes.get_last_error()}"
+    commit = working = 0
+    why = f"{ids.listed} processes in the job"
     for pid in ids.ids[:ids.listed]:
         handle = kernel.OpenProcess(0x1000, False, pid)     # limited query
         if not handle:
+            why += f", open error {ctypes.get_last_error()}"
             continue
         memory = Memory(cb=ctypes.sizeof(Memory))
         if kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.cb):
-            total += memory.i                               # PrivateUsage
+            commit += memory.g                              # PagefileUsage
+            working += memory.b                             # WorkingSetSize
+        else:
+            why += f", read error {ctypes.get_last_error()}"
         kernel.CloseHandle(handle)
-    return total or None
+    return {"commit": commit, "working": working} if commit or working else why
 
 
 def capturing(launcher):

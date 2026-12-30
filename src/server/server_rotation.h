@@ -25,4 +25,13 @@ int bc_rotation_next(void);
  * players in the game are then to be told. */
 bool bc_rotation_advance(void);
 
+/* Whether the map changes: a list of maps is configured, or one was queued and played. */
+bool bc_rotation_on(void);
+
+/* The client counts a time limit down by a timer it makes at each MissionInit and never
+ * removes, one faster with every map (N squared after N). So where the map changes no
+ * client is sent a limit, and the server says the time in chat instead. */
+void bc_rotation_joined(int seat);     /* a player's first join */
+void bc_rotation_tick(void);           /* every tick */
+
 #endif /* OPENBC_SERVER_ROTATION_H */

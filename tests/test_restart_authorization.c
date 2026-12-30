@@ -193,7 +193,8 @@ static int map_told_before_restart(bc_test_client_t *cli, int timeout_ms)
         int msg_len = 0;
         const u8 *msg = test_client_recv_msg(cli, &msg_len, 150);
         if (!msg || msg_len <= 0) continue;
-        if (msg[0] == BC_MSG_MISSION_INIT && msg_len >= 3) map = msg[2];
+        /* No time limit goes with a change of map: see bc_rotation_tick(). */
+        if (msg[0] == BC_MSG_MISSION_INIT && msg_len >= 4) map = msg[3] == 255 ? msg[2] : -2;
         if (msg[0] == BC_MSG_RESTART) return map;
     }
     return -1;
@@ -212,6 +213,8 @@ TEST(each_round_is_on_the_next_map)
     CHECK(bc_net_init());
     g_test_server_args[0] = "--maps";
     g_test_server_args[1] = "4,7,1";
+    g_test_server_args[2] = "--time-limit";
+    g_test_server_args[3] = "20";
     CHECK(test_server_start(&srv, RESTART_PORT - 1, MANIFEST_PATH));
     srv_ok = true;
     CHECK(test_client_connect(&a, RESTART_PORT - 1, "Host", 0, GAME_DIR));
@@ -228,7 +231,7 @@ TEST(each_round_is_on_the_next_map)
     }
 
 cleanup:
-    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
     if (b_ok) test_client_disconnect(&b);
     if (a_ok) test_client_disconnect(&a);
     if (srv_ok) test_server_stop(&srv);
