@@ -7,6 +7,10 @@
 #  ifdef __linux__
 #    include <sys/prctl.h>
 #  endif
+#  ifdef __APPLE__
+#    include <mach-o/dyld.h>
+#  endif
+#  include <errno.h>
 #  include <fcntl.h>
 #  include <signal.h>
 #  include <stdlib.h>
@@ -27,12 +31,15 @@
 #define SECRET_LEN    32           /* hex digits */
 #define AGAIN_MS      5000u        /* from its end to its next start */
 #define LOG_FILE      "openbc-captains.log"
+#define SHORT_MS      10000u       /* an end this soon after a start is a failure */
+#define SHORT_MOST    5            /* so many in a row and it is left alone */
 
 static int  g_seats;
 static char g_secret[SECRET_LEN + 1];
 static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512];
-static u32  g_ended_ms;
-static bool g_wanted, g_running;
+static u32  g_ended_ms, g_started_ms;
+static int  g_short_ends, g_error;         /* why the last start failed, the system's */
+static bool g_wanted, g_running, g_teams;
 
 #ifdef _WIN32
 static HANDLE g_process, g_job;
@@ -91,7 +98,8 @@ static bool run(void)
     char command[1400];
     int n = snprintf(command, sizeof(command),
                      "\"%s\" --captain --join %s --count %s --mind %s --deck --name Captain "
-                     "--log-file " LOG_FILE, g_exe, g_join, g_count, g_seed);
+                     "--log-file " LOG_FILE "%s", g_exe, g_join, g_count, g_seed,
+                     g_teams ? " --teams" : "");
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
         snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
     STARTUPINFOA si;
@@ -99,8 +107,10 @@ static bool run(void)
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
     if (!CreateProcessA(NULL, command, NULL, NULL, FALSE,
-                        CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+                        CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+        g_error = (int)GetLastError();
         return false;
+    }
     if (g_job) AssignProcessToJobObject(g_job, pi.hProcess);
     ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
@@ -111,10 +121,20 @@ static bool run(void)
                              "--mind", g_seed, "--deck", "--name", "Captain",
                              "--log-file", LOG_FILE };
     int n = 13;
+    if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
     args[n] = NULL;
+    /* The child says through this why it could not start; a start closes it. */
+    int why[2];
+    if (pipe(why) != 0) { g_error = errno; return false; }
+    fcntl(why[1], F_SETFD, FD_CLOEXEC);
     const pid_t pid = fork();
-    if (pid < 0) return false;
+    if (pid < 0) {
+        g_error = errno;
+        close(why[0]);
+        close(why[1]);
+        return false;
+    }
     if (pid == 0) {
         /* Only calls safe after a fork from here on. */
 #ifdef __linux__
@@ -122,9 +142,22 @@ static bool run(void)
 #endif
         const int nothing = open("/dev/null", O_RDWR);
         if (nothing >= 0) { dup2(nothing, 0); dup2(nothing, 1); dup2(nothing, 2); }
-        for (int fd = 3; fd < 256; fd++) close(fd);      /* not the server's sockets */
+        for (int fd = 3; fd < 256; fd++)                 /* not the server's sockets */
+            if (fd != why[1]) close(fd);
         execv(g_exe, (char *const *)args);
+        const int e = errno;
+        if (write(why[1], &e, sizeof(e)) < 0) _exit(126);
         _exit(127);
+    }
+    close(why[1]);
+    int e = 0;
+    ssize_t got;
+    do got = read(why[0], &e, sizeof(e)); while (got < 0 && errno == EINTR);
+    close(why[0]);
+    if (got == (ssize_t)sizeof(e)) {
+        waitpid(pid, NULL, 0);
+        g_error = e;
+        return false;
     }
     g_pid = pid;
     return true;
@@ -137,21 +170,58 @@ static void tell_start(bool again)
         TEL_N("ok", g_running));
 }
 
-bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data)
+void bc_captains_program(const char *exe_of, char *out, size_t cap)
 {
-    if (g_seats <= 0) return true;
-    /* Beside the server, under its own name */
+    /* Beside the server's own file, wherever it was found: argv[0] of one started
+     * through PATH names no folder, so the system is asked first. */
+    char self[560] = "";
+#ifdef _WIN32
+    const DWORD got = GetModuleFileNameA(NULL, self, sizeof(self));
+    if (got == 0 || got >= sizeof(self)) self[0] = '\0';
+#elif defined(__APPLE__)
+    uint32_t room = sizeof(self);
+    if (_NSGetExecutablePath(self, &room) != 0) self[0] = '\0';
+#else
+    const ssize_t got = readlink("/proc/self/exe", self, sizeof(self) - 1);
+    self[got > 0 ? got : 0] = '\0';
+#endif
+    if (self[0]) exe_of = self;
     int dir = (int)strlen(exe_of);
     while (dir > 0 && exe_of[dir - 1] != '/' && exe_of[dir - 1] != '\\') dir--;
 #ifdef _WIN32
-    char self[560];
-    const DWORD got = GetModuleFileNameA(NULL, self, sizeof(self));
-    if (got > 0 && got < sizeof(self)) {
-        exe_of = self;
-        dir = (int)got;
-        while (dir > 0 && self[dir - 1] != '\\' && self[dir - 1] != '/') dir--;
-    }
-    snprintf(g_exe, sizeof(g_exe), "%.*sopenbc-bot.exe", dir, exe_of);
+    snprintf(out, cap, "%.*sopenbc-bot.exe", dir, exe_of);
+#else
+    snprintf(out, cap, "%.*sopenbc-bot", dir ? dir : 2, dir ? exe_of : "./");
+#endif
+}
+
+/* The captains are left out from here on: an ordinary server. */
+static void give_up(void)
+{
+    g_wanted = g_running = false;
+    g_seats = 0;
+}
+
+static void cannot_start(void)
+{
+#ifdef _WIN32
+    LOG_ERROR("captains", "Cannot start %s (error %d): the server goes on without "
+              "captains", g_exe, g_error);
+#else
+    LOG_ERROR("captains", "Cannot start %s (%s): the server goes on without captains",
+              g_exe, strerror(g_error));
+#endif
+    give_up();
+}
+
+bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
+                       bool teams)
+{
+    if (g_seats <= 0) return true;
+    bc_captains_program(exe_of, g_exe, sizeof(g_exe));
+    g_teams = teams;
+    g_short_ends = 0;
+#ifdef _WIN32
     g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
     if (g_job) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit;
@@ -160,9 +230,6 @@ bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data
         SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &limit,
                                 sizeof(limit));
     }
-#else
-    snprintf(g_exe, sizeof(g_exe), "%.*sopenbc-bot", dir, dir ? exe_of : "");
-    if (!dir) snprintf(g_exe, sizeof(g_exe), "./openbc-bot");
 #endif
     u8 ip[4] = { 127, 0, 0, 1 };
     if (bound) memcpy(ip, &bound, 4);
@@ -172,10 +239,11 @@ bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data
     snprintf(g_seed, sizeof(g_seed), "%u", (unsigned)(bc_ms_now() % 100000u) + 1u);
     snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
     g_wanted = true;
+    g_started_ms = bc_ms_now();
     g_running = run();
     tell_start(false);
     if (!g_running) {
-        LOG_ERROR("captains", "Cannot start %s", g_exe);
+        cannot_start();
         return false;
     }
     LOG_INFO("captains", "%d captains started (%s), their log: " LOG_FILE, g_seats, g_exe);
@@ -201,14 +269,23 @@ bool bc_captains_tick(u32 now_ms)
         g_running = false;
         g_ended_ms = now_ms;
         TEL("captains.end", -1, TEL_N("code", code), TEL_N("stopped", 0));
+        g_short_ends = now_ms - g_started_ms < SHORT_MS ? g_short_ends + 1 : 0;
+        if (g_short_ends >= SHORT_MOST) {
+            LOG_ERROR("captains", "The captains' program ended at once %d times in a row "
+                      "(last: %d): the server goes on without captains. See " LOG_FILE,
+                      SHORT_MOST, code);
+            give_up();
+            return true;
+        }
         LOG_WARN("captains", "The captains' program ended (%d), starting it again in %u s",
                  code, AGAIN_MS / 1000u);
         return true;
     }
     if (now_ms - g_ended_ms < AGAIN_MS) return false;
+    g_started_ms = now_ms;
     g_running = run();
     tell_start(true);
-    if (!g_running) g_ended_ms = now_ms;
+    if (!g_running) cannot_start();
     return false;
 }
 

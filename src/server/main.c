@@ -1211,7 +1211,8 @@ int main(int argc, char **argv)
     fflush(stdout);     /* only bc_log() does it by itself */
 
     bc_server_ships_start();
-    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL))
+    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
+                           bc_mode()->teams))
         LOG_WARN("captains", "The server goes on without them");
 
     /* Initialize event bus and load modules */
@@ -1312,7 +1313,7 @@ int main(int argc, char **argv)
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
             const f32 before = g_game_time;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
-            bc_hold_round_clock(g_game_time - before);
+            bc_hold_round_clock(before, g_game_time, dropped);
             tick_counter++;
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
             if (players_present() == 0) bc_keep_empty_server_open();
