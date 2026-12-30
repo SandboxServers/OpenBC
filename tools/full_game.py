@@ -83,6 +83,8 @@ def classes_and_starts(path, people=("Alpha", "Beta")):
             if not stamp:
                 continue
             at = int(stamp[1]) * 3600 + int(stamp[2]) * 60 + float(stamp[3])
+            if "[game] Next round" in line:
+                flying.clear()                  # every ship goes with the round
             got = re.search(r"slot=(\d+) player name: (.+?)\s*$", line)
             if got:
                 names[got[1]] = got[2]
@@ -129,8 +131,9 @@ def scores_against(folder):
             elif kind == "scores" and rest:
                 parts = rest[0].split()
                 table = tables.get("1") or (parts[1] if len(parts) > 1 else "")
-                deaths = {names.get(k, k): int(v) for k, v in
-                          (x.split(":") for x in table.strip(",").split(",") if ":" in x)}
+                deaths = collections.Counter()     # a name's ids count together
+                for k, v in (x.split(":") for x in table.strip(",").split(",") if ":" in x):
+                    deaths[names.get(k, k)] += int(v)
                 tables.clear()
             elif kind == "state" and rest and rest[0] == "round over":
                 over += 1
