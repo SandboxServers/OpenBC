@@ -23,6 +23,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -451,7 +452,34 @@ class StockGame:
                          clock=time.time)
 
 
+GAME_PORT = 22101       # the original's own; only the launcher can give it another
+
+
+def port_taken(port):
+    """Is this UDP port held by anyone on this PC, at whatever address?"""
+    for address in ("0.0.0.0", "127.0.0.1"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):      # else Windows shares it
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                s.bind((address, port))
+            except OSError:
+                return True
+    return False
+
+
+def refuse_port(port, launcher):
+    """A run does not start where its players would reach somebody else's server: with
+    its port held, or with a port of its own that nothing tells the games."""
+    if port != GAME_PORT and not launcher:
+        raise SystemExit(f"port {port} needs --launcher: without it the games use "
+                         f"{GAME_PORT}")
+    if port_taken(port):
+        raise SystemExit(f"port {port} is taken on this PC: nothing is started")
+
+
 def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, **orders):
+    refuse_port(int(os.environ.get("OPENBC_GAME_PORT") or GAME_PORT), launcher)
     return StockGame(os.path.join(lab, "dedi"),
                      ["-Dedicated", "-Mission", mission]
                      + (["-Password", password] if password else []),

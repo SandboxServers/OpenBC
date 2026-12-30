@@ -16043,6 +16043,17 @@
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
   }],
+  "nebula7": [{
+    "version": 1,
+    "about": "The nebula rule from both sides: a watcher 5000 outside map 5's first nebula and one at its middle read each other. By the source at the map's 0.5 only the inner one sees; at 2 only the outer one (its distance is below zero).",
+    "setup": {"mission": "Mission1", "map": 5, "Alpha": {"ship": 5, "at": "200 5000 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "200 0 0", "team": 0, "senses": 1}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is which side has the other in range, near and identified.",
+    "steps": [
+      {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
   "view3four": [{
     "version": 1,
     "about": "VIEW-03: four players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with more than four playing, a modem player is paced at 0.125 s instead of 0.1 s.",
