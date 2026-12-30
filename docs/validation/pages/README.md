@@ -10,6 +10,8 @@ Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29,
 
 There is no release yet, so nothing is final.
 
+A result seen without a drawn screen closes no check unless its scene is proven to read the same drawn; until then it is recorded as "undrawn, not proven the same as drawn".
+
 | State | Meaning |
 |---|---|
 | Final | Confirmed on the release named on its page. |
