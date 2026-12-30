@@ -18,8 +18,9 @@
 #define BC_LAST_PLAYER_ID     110     /* the original goes to 126 */
 #define BC_FIRST_GUEST_ID     111     /* for those refused at the door */
 #define BC_PLAYER_ID_REST_MS  15000
-/* The original counts this one as taken from the start and never hands it out; it is
- * the backslash, which the server list's answers are divided by. */
+/* The original counts this one as taken from the start and never hands it out. It is the
+ * backslash: a player's number begins each of their packets, and a packet that begins with
+ * a backslash is a server browser's query. A player with this number could never join. */
 #define BC_UNUSED_PLAYER_ID   0x5C
 
 typedef struct {
