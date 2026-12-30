@@ -22,7 +22,9 @@ good and the scene stays drawn. A scene proven on three is not judged again this
 NOT PROVEN counts only against drawn originals flown where the undrawn runs were
 (stock_controls.on_same_machine): judged again beside those, and where they are fewer than
 the proof takes, the book says NEEDS AN ORIGINAL FROM THE SAME MACHINE. The scene is then
-unfinished, and judged again when asked.
+unfinished, and judged again when asked. So of the undrawn runs that count, those of the
+drawn originals' machine are taken first, by name. A book row whose reason begins with
+'superseded' counts no longer: the scene is judged again.
 """
 import argparse
 import collections
@@ -75,6 +77,16 @@ def counted(root, pattern, scene, each=EACH):
             bad.append(f"{os.path.basename(folder)}: {why}")
         else:
             good.append(folder)
+    return good[:each], bad
+
+
+def near(root, scene, drawn, each=EACH):
+    """counted() of the undrawn runs, those flown where the drawn ones were ahead of the
+    rest. Nothing of a verdict goes into the choice."""
+    good, bad = counted(root, "pu", scene, None)
+    if drawn:
+        there = {grader.flown_on(grader.load(x)[1]) for x in drawn}
+        good = sorted(good, key=lambda x: grader.flown_on(grader.load(x)[1]) not in there)
     return good[:each], bad
 
 
@@ -158,13 +170,13 @@ def main(argv=None):
             for row in (x.rstrip("\r\n").split("\t") for x in f if x.strip()):
                 if len(row) > 3 and row[2] == grader.ELSEWHERE:
                     unsettled.add((row[0], row[3]))     # unfinished: judged again
-                else:
+                elif not (len(row) > 3 and row[3].startswith("superseded")):
                     done.add(row[0])
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue
         drawn, bad_drawn = counted(a.root, "p[de]", scene, each)
-        undrawn, bad_undrawn = counted(a.root, "pu", scene, each)
+        undrawn, bad_undrawn = near(a.root, scene, drawn, each)
         if len(drawn) < each or len(undrawn) < each:
             if drawn or undrawn or bad_drawn or bad_undrawn:
                 print(f"{scene} waiting: {len(drawn)} drawn, {len(undrawn)} undrawn count; "
