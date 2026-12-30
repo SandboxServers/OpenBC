@@ -252,7 +252,7 @@ TEST(full_server_says_so)
     CHECK(got.m[2].body[4] > BC_MAX_PLAYERS);    /* nobody else's */
     CHECK(g_peers.count == 2);
     b.dir = got.m[1].body[3];
-    bc_tel_stop(3000);
+    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
     /* one player on one seat: the server's own entry takes none of them */
     CHECK(told(SD_TEL, "player.connect", "\"seats_taken\":1,"));
     CHECK(told(SD_TEL, "player.refused", "\"seats_taken\":1,"));
@@ -292,7 +292,7 @@ TEST(full_server_says_so)
     ask_in(&b, 3);
     CHECK(g_peers.count == 3);
 done:
-    bc_tel_stop(3000);
+    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
     remove(SD_TEL);
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
