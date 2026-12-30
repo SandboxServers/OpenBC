@@ -351,14 +351,14 @@ TEST(nebulae_bend_the_distance_as_the_original_does)
     for (int i = 0; i < all; i++) {
         for (int k = 0; k < world.nebula_count; k++)
             world.nebulae[k].sensors = WAYS[i].sensors;
-        f32 seen = bc_world_seen_distance(&world, WAYS[i].from, WAYS[i].to);
+        f32 seen = bc_world_seen_distance(&world, 0, WAYS[i].from, WAYS[i].to);
         if (near(seen, WAYS[i].seen, 0.2f)) right++;
         else printf("way %d: %.1f, not %.1f\n", i, seen, WAYS[i].seen);
     }
     ASSERT_EQ_INT(all, right);
     /* Nowhere near one, the distance is what it is. */
     bc_vec3_t far = { 9000, 0, 0 }, further = { 9000, 700, 0 };
-    ASSERT(near(bc_world_seen_distance(&world, far, further), 700.0f, 0.01f));
+    ASSERT(near(bc_world_seen_distance(&world, 0, far, further), 700.0f, 0.01f));
 }
 
 TEST_MAIN_BEGIN()

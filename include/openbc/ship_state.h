@@ -42,6 +42,8 @@ typedef struct {
      * a warp (Albirea, Poseidon), BC_PLACE_WARPING on the way. Compare two only with
      * bc_same_place(). */
     u8         place;
+    u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
+    f32        warp_left;        /* seconds */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
@@ -184,6 +186,12 @@ void bc_ship_shuffle_clocks(bc_ship_state_t *ship);
 
 /* Put the ship at an absolute position and make later deltas relative to it. */
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z);
+
+/* The ship's game has said it warps to another place of the map, at this warp time.
+ * It meets nothing until it is there, which the tick says once: then the server's copy
+ * is where the game last reported the ship, not on a way there through the planets. */
+void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time);
+bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt);
 
 /* Index of the class's "hull" subsystem, or -1 if it has none. */
 int bc_ship_hull_index(const bc_ship_class_t *cls);

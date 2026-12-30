@@ -54,6 +54,81 @@ static void one_ship(void)
     g_peers.peers[2].state = PEER_IN_GAME;
 }
 
+static void mission1(void);     /* below */
+
+/* Two ships at the same spot bump only when they are in one place of the map. */
+TEST(ships_in_different_places_do_not_bump)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        p->class_index = 0;
+        bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0,
+                     0x3fffffff + i, (u8)i, 0);
+        p->has_ship = true;
+    }
+    g_peers.peers[2].ship.pos.x = 0.1f;
+    g_peers.peers[1].ship.speed = 5.0f;     /* not both at rest */
+    g_peers.peers[1].ship.vel.y = 5.0f;
+    g_collision_dmg = true;
+
+    g_peers.peers[2].ship.place = 2;
+    const bc_vec3_t before = g_peers.peers[1].ship.vel;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) == 0);
+
+    g_peers.peers[2].ship.place = 0;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) != 0);
+}
+
+/* A warp as a stock client sends it: its own ship, the region's script, where to arrive
+ * and the warp time. Until it is there the ship meets nothing; then it is in the other
+ * place, where the planet of the place it left is not. */
+TEST(a_warp_takes_the_ship_to_another_place)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bool damaged;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+
+    static const char name[] = "Systems.Albirea.Albirea1";
+    const int n = (int)sizeof(name) - 1;
+    u8 msg[64] = { BC_OP_START_WARP, 0x2a, 0x81, 0, 0, 0xed, 0, 0x80, 0, 0, 0, 0, 0 };
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((u32)p->ship.object_id >> (8 * i));
+    msg[17] = (u8)n;
+    memcpy(msg + 18, name, (size_t)n);
+    const f32 warp_time = 5.0f;
+    memcpy(msg + 18 + n + 12, &warp_time, 4);
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
+
+    /* The game says where it arrives while the warp is still on: on the planet of the
+     * place it left. */
+    const bc_body_t *planet = NULL;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 0 && g_world.bodies[i].kind == BC_BODY_PLANET)
+            planet = &g_world.bodies[i];
+    ASSERT(planet != NULL);
+    p->ship.told.pos = planet->pos;
+    p->ship.pos = planet->pos;
+    ASSERT(bc_world_step(1, 8.0f));
+    ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
+    ASSERT(bc_world_step(1, 1.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    ASSERT(p->ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 /* How many announcements (0x17) of the player with that number wait in a seat's
  * game messages. */
 static int announcements(int to, i32 number)
@@ -3495,6 +3570,8 @@ TEST_MAIN_BEGIN()
     RUN(a_number_given_again_has_no_old_entry);
     RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_player_is_announced_only_after_the_introduction);
+    RUN(ships_in_different_places_do_not_bump);
+    RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(a_number_rests_from_when_its_notice_went);

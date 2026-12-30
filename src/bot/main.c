@@ -594,10 +594,10 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.cloaked = fully_cloaked(b, s, now);
         c->radius = at.radius;
         /* The class's radius, as the server has it, not the reach of the hull. */
-        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
+        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.place, b->ship.st.pos, at.pos) -
                         bc_vec3_dist(b->ship.st.pos, at.pos);
-        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
-                       bc_world_in_nebula(&g_map, b->ship.st.pos,
+        c->in_nebula = bc_world_in_nebula(&g_map, b->ship.st.place, at.pos, at.size) ||
+                       bc_world_in_nebula(&g_map, b->ship.st.place, b->ship.st.pos,
                                           b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;
         health_table(s, at.cls, &its_hull);
