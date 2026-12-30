@@ -241,6 +241,24 @@ def screen_cases():
         put("runs.csv", "run_id,case_id,date,status,evidence\na,X-01,d\n")
         said, good = validation.validation_screen.bring(table, folders, "2026-12-30")
         yield "rows of neither form are left alone", not good, said
+        table = put("quoted.csv", 'run_id,case_id,date,status,evidence,screen\n'
+                    'a,X-01,2026-12-30,Matched,"fights-a/x1-stock",""\n')
+        said, good = validation.validation_screen.bring(table, folders, "2026-12-30")
+        with open(table, encoding="utf-8", newline="") as f:
+            yield "a quoted empty field is filled", [r["screen"] for r in csv.DictReader(f)] == [
+                "drawn"], said
+        put("other/fights-a/x1-stock/run.json", '{"no_draw": "64"}')
+        twice = validation.validation_screen.index([tmp])
+        yield "two folders of one name are not told apart", validation.validation_screen.\
+            screen_of_run("fights-a/x1-stock", twice) == "", twice["x1-stock"]
+        yield "one folder found twice is one", validation.validation_screen.screen_of_run(
+            "fights-a/x1-stock", validation.validation_screen.index([tmp + "/fights-a"] * 2)) \
+            == "drawn", ""
+        put("fights-b/x1-stock/run.json", '{"no_draw": "64"}')
+        both = validation.validation_screen.index([tmp + "/fights-a", tmp + "/fights-b"])
+        yield "the path as written picks between two of one name", [
+            validation.validation_screen.screen_of_run(f"{top}/x1-stock", both)
+            for top in ("fights-a", "fights-b")] == ["drawn", "undrawn"], both["x1-stock"]
         ours = put("list.txt", "# why\nram\ngone\n")
         put("shared/proven-scenes", "ram 3\nbeam\n")
         said = validation.validation_screen.take_over(ours, os.path.join(tmp, "shared"))

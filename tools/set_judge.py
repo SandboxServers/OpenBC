@@ -211,6 +211,9 @@ def unlike(originals, ours, pilot_proof=False):
         if len(values) > 1:
             return f"not the same {key}: " + " | ".join(sorted(values))
     if pilot_proof:
+        drawn = {x.get("no_draw") is None for x in about}
+        if len(drawn) > 1:      # two things would be tried at once
+            return "a pilot proof takes its runs all drawn or all undrawn"
         if any(x.get("server") != "stock" for x in about):
             return "a pilot proof takes runs of the original on both sides"
         sides = [{str(x.get("pilot")) for x in about[:len(originals)]},

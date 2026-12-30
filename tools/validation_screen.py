@@ -22,6 +22,19 @@ COLUMN = "screen"
 MARKS = ("run.json", "wire.tsv", "steps.json", "host.json")     # a folder of a flight
 
 
+def proven_undrawn():
+    """The scenes of proven-undrawn.txt, those that read the same drawn and undrawn."""
+    with open(os.path.join(ROOT, "docs", "validation", "proven-undrawn.txt"), encoding="utf-8") as f:
+        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+
+
+def seen_undrawn_only(run, proven):
+    """Whether a run was flown undrawn on what is not proven to read the same so: it is
+    on record and closes nothing. A run of no scene is proven for nothing."""
+    name = (run.get("scene") or "").strip().partition(" ")[0]
+    return (run.get("screen") or "").strip() == "undrawn" and name not in proven
+
+
 def places():
     """Where the lab keeps its flights."""
     return [d for d in (LAB, "B:/openbc") if os.path.isdir(d)]
@@ -57,23 +70,28 @@ def flights_of(evidence, folders):
     """The flight folders a run's evidence names, None where one it names is not found
     or cannot be told from another of the same name."""
     roots = re.findall(r"(?:fights[\w-]*|m0-checks)(?=[/,\s]|$)", evidence)
-    found, last, lost = [], None, False
+    found, last, lost, beside = [], None, False, ""
     for part in re.split(r"[\s,;()]+", evidence):
-        name = part.rstrip(".:").rsplit("/", 1)[-1]
+        above, _, name = part.rstrip(".:/").rpartition("/")
         if name.startswith("-") and last:       # "x-stock-client, -ours-client"
             name = re.sub(r"-(stock|ours).*$", "", last) + name
         if not re.search(r"stock|ours|-client", name):
             continue
-        last = name
+        last, beside = name, above or beside    # "fights-a/x-stock, x-ours": both in fights-a
         ones = [name]
         if re.search(r"[*?\[]", name):         # "TF[1-6]-towwreck-stock-client"
             ones = sorted(n for n in folders if fnmatch.fnmatchcase(n, name)) or [name]
         for one in ones:
             there = folders.get(one) or folders.get(one + "-client") or []
-            best = [f for f in there if any(f"/{r}/" in f for r in roots)] \
-                or (there if len(there) == 1 else [])
-            found += best
-            lost = lost or not best
+            # the path as written settles it, else the folders the record names at all
+            best = [f for f in there if beside and f.rsplit("/", 1)[0].endswith("/" + beside)] \
+                or [f for f in there if any(f"/{r}/" in f for r in roots)] or there
+            # one folder under two paths is one; two of one name cannot be told apart
+            best = list({os.path.normcase(os.path.realpath(f)): f for f in best}.values())
+            if len(best) == 1:
+                found += best
+            else:
+                lost = True
     return found, lost
 
 
@@ -152,6 +170,7 @@ def bring(path, folders, since):
         if short:
             records[n] = f"{body},{value}{end}"
         elif value != row[-1]:
+            body = body[:-2] if body.endswith('""') else body      # an empty field, quoted
             assert body.endswith(",")
             records[n] = f"{body}{value}{end}"
         if not value and (short or (row[at["status"]] == "Matched" and row[at["date"]] >= since)):

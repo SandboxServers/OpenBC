@@ -2407,7 +2407,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
-    differences = known_differences((name or about[0]["scene"]).split()[0])
+    # What is known to differ is ours from the original: between two runs of the original
+    # nothing is excused.
+    differences = [] if calibrate else known_differences((name or about[0]["scene"]).split()[0])
     # Before grading ours: how often an original differs from the other originals.
     originals, odd = runs[:-1], 0
     picks = range(min(len(originals), 12))
