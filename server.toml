@@ -26,6 +26,8 @@ mode_file         = ""             # Optional game-mode TOML file path
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/
 manifest  = ""                     # Hash manifest JSON; empty = auto-detect from manifests/
+scripts   = ""                     # Folder of a modded game: its weapons' scripts are checked, none is run yet
+allow_unknown_scripts = false      # true: also scripts not in manifests/known-scripts.txt
 mod_packs = []                     # Additional data pack directories
 
 [gamespy]

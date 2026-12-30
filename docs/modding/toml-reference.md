@@ -51,6 +51,10 @@ mode_file = ""              # Optional game mode TOML file
 [data]
 registry = "data/vanilla-1.1/"    # Base ship data directory
 manifest = "manifests/vanilla-1.1.json"   # Checksum manifest
+scripts = ""                # Folder of a modded game: the scripts of its weapons are
+                            # checked at the start; none of them is run yet
+allow_unknown_scripts = false   # true: also take scripts that are not on the list of
+                            # known ones, manifests/known-scripts.txt
 mod_packs = []              # Additional data pack directories
 
 [gamespy]

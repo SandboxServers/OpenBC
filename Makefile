@@ -64,8 +64,8 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c \
-                $(MODULE_LOADER_SRC)
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_scripts.c \
+                $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
 BOT_SRC      := src/bot/main.c $(BOT_LIB_SRC)
@@ -263,7 +263,7 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_server_scripts$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
@@ -294,7 +294,7 @@ $(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
 
-# The script runner stands by itself; no part of the server uses it yet.
+# The script runner stands by itself.
 $(BUILD)/tests/test_script$(EXE): tests/test_script.c tests/script_compiler.c tests/script_compiler.h tests/script_maker.c tests/script_maker.h $(SCRIPT_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS)

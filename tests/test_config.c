@@ -83,6 +83,8 @@ TEST(test_defaults)
 
     ASSERT(cfg.registry[0]       == '\0');
     ASSERT(cfg.manifest_path[0]  == '\0');
+    ASSERT(cfg.scripts[0] == '\0');
+    ASSERT(!cfg.allow_unknown_scripts);       /* never without being asked for */
     ASSERT_EQ_INT(0, cfg.mod_pack_count);
 
     ASSERT(cfg.gamespy_enabled == true);

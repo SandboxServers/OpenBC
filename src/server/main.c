@@ -20,6 +20,7 @@
 #include "openbc/cipher.h"
 #include "openbc/gamespy.h"
 #include "openbc/manifest.h"
+#include "openbc/server_scripts.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "openbc/ship_state.h"
@@ -148,6 +149,10 @@ static void usage(const char *prog)
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
+        "  --scripts <path>   Folder of a modded game: check the scripts of its weapons at\n"
+        "                     the start. None of them is run yet\n"
+        "  --allow-unknown-scripts  Take scripts too that are not on the list of known\n"
+        "                     ones (manifests/known-scripts.txt)\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone: not listed in LAN browsers\n"
@@ -203,6 +208,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--kill-limit", false },
     { "--data", true },
     { "--manifest", true },
+    { "--scripts", true },
+    { "--allow-unknown-scripts", false },
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
@@ -348,6 +355,7 @@ int main(int argc, char **argv)
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
     int max_players = BC_MAX_PLAYERS;
     const char *manifest_path = NULL;
+    const char *scripts_path = NULL;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];
     int user_master_count = 0;
@@ -415,6 +423,9 @@ int main(int argc, char **argv)
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
+    if (g_server_cfg.scripts[0])
+        scripts_path = g_server_cfg.scripts;
+    bool unknown_scripts = g_server_cfg.allow_unknown_scripts;
     if (g_server_cfg.registry[0])
         data_path = g_server_cfg.registry;
 
@@ -506,6 +517,10 @@ int main(int argc, char **argv)
             data_path = argv[++i];
         } else if (strcmp(argv[i], "--manifest") == 0 && i + 1 < argc) {
             manifest_path = argv[++i];
+        } else if (strcmp(argv[i], "--scripts") == 0 && i + 1 < argc) {
+            scripts_path = argv[++i];
+        } else if (strcmp(argv[i], "--allow-unknown-scripts") == 0) {
+            unknown_scripts = true;
         } else if (strcmp(argv[i], "--collision") == 0) {
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
@@ -894,6 +909,17 @@ int main(int argc, char **argv)
             LOG_WARN("init", "No data for map %d: ships and shots pass through "
                      "whatever is on it", g_system_index);
     }
+
+    if (scripts_path) {
+        char why[700];
+        if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
+                             sizeof(why))) {
+            LOG_ERROR("init", "Cannot use the scripts of that game: %s", why);
+            bc_log_shutdown();
+            return 1;
+        }
+    } else if (unknown_scripts)
+        LOG_WARN("init", "--allow-unknown-scripts does nothing without --scripts");
 
     if (!g_system_table[g_system_index].key) {
         LOG_ERROR("init", "There is no map %d", g_system_index);
@@ -1565,6 +1591,7 @@ int main(int argc, char **argv)
     if (bc_tel_dropped())
         LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
                  (unsigned long long)bc_tel_dropped());
+    bc_scripts_close();
     bc_log_shutdown();
 
 #ifdef _WIN32
