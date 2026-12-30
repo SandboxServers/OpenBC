@@ -45,7 +45,7 @@ jobs:
       $began = Get-Date
       for ($i = 1; ((Get-Date) - $began).TotalSeconds -lt 800; $i++) {
         Remove-Item *.log -ErrorAction SilentlyContinue
-        python -B tools/run_tests.py > "run$i.txt" 2>&1
+        cmd /c "python -B tools/run_tests.py --also ""python -B tests/test_mission_control.py"" --also ""python -B tests/test_package.py build"" > run$i.txt 2>&1"
         "== run $i rc $LASTEXITCODE : $(Get-Content "run$i.txt" -Tail 1)"
         if (Select-String -Path "run$i.txt" -Pattern 'DIAG|test_server_door\.c:' -Quiet) {
           Select-String -Path "run$i.txt" -Pattern 'FAIL|DIAG|^    \. |test_server_door\.c:|other_addresses' | ForEach-Object { $_.Line }
