@@ -22,15 +22,15 @@ places you can finish: with a server you've checked, or with a game two people h
 | Line | What it tells you | What it doesn't tell you |
 |---|---|---|
 | `Listening on port 22101 (8 max players)` | The server got the port. | That anyone can reach it. |
-| `Checksum validation: on (manifest loaded)` | A manifest was read. | That it's checking: see the caution. |
+| `Checksum validation: on` | A manifest was read, and players' files are checked. | Anything about ships. |
 | `Damage authority: server (...)` | Ship data was read, so the server works out damage. | That every ship in a player's game matches it. |
 
-Stop and fix it if you see `Checksum validation: off` or `Damage authority: client (relay-only, no registry)`. The usual
-cause is that the server was started from another folder, so it found no `manifests` or `data`.
+If you see `openbc-server: not starting.` instead, the usual cause is that the server was started from another folder,
+so it found no `manifests` or `data`. The message says where it looked.
 
 > [!CAUTION]
-> With `--no-checksum`, the server takes players whatever their files, but still prints
-> `Checksum validation: on (manifest loaded)` when it finds a manifest. Don't use that option for this test.
+> With `--no-checksum`, the server takes players whatever their files, and says `Checksum validation: off
+> (--no-checksum)`. Don't use that option for this test.
 
 ## Get a ship in
 

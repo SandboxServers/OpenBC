@@ -11,9 +11,8 @@ Take the server program and the files around it from the same commit, and keep t
 | `manifests/vanilla-1.1.json` | fingerprints of the game files a player must have |
 | `server.toml` | your settings; keys can change between commits |
 
-There are no releases yet, so there's no single download that holds all of these, and no version number that tells two
-builds apart. The server prints `OpenBC Server v0.1.0` whichever commit it was built from. Write the commit down
-yourself.
+There are no releases yet, so there's no single download that holds all of these. The commit tells two builds apart:
+`openbc-server --version` prints `OpenBC Server 0.1.0 (<commit> <date>)`. Older builds print only `v0.1.0`.
 
 ## Linux and macOS
 

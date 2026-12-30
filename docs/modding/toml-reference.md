@@ -22,11 +22,11 @@ work may now be refused:** such values were once skipped or pulled into range.
 ```toml
 [server]
 port = 22101                # UDP listen port
-max_players = 9             # Seats, one of them the server's own (1-9)
+max_players = 9             # Seats, one of them the server's own (1-17)
 name = "OpenBC Server"      # Server name shown in browser
 password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace
-log_file = ""               # Optional log file path (empty = stdout only)
+log_file = ""               # Log file, appended to (empty = a new one named after the time)
 
 [game]
 map = "Multiplayer.Episode.Mission1.Mission1"   # Map mission string
@@ -37,7 +37,7 @@ frag_limit = -1             # Points that end the round, in ten thousands, 1-254
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
 fresh_music = true          # See --no-fresh-music
-friendly_fire = true        # No effect: teammates can always be hurt, as in the original
+friendly_fire = false       # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
 #   "warning"    = track + warn at threshold, never end game (stock default)
@@ -55,9 +55,9 @@ manifest = "manifests/vanilla-1.1.json"   # Checksum manifest
 mod_packs = []              # Additional data pack directories
 
 [gamespy]
-enabled = true              # false: as --no-master --no-lan
-lan_discovery = true        # false: as --no-lan
-public = true               # false: as --no-master (the home network still finds it)
+enabled = true              # false: as --no-master --no-lan; --master, --lan-port switch theirs back on
+lan_discovery = true        # false: as --no-lan; --lan-port switches it back on
+public = true               # false: as --no-master (the home network still finds it); --master overrules
 master = []                 # Master server addresses (host:port)
 
 [master]

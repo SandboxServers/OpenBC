@@ -2,7 +2,8 @@
 
 The server is built for Windows, Linux and macOS from one commit, but only Windows and Linux have been run by hand.
 
-There are no releases and no version number that tells builds apart: every build prints `OpenBC Server v0.1.0`. A row
+There are no releases. The version number is 0.1.0 for every build; the commit that `--version` prints beside it tells
+builds apart. A row
 here holds for main at `3d4c0b7f`, as of 2026-12-29. For what players can do, see
 [Compatibility](../play/compatibility.md).
 

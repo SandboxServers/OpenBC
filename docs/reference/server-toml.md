@@ -5,6 +5,8 @@
 ## How the file is read
 
 - The server reads `server.toml` from the folder you start it in, or the file you name with `--config`.
+- The `server.toml` that comes with OpenBC names every setting but `friendly_fire`, which does nothing. A line that
+  starts with `#` isn't in force.
 - Without `--config`, a missing file is fine.
 - A [command-line option](command-line-options.md) wins over the file.
 - A file that can't be parsed or read, or is larger than 1 MB, stops the server. The message says what's wrong.
@@ -22,11 +24,11 @@
 | Key | Default | Values | What it does | Option |
 |---|---|---|---|---|
 | `port` | `22101` | 1 to 65535 | UDP port the server listens on. | `-p` |
-| `max_players` | `9` | 1 to 9 | Seats, one of them the server's own. | `--max` |
+| `max_players` | `9` | 1 to 17 | Seats, one of them the server's own. The original's menu stops at 9. | `--max` |
 | `name` | `"OpenBC Server"` | text | Name shown in server browsers. | `-n` |
 | `password` | `""` | text | Password players must give. Empty means none. | `--password` |
 | `log_level` | `"info"` | `quiet`, `error`, `warn`, `info`, `debug`, `trace` | How much is logged. | `--log-level`, `-q`, `-v`, `-vv` |
-| `log_file` | `""` | path | Log file. Empty means a new file for each start. | `--log-file` |
+| `log_file` | `""` | path | Log file, added to at each start. Empty means a new file for each start. | `--log-file` |
 
 ## `[game]`
 
@@ -39,6 +41,7 @@
 | `frag_limit` | `-1` | 1 to 254, or -1 | Ends the round at this many times 10,000 points. -1 means none. | `--frag-limit` |
 | `collision_damage` | `true` | `true`, `false` | Ships take damage when they collide. | `--no-collision` |
 | `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
+| `fresh_music` | `true` | `true`, `false` | Keeps stock games from [freezing in a long fight](../play/unusual-behaviour.md#the-game-that-stands-still). `false` does what `--no-fresh-music` does. | `--fresh-music`, `--no-fresh-music` |
 | `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. | `--friendly-fire` |
 | `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. | none |
 | `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. | none |
@@ -63,9 +66,10 @@ These keys set how the server is found.
 |---|---|---|---|---|
 | `enabled` | `true` | `true`, `false` | `false` does what `--no-master` and `--no-lan` do. | `--no-master` with `--no-lan` |
 | `lan_discovery` | `true` | `true`, `false` | `false` does what `--no-lan` does: it closes port 6500 and doesn't hide the server. | `--no-lan` |
+| `public` | `true` | `true`, `false` | `false` does what `--no-master` does: no master server is told of this one. Players at home still find it. | `--no-master` |
 | `master` | `[]` | list of `"<host>:<port>"`, up to 16 | Master servers to use. Empty means `masterserver.txt`, or the built-in list. | `--master` |
 
-`--master` on the command line replaces the list and turns announcing back on. `--lan-port` turns local search back on.
+`--master` on the command line replaces the list and turns announcing back on, also over `public = false`. `--lan-port` turns local search back on.
 `--no-master` and `--no-lan` hold whatever the file says.
 
 ## `[master]`
@@ -134,5 +138,3 @@ With this file the start shows `Listening on port 22101 (8 max players)`, the ni
 `Server name: Friday night | System: Multi3 (TDM)`.
 
 *Applies to the main branch. There are no releases yet.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home; --version with the exact build; shipped server.toml complete -->

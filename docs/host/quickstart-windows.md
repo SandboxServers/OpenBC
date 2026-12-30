@@ -65,22 +65,24 @@ Among the first lines are these three:
 
 ```text
 Listening on port 22101 (8 max players)
-Checksum validation: on (manifest loaded)
+Checksum validation: on
 Damage authority: server (17 ships, 15 projectiles)
 ```
 
 | Line | It shows | If it's different |
 |---|---|---|
 | `Listening on port ...` | The server got the port. It doesn't show that anyone can reach it. | `Failed to bind port`: see [Troubleshooting](troubleshooting.md#failed-to-bind-port). |
-| `Checksum validation: on` | The server read a manifest and checks players' files. | `off`: it found no manifest. Check that `start.bat` is in the server folder, and any `manifest` line in `server.toml`. |
-| `Damage authority: server` | The server read ship data. | `client (relay-only, no registry)`: it found no `data`. Check the same things. |
+| `Checksum validation: on` | The server read a manifest and checks players' files. | `off (--no-checksum)`: take `--no-checksum` out of `start.bat`. |
+| `Damage authority: server` | The server read ship data. | `openbc-server: not starting.`: it found no manifest or no ship data. Check that `start.bat` is in the server folder. |
 
-Stop the server and fix a wrong line before you invite anyone. One good line doesn't stand in for another. If you add
-`--no-checksum`, players aren't checked even though the second line can still say `on`.
+Stop the server and fix a wrong line before you invite anyone. One good line doesn't stand in for another.
+
+The first line names the build, such as `OpenBC Server 0.1.0 (<commit> <date>)`. `.\openbc-server.exe --version` says
+the same without starting the server.
 
 > [!IMPORTANT]
-> Don't run `openbc-server.exe` on its own somewhere else. Without the files around it, the server still starts, but it
-> checks nobody's game files and has no ship data, and without `--no-master` it announces itself publicly.
+> Don't run `openbc-server.exe` on its own somewhere else. Without the files around it, the server doesn't start: it
+> says what it looked for, and where.
 
 ## Get your friend in
 
@@ -128,5 +130,3 @@ OpenBC-main\             your server folder
 
 *Applies to the main branch (there are no releases yet), on Windows. The server was started this way from a fresh
 download of commit `b1a0087`, listening on this PC only. No game joined it in that try.*
-
-<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home; --version with the exact build -->

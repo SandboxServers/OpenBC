@@ -34,8 +34,8 @@ Windows you can [start it when you sign in](windows-sign-in.md).
    WantedBy=multi-user.target
    ```
 
-   `WorkingDirectory` matters: the server looks there for its files. Remove `--no-master` for a
-   [listed server](public-or-private.md).
+   `WorkingDirectory` matters: the server looks there for its files, and doesn't start without them. Remove
+   `--no-master` for a [listed server](public-or-private.md), and check that `server.toml` doesn't say `public = false`.
 
 3. Start it now and at every boot:
 
@@ -105,5 +105,3 @@ then start the server by hand as in the [quickstart](quickstart-linux.md), from 
 *Applies to the main branch (there are no releases yet), on Linux. The unit file passed `systemd-analyze verify`, and
 starting, restarting, stopping and the journal were tried with a temporary user service under WSL. Start at boot wasn't
 tried.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

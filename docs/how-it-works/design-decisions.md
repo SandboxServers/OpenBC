@@ -39,6 +39,8 @@ why, but no condition for undoing a choice.
 |---|---|---|---|
 | Players who arrive after a round wait for the next one. | The original closes until its operator restarts it. | A full restart shouldn't be needed to fill seats. | DIFF-04, 2026-12-28 |
 | A ban also applies to the address the packets come from. | Only the address the game states. | A game can state any address. | DIFF-05, 2026-12-28 |
+| After each new ship, players' games are told to start their combat music again. `--no-fresh-music` turns this off. | Nothing is sent. | The original's own game freezes in a long fight. | DIFF-17, 2026-12-29 |
+| Each player is told to the others under a made-up address. | The address the player's game reports is passed on. | Players don't learn each other's addresses. | DIFF-18, 2026-12-29 |
 | A returning player keeps their score. | It starts at zero. | The original's scripts say it was meant to be kept. | DIFF-01, 2026-12-27 |
 | A wreck can be removed early when it would spoil the next ship; `--keep-wrecks` turns this off. | The wreck stays. | A defect of the original can hide or throw the new ship. | DIFF-13, 2026-12-28 |
 

@@ -7,8 +7,8 @@ Test the server the day before, tell players what to bring, and write down the t
 A few days ahead:
 
 - [ ] Choose the build and keep it. Don't upgrade on the day. [Back it up](back-up.md).
-- [ ] Set name, mode, system, limits and password in [server.toml](configure.md). A server has at most eight player
-      seats.
+- [ ] Set name, mode, system, limits and password in [server.toml](configure.md). A server has eight player
+      seats by default, and can have up to 16 ([max_players](../reference/server-toml.md#server)).
 - [ ] Turn off sleep on the server PC, and use a wired connection if you can.
 - [ ] Test with one person from outside your network, if you have internet players
       ([router and ports](router-ports-firewall.md)).

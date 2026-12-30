@@ -13,8 +13,9 @@ cd OpenBC
 git rev-parse --short HEAD
 ```
 
-The last command prints the commit. Write it down: there are no releases or tags yet, and every build calls itself
-`OpenBC Server v0.1.0`.
+The last command prints the commit. There are no releases or tags yet, so the commit is what tells builds apart. The
+program you build carries it: `--version` prints `OpenBC Server 0.1.0 (<commit> <date>)`, with a `+` if you changed the
+source. `--version` and `--help` work even with a broken `server.toml`.
 
 To build one particular commit, such as the one you ran before:
 
@@ -98,7 +99,7 @@ You see these three lines. Stop the server with Ctrl+C.
 
 ```text
 Listening on port 22101 (8 max players)
-Checksum validation: on (manifest loaded)
+Checksum validation: on
 Damage authority: server (17 ships, 15 projectiles)
 ```
 
@@ -119,5 +120,3 @@ This shows that the program runs and finds its files. It doesn't show that a gam
 - [Upgrade and roll back](upgrade-and-roll-back.md)
 
 *Applies to the main branch (there are no releases yet), on Windows, Linux and macOS.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home; --help works with a broken server.toml -->

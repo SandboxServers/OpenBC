@@ -57,7 +57,10 @@ def config_defaults():
         r'str_copy\(cfg->(\w+),\s*sizeof\(cfg->\w+\),\s*("[^"]*")\)', body))
     types = dict(((s, k), t) for s, k, t in re.findall(
         r'\{ "(\w+)", "(\w+)", KEY_(\w+) \}', read("src", "server", "config.c")))
-    renamed = {"manifest": "manifest_path", "master": "masters", "enabled": "gamespy_enabled"}
+    renamed = {"manifest": "manifest_path", "master": "masters", "enabled": "gamespy_enabled",
+               "public": "gamespy_public"}
+    seats = re.search(r"#define BC_DEFAULT_SEATS\s+(\d+)", read("include", "openbc", "opcodes.h"))[1]
+    fields = {name: seats if value == "BC_DEFAULT_SEATS" else value for name, value in fields.items()}
     empty = {"TEXT": '""', "BOOL": "false", "LIST": "[]", "TABLE": "{}"}
     out = {}
     for (sect, key), kind in types.items():

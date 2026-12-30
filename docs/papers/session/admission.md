@@ -15,7 +15,7 @@ This paper covers the connect request of a stock game, up to the start of the fi
 
 | Term | Meaning | Changes |
 |---|---|---|
-| Seat | A place for a player. Seat 0 is the server's own. `--max` sets the seats, 9 by default, so 8 players. | Taken at connect, freed at removal |
+| Seat | A place for a player. Seat 0 is the server's own. `--max` sets the seats, 9 by default, so 8 players; 17 at most, so 16. | Taken at connect, freed at removal |
 | Player number | What the games call each other by, 2 to 110 | A new one per connect. A freed one isn't given again for 15 seconds if another is free. |
 | Connect key | A random number the game sends with each connect attempt | A game joining through its menus sends a new one each time |
 | Guest | Somebody refused, who has no seat but is still being told why | Up to 16 at once |
@@ -62,7 +62,7 @@ A letter outside one byte is kept as `?` in the server's copy.
 ## Quantitative contract
 
 - With the default 9 seats, the eighth player fits and the ninth is refused: the count of seats in use, without the
-  server's own, is compared with 8.
+  server's own, is compared with 8. With `--max 17` it is compared with 16.
 - A player who failed the file checks, was kicked or is waiting for a round still holds a seat.
 - One who was told to go and doesn't is removed after 45 seconds.
 - Derived example: two players behind one router, one leaves, the other connects 1 second later from the same public

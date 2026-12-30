@@ -54,8 +54,7 @@ gets the points. See [Who decides what](who-decides-what.md), and
 [Where each decision is made](../papers/authority.md) for the detail.
 
 > [!IMPORTANT]
-> The server can only referee when it has ship data. If it finds none in `data/`, it passes messages on and leaves
-> damage to the players' games. The startup banner says which of the two you have.
+> The server can only referee when it has ship data. If it finds none in `data/`, it doesn't start.
 
 ## Ports
 
@@ -65,7 +64,7 @@ gets the points. See [Who decides what](who-decides-what.md), and
 | UDP 6500 | An extra port for local search questions. `--no-lan` closes it; the game port still answers. |
 
 By default the server registers with public master servers, so it appears in the public server list. To stay off the
-list, start it with `--no-master`.
+list, start it with `--no-master` or set `public = false` in `server.toml`.
 
 ## What it reads and writes
 
@@ -85,5 +84,3 @@ We fly the same scripted games against the original server and against openbc-se
 [Validation](../validation/README.md) explains the method and lists what has been checked and what hasn't.
 
 *Applies to the main branch. There are no releases yet.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

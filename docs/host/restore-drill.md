@@ -52,7 +52,7 @@ Once after your first backup, and again after an upgrade.
 Compare with your notes:
 
 - `Server name:` and `Listening on port 22102 (... max players)` show your name and limit.
-- `Checksum validation: on (manifest loaded)` and `Damage authority: server (...)`.
+- `Checksum validation: on` and `Damage authority: server (...)`.
 - `ship initialized:` shows the class you chose.
 - If you use a password, a wrong one is refused.
 

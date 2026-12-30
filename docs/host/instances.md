@@ -4,7 +4,7 @@ Give each server its own folder and its own port. Then their settings, ban lists
 
 ## When you need it
 
-You have more than eight players, or want a second game mode running. A single server holds eight at most.
+You want a second game mode running, or more players than one server takes: eight by default, 16 at most.
 
 ## Prerequisites
 

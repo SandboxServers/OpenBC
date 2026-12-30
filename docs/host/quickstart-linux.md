@@ -28,7 +28,7 @@ stays off the public server lists.
    git rev-parse --short HEAD
    ```
 
-   The last line prints the commit you built. Write it down: the server doesn't tell you.
+   The last line prints the commit you built. `./build/openbc-server --version` shows it too.
 
 3. Start it, from the `OpenBC` folder:
 
@@ -44,18 +44,17 @@ Among the first lines are these three:
 
 ```text
 Listening on port 22101 (8 max players)
-Checksum validation: on (manifest loaded)
+Checksum validation: on
 Damage authority: server (17 ships, 15 projectiles)
 ```
 
 | Line | It shows | If it's different |
 |---|---|---|
 | `Listening on port ...` | The server got the port. It doesn't show that anyone can reach it. | `Failed to bind port`: see [Troubleshooting](troubleshooting.md#failed-to-bind-port). |
-| `Checksum validation: on` | The server read a manifest and checks players' files. | `off`: it found no manifest. Check that you're in the `OpenBC` folder, and any `manifest` line in `server.toml`. |
-| `Damage authority: server` | The server read ship data. | `client (relay-only, no registry)`: it found no `data`. Check the same things. |
+| `Checksum validation: on` | The server read a manifest and checks players' files. | `off (--no-checksum)`: take `--no-checksum` off the command. |
+| `Damage authority: server` | The server read ship data. | `openbc-server: not starting.`: it found no manifest or no ship data. Check that you're in the `OpenBC` folder. |
 
-To fix a wrong line, press Ctrl+C, correct the cause and start again. One good line doesn't stand in for another. If you
-add `--no-checksum`, players aren't checked even though the second line can still say `on`.
+To fix a wrong line, press Ctrl+C, correct the cause and start again. One good line doesn't stand in for another.
 
 ## Get your friend in
 
@@ -91,5 +90,3 @@ The server stops when you press Ctrl+C, and also when you close the terminal. To
 
 *Applies to the main branch (there are no releases yet), on Linux. The build and the three lines were tried under WSL
 (Ubuntu) at commit `b1a0087`, with a computer player in place of a friend.*
-
-<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home -->

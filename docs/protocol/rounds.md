@@ -30,12 +30,12 @@ A client may choose only for itself. The server sends it on to everyone, the sen
 The answer to "ready":
 
 ```text
-[35][player limit:u8 = 8][system:u8][minutes:u8, 255 none]
+[35][player limit:u8][system:u8][minutes:u8, 255 none]
   if minutes is not 255: [end time:i32, game seconds]
 [limit:u8, 255 none]
 ```
 
-The player limit byte is always 8, whatever the number of seats. The limit counts kills, or tens of thousands of
+The player limit byte is 8, or the number of player seats where the server takes more than 8. The limit counts kills, or tens of thousands of
 points when the score limit is on.
 
 ## Scores

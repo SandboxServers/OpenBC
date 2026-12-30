@@ -39,7 +39,7 @@ send, so it refuses instead.
 
 ## The server is full
 
-A server has room for eight players at most, and the host can set fewer. A player who just left can still count for a
+A server has room for eight players unless the host set another number, up to 16. A player who just left can still count for a
 moment.
 
 **Fix:** wait until someone leaves, then try again.

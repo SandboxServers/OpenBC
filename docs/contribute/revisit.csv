@@ -1,7 +1,1 @@
 change,owner,file,landed_when
-no start without ship data or file list,docs,src/server/main.c,openbc-server: not starting\.
-server.toml setting: unlisted but found at home,docs,src/server/config.c,"""gamespy"", ""public"""
---version with the exact build,docs,src/server/main.c,"""--version"""
---help works with a broken server.toml,docs,src/server/main.c,"""--version"""
-a named log is appended to,docs,src/server/log.c,==== %s %s ====
-shipped server.toml complete,docs,server.toml,(?m)^public *=

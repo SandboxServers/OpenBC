@@ -1,19 +1,19 @@
 # Limits and resource budgets
 
-A server holds at most eight players, and each table and queue inside it has a fixed ceiling; how much PC that
+A server holds at most 16 players, and each table and queue inside it has a fixed ceiling; how much PC that
 takes has been measured only once, briefly.
 
 For a host: an ordinary PC that stays on is expected to be enough. That rests on a short measurement, not on an
 evening of play.
 
-Read at commit `b1a00877`. Read, not run.
+Read at commit `b1a00877`, the seats at `b05ba09f`. Read, not run.
 
 ## Ceilings in the code
 
 | What | Ceiling | From |
 |---|---|---|
-| Seats | 9, one of them the server's | `BC_MAX_PLAYERS` |
-| Ship places | 10 (one more for the server's ship) | `BC_SHIP_SLOTS` |
+| Seats | 9 by default, 17 at most, one of them the server's | `BC_DEFAULT_SEATS`, `BC_MAX_PLAYERS` |
+| Ship places | 18 (one more for the server's ship) | `BC_SHIP_SLOTS` |
 | Ship types, projectile types in the data | 255 each | `BC_MAX_SHIPS`, [ship_data.h](../../../include/openbc/ship_data.h) |
 | Systems per ship | 128 | `BC_MAX_SUBSYSTEMS` |
 | Phaser banks, torpedo tubes per ship | 96, 32 | `ship_data.h` |
@@ -54,7 +54,7 @@ unpacked, for two ships.
 
 ## Arithmetic, not measurement
 
-Eight players at the ceiling of 512 KiB of waiting reliable messages are 4 MiB. That is a bound from the figures
+Sixteen players at the ceiling of 512 KiB of waiting reliable messages are 8 MiB. That is a bound from the figures
 above, not a memory use that was observed.
 
 ## Boundary behaviour

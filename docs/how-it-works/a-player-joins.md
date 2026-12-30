@@ -17,19 +17,19 @@ The server first looks at who is asking. It turns the player away if:
 - their address is on the ban list. The server checks both the address their game states and the address the packets
   come from.
 - the server has a password and theirs doesn't match.
-- every seat is taken. By default there are nine seats, one of them the server's own, so eight players fit.
+- every seat is taken. By default there are nine seats, one of them the server's own, so eight players fit. The host can make room for up to 16.
 
 ## Names
 
 The server tells the newcomer who's there, and tells the others who has arrived. Two players can't have the same
-name: the later one gets a number added. A player who left and comes back under the same name during the same round
+name: the later one gets a number added. Nobody is told another player's real address. A player who left and comes back under the same name during the same round
 gets their score back.
 
 ## File checks
 
 The server asks the game for fingerprints of its script files and compares them with the
 [manifest](file-checks-and-data.md). A player with a different game version or a changed or missing file is refused and
-told which file. Without a manifest, the server lets every game in and warns you when it starts.
+told which file. A server that finds no manifest doesn't start, unless it was told not to check (`--no-checksum`).
 
 ## Waiting is not a refusal
 
@@ -85,5 +85,3 @@ are still being checked, and a few differ on purpose: a returning player keeps t
 - [Joining an active battle](../papers/join.md), the technical paper
 
 *Applies to the main branch. There are no releases yet.*
-
-<!-- to revisit when in main: no start without ship data or file list -->

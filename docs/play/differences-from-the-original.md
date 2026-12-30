@@ -5,7 +5,7 @@ we haven't closed.
 
 The last column links the check that records it. `DIFF` numbers are rows in
 [deliberate differences](../validation/deliberate-differences.md), which also says who decided. This page was read
-against main at `b1a00877`; each check page names the builds its runs used.
+against main at `b1a00877` (the two rows on the combat music and on addresses at `b05ba09f`); each check page names the builds its runs used.
 
 ## On purpose
 
@@ -17,6 +17,8 @@ against main at `b1a00877`; each check page names the builds its runs used.
 | You changed a multiplayer script | Offers you its own copy. | Refuses you and names the file. | OpenBC ships no game files to send. | DIFF-03, [JOIN-20](../validation/pages/checks/JOIN-20.md) |
 | The host banned an address | Checks the address your game reports. | Also checks the address your game connects from. | A game can report any address. | DIFF-05, [JOIN-13](../validation/pages/checks/JOIN-13.md) |
 | A new ship appears where an old wreck was | The wreck can still be on your screen and throw the new ship off course. | The wreck is cleared first. The host can turn this off. | It hides a fault of the original. | DIFF-13, [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
+| A long fight with many new ships | Your game stops longer at each new ship, and in the end freezes. | The server keeps the game's combat music from piling up. The host can turn this off. | It hides a fault of the original's game. | DIFF-17, [details](unusual-behaviour.md#the-game-that-stands-still) |
+| The address other players are known by | Passes on the address your game reports. | Tells each player under a made-up address. | Players don't learn each other's addresses. | DIFF-18 |
 | Another player sends settings for the whole game | The host seems to act on them (read in the source, not tried). | Dropped. | Any player could change the game for all. | DIFF-15 |
 
 ## Different, with no decision recorded

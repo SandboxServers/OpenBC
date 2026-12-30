@@ -41,6 +41,8 @@ player off its list.
 [05][0A][C0][number:u16][player number:u8][ip:4]
 ```
 
+For a player who left, `ip` is the made-up address that player was [told under](connect.md#identity).
+
 ## After the message
 
 If the leaver had a ship or a wreck, the others also get:

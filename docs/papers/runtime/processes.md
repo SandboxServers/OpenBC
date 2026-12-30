@@ -15,7 +15,7 @@ Read at commit `b1a00877`. Read, not run.
 | Stock game | A player's PC | The game protocol over UDP |
 | Bot (`openbc-bot`, [main.c](../../../src/bot/main.c)) | Its own process | The same protocol, as a player |
 | Server ships (the starbase) | Inside the server ([server_ships.c](../../../src/server/server_ships.c)) | Not a client |
-| The server's own seat | Inside the server, seat 0 | Takes one of the nine seats |
+| The server's own seat | Inside the server, seat 0 | Takes one of the seats (9 by default) |
 | Modules | Inside the server's process ([module_loader.c](../../../src/server/module_loader.c)) | Function calls |
 | Master servers | Elsewhere | UDP announcements and status questions |
 | Telemetry receiver, if turned on | A file, or a database elsewhere | Writes from a sender thread |

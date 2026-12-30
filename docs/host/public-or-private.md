@@ -1,7 +1,8 @@
 # Choose a public or private server
 
 Being listed and being locked are two separate choices. By default your server is **listed**: it announces itself to
-public master servers on the internet. To stay off those lists, start it with `--no-master`. To keep people out, set a
+public master servers on the internet. To stay off those lists, start it with `--no-master`, or set `public = false`
+under `[gamespy]` in `server.toml`. To keep people out, set a
 [password](passwords-and-bans.md).
 
 | | No password | Password |
@@ -25,8 +26,8 @@ get through your [firewall and router](router-ports-firewall.md).
 original's code), and the server answers on its game port. We've tested that our server answers such a search with
 `--no-lan`; we haven't tried it with a game.
 
-In `server.toml`, under `[gamespy]`, `enabled = false` does what both options do, and `lan_discovery = false` does what
-`--no-lan` does. A `--master` on the command line switches the announcements on again.
+In `server.toml`, under `[gamespy]`, `public = false` does what `--no-master` does, `lan_discovery = false` does what
+`--no-lan` does, and `enabled = false` does both. A `--master` on the command line switches the announcements on again.
 
 The stock game hasn't been tried with the internet server list, so give your friends your address either way.
 
@@ -38,11 +39,16 @@ Put `--no-master` on the command that starts the server:
 ./build/openbc-server --no-master
 ```
 
-On Windows, it's in your `start.bat`.
+On Windows, it's in your `start.bat`. Or keep it in `server.toml`:
+
+```toml
+[gamespy]
+public = false
+```
 
 ## List your server
 
-Remove `--no-master`, [open the port](router-ports-firewall.md) and start the server. To use master servers of your own,
+Remove `--no-master` and any `public = false`, [open the port](router-ports-firewall.md) and start the server. To use master servers of your own,
 see `--master` in [Command-line options](../reference/command-line-options.md).
 
 ## Check that it works
@@ -58,5 +64,3 @@ shows you: only looking you up in a list, from a game, would show that.
 - [Locate a failed join](connectivity.md)
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

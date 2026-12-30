@@ -7,9 +7,10 @@ names and chat. As the host, you look after that.
 
 | What | When | Turn it off with |
 |---|---|---|
-| An announcement to public master servers, which see your address | By default | `--no-master` |
+| An announcement to public master servers, which see your address | By default | `--no-master`, or `public = false` in `server.toml` |
 | Answers to anyone who asks about the server: its name, game settings and player names | While it runs | Can't be turned off. `--no-lan` closes only port 6500; the game port still answers. |
 | The game itself, to your players | While they play | |
+| Other players' addresses, to your players | Never: the server tells each player under a [made-up address](../play/differences-from-the-original.md#on-purpose) | |
 | Name lookups for master servers, and for host names in the ban list | When used | `--no-master`; list addresses instead of names |
 | Telemetry | Only if you name a place to send it | It's off |
 
@@ -49,5 +50,3 @@ Tell your players what you keep.
 - [Read the log](read-the-log.md)
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
-
-<!-- to revisit when in main: server.toml setting: unlisted but found at home -->

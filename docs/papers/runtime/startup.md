@@ -6,7 +6,7 @@ players it is leaving before it closes.
 For a host: read the lines at start. They say whether players' files are checked and whether the server referees
 damage.
 
-Read at commit `b1a00877`. Read, not run. The code is [main.c](../../../src/server/main.c).
+Read at commit `b05ba09f`. Read, not run. The code is [main.c](../../../src/server/main.c).
 
 ## Where it looks
 
@@ -16,7 +16,8 @@ Files are looked for in the folder the server is started from, not the program's
 
 ## Order of a start
 
-1. Options are checked. An unknown option, or one without its value, stops the start.
+1. Options are checked. An unknown option, one without its value, or one given with two values (`--master` may) stops
+   the start. `--help` and `--version` are answered here and end the program.
 2. The settings file is read. A file that was asked for must exist; a refused file stops the start.
 3. The log is opened, and the console and telemetry started.
 4. Manifest, then ship data, then the map.
@@ -28,11 +29,12 @@ Files are looked for in the folder the server is started from, not the program's
 
 | Case | Result |
 |---|---|
-| Unknown option, bad value in settings | Stops |
+| Unknown option, an option with two values, bad value in settings | Stops |
 | Several manifests or data sets and none named | Stops (several manifests are allowed with `--no-checksum`) |
 | A named manifest or data set that does not load | Stops |
-| No manifest at all | Goes on, with a warning: files are not checked |
-| No ship data at all | Goes on: messages are passed on, damage is left to the games |
+| No manifest at all | Stops, unless `--no-checksum` |
+| No ship data at all | Stops |
+| `--no-checksum` on a server that tells a master server | Goes on with a warning |
 | Map cannot be loaded | Goes on with a warning |
 | A ban list that was asked for cannot be read | Stops |
 | Track or recording file cannot be opened | Stops |

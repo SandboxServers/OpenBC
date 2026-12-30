@@ -38,7 +38,8 @@ At 7 to 15 kB a minute, a four-hour evening is a few megabytes of log. The serve
 ## What matters more
 
 - A player's delay comes from the line between you. A wired connection on the server PC helps.
-- A server holds at most eight players. For more, run [a second server](instances.md).
+- A server holds eight players by default and 16 at most (`max_players = 17`). Nothing above the eight measured here is in
+  these figures. For more than 16, run [a second server](instances.md).
 - A PC that goes to sleep ends the game. Turn sleep off.
 
 ## Measure your own

@@ -9,7 +9,7 @@ names a `starbase` is run the same way (experimental).
 
 ## Vocabulary and ownership
 
-The starbase is a ship the server owns: no player, no seat of the eight, player number 0, on the defenders' team
+The starbase is a ship the server owns: no player, no player's seat, player number 0, on the defenders' team
 (team 1). It needs ship data with the starbase (species 30 in the stock game). Without it the log says
 `No starbase in this mission: the data has no ship 30`. Code:
 [`server_ships.c`](../../../src/server/server_ships.c).

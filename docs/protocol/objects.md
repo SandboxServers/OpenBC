@@ -60,6 +60,19 @@ don't.
 
 The original uses `0x02` for objects no player owns. Teams are told separately with [`0x41`](rounds.md#teams) before the create.
 
+## The combat music after a new ship
+
+After each ship it tells a client of (`0x03`, or `0x02` for a ship), the server sends that client the event "mission
+started" for nobody in particular:
+
+```text
+[06][class:i32 = 0x0101][event:i32 = 0x00800015][source:i32 = 0][destination:i32 = 0]
+```
+
+A stock client's combat music adds handlers with every new ship until the game stands still; this event makes it begin
+again. The original sends nothing of the kind (DIFF-17). `--no-fresh-music` turns it off. Code: `start_music_afresh` in
+[`server_send.c`](../../src/server/server_send.c). Test: [`test_send.c`](../../tests/test_send.c).
+
 ## A torpedo in flight
 
 A player who joins gets each torpedo and bolt that is on its way:
@@ -72,7 +85,9 @@ A player who joins gets each torpedo and bolt that is on its way:
 [aim direction: 3 bytes][aim length as a part of the target's radius:u8]
 ```
 
-Their IDs come from a range no seat uses (`0x3FFFFFFF + 15 * 0x40000`). Test: `torpedo_object_as_the_original` in
+Their IDs come from the range of the 16th seat (`0x3FFFFFFF + 15 * 0x40000`), where nobody sits on a server of up to
+15 players. On a server of 16 they start `0x30000` into that range, or into the 15th for the player in the 16th seat
+(`bc_late_torpedo_ids` in [game_builders.h](../../include/openbc/game_builders.h)). Test: `torpedo_object_as_the_original` in
 [`test_game_builders.c`](../../tests/test_game_builders.c).
 
 ## Removal and recreation

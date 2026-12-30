@@ -35,7 +35,8 @@ original offers them its own copy, and the server has no game files to offer.
 The check stops mistakes and simple changes. It can't stop a game that reports false fingerprints.
 
 The server uses the manifest it finds in `manifests/`, or the one you name with `--manifest`. If there are several,
-you have to name one. `--no-checksum` lets every game in.
+you have to name one. `--no-checksum` lets every game in. Without that option, a server that finds no manifest or no
+ship data doesn't start.
 
 > [!IMPORTANT]
 > A manifest made by an older `openbc-hash` lacks the multiplayer scripts, and the server then doesn't check them. It
@@ -75,5 +76,3 @@ check can't see this, because it compares files and this compares the ship the g
 - [The file challenge and its limits](../papers/session/files.md), the technical paper
 
 *Applies to the main branch. There are no releases yet.*
-
-<!-- to revisit when in main: no start without ship data or file list -->

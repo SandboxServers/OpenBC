@@ -20,7 +20,10 @@ openbc-server --no-master
 - An option wins over [server.toml](server-toml.md). A default below is what you get with neither.
 - A word that isn't an option, or an option without its value, stops the server before it starts.
 - A number out of range stops the server too.
-- When you repeat an option, the last one counts. `--master` and `--telemetry-tag` are the exceptions: each one adds another.
+- An option that takes a value, given twice with two different values, stops the server:
+  `openbc-server: -p is given twice, with two values`. The same value twice is fine. `--master` is the exception:
+  each one adds another. `--telemetry-tag` is meant to add up too, but the server refuses a second, different one.
+- With two switches that say the opposite, such as `--collision` and `--no-collision`, the last one counts.
 - The order things happen in at start is in [Startup order](startup-contract.md).
 - Paths are read from the folder you start the server in. See [Files and folders](files-and-folders.md).
 
@@ -36,7 +39,7 @@ openbc-server --no-master
 | `--banlist <path>` | `banlist.txt` | Who may not join. The server won't start if a file you name can't be read. See [the ban list](files-and-folders.md#ban-list). |
 | `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). The server doesn't start for a mission it knows nothing about: the stock four are built in, others come from the data. |
 | `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number with no map is refused. |
-| `--max <n>` | `9` | Seats, 1 to 9. One seat is the server's own. With 1 there's still room for one player. |
+| `--max <n>` | `9` | Seats, 1 to 17. One seat is the server's own, so 16 players at most. Past 9 is more than the original's menu offers. With 1 there's still room for one player. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts while anyone stays. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
@@ -47,15 +50,20 @@ openbc-server --no-master
 | `--friendly-fire` | no effect | Does nothing. Teammates can always be hurt, as in the original. |
 | `--no-friendly-fire` | no effect | Does nothing. |
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
+| `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
+| `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
 
 ### Files and data
+
+The server doesn't start without ship data, or without a manifest unless you give `--no-checksum`. It looks for both
+in the folder you start it in.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--data <path>` | found in `data/` | Folder with [ship data](ship-data.md), or a single JSON file. With several sets in `data/` you have to name one. |
 | `--manifest <path>` | found in `manifests/` | Manifest to check players' files against. With several in `manifests/` you have to name one. |
-| `--no-checksum` | off | Lets players in whatever their files. |
+| `--no-checksum` | off | Lets players in whatever their files. The server then starts without a manifest too. |
 
 ### Server lists
 
@@ -74,7 +82,7 @@ openbc-server --no-master
 | `-q` | off | Same as `--log-level quiet`. |
 | `-v` | off | Same as `--log-level debug`. |
 | `-vv` | off | Same as `--log-level trace`. |
-| `--log-file <path>` | a new file for each start | Writes the log to this file, replacing what's in it. |
+| `--log-file <path>` | a new file for each start | Adds the log to the end of this file. Each start begins with a `====` line with the date, time and build. |
 | `--no-log-file` | off | Writes no log file. |
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
@@ -101,6 +109,9 @@ Telemetry is off until you name a place for it. See [Telemetry](../telemetry/REA
 | Option | Default | What it does |
 |---|---|---|
 | `-h`, `--help` | | Shows the options and exits. |
+| `--version` | | Prints the build, such as `OpenBC Server 0.1.0 (<commit> <date>)`, and exits. A `+` after the date means the source had changes of its own. |
+
+`--help` and `--version` are answered before any file is read, so a broken `server.toml` doesn't stop them.
 
 ## openbc-bot
 
@@ -122,7 +133,7 @@ that isn't an option, or a bad value, stops the program.
 | Option | Default | What it does |
 |---|---|---|
 | `--join <host:port>` | required | Game to join. The port is 22101 if you leave it out. |
-| `--count <n>` | `1` | Number of bots, 1 to 8. |
+| `--count <n>` | `1` | Number of bots, 1 to 16. |
 | `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
@@ -180,5 +191,3 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
 
 *Applies to the main branch. There are no releases yet.*
-
-<!-- to revisit when in main: no start without ship data or file list; server.toml setting: unlisted but found at home; --version with the exact build; --help works with a broken server.toml -->

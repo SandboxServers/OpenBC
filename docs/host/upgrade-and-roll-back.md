@@ -4,8 +4,8 @@ Put the new version in a new folder, try it there, and keep the old folder. To g
 
 ## Prerequisites
 
-- Know which commit you run. On Linux, `git log -1 --oneline` in the folder shows it. On Windows, it's the commit and
-  build run number you wrote down. The server itself doesn't say.
+- Know which commit you run: `openbc-server --version` says it, and so does the first line at each start. An older
+  build only says `v0.1.0`; for that one, use the commit you wrote down.
 - A [backup](back-up.md).
 - A list of what you changed yourself: settings, ban list, `start.bat` or service file, your own data, manifest or
   modules.
@@ -86,5 +86,3 @@ sudo systemctl start openbc
 Keep the new folder's log, and [report what went wrong](report-a-bug.md).
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*
-
-<!-- to revisit when in main: --version with the exact build -->

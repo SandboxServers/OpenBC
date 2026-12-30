@@ -12,7 +12,7 @@ Read at commit `b1a00877`. The code and tests named here were read, not run, for
 | Identifier | Given by | Lives until | Given again |
 |---|---|---|---|
 | Address and port | The network | The connection ends | Any time |
-| Seat (1 to 8; 0 is the server's) | [bc_peers_add_player](../../src/server/network/peer.c) | The player leaves or is dropped | After a rest; the longest-rested first, burning ones last |
+| Seat (1 to 8, or up to 16; 0 is the server's) | [bc_peers_add_player](../../src/server/network/peer.c) | The player leaves or is dropped | After a rest; the longest-rested first, burning ones last |
 | Player number (2 to 110) | [player_ids.h](../../include/openbc/player_ids.h), `bc_player_id_take` | The player leaves | In turn, and only after a rest |
 | Name | The player's game, numbered if taken | The player leaves | Any time |
 | Ship object number | The player's game, within its seat's range | The ship is gone; a burning ship keeps it | A later player in the seat has the same range |
@@ -61,6 +61,8 @@ These are in [server_dispatch.c](../../src/server/server_dispatch.c) (`names_ano
 `handle_state_update_input`).
 
 ## Names
+
+Others are told each player under an address made from the seat, never the real one (DIFF-18).
 
 A name already in use gets a number. The other players are told the name as it was asked for, then the new one
 ([bc_learn_identity](../../src/server/server_handshake.c)). The score kept for a returning player goes by name, so

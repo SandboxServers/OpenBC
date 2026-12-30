@@ -64,9 +64,10 @@ to the time in the file's name. Read `ERROR` and `WARN` lines first. A few lines
 `--log-file <path>`.
 
 > [!CAUTION]
-> A named log file is overwritten at each start. The log holds players' addresses, names and chat.
+> A named log file is never emptied: each start adds to it, after a line such as
+> `==== <date> <time> OpenBC Server 0.1.0 (<commit> <date>) ====`. The log holds players' addresses, names and chat.
 
-The server never deletes old logs. Delete the ones you no longer need.
+The server never deletes or shortens logs. Delete the ones you no longer need.
 
 ## Related
 
@@ -75,5 +76,3 @@ The server never deletes old logs. Delete the ones you no longer need.
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux. The sample lines are from runs with a
 computer player; the other messages are read from the source.*
-
-<!-- to revisit when in main: a named log is appended to -->

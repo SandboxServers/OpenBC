@@ -59,7 +59,7 @@ out; the player waits, gets the one-byte `0x02` about every 5 seconds, and is bo
 
 | Number | Range | Where it appears |
 |---|---|---|
-| Seat | 1 to the seat count; settings send `seat - 1` | Settings, object IDs, the second byte of a ship's create |
+| Seat | 1 to the number of player seats (16 at most); settings send `seat - 1` | Settings, object IDs, the second byte of a ship's create |
 | Player number | 1 is the server, 2 to 110 players, 111 and up refused guests | Byte 0 of the client's packets, chat, scores, identity, the third byte of a ship's create |
 | Object ID | `0x3FFFFFFF + (seat - 1) * 0x40000` and up | Ships, their systems, torpedoes |
 
@@ -81,7 +81,9 @@ The client sends its name in transport type `0x00`:
 ```
 
 The server keeps what it got and tells others with the same layout, under its own number, with the subject's player
-number in the body. When the first identity arrives:
+number in the body. It replaces `ip` with an address made from the seat: first byte 240, then two zero bytes, then the
+seat. That range belongs to no computer, and the games talk through the server. It passes on neither the address a
+client says it has nor the one it comes from (DIFF-18). When the first identity arrives:
 
 1. The newcomer hears of every player already there, highest number first.
 2. If the name was taken, everyone including the newcomer hears it as typed, then with a number added.
