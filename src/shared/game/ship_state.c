@@ -149,7 +149,7 @@ void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
         ship->warp_left = warp_time + WARP_BESIDES;
     ship->place = BC_PLACE_WARPING;
     ship->warp_to = to;
-    ship->arriving = 0.0f;
+    ship->arriving = ship->bodies_spare = 0.0f;
 }
 
 bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)

@@ -4144,6 +4144,71 @@ TEST(a_ship_is_not_destroyed_while_it_arrives_from_warp)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* DIFF-30: with every map at once no planet or star takes a ship until it has flown in
+ * and is clear, up to a limit; without, only the original's 2 s hold. */
+static bc_peer_t *warped_into_a_body(bool all_maps, const bc_body_t **body)
+{
+    one_ship();
+    mission1();
+    g_all_maps = all_maps;
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bool damaged;
+    if (!g_registry_loaded || !bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged))
+        return NULL;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 1 && g_world.bodies[i].kind != BC_BODY_ASTEROID)
+            *body = &g_world.bodies[i];
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    p->ship.told.pos = (*body)->pos;
+    bc_world_step(1, 9.0f);
+    return p;
+}
+
+/* A step with the ship held where it is put. */
+static bool step_at(bc_peer_t *p, bc_vec3_t pos, f32 dt)
+{
+    p->ship.pos = p->ship.told.pos = pos;
+    bc_world_step(1, dt);
+    return p->ship.alive;
+}
+
+TEST(with_every_map_a_body_takes_no_ship_still_flying_in)
+{
+    const bc_body_t *body = NULL;
+    bc_peer_t *p = warped_into_a_body(true, &body);
+    ASSERT(p != NULL && body != NULL && p->ship.alive);
+    const f32 hull = p->ship.hull_hp;
+    ASSERT(step_at(p, body->pos, 5.0f));
+    ASSERT(step_at(p, body->pos, 2.9f));
+    ASSERT(p->ship.hull_hp >= hull);
+    ASSERT(step_at(p, body->pos, 11.0f));       /* still inside: up to the limit */
+    ASSERT(!step_at(p, body->pos, 1.5f));
+
+    /* Out of it after the fly-in, it is like any ship again. */
+    p = warped_into_a_body(true, &body);
+    const bc_vec3_t clear = { body->pos.x + 5000.0f, body->pos.y + 5000.0f, body->pos.z };
+    ASSERT(step_at(p, body->pos, 3.0f));
+    ASSERT(step_at(p, clear, 6.0f));
+    ASSERT(!step_at(p, body->pos, 0.1f));
+    g_all_maps = false;
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(without_every_map_only_the_originals_two_seconds_hold)
+{
+    const bc_body_t *body = NULL;
+    bc_peer_t *p = warped_into_a_body(false, &body);
+    ASSERT(p != NULL && body != NULL && p->ship.alive);
+    ASSERT(step_at(p, body->pos, 1.0f));
+    ASSERT(!step_at(p, body->pos, 1.5f));
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(a_captain_in_warp_holds_up_no_round);
@@ -4171,6 +4236,8 @@ TEST_MAIN_BEGIN()
     RUN(ships_in_different_places_do_not_bump);
     RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
+    RUN(with_every_map_a_body_takes_no_ship_still_flying_in);
+    RUN(without_every_map_only_the_originals_two_seconds_hold);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(a_number_rests_from_when_its_notice_went);

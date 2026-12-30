@@ -2406,6 +2406,13 @@ static void tell_arrival(i32 ship_id, const char *region)
     bc_send_to_all(msg, 9 + n, true);
 }
 
+/* With every map at once a warp often comes in through a planet or a sun: 41% of arrivals
+ * in Multi2. So bodies take no ship while its player's own game is still flying it in,
+ * which the recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then
+ * no longer than it is still inside one, and never past the limit. DIFF-30 */
+#define ARRIVAL_FLOWN 8.0f
+#define ARRIVAL_LIMIT 20.0f
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
@@ -2416,15 +2423,20 @@ bool bc_world_step(int slot, f32 dt)
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
         tell_arrival(ship->object_id, region);
+        if (g_all_maps) ship->bodies_spare = ARRIVAL_LIMIT;
+    } else if (ship->bodies_spare > 0.0f) {
+        ship->bodies_spare -= dt;
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
     memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
 
     /* Nobody gets points for this, and it does not matter whether collisions hurt. */
-    const bc_body_t *body =
-        ship->arriving > 0.0f ? NULL : bc_world_touched(&g_world, ship, cls);
-    if (body) {
+    const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
+    if (!body && ship->bodies_spare <= ARRIVAL_LIMIT - ARRIVAL_FLOWN)
+        ship->bodies_spare = 0.0f;      /* flown in, and clear */
+    const bool spared = ship->bodies_spare > 0.0f;
+    if (body && !spared && ship->arriving <= 0.0f) {
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
@@ -2435,7 +2447,9 @@ bool bc_world_step(int slot, f32 dt)
     bool hurt = false;
     for (int i = 0; i < bc_world_sources(&g_world); i++) {
         f32 shields, hull;
-        if (bc_world_burn(&g_world, i, ship, cls, &shields, &hull) &&
+        const bool burns = bc_world_burn(&g_world, i, ship, cls, &shields, &hull);
+        if (spared && i < g_world.body_count) hull = 0.0f;     /* shields only */
+        if (burns &&
             bc_combat_apply_burn(ship, cls, shields * dt, hull * dt)) hurt = true;
     }
     if (ship->alive) {
