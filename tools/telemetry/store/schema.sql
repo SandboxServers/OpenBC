@@ -156,14 +156,27 @@ CREATE TABLE IF NOT EXISTS openbc.manifest
 ENGINE = ReplacingMergeTree(rows)       -- a flight only ever gains rows
 ORDER BY (run, proc, event);
 
+-- What cap.sh last found of each kept flight. Counting takes every row of it, too much to
+-- do for every reader (300 million rows in one hour of 64 captains), so it is done there.
+CREATE TABLE IF NOT EXISTS openbc.kept_seen
+(
+    run         String,
+    proc        UInt64,
+    source      LowCardinality(String),
+    event       LowCardinality(String),
+    rows_wanted UInt64,
+    rows_here   UInt64,
+    first_seq   UInt64,
+    last_seq    UInt64,
+    ts          DateTime('UTC') DEFAULT now()
+)
+ENGINE = ReplacingMergeTree(ts)
+ORDER BY (run, proc, source, event);
+
 CREATE OR REPLACE VIEW openbc.kept_check DEFINER = admin SQL SECURITY DEFINER AS
-SELECT m.run AS run, m.proc AS proc, m.source AS source, m.event AS event,
-       m.rows AS rows_wanted, h.rows_here AS rows_here, rows_here >= rows_wanted AS complete
-FROM (SELECT run, proc, source, event, max(rows) AS rows FROM openbc.manifest
-      GROUP BY run, proc, source, event) AS m
-LEFT JOIN (SELECT run, proc, event, uniqExact(seq, ts) AS rows_here FROM openbc.events
-           WHERE run IN (SELECT run FROM openbc.manifest)
-           GROUP BY run, proc, event) AS h USING (run, proc, event);
+SELECT run, proc, source, event, rows_wanted, rows_here, rows_here >= rows_wanted AS complete,
+       ts AS checked
+FROM openbc.kept_seen FINAL;
 
 -- The flights kept whole: evidence in docs/validation, crashes, differences.
 -- cap.sh adds those the flights and verdicts tables name; anybody who writes may add more.
