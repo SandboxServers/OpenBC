@@ -35,7 +35,7 @@ manifest  = ""                     # Hash manifest JSON; empty = auto-detect fro
 
 [gamespy]
 enabled       = true               # Enable GameSpy LAN/master protocol
-lan_discovery = true               # Respond to LAN browser queries (port 6500)
+lan_discovery = true               # Also answer LAN searches on port 6500 (the game port always does)
 public        = true               # false: on the home network only, on no public list
 master        = []                 # Master server addresses (host:port); empty = use defaults
 
