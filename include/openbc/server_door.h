@@ -41,6 +41,12 @@ void bc_remember_leaver(const bc_addr_t *addr, u32 key);
  * from a stranger or a new attempt to connect. */
 bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt);
 
+/* A goodbye from an address the server no longer knows, or never did: it is
+ * acknowledged, as the original does, and nothing else is done. A player who was
+ * dropped for silence and wakes says goodbye at once, and its game stands still
+ * until that is answered, 15 seconds at the most. True if the packet held one. */
+bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt);
+
 /* Every tick: repeat refusals not acknowledged, forget who is gone. */
 void bc_door_tick(u32 now_ms);
 

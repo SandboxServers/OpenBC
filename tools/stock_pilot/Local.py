@@ -127,7 +127,8 @@ g_iPing = 0
 
 
 def Ping(pNetwork):
-    global g_iPing
+    global g_iPing, LINES
+    LINES = 2000                        # waking, more is said at once than 200 lines
     iNow = int(time.time())
     if iNow != g_iPing:
         g_iPing = iNow

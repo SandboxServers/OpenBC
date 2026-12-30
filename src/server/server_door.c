@@ -160,6 +160,21 @@ bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt)
     return true;
 }
 
+bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt)
+{
+    bc_outbox_t reply;
+    bool said = false;
+    bc_outbox_init(&reply);
+    for (int i = 0; i < pkt->msg_count; i++) {
+        const bc_transport_msg_t *m = &pkt->msgs[i];
+        if (!is_goodbye(m) || !is_reliable_system(m)) continue;
+        bc_outbox_add_ack(&reply, (u16)(m->payload[1] | (m->payload[2] << 8)), 0x02);
+        said = true;
+    }
+    if (said) bc_outbox_flush(&reply, &g_socket, from);
+    return said;
+}
+
 void bc_door_tick(u32 now_ms)
 {
     for (int i = 0; i < MAX_GUESTS; i++) {

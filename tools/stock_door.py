@@ -50,7 +50,7 @@ def family(root):
     return found
 
 
-def freeze(game, seconds):
+def freeze(game, seconds, wait=time.sleep):
     """Stop a copy of the game for a while, and with it everything it sends."""
     from ctypes import wintypes as w
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -66,7 +66,7 @@ def freeze(game, seconds):
     for process in held:
         nt.NtSuspendProcess(process)
     try:
-        time.sleep(seconds)
+        wait(seconds)       # a runner goes on reading what the others say
     finally:
         for process in held:
             nt.NtResumeProcess(process)

@@ -279,11 +279,12 @@ TEST(full_server_says_so)
         CHECK(got.count == 1 && got.m[0].type == BC_TRANSPORT_ACK);
         CHECK(got.m[0].seq == 1 && got.m[0].flags == 0x02);
     }
+    /* Forgotten, it is still answered, as the original answers anybody's goodbye */
     bc_door_tick(bc_ms_now() + 15100);
     say_goodbye(&b, b.dir);
     take_packets();
     hear(&b, &got);
-    CHECK(got.count == 0);
+    CHECK(got.count == 1 && got.m[0].type == BC_TRANSPORT_ACK);
 
     /* With a seat free, the same player gets in */
     g_info.maxplayers = 2;
@@ -587,6 +588,27 @@ TEST(goodbye_is_repeated_until_answered)
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
+    close_server();
+}
+
+/* The stock client whose game stood still for over 45 seconds says goodbye as soon
+ * as it goes on, and stands still again until somebody answers: the original does. */
+TEST(a_goodbye_from_somebody_dropped_is_answered)
+{
+    static got_t got;
+    guest_t a;
+    int i;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    a.dir = 3;                       /* the number it had; nobody knows it now */
+    say_goodbye(&a, 3);
+    take_packets();
+    hear(&a, &got);
+    i = find_type(&got, BC_TRANSPORT_ACK);
+    CHECK(i >= 0 && got.m[i].seq == 1 && got.m[i].flags == 0x02);
+    CHECK(got.packets == 1 && got.count == 1 && g_peers.count == 1);
+done:
+    bc_socket_close(&a.sock);
     close_server();
 }
 
@@ -1153,6 +1175,7 @@ TEST_MAIN_BEGIN()
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);
+    RUN(a_goodbye_from_somebody_dropped_is_answered);
     RUN(silent_player_is_dropped_after_45_seconds);
     RUN(no_lan_leaves_the_query_port_alone);
     RUN(a_lan_port_that_is_none_is_refused);

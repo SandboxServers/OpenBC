@@ -3494,7 +3494,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     bc_log_packet_trace(&pkt, slot, "RECV");
     bc_stel_packet_in(slot, from, &pkt, len);
 
-    if (slot < 0 && bc_door_packet(from, &pkt)) return;
+    if (slot < 0 && (bc_door_packet(from, &pkt) || bc_door_goodbye(from, &pkt))) return;
 
     /* Handle connection requests (direction 0xFF) */
     if (pkt.direction == BC_DIR_INIT) {

@@ -695,7 +695,7 @@ def run(a):
                 import stock_door           # it imports what imports us
                 sides[words[1].lower()].order(ping=1)
                 watch(3)
-                stock_door.freeze(sides[words[1].lower()], float(words[2]))
+                stock_door.freeze(sides[words[1].lower()], float(words[2]), watch)
                 step["woke"] = game_clock.now()     # the watch is after it
                 answer = "stalled"
             elif words[0] in ("drop", "close"):
