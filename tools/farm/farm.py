@@ -852,7 +852,8 @@ def qualify(args):
         words = [f"{n}:{scene}:{server}" for n, (scene, server) in enumerate(keys, 1)]
         records = make_jobs(f"q-{args.name}-x{args.speed}-{tag}", words, out, marks,
                             args.build, args.speed, pin=args.name, draw=args.drawn,
-                            why="qualifies drawn flights" if args.drawn else "")
+                            why="qualifies drawn flights" if args.drawn else "",
+                            new_pilot=True)   # flown as the references were; for no table
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
         queue = wait(args.state, [r["job"]["id"] for r in records])
