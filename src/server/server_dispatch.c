@@ -2128,14 +2128,29 @@ void bc_lose_leaving_ship(int slot)
 
 /* --- Planets, suns and nebulae --- */
 
+/* 0x1F, as the original's host sends it to everybody when a ship comes out of warp:
+ * [1f][ship:4][length:4][name of the region, its end counted]. */
+static void tell_arrival(i32 ship_id, const char *region)
+{
+    u8 msg[9 + BC_MAP_NAME];
+    const i32 n = (i32)strlen(region) + 1;
+    msg[0] = BC_OP_ENTER_SET;
+    memcpy(msg + 1, &ship_id, 4);
+    memcpy(msg + 5, &n, 4);
+    memcpy(msg + 9, region, (size_t)n);
+    bc_send_to_all(msg, 9 + n, true);
+}
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
     bc_ship_state_t *ship = &peer->ship;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
-    if (bc_ship_warp_tick(ship, dt))
+    if (bc_ship_warp_tick(ship, dt)) {
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
+        tell_arrival(ship->object_id, g_world.places[ship->place]);
+    }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
     memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
