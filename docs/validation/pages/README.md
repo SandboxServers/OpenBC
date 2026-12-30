@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 265 of 344 checks are not closed.
+**This is not an all-clear:** 264 of 344 checks are not closed.
 
-0 are final and 22 are ready for the next release.
+0 are final and 23 are ready for the next release.
 
-Of those ready, **0 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 12 are out of reach in multiplayer.
+Of those ready, **0 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 13 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -36,7 +36,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 4 | 3 | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 3 | 3 | 7 |
 | [Damage control](categories/damage-control.md) |  |  |  |  |  | 5 | 2 | 7 |
-| [Shields](categories/shields.md) |  |  |  |  |  | 5 | 3 | 8 |
+| [Shields](categories/shields.md) |  | 1 |  |  |  | 5 | 2 | 8 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  |  | 1 |  |  | 7 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  | 1 |  |  | 7 | 1 | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 22 | 57 | 4 | 1 | 194 | 66 | 344 |
+| **All** |  | 23 | 57 | 4 | 1 | 194 | 65 | 344 |

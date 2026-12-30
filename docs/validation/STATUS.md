@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 979 runs are on record.
+**80 of 344 checks are closed.** 979 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 35 |  | 15 | 12 |  | 3 |  |  | 5 |
 | M2 World consistency | 102 | 5 | 56 | 1 | 30 |  |  | 10 |  |
-| M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
+| M3 Ship simulation | 37 | 10 | 24 | 2 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 58 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
-| **All** | **344** | **66** | **194** | **18** | **42** | **4** | **1** | **12** | **7** |
+| **All** | **344** | **65** | **194** | **18** | **42** | **4** | **1** | **13** | **7** |
 
 ## Seen on a build, not fixed
 
@@ -324,6 +324,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | | What is known | Issue |
 |---|---|---|---|
+| SHIELD-04 | Use every reachable reinforce, balance and redistribute action with uneven reserves | Read, not flown: ShieldClass::RedistributeShields has no caller in the game's code nor in any of its scripts (only the script wrapper in App.py), and no event, key or menu reaches it (ShieldClass.cpp, ShieldsDisplay.cpp, Bridge scripts). Nothing else passes charge between facings: what a full raised facing has no use for is lost (Update ignores BoostShield's leftover), what a full lowered one has no use for goes back to the battery. Ours does both (bc_combat_shield_tick, charge_lowered_shields). A mod's script could call the function; no mod was looked at for it. |  |
 | TRACT-05 | Push against opposing thrust and through maximum reach | A stock player can only tow. Read, not flown: TractorBeamSystem starts in mode 1 (tow) and StopFiring puts it back (TractorBeamSystem.cpp); the tactical panel has one Tractor toggle (TacWeaponsCtrl.cpp); the mode travels only in the object's net state at its creation, so a client's own new ship carries tow (WriteNetState/ReadNetState). SetMode is called only by AI firing (OptimizedFireScript.cpp, AI/Preprocessors.py FireScript with AddTractorBeam) and the docking step, which only runs in a docking mode (TractorBeamProjector.cpp). Followed all imports from Multiplayer/Episode Mission1, 2, 3 and 5, the multiplayer game and menu scripts and Autoexec (418 modules): no SetMode but FireScript's, no AddTractorBeam call, not AI/Compound/TractorDockTargets nor the E2M1 and E6M2 campaign missions. The only computer ship, Mission5's starbase (StarbaseAI.py, AI/Compound/StarbaseAttack.py, AI/PlainAI/StarbaseAttack.py), has no tractor beam (ships/Hardpoints/fedstarbase.py). A mod may set pull, push, hold or docking: our server must then follow the mode it is told. Of the two mods looked at (by their scripts, none flown): neither offers a player another mode; Remastered Mission4 receives a message (195) that sets one, with no sender found; our server does not host that mission yet |  |
 | TRACT-06 | Determine whether docking is offered in any dedicated mission and exercise if so | A stock player can only tow. Read, not flown: TractorBeamSystem starts in mode 1 (tow) and StopFiring puts it back (TractorBeamSystem.cpp); the tactical panel has one Tractor toggle (TacWeaponsCtrl.cpp); the mode travels only in the object's net state at its creation, so a client's own new ship carries tow (WriteNetState/ReadNetState). SetMode is called only by AI firing (OptimizedFireScript.cpp, AI/Preprocessors.py FireScript with AddTractorBeam) and the docking step, which only runs in a docking mode (TractorBeamProjector.cpp). Followed all imports from Multiplayer/Episode Mission1, 2, 3 and 5, the multiplayer game and menu scripts and Autoexec (418 modules): no SetMode but FireScript's, no AddTractorBeam call, not AI/Compound/TractorDockTargets nor the E2M1 and E6M2 campaign missions. The only computer ship, Mission5's starbase (StarbaseAI.py, AI/Compound/StarbaseAttack.py, AI/PlainAI/StarbaseAttack.py), has no tractor beam (ships/Hardpoints/fedstarbase.py) |  |
 | RX-ADD_TO_REPAIR_LIST | add to repair list — trigger through a legitimate stock action and identify the matching wire row | In none of the recordings of either server. The original registers the handler that would send it and subscribes it to nothing (read from the rebuilt source), so a stock game never sends it. Ours does not pass a client's on; a mod that sent it would be stopped. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). |  |
