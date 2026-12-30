@@ -53,6 +53,69 @@ static void one_ship(void)
     g_peers.peers[2].state = PEER_IN_GAME;
 }
 
+/* How many announcements (0x17) of the player with that number wait in a seat's
+ * game messages. */
+static int announcements(int to, i32 number)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
+        if (e->data[5] == BC_OP_DELETE_PLAYER_UI && e->data[e->len - 1] == (u8)number) n++;
+    return n;
+}
+
+static void acknowledge_introductions(int slot)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[slot].system_out;
+    while (q->first) bc_reliable_ack(q, q->first->seq, -1);
+    bc_announce_release(slot);
+}
+
+/* Seat 3 is introduced to the others, and then says it is ready. */
+static i32 newcomer_in_seat_3(bool seen_by_1)
+{
+    one_ship();
+    for (int i = 1; i <= 3; i++) {
+        g_peers.peers[i].state = i < 3 ? PEER_IN_GAME : PEER_LOBBY;
+        g_peers.peers[i].keepalive_len = 0;
+        g_peers.peers[i].addr.ip = 0x0100007F;
+        bc_player_id_take(&g_player_ids, i, 0);
+    }
+    const i32 number = bc_player_id_of(&g_player_ids, 3);
+    for (int i = 1; i <= 3; i++) {                  /* each gives its name in turn */
+        const u8 says[12] = { 0xC0, 0x01, 0, (u8)bc_player_id_of(&g_player_ids, i),
+                              127, 0, 0, 1, (u8)('A' + i), 0, 0, 0 };
+        bc_learn_identity(i, says, (int)sizeof(says));
+        if (i < 3) acknowledge_introductions(1);
+    }
+    if (seen_by_1) acknowledge_introductions(1);
+    acknowledge_introductions(3);
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, sizeof(ready));
+    return number;
+}
+
+/* A client that reads of a player it has not been introduced to crashes, and the two
+ * go in separate queues: a lost introduction must hold the announcement back. */
+TEST(a_player_is_announced_only_after_the_introduction)
+{
+    i32 number = newcomer_in_seat_3(true);
+    ASSERT_EQ(announcements(1, number), 1);             /* nothing lost: at once */
+    ASSERT_EQ(announcements(3, number), 1);
+
+    number = newcomer_in_seat_3(false);                 /* 1's introduction is lost */
+    ASSERT_EQ(announcements(1, number), 0);
+    ASSERT_EQ(announcements(3, number), 1);             /* nobody else waits */
+    acknowledge_introductions(1);                       /* it got there after all */
+    ASSERT_EQ(announcements(1, number), 1);
+    bc_announce_release(1);
+    ASSERT_EQ(announcements(1, number), 1);             /* once */
+
+    number = newcomer_in_seat_3(false);
+    bc_handle_peer_disconnect(3, false);                /* gone meanwhile */
+    acknowledge_introductions(1);
+    ASSERT_EQ(announcements(1, number), 0);
+}
+
 /* How many messages of this kind the joiner is sent; of holes, also the forward place
  * of the first. */
 static int sent(u8 opcode, int *first_forward)
@@ -2847,6 +2910,7 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_past_a_shield_hurts_no_ship_that_has_left);
     RUN(a_number_given_again_has_no_old_entry);
     RUN(each_player_is_told_under_an_address_of_its_own);
+    RUN(a_player_is_announced_only_after_the_introduction);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);

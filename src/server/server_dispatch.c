@@ -3274,9 +3274,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 /* Send to the joining player themselves -- populates their
                  * own entry in the engine's internal player list so the
                  * scoreboard UI can display them via GetPlayerList(). */
-                bc_queue_reliable(peer_slot, dpkt, dlen);
+                bc_announce_player(peer_slot, peer_slot, dpkt, dlen);
                 /* Tell all other in-game peers about the joining player */
-                bc_relay_to_others(peer_slot, dpkt, dlen, true);
+                for (int i = 1; i < BC_MAX_PLAYERS; i++)
+                    if (i != peer_slot && g_peers.peers[i].state >= PEER_IN_GAME)
+                        bc_announce_player(i, peer_slot, dpkt, dlen);
             }
 
             /* Nothing about players already here: stock sends one 0x17 per
@@ -3573,6 +3575,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
                             tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
+            if (tmsg->flags & 0x02) bc_announce_release(slot);
             continue;
         }
 
