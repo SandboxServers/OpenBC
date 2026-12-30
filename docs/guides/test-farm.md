@@ -367,7 +367,7 @@ of one scene and server are held together against all runs of the original in `R
 (folders `*-controls-stock-*` and so on, same programs and runner, flown on this PC at
 speed 1; give `--reference` more than once for several folders), as
 `tools/group_judge.py` does. It needs 30 such runs of each scene, from 3 sittings, not counting any that
-halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than twelve runs
+halted past its scene's limit. Nothing is flown again. `DIFFERENT` (printed as `NEEDS AN ORIGINAL FROM THE SAME MACHINE`, as this PC's originals are all there are), or fewer than twelve runs
 that can be judged, is not trusted.
 
 Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says
