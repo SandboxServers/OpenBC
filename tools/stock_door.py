@@ -22,7 +22,7 @@ import stock_lab                                            # noqa: E402
 from stock_world import SOVEREIGN, VORCHA, Table           # noqa: E402
 
 
-def family(root, kernel=None):
+def family(root):
     """The process root and everything it started, from the system's own list: a farm's
     machine may have no window to find a game by."""
     from ctypes import wintypes as w
@@ -32,20 +32,14 @@ def family(root, kernel=None):
                     ("heap", ctypes.c_size_t), ("module", w.DWORD), ("threads", w.DWORD),
                     ("parent", w.DWORD), ("priority", w.LONG), ("flags", w.DWORD),
                     ("name", w.WCHAR * 260)]
-    if kernel is None:
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
-        kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = [
-            w.HANDLE, ctypes.POINTER(Entry)]
-        kernel.CloseHandle.argtypes = [w.HANDLE]
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
+    kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = [
+        w.HANDLE, ctypes.POINTER(Entry)]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
     shot = kernel.CreateToolhelp32Snapshot(2, 0)
     entry, parents = Entry(size=ctypes.sizeof(Entry)), {}
-    if shot in (None, w.HANDLE(-1).value):
-        raise SystemExit("cannot list the processes")
     more = kernel.Process32FirstW(shot, ctypes.byref(entry))
-    if not more:        # there is always one: ourselves
-        kernel.CloseHandle(shot)
-        raise SystemExit("cannot list the processes")
     while more:
         parents[entry.pid] = entry.parent
         more = kernel.Process32NextW(shot, ctypes.byref(entry))

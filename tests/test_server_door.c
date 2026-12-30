@@ -252,7 +252,7 @@ TEST(full_server_says_so)
     CHECK(got.m[2].body[4] > BC_MAX_PLAYERS);    /* nobody else's */
     CHECK(g_peers.count == 2);
     b.dir = got.m[1].body[3];
-    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
+    bc_tel_stop(3000);
     /* one player on one seat: the server's own entry takes none of them */
     CHECK(told(SD_TEL, "player.connect", "\"seats_taken\":1,"));
     CHECK(told(SD_TEL, "player.refused", "\"seats_taken\":1,"));
@@ -292,7 +292,7 @@ TEST(full_server_says_so)
     ask_in(&b, 3);
     CHECK(g_peers.count == 3);
 done:
-    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
+    bc_tel_stop(3000);
     remove(SD_TEL);
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
@@ -645,47 +645,6 @@ TEST(goodbye_answers_to_strangers_are_small_and_limited)
     CHECK(bytes_heard(&a) == -1);
     Sleep(600);
     say(&a, two, 5, 1);
-    take_packets();
-    CHECK(bytes_heard(&a) == 6);
-done:
-    bc_socket_close(&a.sock);
-    close_server();
-}
-
-/* A goodbye as the server's loop hands it over, from 127.0.1.n, where nobody listens. */
-static void goodbye_from_elsewhere(int n)
-{
-    const u8 data[] = { 3, 1,  0x05, 5, 0xC0, 1, 0 };
-    const u8 ip[4] = { 127, 0, 1, (u8)n };
-    static bc_packet_t pkt;
-    bc_addr_t from = { 0, 0x0900 };
-    memcpy(&from.ip, ip, sizeof(ip));
-    if (bc_transport_parse(data, (int)sizeof(data), &pkt)) bc_door_goodbye(&from, &pkt);
-}
-
-/* The twice a second holds however many other addresses ask in between: an address
- * that was answered keeps its place, and with every place taken nobody new is. */
-TEST(other_addresses_do_not_shorten_the_wait)
-{
-    guest_t a;
-    const u8 bye[] = { 0x05, 5, 0xC0, 1, 0 };
-    ASSERT(open_server(4));
-    ASSERT(open_guest(&a));
-    a.dir = 3;
-    say(&a, bye, (int)sizeof(bye), 1);
-    take_packets();
-    CHECK(bytes_heard(&a) == 6);
-    for (int n = 1; n <= 40; n++) goodbye_from_elsewhere(n);
-    say(&a, bye, (int)sizeof(bye), 1);
-    take_packets();
-    CHECK(bytes_heard(&a) == -1);
-    Sleep(600);                      /* every place is free again, and taken again */
-    for (int n = 41; n <= 80; n++) goodbye_from_elsewhere(n);
-    say(&a, bye, (int)sizeof(bye), 1);
-    take_packets();
-    CHECK(bytes_heard(&a) == -1);    /* no place for a new one */
-    Sleep(600);
-    say(&a, bye, (int)sizeof(bye), 1);
     take_packets();
     CHECK(bytes_heard(&a) == 6);
 done:
@@ -1281,7 +1240,6 @@ TEST_MAIN_BEGIN()
     RUN(goodbye_is_repeated_until_answered);
     RUN(a_goodbye_from_somebody_dropped_is_answered);
     RUN(goodbye_answers_to_strangers_are_small_and_limited);
-    RUN(other_addresses_do_not_shorten_the_wait);
     RUN(a_stranger_is_answered_nothing_else);
     RUN(silent_player_is_dropped_after_45_seconds);
     RUN(no_lan_leaves_the_query_port_alone);

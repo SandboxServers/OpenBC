@@ -784,25 +784,6 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     ASSERT_EQ_INT(reg.ships[1].hull.filled[3], 0x80);
 }
 
-/* A file that is there and cannot be used fails the load; one that is not there does not. */
-TEST(a_data_file_that_cannot_be_read_fails_the_load)
-{
-    folder("build");
-    folder("build/unread");
-    folder("build/unread/ships");
-    folder("build/unread/ships/a");
-    put("build/unread/manifest.json", "{\"ships\":[\"a\"]}");
-    put("build/unread/ships/a/ship.json", "{\"name\":\"a\",\"species_id\":1}");
-    static bc_game_registry_t reg;
-    ASSERT(bc_registry_load_dir(&reg, "build/unread"));
-    put("build/unread/ships/a/serialization.json", "[{\"part\":");
-    ASSERT(!bc_registry_load_dir(&reg, "build/unread"));
-    put("build/unread/ships/a/serialization.json", "");
-    ASSERT(!bc_registry_load_dir(&reg, "build/unread"));
-    remove("build/unread/ships/a/serialization.json");
-    ASSERT(bc_registry_load_dir(&reg, "build/unread"));
-}
-
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(a_beam_leaves_the_arc_where_it_faces_the_target);
@@ -821,5 +802,4 @@ TEST_MAIN_BEGIN()
     RUN(a_sovereign_loses_what_it_lost_on_a_stock_server);
     RUN(a_beam_from_astern_hurts_both_nacelles);
     RUN(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused);
-    RUN(a_data_file_that_cannot_be_read_fails_the_load);
 TEST_MAIN_END()

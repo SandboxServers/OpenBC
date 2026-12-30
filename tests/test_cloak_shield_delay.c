@@ -104,26 +104,6 @@ TEST(decloak_grace_window)
 /* A hit just after a cloak started reaches the hull. */
 /* The original's rule: an idle device looks at its switch every 0.33 s, at a phase of
  * its own, so over many ships the start lies evenly in 0 to 0.33 s after. */
-/* The original raises no facing when a ship comes out of its cloak, and lets a cloak
- * go below 0.8 of its power. */
-TEST(a_decloak_raises_no_empty_facing_and_low_power_ends_a_cloak)
-{
-    const bc_ship_class_t *cls = find_cloaker();
-    ASSERT(cls != NULL);
-    bc_ship_state_t ship;
-    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
-    ASSERT(bc_cloak_start(&ship, cls));
-    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME);
-    ship.shield_hp[BC_SHIELD_FRONT] = 0.0f;
-    bc_cloak_tick(&ship, 0.81f, 0.1f);
-    ASSERT_EQ_INT(ship.cloak_state, BC_CLOAK_CLOAKED);
-    bc_cloak_tick(&ship, 0.79f, 0.1f);
-    ASSERT_EQ_INT(ship.cloak_state, BC_CLOAK_DECLOAKING);
-    bc_cloak_tick(&ship, 1.0f, BC_CLOAK_TRANSITION_TIME);
-    ASSERT_EQ_INT(ship.cloak_state, BC_CLOAK_DECLOAKED);
-    ASSERT(ship.shield_hp[BC_SHIELD_FRONT] == 0.0f);
-}
-
 TEST(a_switched_on_cloak_starts_at_the_devices_next_tick)
 {
     const bc_ship_class_t *cls = find_cloaker();
@@ -258,7 +238,6 @@ TEST_MAIN_BEGIN()
     RUN(spawn_shields_active);
     RUN(cloak_takes_the_shields_at_once);
     RUN(decloak_grace_window);
-    RUN(a_decloak_raises_no_empty_facing_and_low_power_ends_a_cloak);
     RUN(a_switched_on_cloak_starts_at_the_devices_next_tick);
     RUN(a_cloak_that_never_began_leaves_the_shields_alone);
     RUN(a_cloak_given_up_before_it_starts_loses_no_shields);

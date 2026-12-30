@@ -165,23 +165,18 @@ bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt)
 #define GOODBYE_GAP_MS    500
 #define GOODBYE_ADDRESSES 32
 
-static struct { u32 ip, at_ms; bool used; } g_goodbyes[GOODBYE_ADDRESSES];
+static struct { u32 ip, at_ms; } g_goodbyes[GOODBYE_ADDRESSES];
+static int g_next_goodbye;
 
-/* True, and remembered, if this address may be answered now. An address keeps its
- * place for the whole gap: while every place is taken, no other address is answered. */
+/* True, and remembered, if this address may be answered now. */
 static bool may_answer(u32 ip, u32 now_ms)
 {
-    int place = -1;
-    for (int i = 0; i < GOODBYE_ADDRESSES; i++) {
-        if (!g_goodbyes[i].used || now_ms - g_goodbyes[i].at_ms >= GOODBYE_GAP_MS)
-            place = i;
-        else if (g_goodbyes[i].ip == ip)
+    for (int i = 0; i < GOODBYE_ADDRESSES; i++)
+        if (g_goodbyes[i].ip == ip && now_ms - g_goodbyes[i].at_ms < GOODBYE_GAP_MS)
             return false;
-    }
-    if (place < 0) return false;
-    g_goodbyes[place].ip = ip;
-    g_goodbyes[place].at_ms = now_ms;
-    g_goodbyes[place].used = true;
+    g_goodbyes[g_next_goodbye].ip = ip;
+    g_goodbyes[g_next_goodbye].at_ms = now_ms;
+    g_next_goodbye = (g_next_goodbye + 1) % GOODBYE_ADDRESSES;
     return true;
 }
 
@@ -237,9 +232,11 @@ void bc_throw_out(int slot)
 {
     if (slot < 1 || slot >= BC_MAX_PLAYERS) return;
     /* The others hear of it too, and take the player off their lists. */
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+    const u8 boot[2] = { BC_BOOT_BY_HOST, (u8)bc_player_id_of(&g_player_ids, slot) };
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i != slot && g_peers.peers[i].state >= PEER_WAITING)
-            bc_tell_thrown_out(i, slot, BC_BOOT_BY_HOST);
+            bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+    }
     bc_boot_peer(slot, BC_BOOT_BY_HOST);
 }
 

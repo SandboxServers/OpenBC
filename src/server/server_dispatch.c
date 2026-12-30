@@ -1613,11 +1613,9 @@ static void release_phasers(int shooter_slot)
     f32 hits[BC_MAX_PHASER_BANKS];
     bool past[BC_MAX_PHASER_BANKS];
     bc_combat_release_past_shields(&shooter->ship, past);
-    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, shooter->class_index);
-    if (target)
-        bc_combat_phaser_reaches(&shooter->ship, cls, target,
-            bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
-    bc_combat_phaser_release(&shooter->ship, cls, target, hits);
+    bc_combat_phaser_release(&shooter->ship,
+                             bc_registry_get_ship(&g_registry, shooter->class_index),
+                             target, hits);
     if (target) apply_phaser_hits(shooter_slot, target_slot, hits, past);
 }
 
@@ -1834,8 +1832,6 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
         shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
-    bc_combat_phaser_reaches(&shooter->ship, cls, target,
-        bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
         apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
@@ -3270,8 +3266,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
-            if (bc_queue_reliable(peer_slot, mi, mi_len) && first_join)
-                bc_mission_init_queued(peer_slot);
+            bc_queue_reliable(peer_slot, mi, mi_len);
         }
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
@@ -3604,7 +3599,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
                             tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
-            bc_announce_release(slot);
+            if (tmsg->flags & 0x02) bc_announce_release(slot);
             continue;
         }
 

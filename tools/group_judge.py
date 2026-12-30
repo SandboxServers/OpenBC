@@ -86,7 +86,7 @@ def values_of(steps, about, scene, folder=None):
     if any(ship.get("no Starbase") for step in steps for side in grader.SCREENS
            for ship in (step.get(side) or {}).get("ships", {}).values()):
         out[NO_BASE] = ("", "yes")
-    there = list(grader.present(scene, steps=steps))
+    there = list(grader.present(scene))
     for i, rule in enumerate(scene["steps"]):
         sides = [x for x in grader.SCREENS if steps[i].get(x)]
         lacking = grader.missing(scene["steps"], there, [steps], i)

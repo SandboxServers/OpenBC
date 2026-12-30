@@ -340,83 +340,11 @@ static bool spawn(int i, int species, f32 x, const char *star_system)
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
-/* Ten seconds of updates, as the server could send them: a busy build machine stands
- * still for part of them, and what the server missed it does not send afterwards. Only
- * its own log excuses that, by the ticks it says came late; ticks under 100 ms apart
- * miss no tenth of a second. */
-#define VR_WINDOW_MS    10000
-#define VR_STOOD_MOST   (VR_WINDOW_MS / 2)  /* more, and nothing has been measured */
-#define VR_RECORD_MS    500                 /* the server writes of a late tick after it */
-#define VR_TRIES        3
-
-static struct {
-    long from;
-    int  stood_ms;
-    int  updates[VR_CLIENTS][VR_CLIENTS], health[VR_CLIENTS][VR_CLIENTS];
-} g_window;
-
-static long log_length(const char *path)
-{
-    FILE *f = fopen(path, "rb");
-    long size = 0;
-    if (!f) return 0;
-    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
-    fclose(f);
-    return size;
-}
-
-/* How long the server says it stood still since that place in its log. */
-static int stood_still_ms(const char *path, long from)
-{
-    char line[512];
-    int stood = 0;
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    if (from > 0 && fseek(f, from, SEEK_SET) != 0) from = 0;
-    while (fgets(line, sizeof(line), f)) {
-        const char *said = strstr(line, "Late tick: ");
-        unsigned ms = 0;
-        if (said && sscanf(said, "Late tick: %u ms", &ms) == 1)
-            stood += (int)ms - (int)(VR_TICK * 1000.0f);
-    }
-    fclose(f);
-    return stood;
-}
-
-/* Counts ten seconds into g_window, and again if the server stood still for too much
- * of them to say anything: a burst on a build machine passes. False if none of the
- * tries says anything. */
-static bool count_ten_seconds(void)
-{
-    char log[64];
-    snprintf(log, sizeof(log), "server_test_%u%s.log", (unsigned)VR_PORT, test_part_tag());
-    for (int try = 0; try < VR_TRIES; try++) {
-        g_window.from = log_length(log);
-        memset(g_lab.updates, 0, sizeof(g_lab.updates));
-        memset(g_lab.health, 0, sizeof(g_lab.health));
-        pump(VR_WINDOW_MS);
-        memcpy(g_window.updates, g_lab.updates, sizeof(g_window.updates));
-        memcpy(g_window.health, g_lab.health, sizeof(g_window.health));
-        pump(VR_RECORD_MS);
-        g_window.stood_ms = stood_still_ms(log, g_window.from);
-        if (g_window.stood_ms <= VR_STOOD_MOST) return true;
-        printf("\n    the server stood still %d ms of %d\n    ", g_window.stood_ms,
-               VR_WINDOW_MS);
-    }
-    return false;
-}
-
 static bool about(int count, int want)
 {
     int slack = want / 10 + 2;
-    int ran = VR_WINDOW_MS - (g_window.stood_ms < VR_WINDOW_MS ? g_window.stood_ms
-                                                              : VR_WINDOW_MS);
-    int fewest = want * ran / VR_WINDOW_MS - slack;
-    bool ok = count >= fewest && count <= want + slack;
-    if (!ok)
-        printf("\n    %d updates, want %d to %d (the server stood still %d ms)\n    ",
-               count, fewest, want + slack, g_window.stood_ms);
-    return ok;
+    if (abs(count - want) > slack) printf("\n    %d updates, want %d\n    ", count, want);
+    return abs(count - want) <= slack;
 }
 
 TEST(a_server_keeps_these_rates)
@@ -445,15 +373,17 @@ TEST(a_server_keeps_these_rates)
         for (int s = 1; round > 0 && s < 3; s++)
             CHECK(spawn(s, VR_GALAXY, away[round][s - 1], "Multi1"));
         pump(500);
-        CHECK(count_ten_seconds());
-        CHECK(about(g_window.updates[0][0], 100));
-        CHECK(about(g_window.updates[0][1], want[round][0]));
-        CHECK(about(g_window.updates[0][2], want[round][1]));
+        memset(g_lab.updates, 0, sizeof(g_lab.updates));
+        memset(g_lab.health, 0, sizeof(g_lab.health));
+        pump(10000);
+        CHECK(about(g_lab.updates[0][0], 100));
+        CHECK(about(g_lab.updates[0][1], want[round][0]));
+        CHECK(about(g_lab.updates[0][2], want[round][1]));
         /* As the original's host: health has no pace of its own, another's ship
          * brings it with every update, near or far. */
-        CHECK(memcmp(g_window.health, g_window.updates, sizeof(g_window.health)) == 0);
+        CHECK(memcmp(g_lab.health, g_lab.updates, sizeof(g_lab.health)) == 0);
         /* Bob and Cat are 120 units apart: each hears of the other at the full rate. */
-        CHECK(about(g_window.updates[1][2], 100) && about(g_window.updates[2][1], 100));
+        CHECK(about(g_lab.updates[1][2], 100) && about(g_lab.updates[2][1], 100));
         CHECK(fabsf(rc_find_ship(&g_lab.w[0], ship_of(2))->pos[0] -
                     away[round][1]) < 0.1f);
     }
@@ -494,9 +424,10 @@ TEST(a_server_tells_a_modem_player_less_often)
     for (int i = 0; i < VR_CLIENTS; i++)
         CHECK(spawn(i, VR_GALAXY, 20.0f * (f32)i, "Multi1"));
     pump(500);
-    CHECK(count_ten_seconds());
-    CHECK(about(g_window.updates[0][1], 100));
-    CHECK(about(g_window.updates[modem][1], 80));
+    memset(g_lab.updates, 0, sizeof(g_lab.updates));
+    pump(10000);
+    CHECK(about(g_lab.updates[0][1], 100));
+    CHECK(about(g_lab.updates[modem][1], 80));
 cleanup:
     tc_new_player_bits = 0x20;
     for (int i = 0; i < VR_CLIENTS; i++)

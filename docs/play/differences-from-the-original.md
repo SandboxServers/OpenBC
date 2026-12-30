@@ -54,6 +54,5 @@ Much of the game is still being compared. A behavior that isn't listed here isn'
 ## Related
 
 - [Is this expected in multiplayer?](unusual-behaviour.md)
-- [Known limitations and faults of the original game](original-game-faults.md)
 
 *Applies to the main branch. There are no releases yet.*

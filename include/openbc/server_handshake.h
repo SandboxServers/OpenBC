@@ -71,11 +71,6 @@ void bc_learn_identity(int slot, const u8 *body, int len);
 void bc_announce_player(int to, int about, const u8 *msg, int len);
 /* `to` has acknowledged something of the transport's own: send what waited for it. */
 void bc_announce_release(int to);
-/* MissionInit has just been queued for `to`. Until it is acknowledged, and while they are
- * not yet in, news of a leaver is held back; bc_announce_release() sends it. */
-void bc_mission_init_queued(int to);
-/* Tell `to` that the player in seat `about` was thrown out. */
-void bc_tell_thrown_out(int to, int about, u8 reason);
 void bc_announce_give_up(int to);
 
 /* Tell the others that a player has left, or was not heard from any more, and lose

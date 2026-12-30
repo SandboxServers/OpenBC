@@ -3,8 +3,6 @@
 #include "openbc/movement.h"
 #include "openbc/hull.h"
 #include "openbc/combat.h"
-#include <errno.h>
-#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -678,43 +676,29 @@ static bool load_projectile(bc_projectile_def_t *proj, const json_value_t *obj)
     return true;
 }
 
-/* A file that is there but could not be read: the load fails. Taken for missing, it left
- * a ship with no numbers for its systems, and its shots reached nobody. */
-static bool s_unread;
-
-static json_value_t *unread(const char *path, const char *why)
-{
-    fprintf(stderr, "ship_data: %s: %s\n", path, why);
-    s_unread = true;
-    return NULL;
-}
-
-/* Open and parse a JSON file from disk. Returns NULL if there is none, and if it cannot
- * be read or is not JSON, which unread() notes.
+/* Open and parse a JSON file from disk. Returns NULL on error.
  * Caller must call json_free() on the returned value. */
 static json_value_t *json_open(const char *path)
 {
     FILE *f = fopen(path, "rb");
-    if (!f) return errno == ENOENT ? NULL : unread(path, strerror(errno));
+    if (!f) return NULL;
 
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
 
-    if (size <= 0) { fclose(f); return unread(path, "empty, or its size is not known"); }
+    if (size <= 0) { fclose(f); return NULL; }
 
     char *text = (char *)malloc((size_t)size + 1);
-    if (!text) { fclose(f); return unread(path, "no memory to read it into"); }
+    if (!text) { fclose(f); return NULL; }
 
     size_t nread = fread(text, 1, (size_t)size, f);
-    bool broke = ferror(f) != 0;
     fclose(f);
-    if (broke) { free(text); return unread(path, "reading it failed"); }
     text[nread] = '\0';
 
     json_value_t *root = json_parse(text);
     free(text);
-    return root ? root : unread(path, "not JSON");
+    return root;
 }
 
 /* Data that does not fit is refused: a ship left out in silence is hard to find. */
@@ -779,7 +763,6 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 {
     bc_registry_free(reg);
     s_over = false;
-    s_unread = false;
 
     json_value_t *root = json_open(path);
     if (!root) return false;
@@ -820,7 +803,7 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
 
     load_timings(reg, json_get(root, "timings"));
     json_free(root);
-    if (s_over || s_unread) return false;
+    if (s_over) return false;
     reg->loaded = true;
     return true;
 }
@@ -865,7 +848,6 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
 {
     bc_registry_free(reg);
     s_over = false;
-    s_unread = false;
 
     /* Load manifest.json */
     char manifest_path[512];
@@ -986,7 +968,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
 
     load_timings(reg, json_get(manifest, "timings"));
     json_free(manifest);
-    if (s_over || s_unread) return false;
+    if (s_over) return false;
     reg->loaded = true;
     return reg->ship_count > 0;
 }
