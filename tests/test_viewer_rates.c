@@ -466,12 +466,13 @@ TEST(only_the_stalls_inside_the_count_are_excused)
           "[00:00:06.000] [DEBUG] [tick] Late tick: 1033 ms after the one before, begun 900 ms ago\n" /* all in */
           "[01:00:00.000] [INFO ] [tick] Long tick: 900000 us\n"
           "[00:00:12.100] [DEBUG] [tick] Late tick: 333 ms after the one before\n"  /* 233 in */
-          "[00:00:12.600] [DEBUG] [tick] Late tick: 433 ms after the one before\n", /* after */
+          "[00:00:12.600] [DEBUG] [tick] Late tick: 433 ms after the one before\n" /* after */
+          "[00:00:12.600] [DEBUG] [tick] Late tick: 1033 ms after the one before, begun 900 ms ago\n", /* all in, told late */
           f);
     fclose(f);
     const int stood = stood_still_ms(log, 0, 2000, 12000);
     remove(log);
-    ASSERT_EQ_INT(stood, (200 - 33) + 1000 + (233 - 33));
+    ASSERT_EQ_INT(stood, (200 - 33) + 1000 + (233 - 33) + 1000);
 }
 
 TEST(a_server_keeps_these_rates)
