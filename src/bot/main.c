@@ -218,6 +218,8 @@ static bot_obstacle_t as_obstacle(const bot_t *b, const rc_ship_t *s, u32 now)
     return o;
 }
 
+static bc_world_t g_map;         /* of the system being played; empty without data */
+
 /* The ship it was told to go for. Otherwise that of whoever gave the order, else
  * the nearest one not ours; a bot that attacks goes for any enemy, ours too. */
 static const rc_ship_t *pick_target(const bot_t *b)
@@ -227,6 +229,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         if (!s->present || s->exploding || s->id == b->ship.st.object_id) continue;
+        if (rc_elsewhere(s, g_map.name)) continue;      /* not followed through a warp */
         if (b->target[0]) {
             if (bot_same_word(s->name, b->target)) return s;
             continue;
@@ -397,7 +400,6 @@ static void track_world(void)
 
 /* Move a bot that nobody gave a place out of a planet, a sun or a rock. The whole row
  * is the step, so that no two bots end up in one place. */
-static bc_world_t g_map;         /* of the system being played; empty without data */
 
 static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
 {
@@ -465,7 +467,7 @@ static void spawn(bot_t *b, u32 now)
     bot_obstacle_t there[RC_MAX_SHIPS];
     int ships = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++)
-        if (b->world.ships[i].present)
+        if (b->world.ships[i].present && !rc_elsewhere(&b->world.ships[i], g_map.name))
             there[ships++] = as_obstacle(b, &b->world.ships[i], now);
     bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
@@ -581,7 +583,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     f32 hull;
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present || s == me || s->exploding) continue;
+        if (!s->present || s == me || s->exploding || rc_elsewhere(s, g_map.name)) continue;
         bot_obstacle_t at = as_obstacle(b, s, now);
         bot_contact_t *c = &others[count++];
         c->ship.object_id = s->id;
@@ -593,10 +595,10 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.cloaked = fully_cloaked(b, s, now);
         c->radius = at.radius;
         /* The class's radius, as the server has it, not the reach of the hull. */
-        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
+        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.place, b->ship.st.pos, at.pos) -
                         bc_vec3_dist(b->ship.st.pos, at.pos);
-        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
-                       bc_world_in_nebula(&g_map, b->ship.st.pos,
+        c->in_nebula = bc_world_in_nebula(&g_map, b->ship.st.place, at.pos, at.size) ||
+                       bc_world_in_nebula(&g_map, b->ship.st.place, b->ship.st.pos,
                                           b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;
         health_table(s, at.cls, &its_hull);
@@ -631,7 +633,8 @@ static int seen_ships(bot_t *b, u32 now, bot_seen_t *seen)
     int count = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present || s->exploding || s->id == b->ship.st.object_id) continue;
+        if (!s->present || s->exploding || s->id == b->ship.st.object_id ||
+            rc_elsewhere(s, g_map.name)) continue;
         bot_obstacle_t at = as_obstacle(b, s, now);
         bot_seen_t *x = &seen[count++];
         x->name = s->name;
@@ -724,7 +727,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
     int count = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present || s == me ||
+        if (!s->present || s == me || rc_elsewhere(s, g_map.name) ||
             (s->exploding && now - b->died_ms[i] > s->burn_ms)) continue;
         around[count++] = as_obstacle(b, s, now);
     }
@@ -744,7 +747,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         bool wreck_gone = s->exploding && now - b->died_ms[i] > s->burn_ms;
-        if (!s->present || wreck_gone || s == me) {
+        if (!s->present || wreck_gone || s == me || rc_elsewhere(s, g_map.name)) {
             b->touching[i] = false;
             continue;
         }

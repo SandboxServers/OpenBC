@@ -750,6 +750,8 @@ def run(a):
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
+                        *(["--named-shots-after", str(setup["named_after"])]
+                          if "named_after" in setup else []),
                         # for flights with and without the early removal of wrecks
                         *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
                       or setup.get("keep wrecks") else []),
@@ -859,7 +861,15 @@ def run(a):
                         sides["beta"] = beta
                 marks[name] = 0
             elif words[0] == "picture":     # picture NAME MARK: of the warning's MARK
-                said = f"warned ({words[2]})"
+                # picture quiet SLOT: of the line about distant shots, which stands only
+                # 5 seconds, so the windows come up before it is waited for
+                quiet = words[1] == "quiet"
+                said = (f"slot={words[2]} told: distant shots" if quiet
+                        else f"warned ({words[2]})")
+                if quiet:
+                    for game in sides.values():
+                        game.window.bring_up()
+                        game.window.minimize = False
                 until = game_clock.now() + 300
                 while said not in open(path("server.log"), errors="replace").read() and \
                         game_clock.now() < until:
@@ -870,9 +880,9 @@ def run(a):
                 for game in sides.values():     # a minimized window has no picture
                     game.window.bring_up()
                     game.window.minimize = False
-                game_clock.sleep(3)
-                for n in range(8):
-                    game_clock.sleep(1.5)
+                game_clock.sleep(0.3 if quiet else 3)
+                for n in range(6 if quiet else 8):
+                    game_clock.sleep(0.7 if quiet else 1.5)
                     for who, game in sides.items():
                         photograph(who, game, f"{words[1]}{n}")
                 answer = "taken"

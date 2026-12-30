@@ -91,38 +91,100 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     return true;
 }
 
+/* The bodies and nebulae of one place, added to what the world holds. */
+static bool load_place(bc_world_t *world, const json_value_t *root, u8 place)
+{
+    const json_value_t *bodies = json_get(root, "bodies");
+    const json_value_t *nebulae = json_get(root, "nebulae");
+    size_t body_count = json_array_len(bodies), nebula_count = json_array_len(nebulae);
+    const char *name = json_string(json_get(root, "name"));
+    if (!name || !*name || strlen(name) >= sizeof(world->name) ||
+        body_count > (size_t)(BC_MAX_BODIES - world->body_count) ||
+        nebula_count > (size_t)(BC_MAX_NEBULAE - world->nebula_count))
+        return false;
+
+    for (size_t i = 0; i < body_count; i++) {
+        bc_body_t *b = &world->bodies[world->body_count];
+        if (!load_body(b, json_array_get(bodies, i))) return false;
+        b->place = place;
+        world->body_count++;
+    }
+    for (size_t i = 0; i < nebula_count; i++) {
+        bc_nebula_t *n = &world->nebulae[world->nebula_count];
+        if (!load_nebula(n, json_array_get(nebulae, i))) return false;
+        n->place = place;
+        world->nebula_count++;
+    }
+    memcpy(world->places[place], name, strlen(name) + 1);
+    return true;
+}
+
 bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged)
 {
     memset(world, 0, sizeof(*world));
     *damaged = false;
 
-    char path[512];
-    snprintf(path, sizeof(path), "%s/maps/system-%d.json", data_dir, system);
-    json_value_t *root = read_json(path, damaged);
-    if (!root) return false;
-
-    const json_value_t *bodies = json_get(root, "bodies");
-    const json_value_t *nebulae = json_get(root, "nebulae");
-    size_t body_count = json_array_len(bodies), nebula_count = json_array_len(nebulae);
-    bool ok = body_count <= BC_MAX_BODIES && nebula_count <= BC_MAX_NEBULAE;
-    for (size_t i = 0; ok && i < body_count; i++)
-        ok = load_body(&world->bodies[i], json_array_get(bodies, i));
-    for (size_t i = 0; ok && i < nebula_count; i++)
-        ok = load_nebula(&world->nebulae[i], json_array_get(nebulae, i));
-
-    const char *name = json_string(json_get(root, "name"));
-    if (!name || !*name || strlen(name) >= sizeof(world->name)) ok = false;
-    else memcpy(world->name, name, strlen(name) + 1);
-    if (ok) {
-        world->body_count = (int)body_count;
-        world->nebula_count = (int)nebula_count;
-    } else {
-        memset(world, 0, sizeof(*world));
-        *damaged = true;
-        fprintf(stderr, "world: %s is not a map, or is more than the server takes\n", path);
+    /* system-N.json is where players start, system-N-K.json each place besides. */
+    for (int place = 0; place <= BC_MAX_PLACES; place++) {
+        char path[512];
+        if (place)
+            snprintf(path, sizeof(path), "%s/maps/system-%d-%d.json", data_dir, system, place);
+        else
+            snprintf(path, sizeof(path), "%s/maps/system-%d.json", data_dir, system);
+        bool broken = false;
+        json_value_t *root = read_json(path, &broken);
+        if (!root && !broken) break;
+        /* One file more than a map can have places is refused, not left out. */
+        bool ok = root && place < BC_MAX_PLACES && load_place(world, root, (u8)place);
+        json_free(root);
+        if (!ok) {
+            memset(world, 0, sizeof(*world));
+            *damaged = true;
+            fprintf(stderr, "world: %s is not a map, or is more than the server takes\n",
+                    path);
+            return false;
+        }
+        world->place_count = place + 1;
     }
-    json_free(root);
-    return ok;
+    if (!world->place_count) return false;
+    memcpy(world->name, world->places[0], sizeof(world->name));
+    return true;
+}
+
+int bc_world_place(const bc_world_t *world, const char *name, int len)
+{
+    for (int i = 0; name && len > 0 && i < world->place_count; i++)
+        if (strlen(world->places[i]) == (size_t)len &&
+            memcmp(world->places[i], name, (size_t)len) == 0)
+            return i;
+    return -1;
+}
+
+static bool is_named(const char *held, const char *name, int len)
+{
+    return strlen(held) == (size_t)len && memcmp(held, name, (size_t)len) == 0;
+}
+
+int bc_world_visit(bc_world_t *world, const char *name, int len)
+{
+    if (!world->place_count || !name || len <= 0 || len >= BC_MAP_NAME) return -1;
+    const int here = bc_world_place(world, name, len);
+    if (here >= 0) return here;
+    for (int i = 0; i < world->elsewhere_count; i++)
+        if (is_named(world->elsewhere[i], name, len)) return BC_MAX_PLACES + i;
+    /* No stock game gets past the table. What is past it is one place without a name. */
+    if (world->elsewhere_count == BC_MAX_ELSEWHERE) return BC_MAX_PLACES + BC_MAX_ELSEWHERE;
+    char *kept = world->elsewhere[world->elsewhere_count];
+    memcpy(kept, name, (size_t)len);
+    kept[len] = '\0';
+    return BC_MAX_PLACES + world->elsewhere_count++;
+}
+
+const char *bc_world_place_name(const bc_world_t *world, u8 place)
+{
+    if (place < world->place_count) return world->places[place];
+    const int k = (int)place - BC_MAX_PLACES;
+    return k >= 0 && k < world->elsewhere_count ? world->elsewhere[k] : "";
 }
 
 /* --- Ships --- */
@@ -133,7 +195,7 @@ const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
         /* A client reports what its ship does to an asteroid. */
-        if (b->kind == BC_BODY_ASTEROID) continue;
+        if (b->kind == BC_BODY_ASTEROID || !bc_places_meet(b->place, ship->place)) continue;
         if (bc_vec3_dist(ship->pos, b->pos) < b->radius + cls->radius) return b;
     }
     return NULL;
@@ -151,10 +213,11 @@ static bool in_nebula(const bc_nebula_t *n, bc_vec3_t pos, f32 radius)
     return false;
 }
 
-bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+bool bc_world_in_nebula(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < world->nebula_count; i++)
-        if (in_nebula(&world->nebulae[i], pos, radius)) return true;
+        if (bc_places_meet(world->nebulae[i].place, place) &&
+            in_nebula(&world->nebulae[i], pos, radius)) return true;
     return false;
 }
 
@@ -166,12 +229,14 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
         const bc_nebula_t *n = &world->nebulae[source - world->body_count];
         *shields = n->shield_damage;
         *hull = n->hull_damage;
-        if (*shields <= 0.0f && *hull <= 0.0f) return false;
+        if (!bc_places_meet(n->place, ship->place) || (*shields <= 0.0f && *hull <= 0.0f))
+            return false;
         return in_nebula(n, ship->pos, cls->radius);
     }
 
     const bc_body_t *b = &world->bodies[source];
-    if (b->atmosphere <= 0.0f || (b->shield_damage <= 0.0f && b->hull_damage <= 0.0f))
+    if (!bc_places_meet(b->place, ship->place) || b->atmosphere <= 0.0f ||
+        (b->shield_damage <= 0.0f && b->hull_damage <= 0.0f))
         return false;
     f32 height = bc_vec3_dist(ship->pos, b->pos) - b->radius;
     f32 speed = bc_vec3_len(ship->vel);
@@ -262,12 +327,13 @@ static f32 counted_in(const bc_nebula_t *n, bc_vec3_t from, bc_vec3_t to, f32 le
     return sum;
 }
 
-f32 bc_world_seen_distance(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
+f32 bc_world_seen_distance(const bc_world_t *world, u8 place, bc_vec3_t from,
+                           bc_vec3_t to)
 {
     f32 length = bc_vec3_dist(from, to), seen = length;
     for (int i = 0; i < world->nebula_count; i++) {
         const bc_nebula_t *n = &world->nebulae[i];
-        if (n->sensors != 1.0f)
+        if (n->sensors != 1.0f && bc_places_meet(n->place, place))
             seen += (n->sensors - 1.0f) * counted_in(n, from, to, length);
     }
     return seen;
@@ -275,12 +341,12 @@ f32 bc_world_seen_distance(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to
 
 /* --- Shots, continued --- */
 
-bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
+bool bc_world_hides(const bc_world_t *world, u8 place, bc_vec3_t from, bc_vec3_t to)
 {
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
         f32 in, out;
-        if (b->kind == BC_BODY_ASTEROID ||
+        if (b->kind == BC_BODY_ASTEROID || !bc_places_meet(b->place, place) ||
             !cross_ball(from, to, b->pos, b->extent, &in, &out)) continue;
         /* Two ships within the glow of a sun do see each other. */
         if ((in >= 0.0f && in <= 1.0f) || (out >= 0.0f && out <= 1.0f)) return true;
@@ -288,15 +354,15 @@ bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
     return false;
 }
 
-const bc_body_t *bc_world_stops(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to,
-                                bool rocks_only, bc_vec3_t *point)
+const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t from,
+                                bc_vec3_t to, bool rocks_only, bc_vec3_t *point)
 {
     const bc_body_t *first = NULL;
     f32 nearest = 1.0f;
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
         bool rock = b->kind == BC_BODY_ASTEROID;
-        if (rocks_only && !rock) continue;
+        if ((rocks_only && !rock) || !bc_places_meet(b->place, place)) continue;
         f32 in = 0.0f, out;
         /* A torpedo within a planet's ball ends where it is. A rock is no ball, and a
          * ship may lie closer to it than its average surface. */
@@ -319,7 +385,7 @@ bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
-        if (bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
+        if (b->place == 0 && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
     }
     return true;
 }

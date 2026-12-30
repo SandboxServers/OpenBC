@@ -91,7 +91,7 @@ f32 bc_torpedo_hit(const bc_torpedo_t *torpedo, i32 ship_id, bc_vec3_t point,
                    void *user_data);
 bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
                        void *user_data);
-bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data);
 
 /* End the round as time up, once, when its time has run out. */
@@ -100,8 +100,9 @@ void bc_check_time_limit(void);
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);
 
-/* The owner's: the round ends, if it has not, and the next begins at once. */
-void bc_restart_round(const char *why);
+/* The owner's: the round ends, if it has not, and the next begins at once. True if it
+ * has to wait first, for a ship in warp. */
+bool bc_restart_round(const char *why);
 
 /* What the mission's script settles about the limit, whatever was asked for: Mission5
  * has no score limit. Call once the map is known; true if that changed the setting. */

@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**74 of 347 checks are closed.** 1214 runs are on record.
+**74 of 347 checks are closed.** 1229 runs are on record.
 
 ## By milestone
 
@@ -10,12 +10,12 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 36 |  | 20 | 7 |  | 3 |  |  | 6 |
-| M2 World consistency | 102 | 5 | 57 |  | 30 |  |  | 10 |  |
+| M2 World consistency | 102 | 4 | 58 |  | 30 |  |  | 10 |  |
 | M3 Ship simulation | 38 | 3 | 32 | 2 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 59 | 1 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 30 | 7 |  |  |  |  |  |  |
-| **All** | **347** | **58** | **210** | **11** | **42** | **4** | **1** | **13** | **8** |
+| **All** | **347** | **57** | **211** | **11** | **42** | **4** | **1** | **13** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -169,7 +169,8 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-05 | Reverse two full samples at times 3.0 and 4.1 with X 0 and 6, then duplicate | test_world_convergence: a late update no longer undoes a newer one. Not compared with the original |  |
 | MOTION-06 | Reorder separate speed, direction, up, offset and whole samples, lose baseline then recover | test_world_convergence: heading and position are timed apart. Speed, up and a lost whole position are not covered |  |
 | MOTION-07 | Apply opposing engine thrust, collision and tractor together | The host of the original pushes its own copies apart when they meet, without damage; OpenBC does so too now (tests/test_registry.c). To do: thrust, collision and tractor together |  |
-| MOTION-09 | If reachable, enter warp, change system and exit while another joins | Scenes warpmp1 (wq on this PC, wn2 on a quiet node) and warpfire1 (wfa, wfb on the node), new pilot, ungraded. Route: Set Course, system, set, Warp. Quiet node, 12 original warps: host copy 1000 to 2000 out on 10, 29 and 260 thousand on 2; ours watcher at most 1150, once 17 thousand. This PC's three (wq, 230 thousand to 2.7 million) are set aside as disturbed: a loaded machine whose games halted in those flights, though one had no halt during the warp itself. Fire scene, 3 pairs: shields fall alike until the ship leaves; after it, it comes out at random within 100 of the middle (the warper's game draws it), so later hits and damage score are luck. Late joiner on the original sees the ship about 670 off (3 of 3), ours 2. To do: judged pairs with a reference pilot; another system; a join while warping in team play |  |
+| MOTION-08 | Check reachability of in-system warp and cancellation under damage or tow | Scene warpin7 1, pairs pc1-3 (fights-sweeps, 2026-12-30, farm, undrawn, ours f3d26d97): end points within the spread of the original's own runs |  |
+| MOTION-09 | If reachable, enter warp, change system and exit while another joins | Earlier (system warp): Others see a warp on our server, usually much as on the original. A player who joins during one sees the ship out of place on the original, right on ours. Score and hull under fire: alike.. Scenes warpmp1 (wq on this PC, wn2 on a quiet node) and warpfire1 (wfa, wfb on the node), new pilot, ungraded. Route: Set Course, system, set, Warp. Quiet node, 12 original warps: host copy 1000 to 2000 out on 10, 29 and 260 thousand on 2; ours watcher at most 1150, once 17 thousand. This PC's three (wq, 230 thousand to 2.7 million) are set aside as disturbed: a loaded machine whose games halted in those flights, though one had no halt during the warp itself. Fire scene, 3 pairs: shields fall alike until the ship leaves; after it, it comes out at random within 100 of the middle (the warper's game draws it), so later hits and damage score are luck. Late joiner on the original sees the ship about 670 off (3 of 3), ours 2. To do: judged pairs with a reference pilot; another system; a join while warping in team play. Places 2026-12-30, farm, undrawn, two clients, fights-sweeps: places8 pa1-3 (fcb644bf, ours killed the ship on its way home) and pm1-3 (mend f3d26d97, home alive 3 of 3); places2, placespos pc1-3, placesdeath 2 pd1-3, placesjoin pc1-3; placestorp/placesbeam pb1-3 (torpedo hit a ship gone 3 of 3, original 0) and pe1-3 on dd2e02fb (0 of 3). Not tried: a map change or a disconnect during the trip, captains, team modes, a drawn original pair |  |
 | VIEW-03 | Repeat host and client modem combinations with 1 through 5 players | Scenes view3four and view3five 1, three pairs each (fights-sweeps vm/vn/vo, build e2d19788, reference pilot): Beta's game told it is on dial-up (setup modem), Alpha not, the rest computer captains, both turning. Updates counted from the packets each game received. Four players: 10.0 a second to both. Five: modem player 8.0 (every 125 ms), wired 10.0; alike on both servers in every flight (vm used an old helper without the modem stand-in and reads 10.0: not counted). Read from PhysicsObjectClass::IsUpdateDue. Runs rows made. view3two and view3three 1 (vp1 to vp3): two and three players 10.0 a second both ways. Upstream is 10.0 a second from both games in every flight, also the modem player's at five, where the source reads as if it were 8 (client behaviour, same on both, not explained). One player alone has nothing to receive. Distance thresholds 114 and 170 apply only with a dial-up host; the 343 tier shows as a second stream at a fifth of the rate. To do: both players on modems. Excluded: a dedicated host itself on dial-up |  |
 | VIEW-04 | Hold still then turn one axis, alter speed and move far enough to renew base | Scene farflight, 3 flights each (fights-world/r7d*, bin10): still, turning one axis, then out to 615 units from the watcher at full ahead, a turn and a stop there. The watcher's picture against the owner's path, ours and original alike: within 0.1 units up to 343 units (median at most 0.12 beyond, most 3.4 and 3.5), nose 99th percentile 38 and 39 degrees beyond 343 (the turn made there) and at most 2 closer. Not checked in the packets: when each side renewed the position's base |  |
 | VIEW-05 | Damage many parts and cloak while near and distant observers join | Scene latehealth, flown as version 1 and judged by version 2: a player who leaves and rejoins while a damaged ship is cloaked sees its cloak, hull and the health of every system as its owner does, 3 of 3 on ours, graded MATCHED against 3 runs of the original (docs/validation/world-consistency.md). Not flown: an observer far away, joining while the damage is still being done, the age of a full update cycle |  |
@@ -375,23 +376,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| VF1-seamw6 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
-| VA1-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA2-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA3-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA4-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA5-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA6-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA7-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA8-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA9-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| VA10-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
-| life-g2-1-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
-| life-g2-2-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
-| life-g2-3-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
-| life-g2-1-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
 | life-g2-2-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
 | life-g2-3-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
 | VP1-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
 | VP2-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
 | VP3-towdead | POWER-07 | 2026-12-30 | bf0aa04a (bin70) be63c81b32bc | Matched | The beam took hold on neither; the towed ship flew on alike. |
+| life-g3-1-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-2-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-3-teamfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-1-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-2-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g3-3-sidesfrags | END-07 | 2026-12-30 | d0a7d94f | Inconclusive | Two teams of one, to three kills and into the next round: the same winner and messages; winning points within the spread of three original runs (4761 to 4848), so not judged |
+| life-g4-1-latejoin2 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-2-latejoin2 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-3-latejoin2 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-1-latejoin3 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-2-latejoin3 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-3-latejoin3 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-1-latejoin5 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-2-latejoin5 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
+| life-g4-3-latejoin5 | MODE-08 | 2026-12-30 | 5dd40776 | Matched | Joining a running team round, being killed, leaving and coming back: as on the original, three pairs |
