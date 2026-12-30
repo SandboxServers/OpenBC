@@ -6,7 +6,7 @@ checks, a record of every experiment, and the rules for calling something a matc
 Astra drew up the campaign on 27 December 2026 (292 checks); six checks of systems
 acting together were added when it came into the repo.
 
-**[Where it stands](STATUS.md)** | **[Every check](CHECKLIST.md)**
+**[Where it stands](STATUS.md)** | **[Every check](CHECKLIST.md)** | **[Each check and its proof](pages/README.md)**
 
 ## Files
 
@@ -21,6 +21,7 @@ acting together were added when it came into the repo.
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
 | [deliberate-differences.md](deliberate-differences.md) | What we do differently on purpose, who decided it and why; what is still open |
 | [STATUS.md](STATUS.md), [CHECKLIST.md](CHECKLIST.md) | Written from the two tables; never edited by hand |
+| [pages/](pages/README.md), `standing.csv` | A page per check, written by `validation.py report`; `validation.py standing` takes the snapshot of what still holds; never edited by hand |
 
 After a change to a table:
 

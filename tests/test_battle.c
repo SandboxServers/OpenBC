@@ -35,7 +35,7 @@ static const u8 COLLISION_EFFECT_DATA[] = {
  * ====================================================================== */
 
 static bc_test_server_t g_server;
-static bc_test_client_t g_cady, g_kirk, g_sep;
+static bc_test_client_t g_nova, g_rhea, g_ada;
 static int g_assertions = 0;
 
 #define BATTLE_PORT      29826
@@ -84,17 +84,17 @@ static int run_battle(void)
     BATTLE_ASSERT(bc_net_init());
     BATTLE_ASSERT(test_server_start(&g_server, BATTLE_PORT, MANIFEST_PATH));
 
-    BATTLE_ASSERT(test_client_connect(&g_cady, BATTLE_PORT, "Cady2", 0, GAME_DIR));
-    BATTLE_ASSERT(test_client_connect(&g_kirk, BATTLE_PORT, "Kirk", 1, GAME_DIR));
-    BATTLE_ASSERT(test_client_connect(&g_sep,  BATTLE_PORT, "Sep", 2, GAME_DIR));
+    BATTLE_ASSERT(test_client_connect(&g_nova, BATTLE_PORT, "Nova2", 0, GAME_DIR));
+    BATTLE_ASSERT(test_client_connect(&g_rhea, BATTLE_PORT, "Rhea", 1, GAME_DIR));
+    BATTLE_ASSERT(test_client_connect(&g_ada,  BATTLE_PORT, "Ada", 2, GAME_DIR));
 
     /* Small delay for server to process all connections */
     Sleep(200);
 
     /* Drain any NewPlayerInGame notifications from other players joining */
-    test_client_drain(&g_cady, 300);
-    test_client_drain(&g_kirk, 300);
-    test_client_drain(&g_sep,  300);
+    test_client_drain(&g_nova, 300);
+    test_client_drain(&g_rhea, 300);
+    test_client_drain(&g_ada,  300);
 
     /* === Phase 2: SPAWN SHIPS === */
     printf("    Phase 2: Spawn ships (extracted payloads)...\n");
@@ -103,33 +103,33 @@ static int run_battle(void)
 
         /* Each client numbers its ship from its own seat, whoever's ship the bytes
          * were taken from. */
-        u8 cady[sizeof(CADY_SHIP_DATA)], kirk[sizeof(CADY_SHIP_DATA)];
-        u8 sep[sizeof(DAUNTLESS_SHIP_DATA)];
-        memcpy(cady, CADY_SHIP_DATA, sizeof(cady));
-        memcpy(kirk, CADY_SHIP_DATA, sizeof(kirk));
-        memcpy(sep, DAUNTLESS_SHIP_DATA, sizeof(sep));
-        u8 *ships[3] = { cady, kirk, sep };
+        u8 nova[sizeof(NOVA_SHIP_DATA)], rhea[sizeof(NOVA_SHIP_DATA)];
+        u8 ada[sizeof(MERIDIAN_SHIP_DATA)];
+        memcpy(nova, NOVA_SHIP_DATA, sizeof(nova));
+        memcpy(rhea, NOVA_SHIP_DATA, sizeof(rhea));
+        memcpy(ada, MERIDIAN_SHIP_DATA, sizeof(ada));
+        u8 *ships[3] = { nova, rhea, ada };
         for (int s = 0; s < 3; s++)
             for (int k = 0; k < 4; k++)
                 ships[s][4 + k] = (u8)((u32)bc_make_ship_id(s) >> (8 * k));
 
-        /* Cady spawns a ship (owner=0, team=2) */
+        /* Nova spawns a ship (owner=0, team=2) */
         int len = bc_build_object_create_team(buf, sizeof(buf), 0, 2,
-                                               cady, sizeof(cady));
+                                               nova, sizeof(nova));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_cady, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_nova, buf, len));
 
-        /* Kirk spawns a ship (owner=1, team=2) -- same ship class */
+        /* Rhea spawns a ship (owner=1, team=2) -- same ship class */
         len = bc_build_object_create_team(buf, sizeof(buf), 1, 2,
-                                           kirk, sizeof(kirk));
+                                           rhea, sizeof(rhea));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
-        /* Sep spawns a Dauntless (owner=2, team=4) */
+        /* Ada spawns a Galaxy (owner=2, team=4) */
         len = bc_build_object_create_team(buf, sizeof(buf), 2, 4,
-                                           sep, sizeof(sep));
+                                           ada, sizeof(ada));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_ada, buf, len));
 
         Sleep(200);
 
@@ -137,24 +137,24 @@ static int run_battle(void)
         int msg_len = 0;
         const u8 *msg;
 
-        msg = test_client_expect_opcode(&g_cady, BC_OP_OBJ_CREATE_TEAM,
+        msg = test_client_expect_opcode(&g_nova, BC_OP_OBJ_CREATE_TEAM,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_OBJ_CREATE_TEAM,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-
-        msg = test_client_expect_opcode(&g_kirk, BC_OP_OBJ_CREATE_TEAM,
-                                         &msg_len, TIMEOUT);
-        BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_kirk, BC_OP_OBJ_CREATE_TEAM,
+        msg = test_client_expect_opcode(&g_nova, BC_OP_OBJ_CREATE_TEAM,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_OBJ_CREATE_TEAM,
+        msg = test_client_expect_opcode(&g_rhea, BC_OP_OBJ_CREATE_TEAM,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_sep, BC_OP_OBJ_CREATE_TEAM,
+        msg = test_client_expect_opcode(&g_rhea, BC_OP_OBJ_CREATE_TEAM,
+                                         &msg_len, TIMEOUT);
+        BATTLE_ASSERT(msg != NULL);
+
+        msg = test_client_expect_opcode(&g_ada, BC_OP_OBJ_CREATE_TEAM,
+                                         &msg_len, TIMEOUT);
+        BATTLE_ASSERT(msg != NULL);
+        msg = test_client_expect_opcode(&g_ada, BC_OP_OBJ_CREATE_TEAM,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
     }
@@ -172,25 +172,25 @@ static int run_battle(void)
                                          BC_DIRTY_ORIENT_UP | BC_DIRTY_SPEED,
                                          field_data, sizeof(field_data));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_unreliable(&g_cady, buf, len));
+        BATTLE_ASSERT(test_client_send_unreliable(&g_nova, buf, len));
 
         len = bc_build_state_update(buf, sizeof(buf),
                                      bc_make_ship_id(1), 10.0f, 0x1E,
                                      field_data, sizeof(field_data));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_unreliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_unreliable(&g_rhea, buf, len));
 
         len = bc_build_state_update(buf, sizeof(buf),
                                      bc_make_ship_id(2), 10.0f, 0x1E,
                                      field_data, sizeof(field_data));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_unreliable(&g_sep, buf, len));
+        BATTLE_ASSERT(test_client_send_unreliable(&g_ada, buf, len));
 
         Sleep(200);
 
-        /* Sep should receive at least 1 StateUpdate (unreliable, may be lost) */
+        /* Ada should receive at least 1 StateUpdate (unreliable, may be lost) */
         int msg_len = 0;
-        const u8 *msg = test_client_expect_opcode(&g_sep, BC_OP_STATE_UPDATE,
+        const u8 *msg = test_client_expect_opcode(&g_ada, BC_OP_STATE_UPDATE,
                                                     &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
     }
@@ -201,32 +201,32 @@ static int run_battle(void)
         u8 buf[32];
         int len = test_event_message(buf, BC_OP_SET_PHASER_LEVEL,
                                      (u32)bc_make_ship_id(1) + 6);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
         len = test_event_message(buf, BC_OP_SET_PHASER_LEVEL,
                                  (u32)bc_make_ship_id(0) + 6);
-        BATTLE_ASSERT(test_client_send_reliable(&g_cady, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_nova, buf, len));
 
         Sleep(200);
 
-        /* Sep receives both */
+        /* Ada receives both */
         int msg_len = 0;
-        const u8 *msg = test_client_expect_opcode(&g_sep, BC_OP_SET_PHASER_LEVEL,
+        const u8 *msg = test_client_expect_opcode(&g_ada, BC_OP_SET_PHASER_LEVEL,
                                                     &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_sep, BC_OP_SET_PHASER_LEVEL,
+        msg = test_client_expect_opcode(&g_ada, BC_OP_SET_PHASER_LEVEL,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
     }
 
-    /* === Phase 5: FIRST ENGAGEMENT (Kirk fires at Sep) === */
-    printf("    Phase 5: Kirk fires at Sep...\n");
+    /* === Phase 5: FIRST ENGAGEMENT (Rhea fires at Ada) === */
+    printf("    Phase 5: Rhea fires at Ada...\n");
     {
         u8 buf[64];
         int len;
 
-        /* StartFiring, with a weapon system of Kirk's own */
+        /* StartFiring, with a weapon system of Rhea's own */
         len = test_event_message(buf, BC_OP_START_FIRING, (u32)bc_make_ship_id(1) + 6);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         /* TorpedoFire x2 (built with proper builder) */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
@@ -235,24 +235,24 @@ static int run_battle(void)
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         /* StopFiring */
         len = test_event_message(buf, BC_OP_STOP_FIRING, (u32)bc_make_ship_id(1) + 6);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         Sleep(300);
 
-        /* Sep receives all 4 messages */
+        /* Ada receives all 4 messages */
         int msg_len = 0;
         const u8 *msg;
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_START_FIRING,
+        msg = test_client_expect_opcode(&g_ada, BC_OP_START_FIRING,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE,
+        msg = test_client_expect_opcode(&g_ada, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
         /* Verify torpedo parses correctly */
@@ -262,19 +262,19 @@ static int run_battle(void)
         BATTLE_ASSERT(tev.has_target);
         BATTLE_ASSERT(bc_object_id_to_slot(tev.target_id) == 2);
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE,
+        msg = test_client_expect_opcode(&g_ada, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
 
-        msg = test_client_expect_opcode(&g_sep, BC_OP_STOP_FIRING,
+        msg = test_client_expect_opcode(&g_ada, BC_OP_STOP_FIRING,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
 
-        /* Cady (spectator) also receives them */
-        msg = test_client_expect_opcode(&g_cady, BC_OP_START_FIRING,
+        /* Nova (spectator) also receives them */
+        msg = test_client_expect_opcode(&g_nova, BC_OP_START_FIRING,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_TORPEDO_FIRE,
+        msg = test_client_expect_opcode(&g_nova, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
     }
@@ -284,24 +284,24 @@ static int run_battle(void)
     {
         u8 buf[64];
 
-        /* Sep reports explosion on own ship */
+        /* Ada reports explosion on own ship */
         int len = bc_build_explosion(buf, sizeof(buf),
                                       bc_make_ship_id(2),
                                       10.0f, 20.0f, 30.0f,
                                       150.0f, 25.0f);
         BATTLE_ASSERT(len == 14);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_ada, buf, len));
 
         Sleep(200);
 
         /* Only a host draws damage: the original passes a client's 0x29 to nobody */
         int msg_len = 0;
-        BATTLE_ASSERT(test_client_expect_opcode(&g_kirk, BC_OP_EXPLOSION,
+        BATTLE_ASSERT(test_client_expect_opcode(&g_rhea, BC_OP_EXPLOSION,
                                                 &msg_len, 200) == NULL);
     }
 
-    /* === Phase 7: SEP RETALIATES === */
-    printf("    Phase 7: Sep retaliates...\n");
+    /* === Phase 7: ADA RETALIATES === */
+    printf("    Phase 7: Ada retaliates...\n");
     {
         u8 buf[64];
 
@@ -311,29 +311,29 @@ static int run_battle(void)
                                          true, bc_make_ship_id(1),
                                          (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_ada, buf, len));
 
-        /* Kirk takes an explosion */
+        /* Rhea takes an explosion */
         len = bc_build_explosion(buf, sizeof(buf),
                                   bc_make_ship_id(1),
                                   5.0f, 10.0f, 15.0f,
                                   120.0f, 30.0f);
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
-        /* SubsysStatus event from Kirk */
+        /* SubsysStatus event from Rhea */
         len = test_event_message(buf, BC_OP_SUBSYS_STATUS, (u32)bc_make_ship_id(1) + 1);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         Sleep(300);
 
-        /* Cady receives the torpedo from Sep */
+        /* Nova receives the torpedo from Ada */
         int msg_len = 0;
         const u8 *msg;
-        msg = test_client_expect_opcode(&g_cady, BC_OP_TORPEDO_FIRE,
+        msg = test_client_expect_opcode(&g_nova, BC_OP_TORPEDO_FIRE,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(test_client_expect_opcode(&g_cady, BC_OP_EXPLOSION,
+        BATTLE_ASSERT(test_client_expect_opcode(&g_nova, BC_OP_EXPLOSION,
                                                 &msg_len, 200) == NULL);
     }
 
@@ -346,20 +346,20 @@ static int run_battle(void)
         u8 queue[32];
         int len = test_event_message(queue, BC_OP_ADD_REPAIR_LIST,
                                      (u32)bc_make_ship_id(1) + 5);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, queue, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, queue, len));
 
-        /* RepairPriority: Kirk reorders repair queue */
+        /* RepairPriority: Rhea reorders repair queue */
         len = test_event_message(buf, BC_OP_REPAIR_PRIORITY, (u32)bc_make_ship_id(1) + 5);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         Sleep(200);
 
-        /* Sep and Cady receive it byte-identical */
+        /* Ada and Nova receive it byte-identical */
         int msg_len = 0;
         const u8 *msg;
         const u32 since = bc_ms_now();
         do {
-            msg = test_client_recv_msg(&g_sep, &msg_len, 200);
+            msg = test_client_recv_msg(&g_ada, &msg_len, 200);
             BATTLE_ASSERT(!msg || msg_len < 1 || msg[0] != BC_OP_ADD_REPAIR_LIST);
         } while ((!msg || msg_len < 1 || msg[0] != BC_OP_REPAIR_PRIORITY) &&
                  bc_ms_now() - since < TIMEOUT);
@@ -367,10 +367,10 @@ static int run_battle(void)
         BATTLE_ASSERT(msg[0] == BC_OP_REPAIR_PRIORITY);
         BATTLE_ASSERT(msg_len == len);
         BATTLE_ASSERT(memcmp(msg, buf, (size_t)len) == 0);
-        msg = test_client_expect_opcode(&g_cady, BC_OP_REPAIR_PRIORITY,
+        msg = test_client_expect_opcode(&g_nova, BC_OP_REPAIR_PRIORITY,
                                          &msg_len, TIMEOUT);
         BATTLE_ASSERT(msg != NULL);
-        BATTLE_ASSERT(test_client_expect_opcode(&g_sep, BC_OP_ADD_REPAIR_LIST,
+        BATTLE_ASSERT(test_client_expect_opcode(&g_ada, BC_OP_ADD_REPAIR_LIST,
                                                 &msg_len, 200) == NULL);
     }
 
@@ -384,7 +384,7 @@ static int run_battle(void)
                                           COLLISION_EFFECT_DATA,
                                           sizeof(COLLISION_EFFECT_DATA));
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_cady, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_nova, buf, len));
 
         Sleep(200);
 
@@ -393,7 +393,7 @@ static int run_battle(void)
          * propagates via StateUpdate HP transitions instead.  Use a short
          * timeout to verify no 0x15 arrives at the bystander. */
         int msg_len = 0;
-        const u8 *msg = test_client_expect_opcode(&g_kirk, BC_OP_COLLISION_EFFECT,
+        const u8 *msg = test_client_expect_opcode(&g_rhea, BC_OP_COLLISION_EFFECT,
                                                     &msg_len, 200);
         BATTLE_ASSERT(msg == NULL);
     }
@@ -404,49 +404,49 @@ static int run_battle(void)
         u8 buf[64];
         int len;
 
-        /* Kirk fires 2 more torpedoes */
+        /* Rhea fires 2 more torpedoes */
         len = bc_build_torpedo_fire(buf, sizeof(buf),
                                      bc_make_ship_id(1) + 14, 6,
                                      0.0f, 0.0f, 1.0f,
                                      true, bc_make_ship_id(2),
                                      (bc_hull_point_t){ 0, -120, -40, 92 });
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
-        /* Sep's ship explodes */
+        /* Ada's ship explodes */
         len = bc_build_explosion(buf, sizeof(buf),
                                   bc_make_ship_id(2),
                                   25.0f, 50.0f, 10.0f,
                                   200.0f, 50.0f);
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_sep, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_ada, buf, len));
 
         /* DestroyObj */
         len = bc_build_destroy_obj(buf, sizeof(buf), bc_make_ship_id(2));
         BATTLE_ASSERT(len == 5);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
-        /* Kirk says "gg" */
+        /* Rhea says "gg" */
         len = bc_build_chat(buf, sizeof(buf), 3, false, "gg");
         BATTLE_ASSERT(len > 0);
-        BATTLE_ASSERT(test_client_send_reliable(&g_kirk, buf, len));
+        BATTLE_ASSERT(test_client_send_reliable(&g_rhea, buf, len));
 
         Sleep(300);
 
-        /* Sep receives "gg" chat */
+        /* Ada receives "gg" chat */
         int msg_len = 0;
         const u8 *msg;
 
         /* Drain torpedoes first */
-        test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE, &msg_len, TIMEOUT);
-        test_client_expect_opcode(&g_sep, BC_OP_TORPEDO_FIRE, &msg_len, TIMEOUT);
+        test_client_expect_opcode(&g_ada, BC_OP_TORPEDO_FIRE, &msg_len, TIMEOUT);
+        test_client_expect_opcode(&g_ada, BC_OP_TORPEDO_FIRE, &msg_len, TIMEOUT);
 
         /* 2026-05-29: stock binary handles 0x14 LOCAL-ONLY; bystanders do
          * NOT receive a relayed DestroyObj.  OpenBC's death pipeline emits
          * EXPLODING + Explosion downstream for visual feedback instead. */
         bool saw_destroy;
-        msg = expect_chat(&g_sep, &msg_len, &saw_destroy);
+        msg = expect_chat(&g_ada, &msg_len, &saw_destroy);
         BATTLE_ASSERT(msg != NULL);
         BATTLE_ASSERT(!saw_destroy);
         bc_chat_event_t cev;
@@ -454,9 +454,9 @@ static int run_battle(void)
         BATTLE_ASSERT(strcmp(cev.message, "gg") == 0);
         BATTLE_ASSERT(cev.sender_id == 3);
 
-        /* Cady also does NOT receive DestroyObj (LOCAL-ONLY per stock),
+        /* Nova also does NOT receive DestroyObj (LOCAL-ONLY per stock),
          * but does receive the chat. */
-        msg = expect_chat(&g_cady, &msg_len, &saw_destroy);
+        msg = expect_chat(&g_nova, &msg_len, &saw_destroy);
         BATTLE_ASSERT(msg != NULL);
         BATTLE_ASSERT(!saw_destroy);
     }
@@ -464,9 +464,9 @@ static int run_battle(void)
     printf("    All %d assertions passed!\n", g_assertions);
 
 cleanup:
-    test_client_disconnect(&g_cady);
-    test_client_disconnect(&g_kirk);
-    test_client_disconnect(&g_sep);
+    test_client_disconnect(&g_nova);
+    test_client_disconnect(&g_rhea);
+    test_client_disconnect(&g_ada);
     Sleep(100);
     test_server_stop(&g_server);
     bc_net_shutdown();

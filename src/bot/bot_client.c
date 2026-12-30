@@ -478,6 +478,9 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
             c->slot = p[6];
         }
         break;
+    case BC_MSG_CAPTAIN_NUMBERS:
+        if (len >= 5) memcpy(&c->first_id, p + 1, 4);
+        break;
     case BC_OP_GAME_INIT: {
         const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
         c->set_up = true;

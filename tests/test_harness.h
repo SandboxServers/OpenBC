@@ -337,6 +337,7 @@ typedef struct {
     /* Players the server has introduced, by wire slot (type 0x00 messages) */
     char         known[16][34];
     char         first_known[16][34];    /* the name it was first told */
+    u8           known_ip[16][4];    /* the address each was told under */
     int          introductions[16];
     int          nothings;           /* the server's sign of life on a quiet line */
     int          goodbyes[16];     /* of other players, by number */
@@ -433,6 +434,7 @@ static void tc_note_identity(bc_test_client_t *c, const u8 *p, int len)
     int n = 0;
     if (len < 10 || p[3] >= 16) return;
     c->introductions[p[3]]++;
+    memcpy(c->known_ip[p[3]], p + 4, 4);
     for (int i = 8; i + 1 < len && p[i] != 0 && n < 33; i += 2)
         c->known[p[3]][n++] = (char)p[i];
     c->known[p[3]][n] = '\0';

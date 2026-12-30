@@ -47,7 +47,10 @@ static inline i32 bc_late_torpedo_ids(int game_slot, bool every_seat_taken)
  * seat's byte, which no person has, and numbers its ships in a block of its own in
  * that seat's range, below where late torpedoes are numbered. */
 #define BC_CROWD_SEAT         (BC_CLIENT_SEATS - 1)
-#define BC_CROWD_BLOCK        0x3000
+#define BC_CROWD_BLOCK        0x2800                  /* 80 ships, parts and all */
+#define BC_CROWD_SHARERS      (0x30000 / BC_CROWD_BLOCK)        /* 19 */
+/* People and captains: the seats below the shared one, and those that share it */
+#define BC_CROWD_MOST         (BC_CROWD_SEAT + BC_CROWD_SHARERS)
 #define BC_CROWD_FIRST_ID     (0x3FFFFFFF + BC_CROWD_SEAT * 0x40000)
 
 /* --- Tier 1: Proper builders --- */
@@ -191,6 +194,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_REPAIR_COMPLETED   0x00800074
 #define BC_EVENT_REPAIR_CANNOT      0x00800075
 #define BC_EVENT_OBJECT_EXPLODING   0x0080004E
+#define BC_EVENT_MISSION_START      0x00800015
 
 /* ObjPtrEvent network event types (factory BC_FACTORY_OBJ_PTR_EVENT).
  * Account for ~45% of combat PythonEvent traffic (see pythonevent-wire-format.md).

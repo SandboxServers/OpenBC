@@ -270,6 +270,7 @@ static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
 
 #define START_ROOM  5.0f        /* between a new ship and what it appears beside */
 #define START_STEP  4.0f        /* of the search outward from a station */
+#define START_RINGS 5           /* how far to look for a place no ship is at */
 
 /* How far from its origin a hull's cells can be. A station's is not in the middle of
  * it, and reaches far past what two ships are taken to touch at. */
@@ -293,8 +294,8 @@ static f32 solid_past_middle(const bc_hull_shape_t *h)
     return bc_vec3_len(past);
 }
 
-bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
-                          int count)
+static bc_vec3_t out_of_stations(bc_vec3_t start, f32 reach,
+                                 const bot_obstacle_t *others, int count)
 {
     for (int i = 0; i < count; i++) {
         const bot_obstacle_t *o = &others[i];
@@ -330,6 +331,50 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
         start = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
     }
     return start;
+}
+
+/* The room a new ship of this reach would have at a place: how far it is beyond what it
+ * must keep from the nearest of the others that move. Below zero, too close. */
+static f32 room_at(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, int count)
+{
+    f32 least = 1.0e9f;
+    for (int i = 0; i < count; i++) {
+        const bot_obstacle_t *o = &others[i];
+        if (o->cls && o->cls->max_speed <= 0.0f && o->cls->hull.known) continue;
+        f32 spare = bc_vec3_dist(place, o->pos) - reach - o->radius - START_ROOM;
+        least = fminf(least, spare);
+    }
+    return least;
+}
+
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count)
+{
+    /* The ways to look for another place: the six faces and eight corners of a cube. */
+    static const bc_vec3_t ways[] = {
+        { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 }, { 0, -1, 0 },
+        { 0.577f, 0.577f, 0.577f }, { -0.577f, 0.577f, 0.577f },
+        { 0.577f, -0.577f, 0.577f }, { -0.577f, -0.577f, 0.577f },
+        { 0.577f, 0.577f, -0.577f }, { -0.577f, 0.577f, -0.577f },
+        { 0.577f, -0.577f, -0.577f }, { -0.577f, -0.577f, -0.577f } };
+
+    start = out_of_stations(start, reach, others, count);
+    bc_vec3_t best = start;
+    f32 most = room_at(start, reach, others, count);
+    const f32 step = 2.0f * reach + START_ROOM;
+    for (int ring = 1; ring <= START_RINGS && most < 0.0f; ring++) {
+        for (size_t w = 0; w < sizeof(ways) / sizeof(ways[0]) && most < 0.0f; w++) {
+            bc_vec3_t place = bc_vec3_add(start, bc_vec3_scale(ways[w], step * (f32)ring));
+            if (bc_vec3_dist(place, out_of_stations(place, reach, others, count)) > 0.01f)
+                continue;                   /* within a station */
+            f32 room = room_at(place, reach, others, count);
+            if (room > most) {
+                most = room;
+                best = place;
+            }
+        }
+    }
+    return best;
 }
 
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)
@@ -416,6 +461,8 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     /* Each tick is steered once: what the systems get of it is settled here. */
     s->st.cloak_requested = s->cloak_on;
     bc_ship_power_own_tick(&s->st, s->cls, dt);
+    if ((s->dodging || turn) && bot_ship_engines(s) > 0.0f)
+        s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };      /* the helm has it */
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
@@ -435,6 +482,16 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     f32 size = bc_vec3_len(s->push);
     s->push = size > step ? bc_vec3_scale(s->push, (size - step) / size)
                           : (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+
+    /* The spin of a blow goes on until the helm is used: in the original's runs a rammed
+     * ship left alone is still turning half a minute later. */
+    size = bc_vec3_len(s->spin);
+    if (size <= 0.0f) return;
+    bc_vec3_t by = bc_vec3_scale(s->spin, dt);
+    s->st.fwd = bc_vec3_normalize(bc_vec3_turned(s->st.fwd, by));
+    s->st.up = bc_vec3_turned(s->st.up, by);
+    s->st.up = bc_vec3_normalize(bc_vec3_sub(
+        s->st.up, bc_vec3_scale(s->st.fwd, bc_vec3_dot(s->st.up, s->st.fwd))));
 }
 
 typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
@@ -512,6 +569,11 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
     if (*touching) s->apart = bc_vec3_add(s->apart, change);
     else s->push = bc_vec3_add(s->push, change);
     *touching = true;
+    /* A push off the middle turns the ship too, as the server's bounce has it. */
+    if (s->cls->rotational_inertia > 0.0f)
+        s->spin = bc_vec3_add(s->spin, bc_vec3_scale(
+            bc_vec3_cross(bc_vec3_scale(toward, far), change),
+            s->cls->mass / s->cls->rotational_inertia));
     hit->force = s->cls->mass * bc_vec3_len(change) * told;
     hit->toward = toward;
     hit->reach = far;

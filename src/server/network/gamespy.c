@@ -160,17 +160,12 @@ static void gs_rules(gs_answer_t *a, const bc_server_info_t *info)
 
 static void gs_players(gs_answer_t *a, const bc_server_info_t *info)
 {
-    char part[BC_MAX_PLAYERS * 48];
-    int used = 0;
-
-    part[0] = '\0';
+    /* One at a time: so many names with room to spare are more than a datagram. */
     for (int i = 0; i < info->player_count && i < BC_MAX_PLAYERS; i++) {
-        int n = snprintf(part + used, sizeof(part) - (size_t)used,
-                         "\\player_%d\\%s", i, info->player_names[i]);
-        if (n < 0 || used + n >= (int)sizeof(part)) break;
-        used += n;
+        char part[64];
+        snprintf(part, sizeof(part), "\\player_%d\\%s", i, info->player_names[i]);
+        gs_add(a, part);
     }
-    gs_add(a, part);
 }
 
 int bc_gamespy_answer(const bc_server_info_t *info, const u8 *query, int query_len,

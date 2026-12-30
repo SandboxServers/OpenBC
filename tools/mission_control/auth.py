@@ -12,10 +12,11 @@ import time
 DAYS = 30
 TRIES, WINDOW = 5, 300
 COOKIE = 'openbc_mc'
+ROUNDS = 200_000        # what a guess costs; another number makes every passcode kept so far wrong
 
 
 def digest(code, salt):
-    return hashlib.pbkdf2_hmac('sha256', code.encode(), bytes.fromhex(salt), 200_000).hex()
+    return hashlib.pbkdf2_hmac('sha256', code.encode(), bytes.fromhex(salt), ROUNDS).hex()
 
 
 def private(path):

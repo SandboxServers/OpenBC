@@ -95,7 +95,7 @@ static u64    g_root_pending;
 static struct { u64 trace, seq; } g_roots[ROOTS];
 static int    g_shot_slot = -1;
 static u32    g_shot_ship;
-#define SLOTS 40
+#define SLOTS 48
 static u32    g_ship_of[SLOTS], g_next_ship, g_next_shot, g_shot;
 static char   g_tags[512];
 
@@ -1057,6 +1057,11 @@ void bc_tel_add_tag(char *tags, size_t size, const char *tag)
 static u32 g_senders;
 
 u32 bc_tel_senders(void) { return g_senders; }
+
+bool bc_tel_modded(void)
+{
+    return g_modded;
+}
 
 bool bc_tel_start(const bc_tel_config_t *c)
 {

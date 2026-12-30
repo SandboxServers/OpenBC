@@ -98,6 +98,12 @@ class SchedulerLane:
                 or worker in self.paused() \
                 or "session" not in (said.get("fields") or []) or not self.campaign_may(worker, now):
             return [], end
+        # A session flies beside the others like any flight: the quiet rules hold it too.
+        leased = [r for r in self.queue.values()
+                  if r["state"] == "leased" and r["worker"] == worker]
+        most = self.quiet_most(worker, {"scene": "campaign", "draw": False}, leased)
+        if most and len(leased) > min(most):
+            return [], end
         counts = wire.read_json(self.path("campaign-next.json"), {})
         number = counts.get(worker, 0)
         job = {"id": session_id(worker, number), "runner": "campaign", "scene": "campaign",

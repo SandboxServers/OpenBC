@@ -1,5 +1,6 @@
-/* TRIAL, --crowd: more ships than a client has places. The captains are sent with the
- * last seat's byte and numbered in blocks of its range; people sit below them.
+/* TRIAL, --crowd: more ships than a client has places. The first captains have seat
+ * bytes of their own after the people's; the rest are sent with the last seat's byte
+ * and numbered in blocks of its range.
  *
  * Needs openbc-bot beside the server. */
 
@@ -30,12 +31,12 @@ static void hear(void *ctx, const u8 *msg, int len)
     if (msg[1] != BC_CROWD_SEAT) { h->others++; return; }
     h->shared++;
     const u32 block = (id - BC_CROWD_FIRST_ID) / BC_CROWD_BLOCK;
-    if (block < 16) h->blocks |= 1u << block;
+    if (block < 32) h->blocks |= 1u << block;
 }
 
 static int ones(u32 v) { int n = 0; for (; v; v >>= 1) n += (int)(v & 1u); return n; }
 
-TEST(sixteen_captains_share_a_seat_beside_a_person)
+TEST(thirty_two_captains_and_two_people)
 {
     static bc_test_client_t a;
     static heard_t h;
@@ -44,15 +45,15 @@ TEST(sixteen_captains_share_a_seat_beside_a_person)
 
     ASSERT(bc_net_init());
     g_test_server_args[0] = "--max";
-    g_test_server_args[1] = "16";           /* 15 people */
+    g_test_server_args[1] = "3";            /* 2 people */
     g_test_server_args[2] = "--captains";
-    g_test_server_args[3] = "16";
+    g_test_server_args[3] = "32";
     g_test_server_args[4] = "--crowd";
     srv_ok = test_server_start(&srv, PORT, MANIFEST);
     if (srv_ok) {
-        Sleep(12000);                        /* they join and make their ships */
-        a_ok = test_client_connect_observed(&a, PORT, "Ann", 16, GAME_DIR, hear, &h);
-        if (a_ok) test_client_drain(&a, 3000);
+        Sleep(8000);                        /* they join and make their ships */
+        a_ok = test_client_connect_observed(&a, PORT, "Ann", 34, GAME_DIR, hear, &h);
+        if (a_ok) test_client_drain(&a, 6000);
     }
     if (a_ok) test_client_disconnect(&a);
     memset(g_test_server_args, 0, sizeof(g_test_server_args));
@@ -61,10 +62,10 @@ TEST(sixteen_captains_share_a_seat_beside_a_person)
 
     printf("(%d ships: %d on the shared seat in %d blocks) ", h.ids, h.shared, ones(h.blocks));
     ASSERT(srv_ok && a_ok);
-    ASSERT_EQ_INT(0, h.others);
-    ASSERT_EQ_INT(16, ones(h.blocks));
+    ASSERT_EQ_INT(13, h.others);
+    ASSERT_EQ_INT(19, ones(h.blocks));
 }
 
 TEST_MAIN_BEGIN()
-    RUN(sixteen_captains_share_a_seat_beside_a_person);
+    RUN(thirty_two_captains_and_two_people);
 TEST_MAIN_END()

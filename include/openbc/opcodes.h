@@ -154,7 +154,16 @@
  * game holds 16 places and a client indexes them with the seat byte unchecked, so
  * there is never a 17th. Its menu stops at 8, which is our default; more is the
  * choice of whoever hosts. */
-#define BC_MAX_PLAYERS             32     /* TRIAL: more than a client's 16 with --crowd */
+/* Between the server and its own captains only, never sent to a game: the first number
+ * the captain's ships may have, [0x7E][id i32]. */
+#define BC_MSG_CAPTAIN_NUMBERS     0x7E
+
+/* A seat's ships are numbered this far apart, which leaves room for a ship's parts. A
+ * game numbers its torpedoes on from there too. */
+#define BC_SHIP_NUMBER_STEP        0x80
+#define BC_PERSON_NUMBER_ROOM      0x4000      /* past a person's ship, for those */
+
+#define BC_MAX_PLAYERS             40     /* TRIAL: more than a client's 16 with --crowd */
 #define BC_DEFAULT_SEATS           9       /* the server's own and eight */
 /* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
 #define BC_BASE_SLOT               BC_MAX_PLAYERS

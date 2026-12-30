@@ -33,7 +33,7 @@
 #  include <unistd.h>
 #endif
 
-#define MAX_BOTS          16      /* a full server */
+#define MAX_BOTS          34      /* a full server, with --crowd */
 /* Between the start places of more captains than a row takes: past the 10 km they
  * keep from each other. */
 #define GRID_SPACING      70.0f
@@ -47,7 +47,7 @@
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
-#define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
+#define RESPAWN_ID_STEP   BC_SHIP_NUMBER_STEP
 
 typedef struct {
     bot_client_t net;
@@ -424,12 +424,17 @@ static void spawn(bot_t *b, u32 now)
     /* A stock client ignores an object id it has seen before. */
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
-        id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
-    /* A server's captain on the last seat may share it with others (--crowd): its own
+        /* A captain goes on where the server says its seat's numbers ended. */
+        id = (b->net.first_id ? b->net.first_id : bc_make_ship_id(b->net.slot)) +
+             b->ids++ * RESPAWN_ID_STEP;
+    /* A captain on the last seat shares its byte (--crowd): the server has given it a
      * block of that seat's numbers, round again at the block's end. */
-    if (g_captain && b->net.slot == BC_CROWD_SEAT)
-        id = BC_CROWD_FIRST_ID + (i32)(b - g_bots) * BC_CROWD_BLOCK +
-             (b->ids - 1) % (BC_CROWD_BLOCK / RESPAWN_ID_STEP) * RESPAWN_ID_STEP;
+    if (g_captain && b->net.slot == BC_CROWD_SEAT && b->net.first_id) {
+        const i32 at = b->net.first_id - BC_CROWD_FIRST_ID;
+        const i32 block = at - at % BC_CROWD_BLOCK;
+        id = BC_CROWD_FIRST_ID + block +
+             (at - block + (b->ids - 1) * RESPAWN_ID_STEP) % BC_CROWD_BLOCK;
+    }
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
@@ -564,7 +569,8 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
         /* The class's radius, as the server has it, not the reach of the hull. */
-        c->nebula_sensors = bc_world_nebula_sensors(&g_map, at.pos, at.size);
+        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
+                        bc_vec3_dist(b->ship.st.pos, at.pos);
         c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
@@ -782,6 +788,7 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     memset(&b->world, 0, sizeof(b->world));
     b->flying = b->spawn_due = b->round_over = false;
     b->spawns = 0;
+    b->ids = 0;                       /* the server says where to go on */
     b->closed_ms = 0;
     b->shown_state = BOT_CONNECTING;
     return bot_client_open(&b->net, host);
@@ -1139,8 +1146,10 @@ int main(int argc, char **argv)
         if (placed == 0 && g_bot_count > 8) {
             /* A square about the usual place: a row of so many would be crowded. */
             b->start = places[0];
-            b->start.x += ((f32)(i % 4) - 1.5f) * GRID_SPACING;
-            b->start.z += ((f32)(i / 4) - 1.5f) * GRID_SPACING;
+            int side = 4;
+            while (side * side < g_bot_count) side++;
+            b->start.x += ((f32)(i % side) - 0.5f * (f32)(side - 1)) * GRID_SPACING;
+            b->start.z += ((f32)(i / side) - 0.5f * (f32)(side - 1)) * GRID_SPACING;
         } else {
             const int given = placed ? placed : 1;
             b->start = places[i < given ? i : given - 1];

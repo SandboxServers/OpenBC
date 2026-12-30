@@ -161,7 +161,7 @@ static void send_checksum_request(int peer_slot, int round)
 }
 
 /* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
-static u32 g_seat_held;
+static u64 g_seat_held;
 
 static void send_settings_and_gameinit(int peer_slot);
 
@@ -170,7 +170,7 @@ void bc_start_checksums(int slot)
     /* Our own captains need no look at their files. */
     if (g_peers.peers[slot].captain) {
         g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;
-        if (bc_seat_wreck_seconds(slot) > 0.0f) g_seat_held |= 1u << slot;
+        if (bc_seat_wreck_seconds(slot) > 0.0f) g_seat_held |= 1ull << slot;
         else send_settings_and_gameinit(slot);
         return;
     }
@@ -193,6 +193,12 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
 
     memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
+    /* Each captain is told to the others under an address of its own (240/4 is
+     * reserved: it is nobody's). */
+    if (g_peers.peers[about].captain) {
+        const u8 nobody[4] = { 240, 0, 0, (u8)about };
+        memcpy(body + 1, nobody, sizeof(nobody));
+    }
     /* The name, two bytes a letter, goes out ended whatever came in */
     int end = IDENTITY_NAME;
     while (end + 1 < len && (body[end] != 0 || body[end + 1] != 0)) end += 2;
@@ -464,6 +470,12 @@ static void send_settings_and_gameinit(int peer_slot)
      * network peer index. Stock dedi sends slot=0 for first joiner.
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
     u8 game_slot = bc_seat_of(peer_slot);
+    if (peer->captain) {
+        u8 numbers[5] = { BC_MSG_CAPTAIN_NUMBERS };
+        const i32 first = bc_next_ship_number(peer_slot);
+        memcpy(numbers + 1, &first, 4);
+        bc_queue_reliable(peer_slot, numbers, (int)sizeof(numbers));
+    }
     len = bc_settings_build(payload, sizeof(payload),
                             g_game_time, g_collision_dmg, false,
                             game_slot, g_map_name,
@@ -590,6 +602,8 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         TEL_N("deaths", g_peers.peers[slot].deaths));
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
+    if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
+        bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */
         u8 left[64];
@@ -695,11 +709,12 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     /* The seats the server list shows are the seats there are for people; the
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
-    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person();
-    /* In a crowd the captains sit past a client's places, the people below them. */
-    const int first = g_crowd && captain ? BC_CROWD_SEAT + 1 : 1;
-    const int last = !g_crowd ? g_info.maxplayers + of_captains
-                   : captain ? BC_CROWD_SEAT + of_captains : g_info.maxplayers;
+    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
+    /* In a crowd each has a fixed place: the people first, then the captains, so those
+     * past the game's seats are captains and share the last one. */
+    const int first = g_crowd && captain ? g_info.maxplayers + 1 : 1;
+    const int last = !g_crowd || captain ? g_info.maxplayers + of_captains
+                                         : g_info.maxplayers;
     slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
          : bc_peers_add_player_from(&g_peers, from, first, last, bc_ms_now(), burning);
@@ -730,7 +745,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
         TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));
 
     bc_forget_seat_wrecks(slot);
-    g_seat_held &= ~(1u << slot);
+    g_seat_held &= ~(1ull << slot);
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
@@ -849,7 +864,7 @@ void bc_handle_checksum_response(int peer_slot,
             if (!(g_seat_held >> peer_slot & 1u))
                 LOG_INFO("handshake", "slot=%d waits %.1f s for the seat's wreck to go",
                          peer_slot, bc_seat_wreck_seconds(peer_slot));
-            g_seat_held |= 1u << peer_slot;
+            g_seat_held |= 1ull << peer_slot;
             return;
         }
         send_settings_and_gameinit(peer_slot);
@@ -932,6 +947,6 @@ void bc_seat_wait_tick(void)
             if (bc_seat_wreck_seconds(i) > 0.0f) continue;
             send_settings_and_gameinit(i);
         }
-        g_seat_held &= ~(1u << i);      /* started, or gone meanwhile */
+        g_seat_held &= ~(1ull << i);      /* started, or gone meanwhile */
     }
 }

@@ -177,7 +177,7 @@ def mode_data(files, mission, teams, ships, tell):
         tell.left_out("mission", mission, why)
         return {**mode, "unsupported": why}
     tree = files.tree("Multiplayer", "Episode", mission, mission)
-    layout = mission_script.start_message(tree)
+    layout = mission_script.start_message(files, tree)
     if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS):
         return left_out("it starts with a message the server does not know yet")
     mode["teams"] = teams
@@ -686,8 +686,8 @@ def hashes(game_dir):
                 if deeper and name[0] != ".":
                     found["subdirs"].append({"name": name, "name_hash": shown(name),
                                              **folder(full, wanted, True)})
-            elif name.lower() == wanted.lower() or wanted[0] == "*" and name.endswith(
-                    wanted[1:]):
+            elif name.lower() == wanted.lower() or wanted[0] == "*" and name.lower(
+                    ).endswith(wanted[1:]):
                 with open(full, "rb") as f:
                     content = scrape_bc.file_hash(f.read())
                 found["files"].append({"filename": name, "name_hash": shown(name),

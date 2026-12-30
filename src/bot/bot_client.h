@@ -70,6 +70,7 @@ typedef struct {
     bot_state_t state;
     char reason[96];                  /* why it is BOT_CLOSED */
     u8   slot;                        /* player slot given by the host */
+    i32  first_id;                    /* a server's captain: its ships' from here up */
     int  system_index;                /* star system, 1-9 */
     f32  host_time;                   /* game time in the settings message */
     u32  host_time_ms;                /* bc_ms_now() when that arrived */

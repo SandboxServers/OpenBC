@@ -39,6 +39,8 @@ class Config:
         # The campaign's scoreboard: {machine: [ssh name or null, its results folder]}.
         self.campaign_hosts = dict(d.get('campaign_hosts', {}))
         self.campaign_live = d.get('campaign_live') or os.path.join(self.state, 'campaign-live')
+        # The folder of the public games' logs, and nothing else in it; none: no such scoreboard.
+        self.public_games = d.get('public_games', '')
         self.scp = d.get('scp') or shutil.which('scp') or 'scp'
         # view.py files of work that is not merged yet; those under tools/ are found by themselves.
         self.views = list(d.get('views', []))
