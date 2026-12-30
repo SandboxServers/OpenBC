@@ -74,7 +74,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "why", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -602,6 +602,22 @@ def MissionMenus():
     return sys.modules[sName]
 
 
+# Why there are no menus, once a second: the mission, its start button, the ship.
+def Why(pGame):
+    import MissionLib
+    import Multiplayer.MissionMenusShared
+    pShared = Multiplayer.MissionMenusShared
+    pMission = MissionLib.GetMission()
+    sMission = "none"
+    if pMission is not None and not App.IsNull(pMission):
+        sMission = pMission.GetScript()
+    pShip = pGame.GetPlayer()
+    sShip = "none"
+    if pShip is not None and not App.IsNull(pShip):
+        sShip = pShip.GetName()
+    Log("why", "mission %s button %d ship %s" % (sMission, pShared.g_pStartButton is not None, sShip))
+
+
 def Pilot():
     global g_bPlaced, g_fImpulse
     try:
@@ -619,6 +635,8 @@ def Pilot():
     pMenus = MissionMenus()
     if pMenus is None:
         State("joining")
+        if Order("why", "") == "1" and g_iTicks % 10 == 0:
+            Why(pGame)
         return
     if Order("collisions", "") == "1":
         Collisions(pGame)
