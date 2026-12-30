@@ -27,8 +27,8 @@ In team modes each player chooses a team. In Defenders vs Attackers there's a st
 | `5` | `Multi5` |
 | `6` | `Multi6` |
 | `7` | `Multi7` |
-| `8` | `Albirea` |
-| `9` | `Poseidon` |
+| `8` | `Albirea3`, in the menu Albirea |
+| `9` | `Poseidon2`, in the menu Poseidon |
 
 These nine are the stock ones. A mod counts its maps its own way, up to 99: the server takes the name from the map's
 data ([`--system`](command-line-options.md)).
