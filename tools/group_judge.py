@@ -61,7 +61,7 @@ SITTINGS, APART = 3, 3600
 EXACT = 20000       # splits counted one by one up to here, drawn beyond
 
 MATCHED, DIFFERENT, TOO_FEW, NO_COMPARISON = "MATCHED", "DIFFERENT", "TOO FEW", "NO COMPARISON"
-ELSEWHERE = "NEEDS AN ORIGINAL FROM THE SAME MACHINE"
+ELSEWHERE, flown_on = grader.ELSEWHERE, grader.flown_on
 
 
 NO_BASE = "the Starbase's place is not recorded"
@@ -287,31 +287,28 @@ def shows(judged, reference):
 recording, twice = grader.recording, grader.twice
 
 
-def flown_on(about):
-    """The machine a run was flown on. Runs from before the farm name none: they were
-    flown on this PC."""
-    return about.get("machine") or "this-pc"
-
-
 def judge(reference, runs):
     """(verdict, lines) of run folders held against reference folders, one scene on one
     server each."""
     verdict, lines, seen = among(reference, runs)
     if verdict != DIFFERENT or seen is None:
         return verdict, lines
+
+    said = []
+
+    def again(here):
+        verdict, more, _ = among(here, runs)
+        said.extend(more)
+        return None if verdict in (TOO_FEW, NO_COMPARISON) else verdict
+
     theirs, ours = seen
-    machines = {flown_on(a) for _, a in ours}
-    here = [f for f, a in theirs if flown_on(a) in machines]
-    lacking = machines - {flown_on(a) for _, a in theirs}
-    if not lacking and len(here) == len(theirs):
+    settled = grader.on_same_machine(theirs, [a for _, a in ours], again)
+    if settled is None:
         return verdict, lines
-    where = ", ".join(sorted(lacking or machines))
-    if not lacking:
-        again, said, _ = among(here, runs)
-        if again not in (TOO_FEW, NO_COMPARISON):
-            return again, [f"beside the originals of {where} alone:", *said]
-        lines = lines + said
-    return ELSEWHERE, lines + [f"{ELSEWHERE}: {where}"]
+    result, where = settled
+    if result is None:
+        return ELSEWHERE, lines + said + [f"{ELSEWHERE}: {where}"]
+    return result, [f"beside the originals of {where} alone:", *said]
 
 
 def among(reference, runs):
