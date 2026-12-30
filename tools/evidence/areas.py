@@ -33,6 +33,7 @@ FILES = {
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
     'src/shared/log/writer.c': [NOTHING],
+    'src/shared/log/flood.c': [NOTHING],        # off unless asked for (--log-flood-cap)
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
