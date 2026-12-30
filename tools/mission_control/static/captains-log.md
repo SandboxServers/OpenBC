@@ -802,7 +802,7 @@ That may look like a poor report card for a server you can already play on. It's
 
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
 
-## pr 251 | open | 2026-12-30T01:06Z | Change the music
+## pr 251 | merged | 2026-12-30T02:52Z | Change the music
 = The server keeps your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
 
 Remember the freeze from the full house? A captain on the bridge had seen it before, and named it on sight: the original's own music, checking more and more every time somebody else gets a new ship, until the game stands still.
@@ -821,4 +821,25 @@ Phasers now recharge by the same clock as the original's. And we have to correct
 
 For people who fly with mods, still experimental: six maps that our server had begun to turn away load again, and the tool that reads your modded game understands more of what it finds. If you run a server and give it the same option twice with two different values, it now refuses to start. Before, it dropped one of them and didn't say which.
 
+One quiet change for everybody: the server now introduces each player to the others under a made-up address. Your game never needed the real one, because everything goes through the server anyway.
+
 > Known and different: leave a game and come straight back, and the original can take it badly. We saw crashes, players who weren't there, and newcomers turned away. Ours lets you back in after about 6 seconds. We're keeping that one.
+
+## pr 252 | open | 2026-12-30T03:10Z | Nobody took your chair
+= A server can now bring its own computer captains, and they never take a player's seat. We also flew the tractor beam against the original.
+
+An empty server is a sad place. You join, you look around, you leave, and the next person does the same five minutes later. So whoever runs a server can now give it a crew of its own: `--captains 6`, and six computer captains are out there flying when you arrive.
+
+They don't sit in your chair. Players' seats stay players' seats, and the number in the server list counts people only. The one limit is the size of the game: people and computer captains together are at most 16.
+
+They also know whose game it is. While they're alone, they fight, but no round ends. The first person through the door gets a fresh one, with a clean scoreboard. If you were already in the round and drop out, it waits for you, and so does your score.
+
+Then we spent a good while on the end of a tractor beam. In multiplayer it does one thing: it tows. We flew it on both servers with a ship ahead, astern and off to the side, close by and far off, round a turn, with somebody parked in the way, with two ships pulling at one, with broken emitters, and until the battery gave up. So far ours does what the original's does.
+
+That includes the part nobody will like. The original's tow is weak. In our test the towing ship flew off, and the ship on the hook came along for about a seventh of the way. If you ever thought your beam was broken: no, that's the genuine article. And held with every system at full, it lasts about 100 seconds before the battery runs dry.
+
+We also practiced leaving. Go, wait a minute, come back, and both servers take you in as if nothing had happened. Come straight back and the original still stumbles, in every one of nine tries. Ours let the player in, three times out of three.
+
+> The beam isn't signed off yet. The exact distance where it lets go and a few rarer cases still have to be measured.
+
+> Two notes from the test range. Our flight recorder used to look away the moment a ship died. Now it watches the wreck until it's gone, as the original's record does. And the original itself doesn't fly quite the same on every computer, so we only call something a difference when both flights were flown on the same machine. It's only fair to blame the ship once you've ruled out the dock.
