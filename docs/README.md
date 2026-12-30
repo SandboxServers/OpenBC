@@ -1,52 +1,64 @@
-# OpenBC Documentation
+# OpenBC documentation
 
-Navigation index for all design documents, protocol references, and system specifications.
+Pick what you want to do. To host a game tonight, go straight to your system.
 
-## Directory Structure
+**[Host on Windows](host/quickstart-windows.md)** ·
+**[Host on Linux](host/quickstart-linux.md)** ·
+**[Join a game](play/join-a-server.md)** ·
+**[Something went wrong](host/troubleshooting.md)**
 
-| Directory | Description | Start here |
-|-----------|-------------|------------|
-| [architecture/](architecture/) | High-level server design, engine reference, authority model | [server-architecture.md](architecture/server-architecture.md) |
-| [protocol/](protocol/) | Wire protocol reference, transport layer, cipher, GameSpy | [protocol-reference.md](protocol/protocol-reference.md) |
-| [wire-formats/](wire-formats/) | Per-opcode wire format specifications | [README.md](wire-formats/README.md) |
-| [game-systems/](game-systems/) | Game simulation: combat, power, repair, subsystems, collisions, AI, camera | [README.md](game-systems/README.md) |
-| [network-flows/](network-flows/) | Connection lifecycle: join, disconnect, wire format audit | [README.md](network-flows/README.md) |
-| [modding/](modding/) | Modding guides: getting started, DLL, Lua, TOML, total conversion | [getting-started.md](modding/getting-started.md) |
-| [validation/](validation/) | Stock parity: the checks, every experiment, and where it stands | [README.md](validation/README.md), [STATUS.md](validation/STATUS.md) |
-| [planning/](planning/) | Future work: game modes, extensibility, cut content analysis | [gamemode-system.md](planning/gamemode-system.md) |
-| [bugs/](bugs/) | Bug analyses, postmortems, and fix documentation | -- |
-| [guides/](guides/) | Coding patterns, cross-platform portability, tech stack gotchas, PR review process, staged fights | [coding-patterns.md](guides/coding-patterns.md), [pr-review-process.md](guides/pr-review-process.md), [staged-fights.md](guides/staged-fights.md) |
-| [archive/](archive/) | Historical planning documents kept for reference | [phase1-requirements.md](archive/phase1-requirements.md) |
+**Which version:** these pages describe the `main` branch. There are no releases yet. The program, its data files and the
+pages should come from the same commit; see [Choose a compatible build](start/builds.md). Pages about plans say so, and
+older design pages may describe things that aren't built.
 
-## Recent Additions
+## Use it
 
-### Game Systems (`game-systems/`)
-- [shield-system.md](game-systems/shield-system.md) — 6-facing ellipsoid shields, recharge formula, cloak delay
-- [weapon-system.md](game-systems/weapon-system.md) — Phaser charge/discharge, torpedo reload, CanFire gates
-- [cloaking-system.md](game-systems/cloaking-system.md) — 4-state cloak machine, shield interaction, energy failure
-- [tractor-beam-system.md](game-systems/tractor-beam-system.md) — towing, start and end conditions, power
+| You want to | Start here |
+|---|---|
+| find your way the first time | [Choose a path through OpenBC](start/README.md) |
+| play with friends | [Play with friends](play/README.md) |
+| run a server | [Host a game](host/README.md) |
+| know what works | [What works on this build](start/scope.md) |
+| look up a setting or rule | [Reference](reference/README.md) |
 
-### Wire Formats (`wire-formats/`)
-- [tgobjptrevent-wire-format.md](wire-formats/tgobjptrevent-wire-format.md) — TGObjPtrEvent (factory 0x010C), 45% of combat PythonEvents
-- [objnotfound-requestobj-wire-format.md](wire-formats/objnotfound-requestobj-wire-format.md) — How a client gets a ship it missed (opcodes 0x1D/0x1E)
-- [enter-set-wire-format.md](wire-formats/enter-set-wire-format.md) — EnterSet (opcode 0x1F), multi-zone missions
+## Understand it
 
-### Protocol (`protocol/`)
-- [stream-primitives.md](protocol/stream-primitives.md) — CF16 encoding, bit packing, CompressedVector3/4
+| Area | What's there |
+|---|---|
+| [How it works](how-it-works/README.md) | Short, illustrated explanations, with links to the technical papers |
+| [Technical papers](papers/README.md) | How the server settles a game, one question at a time, with its evidence |
+| [Protocol](protocol/README.md) | The wire protocol: [reference](protocol/protocol-reference.md), [transport](protocol/transport-layer.md), [cipher](protocol/transport-cipher.md), [GameSpy](protocol/gamespy-protocol.md) |
+| [Wire formats](wire-formats/README.md) | One specification for each message |
+| [Network flows](network-flows/README.md) | [Joining](network-flows/join-flow.md), [leaving](network-flows/disconnect-flow.md) and the wire format audit |
+| [Game systems](game-systems/README.md) | Combat, power, repair, shields, weapons, collisions, scoring and more, including the [data registry](game-systems/data-registry/) |
+| [Architecture](architecture/server-architecture.md) | Design documents: [server authority](architecture/server-authority.md), [the original engine](architecture/engine-reference.md), [shared code](architecture/shared-code.md). The first is an early proposal. |
 
-### Bugs (`bugs/bug-reports/`)
-- [20260226-stateupdate-authority-and-cadence-gap.md](bugs/bug-reports/20260226-stateupdate-authority-and-cadence-gap.md) — Wire-behavior report on shield flicker/subsystem drift/hull disagreement and replication fix targets
+## Check it, test it, change it
 
-## Quick Reference
+| Area | What's there |
+|---|---|
+| [Validation](validation/README.md) | How we compare with the original: [each check and its proof](validation/pages/README.md), [where it stands](validation/STATUS.md) |
+| [Testing](testing/README.md) | [Unit and integration tests](testing/unit-and-integration-tests.md), [comparing with the original](testing/compare-with-the-original.md), [building the lab](testing/build-the-lab.md), [what "proven" means](testing/what-proven-means.md) |
+| [Contributing](contribute/README.md) | [Choose a contribution](contribute/README.md), [how to write these pages](contribute/docs-style.md) |
+| [Guides for contributors](guides/coding-patterns.md) | [Coding patterns](guides/coding-patterns.md), [portability](guides/cross-platform.md), [dependency pitfalls](guides/tech-stack-gotchas.md), [review process](guides/pr-review-process.md), [staged fights](guides/staged-fights.md), [test farm](guides/test-farm.md) |
+| [Lab operations](operations/README.md) | Test machines, Mission Control and stored data |
+| [Telemetry](telemetry/README.md) | What can be recorded, and how to turn it on. It's off by default. |
+| [Test suite](../tests/README.md) and [tools](../tools/README.md) | Notes beside the code |
 
-**Building a new opcode handler?** Start with [protocol-reference.md](protocol/protocol-reference.md) for the opcode table, then check [wire-formats/](wire-formats/) for the specific opcode's wire format.
+## Modding
 
-**Working on combat or damage?** Load [game-systems/](game-systems/) -- combat, power, repair, subsystems, collision, and AI docs are all there.
+Much of this is planned and not built. Each page says what works today. Start with
+[Getting started](modding/getting-started.md), then [TOML settings](modding/toml-reference.md),
+[Lua scripting](modding/lua-scripting-guide.md), [C modules](modding/dll-module-guide.md) or
+[total conversions](modding/total-conversion-guide.md). The design is in
+[Plugin system](architecture/plugin-system.md) and [Event system](architecture/event-system.md).
 
-**Debugging a connection issue?** See [network-flows/join-flow.md](network-flows/join-flow.md) for the full handshake sequence, or [network-flows/disconnect-flow.md](network-flows/disconnect-flow.md) for cleanup.
+## Plans and history
 
-**Understanding the original engine?** See [architecture/engine-reference.md](architecture/engine-reference.md) for the BC engine's behavioral architecture.
+These record ideas and past work. They don't say what the server does today.
 
-**Writing a mod?** Much of this is planned and not built; each page says what works today. Start with [modding/getting-started.md](modding/getting-started.md) for the overview, then dive into the specific guide for your tier: [TOML config](modding/toml-reference.md), [Lua scripting](modding/lua-scripting-guide.md), or [C DLLs](modding/dll-module-guide.md).
-
-**Understanding the plugin system?** See [architecture/plugin-system.md](architecture/plugin-system.md) for the module lifecycle and [architecture/event-system.md](architecture/event-system.md) for the event bus.
+- [Planning](planning/gamemode-system.md): game modes, [extensibility](planning/extensibility-points-plan.md),
+  [cut content](planning/cut-content-analysis.md), [ships flown by the server](planning/server-ai-ships.md),
+  [how players fight](planning/how-players-fight.md)
+- [Known issues and resolved incidents](bugs/README.md)
+- [Archive](archive/README.md)
