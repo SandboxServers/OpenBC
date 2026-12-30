@@ -18,7 +18,7 @@ The server treats a bot as a player. Bots send only messages a stock game would 
 
 ## What a bot can do
 
-One `openbc-bot` can run up to eight bots. Without more options they wait. With `--behavior` they circle, ram, come to
+One `openbc-bot` can run up to 16 bots. Without more options they wait. With `--behavior` they circle, ram, come to
 you or attack, and any player can type `stop`, `circle`, `ram`, `come` or `attack` in the game's chat. With `--mind`
 each bot becomes a captain: it picks a target, chooses how to fly at it, fires, and looks after its ship. The code
 says this is modelled on how the game's own computer ships fight and on what a player can do.
@@ -32,6 +32,19 @@ openbc-bot --join 127.0.0.1 --count 2 --mind 1
 ```
 
 Bots also run against a game hosted by the original.
+
+## Captains the server runs itself
+
+With `--captains 3`, the server starts `openbc-bot` for you and keeps three captains in the game, so one person has
+someone to fight. They take no player's seat, and the server list counts people only. Players and captains together are
+at most 16, so lower `--max` or `--captains` if the server refuses to start.
+
+- The `openbc-bot` program has to be in the same folder as `openbc-server`. Its log is `openbc-captains.log`.
+- If it ends, the server starts it again after 5 seconds. After five ends in a row, each within 10 seconds, the server
+  goes on without captains and says so in its log.
+- In a team game, each captain takes the side with fewer.
+- While no person is in, no time or point limit ends the captains' round. The first person to arrive gets a new round
+  if it has a limit, unless they were in this one before.
 
 ## The starbase
 

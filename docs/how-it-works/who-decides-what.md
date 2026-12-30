@@ -18,6 +18,9 @@ On a narrow screen, scroll the table sideways.
 | Cloak | Cloak on or off | That the ship has a device, and its state | The cloak phase and the shield switch | Cloak and shield changes |
 | Death, score, rounds | A self-destruct, or a reported death | That it is your own ship; see below for credit | The score and the round | Explosion, score and end messages |
 
+A [computer captain](bots.md), including one the server runs itself, is on the player's side of this table: it
+proposes, and the server decides. The one difference is that the server's own captains skip the file check.
+
 In the starbase mission, the server also flies the starbase and fires its phasers.
 [Where each decision is made](../papers/authority.md) names the responsible code for each.
 

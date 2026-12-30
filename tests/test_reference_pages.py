@@ -61,7 +61,7 @@ def config_defaults():
                "public": "gamespy_public"}
     seats = re.search(r"#define BC_DEFAULT_SEATS\s+(\d+)", read("include", "openbc", "opcodes.h"))[1]
     fields = {name: seats if value == "BC_DEFAULT_SEATS" else value for name, value in fields.items()}
-    empty = {"TEXT": '""', "BOOL": "false", "LIST": "[]", "TABLE": "{}"}
+    empty = {"NUMBER": "0", "TEXT": '""', "BOOL": "false", "LIST": "[]", "TABLE": "{}"}
     out = {}
     for (sect, key), kind in types.items():
         field = f"telemetry_{key}" if sect == "telemetry" else renamed.get(key, key)
@@ -85,7 +85,7 @@ class CommandLine(unittest.TestCase):
         main = read("src", "bot", "main.c")
         listed = set(re.findall(r'"([^"]+)"', between(main, "*const OPTIONS[] = {", "};")))
         self.assertEqual(set(self.bot), listed)
-        flags = {"-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal"}
+        flags = {"-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal", "--captain", "--teams"}
         self.assertEqual({n for n, (v, _) in self.bot.items() if not v}, flags)
 
     def told(self, table, name, value):

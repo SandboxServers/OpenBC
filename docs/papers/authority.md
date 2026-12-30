@@ -5,7 +5,12 @@ A player's game says where its ship is and what it wants to do; openbc-server de
 For a player: your screen may show your shot, or your ship, before the server has judged it, and the server's
 judgement is the one the others get.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Read at commit `b1a00877`; the part on the server's own captains at `e283e1d1`. The code and tests named here were read,
+not run, for this page.
+
+Captains the server runs (`--captains`) are separate `openbc-bot` programs that connect like players, so the matrix
+below holds for them. The server knows them by a secret it makes at each start, accepted only from its own PC
+([server_captains.c](../../src/server/server_captains.c)), and doesn't check their files.
 
 ## Scope
 

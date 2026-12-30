@@ -22,6 +22,7 @@ Recorded on the original server. OpenBC doesn't try to fix what happens inside y
 | A new ship flies off at great speed. | It appeared on a leftover wreck. OpenBC clears the wreck first. | [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
 | Another player's ship explodes beside you and you take no damage. | Player ships' explosions hurt nobody. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | A system you switched doesn't take effect: your tractor beam shows but tows nothing, or your shields are still up for the server. | A new ship's game can keep the first switch of a system to itself, until the host switches that system. It happens more on some PCs. | [original defects](../validation/original-defects.md) |
+| After a long, busy battle your game closes without a word. | A fault in the original game: torpedoes and pulse shots use up a count it never refills. The host can turn on a workaround. | [Details below](#the-game-that-closes-in-a-long-battle), [original defects](../validation/original-defects.md) |
 | While you keep your own ship, your game stops for a moment each time a new ship appears, longer every time, until it no longer comes back. | A fault in the original game's combat music, not in your PC or connection, on the original's server and on ours. OpenBC prevents it unless the host turned that off (`--no-fresh-music`). On the original server, a new ship of your own starts the count again. | [Details below](#the-game-that-stands-still), [original defects](../validation/original-defects.md) |
 
 ### The game that stands still
@@ -39,8 +40,22 @@ music start its count again. You install nothing. In three flights with it (32 t
 0.26 seconds; all three flights without it froze. It has been shown in the game modes Mission1 to Mission3; Mission5 is
 not proven, and somebody joining halfway through hasn't been tried. The host can turn it off.
 
-A different fault: a stock game can also die after it has seen about 90 to 110 ships made. The cause is being worked
-out.
+### The game that closes in a long battle
+
+In a long, busy battle your game can close without a word. This is a fault in the original game, not in your PC or
+connection.
+
+- **Measured** with stock games on OpenBC: eight games died after 3,800 to 5,100 torpedoes and pulse shots had flown
+  past, their own and others'. Phasers don't count. Each shot uses up a little of a count the game never refills.
+- **Seen** once on the original server, after about 67 minutes of a battle with five computer captains.
+- A player without a ship loses none. Restarting your game starts the count again, so restart it between long matches.
+- The message that stops the freeze above doesn't prevent this.
+
+The host can give the server `--named-shots-after <n>`. After your game has been in `<n>` shots, other ships' torpedoes
+and bolts reach you in a form that uses up nothing. Flight and damage are the same, but you no longer hear other ships'
+pulse cannons, or torpedoes fired as a group. Your own shots still count. Unless the host gives the option, the server
+doesn't do this, and it hasn't been proven over long games. [The record](../validation/original-defects.md) has the
+measurements.
 
 ## Our gaps
 

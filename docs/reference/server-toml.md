@@ -25,6 +25,7 @@
 |---|---|---|---|---|
 | `port` | `22101` | 1 to 65535 | UDP port the server listens on. | `-p` |
 | `max_players` | `9` | 1 to 17 | Seats, one of them the server's own. The original's menu stops at 9. | `--max` |
+| `captains` | `0` | 0 to 16 | Computer captains the server runs itself. Players and captains together are at most 16. | `--captains` |
 | `name` | `"OpenBC Server"` | text | Name shown in server browsers. | `-n` |
 | `password` | `""` | text | Password players must give. Empty means none. | `--password` |
 | `log_level` | `"info"` | `quiet`, `error`, `warn`, `info`, `debug`, `trace` | How much is logged. | `--log-level`, `-q`, `-v`, `-vv` |
@@ -56,6 +57,8 @@
 |---|---|---|---|---|
 | `registry` | `""` | path | [Ship data](ship-data.md) folder or file. Empty means the one in `data/`. | `--data` |
 | `manifest` | `""` | path | Manifest of the game files players must have. Empty means the one in `manifests/`. | `--manifest` |
+| `scripts` | `""` | path | Folder of a modded game: the scripts of its weapons are checked at the start. None is run yet. | `--scripts` |
+| `allow_unknown_scripts` | `false` | true or false | Also takes scripts that aren't on the list of known ones. | `--allow-unknown-scripts` |
 | `mod_packs` | `[]` | list of paths, up to 8 | Not used yet. | none |
 
 ## `[gamespy]`

@@ -55,6 +55,12 @@ This takes two players and two screens.
 A ship on your own screen isn't enough, because your game shows it before the server has accepted it. If a ship is
 missing, see [My friend can't see my ship](../play/friend-cant-see-my-ship.md).
 
+## Nobody to fly with yet?
+
+Stop the server and start it again with `--captains 1` added. It runs a [computer captain](../how-it-works/bots.md) for
+you to fight, which takes no player's seat. This needs `openbc-bot` in the same folder as the server. A fight with a
+captain doesn't show that two people's games see each other, so it isn't finish line 2.
+
 ## Stop safely
 
 Press Ctrl+C in the server's window once. The server tells the players first. A second Ctrl+C stops it without waiting.

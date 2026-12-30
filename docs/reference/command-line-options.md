@@ -22,9 +22,7 @@ openbc-server --no-master
 - A number out of range stops the server too.
 - An option that takes a value, given twice with two different values, stops the server:
   `openbc-server: -p is given twice, with two values`. The same value twice is fine. `--master` is the exception:
-  each one adds another. `--telemetry-tag` is meant to add up too, but the server refuses a second, different one.
-
-<!-- to revisit when in main: --telemetry-tag adds up -->
+  each one adds another, and so does `--telemetry-tag`.
 - With two switches that say the opposite, such as `--collision` and `--no-collision`, the last one counts.
 - The order things happen in at start is in [Startup order](startup-contract.md).
 - Paths are read from the folder you start the server in. See [Files and folders](files-and-folders.md).
@@ -42,6 +40,7 @@ openbc-server --no-master
 | `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). The server doesn't start for a mission it knows nothing about: the stock four are built in, others come from the data. |
 | `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number with no map is refused. |
 | `--max <n>` | `9` | Seats, 1 to 17. One seat is the server's own, so 16 players at most. Past 9 is more than the original's menu offers. With 1 there's still room for one player. |
+| `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts while anyone stays. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
@@ -54,6 +53,7 @@ openbc-server --no-master
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
+| `--named-shots-after <n>` | never | Once a player's game has been in `<n>` torpedo and pulse shots, 0 to 1000000, sends it the other ships' shots in a silent form, so that [a long battle doesn't crash it](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). 0 starts at once. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
 
 ### Files and data
@@ -66,6 +66,8 @@ in the folder you start it in.
 | `--data <path>` | found in `data/` | Folder with [ship data](ship-data.md), or a single JSON file. With several sets in `data/` you have to name one. |
 | `--manifest <path>` | found in `manifests/` | Manifest to check players' files against. With several in `manifests/` you have to name one. |
 | `--no-checksum` | off | Lets players in whatever their files. The server then starts without a manifest too. |
+| `--scripts <path>` | none | For a modded game: checks the scripts of its weapons at the start. None of them is run yet. |
+| `--allow-unknown-scripts` | off | Also takes scripts that aren't in `manifests/known-scripts.txt`. Does nothing without `--scripts`. |
 
 ### Server lists
 
@@ -139,6 +141,9 @@ that isn't an option, or a bad value, stops the program.
 | `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
+| `--teams` | off | A team game: each bot takes the side with fewer. |
+| `--captain` | off | Used by a server that runs its own captains: the bot comes back after falling out, with the server's secret. |
+| `--log-file <path>` | none | Writes the bot's log to this file as well. |
 | `--behavior <list>` | `idle` | `idle`, `circle`, `ram`, `come` or `attack`. |
 | `--target <list>` | none | Whose ship to go for, by player name. |
 | `--weapons <list>` | `all` | `all` (phasers and torpedoes), `full` (pulse weapons too), `phasers`, `torpedoes` or `none`. |
@@ -179,6 +184,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 
 | Variable | What it does |
 |---|---|
+| `OPENBC_CAPTAIN_SECRET` | Set by a server that runs captains, for its own `openbc-bot` only. You don't set it. |
 | `OPENBC_TELEMETRY_PASSWORD` | Password for the telemetry store. |
 | `OPENBC_TELEMETRY_KEY` | Key that names and addresses are hashed with. |
 | `OPENBC_TELEMETRY_RUN` | As `--telemetry-run`. |

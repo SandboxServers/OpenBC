@@ -102,8 +102,13 @@ If a player's game stops at each new ship, longer every time, it is a
 default. Check that you didn't start it with `--no-fresh-music` or set `fresh_music = false`. It has been shown in
 Mission1 to Mission3, not yet in Mission5.
 
-A player's game can also die after it has seen about 90 to 110 ships made. The cause is being worked out; please
-[report it](report-a-bug.md) with the log.
+## A player's game closes after a long battle
+
+It happens without an error, usually after a few thousand torpedoes and pulse shots have flown. It's
+[a fault of the original game](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Ask players to
+restart their games between long matches. You can also start the server with `--named-shots-after <n>`, which trades
+some sounds for the workaround; [the options page](../reference/command-line-options.md) says what it does. Eight
+measured games died after 3,800 to 5,100 shots, so a number such as 3000 starts before that.
 
 ## The server stopped by itself
 
