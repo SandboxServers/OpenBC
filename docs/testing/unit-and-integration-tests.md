@@ -8,7 +8,7 @@ code does what we meant. To show that it does what the original does, see
 
 | You changed | Run | Also |
 |---|---|---|
-| Only documentation | `python tests/test_docs_pages.py`, `python tests/test_reference_pages.py`, `python tools/validation.py check` | no build needed |
+| Only documentation | `python tests/test_docs_pages.py`, `python tests/test_reference_pages.py`, `python tests/test_doc_commands.py`, `python tools/validation.py check` | no build needed |
 | Gameplay or protocol code | `make -j4 all tests`, `make test-fast`, `make test-lab` | to claim it matches the original, [fly it](compare-with-the-original.md) |
 
 ## Prerequisites

@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 15 of the 36 runs listed here (scene contribleaves) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Version 2 of contribdies and contribleaves, nine pairs each (three drawn, three undrawn, three at 4x; read from the wire). Damager dies first: same credit. Damager leaves first: the original credits them when the victim dies, ours did not; fixed on fix/leaver-credit and flown again, nine of nine. The version 1 pairs stay withdrawn. Not tried: changing team or ship first, team scores of one who left, a damager who returns before the death. contribleaves at 4x (limit 1250 ms): three pairs the same; a fourth is left out, the original's server halted 1383 ms.
 
 **Test or tool:** tests/test_networked_battle.c

@@ -37,7 +37,7 @@ confirmed with a second set of new runs of ours, and `group_judge.py` corrects f
 ## How fine a match can see
 
 A difference that shows in a share *p* of games appears in at least one of *n* games with probability
-1-(1-p)^n.
+1-(1-p)^n, if the games are independent. Runs of one sitting can be alike, and then the chance is lower.
 
 | Pairs | Seen four times in five if it shows in at least |
 |---:|---|

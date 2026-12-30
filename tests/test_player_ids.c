@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/player_ids.h"
 #include "openbc/opcodes.h"
+#include "openbc/gamespy.h"
 
 #include <string.h>
 
@@ -102,6 +103,29 @@ TEST(nobody_and_out_of_range)
     ASSERT(!bc_is_valid_player_id(BC_FIRST_GUEST_ID));
 }
 
+/* The number begins every packet its holder sends, and the server takes a packet for
+ * the server list's query by its first byte before it asks who sent it. */
+TEST(no_number_given_out_makes_a_packet_a_query)
+{
+    bc_player_ids_t ids;
+    memset(&ids, 0, sizeof(ids));
+    u8 seen[256] = { 0 };
+    int given = 0;
+    const int numbers = BC_LAST_PLAYER_ID - BC_FIRST_PLAYER_ID;     /* all but one */
+    for (u32 i = 0; i < (u32)numbers; i++) {
+        const u8 packet[2] = { (u8)bc_player_id_take(&ids, 1, i * 20000u), 1 };
+        ASSERT(!bc_gamespy_is_query(packet, sizeof(packet)));
+        given += !seen[packet[0]];
+        seen[packet[0]] = 1;
+    }
+    ASSERT_EQ_INT(given, numbers);
+    /* Those refused at the door have numbers of their own. */
+    for (int n = BC_FIRST_GUEST_ID; n <= 126; n++) {
+        const u8 packet[2] = { (u8)n, 1 };
+        ASSERT(!bc_gamespy_is_query(packet, sizeof(packet)));
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(numbers_of_a_fresh_server);
     RUN(a_number_comes_round_again_last);
@@ -109,4 +133,5 @@ TEST_MAIN_BEGIN()
     RUN(numbers_go_round_without_92_and_those_in_use);
     RUN(a_number_that_holds_a_score_is_passed_over);
     RUN(nobody_and_out_of_range);
+    RUN(no_number_given_out_makes_a_packet_a_query);
 TEST_MAIN_END()

@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene stall) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 36 s of silence match in three pairs. 60 s with the client's game suspended (stall 3, three pairs, 2026-12-30): both servers remove it at 45 s and the other player's list loses it; the woken client leaves with 'timed out' on both and says goodbye. The original acknowledges it; ours did not, so the game resent it for 15 s and stood still. Mended (32c54ca4, three flights of the mend). Untried: 44 and 46 s, a client that never acknowledges. Inferred, not checked: the campaign games reported as still showing connected may only have lost the pilot's line (it keeps 200; one of ours did).
 
 **Finding:** checked

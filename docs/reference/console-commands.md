@@ -6,7 +6,7 @@ With `--console`, you can type commands to a running server to see who's in and 
 ./build/openbc-server --console
 ```
 
-In the downloaded Windows folder, write `.\openbc-server.exe` instead.
+In a Windows server folder, the command is `.\openbc-server.exe --console`.
 
 Type a command and press Enter. The answer appears in the log.
 

@@ -18,19 +18,27 @@ FORECAST = 'SELECT hours_left FROM openbc.store_forecast FORMAT JSON'
 BUILDS = ('SELECT toUnixTimestamp(ts) AS at, machine, build, kind, name, ok, seconds, said '
           'FROM openbc.builds ORDER BY ts DESC LIMIT 60 FORMAT JSON')
 
-# Only the runs of the last day, so that the store does not go through all it holds.
+# Only the runs of the last day, so that the store does not go through all it holds. A busy day has thousands:
+# told one by one are those with something wrong, and the newest; TALLY counts them all.
+DAY = 'openbc.producer_health WHERE run IN (SELECT run FROM openbc.producers WHERE started > now() - INTERVAL 1 DAY)'
+SHOWN = 150
+BAD = 'rows_missing > 0 OR lost_at_producer > 0'
+ORDER = ('silent', 'gaps', 'clock', 'sending', 'whole')     # the first of its programs' states is the run's
+TALLY = (f"SELECT state, count() AS runs FROM (SELECT run, min(multiIf(dateDiff('second', now(), last_ts) > 60, multiIf(NOT ended, 2, {BAD}, 1, 4), "
+         f"connected, 3, NOT ended, 0, {BAD}, 1, 4)) AS state FROM {DAY} GROUP BY run) GROUP BY state FORMAT JSON")
 SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machine AS machine, p.build AS build, '
            'p.scene AS scene, toUnixTimestamp(h.first_ts) AS first, toUnixTimestamp(h.last_ts) AS last, '
            'h.ended AS ended, h.connected AS connected, h.rows_told AS told, h.rows_missing AS missing, '
            'h.lost_at_producer AS lost, h.ring_worst AS buffer_worst, h.ring_now AS buffer, '
            'dateDiff(\'second\', now(), h.last_ts) AS ahead, h.delay_now_ms AS delay_ms, h.delay_worst_ms AS delay_worst_ms, h.rows_per_s_in_all AS rate '
-           'FROM (SELECT * FROM openbc.producer_health WHERE run IN '
-           '(SELECT run FROM openbc.producers WHERE started > now() - INTERVAL 1 DAY)) AS h '
+           f'FROM (SELECT * FROM openbc.producer_health WHERE run IN (SELECT run FROM {DAY} GROUP BY run '
+           f'ORDER BY max({BAD} OR (NOT ended AND NOT connected AND last_ts > now() - INTERVAL 1 HOUR)) DESC, max(last_ts) DESC LIMIT {SHOWN})) AS h '
            'LEFT JOIN openbc.producers AS p ON p.proc = h.proc AND p.run = h.run '
-           'ORDER BY last DESC LIMIT 400 FORMAT JSON')
+           'ORDER BY last DESC FORMAT JSON')
 GROWTH = 'SELECT ours_bytes, cap_bytes, bytes_per_day, bytes_per_flight_hour, days_of_room FROM openbc.growth FORMAT JSON'
-KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged FROM '
-        '(SELECT run, min(complete) AS whole FROM openbc.kept_check GROUP BY run) FORMAT JSON')
+# The store counts the rows of the kept flights every few minutes; checked is when it last did.
+KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged, toUnixTimestamp(max(at)) AS checked FROM '
+        '(SELECT run, min(complete) AS whole, max(checked) AS at FROM openbc.kept_check GROUP BY run) FORMAT JSON')
 # Only what a program told itself; what else is missing shows in SENDERS alone.
 LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
         'FROM openbc.lost_by_session FORMAT JSON')
@@ -73,6 +81,16 @@ def may(rows, query):
         return []
 
 
+def kept_flights(rows):
+    """How many flights are kept as evidence, and how many of them have lost rows, and when that was counted.
+    Where the store cannot say, this alone is not known."""
+    try:
+        row = rows(KEPT)[0]
+        return {k: int(row[k]) for k in ('kept', 'damaged', 'checked')}
+    except urllib.error.HTTPError:
+        return {'kept': None, 'damaged': None, 'checked': None}
+
+
 def losses(senders, told, filed=()):
     """By run and source: rows lost for good, and rows that have not arrived: some
     builds write them to a file, which is loaded later. A program's own count can be behind, so the higher one of the two holds."""
@@ -107,16 +125,15 @@ def health(path, ask=ask_store):
             p = {k: r[k] if k in WORDS else number(r[k]) for k in r}
             p['state'] = state_of(p)
             runs.setdefault(p['run'], []).append(p)
-        order = ('silent', 'gaps', 'clock', 'sending', 'whole')
         out = []
         for run, senders in runs.items():
             told, missing = (sum(p[k] for p in senders) for k in ('told', 'missing'))
             out.append({'run': run, 'senders': senders, 'last': max(p['last'] for p in senders),
-                        'state': min((p['state'] for p in senders), key=order.index),
+                        'state': min((p['state'] for p in senders), key=ORDER.index),
                         'arrived': 1 - missing / told if told else None})
-        growth, kept = rows(GROWTH)[0], rows(KEPT)[0]
+        growth = rows(GROWTH)[0]
         return {'lost': losses([p for r in out for p in r['senders']], may(rows, LOST), rows(FILED)),
-                'runs': sorted(out, key=lambda r: -r['last']), 'kept': int(kept['kept']), 'damaged': int(kept['damaged']),
+                'runs': sorted(out, key=lambda r: -r['last']), 'tally': {ORDER[int(r['state'])]: int(r['runs']) for r in rows(TALLY)}, **kept_flights(rows),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)
 

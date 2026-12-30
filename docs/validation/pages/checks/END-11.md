@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 5 of the 10 runs listed here (scene nextround) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Restart with a wreck burning and a bot in flight: three pairs alike (restartwreck 1), read from the logs. Scene nextround 5, five pairs on lab nodes (nr54, nr55, nr61 to nr63): a player dead at the restart, then one leaving 4 s after the next, all graded the same. On the original none of those who left got a ship on coming back (END-17). Not tried: held beam, repairs, a torpedo in flight across the restart. Mission5: thirty-four restarts in a row, two pairs (starbaserounds 1).
 
 **Test or tool:** tests/test_networked_battle.c

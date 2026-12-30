@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 12 of the 15 runs listed here (scene shieldbatt, shieldfull) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Before bd6f8d6 lowered shields filled from the backup battery only and cloaked ones not at all. Now as in the reference. To do: paired runs reading both batteries. A drained facing with the shields lowered for 20 s and more: it fills as with the shields raised and comes up at the same level, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: two facings, the same under a cloak, both batteries read, which battery pays farm 2026-12-29, scenes shieldbatt and shieldfull, 3 pairs each: screens alike, batteries differ while lowered by the alert level by about the generator's power at its slider; alike with the slider at 0 and under a cloak. Lowering by hand not tried. Undrawn only. Earlier finding, mended in bd6f8d6: #223. Mended (the host pays the draw; drained facings refill on it): farm 2026-12-30, the same scenes, 3 pairs each matched, batteries within one reading step.
 
 **Finding:** fixed

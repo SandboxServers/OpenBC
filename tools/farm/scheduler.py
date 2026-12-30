@@ -28,8 +28,10 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
-UPLOAD = 4e9        # bytes: the largest recording taken (3 campaign hours made 2.1e9)
-UNPACKED = 8e9
+ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
+UPLOAD = 4e9        # bytes: the most one request brings; a larger recording comes in parts
+WHOLE = 40e9        # the largest recording taken (an hour with 64 captains made 8.2e9)
+UNPACKED = 45e9
 BOOT = ("python.zip", "farm.zip")
 FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",
                 "minutes", "switches", "build", "programs", "tools", "game"]
@@ -37,7 +39,9 @@ UPLOADS = 2         # recordings read at once
 MACHINE_FILE = 20 << 20      # each of a machine's log and load files
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
          "POST": re.compile(r"/v1/(poll|telemetry|blobs|done/[A-Za-z0-9_-]{1,32}"
-                            r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
+                            r"|result/[A-Za-z0-9_-]{1,32}/[1-9]"
+                            r"|part/[A-Za-z0-9_-]{1,32}/[1-9]/[0-9]{1,11}-[0-9]{1,11}"
+                            r"|whole/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
 PILOT = "tools/stock_pilot/Local.py"
@@ -95,6 +99,7 @@ class Farm(lane.SchedulerLane):
         self.log = log
         self.pilots = {}    # by tools bundle
         self.skipped = {}   # job id: the error a rule had on it
+        self.unwanted = {}  # job id: why its recording is not taken
         self.uploads = threading.BoundedSemaphore(UPLOADS)
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
@@ -324,14 +329,53 @@ class Farm(lane.SchedulerLane):
 
     # Orders from whoever looks after the farm: farm.py, or mission control.
 
+    def drive_room(self, extra=()):
+        """The fullest of the drives recordings go to: {"free gb", "drive", "state"},
+        state "stop", "warn" or "". extra: folders to count besides those in the queue."""
+        folders = {self.folder, *extra, *(r.get("out") for r in self.queue.values()
+                                          if r["state"] in ("queued", "leased"))}
+        least, drive = None, ""
+        for folder in folders:
+            while folder and not os.path.isdir(folder):     # an out not made yet
+                folder, child = os.path.dirname(folder), folder
+                folder = "" if folder == child else folder
+            if folder:
+                free = shutil.disk_usage(folder).free
+                if least is None or free < least:
+                    least, drive = free, os.path.splitdrive(os.path.abspath(folder))[0] or "/"
+        state = "" if least is None or least >= ROOM_WARN else \
+            "warn" if least >= ROOM_STOP else "stop"
+        if state != getattr(self, "room_said", ""):
+            self.room_said = state
+            self.log({"stop": f"ALARM: {drive} has {least / 1e9:.0f} GB free: no recording is "
+                              "taken and no job given out until there is more",
+                      "warn": f"{drive} has {least / 1e9:.0f} GB free: below "
+                              f"{ROOM_STOP / 1e9:.0f} nothing more is taken",
+                      "": "there is room again"}[state])
+        return {"free gb": None if least is None else round(least / 1e9, 1),
+                "drive": drive, "state": state}
+
+    def fits(self, record, size):
+        """Whether a recording of this size may be taken: received and unpacked, it must
+        leave ROOM_STOP free, so that none is ever written half."""
+        now = self.drive_room([record.get("out")])
+        return now["free gb"] is None or now["free gb"] * 1e9 - 2 * size >= ROOM_STOP
+
+    def turn_down(self, ident, why):
+        """A recording that is not taken: on the board, and in the log the first time."""
+        if self.unwanted.get(ident) != why:
+            self.unwanted[ident] = why
+            self.log(f"ALARM: the recording of {ident} is not taken: {why}")
+
     def paused(self):
         """{machine: {"why", "since"}}: those given nothing new until resumed."""
         return wire.read_json(self.path("paused.json"), {})
 
-    def held_back(self, worker, record):
+    def held_back(self, worker, record, paused):
         """Whether a pause keeps this job from the machine. A pause "for" an owner lets
-        through that owner's jobs that name the machine, one at a time."""
-        pause = self.paused().get(worker)
+        through that owner's jobs that name the machine, one at a time. paused: paused(),
+        read once by whoever asks about many jobs."""
+        pause = paused.get(worker)
         if pause is None:
             return False
         return not (pause.get("only") and record.get("pin") == worker
@@ -380,9 +424,9 @@ class Farm(lane.SchedulerLane):
                   "priority": old.get("priority", 0)})
         self.log(f"{id}: handed in again as {ident}")
 
-    def why_idle(self, name, machine):
+    def why_idle(self, name, machine, paused):
         """Why a machine that is heard from has no more to do, "" if nothing keeps it."""
-        held = self.paused().get(name)
+        held = paused.get(name)
         if held:
             return "paused by hand" + (f": {held['why']}" if held["why"] else "")
         if (machine.get("info") or {}).get("paused"):
@@ -506,7 +550,7 @@ class Farm(lane.SchedulerLane):
                 "no game under a service account: rebuild the helper"
         return ""
 
-    def stuck(self, record, now=None):
+    def stuck(self, record, now=None, paused=None):
         """Why a queued job will not be flown as things are, "" if some joined machine
         will take it in time."""
         now = now or time.time()
@@ -528,9 +572,9 @@ class Farm(lane.SchedulerLane):
             return "no machine takes it: " + ("; ".join(
                 f"{why} ({', '.join(names)})" for why, names in reasons.items())
                 or "none has joined")
-        if not any(self.alive(n, now) and (n not in self.paused()
-                   or record.get("pin") == n
-                   and self.paused()[n].get("only") == record.get("owner"))
+        paused = self.paused() if paused is None else paused
+        if not any(self.alive(n, now) and (n not in paused
+                   or record.get("pin") == n and paused[n].get("only") == record.get("owner"))
                    and not (self.machines[n].get("info") or {}).get("paused") for n in able):
             return f"only {', '.join(able)} could take it: not heard from, or paused"
         return ""
@@ -557,12 +601,13 @@ class Farm(lane.SchedulerLane):
         return bool(self.trusts(worker, record["job"]))
 
     def next_for(self, worker, kinds=(False, True), fields=None, now=None, has=(),
-                 fast=True):
+                 fast=True, paused=None):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
         oldest. A job of a group goes where its group went, as long as that machine is
         heard from: a pair waits for nobody who is gone."""
         now = now or time.time()
+        paused = self.paused() if paused is None else paused    # a file: not once a job
         flying = {}
         for r in self.queue.values():
             if r["state"] == "leased":
@@ -573,7 +618,7 @@ class Farm(lane.SchedulerLane):
                  and wire.kind_of(record["job"]) is False)
                 or ident in has or record["state"] != "queued" or record.get("held")
                 or record.get("pin") not in (None, worker)
-                or self.held_back(worker, record)
+                or self.held_back(worker, record, paused)
                 or wire.kind_of(record["job"]) not in kinds
                 or (record.get("third") and not self.machines.get(worker, {}).get("third"))
                 or (record["job"]["runner"] == "check"
@@ -747,8 +792,10 @@ class Farm(lane.SchedulerLane):
             machine["free"] = max(0, free[False]) + max(0, free[True])
             if any(n > 0 for n in free.values()):
                 machine["asked"] = int(now)
-            pause = self.paused().get(worker)
-            if pause is not None and not pause.get("only"):     # "only": see held_back
+            paused = self.paused()      # once for this whole answer
+            pause = paused.get(worker)
+            if self.drive_room()["state"] == "stop" or \
+                    pause is not None and not pause.get("only"):    # "only": see held_back
                 free = {False: 0, True: 0, "bots": 0}
             # caps.json, read as it is now: {machine: {"undrawn": n, "drawn": n}}, fewer at
             # once than it asks for, without touching the machine.
@@ -777,7 +824,7 @@ class Farm(lane.SchedulerLane):
                 record = self.next_for(worker, [k for k, n in free.items() if n > 0],
                                        fields, now, set(running),
                                        fast=free[False] >= FAST_SEATS
-                                       or (idle and free[False] > 0))
+                                       or (idle and free[False] > 0), paused=paused)
                 if not record:
                     break
                 job = record["job"]
@@ -877,6 +924,8 @@ class Farm(lane.SchedulerLane):
             entries = [e for e in z.infolist() if not e.is_dir()]
             if sum(e.file_size for e in entries) > UNPACKED or \
                     not all(wire.safe_name(e.filename) for e in entries):
+                with self.lock:
+                    self.turn_down(ident, "too large unpacked, or a name in it is unsafe")
                 return None
             # Made, not looked for: of two uploads at once each gets a folder of its own.
             os.makedirs(record["out"], exist_ok=True)
@@ -915,6 +964,7 @@ class Farm(lane.SchedulerLane):
             wire.write_json(run, about)
         with self.lock:
             record.setdefault("folders", []).append(folder)
+            self.unwanted.pop(ident, None)
             # of each worker's last try; done() takes the one of whoever ends the job
             record.setdefault("slow by", {})[worker] = slow
             self.save_queue()
@@ -978,7 +1028,7 @@ class Farm(lane.SchedulerLane):
         for name, machine in said.items():
             if name in paused:
                 machine["paused by hand"] = paused[name]
-            machine["waits"] = self.why_idle(name, machine)
+            machine["waits"] = self.why_idle(name, machine, paused)
         jobs = [{"id": ident, "name": r["name"], "state": r["state"],
                  "scene": r["job"].get("scene"), "server": r["job"].get("server"),
                  "speed": r["job"].get("speed"), "machine": r["worker"],
@@ -1004,7 +1054,7 @@ class Farm(lane.SchedulerLane):
                 sort_keys=True)
             if key not in known:
                 try:
-                    known[key] = self.stuck(record, now)
+                    known[key] = self.stuck(record, now, paused)
                 except Exception as error:
                     self.skip(job["id"], error)
                     known[key] = f"a rule of the scheduler fails on it: {error!r}"
@@ -1020,7 +1070,11 @@ class Farm(lane.SchedulerLane):
                    and now - r.get("submitted", 0) < 86400 and r["name"] not in accepted}
         for (owner, _), why in refused.items():     # one handed in twice is one
             stuck[owner, why] = stuck.get((owner, why), 0) + 1
+        for ident, why in self.unwanted.items():
+            record = self.queue.get(ident) or {}
+            stuck[record.get("owner") or "?", f"recording not taken, {why}"] = 1
         return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
+                "room": self.drive_room(),
                 "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
 
     def save_queue(self):
@@ -1083,14 +1137,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
 
     def refuse(self, status, sign=None):
-        """Say no without reading what came. A little is read all the same, or the
-        answer is lost with the connection."""
+        """Say no without keeping what came. It is read off all the same, or the answer
+        is lost with the connection: of a signed request up to a whole upload, of anybody
+        else's only a little."""
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        if 0 < length <= 1 << 20:
-            self.rfile.read(length)
+        if 0 < length <= (UPLOAD if sign else 1 << 20):
+            while length:
+                block = self.rfile.read(min(int(length), 1 << 20))
+                if not block:
+                    break
+                length -= len(block)
         self.reply(status, sign=sign)
 
     def signed(self, farm, method):
@@ -1112,6 +1171,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(403, answer, (key, nonce))
         if self.path.startswith("/v1/result/"):
             return self.upload(farm, worker, key, nonce)
+        if self.path.startswith("/v1/part/"):
+            return self.part(farm, worker, key, nonce)
         data = self.body(1 << 20)
         if wire.sha(data) != self.headers["X-Farm-Body"]:
             return self.reply(403, sign=(key, nonce))
@@ -1122,22 +1183,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """A recording: to a file, not to memory, and only a few at once."""
         _, _, _, ident, attempt = self.path.split("/")
         with farm.lock:
-            if not farm.may_send(worker, ident):
+            record = farm.may_send(worker, ident)
+            if not record:
                 return self.refuse(404, (key, nonce))
+            size = int(self.headers.get("Content-Length", "0"))
+            if not farm.fits(record, size):
+                farm.turn_down(ident, "too little room here")
+                return self.refuse(507, (key, nonce))   # it keeps it and tries again
+            if size > UPLOAD:       # a worker without parts: it keeps it and tries again
+                farm.turn_down(ident, f"{size / 1e9:.1f} GB in one piece: that machine's "
+                                      "worker is to be updated")
+                return self.refuse(413, (key, nonce))
         if not farm.uploads.acquire(blocking=False):
             return self.refuse(503, (key, nonce))       # it tries again
         kept = farm.path("tmp", f"{worker}-{nonce}.zip")
         try:
-            left = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= left <= UPLOAD:
-                raise ValueError("too long")
             with open(kept, "wb") as f:
-                while left:
-                    block = self.rfile.read(min(left, 1 << 20))
-                    if not block:
-                        raise ValueError("cut off")
-                    f.write(block)
-                    left -= len(block)
+                self.receive(f, size)
             if wire.sha_file(kept) != self.headers["X-Farm-Body"]:
                 return self.reply(403, sign=(key, nonce))
             out = farm.result(worker, ident, int(attempt), kept)
@@ -1147,6 +1209,72 @@ class Handler(http.server.BaseHTTPRequestHandler):
             farm.uploads.release()
             if os.path.exists(kept):
                 os.remove(kept)
+
+    def receive(self, f, left):
+        while left:
+            block = self.rfile.read(min(left, 1 << 20))
+            if not block:
+                raise ValueError("cut off")
+            f.write(block)
+            left -= len(block)
+
+    def part(self, farm, worker, key, nonce):
+        """A piece of a large recording, added to what is here of it. The answer says how
+        much is here, which is where the worker goes on, also after either was restarted."""
+        _, _, _, ident, attempt, where = self.path.split("/")
+        at, total = map(int, where.split("-"))
+        size = int(self.headers.get("Content-Length", "0"))
+        kept = farm.path("tmp", f"part-{worker}-{ident}-{attempt}.zip")
+        with farm.lock:
+            record = farm.may_send(worker, ident)
+            if not record:
+                if os.path.exists(kept):
+                    os.remove(kept)
+                return self.refuse(404, (key, nonce))
+            have = os.path.getsize(kept) if os.path.exists(kept) else 0
+            if total > WHOLE:
+                farm.turn_down(ident, f"{total / 1e9:.1f} GB, more than {WHOLE / 1e9:.0f}")
+                return self.refuse(413, (key, nonce))
+            if size > UPLOAD or at + size > total:
+                return self.refuse(413, (key, nonce))
+            if not farm.fits(record, total - have):
+                farm.turn_down(ident, f"too little room here for {total / 1e9:.1f} GB")
+                return self.refuse(507, (key, nonce))
+        if not farm.uploads.acquire(blocking=False):
+            return self.refuse(503, (key, nonce))
+        try:
+            if at == have and size:
+                piece = kept + f".{nonce}"
+                try:
+                    with open(piece, "wb") as f:
+                        self.receive(f, size)
+                    if wire.sha_file(piece) != self.headers["X-Farm-Body"]:
+                        return self.reply(403, sign=(key, nonce))
+                    with open(kept, "ab") as f, open(piece, "rb") as new:
+                        shutil.copyfileobj(new, f)
+                    have += size
+                finally:
+                    if os.path.exists(piece):
+                        os.remove(piece)
+            else:           # not where we are: read it off and say where we are
+                with open(os.devnull, "wb") as f:
+                    self.receive(f, size)
+            self.reply(200, wire.canonical({"have": have}), (key, nonce))
+        finally:
+            farm.uploads.release()
+
+    def whole(self, farm, worker, ident, attempt, said):
+        """All parts are here: the sum of the whole decides."""
+        kept = farm.path("tmp", f"part-{worker}-{ident}-{attempt}.zip")
+        with farm.lock:
+            if not farm.may_send(worker, ident):
+                return None
+        if not os.path.exists(kept):
+            return None
+        good = wire.sha_file(kept) == said["sha"]
+        out = farm.result(worker, ident, int(attempt), kept) if good else {"again": True}
+        os.remove(kept)         # taken, or to be sent from the start
+        return None if out is None else wire.canonical(out)
 
     def route(self, farm, worker, method, data):
         words = self.path.strip("/").split("/")
@@ -1170,6 +1298,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if total > 2 * wire.BATCH and len(found) > 1:
                     return None
             return wire.pack(found)
+        if words[1] == "whole":
+            return self.whole(farm, worker, words[2], words[3], json.loads(data))
         if words[1] == "telemetry":
             return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":

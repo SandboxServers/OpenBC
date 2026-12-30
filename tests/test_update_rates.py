@@ -92,6 +92,29 @@ def by_step():
         update_rates.told = real
 
 
+def respawned():
+    """A wreck and the ship after it are two: their updates make no gap between them."""
+    def sent(t, number):
+        body = bytes([update_rates.UPDATE]) + struct.pack("<I", number) + bytes(4)
+        return (made_up.T0 + t, "S>C", "127.0.0.1", False, body)
+    second = made_up.BETA + 1
+    messages = sorted([sent(2.0 + i, made_up.BETA) for i in range(3)]
+                      + [sent(2.1 + i, second) for i in range(3)])
+    real = update_rates.told, update_rates.world_check.views_of
+    view = type("View", (), {"player": "Beta", "ships": {(made_up.BETA, "Beta"): [],
+                                                         (second, "Beta"): []}})
+    update_rates.told = lambda run: iter(messages)
+    update_rates.world_check.views_of = lambda run: {"beta": view}
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "steps.json"), "w", encoding="utf-8") as f:
+                json.dump([{"what": "x", "began": made_up.T0, "ended": made_up.T0 + 10}], f)
+            (what, count, median), = update_rates.by_step(folder)
+            return what, count, round(median, 3)
+    finally:
+        update_rates.told, update_rates.world_check.views_of = real
+
+
 def main():
     cases = [(f"at {d} units", measured(d, every), {("own", 0): every, ("other", b): every})
              for d, every, b in ((100, 0.1, 0), (200, 0.2, 1), (300, 0.5, 2), (500, 1.0, 3))]
@@ -107,6 +130,7 @@ def main():
     cases.append(("a later life's captures too", rejoined(),
                   ["1.000000\tC>S\t127.0.0.1:1\t01", "2.000000\tC>S\t127.0.0.1:2\t02"]))
     cases.append(("packet logs of an accelerated run are not read", accelerated(), "refused"))
+    cases.append(("two ships of one name", respawned(), ("x", 6, 1.0)))
     good = 0
     for name, got, want in cases:
         good += got == want

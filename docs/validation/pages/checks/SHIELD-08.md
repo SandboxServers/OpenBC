@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene shieldraise) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Somebody joins while the shields are lowered, then they are raised: the newcomer sees the same facing before and after, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. Farm 2026-12-30, scene shieldraise 1, three pairs matched: generator set to 0 while lowered, a newcomer, the raise (generator back to 100 by itself on both), another newcomer. Undrawn only; a raise with a dead reactor or damaged generator is not tried.
 
 **Note:** Astra's review of 6683ce6

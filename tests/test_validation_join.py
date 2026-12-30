@@ -26,6 +26,7 @@ class Join(unittest.TestCase):
         self.git("config", "user.name", "t")
         self.git("config", "user.email", "t@example.invalid")
         self.git("config", "core.autocrlf", "false")
+        self.git("config", "commit.gpgsign", "false")   # a signing user's key is not asked for
         self.put(**{RUNS: "case_id,variant,run_id,status\nA,,r1,Matched\n",
                     CHECKS: "id,status,evidence\nA,Open,Seen.\nB,Open,\n",
                     SCENES: scenes(one=[1])})
@@ -76,7 +77,8 @@ class Join(unittest.TestCase):
         self.assertEqual(self.read(CHECKS),
                          "id,status,evidence\nA,Open,Seen. Here too. And there.\n"
                          "B,Matched,\nC,Open,\n")
-        self.assertEqual(sorted(json.loads(self.read(SCENES))), ["mine", "one", "yours"])
+        self.assertEqual(json.loads(self.read(SCENES)),
+                         {"one": [1], "mine": [2], "yours": [3]})
         self.assertEqual(self.git("diff", "--name-only", "--diff-filter=U").stdout, "")
 
     def test_what_both_changed_is_named_and_fails(self):

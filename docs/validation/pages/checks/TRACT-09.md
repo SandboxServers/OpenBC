@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** Every run listed here (scene towbattery) flew without a drawn screen, where that is not shown to read the same as a drawn one. It says nothing yet about players who see the game.
+
 towbattery: the beam ends after 99.4 to 99.8 s on both and a new start is refused, 3 runs each. To do: the 5 and 1 percent limits one by one, the backup battery, what an observer sees. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towbattery 3 of 3 on each. Judged by the tool: paths and whether the beam is on, towbattery matched in 3 of 3
 
 **Finding:** checked
