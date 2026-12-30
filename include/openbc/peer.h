@@ -62,6 +62,9 @@ typedef struct {
     u32               said_ip;         /* the address its connect said it has */
     bool              one_over;        /* seated beyond the limit until its name is known */
     u32               state_time;      /* When it began to wait, or was refused */
+    u32               join_start;      /* When the file-check rounds really began (for
+                                          the join-progress deadline); its own stamp so
+                                          the file-box timer on state_time cannot move it */
     char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
     /* The client's identity message, to tell the others: 8 bytes, then the name,

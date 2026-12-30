@@ -66,20 +66,35 @@ TEST(the_ship_recovers_after_a_bad_report)
     ship.alive = true;
     ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
     ship.up  = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
-    ship.pos = (bc_vec3_t){ 3.0e38f, -3.0e38f, 0.0f };
-    ship.told.pos = (bc_vec3_t){ -3.0e38f, 3.0e38f, 0.0f };
+    /* A bad report: the copy's position has gone non-finite, but the place it was last
+     * told is sane. */
+    ship.pos = (bc_vec3_t){ INFINITY, -INFINITY, 0.0f };
+    ship.told.pos = (bc_vec3_t){ 10.0f, 20.0f, 0.0f };
     ship.told.fwd = ship.fwd;
     ship.told.up = ship.up;
     ship.told.speed = 50.0f;
     bc_ship_follow_tick(&ship, &cls, 1.0f, 0.05f);
 
-    /* a sane report */
-    ship.told.pos = (bc_vec3_t){ 10.0f, 20.0f, 0.0f };
-    ship.pos = (bc_vec3_t){ 10.0f, 20.0f, 0.0f };
+    /* The fallback puts the copy back at the told place, not at the origin or anywhere
+     * else -- so this both proves it is finite and that it is the right value. */
+    ASSERT(pos_finite(&ship));
+    ASSERT(ship.pos.x == ship.told.pos.x && ship.pos.y == ship.told.pos.y &&
+           ship.pos.z == ship.told.pos.z);
+
+    /* A further, sane report: a real report moves told.pos only, never ship.pos. The
+     * copy must chase it -- closing the gap, not teleporting -- and stay finite and in
+     * bounds the whole way. */
+    ship.told.pos = (bc_vec3_t){ 300.0f, 400.0f, 0.0f };
+    bc_vec3_t t = ship.told.pos;
+    float gap_before = (ship.pos.x - t.x) * (ship.pos.x - t.x) +
+                       (ship.pos.y - t.y) * (ship.pos.y - t.y);
     for (int i = 0; i < 20; i++)
         bc_ship_follow_tick(&ship, &cls, 1.0f, 0.05f);
+    float gap_after = (ship.pos.x - t.x) * (ship.pos.x - t.x) +
+                      (ship.pos.y - t.y) * (ship.pos.y - t.y);
 
     ASSERT(pos_finite(&ship));
+    ASSERT(gap_after < gap_before);     /* it closed the gap, gradually */
     ASSERT(fabsf(ship.pos.x) < BC_POS_LIMIT && fabsf(ship.pos.y) < BC_POS_LIMIT);
 }
 

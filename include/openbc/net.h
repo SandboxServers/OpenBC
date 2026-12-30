@@ -49,6 +49,13 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
 int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
                    u8 *buf, int buf_size);
 
+/* As bc_socket_recv, but every datagram read -- empty or real -- costs one from *budget,
+ * so the empty-skip loop shares the caller's receive-pass budget instead of a fresh one.
+ * Returns the real datagram's length (>0), or 0 when the socket is empty, a read failed,
+ * or *budget reached zero; *budget is left at what remains. */
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
+                           u8 *buf, int buf_size, int *budget);
+
 /* The most datagrams a receive loop drains in one main-loop pass before it yields to
  * the tick; the rest waits in the socket for the next pass, so nothing is dropped. Set
  * far above the busiest measured legitimate load -- about 170 inbound datagrams in a

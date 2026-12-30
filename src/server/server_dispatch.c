@@ -102,7 +102,10 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
      * reflect or amplify traffic at a spoofed address. The secure master handshake
      * (a tiny, trusted reply) is never throttled. */
     static bc_gamespy_rate_t g_gs_rate;
-    if (bc_gamespy_is_secure(data, len) ||
+    /* Only a bare secure challenge (tiny, the trusted master handshake) skips the limit.
+     * A query that also asks for the big status/players report must pass the budget, or
+     * `\status\\secure\` would slip the whole report past it. */
+    if ((bc_gamespy_is_secure(data, len) && !bc_gamespy_asks_report(data, len)) ||
         bc_gamespy_rate_allow(&g_gs_rate, from->ip, bc_ms_now()))
         bc_gamespy_answer(&g_info, data, len, send_answer, &to);
 

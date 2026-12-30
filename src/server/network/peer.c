@@ -7,8 +7,9 @@ bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms)
     if (p->captain) return false;
     if (p->state != PEER_CHECKSUMMING && p->state != PEER_CHECKSUMMING_FINAL)
         return false;
-    /* Signed: a join may have begun just after now_ms was read (bc_waiting_tick). */
-    return (i32)(now_ms - p->state_time) > BC_JOIN_LIMIT_MS;
+    /* Signed: a join may have begun just after now_ms was read (bc_waiting_tick). Uses
+     * join_start, not state_time, so answering the file box does not postpone this. */
+    return (i32)(now_ms - p->join_start) > BC_JOIN_LIMIT_MS;
 }
 
 void bc_peers_init(bc_peer_mgr_t *mgr)
