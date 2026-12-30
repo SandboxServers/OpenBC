@@ -148,6 +148,7 @@ typedef struct {
     u16     species_id;
     u16     data_checksum;     /* what a stock client sends of these figures; 0: unknown */
     bool    server_only;       /* no player may choose it: the server flies it */
+    bool    off_menu;          /* the original's ship menu does not list it */
     char    faction[32];
     f32     hull_hp;
     f32     mass;

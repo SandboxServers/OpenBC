@@ -407,6 +407,84 @@ static bot_ship_t *galaxy_at(f32 x, f32 y, f32 z)
     return &s;
 }
 
+/* The original's menu stops before the freighter, and in Mission3 it gives the
+ * Federation's ships to the first side and the rest to the second (Mission3Menus). */
+TEST(captains_take_only_what_the_menu_offers_their_side)
+{
+    int all[BC_MAX_SHIPS], count[3];
+    ASSERT(load_ships());
+    for (int side = -1; side < 2; side++) {
+        const int n = bot_menu_ships(&g_reg, "Federation", side, all);
+        count[side + 1] = n;
+        for (int i = 0; i < n; i++) {
+            const bc_ship_class_t *s = &g_reg.ships[all[i]];
+            ASSERT(s->species_id >= 1 && s->species_id <= 15);
+            if (side >= 0)
+                ASSERT((strcmp(s->faction, "Federation") == 0) == (side == 0));
+        }
+    }
+    ASSERT_EQ_INT(15, count[0]);        /* without a side, any on the menu */
+    ASSERT_EQ_INT(6, count[1]);
+    ASSERT_EQ_INT(9, count[2]);
+    ASSERT_EQ_INT(15, bot_menu_ships(&g_reg, "", 1, all));      /* no rule of sides */
+}
+
+/* Eight captains are four and four whatever the people do; only an odd one out goes by
+ * them. */
+TEST(captains_divide_evenly_among_themselves)
+{
+    static const int people[][2] = { { 0, 0 }, { 6, 2 }, { 0, 8 }, { 1, 0 } };
+    for (int p = 0; p < 4; p++) {
+        int on[2] = { 0, 0 };
+        for (int i = 0; i < 8; i++) on[bot_side(i, 8, people[p])]++;
+        ASSERT(on[0] == 4 && on[1] == 4);
+    }
+    ASSERT_EQ_INT(1, bot_side(6, 7, people[1]));
+    ASSERT_EQ_INT(0, bot_side(6, 7, people[2]));
+    ASSERT_EQ_INT(0, bot_side(6, 7, people[0]));
+}
+
+/* Only the other side is fired at: not one whose player has not said a side, and the
+ * starbase, which is nobody's and comes without a side, is the defenders'. */
+TEST(captains_go_for_the_other_side_only)
+{
+    static rc_world_t w;
+    static const u8 on_team_1[] = { 0x41, 4, 0, 0, 0, 1 };
+    rc_ship_t person = { .team = 4 }, silent = { .team = 5 }, base = { .team = 0xFF };
+    memset(&w, 0, sizeof(w));
+    rc_on_message(&w, on_team_1, (int)sizeof(on_team_1));
+    ASSERT(load_ships());
+    const bc_ship_class_t *ship = bc_registry_find_ship(&g_reg, 3);
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(ship != NULL && station != NULL);
+    ASSERT(bot_is_enemy(&w, &person, ship, 0));
+    ASSERT(!bot_is_enemy(&w, &person, ship, 1));
+    ASSERT(!bot_is_enemy(&w, &silent, ship, 0));
+    ASSERT(!bot_is_enemy(&w, &silent, ship, 1));
+    ASSERT(bot_is_enemy(&w, &base, station, 0));
+    ASSERT(!bot_is_enemy(&w, &base, station, 1));
+    ASSERT(bot_is_enemy(&w, &silent, ship, -1));      /* no sides: anybody */
+    ASSERT(bot_is_enemy(&w, &base, station, -1));
+}
+
+/* Each captain has a name of its own, short enough for a scoreboard, and is ordered by
+ * it in chat, spaces and all. */
+TEST(captains_have_names_and_answer_to_them)
+{
+    for (int i = 0; i < 16; i++) {
+        ASSERT(strlen(bot_captain_name(i)) <= 16);
+        for (int k = 0; k < i; k++)
+            ASSERT(strcmp(bot_captain_name(i), bot_captain_name(k)) != 0);
+    }
+    bot_behavior_t behavior;
+    char whom[34];
+    ASSERT(bot_parse_order("captain arden attack Ann Lee", "Captain Arden",
+                           &behavior, whom));
+    ASSERT(strcmp(whom, "Ann Lee") == 0);
+    ASSERT(!bot_parse_order("captain brisco attack", "Captain Arden", &behavior, whom));
+    ASSERT(bot_parse_order("attack", "Captain Arden", &behavior, whom));
+}
+
 TEST(a_team_goes_with_its_player)
 {
     static rc_world_t w;
@@ -2806,6 +2884,10 @@ TEST_MAIN_BEGIN()
     RUN(a_bots_cloak_costs_it_power);
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
+    RUN(captains_take_only_what_the_menu_offers_their_side);
+    RUN(captains_divide_evenly_among_themselves);
+    RUN(captains_go_for_the_other_side_only);
+    RUN(captains_have_names_and_answer_to_them);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);

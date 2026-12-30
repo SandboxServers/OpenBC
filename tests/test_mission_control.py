@@ -1833,6 +1833,18 @@ class SeenBy(unittest.TestCase):
         self.assertTrue(battle.NAME.fullmatch('c-host-3/try1'))          # flights of the farm
 
 
+class CaptainNames(unittest.TestCase):
+    def test_the_captains_names_are_the_bots_and_no_person_is_taken_for_one(self):
+        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'bot', 'bot_mind.c')
+        with open(source, encoding='utf-8') as f:
+            names = re.findall(r'"(Captain [A-Z][a-z]+)"', f.read())
+        self.assertEqual(names, ['Captain ' + n for n in battle.CAPTAINS_NAMES])
+        for name in names + ['Captain', 'Captain2', 'Cap7']:
+            self.assertTrue(battle.PILOT.fullmatch(name), name)
+        for name in ('Captain Kirk', 'Captain Arden Smith', 'Arden', 'John Doe'):
+            self.assertIsNone(battle.PILOT.fullmatch(name), name)
+
+
 class Battle(unittest.TestCase):
     """A store that answers each kind of question with what is written here."""
 

@@ -2,6 +2,7 @@
 #define OPENBC_BOT_MIND_H
 
 #include "bot/bot_ship.h"
+#include "bot/world_view.h"
 
 /* What a ship that fights by itself decides: whom to go for, how to fly at them,
  * and what to do with its systems. Nothing here knows about a network, so that the
@@ -87,6 +88,27 @@ int bot_mind_roll(bot_mind_t *m, int n);
  * on, shuffled anew when all have been flown. A class another captain is flying (taken)
  * is passed over and stays for later; when all that are left are, a free one is flown
  * out of turn, and when none is free, the next card. */
+/* The ships a captain may take, by class index into all: those the original's menu
+ * offers, and where side 0 has a faction of its own (side0, else NULL or empty), only
+ * that side's. side: 0 or 1, -1 for none. Returns how many. */
+int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all);
+
+/* The side of the captain at index of count in a team mission: the captains divide
+ * among themselves, one side and the other in turn, however the people stand. An odd
+ * one out goes to the side with fewer people. */
+int bot_side(int index, int count, const int people[2]);
+
+/* What the server's captain at index (0 to 15) is called. Made-up names, after a
+ * "Captain " that tells everybody, mission control too, that it is a computer. */
+const char *bot_captain_name(int index);
+
+/* Whether a captain of this side (0 or 1, -1: it is no team mission) goes for that
+ * ship. In a team mission only for one known to be on the other side: not one whose
+ * player has not said yet. A ship nobody's player, as the starbase is, comes with no
+ * team byte; the only one the original has is the defenders' (team 1). */
+bool bot_is_enemy(const rc_world_t *w, const rc_ship_t *ship, const bc_ship_class_t *cls,
+                  int side);
+
 int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
              const bool *taken);
 

@@ -7,6 +7,11 @@
 FOLDER gets server.log, bot.log and run.json. The server reads the manifest and the
 data of the tree this file is in. Exit code: 0 flown, 1 the bots ended badly, 2 the
 server ended before its time.
+
+A ship named mission1, mission2, mission3 or mission5 asks instead for a game of that
+mission with --count computer captains of the server's own, as on a public server: no
+bot is started here, the captains choose their ships, the data is the one among the
+programs and their log is openbc-captains.log.
 """
 import argparse
 import json
@@ -25,6 +30,12 @@ SETTLE = 2          # seconds the server has before the bots ask to join
 SPARE = 60          # seconds past their duration the bots may take to leave
 
 
+def mission_of(ships):
+    """The mission a fight of the server's own captains is asked for in, else None."""
+    found = re.fullmatch(r"mission([1235])", ships)
+    return int(found[1]) if found else None
+
+
 def commands(bins, out, port, seed, count, ships, seconds):
     exe = ".exe" if os.name == "nt" else ""
     server = [os.path.join(bins, "openbc-server" + exe), "--no-master", "--bind", "127.0.0.1",
@@ -33,6 +44,12 @@ def commands(bins, out, port, seed, count, ships, seconds):
     bots = [os.path.join(bins, "openbc-bot" + exe), "--join", f"127.0.0.1:{port}",
             "--count", str(count), "--mind", str(seed), "--ship", ships,
             "--duration", str(seconds), "-v"]
+    mission = mission_of(ships)
+    if mission:
+        server[server.index("--manifest") + 1] = os.path.join(ROOT, "manifests",
+                                                              "vanilla-1.1.json")
+        server += ["--config", os.path.join(out, "server.toml"), "--captains", str(count),
+                   "--data", os.path.join(bins, "data", "vanilla-1.1")]
     # As in tools/stock_controls.py: a file data/telemetry.on among the programs has both
     # tell telemetry into the fight's folder, the programs being the same either way.
     for who, argv in (("server", server), ("bot", bots)):
@@ -78,6 +95,10 @@ def telemetry_sink(bins, file):
     return ["--telemetry", "file:" + file, *mods.tag()], {}
 
 
+class _Flown(Exception):
+    """The captains have had their time: there is no bot program to wait for."""
+
+
 def process_cost(process):
     """(processor seconds, peak memory in MB) of a child on Windows."""
     import ctypes
@@ -96,6 +117,11 @@ def process_cost(process):
 
 
 SEATS = 8
+
+
+def captains_flew(log, count):
+    """How many of count captains had come into the game, by the server's log."""
+    return min(count, len(set(re.findall(r"player name: (Captain[^\r\n]*)", log))))
 
 
 def flew(log, count):
@@ -123,6 +149,10 @@ def main(argv=None):
     os.makedirs(out, exist_ok=True)
     server_argv, bot_argv = commands(os.path.abspath(a.bin), out, a.port, a.seed, a.count,
                                      a.ships, a.seconds)
+    mission = mission_of(a.ships)
+    if mission:
+        with open(os.path.join(out, "server.toml"), "w", encoding="ascii") as f:
+            f.write(f'[game]\nmap = "Multiplayer.Episode.Mission{mission}.Mission{mission}"\n')
     about = {"scene": "bots", "server": "ours", "seed": a.seed, "count": a.count,
              "ships": a.ships, "seconds": a.seconds}
     with open(os.path.join(out, "server.console.log"), "wb") as said:
@@ -130,16 +160,22 @@ def main(argv=None):
         envs = {who: dict(os.environ, **telemetry_sink(
                     bins, os.path.join(out, f"telemetry-{who}.jsonl.zst"))[1])
                 for who in ("server", "bot")}
-        server = subprocess.Popen(server_argv, cwd=ROOT, stdout=said, stderr=subprocess.STDOUT,
+        server = subprocess.Popen(server_argv, cwd=out if mission else ROOT, stdout=said, stderr=subprocess.STDOUT,
                                   stdin=subprocess.DEVNULL, env=envs["server"])
         try:
             time.sleep(SETTLE)
             with open(os.path.join(out, "bot.log"), "wb") as log:
                 try:
+                    if mission:     # the server flies them itself
+                        time.sleep(a.seconds)
+                        about["bot rc"] = 0
+                        raise _Flown
                     about["bot rc"] = subprocess.run(
                         bot_argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
                         stdin=subprocess.DEVNULL, timeout=a.seconds + SPARE, env=envs["bot"],
                         check=False).returncode
+                except _Flown:
+                    pass
                 except subprocess.TimeoutExpired:
                     about["bot rc"] = None
             about["server ended early"] = server.poll()
@@ -150,8 +186,9 @@ def main(argv=None):
                 about["server cpu s"], about["server peak mb"] = round(cpu, 2), round(peak, 1)
             server.kill()
             server.wait()
-    with open(os.path.join(out, "bot.log"), encoding="utf-8", errors="replace") as f:
-        about["bots flew"] = flew(f.read(), a.count)
+    said_by = "server.log" if mission else "bot.log"
+    with open(os.path.join(out, said_by), encoding="utf-8", errors="replace") as f:
+        about["bots flew"] = (captains_flew if mission else flew)(f.read(), a.count)
     with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
         json.dump(about, f)
     print(about, flush=True)
