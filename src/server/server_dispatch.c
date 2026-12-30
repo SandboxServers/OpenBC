@@ -3270,7 +3270,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
-            bc_queue_reliable(peer_slot, mi, mi_len);
+            if (bc_queue_reliable(peer_slot, mi, mi_len) && first_join)
+                bc_mission_init_queued(peer_slot);
         }
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
@@ -3603,7 +3604,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
                             tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
-            if (tmsg->flags & 0x02) bc_announce_release(slot);
+            bc_announce_release(slot);
             continue;
         }
 
