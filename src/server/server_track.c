@@ -139,8 +139,11 @@ void bc_track_all_peers(void)
         if (id != 0) bc_track_peer(i, "ship", NULL);
         flying[i] = id;
 
-        /* From here on this player is told nothing, until there is a new ship. */
+        /* A wreck has its rows as long as it burns, as the original's record has them,
+         * marked for those who count only the living. From "gone" on this player is told
+         * nothing, until there is a new ship. */
         bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
+        if (burns && id == 0) bc_track_peer(i, "ship", BC_TRACK_WRECK);
         if (burning[i] && !burns && id == 0) bc_track_peer(i, "gone", NULL);
         burning[i] = burns;
     }
