@@ -1013,7 +1013,7 @@ None of that closes a check yet. It's still 74 of 347. These flights had no pict
 
 > Our own tests embarrassed us three times this morning. One lost patience with a slow machine. Two took a packet that wasn't meant for them for the server's answer, one of them mail for a guest who had already left, and declared the server broken. The server was fine.
 
-## pr 265 | open | 2026-12-30T17:25Z | Leave the wrecks alone
+## pr 265 | merged | 2026-12-30T17:34Z | Leave the wrecks alone
 = Starting another round no longer crashes a player's game. And whoever runs a server can offer players our own small script against the original's crash in long battles. That offer is off unless they switch it on.
 
 The round is over, somebody calls for another, and one of the captains is gone. Not beaten, just gone. Their game had crashed.
