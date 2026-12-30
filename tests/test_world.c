@@ -85,7 +85,7 @@ TEST(data_loads)
     }
 }
 
-/* A map of one nebula that leaves sensors this much. */
+/* A map of one nebula with this figure for sensors. */
 static bool loads_with_sensors(const char *sensors)
 {
     make_dir("test_map_data");
@@ -100,13 +100,16 @@ static bool loads_with_sensors(const char *sensors)
     return ok;
 }
 
-TEST(a_nebula_that_would_hide_everything_is_no_map)
+TEST(a_nebula_takes_any_figure_for_sensors_from_nothing_up)
 {
     ASSERT(loads_with_sensors(NULL));
     ASSERT(loads_with_sensors("0.5"));
     ASSERT(loads_with_sensors("1"));
+    ASSERT(loads_with_sensors("0"));
+    ASSERT(loads_with_sensors("1.01"));
+    ASSERT(loads_with_sensors("400"));
     ASSERT(!loads_with_sensors("-0.5"));
-    ASSERT(!loads_with_sensors("2"));
+    ASSERT(!loads_with_sensors("1e999"));
     ASSERT(!loads_with_sensors("\"half\""));
     ASSERT(!loads_with_sensors("null"));
 }
@@ -570,7 +573,7 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
     RUN(data_loads);
-    RUN(a_nebula_that_would_hide_everything_is_no_map);
+    RUN(a_nebula_takes_any_figure_for_sensors_from_nothing_up);
     RUN(a_map_without_data_is_empty);
     RUN(a_map_is_taken_whole_or_not_at_all);
     RUN(asteroids_are_where_stock_ships_hit_them);

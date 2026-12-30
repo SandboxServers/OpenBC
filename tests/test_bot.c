@@ -2148,9 +2148,13 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
-    c.in_nebula = true;
-    c.nebula_sensors = 1.0f;
+    c.in_nebula = true;                         /* what it knows does not count there */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.nebula_far = -500.0f;                     /* and a nebula can bring it nearer */
+    ASSERT(GOES_FOR(2499.0f, 0.1f));
+    c.nebula_far = 500.0f;
+    ASSERT(!GOES_FOR(1600.0f, 0.1f));
+    c.nebula_far = 0.0f;
     c.in_nebula = false;
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
