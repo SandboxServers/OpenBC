@@ -378,6 +378,7 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
     const u8 seat = (u8)((u32)(t->id - 0x3FFFFFFF) / 0x40000);  /* whose range the id is in */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
+    if (t->name && strlen(t->name) > 255) return -1;    /* its length is one byte */
 
     bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
            && bc_buf_write_u8(&b, seat)

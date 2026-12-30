@@ -2576,6 +2576,90 @@ TEST(a_leavers_points_count_for_one_team)
     bc_reliable_clear(&g_peers.peers[3].reliable_out);
 }
 
+/* The name of the torpedo object queued to a seat; NULL if what it got is none. */
+static i32 named_id;    /* and the number it went by */
+static const char *named_object_to(int slot)
+{
+    static char name[256];
+    const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.last;
+    for (int at = 0; e && at + 47 < e->len; at++) {
+        const u8 *m = e->data + at;
+        if (m[0] != BC_OP_OBJ_CREATE || m[2] != 0x09 || m[3] != 0x80) continue;
+        const int n = m[46];
+        if (!n || at + 47 + n > e->len) return NULL;
+        memcpy(name, m + 47, (size_t)n);
+        name[n] = '\0';
+        memcpy(&named_id, m + 6, 4);
+        return name;
+    }
+    return NULL;
+}
+
+/* A tracked launch: past the mark the object by name and no fire message, below it
+ * and for a bot the fire message, for the shooter nothing. */
+static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
+{
+    one_ship();
+    bc_torpedo_mgr_init(&g_torpedoes);
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    ASSERT(bc_player_id_take(&g_player_ids, 1, 1) > 0);
+    bc_peer_t *shooter = &g_peers.peers[1];
+    memcpy(shooter->spawn_payload + 48, "\003abc", 4);
+    shooter->spawn_len = 52;
+    for (int i = 1; i <= 4; i++) {
+        g_peers.peers[i].state = PEER_IN_GAME;
+        static u32 address = 0x0a000000;     /* one no earlier case has left */
+        g_peers.peers[i].addr.ip = ++address;
+    }
+    for (int i = 2; i <= 4; i++) bc_shots_join(i);
+    g_peers.peers[4].not_the_game = true;
+
+    /* Seat 2 has been in one shot, seat 3, which comes after it, in none. */
+    const u8 fire[] = { opcode, 1, 2, 3, 4, 5 };
+    g_named_shots_after = 1;
+    g_peers.peers[3].state = PEER_EMPTY;
+    bc_shot_fired(1, fire, sizeof(fire));
+    bc_shot_over(fire, sizeof(fire));
+    g_peers.peers[3].state = PEER_IN_GAME;
+    int before[5];
+    for (int i = 1; i <= 4; i++) before[i] = g_peers.peers[i].reliable_out.count;
+
+    bc_torpedo_t *torpedo = &g_torpedoes.torpedoes[0];
+    torpedo->active = true;
+    torpedo->shooter_slot = 1;
+    torpedo->net_type = kind;
+    bc_shot_fired(1, fire, sizeof(fire));
+    bc_torpedo_launched(0, 1);
+    bc_shot_over(fire, sizeof(fire));
+    g_named_shots_after = -1;
+
+    ASSERT_EQ(g_peers.peers[1].reliable_out.count, before[1]);
+    for (int i = 2; i <= 4; i++)
+        ASSERT_EQ(g_peers.peers[i].reliable_out.count, before[i] + 1);
+    const char *name = named_object_to(2);
+    ASSERT(name != NULL);
+    ASSERT(name[0] == '~' && name[1] != '\0');
+    /* Numbered above a newcomer's torpedoes, in the seat's late range. */
+    const i32 first = bc_late_torpedo_ids(
+        1, g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
+    ASSERT(named_id >= first + 0x1000 && named_id < first + 0x9000);
+    for (int i = 3; i <= 4; i++) {
+        const bc_reliable_entry_t *e = g_peers.peers[i].reliable_out.last;
+        ASSERT(e->len >= (int)sizeof(fire));
+        ASSERT(memcmp(e->data + e->len - sizeof(fire), fire, sizeof(fire)) == 0);
+    }
+}
+
+TEST(a_launched_torpedo_goes_by_name_past_the_mark)
+{
+    launch_past_below_bot_and_shooter(BC_OP_TORPEDO_FIRE, 6);
+}
+
+TEST(a_launched_bolt_goes_by_name_past_the_mark)
+{
+    launch_past_below_bot_and_shooter(BC_OP_PULSE_FIRE, 12);
+}
+
 /* --named-shots-after: a game past the mark gets others' torpedoes as named objects
  * in place of the fire message, one before it the message, and the shooter nothing. */
 TEST(named_shots_begin_for_each_game_at_the_mark)
@@ -2715,4 +2799,6 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
+    RUN(a_launched_torpedo_goes_by_name_past_the_mark);
+    RUN(a_launched_bolt_goes_by_name_past_the_mark);
 TEST_MAIN_END()
