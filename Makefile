@@ -63,7 +63,7 @@ MODULE_LOADER_SRC := src/server/module_loader.c
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c \
                 $(MODULE_LOADER_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
@@ -177,7 +177,7 @@ CLOCK_SRC := $(addprefix tools/steady_clock/,clock_dll.c no_draw.c no_draw_devic
 
 $(BUILD)/openbc-clock.dll: $(CLOCK_SRC) tools/steady_clock/no_draw.h tools/steady_clock/game_start.h
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $(CLOCK_SRC) -ldxguid -lgdi32 -lwinmm -lws2_32
+	$(CC) $(CFLAGS) $(LDFLAGS) -shared -static-libgcc -o $@ $(CLOCK_SRC) -ldxguid -lgdi32 -lwinmm -lws2_32 -lrasapi32
 
 all: $(PLAY_BIN)
 endif
@@ -261,7 +261,7 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_send$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
@@ -282,6 +282,11 @@ $(TICKS)/net.o: src/server/network/net.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
+
+# Which ship a hit is for is the server's own to say: the test links the server.
+$(BUILD)/tests/test_hit_ship$(EXE): tests/test_hit_ship.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The wire's test takes the same network, and the real clock.
 $(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/net.o $(filter-out %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))

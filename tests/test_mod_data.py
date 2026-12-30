@@ -1,0 +1,554 @@
+#!/usr/bin/env python3
+"""tools/mod_data.py on two tiny made-up games, and what its reader refuses to do."""
+import json
+import os
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
+import mod_data                                                 # noqa: E402
+import script_reader                                            # noqa: E402
+from script_reader import Files, Reader, Unreadable             # noqa: E402
+from test_pyc15 import op, pyc                                  # noqa: E402
+
+LOAD = ('\tprop = App.g_kModelPropertyManager.FindByName("%s", '
+        "App.TGModelPropertyManager.LOCAL_TEMPLATES)\n"
+        '\tif (prop != None):\n\t\tpObj.AddToSet("Scene Root", prop)\n')
+
+
+def ship_file(hull, before=""):
+    """A ship with a gun in each of two systems whose names end alike. One name of a
+    variable is used twice, and what is no system stands between the systems."""
+    made = f"""import App
+import GlobalPropertyTemplates
+{before}Hull = App.HullProperty_Create("Hull")
+Hull.SetMaxCondition({hull}.000000)
+Hull.SetPosition(0.0, 3.0, 4.0)
+App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
+Marker = App.PositionOrientationProperty_Create("Marker")
+SmallGuns = App.WeaponSystemProperty_Create("Small Guns")
+SmallGuns.SetWeaponSystemType(SmallGuns.WST_PULSE)
+SmallGuns.SetSingleFire(1)
+Guns = App.WeaponSystemProperty_Create("Guns")
+Guns.SetWeaponSystemType(Guns.WST_PHASER)
+Guns.SetSingleFire(0)
+Gun = App.PhaserProperty_Create("Beam")
+Gun.SetMaxDamage(10.0)
+GunForward = App.TGPoint3()
+GunForward.SetXYZ(0.0, 1.0, 0.0)
+GunUp = App.TGPoint3()
+GunUp.SetXYZ(0.0, 0.0, 1.0)
+Gun.SetOrientation(GunForward, GunUp)
+Gun = App.PulseWeaponProperty_Create("Cannon")
+Gun.SetMaxDamage(-20.0)
+Gun.SetModuleName("Tactical.Projectiles.Dart")
+Tubes = App.TorpedoSystemProperty_Create("Tubes")
+Tubes.SetMaxTorpedoes(0, 30)
+Tubes.SetTorpedoScript(0, "Tactical.Projectiles.Pebble")
+Tubes.SetMaxTorpedoes(1, 5)
+Tubes.SetTorpedoScript(1, "Tactical.Projectiles.Lost")
+"""
+    return made + "def LoadPropertySet(pObj):\n\t\"Text.\"\n" + "".join(
+        LOAD % name for name in ("Hull", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
+                                 "Tubes"))
+
+
+def model(name):
+    return ("import App\ndef GetShipStats():\n\tkShipStats = {\n"
+            f'\t\t"Name": "{name}",\n\t\t"HardpointFile": "{name.lower()}hp"\n\t}}\n'
+            "\treturn kShipStats\n")
+
+
+def projectile(damage, constant):
+    values = zip(("GetLaunchSpeed", "GetDamage", "GetPowerCost", "GetGuidanceLifetime",
+                  "GetMaxAngularAccel"), ("30.0", damage, "20.0", "6.0", "0.15"))
+    return ("import App\ndef Create(pTorp):\n\tpTorp.SetDamageRadiusFactor(0.5)\n"
+            "\timport Multiplayer.SpeciesToTorp\n"
+            f"\tpTorp.SetNetType(Multiplayer.SpeciesToTorp.{constant})\n\treturn 0\n"
+            + "".join(f"def {name}():\n\treturn {value}\n" for name, value in values))
+
+
+RING = '''import App
+import Ring_S
+def Initialize():
+	pSet = App.SetClass_Create()
+	App.g_kSetManager.AddSet(pSet, "Ring")
+	pSun = App.Sun_Create(1000 / 3, 500.0, 100.0)
+	pSet.AddObjectToSet(pSun, "Sun")
+	App.g_kSystemWrapper.SetRandomSeed(7)
+	for i in range(3):
+		if i == 1:
+			continue
+		pPlanet = App.Planet_Create(90.0 + i, "a.nif")
+		pPlanet.SetTranslateXYZ(100.0 * i, App.g_kSystemWrapper.GetRandomNumber(50), 0.0)
+		pSet.AddObjectToSet(pPlanet, "Planet %d" % i)
+	try:
+		import Ring_T
+		Ring_T.Initialize(pSet)
+	except ImportError:
+		pass
+	Ring_S.Initialize(pSet)
+def GetSetName():
+	return "Ring"
+'''
+RING_S = '''import App
+import loadspacehelper
+def Initialize(pSet):
+	if (App.g_kUtopiaModule.IsMultiplayer() == 0 or App.g_kUtopiaModule.IsHost() == 1):
+		loadspacehelper.CreateShip("Buoy", pSet, "Buoy 1", "")
+'''
+MENU = '''import Systems.Utils
+def CreateMenus():
+	return Systems.Utils.CreateSystemMenu("Ring", "Systems.Ring.Ring", "Systems.Ring.Far")
+'''
+START = '''import App
+import loadspacehelper
+import Choices
+%sdef InitNetwork(iToID):
+	kStream = App.TGBufferStream()
+	kStream.WriteChar(chr(53))
+	kStream.WriteChar(chr(8))
+	kStream.WriteChar(chr(1))
+	if (Shared.g_iTimeLimit == -1):
+		kStream.WriteChar(chr(255))
+	else:
+		kStream.WriteChar(chr(Shared.g_iTimeLimit))
+		kStream.WriteInt(Shared.g_iTimeLeft)
+	if (Shared.g_iFragLimit == -1):
+		kStream.WriteChar(chr(255))
+	else:
+		kStream.WriteChar(chr(Shared.g_iFragLimit))
+%s	pMessage.SetDataFromStream(kStream)
+	kStream.WriteChar(chr(9))
+%s'''
+BASE = '''def CreateStarbase():
+	pSet = Shared.g_pStartingSet
+	if pSet:
+		try:
+			Which = Choices.%s
+		except:
+			Which = "H"
+		if Which == "T":
+			pBase = loadspacehelper.CreateShip("Tower", pSet, "Base", "")
+		elif Which == "H":
+			pBase = loadspacehelper.CreateShip("Heron", pSet, "Base", "")
+		else:
+			pBase = loadspacehelper.CreateShip("Nobody", pSet, "Base", "")
+'''
+WAVES = "def Wave():\n\tpShip = loadspacehelper.CreateShip(\"Heron\", None, \"One\", \"\")\n"
+BYTE = "\tkStream.WriteChar(chr(0))\n"
+EFFECTS = '''import App
+def ObjectExploding(pObject):
+	if (pObject.GetLifeTime() > 1000000.0):
+		fLeft = float(App.g_kSystemWrapper.GetRandomNumber(100))
+		fLeft = fLeft / 50.0 + 4.0
+		pObject.SetLifeTime(fLeft)
+	else:
+		fLeft = pObject.GetLifeTime()
+'''
+WRITTEN = {
+    "Effects.py": EFFECTS,
+    "Choices.py": 'sBase = "T"\nsOther = "X"\n',
+    "Multiplayer/SpeciesToShip.py": '''import App
+UNKNOWN = 0
+MAX_FLYABLE_SHIPS = 3
+kSpeciesTuple = ((None, 0, "Neutral", 0), ("Heron", App.SPECIES_X, "Blue", 1),
+	("Absent", 2, "Red", 1), ("Copycat", 3, "Red", 1), ("Tower", 4, "Red", 1))
+''',
+    "Multiplayer/SpeciesToTorp.py": '''PEBBLE = 1
+DART = 2
+WISP = 3
+kSpeciesTuple = ((0, None), (PEBBLE, "Pebble"), (DART, "Dart"), (WISP, "Wisp"))
+''',
+    # kSpeciesTuple = ((0, None), (1, "Menu")), and only compiled
+    "Multiplayer/SpeciesToSystem.pyc": pyc(
+        [op(100, 0), op(100, 1), op(102, 2), op(100, 2), op(100, 3), op(102, 2), op(102, 2),
+         op(90, 0), op(100, 1), op(83)], (0, None, 1, "Menu"), ("kSpeciesTuple",)),
+    "Multiplayer/Episode/Mission1/Mission1.py": START % ("", "", ""),
+    "Multiplayer/Episode/Mission2/Mission2.py": START % ("g_kTeamDictionary = {}\n", "", ""),
+    "ships/Heron.py": model("Heron"),
+    "ships/Copycat.py": model("Copycat"),
+    "ships/Tower.py": model("Tower"),
+    "ships/Hardpoints/HeronHP.py": ship_file(500),
+    "ships/Hardpoints/copycathp.py": ship_file(
+        1, 'if not "x" in dir(App):\n\tParentModule = __import__("ships.Hardpoints.heronhp")\n'),
+    "ships/Hardpoints/towerhp.py": ship_file(900),
+    "Tactical/Projectiles/Pebble.py": projectile("50.0", "PEBBLE"),
+    "Tactical/Projectiles/Dart.py": projectile("5.0", "DART"),
+    "Tactical/Projectiles/Wisp.py": projectile("App.Luck()", "WISP"),
+    "Systems/Menu/Menu.py": MENU,
+    "Systems/Ring/Ring.py": RING,
+    "Systems/Ring/Ring_S.py": RING_S,
+    "ships/Hardpoints/heronhp.pyc": b"no compiled file",
+}
+
+LISTS = '''import nt
+import string
+ShipListVar = []
+def Fill(Folders):
+	global ShipListVar
+	ShipListVar = []
+	for i in Folders:
+		for i in nt.listdir("scripts/Custom/Lists/" + i):
+			xi = string.split(i, ".")
+			if xi[1] == "pyc":
+				continue
+			ShipListVar.append(xi[0])
+def Old():
+	Fill(["Small", "Large"])
+def New():
+	Fill(["Large"])
+'''
+COUNTING = '''import nt
+import string
+import Custom.Lists.Lists
+kSpeciesTuple = [(None, 0, "Neutral", 0)]
+for i in Custom.Lists.Lists.ShipListVar:
+	Type = __import__("Custom.Ships." + i)
+	kSpeciesTuple.append(Type.SpeciesInfo)
+'''
+SHIP_CARD = ("from Custom.Types import *\nName = \"%s\"\nInfo = Name, SMALL, \"Blue\", 1\n"
+             "SpeciesInfo = Info\n")
+FOLDERS = {
+    **WRITTEN,
+    "Multiplayer/SpeciesToShip.py": COUNTING,
+    "Multiplayer/Episode/Mission1/Mission1.py":
+        START % ("import Custom.Lists.Lists\nCustom.Lists.Lists.Old()\n", "", ""),
+    "Multiplayer/Episode/Mission2/Mission2.py":
+        START % ("import Custom.Lists.Lists\nCustom.Lists.Lists.New()\n", "", ""),
+    "Custom/Lists/Lists.py": LISTS,
+    "Custom/Types.py": "SMALL = 1\n",
+    "Custom/Ships/Heron.py": SHIP_CARD % "Heron",
+    "Custom/Ships/Tower.py": SHIP_CARD % "Tower",
+    "Custom/Ships/apple.py": SHIP_CARD % "apple",
+    "Custom/Lists/Small/Tower.py": "", "Custom/Lists/Small/Tower.pyc": "",
+    "Custom/Lists/Small/apple.py": "",
+    "Custom/Lists/Large/Heron.py": "",
+}
+
+
+# What the game has compiled once it was started.
+STARTED = {"App.pyc": b"app", "Autoexec.pyc": b"auto", "ships/Any.pyc": b"any",
+           "mainmenu/menu.pyc": b"menu", "Multiplayer/Any.pyc": b"any"}
+
+
+def write(folder, files):
+    for name, text in {**(STARTED if files else {}), **files}.items():
+        if text is None:
+            continue
+        path = os.path.join(folder, "scripts", *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode())
+
+
+def made(files, mode="Mission1"):
+    """(report, what was written) of a game with these scripts."""
+    with tempfile.TemporaryDirectory() as folder:
+        write(os.path.join(folder, "game"), files)
+        out = os.path.join(folder, "out")
+        report = mod_data.make(os.path.join(folder, "game"), out, mode)
+        found = {}
+        for path, _, names in os.walk(out):
+            for name in names:
+                if name.endswith(".json"):
+                    full = os.path.join(path, name)
+                    with open(full, encoding="utf-8") as f:
+                        found[os.path.relpath(full, out).replace(os.sep, "/")] = json.load(f)
+        return report, found
+
+
+def stops(files, mode="Mission1"):
+    """What it says when it stops; it must not have written anything."""
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, files)
+        try:
+            mod_data.make(folder, os.path.join(folder, "out"), mode)
+        except SystemExit as e:
+            assert not os.path.exists(os.path.join(folder, "out"))
+            return str(e)
+    raise AssertionError("it went on")
+
+
+def test_a_list_written_out():
+    report, found = made(WRITTEN)
+    assert found["manifest.json"]["ships"] == ["heron", "tower"], found["manifest.json"]
+    assert found["manifest.json"]["projectiles"] == ["pebble", "dart"]
+    heron, tower = found["ships/heron/ship.json"], found["ships/tower/ship.json"]
+    assert (heron["species_id"], heron["faction"], heron["hull_hp"]) == (1, "Blue", 500.0)
+    assert tower["species_id"] == 4 and tower["flyable"] is False and "flyable" not in heron
+    assert "data_checksum" not in heron and "radius" not in heron
+    # Slot 1 has a projectile that is not there.
+    assert heron["torpedo_types"] == [1, 0] and heron["torpedo_store"] == [30, 5]
+    assert heron["pulses_single"] and not heron["phasers_single"]
+    pebble = found["projectiles/pebble.json"]
+    assert (pebble["net_type_id"], pebble["wire_kind"], pebble["damage"]) == (1, 1, 50.0)
+    for text in ("Ships: 2 of 4", "ship 2 Absent: there is no script ships.Absent",
+                 "ship 3 Copycat: it builds on another ship's file",
+                 "projectile 3 Wisp: GetDamage gives no plain number",
+                 "torpedo slot 1 has 'Lost'", "written out in the script",
+                 "Mode settings read: Mission1, Mission2. That is no promise"):
+        assert text in report, (text, report)
+    assert found["gamemodes/mission2.json"]["teams"] is True
+    assert found["gamemodes/mission1.json"]["teams"] is False
+
+
+def test_what_a_mission_is_comes_from_its_script():
+    where = "Multiplayer/Episode/Mission%d/Mission%d.py"
+    loop = "\tfor x in Shared.g_kMaps:\n\t\tkStream.WriteInt(x)\n"
+    report, found = made({**WRITTEN, **{where % (n, n): START % s for n, s in {
+        3: ("", BYTE, ""), 4: ("", loop, ""), 5: ("", "", BASE % "sBase"),
+        6: ("", "", BASE % "sMissing" + WAVES), 7: ("", "", BASE % "sOther")}.items()}})
+    modes = {n: found.get(f"gamemodes/mission{n}.json") for n in range(1, 8)}
+    assert "spectators" not in modes[1] and "starbase" not in modes[1]
+    assert modes[3]["spectators"] is True
+    assert modes[5]["starbase"] == 4 and modes[6]["starbase"] == 1, modes
+    # The server refuses these and says why: it must not start what it cannot tell a player of.
+    assert "message the server does not know" in modes[4]["unsupported"], modes[4]
+    assert "Nobody is not in the list" in modes[7]["unsupported"], modes[7]
+    assert not any("unsupported" in modes[n] for n in (1, 2, 3, 5, 6)), modes
+    for text in ("Mode settings read: Mission1, Mission2, Mission3, Mission5, Mission6.",
+                 "mission Mission4: it starts with a message",
+                 "mission Mission7: its starbase Nobody is not in the list",
+                 "Mission6: it has ships the computer flies"):
+        assert text in report, (text, report)
+    assert "Mission5: it has ships" not in report
+
+
+def test_timings_come_from_the_scripts():
+    cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
+    _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",
+                     "Custom/Autoload/Late.py":
+                     "import App\nApp.CloakingSubsystem_SetShieldDelay(0.5)\n"})
+    assert found["manifest.json"]["timings"] == {
+        "cloak_seconds": 2.0, "shields_after_cloak_seconds": 0.5,
+        "wreck_burns_seconds": 4.0, "wreck_burns_longer_seconds": 2.0}
+    report, found = made({**WRITTEN, "Custom/Autoload/Cloak.py": cloak % "App.Luck()",
+                          "Effects.py": "def ObjectExploding(pObject):\n\tpass\n"})
+    assert found["manifest.json"]["timings"] == {}
+    assert "gives CloakingSubsystem_SetCloakTime no plain number" in report
+    assert "ObjectExploding is written another way" in report
+
+
+def test_systems_get_their_own_settings_and_numbers():
+    _, found = made(WRITTEN)
+    systems = {s["name"]: s for s in found["ships/heron/subsystems.json"]}
+    assert systems["Beam"]["max_damage"] == 10.0 and systems["Cannon"]["max_damage"] == -20.0
+    assert systems["Beam"]["forward"] == [0.0, 1.0, 0.0] and "forward" not in systems["Cannon"]
+    assert systems["Cannon"]["projectile"] == "Dart"
+    # A group of weapons stands in the order only, as in the data the server is shipped with.
+    assert set(systems) == {"Hull", "Beam", "Cannon"}, systems
+    order = found["ships/heron/serialization.json"]
+    # The marker is no system and gets no number.
+    assert {s["name"]: s["part"] for e in order for s in [e, *e.get("children", [])]} == {
+        "Hull": 1, "Small Guns": 2, "Guns": 3, "Beam": 4, "Cannon": 5, "Tubes": 6}
+    parents = {e["name"]: [c["name"] for c in e.get("children", [])] for e in order}
+    assert parents["Guns"] == ["Beam"] and parents["Small Guns"] == ["Cannon"], parents
+    # Tubes has none, and the game tells of it as of any other.
+    assert [e.get("weapons") for e in order if e["name"] in ("Guns", "Tubes")] == [
+        None, "torpedo_tube"]
+
+
+def test_a_map_is_read():
+    report, found = made(WRITTEN)
+    ring = found["maps/system-1.json"]
+    assert ring["name"] == "Ring"
+    sun, first, second = ring["bodies"]
+    assert sun["radius"] == 333.0                       # 1000 / 3 as Python 1.5 has it
+    assert [first["name"], second["name"]] == ["Planet 0", "Planet 2"]
+    assert second["radius"] == 92.0 and second["position"][0] == 200.0
+    # The first two numbers of the game's generator from the seed 7.
+    assert [first["position"][1], second["position"][1]] == [61 % 50, 17422 % 50], ring
+    assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
+
+
+def test_a_map_has_the_name_the_game_gives_it():
+    def ring(name="Ring", more=""):
+        text = WRITTEN["Systems/Ring/Ring.py"].replace('"Ring"', f'"{name}"')
+        return made({**WRITTEN, "Systems/Ring/Ring.py": text.replace(
+            "\tRing_S.Initialize(pSet)\n", f"\tRing_S.Initialize(pSet)\n{more}")})
+    assert ring("The Ring")[1]["maps/system-1.json"]["name"] == "The Ring"
+    planets = ('\tfor i in range(%d):\n\t\tpPlanet = App.Planet_Create(9.0, "a.nif")\n'
+               '\t\tpSet.AddObjectToSet(pPlanet, "More %%d" %% i)\n')
+    assert len(ring(more=planets % 125)[1]["maps/system-1.json"]["bodies"]) == 128
+    for (report, found), why in ((ring("R" * 64), "its name is too long"),
+                                 (ring("R\xe9ng"), "more than plain letters"),
+                                 (ring(more=planets % 126), "129 planets, suns and asteroids")):
+        assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_a_slot_that_cannot_be_is_not_counted_up_to():
+    at = "ships/Hardpoints/HeronHP.py"
+    text = WRITTEN[at]
+    assert "SetMaxTorpedoes(1, 5)" in text, text
+    for wrong in ("1000000000, 5", "4, 5", "-1, 5", "1.5, 5", "1, 5000000"):
+        report, found = made({**WRITTEN, at: text.replace("SetMaxTorpedoes(1, 5)",
+                                                          f"SetMaxTorpedoes({wrong})")})
+        assert "ships/heron/ship.json" not in found, (wrong, report)
+
+
+def test_which_starbase_is_not_guessed():
+    head = "def CreateStarbase():\n"
+    make = "\tpBase = loadspacehelper.CreateShip(%s, None, \"Base\", \"\")\n"
+    for body, base in (('\ts = "Heron"\n\tif Shared.g_x:\n\t\ts = "Tower"\n' + make % "s", None),
+                       ('\tif Shared.g_x:\n\t\ts = "Tower"\n\telse:\n\t\ts = "Heron"\n'
+                        + make % "s", None),
+                       ('\ts = "Heron"\n\tif Shared.g_x:\n\t\tt = 1\n' + make % "s", "Heron"),
+                       ('\ts = "Heron"\n\ts = Shared.Which()\n' + make % "s", None),
+                       ('\ts = "Heron"\n\tfor s in ("Tower", "Heron"):\n\t\tpass\n'
+                        + make % "s", None),
+                       ('\ts = "Tower"\n\tif s == "Tower":\n\t\ts = "Heron"\n' + make % "s",
+                        "Heron")):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {"Mission.py": head + body, "Shared.py": "g_x = 1\n"})
+            files = Files(os.path.join(folder, "scripts"))
+            try:
+                found = mod_data.mission_script.starbase(files, files.tree("Mission"))
+            except Unreadable:
+                found = None
+            assert found == base, (body, found)
+
+
+def test_a_list_from_folders():
+    report, found = made(FOLDERS)
+    numbers = {n: found[f"ships/{n}/ship.json"]["species_id"]
+               for n in found["manifest.json"]["ships"]}
+    assert numbers == {"tower": 2, "heron": 3}, numbers     # apple is 1 and has no ship file
+    assert "ship 1 apple: there is no script" in report
+    assert "Custom/Lists: Small, Large" in report and "Mode settings read: Mission1. " in report
+    _, found = made(FOLDERS, "Multiplayer.Episode.Mission2.Mission2")
+    assert found["ships/heron/ship.json"]["species_id"] == 1
+    assert found["manifest.json"]["ships"] == ["heron"]
+
+
+def test_it_stops_where_it_does_not_know_how_the_mod_counts():
+    other = {**WRITTEN, "Multiplayer/SpeciesToShip.py":
+             "import App\nkSpeciesTuple = App.AskSomebody()\n"}
+    assert "in a way this tool does not know" in stops(other)
+    other["Multiplayer/SpeciesToShip.py"] = 'kSpeciesTuple = ((None, 0), "Heron")\n'
+    assert "a list of another kind" in stops(other)
+    assert "no mission 9" in stops(WRITTEN, "9")
+    assert "no scripts folder" in stops({})
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, WRITTEN)
+        try:
+            mod_data.make(folder, folder)
+            raise AssertionError("it wrote over a folder in use")
+        except SystemExit as e:
+            assert "something in it already" in str(e)
+
+
+def test_a_game_that_was_never_started_is_refused():
+    for name, where in (("App.pyc", "scripts/App.pyc"), ("mainmenu/menu.pyc", "scripts/mainmenu"),
+                        ("Multiplayer/Any.pyc", "scripts/Multiplayer")):
+        why = stops({**{k: v for k, v in WRITTEN.items() if name[:4] not in k
+                        or k.endswith(".py")}, name: None})
+        assert why.startswith(f"{where} is not there") and "start the game once" in why, why
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"mainmenu/New.py": "", "mainmenu/menu.py": "", "ships/any.py": "",
+                       "mainmenu/deeper/Not.py": "", "ships/Deeper/Too.py": ""})
+        assert mod_data.uncompiled(folder) == ["scripts/ships/Deeper/Too.py",
+                                               "scripts/mainmenu/New.py"]
+    assert "the game has not compiled them yet" in made(WRITTEN)[0]
+
+
+def test_ships_of_like_names_get_a_folder_each():
+    taken = set()
+    given = [mod_data.own_folder(name, number, taken) for number, name in enumerate(
+        ("Ship!", "Ship-3", "Ship?", "SHIP", "Ship-4", "Ship-3", "?"), 1)]
+    assert given[:2] == ["ship", "ship-3"] and len(set(given)) == 7 == len(taken), given
+
+
+def test_the_hashes_are_those_of_the_game():
+    _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x"})
+    hashes = found["hashes.json"]
+    assert hashes["version_string_hash"] == "0x7E0CE243"
+    assert [d["path"] for d in hashes["directories"]] == [
+        "scripts", "scripts", "scripts/ships", "scripts/mainmenu", "scripts/Multiplayer"]
+    with open(os.path.join(HERE, "..", "manifests", "vanilla-1.1.json"), encoding="utf-8") as f:
+        shipped = json.load(f)["directories"]
+    assert [d["dir_name_hash"] for d in hashes["directories"]] == [
+        d["dir_name_hash"] for d in shipped]
+    assert [f["filename"] for f in hashes["directories"][0]["files"]] == ["App.pyc"]
+    assert hashes["directories"][2]["subdirs"][0]["files"][0]["filename"] == "heronhp.pyc"
+
+
+def read(text, call="Go", **files):
+    """What Go() of this script gives."""
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"Systems/A/A.py": text, **files})
+        reader = Reader(Files(os.path.join(folder, "scripts")), {}, ("Systems",), 200_000)
+        return reader.ask("Systems", "A", "A", call=call)
+
+
+def test_the_reader_reckons_as_the_game_does():
+    assert read("def Go(a = 7):\n\treturn a / 2, 7.0 / 2, -a % 4, 'n%02d' % a\n") == (
+        3, 3.5, 1, "n07")
+    assert read("k = []\ndef Go():\n\tk.append(1, 'b')\n\tk.append(2)\n\treturn k\n") == [
+        (1, "b"), 2]
+    assert read("def Go():\n        i = 0\n\twhile 1:\n\t\ti = i + 1\n"
+                "\t\tif i > 5: break\n\treturn i\n") == 6
+    assert read("def Go():\n\ttry:\n\t\timport Nowhere\n\texcept ImportError, e:\n"
+                "\t\tprint 'none'\n\t\treturn `5` <> '5'\n") == 0
+
+
+def test_old_words_in_a_text_are_only_text():
+    assert read("def Go():\n\tprint 'x'  # don't\n"
+                "\treturn '0123', \"a <> `b`\", 'it\\'s 010', 010 <> 8, `7`\n") == (
+        "0123", "a <> `b`", "it's 010", 0, "7")
+    assert read("def Go():\n\ta = '''one\n0123 <> two'''\n\tprint '''three\nfour'''\n"
+                "\treturn a, \"'\", 010, \"'\"  # 010 <> \"\n") == (
+        "one\n0123 <> two", "'", 8, "'")
+
+
+def test_the_reader_has_no_way_out():
+    with tempfile.TemporaryDirectory() as folder:
+        mark = os.path.join(folder, "mark").replace("\\", "/")
+        attempts = [
+            f"return open('{mark}', 'w')", f"exec \"open('{mark}', 'w')\"\n\treturn Gone",
+            f"import os\n\treturn os.system('echo > {mark}').x + 1",
+            "import nt\n\treturn nt.listdir('C:/')", "import nt\n\treturn nt.listdir('/')",
+            "import nt\n\treturn nt.listdir('scripts/../..')",
+            "import nt\n\treturn nt._files", "return ().__class__", "return eval('1')",
+            "return getattr(1, 'real')", "import sys\n\treturn 1", "return ([], 'pop')()",
+            "return __import__('subprocess')", "return Go.node", "return 'a'.join",
+            # and none to keep it busy or to fill the memory
+            "while 1: pass", "return Go()", "return range(1000000000)", "return 9 ** 9 ** 9",
+            "return '%999999999d' % 1", "return '%*d' % (99999999, 1)",
+            "a = 'a'\n\twhile 1: a = a + a", "a = [1]\n\twhile 1: a = a + a",
+            "a = [1]\n\tfor i in a: a.append(i)",
+            "a = 3\n\twhile 1: a = a * a",
+            "import string\n\ta = ['a' * 90000] * 90000\n\treturn string.join(a, '')",
+            "a = b = (1,)\n\tfor i in range(99): a, b = (a, a), (b, b)\n\treturn a == b",
+            "a = b = (1,)\n\tfor i in range(99): a = (a, a)\n\treturn {a: 1}",
+        ]
+        for text in attempts:
+            began = time.monotonic()
+            try:
+                found = read(f"def Go():\n\t{text}\n")
+            except Unreadable:
+                found = None
+            assert found is None, (text, found)
+            assert time.monotonic() - began < 10, text
+            assert not os.path.exists(mark), text
+
+
+def test_scripts_as_they_come_back_from_compiled_files():
+    text = script_reader.named_imports("import A.B\n# imports x\n# imports y\nk = 1\n")
+    assert text == "from A.B import x, y\nk = 1\n", text
+    tree = script_reader.parsed("def Empty(p):\ndef Next():\n\treturn 1\ndef Last():\n", "x")
+    assert [n.name for n in tree.body] == ["Empty", "Next", "Last"]
+
+
+def main():
+    tests = [f for name, f in sorted(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+        print(f"  ok  {test.__name__}")
+    print(f"{len(tests)}/{len(tests)} passed")
+
+
+if __name__ == "__main__":
+    main()

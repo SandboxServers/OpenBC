@@ -329,6 +329,7 @@ class App:
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64         # a page asks for much at once; what finds no place is refused
     # On Windows a second server could otherwise take the same port without a word.
     allow_reuse_address = os.name != 'nt'
 
