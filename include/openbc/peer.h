@@ -59,6 +59,7 @@ typedef struct {
     i32               object_id;       /* Player's ship object ID (-1 if none) */
     u32               connect_time;    /* GetTickCount() when peer connected */
     u32               connect_key;     /* The client's random number for this attempt */
+    u32               said_ip;         /* the address its connect said it has */
     u32               state_time;      /* When it began to wait, or was refused */
     char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
