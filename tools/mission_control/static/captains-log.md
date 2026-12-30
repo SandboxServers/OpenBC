@@ -1031,3 +1031,12 @@ The box that asks you is the original's own, written long ago for any file from 
 > The restarts were flown at normal speed, but without a picture. We haven't tried them with games that draw.
 
 > A smaller one: on a server that had stood empty for over an hour, a burning wreck could keep a seat to itself. It has given it up.
+
+## pr 266 | open | 2026-12-30T17:39Z | Shields up at the door
+= A server now stands up better to nonsense, floods and people who begin to join and never finish.
+
+Every starbase gets them sooner or later. Somebody hails you in gibberish. Somebody hails you a thousand times. And somebody asks for a berth, gets halfway through the airlock, and just stands there.
+
+None of that should bother the captains who came to fly. So the door has become sturdier.
+
+> That's all we'll say about this one. A door is no better for having its lock described.
