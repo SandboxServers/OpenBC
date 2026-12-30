@@ -50880,5 +50880,3767 @@
     ],
     "menus": true
    }
+  ],
+  "ownalphaon": [
+   {
+    "version": 1,
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "about": "Alpha's Bird of Prey fires at a standing and a circling target while others fight around; others' shots go by name to it. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 10,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 0 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "60 -80 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "server args": [
+      "--named-shots-after",
+      "0",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "limits": {},
+     "tick report": true
+    },
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 8,45,0 0 Delta 127.0.0.13",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy -30,80,0 0 Echo 127.0.0.14 circle",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 0,-300,0 0 Golf 127.0.0.15",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 40,-300,0 0 Foxtrot 127.0.0.16 attack Golf",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 250,0,0 0 Hotel 127.0.0.17",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 290,0,0 0 India 127.0.0.18 attack Hotel",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Delta",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Echo",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "ownalphaoff": [
+   {
+    "version": 1,
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "about": "Alpha's Bird of Prey fires at a standing and a circling target while others fight around; others' shots go as they are. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 10,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 0 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "60 -80 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "server args": [],
+     "limits": {},
+     "tick report": true
+    },
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 8,45,0 0 Delta 127.0.0.13",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy -30,80,0 0 Echo 127.0.0.14 circle",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 0,-300,0 0 Golf 127.0.0.15",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 40,-300,0 0 Foxtrot 127.0.0.16 attack Golf",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 250,0,0 0 Hotel 127.0.0.17",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 290,0,0 0 India 127.0.0.18 attack Hotel",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Delta",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Echo",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "ownbetaon": [
+   {
+    "version": 1,
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "about": "Beta's Bird of Prey fires at a standing and a circling target while others fight around; others' shots go by name to it. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 10,
+     "Alpha": {
+      "ship": 5,
+      "at": "60 -80 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 0 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "server args": [
+      "--named-shots-after",
+      "0",
+      "--named-shots-player",
+      "Beta"
+     ],
+     "limits": {},
+     "tick report": true
+    },
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 8,45,0 0 Delta 127.0.0.13",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy -30,80,0 0 Echo 127.0.0.14 circle",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 0,-300,0 0 Golf 127.0.0.15",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 40,-300,0 0 Foxtrot 127.0.0.16 attack Golf",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 250,0,0 0 Hotel 127.0.0.17",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 290,0,0 0 India 127.0.0.18 attack Hotel",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Delta",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Echo",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "ownbetaoff": [
+   {
+    "version": 1,
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "about": "Beta's Bird of Prey fires at a standing and a circling target while others fight around; others' shots go as they are. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 10,
+     "Alpha": {
+      "ship": 5,
+      "at": "60 -80 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 0 0",
+      "team": 0,
+      "paths": 1,
+      "tubes": 1
+     },
+     "server args": [],
+     "limits": {},
+     "tick report": true
+    },
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 8,45,0 0 Delta 127.0.0.13",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy -30,80,0 0 Echo 127.0.0.14 circle",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 0,-300,0 0 Golf 127.0.0.15",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 40,-300,0 0 Foxtrot 127.0.0.16 attack Golf",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 250,0,0 0 Hotel 127.0.0.17",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "crowd 1 4000 galaxy 290,0,0 0 India 127.0.0.18 attack Hotel",
+      "watch": 5,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Delta",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Delta 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Delta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Echo",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host hull Echo 15000",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta face Echo",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 1",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 1",
+      "watch": 30,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire primary 0",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta fire tertiary 0",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
