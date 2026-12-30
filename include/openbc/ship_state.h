@@ -30,12 +30,18 @@
 #define BC_DRAW_INTERVAL 0.33f
 #define BC_DRAW_FRAME    (1.0f / 60.0f)
 
+#define BC_PLACE_WARPING 0xFF
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
     u8         owner_slot;
     u8         team_id;
     char       player_name[34];      /* BC_PLAYER_NAME_SIZE */
+    /* Where on the map the ship is: 0 the place the map starts in, another number after
+     * a warp (Albirea, Poseidon), BC_PLACE_WARPING on the way. Compare two only with
+     * bc_same_place(). */
+    u8         place;
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
@@ -153,6 +159,14 @@ typedef struct {
     i32        repair_subsys_obj_id;  /* the repair subsystem's object ID (-1 if none) */
     u32        instance;              /* telemetry: this ship's number, never used again */
 } bc_ship_state_t;
+
+/* Whether two things at these places can meet: see, hit, bump or hurt each other. A
+ * ship on the way to another place meets nothing. */
+static inline bool bc_places_meet(u8 a, u8 b) { return a == b && a != BC_PLACE_WARPING; }
+static inline bool bc_same_place(const bc_ship_state_t *a, const bc_ship_state_t *b)
+{
+    return bc_places_meet(a->place, b->place);
+}
 
 /* Initialize a ship state from registry class data.
  * Sets full HP on hull, shields, all subsystems. */
