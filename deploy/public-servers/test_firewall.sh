@@ -84,7 +84,22 @@ mkdir /run/bin
 printf '#!/bin/sh\necho "$*" >> /run/systemctl.log\n' > /run/bin/systemctl
 chmod +x /run/bin/systemctl
 export PATH=/run/bin:$PATH OPENBC_INSTALL_DIR=/run/etc OPENBC_SYSTEMD_DIR=/run/units
-apply() { OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 sh /t/firewall.sh apply; }
+apply() { OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 OPENBC_KEEP_OUT_UID=1001 sh /t/firewall.sh apply; }
+# A server published on an address of the host, as Docker does it: the address is rewritten
+# to the container's before the OUTPUT filter sees it.
+publish() { iptables -t nat -A OUTPUT -d 203.0.113.1 -p udp --dport 7000 -j DNAT --to-destination 172.16.221.2:7000; }
+# from the host: $1 open or shut, $2 the user id, $3 the address
+host() {
+    if setpriv --reuid $2 --regid $2 --clear-groups python3 /run/ask.py udp $3 7000; then got=open; else got=shut; fi
+    [ $got = $1 ] || { echo "FAIL: user $2 to $3 is $got, should be $1"; bad=1; }
+}
+kept_out() {
+    host shut 1001 172.16.221.2         # straight to the container
+    host shut 1001 203.0.113.1          # by the published address
+    host open 1001 203.0.113.2          # that user's other traffic is left alone
+    host open 0 172.16.221.2            # Docker's own, and everybody else
+    host open 1002 203.0.113.1
+}
 check() { [ "$1" = yes ] || { echo "FAIL: $2"; bad=1; }; }
 closed() {
     everything shut
@@ -102,10 +117,13 @@ iptables -I FORWARD -j DOCKER-USER
 iptables -A DOCKER-USER -s 10.200.0.0/16 -j DROP
 iptables -A INPUT -p tcp --dport 9999 -j ACCEPT
 iptables-save | grep '^-A' | sort > /run/before
+publish
+host open 1001 203.0.113.1              # without the rules it gets there: else the test sees nothing
 
 apply
 apply                                   # twice does no harm
 closed
+kept_out
 [ "$(iptables -S DOCKER-USER | grep -c OPENBC)" = 1 ] && r=yes || r=no; check $r "the jump is there more than once"
 grep -q 'enable openbc-firewall.service' /run/systemctl.log && r=yes || r=no; check $r "the unit is not enabled"
 grep -q '^Before=docker.service' /run/units/openbc-firewall.service && r=yes || r=no; check $r "the unit is not before Docker"
@@ -117,6 +135,7 @@ iptables -F; iptables -X
 everything open
 env -i PATH=$PATH $(sed -n 's/^ExecStart=//p' /run/units/openbc-firewall.service)
 closed
+kept_out
 
 # a second apply that fails leaves the rules that were there
 OPENBC_BLOCK=not-a-network sh /t/firewall.sh apply 2>/dev/null && r=no || r=yes; check $r "a bad setting was taken"
@@ -137,6 +156,9 @@ iptables -A INPUT -p tcp --dport 9999 -j ACCEPT
 apply
 sh /t/firewall.sh remove
 everything open
+publish
+host open 1001 203.0.113.1
+iptables -t nat -F
 iptables-save | grep '^-A' | sort > /run/after
 diff /run/before /run/after && r=yes || r=no; check $r "somebody else's rules are not as before"
 [ ! -e /run/units/openbc-firewall.service ] && r=yes || r=no; check $r "remove leaves the unit"

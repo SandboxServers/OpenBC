@@ -9,6 +9,9 @@
 #   OPENBC_BLOCK      further networks to keep the servers out of, such as a colo's own
 #                     public ranges, separated by blanks
 #   OPENBC_TELEMETRY  <address>:<port> the telemetry is sent to (TCP)
+#   OPENBC_KEEP_OUT_UID  a user id whose programs on this host must not reach the servers,
+#                     such as a test farm's games on the host's network. Loopback addresses
+#                     are not covered: publish the servers on another one.
 #
 # Never a moment without rules: a first DROP goes in before anything else, the full rules
 # then replace it in one step (iptables-restore), and whatever fails on the way leaves the
@@ -39,6 +42,10 @@ rules() {
     echo '*filter'
     echo ':OPENBC-OUT - [0:0]'          # through the host, to elsewhere
     echo ':OPENBC-HOST - [0:0]'         # to the host itself
+    echo ':OPENBC-KEEP - [0:0]'         # from the host's own programs to the servers
+    # OUTPUT sees the address after Docker has rewritten a published one to the container's.
+    [ -z "${OPENBC_KEEP_OUT_UID:-}" ] ||
+        echo "-A OPENBC-KEEP -m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
     for chain in OPENBC-OUT OPENBC-HOST; do
         echo "-A $chain -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
         [ -z "${OPENBC_TELEMETRY:-}" ] ||
@@ -58,7 +65,9 @@ load() {
     ipt -C FORWARD -j DOCKER-USER 2>/dev/null || ipt -I FORWARD 1 -j DOCKER-USER
     jump DOCKER-USER OPENBC-OUT
     jump INPUT OPENBC-HOST
-    rules | iptables-restore -w 10 --noflush        # both chains at once, or neither
+    ipt -N OPENBC-KEEP 2>/dev/null || ipt -S OPENBC-KEEP >/dev/null
+    ipt -C OUTPUT -d $from -j OPENBC-KEEP 2>/dev/null || ipt -I OUTPUT 1 -d $from -j OPENBC-KEEP
+    rules | iptables-restore -w 10 --noflush        # all chains at once, or none
 }
 
 install_unit() {
@@ -67,6 +76,7 @@ install_unit() {
     {
         printf "OPENBC_BLOCK='%s'\n" "${OPENBC_BLOCK:-}"
         printf "OPENBC_TELEMETRY='%s'\n" "${OPENBC_TELEMETRY:-}"
+        printf "OPENBC_KEEP_OUT_UID='%s'\n" "${OPENBC_KEEP_OUT_UID:-}"
     } > "$keep/firewall.env.new"
     mv "$keep/firewall.env.new" "$keep/firewall.env"
     cat > "$units/$unit" <<UNIT
@@ -95,7 +105,8 @@ remove() {
     rm -f "$keep/firewall.sh" "$keep/firewall.env"
     while ipt -D DOCKER-USER -s $from -j OPENBC-OUT 2>/dev/null; do :; done
     while ipt -D INPUT -s $from -j OPENBC-HOST 2>/dev/null; do :; done
-    for chain in OPENBC-OUT OPENBC-HOST; do
+    while ipt -D OUTPUT -d $from -j OPENBC-KEEP 2>/dev/null; do :; done
+    for chain in OPENBC-OUT OPENBC-HOST OPENBC-KEEP; do
         ipt -F $chain 2>/dev/null || continue
         ipt -X $chain
     done
@@ -105,6 +116,6 @@ case "${1:-}" in
     apply) load; install_unit ;;
     boot) load ;;
     remove) remove ;;
-    show) ipt -S OPENBC-OUT; ipt -S OPENBC-HOST ;;
+    show) ipt -S OPENBC-OUT; ipt -S OPENBC-HOST; ipt -S OPENBC-KEEP ;;
     *) echo "usage: sh firewall.sh apply | remove | show" >&2; exit 2 ;;
 esac

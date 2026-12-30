@@ -84,13 +84,16 @@ Docker alone does not keep them off the host's networks. **Run as root on the ho
 It lets them reach the internet and, if set, the telemetry, and nothing on a private network
 or on the host. Set `OPENBC_BLOCK` in `firewall.env` to any public ranges of the same site,
 and `OPENBC_TELEMETRY=<address>:<port>`.
+`OPENBC_KEEP_OUT_UID=<user id>` keeps that user's programs on the host from reaching the
+servers, for a test farm whose games run on the host's network; it does not cover loopback
+addresses.
 
 `apply` also installs `openbc-firewall.service`, which sets the rules at every boot before Docker
 starts, from its own copy in `/etc/openbc-firewall`; run `apply` again after changing a setting.
 There is no moment without rules: the new ones replace the old in one step, and what fails on
 the way leaves the containers cut off or with the rules they had. `sh firewall.sh remove` takes
-rules and unit away. It adds two chains, `OPENBC-OUT` and `OPENBC-HOST`, and a jump into each
-for the servers' own subnet; on a host that runs other services, compare `iptables-save` before
+rules and unit away. It adds three chains, `OPENBC-OUT`, `OPENBC-HOST` and `OPENBC-KEEP`,
+and a jump into each for the servers' own subnet; on a host that runs other services, compare `iptables-save` before
 and after.
 
 ## Updating, and going back
