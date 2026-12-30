@@ -874,9 +874,12 @@ class Reading(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
             with open(os.path.join(d, 'status.json'), 'w', encoding='utf-8') as f:
-                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs}, f)
+                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs, 'room': {'drive': 'X:', 'free gb': 9, 'state': 'stop'}}, f)
             got = flights.Flights(c).look({}, [])
-            machine = machines.farm(c)['machines'][0]
+            farm = machines.farm(c)
+        machine = farm['machines'][0]
+        self.assertIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': farm}, now)])
+        self.assertNotIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': dict(farm, room=None)}, now)])
         by = {j['name']: j for q in got['queues'] for j in q['jobs']}
         self.assertEqual({k: j['state'] for k, j in by.items()}, {'fly': 'run', 'pack': 'home', 'wait': 'home', 'send': 'home', 'held': 'home',
                                                                   'old': 'late', 'odd': 'late', 'new': 'run'})
@@ -1270,7 +1273,7 @@ class Telemetry(unittest.TestCase):
                 if 'store_forecast' in q or 'lost_by_session' in q:
                     raise urllib.error.HTTPError('http://store.invalid', code, 'no', {}, None)
                 row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0', 'checked': 0}
-                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED, telemetry.TALLY) else [row]}).encode())
+                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED, telemetry.TALLY, telemetry.WATCH, telemetry.LACKING) else [row]}).encode())
             return answer
         got = telemetry.look(self.path, ask(404))
         self.assertIsNone(got['hours_left'])
@@ -1288,7 +1291,9 @@ class Telemetry(unittest.TestCase):
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
                    telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1', 'checked': 50}],
-                   telemetry.TALLY: [{'state': 4, 'runs': '5700'}, {'state': 1, 'runs': '7'}]}
+                   telemetry.TALLY: [{'state': 4, 'runs': '5700', 'newest': 95}, {'state': 1, 'runs': '7', 'newest': 40}],
+                   telemetry.WATCH: [sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
+                   telemetry.LACKING: [{'run': 'torn', 'source': 'bot', 'told': '200', 'missing': '26', 'lost': '0', 'away': '26', 'last': 90}]}
 
         def ask(request, timeout):
             got = answers[request.data.decode()]
@@ -1304,9 +1309,16 @@ class Telemetry(unittest.TestCase):
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:unchecked', 'sending:buffer'])
         self.assertEqual(list(alarms.of_sending({}, 0)), [])
+        # The list for the page is full of old flights with holes: neither the alarms nor the newest word go by it.
+        answers[telemetry.SENDERS] = [sender(f'old{i}', missing='9', last=5) for i in range(telemetry.SHOWN)]
+        full = telemetry.health(self.path, ask)
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': full}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
+        self.assertEqual((full['newest'], full['runs'][0]['last']), (95, 5))
+        answers[telemetry.TALLY] = []
+        self.assertIsNone(telemetry.health(self.path, ask)['newest'])
         answers[telemetry.KEPT] = None                                      # one question too big for the store: the rest is told
         got = telemetry.health(self.path, ask)
-        self.assertEqual((got['kept'], got['damaged'], len(got['runs'])), (None, None, 4))
+        self.assertEqual((got['kept'], got['damaged'], len(got['runs'])), (None, None, telemetry.SHOWN))
         self.assertIn('sending:kept', [a['key'] for a in alarms.of_sending({'sending': got}, 100)])
 
     def test_rows_lost_and_rows_not_arrived_are_two_things(self):
@@ -1326,7 +1338,7 @@ class Telemetry(unittest.TestCase):
 
         def keys(now):
             runs = [{'run': p['run'], 'last': p['last'], 'senders': [dict(p, state=telemetry.state_of(p))]} for p in senders]
-            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'lost': telemetry.losses(senders, told)}}, now)]
+            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'watch': [p for r in runs for p in r['senders']], 'lost': telemetry.losses(senders, told)}}, now)]
         self.assertEqual((keys(100), keys(9999)), (['sending:lost'], []))
         senders[-1]['ahead'] = 4500                                    # it cannot be known whether it still sends
         self.assertEqual(keys(9999), ['sending:clock'])
