@@ -490,6 +490,28 @@ void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
         g_round_end_time += now - before + dropped;     /* the time that went by */
 }
 
+f32 bc_tick_game_clock(bc_match_clock_t *clock, u32 elapsed_ms)
+{
+    const f32 dropped = bc_match_clock_restart_if_idle(clock, bc_people_present());
+    bc_game_clock_restarted(dropped);
+    const f32 before = g_game_time;
+    g_game_time = bc_match_clock_advance(clock, elapsed_ms);
+    bc_hold_round_clock(before, g_game_time, dropped);
+    return dropped;
+}
+
+/* Only once the clock reads anew: leaving, a captain's ship becomes a wreck with a
+ * time to burn out by. */
+void bc_restart_captains(void)
+{
+    const int seats = bc_captains_seats();
+    if (seats <= 0) return;
+    bc_captains_change(seats);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+            bc_handle_peer_disconnect(i, false);
+}
+
 void bc_check_time_limit(void)
 {
     if (bc_captains_alone()) return;

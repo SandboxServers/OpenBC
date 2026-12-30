@@ -3728,6 +3728,30 @@ TEST(captains_alone_do_not_keep_the_match_clock_old)
     ASSERT(clock.ms == BC_MATCH_CLOCK_MAX_IDLE_MS);
 }
 
+TEST(a_captains_wreck_from_the_restart_burns_no_longer_than_any)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    g_clear_wrecks = true;
+    ASSERT(bc_captains_prepare(1));
+    bc_peer_t *p = &g_peers.peers[1];
+    p->captain = true;
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    g_peers.peers[2].state = PEER_EMPTY;
+
+    bc_match_clock_t clock = { BC_MATCH_CLOCK_MAX_IDLE_MS };
+    g_game_time = (f32)(BC_MATCH_CLOCK_MAX_IDLE_MS / 1000u);
+    ASSERT(bc_tick_game_clock(&clock, 33) > 0.0f);
+    ASSERT(g_game_time < 1.0f);
+    bc_restart_captains();
+    ASSERT(g_peers.peers[1].state == PEER_EMPTY);
+    const f32 left = bc_seat_wreck_seconds(1);
+    ASSERT(left > 0.0f && left < 60.0f);        /* not the hour the old clock was ahead */
+    ASSERT(bc_captains_prepare(0));
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
@@ -3839,4 +3863,5 @@ TEST_MAIN_BEGIN()
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
+    RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
 TEST_MAIN_END()
