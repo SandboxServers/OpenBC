@@ -349,6 +349,8 @@ static void sync_peer_score_slot(int slot)
     g_peers.peers[slot].deaths = g_player_deaths[slot];
 }
 
+static bool owes_end(int slot);       /* who plays on, not yet told that the round ended */
+
 static void clear_target_damage_ledger(int target_slot)
 {
     if (target_slot < 0 || target_slot >= BC_SHIP_SLOTS) return;
@@ -364,6 +366,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
     if (attacker_slot <= 0 || attacker_slot >= BC_MAX_PLAYERS) return;
     if (target_slot <= 0 || target_slot >= BC_SHIP_SLOTS) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
+    if (owes_end(attacker_slot)) return;
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
     shield_damage *= mod;
@@ -394,11 +397,21 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
     g_gone_damage[target_slot][number] += shields + hull;
 }
 
-static void send_end_game(i32 reason)
+static bool end_held_back(int slot, i32 reason);
+
+static void send_end_game_to(int slot, i32 reason)
 {
     u8 eg[8];
     int eglen = bc_build_end_game(eg, sizeof(eg), reason);
-    if (eglen > 0) bc_send_to_all(eg, eglen, true);
+    if (eglen > 0) bc_queue_reliable(slot, eg, eglen);
+}
+
+/* The end of a round, to everybody in the game; to who is in warp once that is over. */
+static void send_end_game(i32 reason)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME && !end_held_back(i, reason))
+            send_end_game_to(i, reason);
 }
 
 static void end_game_locked(i32 reason, const char *why)
@@ -718,6 +731,12 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
      * loss at all, of who leaves with a ship neither. */
     if (g_base_lost) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
+    /* Who was in warp at the end plays on only because we hold "game over" back from
+     * them: what they do or suffer meanwhile is no part of the result. */
+    if (owes_end(victim_slot) || owes_end(killer_slot)) {
+        clear_target_damage_ledger(victim_slot);
+        return;
+    }
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
@@ -1304,8 +1323,6 @@ static void reset_round_for_restart(void)
  * nobody has been in warp for a while. A change of map 3.2 s after a ship arrived still
  * froze its game, 3.4 s did not (undrawn games, 8 flights). */
 #define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
-#define WARP_SHORT_SEC    5.0f      /* what will do after WARP_EASE_SEC */
-#define WARP_EASE_SEC    30.0f
 #define WARP_WARN_SEC    80.0f
 #define WARP_REMOVE_SEC  90.0f      /* who has warped again and again is removed */
 
@@ -1318,6 +1335,9 @@ static struct {
     bool warped;                    /* since the last new round */
     f32  since;                     /* seconds since it was last between places */
     int  warps;                     /* begun while the round waited, one under way too */
+    bool owed_end;                  /* the end of the round is still to be sent */
+    i32  owed_to;                   /* that player's number: the seat may change hands */
+    i32  end_reason;
 } g_warper[BC_MAX_PLAYERS];
 
 static bool in_the_game(int slot)
@@ -1342,11 +1362,36 @@ static bool warp_settled(int slot, f32 seconds)
 
 static bool nobody_in_warp(void)
 {
-    const f32 need = g_round_waits && g_round_waited >= WARP_EASE_SEC ? WARP_SHORT_SEC
-                                                                    : WARP_SETTLED_SEC;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (!warp_settled(i, need)) return false;
+        if (!warp_settled(i, WARP_SETTLED_SEC)) return false;
     return true;
+}
+
+/* "Game over" in mid-warp stops a player's game as a restart does. */
+static bool end_held_back(int slot, i32 reason)
+{
+    if (somebody_warping(slot)) {           /* begun since the last tick, perhaps */
+        g_warper[slot].warped = true;
+        g_warper[slot].since = 0.0f;
+    }
+    g_warper[slot].owed_end = !warp_settled(slot, WARP_SETTLED_SEC);
+    g_warper[slot].owed_to = bc_player_id_of(&g_player_ids, slot);
+    g_warper[slot].end_reason = reason;
+    return g_warper[slot].owed_end;
+}
+
+static bool owes_end(int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && g_warper[slot].owed_end && in_the_game(slot) &&
+           g_warper[slot].owed_to == bc_player_id_of(&g_player_ids, slot);
+}
+
+static void send_owed_end(int slot)
+{
+    const bool owed = owes_end(slot);
+    g_warper[slot].owed_end = false;
+    if (!owed) return;
+    send_end_game_to(slot, g_warper[slot].end_reason);
 }
 
 static void watch_warps(f32 dt)
@@ -1365,6 +1410,7 @@ static void watch_warps(f32 dt)
             g_warper[i].since += dt;
         }
         g_warper[i].warping = warping;
+        if (warp_settled(i, WARP_SETTLED_SEC)) send_owed_end(i);
     }
 }
 
@@ -1426,6 +1472,8 @@ static void start_new_round(bool may_change_map)
         return;
     }
     g_round_waits = false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (in_the_game(i)) send_owed_end(i);       /* ahead of the restart */
     memset(g_warper, 0, sizeof(g_warper));
 
     /* On another map: the players hear of it first, so that the restart takes them
@@ -1490,7 +1538,7 @@ static void tick_waiting_round(f32 dt)
     g_round_waited += dt;
     if (!nobody_in_warp() && g_round_waited >= WARP_REMOVE_SEC) {
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-            if (g_warper[i].warps < 2 || warp_settled(i, WARP_SHORT_SEC)) continue;
+            if (g_warper[i].warps < 2 || warp_settled(i, WARP_SETTLED_SEC)) continue;
             char line[96];
             snprintf(line, sizeof(line), "%s is removed, so the new round can start.",
                      peer_name(i));
