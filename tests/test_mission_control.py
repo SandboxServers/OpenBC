@@ -1433,7 +1433,7 @@ class Battle(unittest.TestCase):
         self.assertEqual((d['modded'], [p['classes'] for p in d['players']]), ('A Mod 1.0', [['Galaxy'], ['ship type 3']]))
         self.assertTrue(d['systems'])
         shown = battle.public(d)
-        self.assertEqual((shown['modded'], shown['systems']), ('A Mod 1.0', {}))        # the mod's names of parts stay here
+        self.assertEqual((shown['modded'], shown['systems']), ('A Mod 1.0', None))        # the mod's names of parts stay here
         self.assertEqual(battle.Battles(self.path, self.ask).get('run-1', 0.0)['ships'][1]['class'], 'ship type 3')
         self.mod = ''
         d = battle.Battles(self.path, self.ask).get('run-1')

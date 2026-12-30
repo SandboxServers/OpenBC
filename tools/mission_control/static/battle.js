@@ -120,6 +120,7 @@ function shipAt(s, t) {
   const jump = Math.hypot(p.n[1] - p.r[1], p.n[2] - p.r[2], p.n[3] - p.r[3]) > 30 * Math.max(1, B.d.step); if (jump) p.f = 0;       // set to another place, not flown there
   return {x: mix(p, 1), y: mix(p, 2), z: mix(p, 3), f: [mix(p, 4), mix(p, 5), mix(p, 6)], speed: p.r[7], cloak: p.r[8], dying: p.r[9], hull: p.r[10], shields: p.r.slice(11, 17), battery: p.r[17]};
 }
+const systemsTold = k => !!B.d.systems?.[k]?.length;
 function systemsAt(k, t) {
   const now_ = {}; for (const [at_, what] of B.d.systems?.[k] || []) { if (at_ > t) break; Object.assign(now_, what); }
   return now_;
@@ -267,7 +268,7 @@ function battleCards() {
     const sys = Object.entries(systemsAt(s.key, B.t)).filter(([n, v]) => v < 100 && n !== 'Hull').sort((a, b) => a[1] - b[1]), off = sys.filter(x => x[1] <= 0).length;
     return `<button type="button" class="bship ${B.follow === s.key ? 'on' : ''}" data-k="${s.key}" data-f="bc${s.key}" aria-pressed="${B.follow === s.key}"><b><i style="background:${c}"></i>${esc(shipName(s))}</b><span class="num">${q.dying > 0 ? 'burning' : `hull ${Math.round(q.hull)} %`}</span>
       ${bar(q.hull, c)}<span class="faces" role="img" aria-label="shields: ${FACE.map((f, i) => `${f} ${Math.round(q.shields[i] ?? 0)} %`).join(', ')}">${FACE.map((f, i) => `<span><i style="height:${q.shields[i] ?? 0}%"${q.shields[i] < 25 ? ' class="low"' : ''}></i><em>${f}</em></span>`).join('')}</span>
-      <span class="dim sys">${p.who ? esc(p.who) + ' · ' : ''}${q.cloak > 0 ? 'cloaked · ' : ''}${sys.length ? `${off ? `${off} system${off > 1 ? 's' : ''} out · ` : ''}worst: ${esc(sys[0][0])} ${Math.round(sys[0][1])} %` : 'every system whole'}</span></button>`;
+      <span class="dim sys">${p.who ? esc(p.who) + ' · ' : ''}${q.cloak > 0 ? 'cloaked · ' : ''}${sys.length ? `${off ? `${off} system${off > 1 ? 's' : ''} out · ` : ''}worst: ${esc(sys[0][0])} ${Math.round(sys[0][1])} %` : B.d.systems === null ? 'systems not shown for a mod' : systemsTold(s.key) ? 'every system whole' : 'systems not told'}</span></button>`;
   }).join('');
   const box = $('#bships'); if (box.dataset.was === html) return; const f = document.activeElement?.dataset?.f; box.innerHTML = html; box.dataset.was = html; if (f?.startsWith('bc')) box.querySelector(`[data-f="${f}"]`)?.focus();
 }

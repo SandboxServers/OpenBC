@@ -423,7 +423,7 @@ def public(d):
         return None
     d = dict(d, ships=[dict(s, name='') for s in d['ships']], players=[dict(p, name='', who='') for p in d.get('players', [])])
     if d.get('modded') and 'systems' in d:
-        d['systems'] = {}
+        d['systems'] = None             # the page then says that they are not shown
     if 'findings' in d:
         d['findings'] = findings(d)
     return d
