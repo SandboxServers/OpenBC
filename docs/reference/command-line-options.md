@@ -46,6 +46,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number that's neither a stock system nor in the data is refused. A stock system whose map file is missing starts with a warning, and ships and shots pass through what's on it. |
 | `--max <n>` | `9` | Seats, 1 to 17. One seat is the server's own, so 16 players at most. Past 9 is more than the original's menu offers. With 1 there's still room for one player. |
 | `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
+| `--captain-seed <n>` | from the clock | The seed of the captains' ways, so that two games can be given the same. 0 takes one from the clock. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
@@ -101,7 +102,7 @@ in the folder you start it in.
 | `-vv` | off | Same as `--log-level trace`. |
 | `--log-file <path>` | a new file for each start | Adds the log to the end of this file. Each start begins with a `====` line with the date, time and build. |
 | `--no-log-file` | off | Writes no log file. |
-| `--log-flood-cap` | off | Lets one kind of log line through 512 times at once and then 5 times a second, so that no client can fill the disk. The next line let through says how many were left out. |
+| `--log-flood-cap` | off | Lets one kind of error, warning or info line through 512 times at once and then 5 times a second, so that a client can't flood the log. The next line let through says how many were left out. `debug` and `trace` lines aren't limited. |
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |

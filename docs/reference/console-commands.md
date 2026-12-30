@@ -50,7 +50,7 @@ A server run as a service has no window to type in, so use [remote administratio
 
 - Type the name as `players` shows it. Capital letters matter.
 - A character your keyboard can't type shows as `?`. Type the `?`.
-- A space at the end of a name shows as `_`. Type the `_`.
+- A space in a name shows as `_`. Type the `_`.
 - If what you type fits more than one player, nobody is removed.
 
 A removed player can join again. To keep them out, add them to [the ban list](files-and-folders.md#ban-list).

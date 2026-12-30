@@ -1289,7 +1289,7 @@ static int send_mission_init(int peer_slot)
     int time_limit = bc_rotation_on() ? -1 : g_time_limit;
     int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
                                         time_limit, end_time, g_frag_limit);
-    if (mi_len <= 0) return -1;
+    if (mi_len <= 0) return 0;
     if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
     LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
               peer_slot, g_system_index, total_slots);
@@ -1305,8 +1305,12 @@ static void start_new_round(bool may_change_map)
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
-            if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME)
-                send_mission_init(i);
+            if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
+                !send_mission_init(i)) {
+                /* It would stay on the old map: better gone, and in again. */
+                LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
+                bc_throw_out(i);
+            }
     }
 
     /* Restart game, and then the original takes away its own starbase, burning or not.

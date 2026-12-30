@@ -174,6 +174,7 @@ static void usage(const char *prog)
         "  --captains <n>     Computer captains beside the players, run by the server\n"
         "                     (openbc-bot next to it). They take no player's seat;\n"
         "                     players and captains together are at most 16\n"
+        "  --captain-seed <n> Seed of the captains' ways (default: from the clock)\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
@@ -268,6 +269,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--banlist", true },
     { "--max", true },
     { "--captains", true },
+    { "--captain-seed", true },
     { "--system", true },
     { "--time-limit", true },
     { "--tick-report", false },
@@ -452,6 +454,7 @@ int main(int argc, char **argv)
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
     int max_players = BC_DEFAULT_SEATS;
     int captains = 0;
+    u32 captain_seed = 0;
     const char *manifest_path = NULL;
     const char *scripts_path = NULL;
     const char *maps_list = NULL;
@@ -613,6 +616,10 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--captains", argv[++i], 0, OBC_SEATS_MAX - 1, &n)) return 1;
             captains = (int)n;
+        } else if (strcmp(argv[i], "--captain-seed") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--captain-seed", argv[++i], 0, 2147483647L, &n)) return 1;
+            captain_seed = (u32)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
             long n;
             if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
@@ -1401,7 +1408,7 @@ int main(int argc, char **argv)
 
     /* After all that may still end the start: nothing is left running behind it. */
     if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
-                           bc_mode()->teams, bc_mode()->side0_faction))
+                           bc_mode()->teams, bc_mode()->side0_faction, captain_seed))
         LOG_WARN("captains", "The server goes on without them");
 
     /* Diagnostic: check for ghost peers created during startup/probe.

@@ -9,7 +9,7 @@
 typedef struct {
     const void *key;     /* the call site, by its format-string pointer; NULL = free */
     i32         tokens;  /* whole lines it may still emit right now */
-    u32         last;    /* when tokens were last refilled (ms) */
+    u64         last;    /* when tokens were last refilled (ms) */
     u32         held;    /* lines dropped since the last one got through */
     bool        over;    /* currently over budget (dropping) */
 } bc_log_flood_t;
@@ -27,9 +27,9 @@ typedef struct {
  * back (0 otherwise), so the caller can note the count and a flood is never silent.
  *
  * Time differences are signed, so a slot stamp a hair newer than `now` reads as ~0, never
- * as a 49-day gap. */
+ * as a long gap; and 64 bits wide, so a call site idle for weeks fills again too. */
 bool bc_log_flood_take(bc_log_flood_t *table, unsigned slots, unsigned probe,
                        i32 burst, i32 refill_per_sec, const void *key,
-                       u32 now, u32 *dropped);
+                       u64 now, u32 *dropped);
 
 #endif /* OPENBC_LOG_FLOOD_H */

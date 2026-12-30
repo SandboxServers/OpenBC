@@ -766,9 +766,11 @@ int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, i
 bool bot_is_enemy(const rc_world_t *w, const rc_ship_t *ship, const bc_ship_class_t *cls,
                   int side)
 {
+    (void)cls;
     if (side < 0) return true;
-    const int its = ship->team != 0xFF ? w->team_of[ship->team] - 1
-                                       : cls && cls->server_only ? 1 : -1;
+    /* Only the starbase comes without a side: the defenders', also where a mod's mission
+     * makes it of a ship that players may fly. */
+    const int its = ship->team != 0xFF ? w->team_of[ship->team] - 1 : 1;
     return its >= 0 && its != side;
 }
 

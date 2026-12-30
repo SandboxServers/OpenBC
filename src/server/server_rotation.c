@@ -71,6 +71,12 @@ bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size
             g_count = 0;
             return false;
         }
+        for (int i = 0; i < g_count; i++)
+            if (g_listed[i] == (int)n) {    /* the next map could not be told ahead */
+                snprintf(why, why_size, "map %ld is listed twice", n);
+                g_count = 0;
+                return false;
+            }
         if (!read_name((int)n)) {
             snprintf(why, why_size, "map %ld has no data, or damaged data", n);
             g_count = 0;

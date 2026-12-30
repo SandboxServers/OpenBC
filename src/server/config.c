@@ -592,7 +592,7 @@ static void check_keys(const toml_table_t *table, const char *section, int entry
 static void check_known(const toml_table_t *root, const char *text)
 {
     static const char *const sections[] = {
-        "server", "game", "data", "gamespy", "master", "telemetry", "modules",
+        "server", "game", "data", "gamespy", "master", "rcon", "telemetry", "modules",
     };
     const size_t section_count = sizeof(sections) / sizeof(sections[0]);
     for (int i = 0; i < toml_table_len(root); i++) {

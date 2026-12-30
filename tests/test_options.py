@@ -89,6 +89,10 @@ class ServerToml(unittest.TestCase):
                   for k in re.findall(r'toml_table_\w+\(module, "(\w+)"', module)}
         self.assertEqual(keys(), reads)
 
+    def test_every_section_of_a_key_is_a_known_section(self):
+        body = between(read("src", "server", "config.c"), "static void check_known(", "};")
+        self.assertEqual(set(re.findall(r'"(\w+)"', body)), {s for s, _ in keys()})
+
     def in_sections(self, text):
         section, found = "", set()
         for line in text.splitlines():

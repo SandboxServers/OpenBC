@@ -1032,12 +1032,14 @@ The box that asks you is the original's own, written long ago for any file from 
 
 > A smaller one: on a server that had stood empty for over an hour, a burning wreck could keep a seat to itself. It has given it up.
 
-## pr 266 | open | 2026-12-30T17:39Z | Shields up at the door
+## pr 266 | merged | 2026-12-30T18:44Z | Shields up at the door
 = A server now stands up better to nonsense, floods and people who begin to join and never finish.
 
 Every starbase gets them sooner or later. Somebody hails you in gibberish. Somebody hails you a thousand times. And somebody asks for a berth, gets halfway through the airlock, and just stands there.
 
 None of that should bother the captains who came to fly. So the door has become sturdier.
+
+If you're one of them, you should notice nothing. We had original games join four times with the change and four times without it. Nobody was thrown out who shouldn't have been, and nobody was turned away.
 
 > That's all we'll say about this one. A door is no better for having its lock described.
 
@@ -1053,3 +1055,18 @@ Three times, the one who had said Cancel was gone before the tea was cold. The o
 > We don't call it cured. When a player gets a new ship, the game still loses about one for every shot in the air at that moment. In these fights that was a small part of what it had.
 
 > This was the first version of the script, and the games ran without a picture. A server only offers it if its host turns that on.
+
+## pr 267 | open | 2026-12-30T18:44Z | Same crew, new stars
+= A server can change the map after every round, and everybody stays aboard. Computer captains mind their manners, and whoever runs a server can look after it from afar.
+
+Winning in the same nebula for the ninth time gets old. The original has no way to play another map each round. Now a server can go through a list of maps, one each round, and you stay in the game while the stars change around you. We flew it through all nine maps and back again, with two original games and eight computer captains. It's off unless the owner turns it on.
+
+There's one catch. The original's clock runs too fast after a change of map. So your game isn't sent a time limit then, and the server tells you in the chat how long is left.
+
+The computer captains have been to finishing school. In team games they split evenly and fire only at the other side. In Federation against Non-Federation they fly the ships of their own side. Nobody turns up in a freighter any more. They have names now, too, so you'll know who it was: say hello to Captain Arden and Captain Brisco. And on Albirea and Poseidon you can finally see them, which makes it a fairer fight.
+
+If you run a server, you can now send messages, remove or ban somebody, start a new round, change the number of captains or announce a shutdown, all without sitting in front of it. It's off until you set it up, and then only the server's own computer can reach it, unless you say otherwise.
+
+> The script against the crash in long battles, still off unless a server's owner offers it, now also puts a large reserve by. We tried the reserve on its own among 64 computer captains: two original games flew the hour with it, and the one without closed after about 9 minutes. That's one flight, without a picture, and longer ones are still to come. So we still don't call it cured.
+
+> Grazing shots: ours counts some hits that the original misses. We've measured it and written it down. It isn't mended yet.
