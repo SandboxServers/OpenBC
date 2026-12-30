@@ -280,6 +280,31 @@ TEST(a_lost_mission_init_keeps_leaver_notices_back)
     ASSERT_EQ_INT(leaver_notices(3, number), 0);
 }
 
+/* No room for MissionInit, or for the notice itself: the notice waits on. */
+TEST(a_leaver_notice_waits_where_there_was_no_room)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    const u8 word[2] = { 0x2C, 0 };
+    bc_peer_t *p = &g_peers.peers[3];
+    while (bc_reliable_add(&p->reliable_out, BC_TRANSPORT_RELIABLE, word, 2, bc_ms_now())) {}
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* finds no room */
+    bc_reliable_clear(&p->reliable_out);
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_reliable_clear(&p->reliable_out);
+    while (bc_reliable_add(&p->system_out, BC_TRANSPORT_KEEPALIVE, word, 2, bc_ms_now())) {}
+    bc_announce_release(3);                                     /* no room for it */
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+    bc_reliable_clear(&p->system_out);
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);
+}
+
 /* Comings and goings while somebody loads use the numbers up: none is given twice, and
  * then the server is full. */
 TEST(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in)
@@ -3301,6 +3326,7 @@ TEST_MAIN_BEGIN()
     RUN(waiting_leaver_notices_are_forgotten_and_strangers_need_none);
     RUN(a_given_up_introduction_is_made_again_before_the_announcement);
     RUN(a_lost_mission_init_keeps_leaver_notices_back);
+    RUN(a_leaver_notice_waits_where_there_was_no_room);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);

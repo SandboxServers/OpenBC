@@ -89,7 +89,7 @@ void bc_announce_player(int to, int about, const u8 *msg, int len);
 void bc_announce_release(int to);
 /* MissionInit has just been queued for `to`. Until it is acknowledged, and while they are
  * not yet in, news of a leaver is held back; bc_announce_release() sends it. */
-void bc_mission_init_queued(int to);
+void bc_mission_init_queued(int to, bool queued);
 /* Tell `to` that the player in seat `about` was thrown out. */
 void bc_tell_thrown_out(int to, int about, u8 reason);
 void bc_announce_give_up(int to);

@@ -1,4 +1,4 @@
-/* ports: 29832-29833 */
+/* ports: 29816 29832-29833 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/opcodes.h"

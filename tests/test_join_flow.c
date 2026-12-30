@@ -521,6 +521,7 @@ TEST(a_silent_player_coming_back_leaves_before_they_arrive)
     int fail = 0;
     bc_test_server_t srv;
     static bc_test_client_t stay, gone, back;
+    gone.sock.fd = -1;      /* closed at the end, connected or not */
     static leaving_t heard;
     u8 spawn[3 + sizeof(NOVA_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
     memcpy(spawn + 3, NOVA_SHIP_DATA, sizeof(NOVA_SHIP_DATA));
