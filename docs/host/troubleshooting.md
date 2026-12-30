@@ -108,7 +108,7 @@ It happens without an error, usually after a few thousand torpedoes and pulse sh
 [a fault of the original game](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Ask players to
 restart their games between long matches. You can also start the server with `--named-shots-after <n>`, which trades
 some sounds for the workaround; [the options page](../reference/command-line-options.md) says what it does. Eight
-measured games died after 3,800 to 5,100 shots, so a number such as 3000 starts before that.
+measured games died after 3,800 to 5,100 shots, so a number such as 2000 starts well before that.
 
 ## The server stopped by itself
 
