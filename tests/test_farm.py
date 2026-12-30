@@ -834,6 +834,26 @@ def test_a_large_recording_comes_in_parts():
         worker.PART = was
 
 
+def test_large_server_telemetry_stays_on_the_machine():
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            out = os.path.join(folder, "results", "t-0", "try1")
+            os.makedirs(out)
+            for name, size in (("telemetry-server-0.jsonl.zst", 101), ("server.log", 500)):
+                with open(os.path.join(out, name), "wb") as f:
+                    f.write(b"x" * size)
+            assert w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+            assert sorted(os.listdir(out)) == ["TELEMETRY-HELD.txt", "server.log"]
+            kept = os.path.join(folder, "held", "t-0", "try1-telemetry-server-0.jsonl.zst")
+            assert os.path.getsize(kept) == 101
+    finally:
+        worker.HELD = was
+
+
 def test_a_recording_not_taken_is_said_once():
     with Round() as r:
         r.submit({})

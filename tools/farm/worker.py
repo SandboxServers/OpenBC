@@ -396,6 +396,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
+HELD = 1_000_000_000    # bytes: server telemetry larger than this stays on the machine
 PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
@@ -1035,6 +1036,9 @@ class Worker(lane.WorkerLane):
                 about["server telemetry"] = "asked"
             else:
                 about["server telemetry"] = "no"
+            held = self.hold(out)
+            if held:
+                about["server telemetry held"] = held
             if ran:             # of this try; the job's own are those of its last
                 about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:
@@ -1045,6 +1049,25 @@ class Worker(lane.WorkerLane):
                 for name in names:
                     full = os.path.join(path, name)
                     z.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
+
+    def hold(self, out):
+        """Server telemetry too large to travel in the recording: moved, never cut, to
+        held/<job> in this worker's folder, with a note where it was. {name: bytes}."""
+        held = {}
+        for name in sorted(os.listdir(out)):
+            full = os.path.join(out, name)
+            if name.startswith("telemetry-server") and os.path.getsize(full) > HELD:
+                folder = self.path("held", os.path.basename(os.path.dirname(out)))
+                os.makedirs(folder, exist_ok=True)
+                size = os.path.getsize(full)
+                shutil.move(full, os.path.join(folder, f"{os.path.basename(out)}-{name}"))
+                held[name] = size
+        if held:
+            with open(os.path.join(out, "TELEMETRY-HELD.txt"), "w", encoding="utf-8") as f:
+                f.write("Too large to travel with the recording; kept on the machine that "
+                        "flew it, in its worker's held folder:\n" + "".join(
+                            f"  {name}  {size} bytes\n" for name, size in held.items()))
+        return held
 
     def bring_home(self, out, results):
         """A try packed on another drive: its zip to the results, the rest goes."""
@@ -1077,9 +1100,16 @@ class Worker(lane.WorkerLane):
                             block = f.read(min(left, 1 << 20))
                             out.write(block)
                             left -= len(block)
-                have = json.loads(self.scheduler.ask(
-                    "POST", f"/v1/part/{ident}/{attempt}/{at}-{total}", piece,
-                    timeout=600))["have"]
+                try:
+                    have = json.loads(self.scheduler.ask(
+                        "POST", f"/v1/part/{ident}/{attempt}/{at}-{total}", piece,
+                        timeout=600))["have"]
+                except Unsigned:        # a scheduler that knows no parts
+                    if total > 4_000_000_000:
+                        raise
+                    self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed,
+                                       timeout=600)
+                    return
                 stalls = 0 if have > at else stalls + 1
                 at = have
                 if at >= total:
