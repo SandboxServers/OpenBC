@@ -85,6 +85,10 @@ def of_machines(snap, now):
         yield alarm('broken', 'scheduler', 'The figures of the test machines stand still',
                     f'the scheduler last wrote them {ago(old)} ago; it has stopped or cannot write{error()}', farm['written'], 'fleet')
         return                  # what it says of the machines is as old
+    room = farm.get('room') or {}
+    if room.get('state') == 'stop':
+        yield alarm('broken', 'farm:room', 'No test flight starts: the drive for the recordings is full',
+                    f'{room.get("free gb")} GB free', 0, 'fleet')
     silent = [now - m['heard'] for m in farm['machines']]
     hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
     if hush:
@@ -192,13 +196,12 @@ def of_sending(snap, now):
     elif t.get('kept') and now - t['checked'] > 3600:
         yield alarm('watch', 'sending:unchecked', 'The flights kept as evidence are no longer checked',
                     f'last counted {ago(now - t["checked"])} ago', t['checked'], 'telemetry')
-    senders = [p for r in t.get('runs', []) for p in r['senders']]
+    senders = t.get('watch', [])
     silent = [p for p in senders if p['state'] == 'silent' and now - p['last'] < 3600]
     if silent:
         yield alarm('watch', 'sending:silent', f'{len(silent)} programs stopped sending without an end',
                     ', '.join(sorted({p['run'] for p in silent})[:3]), min(p['last'] for p in silent), 'telemetry')
-    late = {r['run'] for r in t.get('runs', []) if now - r['last'] < 3600}
-    losing = [x for x in t.get('lost', []) if x['run'] in late and (x['share'] or 0) > 0.05]    # less may be on its way
+    losing = [x for x in t.get('lost', []) if x['heard'] and now - x['heard'] < 3600 and (x['share'] or 0) > 0.05]    # less may be on its way
     if losing:
         runs = sorted({x['run'] for x in losing})
         yield alarm('watch', 'sending:lost', f'Telemetry of {len(runs)} flight{"s" if len(runs) > 1 else ""} of the last hour is not all in the store',

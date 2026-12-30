@@ -19,13 +19,23 @@ BUILDS = ('SELECT toUnixTimestamp(ts) AS at, machine, build, kind, name, ok, sec
           'FROM openbc.builds ORDER BY ts DESC LIMIT 60 FORMAT JSON')
 
 # Only the runs of the last day, so that the store does not go through all it holds. A busy day has thousands:
-# told one by one are those with something wrong, and the newest; TALLY counts them all.
+# told one by one are those with something wrong, and the newest. That list is for the page alone: TALLY, WATCH and
+# LACKING ask for the whole day, so that no alarm hangs on what is shown.
 DAY = 'openbc.producer_health WHERE run IN (SELECT run FROM openbc.producers WHERE started > now() - INTERVAL 1 DAY)'
 SHOWN = 150
 BAD = 'rows_missing > 0 OR lost_at_producer > 0'
 ORDER = ('silent', 'gaps', 'clock', 'sending', 'whole')     # the first of its programs' states is the run's
-TALLY = (f"SELECT state, count() AS runs FROM (SELECT run, min(multiIf(dateDiff('second', now(), last_ts) > 60, multiIf(NOT ended, 2, {BAD}, 1, 4), "
+# A clock that runs ahead says nothing about when the last word came.
+TALLY = (f"SELECT state, count() AS runs, toUnixTimestamp(max(heard)) AS newest FROM (SELECT run, maxIf(last_ts, last_ts < now() + INTERVAL 1 MINUTE) AS heard, min(multiIf(dateDiff('second', now(), last_ts) > 60, multiIf(NOT ended, 2, {BAD}, 1, 4), "
          f"connected, 3, NOT ended, 0, {BAD}, 1, 4)) AS state FROM {DAY} GROUP BY run) GROUP BY state FORMAT JSON")
+# The programs an alarm may be about: a clock ahead, a buffer nearly full, stopped without an end within the hour.
+WATCH = ("SELECT run, source, toUnixTimestamp(last_ts) AS last, ended, connected, rows_missing AS missing, lost_at_producer AS lost, ring_now AS buffer, "
+         f"dateDiff('second', now(), last_ts) AS ahead FROM {DAY} AND (dateDiff('second', now(), last_ts) > 60 AND NOT ended "
+         "OR connected AND ring_now > 0.8 OR NOT ended AND NOT connected AND last_ts > now() - INTERVAL 1 HOUR) ORDER BY last DESC FORMAT JSON")
+# Every run of the day with a hole, by source. One program's loss explains no hole of another, so what is away is counted by program.
+LACKING = ('SELECT run, source, sum(rows_told) AS told, sum(rows_missing) AS missing, sum(lost_at_producer) AS lost, '
+           'sum(greatest(toInt64(rows_missing) - toInt64(lost_at_producer), 0)) AS away, toUnixTimestamp(max(last_ts)) AS last '
+           f'FROM {DAY} GROUP BY run, source HAVING sum(rows_missing) > 0 OR sum(lost_at_producer) > 0 FORMAT JSON')
 SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machine AS machine, p.build AS build, '
            'p.scene AS scene, toUnixTimestamp(h.first_ts) AS first, toUnixTimestamp(h.last_ts) AS last, '
            'h.ended AS ended, h.connected AS connected, h.rows_told AS told, h.rows_missing AS missing, '
@@ -39,7 +49,7 @@ GROWTH = 'SELECT ours_bytes, cap_bytes, bytes_per_day, bytes_per_flight_hour, da
 # The store counts the rows of the kept flights every few minutes; checked is when it last did.
 KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged, toUnixTimestamp(max(at)) AS checked FROM '
         '(SELECT run, min(complete) AS whole, max(checked) AS at FROM openbc.kept_check GROUP BY run) FORMAT JSON')
-# Only what a program told itself; what else is missing shows in SENDERS alone.
+# Only what a program told itself; what else is missing shows in LACKING alone.
 LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
         'FROM openbc.lost_by_session FORMAT JSON')
 # How many rows a program wrote to its file; older builds do not tell.
@@ -97,12 +107,13 @@ def losses(senders, told, filed=()):
     out = {}
 
     def of(run, source):
-        return out.setdefault((run, source), {'run': run, 'source': source, 'lost': 0, 'away': 0, 'told': 0, 'last': None})
+        return out.setdefault((run, source), {'run': run, 'source': source, 'lost': 0, 'away': 0, 'told': 0, 'last': None, 'heard': None})
     for p in senders:
         x = of(p['run'], p['source'])
         for k in ('lost', 'told'):
             x[k] += p[k]
-        x['away'] += max(p['missing'] - p['lost'], 0)       # by program: what one lost explains no hole of another
+        x['away'] += p['away'] if 'away' in p else max(p['missing'] - p['lost'], 0)     # by program: what one lost explains no hole of another
+        x['heard'] = max(x['heard'] or 0, p['last'])
     for r in told:
         x = of(r['run'], r['source'])
         more = max(float(r['lost']) - x['lost'], 0)
@@ -119,11 +130,16 @@ def health(path, ask=ask_store):
     def number(x):
         return float(x or 0)
 
+    def numbers(r):
+        return {k: r[k] if k in WORDS else number(r[k]) for k in r}
+
+    def with_state(r):
+        p = numbers(r)
+        return dict(p, state=state_of(p))
+
     def read(rows):
         runs = {}
-        for r in rows(SENDERS):
-            p = {k: r[k] if k in WORDS else number(r[k]) for k in r}
-            p['state'] = state_of(p)
+        for p in map(with_state, rows(SENDERS)):
             runs.setdefault(p['run'], []).append(p)
         out = []
         for run, senders in runs.items():
@@ -131,9 +147,10 @@ def health(path, ask=ask_store):
             out.append({'run': run, 'senders': senders, 'last': max(p['last'] for p in senders),
                         'state': min((p['state'] for p in senders), key=ORDER.index),
                         'arrived': 1 - missing / told if told else None})
-        growth = rows(GROWTH)[0]
-        return {'lost': losses([p for r in out for p in r['senders']], may(rows, LOST), rows(FILED)),
-                'runs': sorted(out, key=lambda r: -r['last']), 'tally': {ORDER[int(r['state'])]: int(r['runs']) for r in rows(TALLY)}, **kept_flights(rows),
+        growth, tally = rows(GROWTH)[0], rows(TALLY)
+        return {'lost': losses(list(map(numbers, rows(LACKING))), may(rows, LOST), rows(FILED)),
+                'runs': sorted(out, key=lambda r: -r['last']), 'tally': {ORDER[int(r['state'])]: int(r['runs']) for r in tally},
+                'newest': max((int(r['newest']) for r in tally), default=0) or None, 'watch': list(map(with_state, rows(WATCH))), **kept_flights(rows),
                 'growth': {k: None if v is None else number(v) for k, v in growth.items()}}
     return reading(path, ask, read)
 
