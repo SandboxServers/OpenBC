@@ -299,6 +299,26 @@ TEST(weapon_words_say_whether_pulses_fire)
     ASSERT(!bot_parse_weapons("pulses", &w));
 }
 
+/* The data's name counts, also for a number the original has not. */
+TEST(a_ship_goes_where_the_map_is)
+{
+    static bc_world_t map;
+    ASSERT(strcmp(bot_region(&map, 3), "Multi3") == 0);
+    ASSERT(strcmp(bot_region(&map, 9), "Poseidon2") == 0);
+    ASSERT(strcmp(bot_region(&map, 0), "Multi1") == 0);
+    ASSERT(strcmp(bot_region(&map, 36), "Multi1") == 0);
+    strcpy(map.name, "Pebble Bay");
+    ASSERT(strcmp(bot_region(&map, 3), "Pebble Bay") == 0);
+    ASSERT(strcmp(bot_region(&map, 36), "Pebble Bay") == 0);
+
+    bool damaged;                            /* and without data it is what the data says */
+    for (int n = 1; n <= 9; n++) {
+        static bc_world_t none;
+        ASSERT(bc_world_load(&map, "data/vanilla-1.1", n, &damaged));
+        ASSERT(strcmp(bot_region(&map, n), bot_region(&none, n)) == 0);
+    }
+}
+
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
@@ -2779,6 +2799,7 @@ TEST_MAIN_BEGIN()
     RUN(a_captain_keeps_its_distance);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
+    RUN(a_ship_goes_where_the_map_is);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
     RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
