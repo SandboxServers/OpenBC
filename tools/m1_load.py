@@ -4,6 +4,10 @@ captains, and bots in the seats no original has. Is a game mode fit for a public
 
     python tools/m1_load.py --bin PROGRAMS --labs A,A:client2,B --out FOLDER
                             [--rounds 3] [--minutes 20] [--captains 8] [--seed 1]
+                            [--mission Mission1|Mission2|Mission3|Mission5] [--maps 1,2,3]
+
+In a team mode every other client takes the other side. --maps gives the server's
+rotation: a map each round.
 
 Eight seats are the players', eight the captains'. Half of the original clients start at
 once, the rest join in the first round. Each leaves after a while, mostly by quitting and
@@ -43,9 +47,11 @@ AFTER = 90                  # seconds flown after the last round's end
 class Player(long_run.Watcher):
     """A stock client that says how many references None has."""
 
-    def _start(self, *args):
-        super()._start(*args)
-        self.game.order(nones="1")
+    side = 0                # in a team game, set before the client is made
+
+    def _start(self, a, *args):
+        super()._start(a, *args)
+        self.game.order(nones="1", **({} if a.mission == "Mission1" else {"team": self.side}))
 
 
 def nones(log):
@@ -85,6 +91,9 @@ def main():
     ap.add_argument("--captains", type=int, default=8)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--apart", type=float, default=15.0, help="seconds between client starts")
+    ap.add_argument("--mission", default="Mission1",
+                    choices=("Mission1", "Mission2", "Mission3", "Mission5"))
+    ap.add_argument("--maps", help="the server's map rotation")
     a = ap.parse_args()
 
     labs = []
@@ -95,7 +104,7 @@ def main():
         ap.error(f"at most {PEOPLE} clients")
     a.bin, a.out = os.path.abspath(a.bin), os.path.abspath(a.out)
     os.makedirs(a.out)
-    a.mission, a.menus, a.original, a.slots = "Mission1", False, None, None
+    a.menus, a.original, a.slots = False, None, None
     a.watch = labs[0][0] if labs else None
     chance = random.Random(a.seed)
 
@@ -139,7 +148,8 @@ def main():
     def tell(ended):
         with open(path("summary.json.new"), "w", encoding="utf-8") as f:
             json.dump({"flown seconds": round(time.time() - start), "ended": ended,
-                       "rounds ended": rounds, "clients": len(labs), "captains": a.captains,
+                       "rounds ended": rounds, "mission": a.mission, "maps": a.maps,
+                       "clients": len(labs), "captains": a.captains,
                        "bots": len(bots), "torpedo fix": False,
                        "stays": sum(stays), "clients lost": sum(lost),
                        "nones": {people[i]: [nones(log) for log in logs[i]]
@@ -162,7 +172,9 @@ def main():
                          "--no-torpedo-fix", "--data", data, "--manifest",
                          os.path.join(a.bin, "manifests", "vanilla-1.1.json"),
                          "--log-file", path("server.log"), "--track", path("server.tsv"),
-                         "--tick-report", "-m", "Multiplayer.Episode.Mission1.Mission1")
+                         "--tick-report",
+                         *(["--maps", a.maps] if a.maps else []),
+                         "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}")
         time.sleep(3)
         for i, name in enumerate(bots):
             processes.append(program(
@@ -171,6 +183,7 @@ def main():
                 "--name", name, "--from", f"127.0.0.{40 + i}",
                 "--mind", str(a.seed * 1000 + i), "--rate", "1", "--deck", "--respawn", "5",
                 "--pos", f"{chance.randint(-35, 35)},{chance.randint(-35, 35)},0",
+                *([] if a.mission == "Mission1" else ["--team", str(i % 2)]),
                 "--duration", str(a.rounds * a.minutes * 60 + 900)))
         for i in range(len(labs)):
             leave_at[i] = time.time() + (a.apart * i if i < (len(labs) + 1) // 2
@@ -204,6 +217,7 @@ def main():
                 if game is None:
                     if now >= leave_at[i]:
                         stays[i] += 1
+                        Player.side = i % 2
                         clients[i] = Player(a, path, stays[i], lab, people[i],
                                             f"127.0.0.{20 + i}",
                                             f"{chance.randint(-35, 35)} "
