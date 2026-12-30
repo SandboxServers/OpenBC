@@ -223,6 +223,14 @@ def link_faults(a):
     return faults
 
 
+def mod_scripts(a):
+    """In a mod's flight: the game folder whose weapon scripts our server runs, checked as
+    for any owner. None for a build from before it could, which has no list of them."""
+    known = os.path.join(a.bin, "manifests", "known-scripts.txt")
+    return os.path.join(a.lab, "client2") if os.environ.get("OPENBC_MOD") and \
+        os.path.isfile(known) else None
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -237,6 +245,7 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
             **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
+            **({"scripts": True} if ours and mod_scripts(a) else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
@@ -566,6 +575,7 @@ def run(a):
                     # a mod's data brings the list of its files (tools/mod_data.py)
                     *(["--manifest", os.path.join(data, "hashes.json")]
                       if os.path.isfile(os.path.join(data, "hashes.json")) else []),
+                    *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
                     *(["--lab-orders", path("host.orders")] if host_orders else []),

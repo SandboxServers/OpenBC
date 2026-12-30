@@ -1498,6 +1498,15 @@ def checks(verdicts, by_scene):
         write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
+        asked.server = "ours"
+        write(os.path.join(where, "openbc-server.exe"), "ours")
+        with mock.patch.dict(os.environ, {"OPENBC_MOD": "pebbles-1"}):
+            check("a build without a list of scripts runs none", stock_controls.mod_scripts(asked), None)
+            write(os.path.join(where, "manifests", "known-scripts.txt"), "")
+            check("one with it runs the mod's", stock_controls.mod_scripts(asked), games[1])
+            check("and it is written down", stock_controls.facts(asked, where)["scripts"], True)
+        check("a stock flight never does", [stock_controls.mod_scripts(asked),
+              "scripts" in stock_controls.facts(asked, where)], [None, False])
 
     test_drop_answers()
     test_spoiled()
