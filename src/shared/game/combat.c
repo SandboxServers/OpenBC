@@ -1289,11 +1289,6 @@ void bc_cloak_tick(bc_ship_state_t *ship, f32 cloak_efficiency, f32 dt)
         if (ship->cloak_timer <= 0.0f) {
             ship->cloak_timer = 0.0f;
             ship->cloak_state = BC_CLOAK_DECLOAKED;
-            /* Any shield facing at 0 HP gets reset to 1.0 */
-            for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
-                if (ship->shield_hp[i] <= 0.0f)
-                    ship->shield_hp[i] = 1.0f;
-            }
             /* Issue #192: defer the shield re-enable by ShieldDelay (1.0s).
              * The ship is now fully visible but shields stay down for the first
              * ~1.0s of visibility (grace window). */

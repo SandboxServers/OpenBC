@@ -322,7 +322,7 @@ void bc_combat_shield_tick(bc_ship_state_t *ship,
 
 /* Cloak energy threshold: if the cloaking device's power efficiency
  * drops below this, the cloak fails and decloaking begins. */
-#define BC_CLOAK_ENERGY_THRESHOLD 0.5f
+#define BC_CLOAK_ENERGY_THRESHOLD 0.8f
 
 /* How long after a decloak is over the shields come on again (Issue #192). As a cloak
  * starts they go off at once: the original's ShieldDelay delays the cloaking there. */
