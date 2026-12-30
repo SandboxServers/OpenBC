@@ -172,6 +172,17 @@ int bot_build_power(bot_ship_t *s, f32 game_time, int percent, u8 *buf,
                                  pairs, len);
 }
 
+const char *bot_region(const bc_world_t *map, int number)
+{
+    static const char *const STOCK[] = {
+        "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7",
+        "Albirea3", "Poseidon2",
+    };
+    if (map->name[0]) return map->name;
+    if (number < 1 || number > (int)(sizeof(STOCK) / sizeof(STOCK[0]))) number = 1;
+    return STOCK[number - 1];
+}
+
 int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
                     u8 *buf, int size)
 {

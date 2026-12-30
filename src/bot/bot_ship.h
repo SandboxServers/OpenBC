@@ -4,6 +4,7 @@
 #include "openbc/types.h"
 #include "openbc/ship_data.h"
 #include "openbc/ship_state.h"
+#include "openbc/world.h"
 
 /* A bot's own ship: flying it, and the messages a stock client sends for it. */
 
@@ -96,7 +97,12 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
 int bot_build_power(bot_ship_t *s, f32 game_time, int percent, u8 *buf,
                     int size);
 
-/* 0x03 message creating the ship in star system `system` ("Multi1"). */
+/* The region a new ship goes into on this map: as the map's data names it, which is how the
+ * clients know it. A mod has maps of its own and counts them its own way. Without data the
+ * original's name for that number. */
+const char *bot_region(const bc_world_t *map, int number);
+
+/* 0x03 message creating the ship in that region ("Multi1"). */
 int bot_build_spawn(const bot_ship_t *s, const char *name, const char *system,
                     u8 *buf, int size);
 
