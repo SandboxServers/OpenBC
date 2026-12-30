@@ -115,21 +115,21 @@ TEST(captains_alone_end_no_round)
 /* No captain is told a number that its seat has had. */
 TEST(a_seats_numbers_go_on)
 {
-    const i32 first = bc_make_ship_id(2);
-    ASSERT(bc_next_ship_number(2) == first);
-    bc_note_ship_number(2, first, true);
-    ASSERT(bc_next_ship_number(2) == first + BC_SHIP_NUMBER_STEP);
-    bc_note_ship_number(2, first + 3 * BC_SHIP_NUMBER_STEP, true);
-    bc_note_ship_number(2, first + BC_SHIP_NUMBER_STEP, true);      /* heard late */
-    ASSERT(bc_next_ship_number(2) == first + 4 * BC_SHIP_NUMBER_STEP);
-    bc_note_ship_number(2, first + 4 * BC_SHIP_NUMBER_STEP, false); /* a person */
-    ASSERT(bc_next_ship_number(2) ==
+    const i32 first = bc_make_ship_id(2);             /* seat 2: peer slot 3 */
+    ASSERT(bc_next_ship_number(3) == first);
+    bc_note_ship_number(3, first, true);
+    ASSERT(bc_next_ship_number(3) == first + BC_SHIP_NUMBER_STEP);
+    bc_note_ship_number(3, first + 3 * BC_SHIP_NUMBER_STEP, true);
+    bc_note_ship_number(3, first + BC_SHIP_NUMBER_STEP, true);      /* heard late */
+    ASSERT(bc_next_ship_number(3) == first + 4 * BC_SHIP_NUMBER_STEP);
+    bc_note_ship_number(3, first + 4 * BC_SHIP_NUMBER_STEP, false); /* a person */
+    ASSERT(bc_next_ship_number(3) ==
            first + 4 * BC_SHIP_NUMBER_STEP + BC_PERSON_NUMBER_ROOM);
-    bc_note_ship_number(2, bc_make_ship_id(3), true);               /* not this seat's */
-    ASSERT(bc_next_ship_number(2) ==
+    bc_note_ship_number(3, bc_make_ship_id(3), true);               /* not this seat's */
+    ASSERT(bc_next_ship_number(3) ==
            first + 4 * BC_SHIP_NUMBER_STEP + BC_PERSON_NUMBER_ROOM);
-    bc_note_ship_number(2, first + 0x30000 - BC_SHIP_NUMBER_STEP, true);
-    ASSERT(bc_next_ship_number(2) == first + BC_SHIP_NUMBER_STEP);  /* round again */
+    bc_note_ship_number(3, first + 0x30000 - BC_SHIP_NUMBER_STEP, true);
+    ASSERT(bc_next_ship_number(3) == first + BC_SHIP_NUMBER_STEP);  /* round again */
 }
 
 /* The captains' program ends and nobody is there: what was left of the round stays, also

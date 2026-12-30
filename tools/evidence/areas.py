@@ -126,7 +126,8 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'bc_keep_empty_server_open', 'round'),
     # only with --captains
     (r'bc_captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
-    (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
+    (r'bc_note_ship_number|bc_next_ship_number|numbers_of', 'join wrecks'),
+    (r'bc_seat_of|bc_first_ship_id|bc_peer_of_object', SHARED),           # --crowd
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
     (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),     # before .*wreck.*
