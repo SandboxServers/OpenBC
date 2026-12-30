@@ -196,7 +196,29 @@ TEST(a_number_with_a_notice_waiting_is_not_given_out)
     const i32 number = bc_player_id_of(&g_player_ids, 1);
     bc_handle_peer_disconnect(1, false);
     g_player_ids.last = (u8)(number - 1);                       /* its turn again */
+    g_player_ids.scored[number] = false;
     g_player_ids.left_ms[number] = bc_ms_now() - 2 * BC_PLAYER_ID_REST_MS;
+    g_accept_new_players = true;
+    const bc_addr_t from = { .ip = 0x0200007F, .port = 9 };
+    bc_handle_connect(&from, 77);
+    const int seat = bc_peers_find(&g_peers, &from);
+    ASSERT(seat > 0);
+    ASSERT(bc_player_id_of(&g_player_ids, seat) != number);
+}
+
+/* A client takes a leaver off its list some seconds after the notice, by the number. */
+TEST(a_number_rests_from_when_its_notice_went)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    g_player_ids.left_ms[number] = bc_ms_now() - 2 * BC_PLAYER_ID_REST_MS;  /* long ago */
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    acknowledge_game(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);
+    g_player_ids.last = (u8)(number - 1);                       /* its turn again */
+    g_player_ids.scored[number] = false;
     g_accept_new_players = true;
     const bc_addr_t from = { .ip = 0x0200007F, .port = 9 };
     bc_handle_connect(&from, 77);
@@ -3275,6 +3297,7 @@ TEST_MAIN_BEGIN()
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
+    RUN(a_number_rests_from_when_its_notice_went);
     RUN(waiting_leaver_notices_are_forgotten_and_strangers_need_none);
     RUN(a_given_up_introduction_is_made_again_before_the_announcement);
     RUN(a_lost_mission_init_keeps_leaver_notices_back);

@@ -262,6 +262,10 @@ static void send_held_leaver(int to, u8 id)
     if (id > BC_LAST_PLAYER_ID || !g_held[to][id].how) return;
     send_leaver(to, id, g_held[to][id].how, g_held[to][id].seat);
     g_held[to][id].how = 0;
+    /* Their game takes the leaver off its list seconds from now, by the number: it rests
+     * from here, not from when its holder left. */
+    g_player_ids.resting[id] = true;
+    g_player_ids.left_ms[id] = bc_ms_now();
 }
 
 static void tell_leaving(int to, int about, int how)
