@@ -73,11 +73,14 @@ def in_archive(path):
                 if n.lower().startswith("scripts/") and n.lower().endswith((".py", ".pyc"))}
 
 
-def used(game, path):
-    """The compiled file the game itself wrote for a source, or None."""
+def used(game, path, wanted):
+    """The compiled file the game itself wrote for a source of the archive's, or None."""
     source, made = (os.path.join(game, "scripts", *p.split("/")) for p in (path, path + "c"))
     if not os.path.isfile(source) or not os.path.isfile(made):
         return None
+    with open(source, "rb") as f:
+        if f.read() != wanted:
+            sys.exit(f"{path} in {game} is not the archive's: take a game folder made from it")
     with open(made, "rb") as f:
         data = f.read()
     same = len(data) > 8 and struct.unpack("<I", data[4:8])[0] == int(os.path.getmtime(source))
@@ -104,7 +107,7 @@ def reached(files, game, start):
             made, where = files.get(path + "c"), "archive"
             if path in files:
                 found[path] = (files[path], "archive")
-                wrote = used(game, path)
+                wrote = used(game, path, files[path])
                 if not wrote:
                     unused.append(path)
                     continue
