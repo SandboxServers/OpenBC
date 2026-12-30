@@ -23,6 +23,7 @@
 #define WIDTH       512
 #define SAY_MAX     200                 /* a chat line the game can show */
 #define TICK_SPAN   60000u
+#define SHUTDOWN_MAX 3600               /* seconds */
 
 typedef struct {
     bc_admin_out_fn out;
@@ -48,7 +49,7 @@ static const char *g_build = "unknown";
 
 void bc_admin_set_build(const char *build) { g_build = build; }
 
-void bc_admin_note_tick(u32 now_ms)
+static void note_tick(u32 now_ms)
 {
     if (!g_ticked) {
         g_ticked = true;
@@ -65,6 +66,61 @@ void bc_admin_note_tick(u32 now_ms)
     g_ticks[0].count++;
     g_ticks[0].sum += gap;
     if (gap > g_ticks[0].longest) g_ticks[0].longest = gap;
+}
+
+/* --- Announced shutdown --- */
+
+static struct {
+    bool on;
+    u32  at;                            /* when, on the server's clock */
+    int  told;                          /* seconds left at the last announcement */
+    char why[SAY_MAX];
+} g_down;
+
+/* Seconds before the end at which the players are reminded, besides at the start. */
+static const int MARKS[] = { 1800, 600, 300, 120, 60, 30, 10, 5, 4, 3, 2, 1 };
+
+static void announce(const char *fmt, ...)
+{
+    char text[SAY_MAX + 1];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    bc_server_say(0, text);
+    bc_log_say("admin", "%s", text);
+}
+
+static void announce_left(int seconds)
+{
+    const bool minutes = seconds >= 120 && seconds % 60 == 0;
+    announce("shutting down in %d %s%s%s", minutes ? seconds / 60 : seconds,
+             minutes ? "minutes" : seconds == 1 ? "second" : "seconds",
+             g_down.why[0] ? ": " : "", g_down.why);
+    g_down.told = seconds;
+}
+
+static void count_down(u32 now_ms)
+{
+    if (!g_down.on) return;
+    const i32 left_ms = (i32)(g_down.at - now_ms);
+    if (left_ms <= 0) {
+        g_down.on = false;
+        bc_log_say("admin", "shutting down, as announced");
+        g_running = false;
+        return;
+    }
+    const int left = (left_ms + 999) / 1000;
+    int due = 0;                        /* the last mark that has been reached */
+    for (size_t i = 0; i < sizeof(MARKS) / sizeof(MARKS[0]); i++)
+        if (left <= MARKS[i]) due = MARKS[i];
+    if (due && due < g_down.told) announce_left(due);
+}
+
+void bc_admin_tick(u32 now_ms)
+{
+    note_tick(now_ms);
+    count_down(now_ms);
 }
 
 /* --- Who --- */
@@ -119,6 +175,8 @@ static bool cmd_status(const to_t *to, char *args)
     }
     const u32 up = (u32)g_game_time;
     say(to, "version %s", g_build);
+    if (g_down.on)
+        say(to, "shutting down in %d s", (int)((i32)(g_down.at - bc_ms_now()) + 999) / 1000);
     say(to, "uptime %u s", (unsigned)up);
     say(to, "map %s, system %d", g_map_name ? g_map_name : "?", g_system_index);
     say(to, "players %d of %d places, captains %d", people,
@@ -138,28 +196,25 @@ static bool cmd_status(const to_t *to, char *args)
     return true;
 }
 
-/* A chat line from the server, to one seat or (0) to everybody. */
-static bool chat(const to_t *to, int slot, const char *text)
+bool bc_server_say(int seat, const char *text)
 {
-    if (!*text) {
-        say(to, "nothing to say");
-        return false;
-    }
+    if (!*text) return false;
     char line[SAY_MAX + 16];
     snprintf(line, sizeof(line), "SERVER: %.*s", SAY_MAX, text);
     u8 msg[sizeof(line) + 16];
     const int len = bc_build_chat(msg, (int)sizeof(msg),
                                   bc_player_id_of(&g_player_ids, 0), false, line);
     if (len <= 0) return false;
-    if (slot) return bc_queue_reliable(slot, msg, len);
+    if (seat) return bc_queue_reliable(seat, msg, len);
     bc_send_to_all(msg, len, true);
-    say(to, "said");
     return true;
 }
 
 static bool cmd_say(const to_t *to, char *args)
 {
-    return chat(to, 0, args);
+    if (!bc_server_say(0, args)) return false;
+    say(to, "said");
+    return true;
 }
 
 static bool cmd_tell(const to_t *to, char *args)
@@ -171,7 +226,10 @@ static bool cmd_tell(const to_t *to, char *args)
     }
     const int seat = seat_named(to, args);
     if (!seat) return false;
-    if (!chat(to, seat, text ? text : "")) return false;
+    if (!text || !bc_server_say(seat, text)) {
+        say(to, "nothing to tell");
+        return false;
+    }
     say(to, "told %s", args);
     return true;
 }
@@ -324,6 +382,33 @@ static bool cmd_restart(const to_t *to, char *args)
     return true;
 }
 
+static bool cmd_shutdown(const to_t *to, char *args)
+{
+    if (strcmp(args, "cancel") == 0) {
+        if (!g_down.on) {
+            say(to, "no shutdown was announced");
+            return false;
+        }
+        g_down.on = false;
+        announce("the shutdown is called off");
+        say(to, "called off");
+        return true;
+    }
+    char *end;
+    const long seconds = strtol(args, &end, 10);
+    if (end == args || (*end && *end != ' ') || seconds < 0 || seconds > SHUTDOWN_MAX) {
+        say(to, "shutdown wants the seconds until then, 0 to %d, or cancel", SHUTDOWN_MAX);
+        return false;
+    }
+    while (*end == ' ') end++;
+    g_down.on = true;
+    g_down.at = bc_ms_now() + (u32)seconds * 1000u;
+    snprintf(g_down.why, sizeof(g_down.why), "%s", end);
+    say(to, "shutting down in %ld s", seconds);
+    if (seconds) announce_left((int)seconds);
+    return true;
+}
+
 static const struct {
     const char *name, *args;
     bool (*run)(const to_t *, char *);
@@ -337,6 +422,7 @@ static const struct {
     { "unban",   " ADDRESS",       cmd_unban },
     { "end",     "",               cmd_end },
     { "restart", "",               cmd_restart },
+    { "shutdown", " SECONDS [TEXT] | cancel", cmd_shutdown },
 };
 #define COMMAND_COUNT (sizeof(COMMANDS) / sizeof(COMMANDS[0]))
 
@@ -359,6 +445,6 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx)
         say(&to, "usage: %s%s", COMMANDS[i].name, COMMANDS[i].args);
         return false;
     }
-    say(&to, "commands: status players say tell kick ban unban end restart");
+    say(&to, "commands: status players say tell kick ban unban end restart shutdown");
     return verb == 4 && memcmp(words, "help", 4) == 0;
 }

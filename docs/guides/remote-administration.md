@@ -48,11 +48,16 @@ no answer. It needs Python 3 and nothing else.
 | `unban ADDRESS` | Takes that line out of the ban list |
 | `end` | Ends the round |
 | `restart` | Ends the round if need be and starts the next at once |
+| `shutdown SECONDS [TEXT]` | Tells the players, reminds them as the time runs out, and then ends the server (exit 0). 0 to 3600 |
+| `shutdown cancel` | Calls it off, and tells the players |
 | `help` | The command words |
 
 A name is typed as `players` shows it: `_` for a space at its end. `--console` takes the
 same commands typed into the server's window. Nothing here changes ships, damage or
 scores.
+
+The server does not start itself again. For a restart, let whatever runs it do that: a
+service manager or a container's restart policy.
 
 A ban is by address, so it takes everybody behind that address with it.
 

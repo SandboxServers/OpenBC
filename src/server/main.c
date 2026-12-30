@@ -1503,7 +1503,7 @@ int main(int argc, char **argv)
 
             /* === Simulation tick (every 100ms when registry loaded) === */
             bc_console_tick();
-            bc_admin_note_tick(now);
+            bc_admin_tick(now);
             bc_rcon_tick(now);
             if (g_registry_loaded) {
 

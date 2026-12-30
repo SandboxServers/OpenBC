@@ -16,10 +16,15 @@ typedef void (*bc_admin_out_fn)(void *ctx, const char *line);
 /* Do one command line. False if it could not be done; the answer says why. */
 bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx);
 
+/* A chat line of the server's, "SERVER: text", to one seat or (0) to everybody in the
+ * game. False for no text, or if it could not be queued. */
+bool bc_server_say(int seat, const char *text);
+
 /* What "status" calls this build. */
 void bc_admin_set_build(const char *build);
 
-/* Every tick, for the tick times in "status". */
-void bc_admin_note_tick(u32 now_ms);
+/* Every tick: the tick times in "status", and an announced shutdown's countdown, at
+ * whose end g_running is false. */
+void bc_admin_tick(u32 now_ms);
 
 #endif /* OPENBC_SERVER_ADMIN_H */
