@@ -265,6 +265,54 @@ def test_near():
         assert "shields PROVEN" in out.getvalue(), out.getvalue()
 
 
+def test_superseded_loses_the_mark():
+    """A proof marked superseded takes its scene off the proven list and nothing else,
+    waiting or not proven, and only a new PROVEN puts it back."""
+    runs = {"p[de]": [], "pu": []}
+
+    def counted(root, pattern, scene, each=3):
+        return runs[pattern][:each], []
+
+    with tempfile.TemporaryDirectory() as top, \
+            mock.patch.object(proof_judge, "counted", counted), \
+            mock.patch.object(grader, "load", lambda f: ([], {})), \
+            mock.patch.object(grader, "drawn_baseline", lambda *a: None):
+        book, names, marked, six = (os.path.join(top, x)
+                                    for x in ("book", "list", "proven-scenes", "six"))
+
+        def put(path, text):
+            with open(path, "wb") as f:
+                f.write(text)
+
+        def read(path):
+            with open(path, "rb") as f:
+                return f.read()
+
+        def judged(word=None, *more):
+            with mock.patch.object(proof_judge, "judge", lambda d, u, repeat: (word, "")), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                proof_judge.main([top, "shields", "--book", book, "--list", names, *more])
+            assert read(names) == b"ram\r\nshields\r\n"      # flown on either way
+            return read(marked)
+
+        old = b"shields\t03:00\tPROVEN\tsuperseded: judged again\t\n"
+        put(book, old)
+        put(names, b"ram\r\nshields\r\n")
+        put(marked, b"ram\r\nshields\r\n")
+        assert judged() == b"ram\r\n"                 # more runs awaited
+        runs.update({"p[de]": ["d0", "d1", "d2"], "pu": ["u0", "u1", "u2"]})
+        assert judged("UNDECIDED") == b"ram\r\n"
+        put(book, old)
+        assert judged("PROVEN") == b"ram\r\nshields\r\n"
+        assert judged() == b"ram\r\nshields\r\n"      # and stays
+        put(book, old)
+        put(six, b"shields\t04:00\tPROVEN\tMATCHED\t\n")
+        assert b"shields" in judged("UNDECIDED", "--also", six)
+        os.remove(marked)                               # a first proof makes the list
+        os.remove(book)
+        assert judged("PROVEN") == b"shields\n"
+
+
 def test_repeat():
     """--six: the same difference in two undrawn runs, not one run's DIFFERENT."""
     speed, path = (3, "alpha sees points of 2"), (4, "beta sees Alpha's path")
@@ -295,7 +343,8 @@ def main():
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
              test_six, test_repeat,
-             test_same_machine, test_near]
+             test_same_machine, test_near,
+             test_superseded_loses_the_mark]
     for test in tests:
         test()
         print("ok  ", test.__name__)

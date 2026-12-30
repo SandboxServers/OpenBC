@@ -180,6 +180,34 @@ TEST(a_starbase_lost_among_captains_ends_nothing)
     ASSERT(!g_game_ended);
 }
 
+/* The round ended while people were there, they left, and one comes back. */
+TEST(an_ended_round_is_new_for_whoever_comes_among_captains)
+{
+    ASSERT(bc_captains_prepare(1));
+    bc_peers_init(&g_peers);
+    g_time_limit = 1;
+    g_game_ended = true;
+    bc_note_person_left(address(127, 0, 0, 1));
+    bc_round_for_first_person(address(127, 0, 0, 1));
+    ASSERT(!g_game_ended);
+    g_time_limit = 0;                           /* and with no limit at all */
+    g_game_ended = true;
+    bc_round_for_first_person(address(127, 0, 0, 1));
+    ASSERT(!g_game_ended);
+}
+
+/* A seat's ships keep below the late torpedoes, also from where a seat was left. */
+TEST(ship_numbers_go_round_below_the_late_torpedoes)
+{
+    const i32 base = bc_make_ship_id(15);
+    ASSERT(bc_ship_number(15, 0, 0, 0x80) == base);
+    ASSERT(bc_ship_number(15, base + 0x2FF80, 0, 0x80) == base + 0x2FF80);
+    ASSERT(bc_ship_number(15, base + 0x2FF80, 1, 0x80) == base + 0x80);
+    ASSERT(bc_ship_number(15, base + 0x2FF80, 2, 0x80) == base + 0x100);
+    for (int life = 0; life < 4000; life++)
+        ASSERT(bc_ship_number(15, 0, life, 0x80) - base < BC_SHIP_NUMBERS_END);
+}
+
 /* The program is beside the server's own file, however the server was found; one that
  * cannot be started is not tried again, and the server is an ordinary one. */
 TEST(captains_are_looked_for_beside_the_server_and_given_up)
@@ -231,4 +259,6 @@ TEST_MAIN_BEGIN()
     RUN(an_empty_server_keeps_the_held_time);
     RUN(a_starbase_lost_among_captains_ends_nothing);
     RUN(captains_are_looked_for_beside_the_server_and_given_up);
+    RUN(an_ended_round_is_new_for_whoever_comes_among_captains);
+    RUN(ship_numbers_go_round_below_the_late_torpedoes);
 TEST_MAIN_END()
