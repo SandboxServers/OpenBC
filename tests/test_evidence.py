@@ -329,6 +329,38 @@ def case_originals_of_another_round_judge_nothing():
         assert seen == ["r"]
 
 
+def case_a_difference_needs_an_original_from_the_same_machine():
+    with tempfile.TemporaryDirectory() as tmp:
+        def run(name, server, machine):
+            os.mkdir(os.path.join(tmp, name))
+            with open(os.path.join(tmp, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": server, "scene": "s v", "rc": 0, "machine": machine}, f)
+        run("s1", "stock", "one")
+        run("o1", "ours", "two")
+        jobs, table = os.path.join(tmp, "plan.json"), os.path.join(tmp, "t.tsv")
+        with open(jobs, "w", encoding="utf-8") as f:
+            json.dump({"jobs": [{"version": "s v", "references": []}]}, f)
+        asked = []
+
+        def judged():
+            def compared(first, path, more, again):
+                # the original of machine two reads as ours do
+                names = [os.path.basename(x) for x in [first, *more]]
+                asked.append(sorted(names))
+                return "MATCHED" if names == ["s2"] else "DIFFERENT"
+            return [x["verdict"] for x in renew.judge_runs(jobs, tmp, table, str, compared,
+                                                           lambda run: True, lambda label: "")]
+        assert judged() == [renew.ELSEWHERE]
+        assert judged() == [renew.ELSEWHERE] and len(renew.read_table(table)) == 1
+        run("s2", "stock", "two")
+        asked.clear()
+        assert judged() == ["MATCHED"] and asked == [["s1", "s2"], ["s2"]], asked
+
+        rows = [{"stock": "", "ours": "x", "note": ""},
+                {"stock": "", "ours": "x", "note": "superseded: judged again"}]
+        assert renew.standing(rows) == rows[:1]
+
+
 def case_originals_flown_in_place_of_those_planned():
     """The farm flies another helper where the planned one is not to be had: the round's
     originals with it are the reference, not those on disk the plan named."""
@@ -827,7 +859,8 @@ def main():
                  (case_missing_from_target, (repo, base)), (case_fineness, ()),
                  (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()),
                   (case_modded_runs_are_no_stock_evidence, ()),
-                 (case_every_group_has_areas, ())]
+                 (case_every_group_has_areas, ()),
+                 (case_a_difference_needs_an_original_from_the_same_machine, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)
         if left_out:

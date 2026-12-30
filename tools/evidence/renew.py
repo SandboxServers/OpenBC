@@ -25,6 +25,10 @@ TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
 MOST = 30       # originals named for a job: a command line holds no endless list
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
+# A difference counts only against originals flown on the same machine: the original itself
+# comes out otherwise on some (a shield refill of 82 on one, 70 on others, 29 Dec).
+ELSEWHERE = 'NEEDS AN ORIGINAL FROM THE SAME MACHINE'
+SUPERSEDED = 'superseded'       # how the note of a row begins that a later judging replaces
 MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 # Of what the grader wants alike (stock_controls.ALIKE_RUNS): what a job names for the farm to
 # fly with, and what else parts the originals on disk into sets.
@@ -46,6 +50,16 @@ def about_of(folder):
             return json.load(f)
     except (OSError, ValueError):
         return None
+
+
+def flown_on(folder):
+    """The machine a run was flown on. Runs from before the farm name none: they were
+    flown on this PC."""
+    return (about_of(folder) or {}).get('machine') or 'this-pc'
+
+
+def superseded(row):
+    return str(row.get('note') or '').startswith(SUPERSEDED)
 
 
 def kind_of(about, version):
@@ -223,7 +237,8 @@ def standing(rows):
         about = about_of(folder)
         return bool(about) and bool(stock_controls.untrusted(about, folder)
                                     or getattr(stock_controls, 'modded', lambda a: None)(about))
-    return [r for r in rows if not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
+    return [r for r in rows if not superseded(r)
+            and not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
 
 
 def canon(path):
@@ -361,7 +376,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     # a run that could not be judged is looked at again: more originals may have been flown since.
     # Its old line stays; only MATCHED and DIFFERENT count.
     had = read_table(table)
-    done = {canon(row['ours']) for row in had if row['verdict'] in ('MATCHED', 'DIFFERENT')}
+    done = {canon(row['ours']) for row in had
+            if row['verdict'] in ('MATCHED', 'DIFFERENT') and not superseded(row)}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
     labels, marks, machines = {}, {}, {}
@@ -411,6 +427,14 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             # only one of them in three runs, and ours with the other then reads as different
             verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
+            if verdict == 'DIFFERENT':
+                here = [s for s in kin if flown_on(s) == flown_on(path)]
+                if not here:
+                    verdict = ELSEWHERE
+                elif len(here) < len(kin):      # again, beside this machine's originals alone
+                    first = here[i % len(here)]
+                    verdict = compared(first, path, [s for s in here if s != first],
+                                       [p for p in again if p != path])
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
             group = sort_of(path, job['version'])
@@ -435,7 +459,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if new:
                 out.writeheader()
             # a run nothing new can be said of gets no second line saying the same
-            said = {said_of(row) for row in had}
+            said = {said_of(row) for row in had if not superseded(row)}
             out.writerows(line for line in lines if said_of(line) not in said)
     return lines
 
