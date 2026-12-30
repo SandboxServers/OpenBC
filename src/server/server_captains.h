@@ -19,6 +19,11 @@ bool bc_captains_knows(const u8 *password, int len, u32 from_ip, u32 bound);
 
 int  bc_captains_seats(void);
 
+/* Another number of them while the server runs, 0 for none: the program is ended at once
+ * and started anew. The caller takes the captains that are in out of their seats. False if
+ * it cannot be started, or bc_captains_start was never reached. */
+bool bc_captains_change(int seats);
+
 /* Run the captains' program, against the server on this port. exe_of: the server's
  * own path, beside which the program is; data: the ship data's folder, or NULL. */
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,

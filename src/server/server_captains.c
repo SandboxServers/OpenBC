@@ -20,6 +20,7 @@
 #endif
 
 #include "server_captains.h"
+#include "server_random.h"
 
 #include "openbc/access.h"
 #include "openbc/log.h"
@@ -47,30 +48,12 @@ static HANDLE g_process, g_job;
 static pid_t g_pid;
 #endif
 
-static bool random_bytes(u8 *out, int n)
-{
-#ifdef _WIN32
-    for (int i = 0; i < n; i++) {
-        unsigned int v;
-        if (rand_s(&v) != 0) return false;
-        out[i] = (u8)v;
-    }
-    return true;
-#else
-    FILE *f = fopen("/dev/urandom", "rb");
-    if (!f) return false;
-    const bool ok = fread(out, 1, (size_t)n, f) == (size_t)n;
-    fclose(f);
-    return ok;
-#endif
-}
-
 bool bc_captains_prepare(int seats)
 {
     u8 raw[SECRET_LEN / 2];
     g_seats = 0;
     if (seats <= 0) return true;
-    if (!random_bytes(raw, (int)sizeof(raw))) return false;
+    if (!bc_random_bytes(raw, (int)sizeof(raw))) return false;
     for (int i = 0; i < (int)sizeof(raw); i++)
         snprintf(g_secret + 2 * i, 3, "%02x", raw[i]);
     g_seats = seats;
@@ -214,15 +197,28 @@ static void cannot_start(void)
     give_up();
 }
 
+static bool g_known;                    /* how to start them */
+
+static bool begin(void);
+
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
                        bool teams)
 {
-    if (g_seats <= 0) return true;
     bc_captains_program(exe_of, g_exe, sizeof(g_exe));
     g_teams = teams;
+    u8 ip[4] = { 127, 0, 0, 1 };
+    if (bound) memcpy(ip, &bound, 4);
+    snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
+    snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
+    g_known = true;
+    return g_seats <= 0 || begin();
+}
+
+static bool begin(void)
+{
     g_short_ends = 0;
 #ifdef _WIN32
-    g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
+    if (!g_job) g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
     if (g_job) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit;
         memset(&limit, 0, sizeof(limit));
@@ -231,13 +227,9 @@ bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data
                                 sizeof(limit));
     }
 #endif
-    u8 ip[4] = { 127, 0, 0, 1 };
-    if (bound) memcpy(ip, &bound, 4);
-    snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
     snprintf(g_count, sizeof(g_count), "%d", g_seats);
     /* Other captains' ways at each start of the server */
     snprintf(g_seed, sizeof(g_seed), "%u", (unsigned)(bc_ms_now() % 100000u) + 1u);
-    snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
     g_wanted = true;
     g_started_ms = bc_ms_now();
     g_running = run();
@@ -287,6 +279,28 @@ bool bc_captains_tick(u32 now_ms)
     tell_start(true);
     if (!g_running) cannot_start();
     return false;
+}
+
+bool bc_captains_change(int seats)
+{
+    if (!g_known) return false;
+    if (g_running) {
+        TEL("captains.end", -1, TEL_N("stopped", 1));
+        /* At once, not asked: nothing may wait here. */
+#ifdef _WIN32
+        TerminateProcess(g_process, 0);
+        WaitForSingleObject(g_process, 2000);
+        CloseHandle(g_process);
+        g_process = NULL;
+#else
+        kill(g_pid, SIGKILL);
+        waitpid(g_pid, NULL, 0);
+#endif
+        g_running = false;
+    }
+    g_wanted = false;
+    if (!bc_captains_prepare(seats)) return false;
+    return seats <= 0 || begin();
 }
 
 void bc_captains_stop(void)
