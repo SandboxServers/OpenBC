@@ -38534,5 +38534,157 @@
      }
     ]
    }
+  ],
+  "everymessage": [
+   {
+    "version": 1,
+    "about": "Two calm clients are sent every kind of message a stock server sends, a hundred of each. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 60 100",
+      "msg_19_shot 19 {OTHER+12} 060138a23e {MINE+0} 00913c38",
+      "msg_1A_shot 1a {OTHER+151} 07bc9a2003ff000440",
+      "msg_07 0728810000d800800000000000 {OTHER+9} {MINE+0} 00913c38",
+      "msg_08 0801010000da00800000000000 {OTHER+4}",
+      "msg_09 0901010000da00800000000000 {OTHER+4}",
+      "msg_0A 0a04010000dd00800000000000 {OTHER+2} 00",
+      "msg_0E 0e01010000da00800000000000 {OTHER+4}",
+      "msg_0F 0f01010000da00800000000000 {OTHER+4}",
+      "msg_10 1001010000da00800000000000 {OTHER+4}",
+      "msg_11 110c01000076008000000000009a01004094010040",
+      "msg_12 1205010000e000800000000000 {OTHER+9} 02",
+      "msg_1B 1b05010000fe008000 {OTHER+10} {OTHER+10} 01",
+      "msg_1C 1c {OTHER+128} 1038b1433dda3dec42edf611c29c2911428ebe950661c83aa13e00ffffffff68ffff64ff7c",
+      "msg_1D 1d {OTHER+2}",
+      "msg_1E 1e {OTHER}",
+      "msg_1F 1f {OTHER} 070057617270536574",
+      "msg_2C_chat 2c {ME} 000000 0200 6869",
+      "msg_2D_teamchat 2d {ME} 000000 0200 6869",
+      "msg_35 350801ffff",
+      "msg_36 36060000000300000020150000050000000100000003030000000b080000040000004a06000007000000eb080000",
+      "msg_37 37020000000000000001000000fa010000",
+      "msg_02 020f09800000 {OTHER+0} 07ed206443a5a3dbc2b04698420000803f00000000000000000000000068c325da26b14000064d756c746931 {MINE+0} {MINE+0} 0600007d1572",
+      "msg_03 03000208800000 {OTHER+128} 105f9cef426d3cd2c1537a1342a1433ebe3acf8f3d381978bd5f6b7a3f2d8bee36542140074361707461696e064d756c746931ffffffff68ffff64ff7cffff792001ff64ff63ffffffffffffffffff",
+      "msg_17 1766080000f100800000000000 {OTHER+0} 09",
+      "msg_29 29 {OTHER+0} 24790c2a618d53eb52",
+      "ET_REPAIR_COMPLETED 06 01010000 74008000 {OTHER} {MINE}",
+      "ET_REPAIR_CANNOT_BE_COMPLETED 06 01010000 75008000 {OTHER} {MINE}",
+      "msg_14_gone 14 {OTHER+199}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
