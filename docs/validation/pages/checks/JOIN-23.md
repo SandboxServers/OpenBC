@@ -1,0 +1,35 @@
+# JOIN-23: Returner to a full server: the original lets them in half-broken, ours refuses until 45 s. A mend is proposed on branch life/rejoin, awaiting the owner.
+
+[All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-23
+
+> [!WARNING]
+> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
+
+**How it is known:** Measured in paired games, not complete.
+
+## What is checked
+
+**Do:** A player's game is killed and started again at once while their seat fills the server; and a second game comes from a playing player's address
+
+**It passes when:** Who is let in, what each screen lists and sees; nobody who is playing loses their place
+
+## Proof
+
+2026-12-30, menu joins, all games stating one home address. Killed and back, 2 seats (scene killback), three each: original lets them in, lists 'Beta' twice and their new ship is gone from the other screen about 8 s later; ours 'Too many players'. Second game from a playing player's address (scene housemate, three runs of the original): newcomer in and the first silently thrown out; newcomer timed out and the first still thrown out; newcomer timed out, the first unharmed. That is two games on ONE computer. Two computers in one house state different addresses: not flown, and by the source not hit by the original's rule. Ours with the proposed mend (369f20e8), three each: returner in after the old seat's 15 s of silence, one 'Beta', ship stays; two games on one computer both play.
+
+**Finding:** seen
+
+**Note:** Found by the campaign matches of 2026-12-30 (21 refusals by the own old seat)
+
+**Fixed or seen in:** 7e07c049
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-life-st1-killback-mended"></a>life-st1-killback-mended<br><a id="run-life-st2-killback-mended"></a>life-st2-killback-mended<br><a id="run-life-st3-killback-mended"></a>life-st3-killback-mended | 2026-12-30 | killed-and-back | killback 1 54275d72 | original 1.1 dedicated server 81d884e1922c | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
+| <a id="run-life-ss3-housemate"></a>life-ss3-housemate | 2026-12-30 | one-computer | housemate 1 131cef90 | original 1.1 dedicated server 81d884e1922c | 7e07c049 | Different | Original: newcomer timed out; the first player unharmed. Ours: all three play and see each other |
+| <a id="run-life-ss2-housemate"></a>life-ss2-housemate | 2026-12-30 | one-computer | housemate 1 131cef90 | original 1.1 dedicated server 81d884e1922c | 7e07c049 | Different | Original: newcomer timed out; the first player thrown out all the same. Ours: all three play and see each other |
+| <a id="run-life-sr2-killback"></a>life-sr2-killback<br><a id="run-life-sr3-killback"></a>life-sr3-killback | 2026-12-30 | killed-and-back | killback 1 54275d72 | original 1.1 dedicated server 81d884e1922c | 7e07c049 | Different | Original: let in, list names Beta twice, returner's ship gone from the other screen about 8 s after joining. Ours: 'Too many players' |
+| <a id="run-life-sq1-housemate"></a>life-sq1-housemate | 2026-12-30 | one-computer | housemate 1 131cef90 | original 1.1 dedicated server 81d884e1922c | 7e07c049 | Different | Original: newcomer in; the first player silently thrown out. Ours: all three play and see each other |
+| <a id="run-life-sp1-killback"></a>life-sp1-killback | 2026-12-30 | killed-and-back | killback 1 54275d72 | original 1.1 dedicated server 81d884e1922c | 406bc7f9 | Different | Original: let in, list names Beta twice, returner's ship gone from the other screen about 8 s after joining. Ours: 'Too many players' |

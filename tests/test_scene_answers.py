@@ -12,7 +12,7 @@ import scenes                                                       # noqa: E402
 HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
            "crowd": {"started"}, "captains": {"started"},
            "query": {"answered"}, "order": {"ordered"},
-           "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"},
+           "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},
            "later": {"scheduled"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
 
