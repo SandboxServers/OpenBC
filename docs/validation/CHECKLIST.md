@@ -319,7 +319,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 
 | Check | Do | Expect | Start from | Status |
 |---|---|---|---|---|
-| RUN-01 | Cold boot to first kill. Discover with stock UI, join two stock clients, choose ships, move, talk, fire, die and return | Both can play without assisted clock or manual server action. Compare every visible transition and score | [staged-fights.md](../../docs/guides/staged-fights.md) | Open |
+| RUN-01 | Cold boot to first kill. Discover with stock UI, join two stock clients, choose ships, move, talk, fire, die and return | Both can play without assisted clock or manual server action. Compare every visible transition and score | [staged-fights.md](../../docs/guides/staged-fights.md) | In progress |
 | RUN-02 | Three-way observer run. A keeps a distant lock on B, C watches, B cloaks then changes course, A fires across C | Compare target priority, contact, first discrepancy, facing, hit and score with C present and absent | [staged-fights.md](../../docs/guides/staged-fights.md) | Open |
 | RUN-03 | Engineering duel. Disable engines and shields, reorder repairs, draw reserves, restore engines then escape | Owner controls affect actual combat and observer sees the same recovery, including a midway join | [staged-fights.md](../../docs/guides/staged-fights.md) | Open |
 | RUN-04 | Mixed melee at maximum seats. Two simultaneous deaths, a join retry, a slot reused and several projectiles airborne | All survivors agree on remaining objects, credited players, teams, victory and next round | [staged-fights.md](../../docs/guides/staged-fights.md) | Open |

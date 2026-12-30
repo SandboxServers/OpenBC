@@ -872,11 +872,17 @@ It goes like this. Whenever a torpedo or a pulse bolt appears, two of your bridg
 
 We saw it on the original server too, so it isn't something OpenBC brought along. In a monster battle with 32 computer captains it took about 20 minutes. In long games with five or six captains, eleven of our watching games closed after 80 to 150 minutes, and it looks like the same fault.
 
-So what can a server do about it? Give the torpedoes names. If you run a server and start it with `--named-shots-after 2000`, then once a player has been through 2,000 shots, the other ships' shots reach that player with a name on them. The officers ask, the torpedo answers, and nothing is lost.
+So what can a server do about it? Give the torpedoes names. The officers ask, the torpedo answers, and nothing is lost. If you run a server, you switch it on with `--named-shots-after 2000`.
 
-We've flown it once so far, side by side in the same battle. The game without it closed after 22 and a half minutes. The one with it was still going at 49.
+There's a catch, and it's your ears. A shot that arrives with a name makes no launch sound. So we name the ones you'd miss least first:
 
-It has a price. That player no longer hears other ships' pulse cannons fire, or torpedoes launched in a group. And your own shots still use up a little each time, so it buys time, it isn't a cure. Nobody has judged yet how it looks and sounds, which is why it's off for now. More test flights are under way.
+From the start: other ships' single torpedoes, which never had a launch sound in the original anyway, and every bolt of a pulse salvo except the first. You hear a salvo as one shot, a little quieter.
+
+Once your game has been through 2,000 shots without a name: everything else too, except what's aimed at you or fired from close by. Those you still hear, and they still count.
+
+Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
+
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes. Nobody has judged yet how it looks and sounds, which is why it's off for now.
 
 > Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 

@@ -36,8 +36,10 @@ void bc_torpedo_launched(int index, int shooter_slot);
  * bolt of each salvo (the sounds of a salvo's bolts add up in the game, so it is heard
  * as one, quieter). The rest, the shots that sound, come as the original's until the
  * game has been in that many shots without a name, its own ones included; after that
- * only those aimed at the player or fired from close by, and after 3,500 none. That
- * uses up much less, not nothing.
+ * only those aimed at the player or fired from close by. That uses up much less, not
+ * nothing. Silence for these too, late in a battle, would gain a player who fires all
+ * the time only 2 to 5 minutes in 65 to 78 (reckoned from six games), and no ship should
+ * attack unheard.
  *
  * For each fire message: bc_shot_fired() passes it on to those who get it as it is, the
  * launch tracked by bc_torpedo_launched() goes to the rest by name, and bc_shot_over()

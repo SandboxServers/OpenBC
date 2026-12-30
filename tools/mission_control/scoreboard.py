@@ -206,24 +206,25 @@ def games_end(info):
             'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
 
 
-GAME_LOG = re.compile(r'(watcher|second)\d*\.log')
+GAME_LOG = re.compile(r'(watcher|second)(\d*)\.log')
 SILENT = 60         # seconds without a word from the server after which a game is no longer in the match
 ENOUGH = 10         # hours on board from which on a build says something
 
 
 def aboard(rows):
-    """(from, until, last line) of one original game, from its own log: from the first ship it had to the last
-    word it got from the server. A game the server has dropped flies on by itself, so its last line is
-    no sign of life. None for what never came."""
+    """(from, until, last line) of one original game, from its own log: from when it flew a ship of its own to
+    the last word it got from the server. While it still chooses one it tells of the others' ships, so those
+    say nothing; and a game the server has dropped flies on by itself, so its last line is no sign of life.
+    None for what never came."""
     first = until = end = None
     for row in rows:
-        cells = row.split('\t', 3)
+        cells = row.rstrip('\r\n').split('\t', 4)
         try:
             at, what = float(cells[1]), cells[2]
         except (IndexError, ValueError):            # cut off where the game died
             continue
         end = at
-        if what == 'parts' and first is None:
+        if first is None and what == 'state' and cells[3:4] == ['flying']:
             first = at
         elif what == 'message':
             until = at
@@ -238,15 +239,21 @@ def lives(info, logs):
     if not names or not info.get('began') or not info.get('flown seconds') or info.get('speed', 1) != 1:
         return None
     out, lost, silent, never = [], 0, 0, 0
+    number = {n: int(m[2] or 1) for n in names for m in [GAME_LOG.fullmatch(os.path.basename(n))] if m[1] == 'watcher'}
+    # The next one comes only when one is lost, so all but the last were; whether that was, too, the count or its silence tells.
+    gone = max([int(counts.get('watcher lost') or 0)] + [i - 1 for i in number.values()])
     for name in names:
         with logs.open(name) as f:
             first, until, end = aboard(f)
-        if first is None or until is None or until <= first:
+        if first is None:
             never += 1
             continue
+        if until is None:                           # it flew, and its log holds no word of any server: nothing to measure by
+            return None
+        until = max(until, first)                   # not a word after it had its ship: no time on board, but a game all the same
         out.append(until - first)
-        if os.path.basename(name).startswith('watcher'):
-            lost += over - until > SILENT           # it is there to stay
+        if name in number:
+            lost += number[name] <= gone or over - until > SILENT           # it is there to stay
         else:
             silent += end - until > SILENT
     # The other one leaves on purpose too: only the session itself knows when its game ended by itself.

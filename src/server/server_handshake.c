@@ -294,7 +294,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         if (there[i]) introduce(i, slot);
 }
 
-static void send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
+static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
 {
     bc_torpedo_object_t object = {
         .id = id, .kind = t->net_type,
@@ -310,7 +310,7 @@ static void send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
     }
     u8 msg[128];
     int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
-    if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+    return len > 0 && bc_queue_reliable(peer_slot, msg, len);
 }
 
 /* Shots a player's game has been in; see bc_shot_fired() in the header. */
@@ -363,9 +363,11 @@ static bool counts_shots(int slot)
            !g_peers.peers[slot].not_the_game;
 }
 
-/* One more shot without a name has reached this game. */
+/* One more shot without a name has reached this game. It costs nothing while the player
+ * has no ship, dying ones included: the menus that ask for the name are empty then. */
 static void count_shot(int slot)
 {
+    if (!g_peers.peers[slot].has_ship && g_peers.peers[slot].ship.dying_time <= 0.0f) return;
     g_shots[slot]++;
     if (g_shot_named[slot] || g_shots[slot] < (u32)g_named_shots_after) return;
     g_shot_named[slot] = true;
@@ -401,11 +403,6 @@ static bool begins_salvo(int shooter_slot, i32 cannon, u32 now)
 /* How near a shooter is heard well. The game's sounds fade from 50 units to 700. */
 #define SHOT_CLOSE_BY 60.0f
 
-/* Past this many shots without a name nothing of the others' is heard: a sound lost is
- * better than a game lost, and what is left of the count, some 1,700 shots, is for the
- * player's own. */
-#define SHOTS_LAST_MARK 3500u
-
 /* Whether a shot concerns this player: aimed at their ship, or fired from close by. */
 static bool concerns(int slot, int shooter_slot, i32 target)
 {
@@ -435,7 +432,7 @@ void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, 
         g_shot_owed[i] = false;
         if (g_peers.peers[i].state < PEER_IN_GAME || !counts_shots(i)) continue;
         if (i != shooter_slot)
-            g_shot_owed[i] = !sounds || g_shots[i] >= SHOTS_LAST_MARK ||
+            g_shot_owed[i] = !sounds ||
                              (g_shots[i] >= (u32)g_named_shots_after &&
                               !concerns(i, shooter_slot, shot->target));
         if (!g_shot_owed[i]) count_shot(i);
@@ -450,7 +447,7 @@ void bc_shot_over(const u8 *payload, int len)
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_shot_owed[i]) {
             g_shot_owed[i] = false;
-            /* No launch to send by name: this one is still paid for. */
+            /* Nothing went by name: this one is still paid for. */
             count_shot(i);
             if (bc_tel_on) TEL("shots.unnamed", i, TEL_N("shots", g_shots[i]));
             bc_queue_reliable(i, payload, len);
@@ -464,13 +461,13 @@ static void send_named(const bc_torpedo_t *t)
     const char *name = NULL;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (!g_shot_owed[i]) continue;
-        g_shot_owed[i] = false;
         if (!name) name = shot_name();
         const i32 first = bc_late_torpedo_ids(i - 1,
                               g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
         /* Above the numbers of a newcomer's torpedoes, round and round. */
         static u32 id;
-        send_torpedo(i, t, first + 0x1000 + (i32)(++id % 0x8000u), name);
+        /* Without room for it the fire message, which is shorter, may still fit. */
+        g_shot_owed[i] = !send_torpedo(i, t, first + 0x1000 + (i32)(++id % 0x8000u), name);
     }
 }
 

@@ -549,7 +549,8 @@ def status_page(checks, runs, closures=(), rules=()):
     lines += count_table(checks, "milestone",
                          [(m, f"{m} {t}") for m, t in MILESTONES.items()])
     for finding, title in FINDINGS.items():
-        some = [c for c in checks if field(c, "finding") == finding]
+        some = [c for c in checks
+                if field(c, "finding") == finding and c["status"] != "Deviation"]
         if some:
             lines += ["", f"## {title}", "", "| Check | | Build | What is known | Issue |",
                       "|---|---|---|---|---|"]
@@ -565,7 +566,8 @@ def status_page(checks, runs, closures=(), rules=()):
                           ("In progress", "Under way"), ("Matched", "Matched"),
                           ("Deviation", "Different on purpose"), ("Excluded", "Excluded")):
         some = [c for c in checks
-                if c["status"] == status and not field(c, "finding")]
+                if c["status"] == status
+                and (status == "Deviation" or not field(c, "finding"))]
         if not some:
             continue
         lines += ["", f"## {title}", "", "| Check | | What is known | Issue |",

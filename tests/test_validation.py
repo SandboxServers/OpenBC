@@ -321,6 +321,12 @@ def main():
                              ("a column too few", "a,b\n1\n", 1)):
         found = validation.misshapen("t.csv", list(csv.DictReader(io.StringIO(text))))
         results.append((name, len(found) == want, found))
+    page = validation.status_page(
+        [{**check("Deviation"), "id": "X-77", "action": "a", "milestone": "M1", "finding": "seen",
+          "build": "abc", "evidence": "e", "issue": ""}], [])
+    purpose = page.partition("## Different on purpose")[2].partition("## ")[0]
+    results.append(("a difference on purpose is not told as one not fixed",
+                    "X-77" in purpose and validation.FINDINGS["seen"] not in page, page))
     results += [(name, ok, "") for name, ok in rule_cases()]
     for name, ok, found in results:
         print("ok  " if ok else "FAIL", name, "" if ok else found)
