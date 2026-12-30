@@ -422,10 +422,81 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* How long the captains' log, which each server adds to, is now. */
+static long captains_log_size(void)
+{
+    FILE *f = fopen("openbc-captains.log", "rb");
+    if (!f) return 0;
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fclose(f);
+    return size;
+}
+
+/* A captain starts where and how a player would: anywhere within 100 of the middle,
+ * turned any way, and not in another ship. */
+TEST(captains_start_at_random_places)
+{
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false;
+    int fail = 0, ships = 0, within = 0, off_the_row = 0, turned = 0;
+    f32 at[64][3], nearest = 1.0e9f;
+    const long before = captains_log_size();
+    FILE *log = NULL;
+    char line[512];
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--system";
+    g_test_server_args[1] = "1";
+    g_test_server_args[2] = "--captains";
+    g_test_server_args[3] = "8";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(in_game_within(8, 30000));
+    Sleep(3000);                             /* they make their ships */
+
+    log = fopen("openbc-captains.log", "rb");
+    CHECK(log != NULL && fseek(log, before, SEEK_SET) == 0);
+    while (ships < 8 && fgets(line, sizeof(line), log)) {
+        const char *where = strstr(line, " at (");
+        const char *way = strstr(line, ", facing (");
+        float fx, fy, fz;
+        if (!where || !way ||
+            sscanf(where, " at (%f, %f, %f)", &at[ships][0], &at[ships][1], &at[ships][2]) != 3 ||
+            sscanf(way, ", facing (%f, %f, %f)", &fx, &fy, &fz) != 3) continue;
+        const f32 *p = at[ships];
+        within += p[0] >= -100 && p[0] <= 100 && p[1] >= -100 && p[1] <= 100 &&
+                  p[2] >= -100 && p[2] <= 100;
+        off_the_row += p[1] < -5 || p[1] > 5 || p[2] < -5 || p[2] > 5;
+        turned += fy < 0.999f;
+        for (int j = 0; j < ships; j++) {
+            const f32 dx = p[0] - at[j][0], dy = p[1] - at[j][1], dz = p[2] - at[j][2];
+            const f32 d = dx * dx + dy * dy + dz * dz;
+            if (d < nearest) nearest = d;
+        }
+        ships++;
+    }
+    printf("(%d ships, %d within, %d off the row, %d turned) ", ships, within,
+           off_the_row, turned);
+    CHECK(ships == 8 && within == 8 && off_the_row >= 6 && turned >= 6);
+    CHECK(nearest > 10.0f * 10.0f);
+
+cleanup:
+    if (log) fclose(log);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
     RUN(captains_take_both_sides_of_a_team_mission);
     RUN(captains_are_in_the_region_of_the_map);
     RUN(captains_start_where_people_are);
     RUN(captains_fly_their_side_of_mission3);
+    RUN(captains_start_at_random_places);
 TEST_MAIN_END()
