@@ -1227,7 +1227,7 @@ class Telemetry(unittest.TestCase):
                 q = request.data.decode()
                 if 'store_forecast' in q or 'lost_by_session' in q:
                     raise urllib.error.HTTPError('http://store.invalid', code, 'no', {}, None)
-                row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0'}
+                row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0', 'checked': 0}
                 return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED, telemetry.TALLY) else [row]}).encode())
             return answer
         got = telemetry.look(self.path, ask(404))
@@ -1245,7 +1245,7 @@ class Telemetry(unittest.TestCase):
                          'buffer': 0, 'delay_ms': 0, 'delay_worst_ms': 0, 'rate': 0, 'ahead': -1}, **more)
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
-                   telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1'}],
+                   telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1', 'checked': 50}],
                    telemetry.TALLY: [{'state': 4, 'runs': '5700'}, {'state': 1, 'runs': '7'}]}
 
         def ask(request, timeout):
@@ -1260,7 +1260,7 @@ class Telemetry(unittest.TestCase):
         self.assertAlmostEqual(runs['torn']['arrived'], 0.87)
         self.assertIsNone(got['growth']['days_of_room'])
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
-        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:buffer'])
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:unchecked', 'sending:buffer'])
         self.assertEqual(list(alarms.of_sending({}, 0)), [])
         answers[telemetry.KEPT] = None                                      # one question too big for the store: the rest is told
         got = telemetry.health(self.path, ask)

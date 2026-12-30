@@ -36,8 +36,9 @@ SENDERS = ('SELECT h.run AS run, h.source AS source, p.server AS server, p.machi
            'LEFT JOIN openbc.producers AS p ON p.proc = h.proc AND p.run = h.run '
            'ORDER BY last DESC FORMAT JSON')
 GROWTH = 'SELECT ours_bytes, cap_bytes, bytes_per_day, bytes_per_flight_hour, days_of_room FROM openbc.growth FORMAT JSON'
-KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged FROM '
-        '(SELECT run, min(complete) AS whole FROM openbc.kept_check GROUP BY run) FORMAT JSON')
+# The store counts the rows of the kept flights every few minutes; checked is when it last did.
+KEPT = ('SELECT count() AS kept, countIf(whole = 0) AS damaged, toUnixTimestamp(max(at)) AS checked FROM '
+        '(SELECT run, min(complete) AS whole, max(checked) AS at FROM openbc.kept_check GROUP BY run) FORMAT JSON')
 # Only what a program told itself; what else is missing shows in SENDERS alone.
 LOST = ('SELECT run, source, lost_rows AS lost, toUnixTimestamp(last_lost) AS last '
         'FROM openbc.lost_by_session FORMAT JSON')
@@ -81,13 +82,13 @@ def may(rows, query):
 
 
 def kept_flights(rows):
-    """How many flights are kept as evidence, and how many of them have lost rows. The store counts all their rows for it:
-    where that is more than it can do, this alone is not known."""
+    """How many flights are kept as evidence, and how many of them have lost rows, and when that was counted.
+    Where the store cannot say, this alone is not known."""
     try:
         row = rows(KEPT)[0]
-        return {k: int(row[k]) for k in ('kept', 'damaged')}
+        return {k: int(row[k]) for k in ('kept', 'damaged', 'checked')}
     except urllib.error.HTTPError:
-        return {'kept': None, 'damaged': None}
+        return {'kept': None, 'damaged': None, 'checked': None}
 
 
 def losses(senders, told, filed=()):
