@@ -6,6 +6,8 @@
 # Undone with: sh rollback.sh
 # Telling players needs remote administration (settings/rcon.secret, see README.md), python3
 # and rcon.py here. Without it an update is refused while people are playing.
+# OPENBC_SERVERS in .env names those that are to run ("dm tdm uvn def"); the others are left
+# alone.
 # Settings: OPENBC_WAIT_MINUTES (25) for a round to end, OPENBC_POLL_SECONDS (5),
 # OPENBC_LAST_WORD_SECONDS (10).
 set -eu
@@ -58,8 +60,12 @@ remember() {
     mv .env.new .env
 }
 
+servers=$(setting OPENBC_SERVERS "dm tdm uvn def")
+servers=${servers#\"}
+servers=${servers%\"}
+
 pending=
-for s in dm tdm uvn def; do
+for s in $servers; do
     [ "$(running_on $s)" = "openbc-server:$new" ] || pending="$pending $s"
 done
 [ -n "$pending" ] || { remember; echo "all servers are on $new"; exit 0; }

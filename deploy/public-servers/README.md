@@ -46,8 +46,15 @@ four UDP ports to that address.
 |---|---|
 | `settings/server.toml` | Shared by the four: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
 | `settings/banlist.txt` | The ban list, shared |
-| `.env` | `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
+| `.env` | `OPENBC_SERVERS` (which run: `dm tdm uvn def`), `OPENBC_MAPS` (`1,2,…,9`: a new map each round; empty: one map), `OPENBC_LOG_FLOOD_CAP` (`yes`), `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
 | `telemetry.env` | `OPENBC_TELEMETRY_PASSWORD`, `OPENBC_TELEMETRY_KEY` and the like. Never in the repository |
+
+`OPENBC_MAPS` and `OPENBC_LOG_FLOOD_CAP` need a server that has `--maps` and `--log-flood-cap`.
+An image without them starts all the same, and `docker compose logs` says what was left out.
+
+**To open one server only,** set `OPENBC_SERVERS=dm` in `.env` and start with `sh update.sh`, not
+with a bare `docker compose up -d`, which starts all four; with `OPENBC_PUBLIC=yes` all four
+would announce themselves.
 
 A change to the settings takes effect at the next `docker compose restart`, which cuts off
 whoever is playing. `OPENBC_SETTINGS=./settings-private` is for test servers of our own: there
@@ -127,6 +134,8 @@ again, about a minute and a half after it stopped answering.
 ## Tests
 
     sh test_logkeep.sh        # Linux: the log keeper's limits, signals and exit status
+    sh test_entrypoint.sh     # what the server is started with, newer and older
+    sh test_update.sh         # an update tells the players first, or does nothing
     sh test_firewall.sh       # Docker: the network rules, on a made-up network
 
 `tests/test_client_fix.c` starts a server with `settings/server.toml` and holds that a
