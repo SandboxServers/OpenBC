@@ -539,6 +539,33 @@ class Worker(lane.WorkerLane):
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
 
+    def telling(self, job, programs):
+        """The folder this job's programs are run from, so that our server and bots tell
+        telemetry whoever submitted the job: their tools look for data/telemetry.on among
+        the programs. Not for a modded flight or a check, which measures the programs,
+        nor for programs that carry data/telemetry.off or cannot tell."""
+        def there(*parts):
+            return os.path.exists(os.path.join(programs, *parts))
+
+        if job["runner"] == "check" or job.get("mod") or there("data", "telemetry.on") \
+                or there("data", "telemetry.off") or not there("openbc-server.exe"):
+            return programs
+        with open(os.path.join(programs, "openbc-server.exe"), "rb") as f:
+            if b"--telemetry-tag" not in f.read():     # it would refuse the options
+                return programs
+        # A folder of its own: the plain one also flies the jobs that are not to tell.
+        folder = self.path("told", job["programs"][:16])
+        files = self.fetch(job["programs"])
+        with self.fetching:
+            if os.path.isdir(folder):
+                os.utime(folder)
+            if not os.path.exists(os.path.join(folder, "complete")):
+                wire.place(self.store, files, folder)
+                os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+                open(os.path.join(folder, "data", "telemetry.on"), "w").close()
+                open(os.path.join(folder, "complete"), "w").close()
+        return folder
+
     def check(self):
         """Read every cached file again. The seats share the game's files, so one that was
         written to is wrong for all of them: it and the labs go, and are fetched and made
@@ -564,7 +591,7 @@ class Worker(lane.WorkerLane):
                     wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
-            for kind in ("programs", "tools"):      # may have been made from a bad one
+            for kind in ("programs", "told", "tools"):  # may have been made from a bad one
                 for done in glob.glob(self.path(kind, "*", "complete")):
                     wire.remove(done)
         # Our programs and tools too. Not the labs: walking every seat's files takes
@@ -619,7 +646,7 @@ class Worker(lane.WorkerLane):
         self.fetched.clear()
         marks = set()
         used = {m for r in self.running.values() for m in r.get("marks", ())}
-        for kind in ("programs", "tools"):
+        for kind in ("programs", "told", "tools"):
             made = glob.glob(self.path(kind, "*"))
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
@@ -887,7 +914,7 @@ class Worker(lane.WorkerLane):
             tools = self.unpack("tools", job["tools"])
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
-            programs = self.unpack("programs", job["programs"])
+            programs = self.telling(job, self.unpack("programs", job["programs"]))
             if job["runner"] == "check" and job["mark"].startswith("host "):
                 # stock_host measures what runs from this folder: only its own may
                 own = self.path("own", ident)
