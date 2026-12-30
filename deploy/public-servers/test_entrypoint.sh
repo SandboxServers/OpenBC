@@ -35,4 +35,7 @@ newer; rm "$t/secret/rcon.secret"
 OPENBC_ALL_MAPS=no OPENBC_MAPS= OPENBC_NAMED_SHOTS_AFTER= OPENBC_LOG_FLOOD_CAP=no OPENBC_PUBLIC=yes start
 ! has '--maps' && ! has '--all-maps' && ! has '--named' && ! has '--log-flood-cap' && ! has '--rcon' && ! has '--no-master' || fail "switched off"
 has '-p 1$' || fail "the service's own arguments are lost"
+printf '  --log-flood-cap    x\n' > "$t/help"; rm "$t/started"
+! OPENBC_ALL_MAPS=yes OPENBC_PUBLIC=yes start && [ ! -e "$t/started" ] || fail "announced as all maps without them"
+OPENBC_ALL_MAPS=yes OPENBC_PUBLIC=no start && ! has '--all-maps' || fail "a private one does not start"
 echo "entrypoint: all passed"

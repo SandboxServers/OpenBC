@@ -65,7 +65,8 @@ who may use Docker:
 **The fifth server,** `dmx`, starts only where `OPENBC_SERVERS` names it, and needs its own
 `secrets/dmx/rcon.secret` and UDP 22105 forwarded. It asks the server for `--all-maps`, which no
 released server has yet: without it the server is a plain Deathmatch on one map, whatever its name
-says, so do not open it before the image's `--help` lists that option.
+says. With `OPENBC_PUBLIC=yes` it therefore refuses to start until the image's `--help` lists that
+option.
 
 **To open one server only,** set `OPENBC_SERVERS=dm` in `.env` and start with `sh update.sh`, not
 with a bare `docker compose up -d`, which starts all four; with `OPENBC_PUBLIC=yes` all four

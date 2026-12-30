@@ -27,6 +27,14 @@ if [ -n "${OPENBC_MAPS:-}" ] && knows --maps; then set -- "$@" --maps "$OPENBC_M
 if [ "${OPENBC_ALL_MAPS:-no}" = yes ] && knows --all-maps; then
     set -- "$@" --all-maps
 fi
+# Such a server's name says so: it is not to be on the public list without it.
+if [ "${OPENBC_PUBLIC:-no}" = yes ] && [ "${OPENBC_ALL_MAPS:-no}" = yes ]; then
+    case $help in
+        *"--all-maps "*) ;;
+        *) echo "entrypoint: this image's server has no --all-maps: not announced under that name" >&2
+           exit 1 ;;
+    esac
+fi
 # From this count on, a stock game that has taken in that much gets distant shots silently,
 # so that a long battle ends it much later.
 if [ -n "${OPENBC_NAMED_SHOTS_AFTER:-}" ] && knows --named-shots-after; then
