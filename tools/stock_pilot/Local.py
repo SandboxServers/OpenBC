@@ -1748,6 +1748,8 @@ def Players():
     sPlayers = string.join(lAll, ",")
     if sPlayers != g_sPlayers:
         g_sPlayers = sPlayers
+        # a long list is cut by Log(): so also how many there are
+        Log("count", len(lAll), pList.GetNumPlayers())
         Log("players", sPlayers)
 
 
