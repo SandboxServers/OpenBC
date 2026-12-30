@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_captains.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
@@ -159,8 +160,20 @@ static void send_checksum_request(int peer_slot, int round)
     }
 }
 
+/* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
+static u32 g_seat_held;
+
+static void send_settings_and_gameinit(int peer_slot);
+
 void bc_start_checksums(int slot)
 {
+    /* Our own captains need no look at their files. */
+    if (g_peers.peers[slot].captain) {
+        g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;
+        if (bc_seat_wreck_seconds(slot) > 0.0f) g_seat_held |= 1u << slot;
+        else send_settings_and_gameinit(slot);
+        return;
+    }
     g_peers.peers[slot].state = PEER_CHECKSUMMING;
     g_peers.peers[slot].checksum_round = 0;
     send_checksum_request(slot, 0);
@@ -171,6 +184,16 @@ void bc_start_checksums(int slot)
 #define IDENTITY_HEAD 3
 /* In what is told: [player][address:4], then the name */
 #define IDENTITY_NAME 5
+
+/* The address a player is told under: one of its own, made from its seat, in a range no
+ * host has (240.0.0.0/8). Neither the one it says it has nor the one it comes from is
+ * passed on; the games talk through the server. */
+static void told_address(u8 address[4], int seat)
+{
+    address[0] = 240;
+    address[1] = address[2] = 0;
+    address[3] = (u8)seat;
+}
 
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
@@ -223,12 +246,13 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         d[1] = 0x01;
         d[2] = 0x00;
         d[3] = (u8)bc_player_id_of(&g_player_ids, slot);
-        memcpy(d + 4, &peer->addr.ip, 4);
         d[8] = 'P';  d[9] = 0;
         d[10] = (u8)('0' + slot);  d[11] = 0;
         d[12] = 0;   d[13] = 0;
         peer->keepalive_len = 14;
     }
+    if (peer->keepalive_len >= 8)
+        told_address(peer->keepalive_data + 4, slot);
     if (!first) return;
     u8 asked[sizeof(peer->keepalive_data)];         /* the name as it came */
     int asked_len = peer->keepalive_len;
@@ -289,7 +313,8 @@ void bc_torpedo_launched(int index, int shooter_slot)
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
-    const i32 first = bc_late_torpedo_ids(peer_slot - 1, g_info.maxplayers >= BC_CLIENT_SEATS);
+    const i32 first = bc_late_torpedo_ids(peer_slot - 1, 
+                                        g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
@@ -431,8 +456,6 @@ void bc_send_late_join_state(int peer_slot, bool listed)
     send_holes(peer_slot);
 }
 
-/* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
-static u32 g_seat_held;
 
 static void send_settings_and_gameinit(int peer_slot)
 {
@@ -452,6 +475,12 @@ static void send_settings_and_gameinit(int peer_slot)
      * network peer index. Stock dedi sends slot=0 for first joiner.
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
     u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+    if (peer->captain) {
+        u8 numbers[5] = { BC_MSG_CAPTAIN_NUMBERS };
+        const i32 first = bc_next_ship_number(game_slot);
+        memcpy(numbers + 1, &first, 4);
+        bc_queue_reliable(peer_slot, numbers, (int)sizeof(numbers));
+    }
     len = bc_settings_build(payload, sizeof(payload),
                             g_game_time, g_collision_dmg, false,
                             game_slot, g_map_name,
@@ -555,7 +584,7 @@ static void tell_of_leaver(int slot, bool timed_out)
     const u8 id = (u8)bc_player_id_of(&g_player_ids, slot);
     const u8 boot[2] = { BC_BOOT_TIMED_OUT, id };
     u8 goodbye[5] = { id, 0, 0, 0, 0 };
-    memcpy(goodbye + 1, &g_peers.peers[slot].addr.ip, 4);
+    told_address(goodbye + 1, slot);
 
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i == slot || g_peers.peers[i].state < PEER_WAITING) continue;
@@ -578,6 +607,8 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         TEL_N("deaths", g_peers.peers[slot].deaths));
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
+    if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
+        bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
         /* "... has left the game" */
         u8 left[64];
@@ -643,7 +674,20 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
              addr_str, slot, g_peers.count - 1);
 }
 
+static int seated(bool captains)
+{
+    int n = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        n += g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain == captains;
+    return n;
+}
+
 void bc_handle_connect(const bc_addr_t *from, u32 key)
+{
+    bc_handle_connect_as(from, key, false);
+}
+
+void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
 {
     char addr_str[32];
     bc_addr_to_string(from, addr_str, sizeof(addr_str));
@@ -658,7 +702,7 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     /* Rate limit: reject rapid reconnects from IPs that recently disconnected.
      * Silently drop -- no BootPlayer reply -- to avoid giving the attacker
      * timing feedback they could use to tune the churn interval. */
-    if (connect_rate_limited(from->ip, bc_ms_now())) {
+    if (!captain && connect_rate_limited(from->ip, bc_ms_now())) {
         LOG_DEBUG("net", "Rate limited connect from %s (reconnected too soon)",
                   addr_str);
         return;
@@ -667,10 +711,15 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     f32 burning[BC_MAX_PLAYERS] = { 0.0f };
     for (int i = 1; i < BC_MAX_PLAYERS; i++) burning[i] = bc_seat_wreck_seconds(i);
 
-    /* The seats the server list shows are the seats there are. */
-    slot = g_peers.count - 1 >= g_info.maxplayers
+    /* The seats the server list shows are the seats there are for people; the
+     * captains have theirs beside them, and neither takes the other's. */
+    const int of_captains = bc_captains_seats();
+    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
+    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers, bc_ms_now(), burning);
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
+                               bc_ms_now(), burning);
+    if (slot >= 0) g_peers.peers[slot].captain = captain;
     if (slot < 0) {
         TEL("player.refused", -1, TEL_S("why", "full"), TEL_WHO("from", addr_str),
             TEL_N("seats_taken", g_peers.count - 1), TEL_N("seats", g_info.maxplayers));

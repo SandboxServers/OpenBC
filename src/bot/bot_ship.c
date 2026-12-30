@@ -270,6 +270,7 @@ static bc_vec3_t way_to(bot_ship_t *s, const bot_obstacle_t *o, f32 *body)
 
 #define START_ROOM  5.0f        /* between a new ship and what it appears beside */
 #define START_STEP  4.0f        /* of the search outward from a station */
+#define START_RINGS 5           /* how far to look for a place no ship is at */
 
 /* How far from its origin a hull's cells can be. A station's is not in the middle of
  * it, and reaches far past what two ships are taken to touch at. */
@@ -293,8 +294,8 @@ static f32 solid_past_middle(const bc_hull_shape_t *h)
     return bc_vec3_len(past);
 }
 
-bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
-                          int count)
+static bc_vec3_t out_of_stations(bc_vec3_t start, f32 reach,
+                                 const bot_obstacle_t *others, int count)
 {
     for (int i = 0; i < count; i++) {
         const bot_obstacle_t *o = &others[i];
@@ -330,6 +331,50 @@ bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *othe
         start = bc_vec3_add(o->pos, bc_vec3_scale(out, t));
     }
     return start;
+}
+
+/* The room a new ship of this reach would have at a place: how far it is beyond what it
+ * must keep from the nearest of the others that move. Below zero, too close. */
+static f32 room_at(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, int count)
+{
+    f32 least = 1.0e9f;
+    for (int i = 0; i < count; i++) {
+        const bot_obstacle_t *o = &others[i];
+        if (o->cls && o->cls->max_speed <= 0.0f && o->cls->hull.known) continue;
+        f32 spare = bc_vec3_dist(place, o->pos) - reach - o->radius - START_ROOM;
+        least = fminf(least, spare);
+    }
+    return least;
+}
+
+bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
+                          int count)
+{
+    /* The ways to look for another place: the six faces and eight corners of a cube. */
+    static const bc_vec3_t ways[] = {
+        { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 }, { 0, -1, 0 },
+        { 0.577f, 0.577f, 0.577f }, { -0.577f, 0.577f, 0.577f },
+        { 0.577f, -0.577f, 0.577f }, { -0.577f, -0.577f, 0.577f },
+        { 0.577f, 0.577f, -0.577f }, { -0.577f, 0.577f, -0.577f },
+        { 0.577f, -0.577f, -0.577f }, { -0.577f, -0.577f, -0.577f } };
+
+    start = out_of_stations(start, reach, others, count);
+    bc_vec3_t best = start;
+    f32 most = room_at(start, reach, others, count);
+    const f32 step = 2.0f * reach + START_ROOM;
+    for (int ring = 1; ring <= START_RINGS && most < 0.0f; ring++) {
+        for (size_t w = 0; w < sizeof(ways) / sizeof(ways[0]) && most < 0.0f; w++) {
+            bc_vec3_t place = bc_vec3_add(start, bc_vec3_scale(ways[w], step * (f32)ring));
+            if (bc_vec3_dist(place, out_of_stations(place, reach, others, count)) > 0.01f)
+                continue;                   /* within a station */
+            f32 room = room_at(place, reach, others, count);
+            if (room > most) {
+                most = room;
+                best = place;
+            }
+        }
+    }
+    return best;
 }
 
 void bot_ship_look_out(bot_ship_t *s, const bot_obstacle_t *others, int count)

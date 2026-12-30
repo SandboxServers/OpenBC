@@ -6,6 +6,7 @@
 [server]
 port        = 22101                # UDP listen port
 max_players = 9                    # Seats, one of them the server's own (1-17; the original's menu stops at 9)
+captains = 0                       # Computer captains beside the players; together at most 16
 name        = "OpenBC Server"      # Server name shown in GameSpy browser
 password    = ""                   # Ask players for this password ("" = none)
 log_level   = "info"               # quiet|error|warn|info|debug|trace
@@ -19,6 +20,7 @@ restart_after     = 30             # Seconds from a round to the next (0 = never
 frag_limit        = -1             # Points that end the round, in ten thousands (-1 = no limit)
 collision_damage  = true           # Enable collision damage
 clear_wrecks      = true           # Take a destroyed ship off the map
+fresh_music       = true           # Keep players' games from freezing in a busy fight
 # Teammates can always be hurt, as in the original: there is no switch for it.
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
 # friendly_fire_tolerance      = 1000.0

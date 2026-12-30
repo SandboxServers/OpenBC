@@ -28,6 +28,7 @@ FILES = {
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
     'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
+    'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
@@ -124,6 +125,9 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open', 'round'),
+    # only with --captains
+    (r'captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
+    (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
     (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),     # before .*wreck.*
@@ -144,7 +148,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|bc_combat_charge_step|charge_banks', 'weapons power'),
-    (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_count_hit|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
+    (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_rough_hit|bc_combat_count_hit|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|hurt_shapeless|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
     (r'generator_.*', 'shields power'),
     (r'bc_combat_beam_reaches', 'weapons'),

@@ -15,6 +15,7 @@ import threading  # noqa: E402
 import campaign_events  # noqa: E402
 import campaign_session  # noqa: E402
 import compare_drawn  # noqa: E402
+import compare_tracks  # noqa: E402
 import long_run  # noqa: E402
 import long_run_check  # noqa: E402
 import stock_fight  # noqa: E402
@@ -330,6 +331,24 @@ def a_leavers_ship_blowing_up_is_no_death():
     return (n["deaths"], n["new_class"], n["seat_reused"], n["join_burning"]) == (1, 1, 1, 0)
 
 
+def a_burning_wreck_is_no_damage():
+    """The track tells a wreck's rows: they are no hit and no hull lost by the living."""
+    def row(kind, hull, detail):
+        return "\t".join(("1", "server", kind, "0x3FFFFFFF", "Cap0", "Akira", "0", "0", "0",
+                          "0", hull, "-", "-", detail))
+    told = [row("spawn", "100", "-"), row("ship", "80", "-"), row("death", "10", "-"),
+            row("ship", "5", "wreck"), row("ship", "0", "wreck")]
+    tally = long_run.Tally()
+    tally.hour = collections.Counter()
+    for one in told:
+        tally.track(one + "\n")
+    heads = ("wall_ms source kind ship_id name class x y z speed hull shields subsystems "
+             "detail").split()
+    kept = compare_tracks.by_ship([dict(zip(heads, one.split("\t"))) for one in told])
+    return (tally.ships["Akira"]["hull lost, percent of one"] == 20
+            and [r["kind"] for r in kept["0x3FFFFFFF"]] == ["ship", "death"])
+
+
 def a_slow_repair_is_seen():
     def row(t, *fields):
         return "\t".join(["1", str(100 + t), *fields])
@@ -618,6 +637,7 @@ def main():
             ("no freeze watch without the launcher",
              a_server_nobody_can_watch_is_not_called_frozen()),
             ("a leaver's ship is no death", a_leavers_ship_blowing_up_is_no_death()),
+            ("a burning wreck is no damage", a_burning_wreck_is_no_damage()),
             ("a slow repair is seen", a_slow_repair_is_seen()),
             ("a new tow target and an early score are seen",
              a_new_tow_target_and_an_early_score_are_seen()),

@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 268 of 344 checks are not closed.
+**This is not an all-clear:** 266 of 344 checks are not closed.
 
-0 are final and 20 are ready for the next release.
+0 are final and 22 are ready for the next release.
 
-Of those ready, **0 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 10 are out of reach in multiplayer.
+Of those ready, **0 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 12 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -39,7 +39,7 @@ There is no release yet, so nothing is final.
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  |  |  |  | 6 | 3 | 9 |
 | [Torpedoes, pulse weapons and tracking](categories/torpedoes-pulse-weapons-and-tracking.md) |  |  |  |  |  | 3 | 7 | 10 |
-| [Tractor beams](categories/tractor-beams.md) |  |  |  |  |  | 4 | 5 | 9 |
+| [Tractor beams](categories/tractor-beams.md) |  | 2 |  |  |  | 7 |  | 9 |
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
@@ -53,4 +53,4 @@ There is no release yet, so nothing is final.
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 20 | 56 | 4 | 1 | 190 | 73 | 344 |
+| **All** |  | 22 | 56 | 4 | 1 | 193 | 68 | 344 |

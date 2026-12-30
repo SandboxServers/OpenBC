@@ -62,7 +62,7 @@ def load(path):
 def by_ship(rows):
     ships = {}
     for r in rows:
-        if r["kind"] in ("ship", "death"):
+        if r["kind"] in ("ship", "death") and r["detail"] != "wreck":   # a wreck takes no hits
             ships.setdefault(r["ship_id"], []).append(r)
     return ships
 

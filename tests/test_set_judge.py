@@ -113,9 +113,25 @@ def test_returner():
     assert past.call_count == 1 and past.call_args[0][1] == [steps]
 
 
+def test_same_machine():
+    """A set that differs from originals of another machine is not settled."""
+    machines = {"s1": "here", "s2": "there", "o1": "there"}
+
+    def among(originals, ours, one_run=12, first=()):
+        word = set_judge.MATCHED if list(originals) == ["s2"] else set_judge.DIFFERENT
+        return word, [word], [], [], []
+
+    with mock.patch.object(set_judge, "among", among), \
+            mock.patch.object(set_judge.grader, "load",
+                              lambda f: ([], {"machine": machines[f], "server": "stock"})):
+        assert set_judge.judge(["s1"], ["o1"])[0] == set_judge.grader.ELSEWHERE
+        assert set_judge.judge(["s1", "s2"], ["o1"])[0] == set_judge.MATCHED
+
+
 if __name__ == "__main__":
     TESTS = (test_fisher, test_killphaser, test_often, test_two_groups, test_machines,
-             test_unlike, test_returner)
+             test_unlike, test_returner,
+             test_same_machine)
     for test in TESTS:
         test()
         print("ok ", test.__name__)

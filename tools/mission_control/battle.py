@@ -7,6 +7,7 @@ watches it is not told the game's. What a flight did not tell is None, never nou
 """
 import collections
 import concurrent.futures
+import itertools
 import re
 import threading
 import time
@@ -107,6 +108,18 @@ HEAD = ("SELECT any(server) AS server, any(scene) AS scene, any(machine) AS mach
         "FROM openbc.events WHERE event = 'ship.state' AND source = 'server' AND run = '{run}' FORMAT JSON")
 
 
+def stretch(long, live, part=None):
+    """(how many parts a flight of so many seconds has, the number of the one shown, from, to).
+    None are 0 parts; the last minutes of a live one have no number."""
+    if long <= PARTED:
+        return 0, None, -1.0, 1e12
+    parts = int(long / PART + .5)               # a short rest belongs to the last
+    if part is None and live:
+        return parts, None, float(long - PART), 1e12
+    shown = min(part or 0, parts - 1)
+    return parts, shown, float(shown * PART) or -1.0, float((shown + 1) * PART) if shown + 1 < parts else 1e12
+
+
 def by_wall(head):
     """Whether a flight goes by the wall clock from its first word, not by game time: the
     original's watcher tells no game time that could be used."""
@@ -157,9 +170,10 @@ FULL = (f"SELECT {SHIP} AS k, max(if(mapContains(n, 'hull'), n['hull'], n['hull_
         + ', '.join(f"max(if(mapContains(n, 'shield.{f}'), n['shield.{f}'], n['shield_pct.{f}']))" for f in FACES) +
         f", max(n['battery.main']) {OF} GROUP BY k FORMAT JSONCompact")
 # Our own captains say who they are while they fly; the server tells a name only when somebody
-# leaves. Whoever is none of ours is a person, and called by a number where everybody can look.
+# leaves. A row for each of their programs and its seat: the same captain in the same ship number
+# may fly twice, with somebody else in between. Whoever is none of ours is a person, and called by a number where everybody can look.
 CAPTAINS = ("SELECT toUInt32(n['object']), s['bot'], toUnixTimestamp64Milli(min(ts)), toUnixTimestamp64Milli(max(ts)) FROM openbc.events "
-            "WHERE event = 'bot.ship' AND source = 'bot' AND run = '{run}' AND s['bot'] != '' GROUP BY 1, 2 LIMIT 4000 FORMAT JSONCompact")
+            "WHERE event = 'bot.ship' AND source = 'bot' AND run = '{run}' AND s['bot'] != '' GROUP BY 1, 2, proc, slot LIMIT 4000 FORMAT JSONCompact")
 SEATED = (f"SELECT conn, toUInt32(n['object']), toUnixTimestamp64Milli(min(ts)), toUnixTimestamp64Milli(max(ts)) {OF} "
           'AND conn > 0 GROUP BY 1, 2 LIMIT 8000 FORMAT JSONCompact')
 WHOLE = f'SELECT {SHIP} AS k, maxMap(n) {OF} GROUP BY k FORMAT JSONCompact'
@@ -203,8 +217,10 @@ def name_types(ships):
 
 def crew(seated, captains, names):
     """{conn: (a captain's name or '', a person's number or 0)}. A ship's number is used again,
-    so the time must fit too. A person who comes back keeps the number once the name is told."""
-    flown, out, numbers = collections.defaultdict(list), {}, {}
+    so the time must fit too. A person who comes back keeps the number once the name is told.
+    Captains whose names were kept back are told apart by a number of their own."""
+    flown, out, numbers, hidden = collections.defaultdict(list), {}, {}, {}
+    free = (n for n in itertools.count(1) if f'Captain {n}' not in {c[1] for c in captains})
     for o, name, a, b in captains:
         flown[int(o)].append((int(a), int(b), name))
     best = {}
@@ -215,7 +231,11 @@ def crew(seated, captains, names):
     for conn in sorted(best):
         long, name = best[conn]
         if long > 0:
-            out[conn] = ('Captain' if HASHED.fullmatch(name) else name, 0)
+            if HASHED.fullmatch(name):
+                if name not in hidden:
+                    hidden[name] = f'Captain {next(free)}'
+                name = hidden[name]
+            out[conn] = (name, 0)
         else:
             out[conn] = ('', numbers.setdefault(names.get(conn) or conn, len(numbers) + 1))
     return out
@@ -418,16 +438,10 @@ class Battles:
             over = bool(ends and int(ends[0]['ended'])) or time.time() - last > SILENT
             t = f'(toUnixTimestamp64Milli(ts) / 1000 - {first})' if original else 'game_time'
             long = last - first if original else float(head['game'])
-            live, began, parts, until = not over and time.time() - last < LIVE, since, 0, 1e12
-            whole_flight = long
-            shown = None                        # the number of the part, None for the whole or the last minutes
-            if long > PARTED:
-                parts = int(long / PART + .5)       # a short rest belongs to the last
-                if part is None and live:
-                    began = max(since, long - PART)
-                else:
-                    shown = min(part or 0, parts - 1)
-                    began, until = max(since, shown * PART or -1.0), (shown + 1) * PART if shown + 1 < parts else 1e12
+            live, whole_flight = not over and time.time() - last < LIVE, long
+            parts, shown, began, until = stretch(long, live, part)
+            began = max(since, began)
+            if parts:
                 long = PART if since >= 0 else (long if until > long else until) - max(0, began)
             step = next((s for s in (.2, .5, 1, 2, 5, 10) if long / s <= 1500), 30)
             fill = {'run': run, 't': t, 'since': repr(float(began)), 'until': repr(float(until)),

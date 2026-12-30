@@ -1,11 +1,11 @@
-# TRACT-04: The tractor beam works on ours, but its shortest and longest range are not tried.
+# TRACT-04: A ship that flies out of the towing beam's reach is let go as on the original.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-04
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,8 +15,18 @@
 
 ## Proof
 
-The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do
+Reachable by a player (tow): towfar, beam firing at 78 units, not firing by 231 when read, same on both, 6 headless runs each. Pull mode is reachable only by a mod or a lab order and is not flown. To do: the exact distance the tow breaks at, the shortest range
+
+**Finding:** checked
 
 **Test or tool:** tools/stock_controls.py
 
 **Issue:** 213
+
+**Fixed or seen in:** de7846dd
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-towfar-20261229"></a>towfar-20261229 | 2026-12-29 |  | towfar 1 326c9fdd | original 1.1 dedicated server | de7846dd | Matched | 6 runs each, firing at 78 units and off by 231, same distances |

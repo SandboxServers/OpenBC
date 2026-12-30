@@ -1506,9 +1506,10 @@ TEST(a_mods_timings_come_from_its_data)
     bc_registry_free(&reg);
 
     const char *path = "test_registry_timings.json";
-    static const char *const TIMES[] = { "61", "\"1.5\"", "null", "true", "1.5" };
-    for (int i = 0; i < 5; i++) {
-        bool bad = i < 4;
+    static const char *const TIMES[] = { "61", "\"1.5\"", "null", "true", "1e30",
+                                         "-1e30", "1e999", "1.5" };
+    for (int i = 0; i < 8; i++) {
+        bool bad = i < 7;
         FILE *f = fopen(path, "w");
         ASSERT(f != NULL);
         fprintf(f, "{\"timings\":{\"cloak_seconds\":%s,\"shields_after_cloak_seconds\":0,"

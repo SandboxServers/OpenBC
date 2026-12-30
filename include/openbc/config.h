@@ -57,6 +57,7 @@ typedef struct {
     /* [server] */
     uint16_t port;
     int      max_players;
+    int      captains;        /* computer captains the server runs, 0 = none */
     char     name[64];        /* Capped at GameSpy hostname field size */
     char     password[512];   /* "" = anybody may join; longer than a game can send */
     char     log_level[16];   /* quiet|error|warn|info|debug|trace */
@@ -70,6 +71,7 @@ typedef struct {
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
+    bool fresh_music;           /* see --no-fresh-music */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /

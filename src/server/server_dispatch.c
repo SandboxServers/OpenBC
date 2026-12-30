@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_captains.h"
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
@@ -65,8 +66,11 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
+    /* People only: the captains take no seat anybody could have had. */
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state == PEER_WAITING) g_info.numplayers--;
+        if (g_peers.peers[i].state == PEER_WAITING ||
+            (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain))
+            g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
@@ -118,11 +122,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 /* --- Static combat/utility helpers --- */
 
 /* The player limit MissionInit tells: 8, whatever smaller number the server takes,
- * or the server's own where it takes more, as the original's host sends its own. */
+ * or the server's own where it takes more, as the original's host sends its own. The
+ * captains count: a client only shows it, beside a list that has them on it. */
 static int bc_mission_init_total_slots(void)
 {
-    return g_info.maxplayers > BC_MISSION_INIT_PLAYER_LIMIT
-        ? g_info.maxplayers : BC_MISSION_INIT_PLAYER_LIMIT;
+    const int all = g_info.maxplayers + bc_captains_seats();
+    return all > BC_MISSION_INIT_PLAYER_LIMIT ? all : BC_MISSION_INIT_PLAYER_LIMIT;
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -410,8 +415,66 @@ static void end_or_say_again(i32 reason, const char *why)
     LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
+/* Captains with no person among them: no limit ends their round. */
+static bool captains_alone(void)
+{
+    if (bc_captains_seats() <= 0) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && !g_peers.peers[i].captain) return false;
+    return true;
+}
+
+/* People who have left during this round, by address: it is still theirs when they are
+ * back, as their score is. */
+#define LEFT_KEPT 32
+static u32 g_left_people[LEFT_KEPT];
+static int g_left_count;
+
+void bc_note_person_left(u32 ip)
+{
+    g_left_people[g_left_count++ % LEFT_KEPT] = ip;
+}
+
+static bool left_this_round(u32 ip)
+{
+    for (int i = 0; i < g_left_count && i < LEFT_KEPT; i++)
+        if (g_left_people[i] == ip) return true;
+    return false;
+}
+
+#define SEATS_NUMBERED 16
+/* Late torpedoes are numbered from here up in a seat's range. */
+#define SHIP_NUMBERS_END 0x30000
+static i32 g_seat_next[SEATS_NUMBERED];                    /* offset in the seat's range */
+
+void bc_note_ship_number(int seat, i32 object_id, bool captain)
+{
+    if (seat < 0 || seat >= SEATS_NUMBERED) return;
+    const i32 at = object_id - bc_make_ship_id(seat);
+    if (at < 0 || at >= SHIP_NUMBERS_END) return;
+    i32 next = at + (captain ? BC_SHIP_NUMBER_STEP : BC_PERSON_NUMBER_ROOM);
+    /* The furthest there has been: a game that comes back counts from the start again,
+     * and that says nothing of what its seat had before. At the range's end, round. */
+    if (next >= SHIP_NUMBERS_END) g_seat_next[seat] = BC_SHIP_NUMBER_STEP;
+    else if (next > g_seat_next[seat]) g_seat_next[seat] = next;
+}
+
+i32 bc_next_ship_number(int seat)
+{
+    return bc_make_ship_id(seat) +
+           (seat >= 0 && seat < SEATS_NUMBERED ? g_seat_next[seat] : 0);
+}
+
+/* The round's time stands still while the captains are alone in it. */
+void bc_hold_round_clock(f32 step)
+{
+    if (captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
+        g_round_end_time += step;
+}
+
 void bc_check_time_limit(void)
 {
+    if (captains_alone()) return;
     if (g_game_ended || g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
     if (bc_server_ships_dying()) return;
     end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
@@ -486,7 +549,7 @@ bool bc_mission_limit_rules(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_frag_limit <= 0 || bc_server_ships_dying()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying() || captains_alone()) return;
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
@@ -1121,6 +1184,7 @@ static void reset_round_for_restart(void)
     /* g_used stays: a new connection meets its numbers again */
     g_base_deaths = 0;
     memset(g_reconnect_scores, 0, sizeof(g_reconnect_scores));
+    g_left_count = 0;
     for (int i = 0; i <= BC_LAST_PLAYER_ID; i++) {
         g_gone_scores[i].kills = g_gone_scores[i].deaths = 0;
         g_gone_scores[i].score = 0;
@@ -1190,6 +1254,14 @@ static void start_new_round(void)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
+/* The first person finds a whole round, not what the captains have used up of one;
+ * one who was in this round finds it as it is. Called before that person has a seat. */
+void bc_round_for_first_person(u32 ip)
+{
+    if (captains_alone() && (g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip))
+        start_new_round();
+}
+
 /* Original clients have no button for the next round, so it comes by itself some time
  * after the end of the last. Not in the original. */
 void bc_next_round_tick(f32 dt)
@@ -1210,7 +1282,7 @@ void bc_next_round_tick(f32 dt)
 static int host_slot(void)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state > PEER_WAITING) return i;
+        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) return i;
     return -1;
 }
 
@@ -3028,6 +3100,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             if (peer->object_id != bhdr.object_id)
                 clear_target_damage_ledger(peer_slot);
             peer->object_id = bhdr.object_id;
+            bc_note_ship_number(peer_slot - 1, bhdr.object_id, peer->captain);
         } else {
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);
@@ -3309,7 +3382,8 @@ void bc_handle_payload(int peer_slot, u8 *payload, int len)
 
 /* A banned address or a wrong password is turned away before anything else, as by the
  * original. asked: the connect message. */
-static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key)
+static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key,
+                     bool *captain)
 {
     u8 reason;
 
@@ -3322,6 +3396,10 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
 
     /* slot 0 is the server's own seat */
     bc_ban_refresh(g_banlist_path, g_peers.count <= 1);
+    *captain = asked->payload_len > before &&
+        bc_captains_knows(asked->payload + before, asked->payload_len - before,
+                          from->ip, g_bound_ip);
+    if (*captain) return true;           /* ours: no password of the players' */
     if (bc_ban_listed(from->ip) || bc_ban_listed(said))
         reason = BC_BOOT_BANNED;
     else if (!bc_password_matches(g_password,
@@ -3398,7 +3476,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             }
         }
         if (slot < 0) {
-            if (has_connect && may_join(from, asked, key)) bc_handle_connect(from, key);
+            bool captain;
+            if (has_connect && may_join(from, asked, key, &captain))
+                bc_handle_connect_as(from, key, captain);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -3406,7 +3486,8 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
-            if (may_join(from, asked, key)) bc_handle_connect(from, key);
+            bool captain;
+            if (may_join(from, asked, key, &captain)) bc_handle_connect_as(from, key, captain);
             return;
         }
         if (has_connect) {

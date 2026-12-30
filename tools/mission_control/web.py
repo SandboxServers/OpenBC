@@ -39,7 +39,8 @@ def part_of(text):
     return int(text) if text.isascii() and text.isdigit() and len(text) < 6 else None
 
 
-PATHS = re.compile(r'[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
+# The s:/ of https:// looks like a drive; only GitHub's addresses are let through for that, no other.
+PATHS = re.compile(r'(?!(?<=\bhttp)s://github\.com/)[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
 
 
 def scrub(value):
@@ -225,7 +226,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.say(404, {'error': 'no telemetry store is set up'})
             try:
                 by = query.get('by', [''])[0]
-                got = app.board.seen.get(query.get('run', [''])[0], int(by) if by.isascii() and by.isdigit() and len(by) < 12 else None)
+                got = app.board.seen.get(query.get('run', [''])[0], int(by) if by.isascii() and by.isdigit() and len(by) < 12 else None, part_of(query.get('part', [''])[0]))
             except RuntimeError as e:
                 return self.say(502, {'error': str(e)[:200]})
             return self.say(200, got) if got else self.say(404, {'error': 'this flight is not known'})
