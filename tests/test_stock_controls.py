@@ -397,8 +397,11 @@ FAKE_BOT = """
 import os, sys, time
 seen = 0
 while True:
-    with open(sys.argv[1]) as f:
-        lines = f.read().splitlines()
+    try:
+        with open(sys.argv[1]) as f:
+            lines = f.read().splitlines()
+    except PermissionError:     # just being replaced: the bot looks again too
+        continue
     for line in lines[seen:]:
         number, words = line.split(" ", 1)
         print("chatter")
@@ -600,6 +603,26 @@ def test_a_later_order_that_fails():
         stock_controls.settle_later([(step, pending)])
         assert step["answer"] == answer, step
         assert game.given == (["selfdestruct"] if answer == "scheduled" else [])
+
+
+def test_a_scene_that_fails_takes_its_later_orders_back():
+    """A step that raises ends the scene from its finally part: an order not yet due must
+    not reach a game being closed, and the games close even if settling fails."""
+    done = []
+
+    class Game:
+        def give(self, what):
+            done.append(what)
+
+        def __exit__(self, *exc):
+            done.append("closed")
+
+    for step in ({"what": "later", "answer": "scheduled"}, {}):    # {} makes settling fail
+        game = Game()
+        pending = stock_controls.order_later(game, 600, "selfdestruct")
+        assert stock_controls.tear_down([(step, pending)], [game], [], []) is None
+        assert pending[0].finished.is_set() and done == ["closed"], (step, done)
+        done.clear()
 
 
 def test_player_name():

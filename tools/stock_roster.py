@@ -32,9 +32,10 @@ from wire_view import decrypt                               # noqa: E402
 NAME, BOOT, GONE = 0x00, 0x04, 0x05
 
 
-def about_players(lines):
-    """[(seconds, receiver, kind, player number, name or "")] of a wire file, once each. A
-    boot also gives its reason, in the name's place."""
+def about_players(lines, repeats=False):
+    """[(seconds, receiver, kind, player number, name or "")] of a wire file, once each,
+    or with repeats as often as it was sent (a resend of a lost one among them). A boot
+    also gives its reason, in the name's place."""
     seen, found = set(), []
     for line in lines:
         when, way, receiver, data = line.rstrip("\n").split("\t")
@@ -48,7 +49,7 @@ def about_players(lines):
             if kind not in (NAME, BOOT, GONE) or len(body) < 4:
                 continue
             key = (receiver, kind, bytes(body))
-            if key in seen:
+            if key in seen and not repeats:
                 continue
             seen.add(key)
             rest = body[3:] if body[0] & 0x80 else body[1:]     # [flags][number] if kept
@@ -168,12 +169,14 @@ def main():
     ap.add_argument("--waiting", action="store_true")
     ap.add_argument("--alone", type=float, default=30, help="seconds of --waiting alone")
     ap.add_argument("--read", nargs="+")
+    ap.add_argument("--repeats", action="store_true",
+                    help="with --read: every time it was sent, not once")
     a = ap.parse_args()
     if a.read:
         for run in a.read:
             print(run)
             with open(os.path.join(run, "wire.tsv"), encoding="ascii") as f:
-                found = about_players(f)
+                found = about_players(f, a.repeats)
             start = found[0][0] if found else 0
             for when, receiver, kind, number, name in found:
                 print(f"  {when - start:6.1f}  to {receiver}: {kind} about {number} {name}")

@@ -252,9 +252,12 @@ def lives(info, logs):
     if info.get('cut off by us'):
         over = min(over, max((end for *_, end in told.values() if end), default=over))
     for name, (first, until, end) in told.items():
-        if first is None or until is None or until <= first:
+        if first is None:
             never += 1
             continue
+        if until is None:                           # it flew, and its log holds no word of any server: nothing to measure by
+            return None
+        until = max(until, first)                   # not a word after it had its ship: no time on board, but a game all the same
         out.append(until - first)
         if listed is not None and os.path.basename(name) in listed:
             lost += 1

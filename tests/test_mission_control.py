@@ -297,6 +297,12 @@ class Folders(unittest.TestCase):
         self.assertEqual(count(counts={'watcher lost': 0})['lost'], 2)      # a second watcher came, so the first was lost
         self.assertEqual(count(counts={'watcher lost': 2})['lost'], 3)      # lost just before the end, too late for another
         self.assertEqual(count(**{'flown seconds': 9000}, counts={'watcher lost': 2})['lost'], 3)       # silent and recorded is one loss
+        self.write(home, 'watcher3.log', '1\t8195\tmessage\t32\n2\t8196\tstate\tflying\n3\t8198\tparts\t1\n')       # crashed with its ship, before another word
+        got = count(counts={'watcher lost': 3})
+        self.assertEqual((sorted(got['aboard']), got['lost'], got['never']), ([0, 300, 300, 1000, 4370], 4, 2))
+        self.write(home, 'watcher3.log', '2\t8196\tstate\tflying\n3\t8198\tparts\t1\n')                            # no word on record at all
+        self.assertIsNone(count())
+        os.remove(os.path.join(home, 'watcher3.log'))
         for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
             self.assertIsNone(count(**more), more)
         # A newer record names the lost ones, also one whose silence was too short to tell; one without a ship stays out.
