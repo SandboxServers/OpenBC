@@ -37,6 +37,8 @@
 #   cure=1        once flying: the two bridge menus' handlers return at once for a torpedo
 #   view=1        None's count at every tick, and at every change the target, the camera's
 #                 mode, which weapons fire, and whether the helm menu is open
+#   gone=1        once it flies: write None's count a last time and take this file's
+#                 timer handler away, so that nothing of it runs again
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -66,7 +68,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -276,7 +278,8 @@ def Start(pTopWindow):
     ET_TICK = App.UtopiaModule_GetNextEventType()
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
     pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
-    if Order("bare", "0") != "1" and Order("quiet", "0") != "1":
+    if Order("bare", "0") != "1" and Order("quiet", "0") != "1" and \
+       Order("gone", "0") != "1":
         App.g_kEventManager.AddBroadcastPythonFuncHandler(
             App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
     AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
@@ -378,6 +381,13 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
+        if Order("gone", "0") == "1" and g_sState == "flying":
+            Log("state", "gone")
+            NoneRefs()
+            SaveLog()
+            pObject.RemoveHandlerForInstance(ET_TICK, __name__ + ".Tick")
+            pObject.CallNextHandler(pEvent)
+            return
         if Order("quiet", "0") == "1" and g_sState == "flying":
             g_bQuiet = 1
             Log("state", "quiet")

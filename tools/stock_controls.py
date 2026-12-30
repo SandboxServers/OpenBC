@@ -351,6 +351,23 @@ def children(parent, name, then):
     return found
 
 
+def number_at(address):
+    """For children(): the 4 bytes at this address of the process, read only."""
+    def read(kernel, pid):
+        import ctypes
+        from ctypes import wintypes
+        handle = kernel.OpenProcess(0x0410, False, pid)     # to query and read
+        if not handle:
+            return None
+        kernel.ReadProcessMemory.argtypes = (wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
+                                             ctypes.c_size_t, ctypes.c_void_p)
+        value = ctypes.c_long()
+        got = kernel.ReadProcessMemory(handle, address, ctypes.byref(value), 4, None)
+        kernel.CloseHandle(handle)
+        return value.value if got else None
+    return read
+
+
 def use_of(pid):
     """(working set, processor seconds so far) of a process, or None."""
     import ctypes
@@ -528,8 +545,18 @@ def run(a):
                 if got:
                     with open(path("server.use"), "a", encoding="ascii") as f:
                         f.write("%.1f\t%d\t%.2f\n" % (sampled[0], got[0], got[1]))
+                # a number the lab wants read from outside: its address is in a file
+                # beside the build's data, not in the repository
+                wanted = os.path.join(data, "watch.addr")
                 for game in games:
                     name = os.path.splitext(os.path.basename(game.frames))[0]
+                    if os.path.isfile(wanted):
+                        with open(wanted, encoding="ascii") as f:
+                            address = int(f.read().strip(), 16)
+                        for got in children(game.process.pid, "stbc.exe", number_at(address)):
+                            if got is not None:
+                                with open(path(name + ".watch"), "a", encoding="ascii") as f:
+                                    f.write("%.1f\t%d\n" % (time.time(), got))
                     for got in children(game.process.pid, "stbc.exe", memory_of):
                         if got:
                             with open(path(name + ".memory"), "a", encoding="ascii") as f:
