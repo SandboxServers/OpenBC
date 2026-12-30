@@ -110,8 +110,8 @@ Mission1 to Mission3, not yet in Mission5.
 It happens without an error, usually after a few thousand torpedoes and pulse shots have flown. It's
 [a fault of the original game](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Ask players to
 restart their games between long matches. You can also start the server with `--named-shots-after <n>`, which trades
-some sounds for putting the crash off. A player's own shots still count, and this form is only now being flown;
-[the options page](../reference/command-line-options.md) says what it does. Eight measured games died after 3,800 to
+some sounds for putting the crash off. It isn't a cure; [what a player still hears, and how much later the crash
+came](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle) is measured there. Eight measured games died after 3,800 to
 5,100 shots, so a number such as 2000 starts well before that.
 
 ## The server stopped by itself

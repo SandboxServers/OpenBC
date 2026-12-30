@@ -51,23 +51,31 @@ connection.
 - A player without a ship loses none. Restarting your game starts the count again, so restart it between long matches.
 - The message that stops the freeze above doesn't prevent this.
 
-The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't remove it. It's off unless
-the host gives it, and this form of it is only now being flown. Flight and damage are the same. What you hear of the
-**other ships'** torpedoes and pulse shots changes:
+The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't cure it. It's off unless the
+host gives it. Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
 
 | When | What you hear of them |
 |---|---|
 | From the start | A torpedo fired on its own makes no launch sound, as in the original. A salvo of pulse bolts is heard as one bolt, quieter. |
-| After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). |
-| After 3,500 of those | None. |
+| After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). You hear these to the end. |
 
-- Your own shots always count. A ship that fires disruptors without a pause can still run out in about an hour.
+- Your own shots and the ones you still hear go on using up the count, so a long enough battle still ends in the crash.
 - Restarting your game starts its count again. Leaving to the menu doesn't.
 - The server counts by your address and isn't told of a restart. After one, you can still hear fewer shots than you
   need to, until the host restarts the server.
 
-[The record](../validation/original-defects.md) has the
-measurements.
+**Measured** in test games with computer captains and two players, in a Bird of Prey and a Sovereign, who fired all the
+time:
+
+| Battle | Without the option | With it |
+|---|---|---|
+| 14 captains, three games each | Every player's game closed after 28 to 35 minutes. | The Bird of Prey lasted 74 to 78 minutes. The Sovereign was still flying at 101. |
+| 32 captains | 14 minutes. | 65 minutes. |
+
+Those games also silenced every shot of the other ships after 3,500, which the server no longer does. By estimate, a
+Bird of Prey now lasts 2 to 5 minutes less than in the table.
+
+[The record](../validation/original-defects.md) has the measurements of the crash itself.
 
 ## Our gaps
 
