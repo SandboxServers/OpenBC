@@ -524,6 +524,10 @@ TEST(the_last_blow_counts_whole)
     ASSERT(bc_combat_apply_shot(&ship, cls, &shot, &hits));
     ASSERT(!ship.alive);
     ASSERT(fabsf(hits.hull - (1400.0f + 850.0f)) < 0.5f);
+    /* The second hit is told apart, its blast shrunk to what is left: the original
+     * marks it as a hole of its own. */
+    ASSERT(fabsf(hits.again - 850.0f) < 0.5f);
+    ASSERT(fabsf(hits.again_radius - 0.2f * 850.0f / 1400.0f) < 0.001f);
 }
 
 /* Through a weak shield, a torpedo that reaches the hull a step later still has its
