@@ -18362,5 +18362,560 @@
  "torpedowarn": [{"version": 1, "menus": true, "about": "Pictures of the warning a game without the torpedo fix gets, as a subtitle, with the marks lowered to 4 and 8 shots: alone, beside a kill's line, and the other player's screen at the same moment.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0, "dialog": "OK"}, "limits": {}, "torpedo_fix": true, "refuses": "Alpha", "warn_at": "4,8"}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: the pictures are looked at.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "picture warning 1", "watch": 1, "answer": "taken", "look": "", "events": []}, {"do": "picture kill 2", "watch": 5, "answer": "taken", "look": "", "events": []}]}],
  "torpedofixold": [{"version": 1, "menus": true, "about": "A file of the server's name is already there: an older one, which is to be offered anew and take over in the same join, and one the game cannot write over, whose player is to get in all the same.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1", "dialog": "OK"}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0, "nones": "1", "dialog": "OK"}, "limits": {}, "torpedo_fix": true, "old_copy": {"Alpha": "old", "Beta": "readonly"}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: the logs are read.", "steps": [{"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []}]},
   {"version": 2, "menus": true, "about": "A file of the server's name is already there, an older one, to be offered anew and take over in the same join; and a folder the game can make no file in, whose player is to get in all the same.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1", "dialog": "OK"}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0, "nones": "1", "dialog": "OK"}, "limits": {}, "torpedo_fix": true, "old_copy": {"Alpha": "old", "Beta": "cannot"}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: the logs are read.", "steps": [{"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []}]}],
- "torpedofixkept": [{"version": 1, "menus": true, "about": "Does a game load the file it kept, on a server that sends none: the original, or ours without the fix. Alpha has it, Beta has not.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1"}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0, "nones": "1"}, "limits": {}, "old_copy": {"Alpha": "# OpenBC torpedo fix, version 1\n#\n# What it is: the game loses a little of Python's None for every torpedo and\n# pulse bolt it sees, and after a long multiplayer battle it crashes. This file\n# stops the bridge menus from asking a torpedo for its name, which is where it\n# is lost. The OpenBC server you joined sent it, after your game asked you.\n#\n# To remove it: delete OpenBCTorpedoFix.py and OpenBCTorpedoFix.pyc from the\n# folder scripts/Multiplayer. It changes no file of the game or of a mod.\n\n_sWrapper = \"\"\"\nOpenBC_old_%(f)s = %(f)s\ndef %(f)s(pObject, pEvent = None, fOld = OpenBC_old_%(f)s):\n    iTorpedo = 0\n    try:\n        if pEvent:\n            pOther = pEvent.%(get)s()\n        else:\n            pOther = pObject\n        if App.Torpedo_Cast(pOther):\n            iTorpedo = 1\n    except:\n        pass\n    if not iTorpedo:\n        return fOld(pObject, pEvent)\n    if %(next)d and pObject and pEvent:\n        pObject.CallNextHandler(pEvent)\nOpenBC_new_%(f)s = %(f)s\n\"\"\"\n\ndef _Install():\n    for sModule, sFunction, sGet, iNext in (\n        (\"Bridge.HelmMenuHandlers\", \"HailableChange\", \"GetSource\", 1),\n        (\"Bridge.HelmMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 1),\n        (\"Bridge.ScienceMenuHandlers\", \"PropertyChange\", \"GetSource\", 0),\n        (\"Bridge.ScienceMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 0)):\n        try:\n            import sys\n            __import__(sModule)\n            dModule = sys.modules[sModule].__dict__\n            if dModule.has_key(sFunction):\n                sDone = \"OpenBC_new_\" + sFunction\n                if dModule[sFunction] is not dModule.get(sDone):\n                    sCode = _sWrapper % {\"f\": sFunction, \"get\": sGet, \"next\": iNext}\n                    exec sCode in dModule\n        except:\n            pass\n\ntry:\n    _Install()\nexcept:\n    pass\n"}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: the logs are read.", "steps": [{"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []}]}]
+ "torpedofixkept": [{"version": 1, "menus": true, "about": "Does a game load the file it kept, on a server that sends none: the original, or ours without the fix. Alpha has it, Beta has not.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1"}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0, "nones": "1"}, "limits": {}, "old_copy": {"Alpha": "# OpenBC torpedo fix, version 1\n#\n# What it is: the game loses a little of Python's None for every torpedo and\n# pulse bolt it sees, and after a long multiplayer battle it crashes. This file\n# stops the bridge menus from asking a torpedo for its name, which is where it\n# is lost. The OpenBC server you joined sent it, after your game asked you.\n#\n# To remove it: delete OpenBCTorpedoFix.py and OpenBCTorpedoFix.pyc from the\n# folder scripts/Multiplayer. It changes no file of the game or of a mod.\n\n_sWrapper = \"\"\"\nOpenBC_old_%(f)s = %(f)s\ndef %(f)s(pObject, pEvent = None, fOld = OpenBC_old_%(f)s):\n    iTorpedo = 0\n    try:\n        if pEvent:\n            pOther = pEvent.%(get)s()\n        else:\n            pOther = pObject\n        if App.Torpedo_Cast(pOther):\n            iTorpedo = 1\n    except:\n        pass\n    if not iTorpedo:\n        return fOld(pObject, pEvent)\n    if %(next)d and pObject and pEvent:\n        pObject.CallNextHandler(pEvent)\nOpenBC_new_%(f)s = %(f)s\n\"\"\"\n\ndef _Install():\n    for sModule, sFunction, sGet, iNext in (\n        (\"Bridge.HelmMenuHandlers\", \"HailableChange\", \"GetSource\", 1),\n        (\"Bridge.HelmMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 1),\n        (\"Bridge.ScienceMenuHandlers\", \"PropertyChange\", \"GetSource\", 0),\n        (\"Bridge.ScienceMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 0)):\n        try:\n            import sys\n            __import__(sModule)\n            dModule = sys.modules[sModule].__dict__\n            if dModule.has_key(sFunction):\n                sDone = \"OpenBC_new_\" + sFunction\n                if dModule[sFunction] is not dModule.get(sDone):\n                    sCode = _sWrapper % {\"f\": sFunction, \"get\": sGet, \"next\": iNext}\n                    exec sCode in dModule\n        except:\n            pass\n\ntry:\n    _Install()\nexcept:\n    pass\n"}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: the logs are read.", "steps": [{"do": "do hold", "watch": 25, "answer": "ordered", "look": "", "events": []}]}],
+ "maprotation": [
+  {
+   "version": 1,
+   "about": "A new map each round with the players staying in: nine restarts of one client through all nine of the game's systems, from our server only (the original has no change of map).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "limits": {},
+    "maps": "2,3,4,5,6,7,8,9,1",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8
+    }
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
+ ],
+ "maprotationfriends": [
+  {
+   "version": 1,
+   "about": "A new map each round for two, from our server only: a late join after two changes, a kill and the scores back at zero on the next map, one who leaves and comes back after a change.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "maps": "2,3,4,5,6,7,8,9,1",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "apart": 10,
+     "ship": 5,
+     "at": "0 15 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "gear scores place lost players",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "do attack until Beta",
+     "watch": 25,
+     "answer": "lost",
+     "look": "scores place lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "do attack until Beta",
+     "watch": 25,
+     "answer": "lost",
+     "look": "scores place lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "leave Beta",
+     "watch": 20,
+     "answer": "left",
+     "look": "lost messages players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "gear scores place lost players",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "do attack until Beta",
+     "watch": 25,
+     "answer": "lost",
+     "look": "scores place lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
+ ],
+ "maprotationclock": [
+  {
+   "version": 1,
+   "about": "The client's round clock over a change of map: 20-minute rounds, three restarts, from our server only, its clock logged once a second.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "limits": {
+     "time": 20
+    },
+    "maps": "2,3",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "clock": "1"
+    }
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 40,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 40,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 40,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
+ ],
+ "maprotationtwenty": [
+  {
+   "version": 1,
+   "about": "Twenty changes of map in one game of one client, from our server only: its None count, its memory and its clock logged.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "limits": {},
+    "maps": "2,3,4,5,6,7,8,9,1",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "clock": "1"
+    },
+    "memory": true
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
+ ]
 }

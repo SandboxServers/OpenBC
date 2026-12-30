@@ -1,0 +1,136 @@
+#include "server_rotation.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "openbc/config.h"
+#include "openbc/log.h"
+#include "openbc/server_state.h"
+#include "openbc/world.h"
+
+static int  g_listed[BC_ROTATION_MAX];
+static int  g_count;
+static bool g_shuffled;
+static int  g_left[BC_ROTATION_MAX];    /* shuffled: still to come in this pass */
+static int  g_left_count_maps;
+static int  g_next;                     /* in order: where the list goes on */
+static int  g_queued;                   /* 0 = none */
+static int  g_drawn;                    /* the list's next, once asked for; 0 = none */
+static char g_data_dir[512];
+
+static bool map_exists(int system)
+{
+    return system >= 1 && system < SYSTEM_TABLE_SIZE &&
+           (g_system_table[system].key || g_data_dir[0]);
+}
+
+bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size)
+{
+    g_count = g_next = g_left_count_maps = g_queued = g_drawn = 0;
+    g_shuffled = shuffled;
+    if (!list || !*list) return true;
+    const char *at = list;
+    for (;;) {
+        char *end = NULL;
+        long n = strtol(at, &end, 10);
+        if (end == at || n < 1 || n > OBC_SYSTEM_MAX || (*end && *end != ',')) {
+            snprintf(why, why_size, "\"%s\" is not a list of map numbers like 1,4,9", list);
+            g_count = 0;
+            return false;
+        }
+        if (g_count == BC_ROTATION_MAX) {
+            snprintf(why, why_size, "more than %d maps", BC_ROTATION_MAX);
+            g_count = 0;
+            return false;
+        }
+        g_listed[g_count++] = (int)n;
+        if (!*end) return true;
+        at = end + 1;
+    }
+}
+
+void bc_rotation_data(const char *data_dir)
+{
+    snprintf(g_data_dir, sizeof(g_data_dir), "%s", data_dir ? data_dir : "");
+}
+
+bool bc_rotation_queue(int system)
+{
+    if (!map_exists(system)) return false;
+    g_queued = system;
+    return true;
+}
+
+/* The next of the list, 0 when there is none. */
+static int draw(void)
+{
+    if (g_count <= 0) return 0;
+    if (!g_shuffled) {
+        /* The list goes on after the map being played, if that is in it. */
+        for (int i = 0; i < g_count; i++) {
+            int at = (g_next + i) % g_count;
+            if (g_listed[at] == g_system_index) continue;
+            g_next = (at + 1) % g_count;
+            return g_listed[at];
+        }
+        return 0;
+    }
+    if (g_left_count_maps == 0) {
+        memcpy(g_left, g_listed, (size_t)g_count * sizeof(g_left[0]));
+        g_left_count_maps = g_count;
+    }
+    int i = rand() % g_left_count_maps;
+    if (g_left[i] == g_system_index && g_left_count_maps > 1)
+        i = (i + 1) % g_left_count_maps;
+    int system = g_left[i];
+    g_left[i] = g_left[--g_left_count_maps];
+    return system;
+}
+
+/* The map's own bodies and name. One whose data is damaged is not played. */
+static bool play(int system)
+{
+    static bc_world_t world;
+    bc_system_entry_t *map = &g_system_table[system];
+    bool damaged = false;
+    if (g_data_dir[0] && bc_world_load(&world, g_data_dir, system, &damaged)) {
+        g_world = world;
+        if (!map->key || strcmp(map->key, g_world.name) != 0)
+            map->key = map->name = g_world.name;
+    } else if (damaged || !map->key) {
+        LOG_ERROR("game", "Map %d cannot be played: its data is missing or damaged", system);
+        return false;
+    } else {
+        memset(&g_world, 0, sizeof(g_world));
+        LOG_WARN("game", "No data for map %d: ships and shots pass through "
+                 "whatever is on it", system);
+    }
+    g_system_index = system;
+    snprintf(g_info.system, sizeof(g_info.system), "%s", map->key);
+    return true;
+}
+
+/* The list's next, drawn once: what is told beforehand is what is played. A map
+ * that was queued goes ahead of it and leaves it for the round after. */
+static int listed_next(void)
+{
+    if (!g_drawn || g_drawn == g_system_index) g_drawn = draw();
+    return g_drawn;
+}
+
+int bc_rotation_next(void)
+{
+    int system = g_queued ? g_queued : listed_next();
+    return system ? system : g_system_index;
+}
+
+bool bc_rotation_advance(void)
+{
+    int system = g_queued ? g_queued : listed_next();
+    if (!g_queued) g_drawn = 0;
+    g_queued = 0;
+    if (!system || system == g_system_index || !play(system)) return false;
+    LOG_INFO("game", "Next map: %d, %s", system, g_info.system);
+    return true;
+}

@@ -13,6 +13,7 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
 #include "server_ships.h"
+#include "server_rotation.h"
 #include "server_console.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
@@ -172,6 +173,8 @@ static void usage(const char *prog)
         "                     players and captains together are at most 16\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
+        "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
+        "  --maps-shuffled    Take them in shuffled order, each once before any again\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -262,6 +265,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--telemetry-tag", true },
     { "--telemetry-personal", false },
     { "--restart-after", true },
+    { "--maps", true },
+    { "--maps-shuffled", false },
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
@@ -433,6 +438,8 @@ int main(int argc, char **argv)
     int captains = 0;
     const char *manifest_path = NULL;
     const char *scripts_path = NULL;
+    const char *maps_list = NULL;
+    bool maps_shuffled = false;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];
     int user_master_count = 0;
@@ -605,6 +612,10 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
             g_restart_after = (int)n;
+        } else if (strcmp(argv[i], "--maps") == 0 && i + 1 < argc) {
+            maps_list = argv[++i];
+        } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
+            maps_shuffled = true;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -1095,6 +1106,17 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "There is no map %d", g_system_index);
         bc_log_shutdown();
         return 1;
+    }
+
+    bc_rotation_data(data_is_dir ? data_path : NULL);
+    {
+        char bad[200];
+        if (!bc_rotation_set(maps_list ? maps_list : g_server_cfg.maps,
+                             maps_shuffled || g_server_cfg.maps_shuffled, bad, sizeof(bad))) {
+            LOG_ERROR("init", "--maps: %s", bad);
+            bc_log_shutdown();
+            return 1;
+        }
     }
 
     /* What the mission is, by the data if that says so */

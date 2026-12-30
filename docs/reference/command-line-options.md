@@ -48,6 +48,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
+| `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
+| `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
 | `--kill-limit` | off | Makes `--frag-limit` count kills. |

@@ -120,7 +120,48 @@ def start_with_us(command, **how):
             process.kill()      # it may not be in the job yet
         kernel.CloseHandle(job)
         raise
-    return process, lambda: kernel.CloseHandle(job)
+    def let_go():
+        kernel.CloseHandle(job)
+    let_go.job = job
+    return process, let_go
+
+
+def private_bytes(job):
+    """The private memory of all that runs in a job of start_with_us, in bytes; None
+    where Windows will not say."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Ids(ctypes.Structure):        # JOBOBJECT_BASIC_PROCESS_ID_LIST
+        _fields_ = [("assigned", wintypes.DWORD), ("listed", wintypes.DWORD),
+                    ("ids", ctypes.c_size_t * 64)]
+
+    class Memory(ctypes.Structure):     # PROCESS_MEMORY_COUNTERS_EX
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + \
+                   [(x, ctypes.c_size_t) for x in "abcdefghi"]
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int,
+                                                 ctypes.c_void_p, wintypes.DWORD,
+                                                 ctypes.c_void_p)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.K32GetProcessMemoryInfo.argtypes = (wintypes.HANDLE, ctypes.c_void_p,
+                                               wintypes.DWORD)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    ids = Ids()
+    if not kernel.QueryInformationJobObject(job, 3, ctypes.byref(ids), ctypes.sizeof(ids),
+                                            None):
+        return None
+    total = 0
+    for pid in ids.ids[:ids.listed]:
+        handle = kernel.OpenProcess(0x1000, False, pid)     # limited query
+        if not handle:
+            continue
+        memory = Memory(cb=ctypes.sizeof(Memory))
+        if kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(memory), memory.cb):
+            total += memory.i                               # PrivateUsage
+        kernel.CloseHandle(handle)
+    return total or None
 
 
 def capturing(launcher):
