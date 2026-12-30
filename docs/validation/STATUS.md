@@ -348,7 +348,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Stream | Rules | Not there | Decides differently | Unread | Same | Flown on both | Agreed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| combat | 40 | 4 | 18 |  | 20 | 1 | 1 |
+| combat | 40 | 4 | 17 |  | 21 | 1 | 1 |
 | engineering | 4 |  |  | 3 |  |  |  |
 | lifecycle | 1 |  |  |  | 1 |  |  |
 | messages | 20 | 2 | 10 | 2 | 8 | 3 | 2 |

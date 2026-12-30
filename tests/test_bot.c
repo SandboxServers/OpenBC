@@ -2243,6 +2243,23 @@ TEST(a_captain_finishes_a_target_before_the_next)
 #undef TICK
 }
 
+/* The bit comes on as a cloak starts; weapons and eyes follow the ship until it has run. */
+TEST(another_ship_is_cloaked_only_once_its_cloak_has_run)
+{
+    bot_cloak_t c = { 0 };
+    bot_cloak_told(&c, 7, 0, 100);
+    bot_cloak_told(&c, 7, 1, 1000);
+    ASSERT(!bot_fully_cloaked(&c, 1000, 0.0f));
+    bot_cloak_told(&c, 7, 1, 4000);     /* told again: the time runs from the start */
+    ASSERT(!bot_fully_cloaked(&c, 5900, 0.0f));
+    ASSERT(bot_fully_cloaked(&c, 6000, 0.0f));
+    ASSERT(!bot_fully_cloaked(&c, 6000, 8.0f));
+    bot_cloak_told(&c, 7, 0, 7000);
+    ASSERT(!bot_fully_cloaked(&c, 9000, 0.0f));
+    bot_cloak_told(&c, 9, 1, 9000);     /* a ship found cloaked */
+    ASSERT(bot_fully_cloaked(&c, 9000, 0.0f));
+}
+
 /* A bot's cloak draws its power as a player's does. */
 TEST(a_bots_cloak_costs_it_power)
 {
@@ -2764,6 +2781,7 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
