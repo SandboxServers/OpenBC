@@ -1917,6 +1917,8 @@ def Profiler(pFrame, sEvent, pArg):
     import sys
     global g_iLast
     iCount = sys.getrefcount(None)
+    if pArg is None:                    # the profiler is itself handed one
+        iCount = iCount - 1
     pCode = pFrame.f_code
     if sEvent == "call":
         if not g_lStack:
