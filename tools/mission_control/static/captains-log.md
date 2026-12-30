@@ -982,3 +982,33 @@ If you run a server: a ship file that can't be read now stops the start, and the
 > 11 of 14 isn't how often this happens to you. We aimed for the worst moment. In 9 of the 14 we slowed the connection down to hit it, and all 9 froze. Of the 5 we left alone, 2 did. All of these joins were flown without a picture. We haven't repeated them with games that draw.
 
 > Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
+
+## milestone big-games | 2026-12-30T13:25Z | A hundred and twenty captains
+= We wanted to know how big a battle the server can carry. With 64 computer captains it held for an hour on two of three machines. With 120 it only just missed our limit, and the original game gave in first.
+
+A game of Bridge Commander has sixteen seats. That's plenty for an evening, and nowhere near enough to find out what a server is made of. So in the test yard we took the number off the door.
+
+First came 64 computer captains, for an hour, with two original games watching. Every captain flew, every captain fired, and about six ships a minute went up in smoke. On two machines the server hardly noticed. On a third it fell behind: about one step in nine came late. There the server runs through a translation layer instead of on real Windows, and sending each message costs it far more. Why quite so much more, we don't know yet.
+
+Then 120. All of them came in and flew. We want fewer than one step in a thousand to be late, and here it was a little over two. Close, but a miss is a miss.
+
+The first to give in was the original game. It went from 52 pictures a second down to 13, stood still for up to ten seconds at a time, and closed after 61 minutes. We can hardly blame it. Nobody in 2002 told it about 120 starships.
+
+> This is a test of strength, not a new game mode. A normal game still holds sixteen, people and computer captains together.
+
+> The game that lasted the hour had our experimental help against the original's crash in long battles. The second one flew without it and closed after five to nine minutes, every time.
+
+## pr 263 | open | 2026-12-30T13:47Z | The ship in between
+= A phaser beam that hits another ship on the way now loses strength by the distance to that ship. The rest is test records and sturdier tests.
+
+You aim at a Warbird far away, and somebody blunders into your beam. How much does it hurt them? In the original that depends on how far away they are. Ours went by the distance to the Warbird you were aiming at. Now it's the blunderer who counts. You'd only notice at long range, and probably only if you're the blunderer.
+
+The rest was patient work with two servers side by side: ours and the original.
+
+Near the seams of a Warbird's shield, the same side takes the hit on both. Disabled phasers and a disabled shield generator behave alike. A destroyed system stays destroyed, and no repair crew brings it back. And a tractor beam lets go when the sensors go off, and takes hold again when they're back.
+
+None of that closes a check yet. It's still 74 of 347. These flights had no picture, and some checks want more than one look.
+
+> The beam with a ship in between is tested by calculation only. We haven't flown it with three real ships yet.
+
+> Our own tests embarrassed us twice this morning. One lost patience with a slow machine. The other took a stray packet for the server's answer and declared the server broken. The server was fine.
