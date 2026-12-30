@@ -805,6 +805,14 @@ int main(int argc, char **argv)
     }
 
     /* A lab's server is never one that players are sent to. */
+    /* For pictures in the lab: the warnings at a few shots instead of thousands. */
+    const char *warn_at = getenv("OPENBC_LAB_WARN_AT");
+    unsigned first, second;
+    if (warn_at && no_master && sscanf(warn_at, "%u,%u", &first, &second) == 2) {
+        g_warn_at[0] = first;
+        g_warn_at[1] = second;
+    }
+
     if (lab_orders && !no_master) {
         fprintf(stderr, "openbc-server: --lab-orders needs --no-master\n");
         LOG_ERROR("lab", "--lab-orders needs --no-master: not starting");

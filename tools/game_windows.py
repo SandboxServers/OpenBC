@@ -4,9 +4,11 @@ The game opens an 800 x 600 window without a frame in the corner of the screen, 
 copy on top of the one before. This only works on Windows; elsewhere it does nothing.
 """
 import ctypes
+import struct
 import os
 import sys
 import time
+import zlib
 
 CLASS = "NetImmerse Application"
 STYLE, VISIBLE, CAPTION, MENU, MINIMIZE = -16, 0x10000000, 0x00C00000, 0x80000, 0x20000
@@ -28,6 +30,22 @@ def place(slot, size, area):
     again, slot = divmod(slot, across * down)
     return (left + slot % across * size[0] + again * 40,
             top + slot // across * step + again * 40)
+
+
+def write_png(path, width, height, bgrx):
+    """Points as Windows gives them (blue, green, red, unused) as a PNG."""
+    rgb = bytearray(width * height * 3)
+    rgb[0::3], rgb[1::3], rgb[2::3] = bgrx[2::4], bgrx[1::4], bgrx[0::4]
+    lines = b"".join(b"\0" + bytes(rgb[y * width * 3:(y + 1) * width * 3])
+                     for y in range(height))
+
+    def part(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data +
+                struct.pack(">I", zlib.crc32(kind + data)))
+    with open(path, "wb") as out:
+        out.write(b"\x89PNG\r\n\x1a\n" +
+                  part(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) +
+                  part(b"IDAT", zlib.compress(lines)) + part(b"IEND", b""))
 
 
 class Window:
@@ -59,6 +77,13 @@ class Window:
         self.behind = True
         if self.api and self.handle:
             self.api.user.ShowWindowAsync(self.handle, 4)
+
+    def photograph(self, path):
+        """The picture inside the window as a PNG, also behind other windows; False
+        where there is none to take."""
+        if self.api is None or self.handle is None:
+            return False
+        return self.api.photograph(self.handle, path)
 
     def update(self, title=None):
         """Call this now and then: the window comes some time after the program."""
@@ -134,6 +159,39 @@ class Api:
             return True
         self.user.EnumWindows(self.visit(look), 0)
         return found[0] if found else None
+
+    def photograph(self, handle, path):
+        w, u, g = self.w, self.user, ctypes.WinDLL("gdi32")
+        u.GetDC.restype = g.CreateCompatibleDC.restype = w.HDC
+        u.GetDC.argtypes, g.CreateCompatibleDC.argtypes = [w.HWND], [w.HDC]
+        u.ReleaseDC.argtypes = [w.HWND, w.HDC]
+        g.CreateCompatibleBitmap.argtypes = [w.HDC, ctypes.c_int, ctypes.c_int]
+        g.CreateCompatibleBitmap.restype = w.HBITMAP
+        g.SelectObject.argtypes, g.SelectObject.restype = [w.HDC, w.HGDIOBJ], w.HGDIOBJ
+        g.DeleteObject.argtypes, g.DeleteDC.argtypes = [w.HGDIOBJ], [w.HDC]
+        g.GetDIBits.argtypes = [w.HDC, w.HBITMAP, w.UINT, w.UINT, ctypes.c_void_p,
+                                ctypes.c_void_p, w.UINT]
+        u.PrintWindow.argtypes = [w.HWND, w.HDC, w.UINT]
+        width, height = self.picture(handle)
+        if width < 100 or height < 100:     # minimized
+            return False
+        screen = u.GetDC(None)
+        memory = g.CreateCompatibleDC(screen)
+        bitmap = g.CreateCompatibleBitmap(screen, width, height)
+        old = g.SelectObject(memory, bitmap)
+        took = u.PrintWindow(handle, memory, 3)     # the inside, as composed
+        g.SelectObject(memory, old)
+        # a BITMAPINFOHEADER: 32 bits a point, the top line first
+        header = ctypes.create_string_buffer(struct.pack(
+            "<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0) + bytes(12))
+        points = ctypes.create_string_buffer(width * height * 4)
+        took = took and g.GetDIBits(memory, bitmap, 0, height, points, header, 0)
+        g.DeleteObject(bitmap)
+        g.DeleteDC(memory)
+        u.ReleaseDC(None, screen)
+        if took:
+            write_png(path, width, height, points.raw)
+        return bool(took)
 
     def picture(self, handle):
         inside = self.w.RECT()

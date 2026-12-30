@@ -699,8 +699,6 @@ static int named_mark(void)
  * likely to close. Stock games were measured closing after 3,800 to 5,100 shots; the
  * count here falls short of the game's by up to a seventh. Whether a game was restarted
  * since its count began cannot be told, so the words hold either way. */
-#define WARN_FIRST  2000
-#define WARN_SECOND 2600
 
 /* A warning is a chat line, the only free text a stock game shows from a server, as a
  * subtitle of 5 seconds: said WARN_TIMES over, so that it stands long enough to be seen,
@@ -721,7 +719,7 @@ void bc_note_kill(void)
 
 static void warn_of_the_crash(int slot)
 {
-    const u8 due = g_shots[slot] >= WARN_SECOND ? 2 : g_shots[slot] >= WARN_FIRST ? 1 : 0;
+    const u8 due = g_shots[slot] >= g_warn_at[1] ? 2 : g_shots[slot] >= g_warn_at[0] ? 1 : 0;
     if (due <= g_warned[slot] || g_game_ended) return;
     g_warned[slot] = due;
     g_warning[slot].left = WARN_TIMES;

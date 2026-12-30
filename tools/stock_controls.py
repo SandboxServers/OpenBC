@@ -568,7 +568,41 @@ def run(a):
             for each in [game, *(x for x in games if x.role == "dedi")]:
                 each.window.put_away()
 
+    def refuse_first(name, begin):
+        """A game that is offered the server's file, says Cancel and leaves; the one
+        that comes after it is not offered it again."""
+        orders = pilot(name)
+        orders.pop("dialog", None)
+        game = begin(orders)
+        if not game.wait(lambda f: f[2] == "dialog" and f[3] == "shown", patience):
+            raise SystemExit(f"{name} was not offered the file")
+        game_clock.sleep(3)
+        game.window.update()
+        photograph(name.lower(), game, "box")
+        game.order(dialog="Cancel")
+        if not game.wait(lambda f: f[2] == "dialog" and f[3] == "pressed", patience):
+            raise SystemExit(f"{name} did not press Cancel")
+        game_clock.sleep(5)
+        game.act("quit", 3)
+        try:
+            game.process.wait(20)
+        except subprocess.TimeoutExpired:
+            print(f"{name} did not quit by itself")
+        game.__exit__()
+        left.append(game.crashes())
+        games.remove(game)
+        game_clock.sleep(10)
+
+    def photograph(who, game, name):
+        if game.window.photograph(path(f"{name}-{who}.png")):
+            print(f"picture {name}-{who}.png")
+        else:
+            print(f"no picture {name}-{who}")
+
     def join_alpha():
+        if setup.get("refuses") == "Alpha":
+            refuse_first("Alpha", lambda orders: start(
+                client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
@@ -679,6 +713,8 @@ def run(a):
                         *(["--kill-limit"] if limits.get("points") == 0 else []),
                     output=f"openbc-server{again}.exe.out")
 
+            if "warn_at" in setup:          # the warnings early, for pictures
+                os.environ["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
             process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
@@ -771,6 +807,20 @@ def run(a):
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
+            elif words[0] == "picture":     # picture NAME MARK: of the warning's MARK
+                said = f"warned ({words[2]})"
+                until = game_clock.now() + 300
+                while said not in open(path("server.log"), errors="replace").read() and \
+                        game_clock.now() < until:
+                    game_clock.sleep(0.5)
+                if words[1] == "kill":      # a kill's line beside it
+                    game_clock.sleep(1)
+                    sides["beta"].act("selfdestruct", 3)
+                for n in range(8):
+                    game_clock.sleep(1.5)
+                    for who, game in sides.items():
+                        photograph(who, game, f"{words[1]}{n}")
+                answer = "taken"
             elif words == ["server", "again"] and a.server == "ours":
                 programs[0].kill()          # what it knew of the players goes with it
                 programs[0].wait(20)
