@@ -300,6 +300,38 @@ def main():
     done.append(check("the loader unpacks a block, and stops at a frame cut off",
                       whole == b"ab" + b"ababababa" + b"z" and cut == [whole]))
     done.append(paced())
+    track = ["wall_ms\tsource\tkind\tship_id\tname\tclass\tx\ty\tz\tspeed\thull\tshields"
+             "\tsubsystems\tdetail"]
+    ship = "\tserver\t%s\t0x3FFFFFFF\tAlpha\tTestship\t1\t2\t3\t4\t%s\t100,50,9,9,9,9\t%s\t%s"
+    for i, said in enumerate([("spawn", "100", "-", "-"), ("ship", "100", "100|80,40", "-"),
+                              ("ship", "90", "100|80,40", "-"), ("ship", "0", "-", "wreck"),
+                              ("death", "0", "-", "-")]):
+        track.append(str(101000 + 200 * i) + ship % said)
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "server.tsv"), "w", newline="\n") as f:
+            f.write("\n".join(track) + "\n")
+        with open(os.path.join(folder, "run.json"), "w") as f:
+            f.write('{"scene": "arcs 1 ab", "openbc_build": "main 1234567 0123456789ab"}')
+        ours = list(stock.rows(folder, species))
+        with open(os.path.join(folder, "telemetry-server-0.jsonl.zst"), "w"):
+            pass
+        told = list(stock.rows(folder, species))
+        os.remove(os.path.join(folder, "telemetry-server-0.jsonl.zst"))
+        with open(os.path.join(folder, "server.log"), "w", newline="\n") as f:
+            f.write("0\t100.000\tstate\thosting\n")
+        original = [r for r in stock.rows(folder, species) if r["source"] == "server track"]
+    states = [r["n"] for r in ours if r["event"] == "ship.state"]
+    done.append(check("a flight our server told nothing of has its side from the track file",
+                      [r["event"] for r in ours] ==
+                      ["producer.start", "track.spawn", "ship.state", "ship.systems",
+                       "ship.state", "ship.state", "track.death", "telemetry.end"]
+                      and states[1]["hull_pct"] == 90 and states[2]["dead"] == 1
+                      and states[0]["species"] == 9 and states[0]["shield_pct.rear"] == 50
+                      and ours[3]["n"]["Port Impulse"] == 40 and ours[0]["build"] == "main 1234567"
+                      and {r["source"] for r in ours} == {"server track"}
+                      and [r["seq"] for r in ours] == list(range(1, 9))))
+    done.append(check("not one that told its own, nor one the original served",
+                      not told and not original))
     # two zstd frames of one raw block each, then one cut off
     one = b"\x28\xb5\x2f\xfd\x20\x03" + (1 | 3 << 3).to_bytes(3, "little") + b"abc"
     two = b"\x28\xb5\x2f\xfd\x20\x02" + (1 | 2 << 3).to_bytes(3, "little") + b"de"
