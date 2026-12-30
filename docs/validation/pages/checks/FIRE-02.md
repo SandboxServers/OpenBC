@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 6 of the 12 runs listed here (scene stopone) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Phasers, torpedoes and cannons pressed and let go one by one, then a target change (scene stopone 2, three pairs, next2 322a169): what is fired and stopped agrees. Readings during and after fire differ by timing; in one pair our second quantum torpedo missed the hole the first had made in Beta's shield and hull (DAMAGE-05). To do: a scene that reads each weapon with nothing else flying 29 December, scene stopone 3 without a drawn screen, 6 runs a side on one machine (ours 8b51156): the set MATCHED. The scene is not proven the same undrawn, so this closes nothing; a drawn pair of it waits for the lab PC's restart.
 
 **Test or tool:** tests/test_held_weapons.c

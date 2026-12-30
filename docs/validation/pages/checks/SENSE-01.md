@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 9 of the 12 runs listed here (scene approach, leaveback) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Scenes approach 1 and leaveback 2, three pairs each on a lab node, no teleports: in range at 2393 (2400), near at 1192, identified 4.0 s later; flying away, out of range and near at 2405 with the ship still visible and known. Alike in all flights. Earlier sense1 runs used 'beside' moves and count only as like for like. Runs rows made
 
 **Test or tool:** tools/stock_controls.py

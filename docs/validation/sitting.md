@@ -1,9 +1,12 @@
 # One sitting for LAB-04 and LAB-06
 
 About 30 minutes, of which you are needed for some 12. In this order, since LAB-04 wants a
-freshly started PC and nothing else running. Both parts are one script each; they run from a
-frozen copy of `main` with its own programs (`build-win\sitting` in the lab folder) and do
-not touch your own game installations.
+freshly started PC and nothing else running. Both parts are one script each,
+[tools/lab04.ps1](../../tools/lab04.ps1) and [tools/lab06.ps1](../../tools/lab06.ps1). Run from a
+frozen checkout inside the lab folder (`build-win\sitting\tree`), they use that checkout's tools
+and the programs in `build-win\sitting\bin`, and do not touch your own game installations.
+The commands below are for the lab PC. Elsewhere, `-Lab` names the lab folder, `-Bin` the
+programs, and `-DryRun` prints what a script would start without starting it.
 
 ## Before
 
@@ -16,7 +19,7 @@ not touch your own game installations.
 3. In a PowerShell window:
 
    ```
-   pwsh -File $HOME\source\projects\OBC-wt-lab\build-win\shared\lab04.ps1
+   pwsh -File $HOME\source\projects\OBC-wt-lab\build-win\sitting\tree\tools\lab04.ps1
    ```
 
 4. Press Enter. Two game windows open side by side: click the one titled **Player Alpha**.
@@ -43,7 +46,7 @@ in as a client is recorded. Missing is what a host sees. Press **Win+PrtScn** at
 6. In the same PowerShell window:
 
    ```
-   pwsh -File $HOME\source\projects\OBC-wt-lab\build-win\shared\lab06.ps1
+   pwsh -File $HOME\source\projects\OBC-wt-lab\build-win\sitting\tree\tools\lab06.ps1
    ```
 
    A private copy of the game starts in a window without a frame at the top left, with the

@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 4 of the 13 runs listed here (scene nolock) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 The three fire buttons with no target and with one 400 units off (scene nolock 3 and 4, three pairs each with the wire recorded). No step differs in what is fired or sent. The one difference in readings, whether the torpedoes from 400 units have landed by the last reading, the original's own runs show too (nolock 4). nolock 1 on 81c5a65 (four ours against four originals, nk): the shields agree; single systems differ by 0.4 to 0.8 either way, unconfirmed. A lock lost to a cloak (29 Dec, scene cloaklock 1, four pairs, fights-combat CK1 to CK4): phasers and torpedoes held on a Warbird through its cloak and decloak; on both the lock drops at the cloak, the phasers stop and do not start again by themselves, and the target is back after the decloak. To do: manual aim, a moving subsystem
 
 **Test or tool:** tests/test_held_weapons.c

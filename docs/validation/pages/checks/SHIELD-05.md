@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here (scene shieldgen) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Lowered shields let shots through, as on the original, in three pairs (sh4 to sh6): lowered with the alert level, shot at, raised, shot at again, the same at every step. A client may keep the switch to itself, by a flag the original never sets: then the host does not know, on both servers. Packets (scene alertburst, six alert changes each way, enc and end): the player's game itself sends none for that system, the whole flight through, so no server could know; which systems stay silent differs from one game start to the next Farm 2026-12-30, scene shieldgen (a Bird of Prey's generator shot through lowered shields, then raised, repaired), three pairs: the failure, the empty facings and the refill alike. To do: the shield switch used apart from the alert level
 
 **Finding:** checked

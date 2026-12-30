@@ -19,7 +19,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAB = os.path.join(ROOT, "..", "OBC-wt-lab", "build-win")
 COLUMN = "screen"
-MARKS = ("run.json", "wire.tsv", "steps.json", "host.json")     # a folder of a flight
+MARKS = ("run.json", "wire.tsv", "steps.json", "host.json", "join.json")     # a folder of a flight
 
 
 def proven_undrawn():
@@ -75,7 +75,8 @@ def flights_of(evidence, folders):
         above, _, name = part.rstrip(".:/").rpartition("/")
         if name.startswith("-") and last:       # "x-stock-client, -ours-client"
             name = re.sub(r"-(stock|ours).*$", "", last) + name
-        if not re.search(r"stock|ours|-client", name):
+        if not re.search(r"stock|ours|-client", name) or name.endswith(".py") \
+                or (not above and name in ("stock", "ours")):      # words of a note
             continue
         last, beside = name, above or beside    # "fights-a/x-stock, x-ours": both in fights-a
         ones = [name]
@@ -84,8 +85,11 @@ def flights_of(evidence, folders):
         for one in ones:
             there = folders.get(one) or folders.get(one + "-client") or []
             # the path as written settles it, else the folders the record names at all
-            best = [f for f in there if beside and f.rsplit("/", 1)[0].endswith("/" + beside)] \
-                or [f for f in there if any(f"/{r}/" in f for r in roots)] or there
+            best = [f for f in there
+                    if beside and ("/" + f.rsplit("/", 1)[0]).endswith("/" + beside)] \
+                or [f for f in there if any(f"/{r}/" in f for r in roots)]
+            if not best and not (beside or roots):     # the record names no folder at all
+                best = there
             # one folder under two paths is one; two of one name cannot be told apart
             best = list({os.path.normcase(os.path.realpath(f)): f for f in best}.values())
             if len(best) == 1:

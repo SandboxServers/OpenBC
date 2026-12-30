@@ -10,7 +10,7 @@ Use it when a grader says two runs differ and the logs don't say why, or when yo
 ## Record one server to a file
 
 ```bash
-openbc-server --telemetry file:telemetry.jsonl.zst --telemetry-run my-flight --no-master
+./build/openbc-server --telemetry file:telemetry.jsonl.zst --telemetry-run my-flight --no-master
 ```
 
 A name ending in `.zst` is packed. If you name a folder, make it first: the server doesn't. `openbc-bot` takes the same `--telemetry` options.
@@ -97,7 +97,7 @@ A store is a ClickHouse in docker on a Linux machine, listening on that machine'
 3. Load files, and ask:
 
    ```bash
-   python tools/telemetry/store.py --config <settings-file> load original.jsonl run/telemetry.jsonl.zst
+   python tools/telemetry/store.py --config <settings-file> load original.jsonl telemetry.jsonl.zst
    python tools/telemetry/store.py --config <settings-file> ask "SELECT event, count() FROM openbc.events GROUP BY event"
    ```
 

@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** Every run listed here (scene view3five, view3four, view3three, view3two) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Scenes view3four and view3five 1, three pairs each (fights-sweeps vm/vn/vo, build e2d19788, reference pilot): Beta's game told it is on dial-up (setup modem), Alpha not, the rest computer captains, both turning. Updates counted from the packets each game received. Four players: 10.0 a second to both. Five: modem player 8.0 (every 125 ms), wired 10.0; alike on both servers in every flight (vm used an old helper without the modem stand-in and reads 10.0: not counted). Read from PhysicsObjectClass::IsUpdateDue. Runs rows made. view3two and view3three 1 (vp1 to vp3): two and three players 10.0 a second both ways. Upstream is 10.0 a second from both games in every flight, also the modem player's at five, where the source reads as if it were 8 (client behaviour, same on both, not explained). One player alone has nothing to receive. Distance thresholds 114 and 170 apply only with a dial-up host; the 343 tier shows as a second stream at a fifth of the rate. To do: both players on modems. Excluded: a dedicated host itself on dial-up
 
 **Test or tool:** tests/test_state_authority.c

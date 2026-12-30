@@ -15,7 +15,9 @@
 
 ## Proof
 
-2026-12-30, menu joins, all games stating one home address. Killed and back, 2 seats (scene killback), three each: original lets them in, lists 'Beta' twice and their new ship is gone from the other screen about 8 s later; ours 'Too many players'. Second game from a playing player's address (scene housemate, three runs of the original): newcomer in and the first silently thrown out; newcomer timed out and the first still thrown out; newcomer timed out, the first unharmed. That is two games on ONE computer. Two computers in one house state different addresses: not flown, and by the source not hit by the original's rule. Ours with the proposed mend (369f20e8), three each: returner in after the old seat's 15 s of silence, one 'Beta', ship stays; two games on one computer both play.
+**Undrawn, not proven the same as drawn:** Every run listed here (scene housemate, killback) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+2026-12-30, menu joins, all games stating one home address. Killed and back, 2 seats (scene killback), three each: original lets them in, lists 'Beta' twice and their new ship is gone from the other screen about 8 s later; ours 'Too many players'. Second game from a playing player's address (scene housemate, three runs of the original): newcomer in and the first silently thrown out; newcomer timed out and the first still thrown out; newcomer timed out, the first unharmed. That is two games on ONE computer. Two computers in one house state different addresses: not flown, and by the source not hit by the original's rule. Ours with the proposed mend (369f20e8), three each: returner in once the old seat counted as silent, which the mend allows from 15 s (in the three flights it was removed after 22 s), one 'Beta', ship stays; two games on one computer both play.
 
 **Finding:** seen
 

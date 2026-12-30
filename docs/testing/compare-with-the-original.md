@@ -142,14 +142,14 @@ any game on openbc-server (made with `openbc-server --record <file>`).
 1. Replay into the original server, started in your lab:
 
    ```bash
-   openbc-replay --join <original>:<port> --from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt --in sent.tsv --out original.tsv
+   ./build/openbc-replay --join <original>:<port> --from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt --in sent.tsv --out original.tsv
    ```
 
 2. Replay into openbc-server, run in its own window:
 
    ```bash
-   openbc-server -p 23700 --no-master --data data/vanilla-1.1
-   openbc-replay --join 127.0.0.1:23700 --in sent.tsv --out ours.tsv
+   ./build/openbc-server -p 23700 --no-master --data data/vanilla-1.1
+   ./build/openbc-replay --join 127.0.0.1:23700 --in sent.tsv --out ours.tsv
    ```
 
 3. Join the players' messages with the original's answers, and compare:
@@ -161,7 +161,7 @@ any game on openbc-server (made with `openbc-server --record <file>`).
 
    In PowerShell, make the file with `cmd /c copy /b sent.tsv+original.tsv reference.tsv`.
 
-The programs are in your build folder.
+`make -j4 all` builds both programs into `build/`.
 
 A tapped run can't be replayed yet: `wire_view.py <run-folder> --messages` writes each player as an address, where
 `openbc-replay` and `compare_battles.py` read a player number.
