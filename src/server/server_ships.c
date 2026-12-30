@@ -68,22 +68,6 @@ bc_vec3_t bc_server_starbase_place(void)
     return at;
 }
 
-/* The original's RandomOrientation: a turn by any angle about an axis drawn in three
- * parts from -1000 to 999. It converts each as unsigned, so a part below zero comes out
- * near 2^32 and outweighs the others; we draw the same. */
-static f32 axis_part(void)
-{
-    return (f32)(u32)((i32)drawn(2000) - 1000);
-}
-
-static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
-{
-    f32 c = cosf(angle), s = sinf(angle);
-    return bc_vec3_add(bc_vec3_add(bc_vec3_scale(v, c),
-                                   bc_vec3_scale(bc_vec3_cross(axis, v), s)),
-                       bc_vec3_scale(axis, bc_vec3_dot(axis, v) * (1.0f - c)));
-}
-
 void bc_server_ships_start(void)
 {
     g_end_said = false;
@@ -104,12 +88,9 @@ void bc_server_ships_start(void)
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_shuffle_clocks(&p->ship);
     bc_vec3_t at = bc_server_starbase_place();
-    bc_vec3_t axis = { axis_part(), axis_part(), axis_part() };
-    if (axis.x + axis.y + axis.z <= 0.0f) axis.z = 1.0f;     /* no part is below zero */
-    axis = bc_vec3_normalize(axis);
-    f32 angle = between(0.0f, 6.2831853f);      /* and any way up */
-    p->ship.fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);
-    p->ship.up = turned((bc_vec3_t){ 0.0f, 0.0f, 1.0f }, axis, angle);
+    u32 parts[3];
+    for (int i = 0; i < 3; i++) parts[i] = drawn(2000);      /* and any way up */
+    bc_random_orientation(parts, between(0.0f, 6.2831853f), &p->ship.fwd, &p->ship.up);
     bc_ship_place(&p->ship, at.x, at.y, at.z);      /* turned already */
 
     p->class_index = idx;

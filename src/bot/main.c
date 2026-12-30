@@ -532,6 +532,50 @@ static u8 where_people_are(bot_t *b, const bc_ship_class_t *cls, bc_vec3_t *star
     return (u8)place;
 }
 
+/* A captain that was given no place starts as a player's ship does. */
+static bool starts_as_a_player(const bot_t *b) { return g_captain && g_mind && !b->placed; }
+
+/* One of the original's numbers about the middle: -100 to 99. */
+static f32 about(bot_t *b) { return (f32)(bot_mind_roll(&b->mind, 200) - 100); }
+
+static bool free_start(bc_vec3_t at, const bc_ship_class_t *cls,
+                       const bot_obstacle_t *there, int ships)
+{
+    return bc_world_is_free(&g_map, 0, at, cls->radius * 1.25f) &&
+           bot_start_free(at, bot_hull_reach(cls), there, ships);
+}
+
+/* The original's place for a new ship (FindGoodLocation in MissionMenusShared.py):
+ * anywhere within 100 of the middle on each axis that is free, and when 50 tries find
+ * nothing, on from the last by one drawn step until it is free. */
+static bc_vec3_t a_players_place(bot_t *b, const bc_ship_class_t *cls,
+                                 const bot_obstacle_t *there, int ships)
+{
+    bc_vec3_t at = { 0.0f, 0.0f, 0.0f };
+    for (int i = 0; i < 50; i++) {
+        at = (bc_vec3_t){ about(b), about(b), about(b) };
+        if (free_start(at, cls, there, ships)) return at;
+    }
+    bc_vec3_t step;
+    do step = bc_vec3_scale((bc_vec3_t){ about(b), about(b), about(b) }, 0.1f);
+    while (bc_vec3_len(step) <= 1.0f);
+    for (int i = 0; i < 1000 && !free_start(at, cls, there, ships); i++)
+        at = bc_vec3_add(at, step);
+    return at;          /* if not free even so, bot_start_clear() finds somewhere */
+}
+
+/* A player's ship appears turned any way (RandomOrientation). */
+static void turn_as_a_player(bot_t *b)
+{
+    u32 parts[3];
+    for (int i = 0; i < 3; i++) parts[i] = (u32)bot_mind_roll(&b->mind, 2000);
+    const f32 angle = (f32)bot_mind_roll(&b->mind, 10000) * (6.2831853f / 10000.0f);
+    bc_ship_state_t *st = &b->ship.st;
+    bc_random_orientation(parts, angle, &st->fwd, &st->up);
+    bc_axes_to_quat(st->fwd, st->up, st->quat);
+    bc_ship_place(st, st->pos.x, st->pos.y, st->pos.z);      /* told as turned */
+}
+
 /* The next ship of the captain's deck, not one another of this program's is flying. */
 static void deal(bot_t *b)
 {
@@ -586,16 +630,28 @@ static void spawn(bot_t *b, u32 now)
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
-    bot_obstacle_t there[RC_MAX_SHIPS];
+    bot_obstacle_t there[RC_MAX_SHIPS + MAX_BOTS];
     int ships = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++)
         if (b->world.ships[i].present && !rc_elsewhere(&b->world.ships[i], region))
             there[ships++] = as_obstacle(b, &b->world.ships[i], now);
+    /* The other captains of this program: they make their ships at one time, before
+     * any of them is told of another's. */
+    for (int i = 0; i < g_bot_count; i++) {
+        const bot_t *o = &g_bots[i];
+        if (o == b || !o->flying || o->ship.st.place != place) continue;
+        const bc_ship_class_t *its = bc_registry_get_ship(&g_reg, o->class_index);
+        if (!its) continue;
+        there[ships++] = (bot_obstacle_t){ o->ship.st.pos, { 0.0f, 0.0f, 0.0f },
+            bot_hull_reach(its), its->radius, its->mass, its, o->ship.st.fwd, o->ship.st.up };
+    }
+    if (place == 0 && starts_as_a_player(b)) wanted = a_players_place(b, cls, there, ships);
     bc_vec3_t start = bot_start_clear(wanted, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
                   start);
     b->ship.st.place = place;
+    if (starts_as_a_player(b)) turn_as_a_player(b);
     memset(&b->stay, 0, sizeof(b->stay));
     b->shields_seen = 0;
     b->warp_ms = 0;
@@ -640,10 +696,12 @@ static void spawn(bot_t *b, u32 now)
     b->update_ms = now - UPDATE_MS;
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
-    LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f)%s%s, player %d",
+    LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f)%s%s, player %d, "
+             "facing (%.2f, %.2f, %.2f)",
              b->net.name, cls->name, (unsigned)id, (double)start.x,
              (double)start.y, (double)start.z, place ? " in " : "", place ? region : "",
-             b->net.slot);
+             b->net.slot, (double)b->ship.st.fwd.x, (double)b->ship.st.fwd.y,
+             (double)b->ship.st.fwd.z);
 }
 
 static void emit(void *ctx, const u8 *msg, int len)
