@@ -42,7 +42,7 @@ PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
 
 PILOT = "tools/stock_pilot/Local.py"
 # The pilot the references were flown with (run.json's "pilot"): it changes when they do.
-REFERENCE_PILOT = "2c7f5ce82c46"
+REFERENCE_PILOT = "fd340aaedc77"
 
 
 def discard(path):
