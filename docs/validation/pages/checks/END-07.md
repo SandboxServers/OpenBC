@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 4 of the 8 runs listed here (scene doubleloss) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Three pairs (k-frags): the first round passes 10000 points with the seventh kill on both servers. To do: exactly at the limit and just below it. Three pairs of frags v2 on 96867fb: rounds end and begin as on the original; points 11198 to 11208 against 11087 to 11192 (END-13) Mission5, limit of 1 kill (doubleloss 1, four pairs, read from the wire, fix/mission5-limit 06f7da5): ends on the defenders' first kill with the same reason on both.
 
 **Note:** b143b03 score default

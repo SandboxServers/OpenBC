@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 26 of the 30 runs listed here (scene contribleaves, killphaser, killtorpedo, 4 more) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 The original leaves no hulk or wreck in multiplayer (DamageableObject.cpp#L1108) Torpedoes alone: nine pairs, three drawn, three undrawn, three at 4x (killtorpedo 2, read from the wire): same kill, death and points. Self-destruct and ramming are covered elsewhere (END-06, END-05). Not yet: critical system, environment, the wreck and return timed. Phasers alone: six pairs (killphaser 3: one drawn, three undrawn, two at 4x), same kill and points; in three further flights of 18 the phasers did not finish in time, on either server. A leaver's wreck: the original goes on sending its health for as long as it burns (every 0.1 s in 24 stock flights with packets, 5 to 14 s); ours stopped, so the other screen kept its hull. Fixed (fix/leaver-wreck cbeb244): five leave and rejoin scenes, three pairs each, alike. Death by a critical system: the same systems at zero at death in 17 pairs of kills (gi-, gk-). Environmental hit: CONTACT-05. Caveat (M0, 2026-12-28): the lab's clients join again with the same connect key, a real player with a new one, so results on rejoining are not yet proof of real play.
 
 **Test or tool:** tests/test_networked_battle.c

@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene shieldraise) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Somebody joins while a drained facing is charging, shields lowered: the newcomer sees the same facing values and switch state, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. Farm 2026-12-30, scene shieldraise 2 (torpedoes and phasers, rear facing to 14 percent with hull damage behind it, lowered, two joins, raised), six pairs: the facing is alike everywhere. Open: in three of our six first bursts the aft torpedo tube fell to 94.1, below the lowest of the six originals (94.9 to 96.5); what is repaired next follows from that, and the original did the same in its one run that fell to 94.9. To do: a facing at zero, the quantization read off the wire, how much leaks through a nearly drained facing
 
 **Test or tool:** tests/test_combat_damage.c
