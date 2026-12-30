@@ -1368,6 +1368,34 @@ class SeenBy(unittest.TestCase):
             got = seen.Seen(path, ask).get('run-1', 70)
             self.assertEqual((got['ships'], got['others']['n'], got['fire']['pilot']['waits']), ([], 0, []))
 
+    def test_the_worst_moments_are_those_of_the_part_shown(self):
+        """Six bad moments in the first part, a lesser one in the fourth: that one has to be told there."""
+        bad = {**{100 + 50 * i: 9.0 for i in range(6)}, 2000: 5.0}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'reader.json')
+            with open(path, 'w') as f:
+                json.dump({'url': 'http://store.invalid:1', 'user': 'r', 'password': 'p'}, f)
+
+            def ask(request, timeout):
+                q = request.data.decode()
+                span, ms = re.search(r'BETWEEN (-?\d+) AND (\d+)', q), re.search(r'intDiv\(toUnixTimestamp64Milli\(ts\), (\d+)\)', q)
+                edge = re.search(r'game_time > ([\d.-]+) AND game_time <= ([\d.e+]+)', q)
+                ms = int(ms[1]) if ms else 0
+                steps = [b for b in range(0, 7200000 // ms) if int(span[1]) <= b * ms <= int(span[2])] if span and ms else []
+                rows = ([{'server': 'ours', 'game': 7200, 'first': 0, 'last': 7200}] if 'AS game' in q else
+                        [[int(max(0, float(edge[1])) * 1000), int(min(7200, float(edge[2])) * 1000)]] if edge else
+                        [['9', 1, 7, 0, 7200000, 'm']] if "event = 'bot.ship'" in q and 'any(machine)' in q else
+                        [[70, 7, 0, 7200000, 11, 1, 'm']] if 'any(conn)' in q else
+                        [[b] for b in steps] if "'bot.view')" in q else
+                        [[7, b, 0, 0, bad.get(b * ms // 1000, 0) if b * ms % 1000 == 0 else 0, 0, 0, 1, 0, 0] for b in steps] if "event = 'bot.view'" in q else
+                        [[7, b, 70, (b + 1) * ms - 1, ((b + 1) * ms - 1) / 1000, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0] for b in steps] if "argMax(ship, ts)" in q else [])
+                return io.BytesIO(json.dumps({'data': rows}).encode())
+            of = seen.Seen(path, ask)
+            first, fourth = (of.get('run-1', 70, p) for p in (0, 3))
+            self.assertEqual(([m['far'] for m in first['own']['moments']], [m['far'] for m in fourth['own']['moments']]), ([9.0] * 5, [5.0]))
+            at = [r[0] for s in fourth['ships'] for r in s['rows']]
+            self.assertTrue(1800 < min(at) < 1805 and 2395 < max(at) <= 2400, (min(at), max(at)))
+
     def test_the_original_goes_by_the_wall_clock(self):
         """Its watcher tells no game time that could be used; the battle beside it goes by the wall clock too."""
         view, true, heard = self.rows()
@@ -1475,7 +1503,15 @@ class Battle(unittest.TestCase):
     def test_people_are_numbered_and_captains_named(self):
         self.assertEqual(battle.crew([[1, 70, 0, 50], [2, 71, 0, 50], [7, 70, 60, 90], [9, 72, 60, 90]],
                                      [[70, 'Cap1', 0, 55], [72, '#0123456789abcdef', 60, 90]], {2: 'Ann', 7: 'Ann'}),
-                         {1: ('Cap1', 0), 2: ('', 1), 7: ('', 1), 9: ('Captain', 0)})
+                         {1: ('Cap1', 0), 2: ('', 1), 7: ('', 1), 9: ('Captain 1', 0)})
+        # the same captain twice in the same ship number, and a person in between
+        self.assertEqual(battle.crew([[1, 70, 0, 50], [2, 70, 60, 90], [3, 70, 100, 150]], [[70, 'Cap1', 0, 55], [70, 'Cap1', 98, 150]], {}),
+                         {1: ('Cap1', 0), 2: ('', 1), 3: ('Cap1', 0)})
+        self.assertIn('GROUP BY 1, 2, proc, slot', battle.CAPTAINS)
+        # names kept back: two captains stay two, one who comes back stays one, and nobody is called like another
+        a, b = '#' + 'a' * 16, '#' + 'b' * 16
+        self.assertEqual(battle.crew([[n, 70 + n, 0, 50] for n in range(4)], [[70, a, 0, 50], [71, b, 0, 50], [72, a, 0, 50], [73, 'Captain 1', 0, 50]], {}),
+                         {0: ('Captain 2', 0), 1: ('Captain 3', 0), 2: ('Captain 2', 0), 3: ('Captain 1', 0)})
         ships = {1: {'player': 1}, 2: {'player': 2}, 3: {'player': 3}}
         men = [{'key': k, 'slot': k, 'classes': [c], 'captain': who, 'person': 0} for k, who, c in ((1, 'Cap1', 'Akira'), (2, '', 'Akira'), (3, 'Cap1', 'Galaxy'))]
         got = battle.together(men, ships)

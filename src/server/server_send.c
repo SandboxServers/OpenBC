@@ -54,12 +54,20 @@ static void start_music_afresh(int peer_slot)
                       BC_TRANSPORT_RELIABLE, msg, len);
 }
 
+/* 0x03 is always a ship; 0x02 [seat][class:4] is a ship of no player's, or a torpedo. */
+static bool creates_ship(const u8 *payload, int len)
+{
+    if (len < 1) return false;
+    if (payload[0] == BC_OP_OBJ_CREATE_TEAM) return true;
+    return payload[0] == BC_OP_OBJ_CREATE && len >= 6 && payload[2] == 0x08 &&
+           payload[3] == 0x80 && !payload[4] && !payload[5];
+}
+
 bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
     bool queued = queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
                                 BC_TRANSPORT_RELIABLE, payload, payload_len);
-    if (queued && g_fresh_music && payload_len > 0 &&
-        (payload[0] == BC_OP_OBJ_CREATE || payload[0] == BC_OP_OBJ_CREATE_TEAM))
+    if (queued && g_fresh_music && creates_ship(payload, payload_len))
         start_music_afresh(peer_slot);
     return queued;
 }
