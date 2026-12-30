@@ -130,7 +130,27 @@ TEST(an_announced_shutdown_can_be_called_off)
     g_running = true;
 }
 
+TEST(a_password_is_set_and_taken_off_and_not_logged)
+{
+    char logged[64];
+    bc_log_init(LOG_WARN, NULL);
+    ASSERT(bc_console_do("captains"));
+    ASSERT(!bc_console_do("captains 99") && !bc_console_do("captains x"));
+    ASSERT(!bc_console_do("captains 2"));        /* this program has no way to start any */
+    ASSERT(bc_console_do("password"));
+    ASSERT(bc_console_do("password Red Alert"));
+    ASSERT(strcmp(g_password, "Red Alert") == 0 && g_info.password);
+    ASSERT(!bc_console_do("password \xc3\xa9") && strcmp(g_password, "Red Alert") == 0);
+    ASSERT(bc_console_do("password none"));
+    ASSERT(g_password[0] == '\0' && !g_info.password);
+    bc_admin_logged("  password Red Alert", logged, sizeof(logged));
+    ASSERT(strcmp(logged, "password ...") == 0);
+    bc_admin_logged("say password x", logged, sizeof(logged));
+    ASSERT(strcmp(logged, "say password x") == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(answers_wait_for_nobody_and_carry_no_escape_codes);
     RUN(an_announced_shutdown_can_be_called_off);
+    RUN(a_password_is_set_and_taken_off_and_not_logged);
 TEST_MAIN_END()

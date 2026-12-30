@@ -50,6 +50,8 @@ no answer. It needs Python 3 and nothing else.
 | `restart` | Ends the round if need be and starts the next at once |
 | `shutdown SECONDS [TEXT]` | Tells the players, reminds them as the time runs out, and then ends the server (exit 0). 0 to 3600 |
 | `shutdown cancel` | Calls it off, and tells the players |
+| `password TEXT` / `password none` | The password asked of who joins from now on; players in the game stay. `password` alone says whether there is one. It is not written to the log, and it is not kept over a restart of the server |
+| `captains NUMBER` | Another number of computer captains: those in the game leave and the new ones join. `captains` alone says how many. Not kept over a restart of the server |
 | `help` | The command words |
 
 A name is typed as `players` shows it: `_` for a space at its end. `--console` takes the

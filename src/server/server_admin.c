@@ -5,6 +5,7 @@
 #include "openbc/log.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_door.h"
+#include "openbc/server_handshake.h"
 #include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "server_captains.h"
@@ -409,6 +410,62 @@ static bool cmd_shutdown(const to_t *to, char *args)
     return true;
 }
 
+static bool cmd_captains(const to_t *to, char *args)
+{
+    if (!*args) {
+        say(to, "captains %d", bc_captains_seats());
+        return true;
+    }
+    const int people = g_max_players > 1 ? g_max_players - 1 : 1;
+    const int most = BC_CLIENT_SEATS - people;
+    char *end;
+    const long n = strtol(args, &end, 10);
+    if (end == args || *end || n < 0 || n > most) {
+        say(to, "captains wants a number from 0 to %d: the game holds %d, %d are for players",
+            most > 0 ? most : 0, BC_CLIENT_SEATS, people);
+        return false;
+    }
+    const bool started = bc_captains_change((int)n);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)        /* those of before leave */
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+            bc_handle_peer_disconnect(i, false);
+    if (!started) {
+        say(to, "the captains cannot be started");
+        return false;
+    }
+    say(to, "captains %ld", n);
+    return true;
+}
+
+static bool cmd_password(const to_t *to, char *args)
+{
+    static char password[64];
+    if (!*args) {
+        say(to, g_password[0] ? "a password is set" : "no password");
+        return true;
+    }
+    const bool none = strcmp(args, "none") == 0;
+    size_t n = 0;
+    while (args[n] >= 0x20 && args[n] <= 0x7e) n++;
+    if (args[n] || n >= sizeof(password)) {
+        say(to, "a password is at most 63 plain characters");
+        return false;
+    }
+    snprintf(password, sizeof(password), "%s", none ? "" : args);
+    g_password = password;                  /* asked of who comes from now on */
+    g_info.password = !none;                /* and the browser says so */
+    say(to, none ? "password taken off" : "password set");
+    return true;
+}
+
+void bc_admin_logged(const char *line, char *out, size_t cap)
+{
+    const char *at = line;
+    while (*at == ' ') at++;
+    const bool secret = strncmp(at, "password ", 9) == 0;
+    snprintf(out, cap, "%s", secret ? "password ..." : line);
+}
+
 static const struct {
     const char *name, *args;
     bool (*run)(const to_t *, char *);
@@ -423,6 +480,8 @@ static const struct {
     { "end",     "",               cmd_end },
     { "restart", "",               cmd_restart },
     { "shutdown", " SECONDS [TEXT] | cancel", cmd_shutdown },
+    { "password", " [TEXT|none]",  cmd_password },
+    { "captains", " [NUMBER]",     cmd_captains },
 };
 #define COMMAND_COUNT (sizeof(COMMANDS) / sizeof(COMMANDS[0]))
 
@@ -441,10 +500,11 @@ bool bc_admin_do(const char *line, bc_admin_out_fn out, void *ctx)
     for (size_t i = 0; i < COMMAND_COUNT; i++) {
         if (verb != strlen(COMMANDS[i].name) || memcmp(words, COMMANDS[i].name, verb) != 0)
             continue;
-        if (!COMMANDS[i].args[0] == !*args) return COMMANDS[i].run(&to, args);
+        if ((COMMANDS[i].args[0] && COMMANDS[i].args[1] == '[') ||
+            !COMMANDS[i].args[0] == !*args) return COMMANDS[i].run(&to, args);
         say(&to, "usage: %s%s", COMMANDS[i].name, COMMANDS[i].args);
         return false;
     }
-    say(&to, "commands: status players say tell kick ban unban end restart shutdown");
+    say(&to, "commands: status players say tell kick ban unban end restart shutdown password captains");
     return verb == 4 && memcmp(words, "help", 4) == 0;
 }
