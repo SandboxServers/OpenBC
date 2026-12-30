@@ -1931,7 +1931,24 @@ def TorpedoOut(pObject, pEvent):
 
 
 # Calls the game does not come back from.
-PROBE_SKIP = ("GetRelativePositionInfo", "GetRandomPointOnModel")
+PROBE_SKIP = ("GetRelativePositionInfo", "GetRandomPointOnModel", "GetClassObjectList")
+
+
+# What the mission's own handler for a new object costs, with a torpedo as the object.
+def ProbeCreated(pTorp):
+    import sys
+    import MissionLib
+    pMission = MissionLib.GetMission()
+    sName = pMission.GetScript()
+    __import__(sName)
+    pScript = sys.modules[sName]
+    pEvent = App.TGEvent_Create()
+    pEvent.SetEventType(App.ET_OBJECT_CREATED_NOTIFY)
+    pEvent.SetDestination(pTorp)
+    Probe("App.ShipClass_Cast(torp)", App.ShipClass_Cast, (pTorp,), 200, 1)
+    Probe("event.GetDestination()", pEvent.GetDestination, (), 200, 1)
+    Probe(sName + ".ObjectCreatedHandler(torp)", pScript.ObjectCreatedHandler,
+          (pMission, pEvent), 200, 1)
 
 # With "probenone": "probe", the name, how often it was called, how None's count changed.
 g_iProbed = 0
@@ -2016,6 +2033,16 @@ def ProbeNone(pGame, pShip):
                           ("SetGuidanceLifetime", 6.0), ("SetMaxAngularAccel", 0.15),
                           ("SetNetType", 2)):
         Probe("torp." + sName, getattr(pTorp, sName), (pValue,), 1000, 1)
+    for sName in ("GetName", "GetModuleName", "GetScript", "GetDisplayName"):
+        if hasattr(pTorp, sName):
+            Probe("torp." + sName, getattr(pTorp, sName), (), 200, 1)
+    try:
+        ProbeCreated(pTorp)
+    except:
+        Error()
+    Probe("App.ShipClass_Cast(ship)", App.ShipClass_Cast, (pShip,), 200, 1)
+    Probe("App.Torpedo_Cast(ship)", App.Torpedo_Cast, (pShip,), 200, 1)
+    Probe("ship.GetName", pShip.GetName, (), 200, 1)
     Probe("App.IsNull", App.IsNull, (pShip,), 1000, 1)
     Probe("App.Game_GetCurrentGame", App.Game_GetCurrentGame, (), 1000, 1)
     Probe("App.TGEvent_Create", App.TGEvent_Create, (), 1000, 1)
