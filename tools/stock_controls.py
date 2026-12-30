@@ -1071,13 +1071,15 @@ def round_is_on(row, after):
     return row[2] == "state" and row[3] == "flying" and float(row[1]) > after
 
 
-def present(scene, everyone=False):
+def present(scene, everyone=False, steps=None):
     """The players who are in the game at each step of a scene: those the grader reads,
     or everyone who has a game."""
     there = set(scene["players"])
-    for rule in scene["steps"]:
+    for i, rule in enumerate(scene["steps"]):
         words = rule["do"].split()
-        if words[0] in ("join", "return"):
+        if steps and i < len(steps) and turned_away(rule, steps[i]):
+            pass                    # asked in that run, and was not let in
+        elif words[0] in ("join", "return"):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close", "kill"):
             there.discard(words[1])
@@ -1087,11 +1089,25 @@ def present(scene, everyone=False):
                                  else {"Alpha", "Beta"}))
 
 
+def compared(scene, runs, everyone=False):
+    """Who every one of these runs had at each step: what they can be compared by. That
+    one let somebody in and another did not is told on its own, see grade()."""
+    each = [list(present(scene, everyone, steps)) for steps in runs]
+    return [frozenset.intersection(*at) for at in zip(*each)]
+
+
+def only(steps, there):
+    """A run without the screens of who was not in every run it is compared with."""
+    return [{key: value for key, value in step.items()
+             if key not in SCREENS or key.capitalize() in here}
+            for step, here in zip(steps, there)]
+
+
 def sound(steps, scene):
     """A copy of a run without what does not say anything about the step it is recorded
     at: the row of a ship that stopped coming, or that was another player's."""
     steps = json.loads(json.dumps(steps))
-    for step, there in zip(steps, present(scene)):
+    for step, there in zip(steps, present(scene, steps=steps)):
         for side in SCREENS:
             s = step.get(side)
             if not s:
@@ -1493,7 +1509,7 @@ def invalid(steps, scene, bot=False):
             return f"step {i + 1} of {len(rules)} is not '{rule['do']}'"
     if len(steps) != len(rules):
         return f"{len(steps)} steps instead of {len(rules)}"
-    for step, rule, there in zip(steps, rules, present(scene)):
+    for step, rule, there in zip(steps, rules, present(scene, steps=steps)):
         what = rule["do"]
         for side in SCREENS:
             s = step.get(side)
@@ -1516,7 +1532,7 @@ def invalid(steps, scene, bot=False):
                 and not turned_away(rule, step):
             return f"the order '{what}' was not carried out: {step['answer']}"
     # A game under another name is nobody to any reading.
-    for name in sorted({n for there in present(scene) for n in there}):
+    for name in sorted({n for there in present(scene, steps=steps) for n in there}):
         screens = [x for x in SCREENS if x != name.lower() and any(s.get(x) for s in steps)] \
             or [name.lower()]
         lists = [s[x]["players"] for s in steps for x in screens if s.get(x)]
@@ -1597,6 +1613,15 @@ def moved_over(folder, name, when):
     return 0.0
 
 
+def captains_of(rows, started):
+    """The programs that fly a server's captains, from rows of (pid, parent, exe). What
+    was started is the server, or at another speed the launcher that started it."""
+    servers = {started} | {pid for pid, parent, exe in rows
+                           if parent == started and exe == b"openbc-server.exe"}
+    return [pid for pid, parent, exe in rows
+            if parent in servers and exe == b"openbc-bot.exe"]
+
+
 def end_captains(server):
     """End the program that flies the server's own captains, which the server is to start
     again. Only that server's: other tests may fly captains on this machine. By the
@@ -1618,18 +1643,19 @@ def end_captains(server):
     kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     shot = kernel.CreateToolhelp32Snapshot(2, 0)        # the processes
-    entry, found, more = Entry(), "none found", True
+    entry, found, rows = Entry(), "none found", []
     entry.size = ctypes.sizeof(Entry)
     more = kernel.Process32First(shot, ctypes.byref(entry))
     while more:
-        if entry.parent == server and entry.exe.lower() == b"openbc-bot.exe":
-            handle = kernel.OpenProcess(1, False, entry.pid)    # to end it
-            if handle and kernel.TerminateProcess(handle, 1):
-                found = "ended"
-            if handle:
-                kernel.CloseHandle(handle)
+        rows.append((entry.pid, entry.parent, entry.exe.lower()))
         more = kernel.Process32Next(shot, ctypes.byref(entry))
     kernel.CloseHandle(shot)
+    for pid in captains_of(rows, server):
+        handle = kernel.OpenProcess(1, False, pid)    # to end it
+        if handle and kernel.TerminateProcess(handle, 1):
+            found = "ended"
+        if handle:
+            kernel.CloseHandle(handle)
     return found
 
 
@@ -2411,7 +2437,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if about[-1].get("server") == "ours":
         for note in past_returns(runs[-1], runs[:-1], scene["setup"].get("limits")):
             print(f"known difference 'returner's score' (JOIN-22): {note}")
-    there = list(present(scene))
+    there = compared(scene, runs)
+    runs = [only(steps, there) for steps in runs]
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     # A tractor scene is about its beam, whatever its steps ask to be looked at.
     if (name or about[0]["scene"]).startswith("tow"):
@@ -2523,7 +2550,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     # only take a match away.
     left = []
     unlike = world_check.against_originals(names[:-1], names[-1],
-                                           list(present(scene, True)),
+                                           compared(scene, runs, True),
                                            about[0].get("other") == "bot",
                                            world_check.kinds_of(scene), left)
     if left:
