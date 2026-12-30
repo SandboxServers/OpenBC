@@ -17010,8 +17010,7 @@
       "ship": 5,
       "at": "0 60 0",
       "team": 0,
-      "music": 1,
-      "do": "hold"
+      "music": 1
      },
      "limits": {},
      "fresh music": true
