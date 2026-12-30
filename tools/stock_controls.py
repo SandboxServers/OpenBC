@@ -2349,6 +2349,10 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
+    # before anything is made or started: our server, the original's and a link in between
+    linked = a.link or a.lose or link_faults(a) or a.tap
+    for port in [a.port] + ([a.port + 500] if linked else []):
+        stock_lab.refuse_port(port, a.launcher)
     about = run(a)
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again

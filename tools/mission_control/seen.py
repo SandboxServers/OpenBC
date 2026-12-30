@@ -19,6 +19,7 @@ OBJECT = "toUInt32(n['object'])"
 OF = "FROM openbc.events WHERE event = '{event}' AND source = '{source}' AND run = '{run}'"
 OWN = f'SELECT proc, slot, {OBJECT} AS o, min({MS}), max({MS}), any(machine) {OF} GROUP BY proc, slot, o LIMIT 4000 FORMAT JSONCompact'
 SHIPS = f'SELECT ship, {OBJECT} AS o, min({MS}), max({MS}), any(conn), any(slot), any(machine) {OF} GROUP BY ship, o LIMIT 4000 FORMAT JSONCompact'
+EDGES = f'SELECT min({MS}), max({MS}) {OF} AND {{t}} > {{since}} AND {{t}} <= {{until}} FORMAT JSONCompact'       # a part of a flight, by the wall clock
 SPAN = f'AND {MS} BETWEEN {{a}} AND {{b}}'
 LAST = ', '.join(f"argMax(n['{c}'], ts)" for c in ('x', 'y', 'z', 'fx', 'fy', 'fz'))
 # The last word of each stretch; `made` counts up when the ship is a new one.
@@ -229,24 +230,25 @@ class Seen:
     def __init__(self, path, ask=telemetry.ask_store):
         self.path, self.ask, self.lock, self.kept, self.gate = path, ask, threading.Lock(), collections.OrderedDict(), threading.Lock()
 
-    def get(self, run, by=None):
+    def get(self, run, by=None, part=None):
+        """Of a long flight only a part, the same as battle.py shows: everything said here is of that part."""
         if not battle.NAME.fullmatch(run or ''):
             return None
         with self.gate:
             with self.lock:
-                at, d = self.kept.get((run, by), (0, None))
+                at, d = self.kept.get((run, by, part), (0, None))
             # Rows may come late, from files, also for a flight that is over.
             if d and time.time() - at < (15 if d['live'] else 600):
                 return d
-            d = telemetry.reading(self.path, self.ask, lambda rows: self.read(rows, run, by))
+            d = telemetry.reading(self.path, self.ask, lambda rows: self.read(rows, run, by, part))
             with self.lock:
-                self.kept[run, by] = (time.time(), d)
-                self.kept.move_to_end((run, by))
+                self.kept[run, by, part] = (time.time(), d)
+                self.kept.move_to_end((run, by, part))
                 while len(self.kept) > 12:
                     self.kept.popitem(last=False)
             return d
 
-    def read(self, rows, run, by):
+    def read(self, rows, run, by, part=None):
         def ask(query, event='', source='server', **more):
             return rows(query.format(event=event, source=source, run=run, **more))
         with concurrent.futures.ThreadPoolExecutor(6) as pool:
@@ -263,7 +265,17 @@ class Seen:
                 return out
             if not all(w[4] for w in players[conn]):        # another machine's clock: nothing to set beside each other
                 return dict(out, by=by, clocks=False)
+            nothing = dict(out, by=by, clocks=True, step=1, ships=[], holes=[], between=[], server=[], line=[],
+                           fire={'pilot': firing([], [], None), 'server': firing([], [], None)}, own=summary({}, [], []), others=summary({}, [], []))
             a, b = min(w[2] for w in players[conn]), max(w[3] for w in players[conn])
+            head = rows(battle.HEAD.format(run=run))[0]
+            wall, first = battle.by_wall(head), float(head['first'])
+            parts, _, since, until = battle.stretch(float(head['last']) - first if wall else float(head['game']), out['live'], part)
+            if parts:
+                low, high = ask(EDGES, 'ship.state', t=f'({MS} / 1000 - {first})' if wall else 'game_time', since=since, until=until)[0]
+                a, b = max(a, int(low)), min(b, int(high))
+                if b <= a:                                  # the player did not fly in this part
+                    return nothing
             ms = step_of(b - a)
             span = {'a': a - 1000, 'b': b + 1000, 'ms': ms}
             view = [pool.submit(ask, VIEW, 'bot.view', 'bot', proc=w[0], slot=w[1], **span) for w in players[conn]]
@@ -271,14 +283,13 @@ class Seen:
             true, ticks = pool.submit(ask, TRUE, 'ship.state', **span), pool.submit(ask, TICKS, 'tick', **span)
             fire = [pool.submit(ask, FIRE, 'fire.decision', 'bot', who=f'proc = {w[0]} AND slot = {w[1]}', **span) for w in players[conn]]
             fired = pool.submit(ask, FIRE, 'fire.decision', who=f"ship IN ({', '.join(map(str, sorted(mine[conn])))})", **span)
-            head = pool.submit(rows, battle.HEAD.format(run=run)).result()[0]
             pauses = between(pool.submit(ask, ROUNDS).result(), b)
             line = pool.submit(ask, LINE, 'msg.ack', conns=conn, **span)
             seen, holes, game = compare([r for v in view for r in v.result()], true.result(), [r for h in heard for r in h.result()], ms, pauses,
-                                        float(head['first']) if battle.by_wall(head) else None)
+                                        first if wall else None)
             if not game:                                    # the server's rows of this stretch are missing: nothing to set beside it
-                return dict(out, by=by, clocks=True, step=ms / 1000, ships=[], holes=[], between=[], server=[], line=[],
-                            fire={'pilot': firing([], [], None), 'server': firing([], [], None)}, own=summary({}, [], []), others=summary({}, [], []))
+                return dict(nothing, step=ms / 1000)
+            seen = {k: [r for r in v if since < r[0] <= until] for k, v in seen.items()}          # a second more was asked for, to compare with
             quiet = [[b * ms, b * ms + ms] for b in sorted(set(range(a // ms + 1, b // ms)) - {int(r[0]) for h in heard for r in h.result()})]
             fire = {'pilot': firing(sorted((r for f in fire for r in f.result()), key=lambda r: int(r[0])), quiet + pauses, game),
                     'server': firing(fired.result(), silences([int(r[0]) for r in ticks.result()], a, b) + pauses, game)}

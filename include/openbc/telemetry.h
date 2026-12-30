@@ -50,6 +50,8 @@ typedef struct {
 } bc_tel_field_t;
 
 extern bool bc_tel_on;
+/* Tagged mod=: a name out of the game's data must not be a field's key either. */
+bool bc_tel_modded(void);
 
 bool bc_tel_start(const bc_tel_config_t *config);
 /* Sends what is left, giving up after limit_ms. */
