@@ -118,6 +118,21 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* With every range somebody's, a newcomer's torpedoes are never numbered in their own,
+ * nor where a ship's numbers reach. With one range free they are where they were. */
+TEST(late_torpedoes_are_numbered_clear_of_the_newcomer_and_of_ships)
+{
+    for (int seat = 0; seat < PLAYERS; seat++) {
+        const i32 first = bc_late_torpedo_ids(seat, true);
+        const int range = bc_object_id_to_slot(first);
+        ASSERT(range >= 0 && range != seat);
+        ASSERT(first - bc_make_ship_id(range) == BC_LATE_TORPEDO_HIGH);
+        ASSERT(bc_object_id_to_slot(first + 0xFFFF) == range);
+        ASSERT(bc_late_torpedo_ids(seat, false) == BC_LATE_TORPEDO_IDS);
+    }
+}
+
 TEST_MAIN_BEGIN()
+    RUN(late_torpedoes_are_numbered_clear_of_the_newcomer_and_of_ships);
     RUN(sixteen_join_and_a_seventeenth_does_not);
 TEST_MAIN_END()
