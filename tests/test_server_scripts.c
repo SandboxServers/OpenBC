@@ -110,7 +110,8 @@ TEST(unknown_scripts_are_taken_only_when_asked_for)
 TEST(without_the_list_nothing_starts)
 {
     ASSERT(!starts(NULL, false, false));
-    ASSERT(g_why[0] != '\0');
+    ASSERT(strstr(g_why, LIST) != NULL);
+    ASSERT(strstr(g_why, "without --scripts") != NULL);     /* and what to do about it */
 }
 
 TEST(a_folder_that_is_no_game_is_named)

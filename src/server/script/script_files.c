@@ -69,7 +69,10 @@ static bool read_list(script_files *f, const char *path)
 {
     size_t len = 0;
     f->list = read_all(path, MOST_LIST, &len, NULL);
-    if (!f->list || len > MOST_LIST) return stop(f, "There is no list of known scripts at %s", path);
+    if (!f->list || len > MOST_LIST)
+        return stop(f, "There is no list of known scripts at %s. This version of the server comes "
+                    "without one: start it without --scripts and without scripts in server.toml. "
+                    "Nothing is lost by that, as no script is run yet", path);
     char *to = f->list;                         /* a checkout may have made the line ends longer */
     for (const char *p = f->list; p < f->list + len; p++) if (*p != '\r') *to++ = *p;
     *to = '\0';
