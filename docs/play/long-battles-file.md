@@ -38,8 +38,12 @@ The game loses a little memory each time a bridge menu asks a torpedo or pulse s
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
 
 The menus aren't the only place the game loses this memory. For the others, the file also puts a reserve by, which
-takes about 16 MB of your game's memory until you close the game. How long a battle the reserve lasts hasn't been
-tested, so the file may not cure the crash completely.
+takes about 16 MB of your game's memory until you close the game.
+
+We tested the reserve on its own, without the change to the menus, for about an hour with 64 computer captains. Both
+games that had it were still running at the end and had used less than 2 percent of it. The game without it closed after
+about 9 minutes. The whole file hasn't yet been tested in battles much longer than that, so it may not cure the crash
+completely.
 
 ## It stays on your PC
 
