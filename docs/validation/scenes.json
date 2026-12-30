@@ -19154,5 +19154,1354 @@
      }
     ]
    }
+  ],
+  "stalelong7": [
+   {
+    "version": 1,
+    "about": "stalelong with the seven captains the original server has room for beside two players, both players taking a new ship every minute, for about 110 ships of others. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 7 4200 10",
+      "watch": 30,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 40,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 10,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
