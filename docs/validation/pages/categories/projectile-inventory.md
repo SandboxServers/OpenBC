@@ -1,0 +1,25 @@
+# Projectile inventory
+
+[All checks](../README.md) > Projectile inventory
+
+| Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
+|---|---|---|---|---|---|---|---|---|
+| Projectile inventory |  |  |  |  |  | 15 |  | 15 |
+
+| Check | State | How it is known | What it says |
+|---|---|---|---|
+| [SHOT-antimattertorpedo](../checks/SHOT-antimattertorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-cardassiandisruptor](../checks/SHOT-cardassiandisruptor.md) | In progress | Recorded notes, no paired runs | No ship a player can pick carries this weapon, so it was not fired. |
+| [SHOT-cardassiantorpedo](../checks/SHOT-cardassiantorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-disruptor](../checks/SHOT-disruptor.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-fusionbolt](../checks/SHOT-fusionbolt.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-kessokdisruptor](../checks/SHOT-kessokdisruptor.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-klingontorpedo](../checks/SHOT-klingontorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-phasedplasma](../checks/SHOT-phasedplasma.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-photontorpedo](../checks/SHOT-photontorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-photontorpedo2](../checks/SHOT-photontorpedo2.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-positrontorpedo](../checks/SHOT-positrontorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-positrontorpedo2](../checks/SHOT-positrontorpedo2.md) | In progress | Recorded notes, no paired runs | No ship a player can pick carries this weapon, so it was not fired. |
+| [SHOT-pulsedisruptor](../checks/SHOT-pulsedisruptor.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-quantumtorpedo](../checks/SHOT-quantumtorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-romulancannon](../checks/SHOT-romulancannon.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
