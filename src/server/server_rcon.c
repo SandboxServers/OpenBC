@@ -135,7 +135,11 @@ const char *bc_rcon_secret(const char *file, u8 out[BC_RCON_SECRET_MAX + 2], int
             LOG_WARN("rcon", "The secret file %s can be read by others than its owner", file);
 #endif
         n = (int)fread(out, 1, BC_RCON_SECRET_MAX + 2, f);
+        const bool more = n == BC_RCON_SECRET_MAX + 2 && fgetc(f) != EOF;
+        const bool failed = ferror(f) != 0;
         fclose(f);
+        if (failed) return "the secret file cannot be read";
+        if (more) return "the secret file is too long";
         while (n && (out[n - 1] == '\n' || out[n - 1] == '\r')) n--;
         if (!n) return "the secret file is empty";
     } else {
