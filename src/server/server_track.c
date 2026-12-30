@@ -131,9 +131,11 @@ void bc_track_all_peers(void)
         const bc_peer_t *p = &g_peers.peers[i];
         i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
                ? p->ship.object_id : 0;
+        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
         /* The old ship's numbers are still there unless it was replaced or
-         * its player left. */
-        if (flying[i] != 0 && id == 0 && p->ship.object_id == flying[i])
+         * its player left. A ship lost before it had a row is known by its burning. */
+        if (id == 0 && (flying[i] != 0 ? p->ship.object_id == flying[i]
+                                       : burns && !burning[i]))
             bc_track_peer(i, "death", NULL);
         if (id != 0 && id != flying[i]) bc_track_peer(i, "spawn", NULL);
         if (id != 0) bc_track_peer(i, "ship", NULL);
@@ -142,7 +144,6 @@ void bc_track_all_peers(void)
         /* A wreck has its rows as long as it burns, as the original's record has them,
          * marked for those who count only the living. From "gone" on this player is told
          * nothing, until there is a new ship. */
-        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
         if (burns && id == 0) bc_track_peer(i, "ship", BC_TRACK_WRECK);
         if (burning[i] && !burns && id == 0) bc_track_peer(i, "gone", NULL);
         burning[i] = burns;
