@@ -432,7 +432,7 @@ TEST(captains_take_only_what_the_menu_offers_their_side)
 /* A mod's menu offers more than warships: nobody wants a captain in an escape pod. */
 TEST(captains_take_only_ships_that_fly_and_shoot)
 {
-    bc_ship_class_t ships[6];
+    static bc_ship_class_t ships[6];    /* too large for a stack on Windows */
     memset(ships, 0, sizeof(ships));
     for (int i = 0; i < 6; i++) ships[i].max_speed = 5.0f;
     ships[0].torpedo_tubes = 1;
@@ -442,7 +442,7 @@ TEST(captains_take_only_ships_that_fly_and_shoot)
     ships[4].max_speed = 0.0f;
     ships[5].phaser_banks = 1;
     ships[5].off_menu = true;           /* and ship 1 is a freighter */
-    bc_game_registry_t reg;
+    static bc_game_registry_t reg;
     memset(&reg, 0, sizeof(reg));
     reg.ships = ships;
     reg.ship_count = 6;
