@@ -182,10 +182,9 @@ static void usage(const char *prog)
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
-        "  --scripts <path>   Folder of a modded game: check the scripts of its weapons at\n"
-        "                     the start. None of them is run yet\n"
-        "  --allow-unknown-scripts  Take scripts too that are not on the list of known\n"
-        "                     ones (manifests/known-scripts.txt)\n"
+        "  --scripts <path>   Folder of a modded game: check its weapons' scripts. None\n"
+        "                     of them is run yet\n"
+        "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
@@ -951,6 +950,10 @@ int main(int argc, char **argv)
             g_registry_loaded = true;
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
+            for (int i = 0; i < g_registry.ship_count; i++)
+                if (!g_registry.ships[i].hull.known && !g_registry.ships[i].server_only)
+                    LOG_INFO("init", "The shape of the ship %s is not in the data: shots hit a "
+                             "box around its systems", g_registry.ships[i].name);
         } else {
             LOG_ERROR("init", "Failed to load ship registry: %s", data_path);
             bc_log_shutdown();
