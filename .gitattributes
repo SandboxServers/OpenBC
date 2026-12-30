@@ -7,6 +7,9 @@
 *.bin binary
 *.json text eol=lf
 
+# Says which commit a source archive was made from
+src/server/build_export.h export-subst
+
 # Everybody adds runs at the end: keep the lines of both sides
 docs/validation/runs.csv merge=union
 
@@ -18,3 +21,6 @@ tools/mission_control/static/designs/orrery.js linguist-generated=true
 tools/mission_control/static/designs/reef.js linguist-generated=true
 tools/mission_control/static/designs/arcana.js linguist-generated=true
 tools/mission_control/static/designs/studio.js linguist-generated=true
+# made by tools/validation.py report: folded in reviews, the same bytes on every system
+docs/validation/pages/** linguist-generated=true text eol=lf
+docs/validation/standing.csv linguist-generated=true text eol=lf

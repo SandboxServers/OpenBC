@@ -167,10 +167,16 @@ def test_a_try_in_a_finally_ends_where_it_ends():
 
 
 def test_what_was_caught_has_its_name():
-    for store, name in ((POP, ""), (TO_B, ", b"), (op(92, 2) + TO_B + TO_C, ", (b, c)")):
+    for store, name in ((POP, ""), (TO_B, ", b"), (op(92, 2) + TO_B + TO_C, ", (b, c)"),
+                        (op(92, 1) + TO_B, ", (b,)")):
         said([(TRY, "caught"), GO, LEAVE, (SKIP, "end"), "caught", op(4), A, CAUGHT,
               (IF_NOT, "other"), POP, POP, store, POP, GO, (SKIP, "end"), "other", POP, END_TRY,
               "end", GO], f"try:\n\tGo()\nexcept a{name}:\n\tGo()\nGo()\n")
+
+
+def test_a_name_is_given_after_an_exec():
+    run = A + B + C + op(85)
+    said([run, TWO, TO_X, run, GO], "exec a in b, c\nx = 2\nexec a in b, c\nGo()\n")
 
 
 def test_a_loop_keeps_its_else():

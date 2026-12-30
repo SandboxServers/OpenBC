@@ -301,11 +301,11 @@ TEST(weapon_words_say_whether_pulses_fire)
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
-    ASSERT(same_as_captured(CADY_SHIP_DATA, (int)sizeof(CADY_SHIP_DATA), 0, 2,
-                            "Cady2"));
-    ASSERT(same_as_captured(DAUNTLESS_SHIP_DATA,
-                            (int)sizeof(DAUNTLESS_SHIP_DATA), 1, 3,
-                            "XFS01 Dauntless"));
+    ASSERT(same_as_captured(NOVA_SHIP_DATA, (int)sizeof(NOVA_SHIP_DATA), 0, 2,
+                            "Nova2"));
+    ASSERT(same_as_captured(MERIDIAN_SHIP_DATA,
+                            (int)sizeof(MERIDIAN_SHIP_DATA), 1, 3,
+                            "Test01 Meridian"));
 }
 
 /* What the original client writes for each ship's systems when it spawns. */
@@ -540,8 +540,8 @@ TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
     char whom[34];
-    ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
-    ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
+    ASSERT(bot_parse_order("bot attack Test01 Meridian ", "Bot", &did, whom));
+    ASSERT(did == BOT_ATTACK && strcmp(whom, "Test01 Meridian") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
     ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
     ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
@@ -723,6 +723,30 @@ TEST(being_rammed_pushes_the_bot_away)
     ASSERT(pushed[1] > 3.0f * pushed[0]);
 }
 
+/* A stock ship knocked off its middle goes on turning until its helm is used. */
+TEST(being_rammed_off_the_middle_turns_the_bot)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bc_vec3_t was = s->st.fwd;
+    bot_obstacle_t rammer;
+    bot_impact_t hit;
+    bool touching = false;
+    memset(&rammer, 0, sizeof(rammer));
+    /* Above its middle and coming from ahead, whichever way it heads. */
+    rammer.pos = bc_vec3_add(bc_vec3_scale(s->st.fwd, 3.0f), s->st.up);
+    rammer.vel = bc_vec3_scale(s->st.fwd, -4.0f);
+    rammer.radius = rammer.size = 3.0f;
+    rammer.mass = 100.0f;
+    ASSERT(bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+    for (int tick = 0; tick < 2000; tick++) bot_ship_fly(s, NULL, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) > 0.001f);
+    ASSERT(bc_vec3_len(bc_vec3_cross(was, s->st.fwd)) > 0.02f);
+    ASSERT(fabsf(bc_vec3_len(s->st.fwd) - 1.0f) < 0.001f);
+    bot_ship_steer(s, bc_vec3_add(s->st.pos, was), 0.0f, true, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) == 0.0f);
+}
+
 /* --- Weapons --- */
 
 static struct { int start, stop, torpedo; u8 last[32]; int last_len; } g_sent;
@@ -838,6 +862,44 @@ TEST(a_captain_flies_at_the_speed_it_drew)
         }
         ASSERT(fabsf(s->st.speed / s->cls->max_speed - draw[k].share) < 0.03f);
     }
+}
+
+/* A captain nearer than the range it drew opens out, and is told its ranges by
+ * its own banks and tubes. */
+TEST(a_captain_keeps_its_distance)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 5, 0.0f);
+    said_t said = { 0, 0, 0 };
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    static bot_contact_t c[3];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 3; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    c[0].ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 5.0f));
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT(s->phaser_range > 100.0f);             /* banks rated 60: 120 and more */
+    ASSERT(s->torpedo_range > 140.0f);            /* a photon steers that far */
+    mind.move = MOVE_SWEEP;
+    mind.move_sec = 0.0f;
+    mind.threat_sec = 0.0f;
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT_EQ_INT(mind.move, MOVE_OPEN);
+    ASSERT(mind.range > 5.0f / 0.6f);
+    /* With ships crowding one side it leaves by the other. */
+    c[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 20.0f, 0.0f, 0.0f });
+    c[2].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 25.0f, 0.0f, 0.0f });
+    bot_mind_tick(&mind, s, &self, c, 3, 0.05f, hear, &said);
+    ASSERT(mind.away.x < 0.0f);
 }
 
 TEST(torpedoes_leave_one_tube_at_a_time)
@@ -2110,8 +2172,13 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
-    c.in_nebula = true;
+    c.in_nebula = true;                         /* what it knows does not count there */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.nebula_far = -500.0f;                     /* and a nebula can bring it nearer */
+    ASSERT(GOES_FOR(2499.0f, 0.1f));
+    c.nebula_far = 500.0f;
+    ASSERT(!GOES_FOR(1600.0f, 0.1f));
+    c.nebula_far = 0.0f;
     c.in_nebula = false;
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
@@ -2153,7 +2220,7 @@ TEST(a_captain_finishes_a_target_before_the_next)
             if (!finishes) continue;
             ASSERT(left == 0);
             /* Long out of reach, nobody else near, then back: it is still the one. */
-            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            for (int t = 0; t < 200; t++) TICK(400.0f, -400.0f, 400.0f);
             ASSERT(mind.target_id == first);
             TICK(50.0f, -50.0f, 60.0f);
             ASSERT(mind.target_id == first);
@@ -2653,6 +2720,7 @@ TEST_MAIN_BEGIN()
     RUN(every_manoeuvre_begun_is_told_once);
     RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
+    RUN(a_captain_keeps_its_distance);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
@@ -2670,6 +2738,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(being_rammed_off_the_middle_turns_the_bot);
     RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);

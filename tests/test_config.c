@@ -201,7 +201,7 @@ TEST(test_load_str_int_range_validation)
 TEST(test_every_wrong_number_refuses_the_file)
 {
     static const char *const wrong[] = {
-        "[server]\nport = 0\n",           "[server]\nmax_players = 10\n",
+        "[server]\nport = 0\n",           "[server]\nmax_players = 18\n",
         "[server]\nmax_players = 0\n",    "[game]\nsystem = 100\n",
         "[game]\ntime_limit = 0\n",       "[game]\ntime_limit = 255\n",
         "[game]\nfrag_limit = 256\n",     "[game]\nrestart_after = -1\n",
@@ -544,6 +544,21 @@ TEST(test_full_parse)
     ASSERT_EQ_INT(3, cfg.modules[1].kv_count);  /* kill_points, death_penalty, label */
 }
 
+/* The server.toml that comes with the server changes nothing: what it sets are the
+ * defaults. Where the tests run without it (the Windows run of check builds), the Linux
+ * run and test_options.py still read it. */
+TEST(test_shipped_file_sets_the_defaults)
+{
+    FILE *f = fopen("server.toml", "r");
+    if (!f) return;
+    fclose(f);
+    static obc_server_cfg_t shipped, plain;
+    obc_config_defaults(&shipped);
+    obc_config_defaults(&plain);
+    ASSERT(obc_config_load("server.toml", &shipped));
+    ASSERT(memcmp(&shipped, &plain, sizeof(shipped)) == 0);
+}
+
 /* -------------------------------------------------------------------------
  * Runner
  * ---------------------------------------------------------------------- */
@@ -572,6 +587,7 @@ int main(void)
     RUN(test_mod_parse_validation);
     RUN(test_config_free_noop);
     RUN(test_full_parse);
+    RUN(test_shipped_file_sets_the_defaults);
 
     return test_fail > 0 ? 1 : 0;
 }

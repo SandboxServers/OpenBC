@@ -319,7 +319,7 @@ def judge(reference, runs):
     for key in grader.ALIKE_RUNS:
         if key in ("speed", "server"):      # what is judged may be the speed
             continue
-        values = {str(a.get(key)) for a in flown_alike}
+        values = {grader.said(a, key) for a in flown_alike}
         if len(values) > 1:
             return NO_COMPARISON, lines + [f"NO COMPARISON: not the same {key}: "
                                            + " | ".join(sorted(values))]

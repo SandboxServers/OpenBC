@@ -2,6 +2,7 @@
  * The rules and numbers are read from the rebuilt game, the ships are stock. */
 
 #include "test_util.h"
+#include "openbc/world.h"
 #include "openbc/combat.h"
 #include "openbc/movement.h"
 #include "openbc/game_builders.h"
@@ -242,7 +243,8 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     }
     ASSERT(sensors >= 0);
     int slot = cls.ser_list.entries[sensors].hp_index;
-#define SEEN_AT(at, nebula) (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula))
+#define SEEN_AT(at, nebula) \
+    (it.pos.x = (at), bc_ship_sees_target(&me, &cls, &it, nebula, (at)))
 
     ASSERT(SEEN_AT(1000.0f, false));
     ASSERT(!SEEN_AT(1001.0f, false));
@@ -259,8 +261,14 @@ TEST(sensors_see_a_target_by_range_power_condition_nebula_and_cloak)
     ASSERT(!SEEN_AT(1201.0f, false));
     me.power_pct[sensors] = 121;
     ASSERT(SEEN_AT(100000.0f, false));
-    ASSERT(!SEEN_AT(100000.0f, true));          /* a nebula keeps the range */
-    ASSERT(SEEN_AT(1210.0f, true));
+    ASSERT(!SEEN_AT(100000.0f, true));
+    ASSERT(SEEN_AT(1210.0f, true));             /* there the power counts as anywhere */
+    ASSERT(!SEEN_AT(1220.0f, true));
+    /* The distance the sensors measure decides, not where the target is. */
+    it.pos.x = 5000.0f;
+    ASSERT(bc_ship_sees_target(&me, &cls, &it, true, -10.0f));
+    it.pos.x = 10.0f;
+    ASSERT(!bc_ship_sees_target(&me, &cls, &it, true, 5000.0f));
 
     me.power_pct[sensors] = 100;
     it.cloak_state = BC_CLOAK_CLOAKING;
@@ -321,6 +329,38 @@ TEST(ship_in_between_breaks_the_beam)
                            in_the_way, &blocked));
 }
 
+/* The distance sensors measure on map 5, held against what was flown on the original
+ * (a ship in the nebula lost at 1167 of 2400; one outside still seen from within at
+ * 2887) and against its own arithmetic. */
+TEST(nebulae_bend_the_distance_as_the_original_does)
+{
+    static bc_world_t world;
+    bool damaged;
+    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 5, &damaged));
+    static const struct { f32 sensors; bc_vec3_t from, to; f32 seen; } WAYS[] = {
+        { 0.5f, { 200, 1000, 0 }, { 200, 0, 0 }, 2006.6f },
+        { 0.5f, { 200, 0, 0 }, { 200, 1000, 0 }, 220.7f },
+        { 0.5f, { 200, -500, 0 }, { 200, 500, 0 }, 755.0f },
+        { 0.5f, { 1200, 0, 0 }, { 200, 0, 0 }, 1295.0f },
+        { 2.0f, { 200, 1000, 0 }, { 200, 0, 0 }, -1013.3f },
+        { 2.0f, { 200, 0, 0 }, { 200, 1000, 0 }, 2558.5f },
+        { 2.0f, { 200, -500, 0 }, { 200, 500, 0 }, 1490.0f },
+        { 1.0f, { 200, 1000, 0 }, { 200, 0, 0 }, 1000.0f },
+    };
+    int right = 0, all = (int)(sizeof(WAYS) / sizeof(WAYS[0]));
+    for (int i = 0; i < all; i++) {
+        for (int k = 0; k < world.nebula_count; k++)
+            world.nebulae[k].sensors = WAYS[i].sensors;
+        f32 seen = bc_world_seen_distance(&world, WAYS[i].from, WAYS[i].to);
+        if (near(seen, WAYS[i].seen, 0.2f)) right++;
+        else printf("way %d: %.1f, not %.1f\n", i, seen, WAYS[i].seen);
+    }
+    ASSERT_EQ_INT(all, right);
+    /* Nowhere near one, the distance is what it is. */
+    bc_vec3_t far = { 9000, 0, 0 }, further = { 9000, 700, 0 };
+    ASSERT(near(bc_world_seen_distance(&world, far, further), 700.0f, 0.01f));
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(system_is_told_from_the_others);
@@ -336,6 +376,7 @@ TEST_MAIN_BEGIN()
     RUN(a_full_charge_of_five_lets_a_beam_reach_the_projectors_distance);
     RUN(ships_have_their_base_sensor_range);
     RUN(sensors_see_a_target_by_range_power_condition_nebula_and_cloak);
+    RUN(nebulae_bend_the_distance_as_the_original_does);
     RUN(broken_system_does_not_work);
     RUN(ship_in_between_breaks_the_beam);
 TEST_MAIN_END()

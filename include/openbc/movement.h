@@ -50,6 +50,8 @@ f32       bc_vec3_dot(bc_vec3_t a, bc_vec3_t b);
 f32       bc_vec3_len(bc_vec3_t v);
 bc_vec3_t bc_vec3_normalize(bc_vec3_t v);
 bc_vec3_t bc_vec3_cross(bc_vec3_t a, bc_vec3_t b);
+/* v turned about `by`'s direction through its length, in radians */
+bc_vec3_t bc_vec3_turned(bc_vec3_t v, bc_vec3_t by);
 
 /* Rotation (w, x, y, z) taking a ship's own axes, forward +Y and up +Z, to these. */
 void bc_axes_to_quat(bc_vec3_t fwd, bc_vec3_t up, f32 q[4]);

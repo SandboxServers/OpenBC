@@ -403,12 +403,12 @@ TEST(host_msg_extra_bytes)
 
 TEST(delete_player_anim_happy_path)
 {
-    /* As the original sends it: [0x18][len:u32 LE]["Cady"] */
-    u8 buf[] = { 0x18, 0x04, 0x00, 0x00, 0x00, 'C', 'a', 'd', 'y' };
+    /* As the original sends it: [0x18][len:u32 LE]["Nova"] */
+    u8 buf[] = { 0x18, 0x04, 0x00, 0x00, 0x00, 'N', 'o', 'v', 'a' };
     bc_delete_player_anim_event_t ev;
     ASSERT(bc_parse_delete_player_anim(buf, sizeof(buf), &ev));
     ASSERT_EQ_INT(ev.name_len, 4);
-    ASSERT(memcmp(ev.player_name, "Cady", 4) == 0);
+    ASSERT(memcmp(ev.player_name, "Nova", 4) == 0);
     ASSERT_EQ(ev.player_name[4], '\0');  /* null-terminated */
 }
 

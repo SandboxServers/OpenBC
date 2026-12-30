@@ -1,7 +1,7 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
      ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
-     = what it means for somebody who plays          the log itself: plain paragraphs          > a developers' note -->
+     = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
 
@@ -724,14 +724,14 @@ If you run a server: when you close it, the players are told first, and only the
 
 > Counted, but not yet graded: the late kills matched the original in every flight we made, with a newer version of our test pilot. They'll be flown again for the record once that pilot is licensed everywhere.
 
-## pr 248 | open | 2026-12-29T21:29Z | The owner has the bridge
+## pr 248 | merged | 2026-12-29T22:34Z | The owner has the bridge
 = If you host, you can remove a player from the server's own window, and a mistyped setting stops the start instead of being ignored. The computer captains fly and shoot more like people, and others see a warp start again.
 
 Until now, a host with a troublemaker aboard couldn't remove just that one in the middle of a match. Start the server with `--console` and its window listens. Type `players` and it says who's there. Type `kick` and a name, and that captain is shown the airlock. If you don't ask for it, the window stays as deaf as it always was.
 
-It's an airlock, not a ban. They can come straight back, and they get their old score back too, like anybody who rejoins. To keep somebody out for good, there's `--banlist`.
+It's an airlock, not a ban. They can come straight back, and they get their old score back too, like anybody who rejoins. To keep somebody out for good, there's `--banlist`. And if the name you typed could mean two people, nobody goes. We'd rather ask again than space the wrong captain.
 
-The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant.
+The server has also stopped nodding politely at orders it didn't understand. Misspell the option that keeps you off the public list, and the old server said nothing and put you on it. Now it won't start, and it names the option you probably meant. Something it doesn't know in your settings file gets a warning with the line it's on.
 
 Then an embarrassing one. Ask your helm to set a course within the system you're in, and engage. On the original, everybody else sees your ship go to warp. On our server she seemed to stay about where she was. When a ship goes to warp, she tells the server, and the server should tell everybody else. Ours checked for a working warp drive first, which sounds sensible. It only looked for it under a name no ship uses. So as far as our server knew, no ship had ever had a warp drive, and it stopped every single one of those messages. The original doesn't check at all, so we've taken the check out. We flew it three times on each server, and everybody sees the start again, at the same moment as on the original. The rest usually looks much the same too. The original's host sometimes also throws its own copy of the ship far off for some seconds. Ours doesn't.
 
@@ -741,8 +741,63 @@ And no more gifts: a player could go down and name a friend as the one who did i
 
 Some captains have creative names. A name could carry hidden characters that make a host's window change color, jump or wipe itself. They're taken out now before anything is written.
 
-If you make your own ships: there's room for a lot more systems and weapons, and when something still doesn't fit, the server says so and won't load the data. Before, it quietly cut the ship down to size, or gave you a gun that never fired. Ships from the big mods aren't playable here yet.
+If you make your own ships: there's room for a lot more systems and weapons, and when something still doesn't fit, the server says so and won't load the data. Before, it quietly cut the ship down to size, or gave you a gun that never fired. Ships from the big mods aren't playable here yet. If you've written a module for the server, build it again: one made for the older version is turned away at the door.
 
 > We've known the word "warp_drive" for ten months. No ship in the game has ever answered to it.
 
 > The original believes a player who names their own killer. This is one of the few places where we chose not to copy it.
+
+> We've tried `--console` by hand on Windows only. On Linux it has had its commands from a script, and on a Mac nobody has typed into it yet. If you do, tell us how it went.
+
+## pr 250 | merged | 2026-12-30T00:14Z | Room to maneuver
+= Computer captains keep their distance like people do, a burning ship can still be hit, and a nebula hides you as it should. If you run a server, there's a first, experimental step toward modded games.
+
+Our computer captains had a bad habit. They'd pick a fight, close in, and then all of them would sit in one big knot, bumping elbows. Two people in a real fight don't do that. They choose a distance that suits the ship and its guns, and when it gets too cozy, they open out again. So now the computer captains do the same.
+
+! spacing-before.svg spacing-after.svg | Six computer captains, 90 seconds seen from above. The dot is where each one ended. Both pictures have the same scale.
+
+They used to have another ship within 10 kilometers 34 percent of the time. Now it's 16. They land about 12 percent fewer torpedoes a minute, and yet their targets go down a little sooner. Dogfights still happen. They're just not a group hug any more.
+
+Next, the ship that's already on fire. In the original, a dying ship is still a ship: beams burn her, and torpedoes chase her until she blows. Ours wrote her off the moment her hull gave out: beams let go of her, and torpedoes lost her. We flew it three times on each server, and she takes her hits now.
+
+And if you like to lurk in a nebula: a ship inside one is seen at only half the usual range, by the computer captains and by the starbase. You still see out as far as ever. That's how the original does it, and it's exactly as unfair as it sounds.
+
+Now for the people who fly with mods. A server can only host what it knows, and ours knew only the original game. There's a tool now that reads the modded game you have installed and writes down what the server needs: the ships, the weapons, the maps. It also tells you what it had to leave out. This is experimental, and no complete modded round has been shown yet. The server only knows a mod's ships roughly by shape, so it isn't exact about where a hit lands or when two ships touch.
+
+If your mod has a mission our server can't make sense of, it says why and won't start it. Before, it quietly gave you a deathmatch instead.
+
+> Nothing of any mod is in our project. The tool reads what's on your own disk, and the server runs none of the mod's scripts.
+
+> We've also taken back some of our own results. A few sensor tests moved ships around by hand and looked too soon, and the original's sensors don't always keep up with that. Those checks are open again.
+
+## milestone full-house | 2026-12-30T00:30Z | Every seat taken
+= Fourteen computer captains and two people in one game. The server flew on, but both people's games froze, and that was the original's music again.
+
+Sixteen seats, and somebody in every one of them. Fourteen were ours, two were people with the original game. Every 25 seconds or so another new ship came in, because somebody had just lost the old one.
+
+A few minutes in, one of the two people's screens began to stutter. A fifth of a second. Half a second. Five seconds. Then 26, and after that it never came back. The other one stood still for a whole minute.
+
+The first suspect was obvious: sixteen is a lot of ships. It was also the wrong one. We counted, and it was an old acquaintance: the music script. Every time somebody else gets a new ship, the original's music gives itself a little more to check. After a dozen or so, it's too busy to let you play. A full game doesn't cause that. It only gets you there in minutes.
+
+The server didn't freeze, and we found nothing in it to repair. The trouble sits in the game on your own computer.
+
+> We told you about this one before and said it happens in starbase games. That was too narrow. It happens in a plain deathmatch, too.
+
+> If your game starts to hiccup in a busy match: as far as we can tell, the counting starts over when you get a new ship of your own. It's the only time we'll ever recommend losing one.
+
+## pr 249 | merged | 2026-12-30T00:37Z | Show your work
+= Nothing changes in the game. You can now look up every single thing we check against the original, and see how far we really are.
+
+We keep saying that this server behaves like the original. Fair question from the back of the bridge: says who?
+
+There are 344 things we want to be sure of, from how you join to what a torpedo does to a warp core. Each of them now has a page of its own. It says what we check, when it counts as passed, which test flights were flown and what came out. If the proof has gone stale, it says that too.
+
+So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 55 were closed once, but we've changed code they rest on, so they have to be shown again. The other 269 are still open.
+
+And before anybody toasts the 20: not one of them is a real match, flown on both servers and compared. Ten were shown in other ways, and ten are things that can't happen in multiplayer at all. The flying ones all have to go out again.
+
+That may look like a poor report card for a server you can already play on. It's a strict one. A check doesn't stay passed because it passed once. Touch the code under it, and it goes back in the queue.
+
+> Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
+
+> This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.

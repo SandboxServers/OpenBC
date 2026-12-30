@@ -33,6 +33,7 @@ typedef struct {
     f32       radius[BC_MAX_NEBULA_SPHERES];
     f32       shield_damage;    /* a second */
     f32       hull_damage;
+    f32       sensors;          /* what a way through it counts to sensors: 1 is as it is */
 } bc_nebula_t;
 
 typedef struct {
@@ -62,6 +63,11 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
 
 /* Does a ship of this radius at pos reach into a nebula? */
 bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+
+/* How far one point is from another to sensors: the true distance, and for each nebula
+ * (sensors - 1) times what it counts of the way. It can be more or less than the true
+ * one, and below zero; a sensor range is held against it. */
+f32 bc_world_seen_distance(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);
 
 /* Is a planet or a sun in the way of a phaser? A bank does not fire then. */
 bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);

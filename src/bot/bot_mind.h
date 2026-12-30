@@ -15,6 +15,7 @@ typedef struct {
     f32  hull, shields;           /* as far as seen, 0-1; 1 if not */
     bool enemy;
     bool in_nebula;               /* it or we are in one */
+    f32  nebula_far;              /* what nebulae add to its distance for sensors */
 } bot_contact_t;
 
 #define BOT_KNOWN 32              /* ships a captain's sensors remember */
@@ -34,7 +35,8 @@ typedef enum {
     MOVE_BREAK_OFF,               /* badly hurt: away, repair, come back */
     MOVE_AMBUSH,                  /* cloaked, to behind the target */
     MOVE_RAM,                     /* nothing left to lose: into it */
-    MOVE_HOLD                     /* all stop, nose on the target */
+    MOVE_HOLD,                    /* all stop, nose on the target */
+    MOVE_OPEN                     /* away to the range wanted, to come back */
 } bot_move_t;
 
 typedef struct {
@@ -42,6 +44,8 @@ typedef struct {
     f32 rate;                     /* how often it does something of choice; 1 = usual */
     int style;                    /* 0 and 1, after the two fighters of a recorded battle */
     f32 range;                    /* the distance this move fights at */
+    f32 close;                    /* 0-1: this ship's taste for a dogfight */
+    bc_vec3_t away;               /* out of a crowd; zero with none about */
     f32 pace;                     /* 0-1: how fast, among people, see share_of_speed() */
     bool powered;                 /* this ship's sliders have been set */
     f32 shields_were;             /* their sum at the last look, to notice a hit */
@@ -78,6 +82,13 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from);
 
 /* A number from 0 to n-1 by the captain's dice. */
 int bot_mind_roll(bot_mind_t *m, int n);
+
+/* The next ship of a captain's deck of all n there are, by class index: deck[*dealt % n]
+ * on, shuffled anew when all have been flown. A class another captain is flying (taken)
+ * is passed over and stays for later; when all that are left are, a free one is flown
+ * out of turn, and when none is free, the next card. */
+int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
+             const bool *taken);
 
 const char *bot_move_name(bot_move_t move);
 

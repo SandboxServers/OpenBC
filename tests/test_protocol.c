@@ -1056,12 +1056,12 @@ TEST(delete_player_build)
     ASSERT_EQ(buf[8], 0x00);
 
     /* DeletePlayerAnim: [0x18][name_len:u32][name:bytes] */
-    len = bc_delete_player_anim_build(buf, sizeof(buf), "Cady");
+    len = bc_delete_player_anim_build(buf, sizeof(buf), "Nova");
     ASSERT_EQ_INT(len, 9);  /* 1 + 4 + 4 */
     ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_ANIM);
     ASSERT_EQ(buf[1], 4);  /* name_len, four bytes */
     ASSERT_EQ(buf[2] | buf[3] | buf[4], 0);
-    ASSERT_EQ(buf[5], 'C');
+    ASSERT_EQ(buf[5], 'N');
 }
 
 /* === Reliable delivery tests === */
@@ -1304,6 +1304,29 @@ TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
     ASSERT(bc_inbox_put(&in, &m));
     for (int i = 0; i < kept + 1; i++) ASSERT(bc_inbox_next(&in, &len) != NULL);
     ASSERT(bc_inbox_next(&in, &len) == NULL);
+}
+
+/* The longest message still comes in when the store is as full as others may make it. */
+TEST(inbox_takes_every_part_of_the_one_due_when_full)
+{
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
+
+    bc_transport_msg_t m;
+    for (int seq = 1; seq < BC_INBOX_HELD; seq++) {
+        m = numbered(data, seq, -1);
+        bc_inbox_put(&in, &m);
+    }
+    for (int part = 0; part < BC_INBOX_MAX_PARTS; part++) {
+        m = numbered(data, 0, part);
+        if (part == 0) data[1] = BC_INBOX_MAX_PARTS;
+        ASSERT(bc_inbox_put(&in, &m));
+    }
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
+    ASSERT_EQ_INT(BC_INBOX_MAX_PARTS, len);
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
 }
 
 TEST(inbox_holds_what_piles_up_behind_a_lost_message)
@@ -1856,6 +1879,7 @@ TEST_MAIN_BEGIN()
     RUN(inbox_gives_each_message_once_and_in_order);
     RUN(inbox_puts_parts_together);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
+    RUN(inbox_takes_every_part_of_the_one_due_when_full);
     RUN(inbox_holds_what_piles_up_behind_a_lost_message);
     RUN(as_many_folders_are_checked_as_the_list_can_hold);
     RUN(a_large_mods_list_of_files_comes_through);

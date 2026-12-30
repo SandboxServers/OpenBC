@@ -237,10 +237,10 @@ class Fight:
                 raise Unavailable("the original server did not start")
         if self.stock:
             return
-        self.start("openbc-server",
+        self.start("openbc-server", stock_lab.server_words(
                    ["-p", str(self.port), "--no-master", "--bind", "127.0.0.1", "--max", "8",
                     "--data", DATA, "--log-file", self.path("server.log"),
-                    "--track", self.path("server.tsv"), *extra], "server.out")
+                    "--track", self.path("server.tsv")], extra), "server.out")
         time.sleep(1)
         if self.procs[-1].poll() is not None:
             raise Unavailable("the server did not start, see server.out")

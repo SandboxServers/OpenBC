@@ -126,6 +126,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'bc_keep_empty_server_open', 'round'),
     (r'bc_set_condition', NOTHING),              # only the lab's orders call it
     (r'send_team_chat', 'chat'),
+    (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),     # before .*wreck.*
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
@@ -139,13 +140,11 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),
     (r'.*cloak.*', 'cloak'),
-    (r'hurtable|is_wreck|find_hit_ship', 'hits collision damage wrecks'),
     (r'push_repair_event', 'repair messages'),
     (r'.*torpedo.*|tube_refuses', 'torpedo weapons'),
     (r'.*phaser.*|.*bank.*|plant_feeds|beam_damage|beam_from|.*beam_start|beam_reaches|aim_from|in_arc|height_from_arc|world_to_ship|.*weapon.*|.*release.*', 'weapons'),
     (r'bc_combat_charge_(own_)?tick|bc_combat_charge_step|charge_banks', 'weapons power'),
-    (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
-    (r'bc_combat_count_hit', 'scoring'),
+    (r'bc_combat_find_hit_subsystems|in_reach|bc_combat_strike|bc_combat_count_hit|bc_combat_apply_shot|bc_combat_ship_to_world', 'hits'),
     (r'lose_health|bc_combat_check_lost|hurt_ship|hurt_shapeless|bc_combat_apply_.*|bc_combat_collision_.*', 'damage'),
     (r'generator_.*', 'shields power'),
     (r'bc_combat_beam_reaches', 'weapons'),
@@ -220,7 +219,8 @@ CHECKS.update({check: FIGHT + ['collision'] for check in ('END-02', 'END-05')})
 def of_function(name, path):
     """The areas of a function or declaration in a file, or None if nothing names it."""
     of_file = next((a for p, a in FILES.items() if fnmatch.fnmatch(path, p)), None)
-    if of_file in ([NOTHING], ['bot']):
+    # the mission's own file: its helpers are named like others'
+    if of_file in ([NOTHING], ['bot']) or path == 'src/server/server_mode.c':
         return of_file
     for pattern, areas in FUNCTIONS:
         if pattern.fullmatch(name):

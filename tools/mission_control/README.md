@@ -27,6 +27,7 @@ addresses and names belong in it, never in the code. Everything has a default.
 | `port` | | 8791 |
 | `networks` | networks that may watch besides this PC, as `192.168.1.0/24` | none |
 | `campaign_hosts` | `{machine: [ssh name or null, results folder]}`: the campaign scoreboard | none: no scoreboard |
+| `public_games` | a folder with `NAME.log` of the server and `NAME-bots.log` of the captains for each public game, and nothing else | none: no such scoreboard |
 | `campaign_live`, `scp` | where flying sessions' logs are copied to, and the `scp` to use | state folder, the `scp` found |
 | `disks` | disks whose free room is shown | the worktrees' disk |
 | `telemetry` | file with the store's read-only account (`url`, `user`, `password`) | store not watched |
@@ -159,10 +160,25 @@ developers' note. What it claims has to be true; only the scenery is made up. No
 
     The log itself, one line a paragraph.
 
+    ! before.svg after.svg | What the pictures show. They lie in static/log.
+
     > A developers' note, where there is something to say.
 
 A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. For a pull request that
 is still open GitHub's word counts, so `open` may stay until the entry is touched again. Merged ones without an entry are listed on the page.
+
+## Long and full battles
+
+A flight of more than twenty minutes is read and shown in parts of ten; a live one shows its last ten. Everything counted on the
+page is of that part and says so, while 100 % of a ship is the most it had in the whole flight. Up to 16 seats can be told
+apart: eight colours, hollow from the ninth seat on, with the name beside it. Without a sign-in our own captains go by their names, since
+their programs tell them, and whoever else is there is Player 1, Player 2: on the battle page and on the scoreboard.
+
+## Public games
+
+The Long matches page starts with the games people can join, once `public_games` names a folder and a game lies in it: who leads,
+ships destroyed and lost, new rounds, how long it has run. Who is a captain is read from the captains' own log; everybody else is
+Player 1, Player 2 without a sign-in. The copy for everybody carries it only with `"games": true` in the `public` options.
 
 ## Telemetry health
 
