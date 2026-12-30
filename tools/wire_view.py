@@ -4,7 +4,7 @@
     python tools/wire_view.py RUN            a table for each step of the run
     python tools/wire_view.py RUN --messages OUT.tsv
                                              every message: seconds, S>C or C>S,
-                                             player, r(eliable)/u, hex
+                                             player (a number), r(eliable)/u, hex
 
 A player is shown by the last number of the address, 1 for Alpha, 2 for Beta and 3 on
 for bots. For every step it gives, over the seconds the step was watched, how many state
@@ -81,6 +81,21 @@ def messages(path):
         yield from decoded(f)
 
 
+def write_messages(wire, out):
+    """Every message, in the form openbc-replay and compare_battles.py read: each player
+    is a number there, 0 for the lowest address (Alpha), 1 for the next and so on."""
+    every = list(messages(wire))
+    addresses = sorted({player for _, _, player, _, _ in every},
+                       key=lambda a: tuple(int(part) for part in a.split(".")))
+    number = {address: n for n, address in enumerate(addresses)}
+    with open(out, "w", encoding="ascii", newline="\n") as f:
+        for when, way, player, reliable, body in every:
+            f.write(f"{when:.3f}\t{way}\t{number[player]}\t{'r' if reliable else 'u'}\t"
+                    f"{body.hex()}\n")
+    for address, n in number.items():
+        print(f"player {n}: {address}", file=sys.stderr)
+
+
 def ship_of(body):
     """The number of the ship a state update is about."""
     return struct.unpack_from("<i", body, 1)[0]
@@ -120,10 +135,7 @@ def main():
     ap.add_argument("--messages", metavar="OUT")
     a = ap.parse_args()
     if a.messages:
-        with open(a.messages, "w", encoding="ascii", newline="\n") as f:
-            for when, way, player, reliable, body in messages(os.path.join(a.run, "wire.tsv")):
-                f.write(f"{when:.3f}\t{way}\t{player}\t{'r' if reliable else 'u'}\t"
-                        f"{body.hex()}\n")
+        write_messages(os.path.join(a.run, "wire.tsv"), a.messages)
         return 0
     for what, seconds, updates, other in views(a.run):
         print(f"== {what} ({seconds:.1f} s)")
