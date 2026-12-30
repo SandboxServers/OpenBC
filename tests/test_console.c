@@ -134,6 +134,9 @@ TEST(a_password_is_set_and_taken_off_and_not_logged)
 {
     char logged[64];
     bc_log_init(LOG_WARN, NULL);
+    ASSERT(bc_console_do("captains"));
+    ASSERT(!bc_console_do("captains 99") && !bc_console_do("captains x"));
+    ASSERT(!bc_console_do("captains 2"));        /* this program has no way to start any */
     ASSERT(bc_console_do("password"));
     ASSERT(bc_console_do("password Red Alert"));
     ASSERT(strcmp(g_password, "Red Alert") == 0 && g_info.password);
