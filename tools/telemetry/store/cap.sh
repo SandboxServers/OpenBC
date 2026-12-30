@@ -42,7 +42,8 @@ rescue() {
                  WHERE tier = $t AND run IN (SELECT run FROM openbc.keep)
                    AND (run, proc, seq, ts, event) NOT IN (   -- saved by a run that was cut short
                        SELECT run, proc, seq, ts, event FROM openbc.events
-                       WHERE tier = $t + 2 AND run IN (SELECT run FROM openbc.keep)))" ||
+                       WHERE tier = $t + 2 AND (run, toDate(ts)) IN (
+                           SELECT run, toDate(ts) FROM openbc.dropping)))" ||
             return 1
     done
     ask "TRUNCATE TABLE openbc.dropping"
@@ -65,13 +66,29 @@ drop() {
     fi
     echo "$(now) $3: dropped tier $2 of $1"
 }
-# What each kept flight held, written while it is whole; a flight only ever gains rows.
+# Counts each kept flight and notes what it held, while it is whole; a flight only ever gains
+# rows. A row is its number in its program (a bit each, so hundreds of millions fit in memory);
+# those with number 0 are told apart by their time.
 manifest() {
+    ask "INSERT INTO openbc.kept_seen
+             (run, proc, source, event, rows_wanted, rows_here, first_seq, last_seq)
+         SELECT run, proc, source, event, greatest(max(noted), max(found)), max(found),
+                min(low), max(high)
+         FROM (SELECT run, proc, source, event, toUInt64(0) AS noted,
+                      groupBitmapIf(seq, seq > 0) + uniqExactIf(ts, seq = 0) AS found,
+                      toUInt64(min(seq)) AS low, toUInt64(max(seq)) AS high
+               FROM openbc.events
+               WHERE run IN (SELECT run FROM openbc.keep)
+               GROUP BY run, proc, source, event
+               UNION ALL
+               SELECT run, proc, source, event, max(rows), toUInt64(0), min(first_seq), max(last_seq)
+               FROM openbc.manifest GROUP BY run, proc, source, event)
+         GROUP BY run, proc, source, event
+         SETTINGS max_threads = 2" &&
     ask "INSERT INTO openbc.manifest (run, proc, source, event, rows, first_seq, last_seq)
-         SELECT run, proc, source, event, uniqExact(seq, ts), min(seq), max(seq)
-         FROM openbc.events
-         WHERE run IN (SELECT run FROM openbc.keep)
-         GROUP BY run, proc, source, event" || echo "$(now) could not write the manifest"
+         SELECT run, proc, source, event, rows_here, first_seq, last_seq
+         FROM openbc.kept_seen FINAL WHERE rows_here >= rows_wanted AND rows_here > 0" ||
+        echo "$(now) could not check the kept flights"
 }
 
 if [ "${1:-}" = keep ]; then

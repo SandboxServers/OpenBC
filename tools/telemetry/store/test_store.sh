@@ -112,7 +112,7 @@ for twin in twin-a twin-b; do
 done
 check "both are kept" "100	100" "SELECT countIf(run = 'twin-a'), countIf(run = 'twin-b') FROM openbc.events WHERE tier = 3"
 ask "ALTER TABLE openbc.events DELETE WHERE run IN ('twin-a', 'twin-b') SETTINGS mutations_sync = 1"
-for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run IN ('twin-a', 'twin-b')"; done
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run IN ('twin-a', 'twin-b')"; done
 
 # The writer of the rescue refused, as a full disk refuses it.
 ask "INSERT INTO openbc.keep (run, why) VALUES ('full', 'test')"
@@ -125,10 +125,24 @@ check "what cannot be saved stays" 40000 "SELECT count() FROM openbc.events WHER
 check "and a day with nothing kept still goes" 20000 "SELECT count() FROM openbc.events WHERE run = 'nobody'"
 check "with nothing left in between" 0 "SELECT count() FROM openbc.dropping"
 ask "ALTER TABLE openbc.events DELETE WHERE run IN ('full', 'nobody') SETTINGS mutations_sync = 1"
-for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run = 'full'"; done
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'full'"; done
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"
+# A kept flight of its own that loses rows.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('lost', 'test')"
+fill 0 lost
+sh cap.sh >/dev/null
+check "another kept flight is whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' AND event = 'hit' AND seq < 100 SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+sh cap.sh >/dev/null
+check "a kept flight that lost rows is told" "3	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' AND event = 'kill' SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+check "also when all of a kind are gone" "2	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' SETTINGS mutations_sync = 1"
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'lost'"; done
 
 # A reserve of more than half the free disk is not yet a full disk.
 free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")
