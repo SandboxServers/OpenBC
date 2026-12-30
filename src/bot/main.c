@@ -446,8 +446,7 @@ static void spawn(bot_t *b, u32 now)
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
         /* A captain goes on where the server says its seat's numbers ended. */
-        id = (b->net.first_id ? b->net.first_id : bc_make_ship_id(b->net.slot)) +
-             b->ids++ * RESPAWN_ID_STEP;
+        id = bc_ship_number(b->net.slot, b->net.first_id, b->ids++, RESPAWN_ID_STEP);
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */

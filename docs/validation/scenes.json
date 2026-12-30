@@ -16059,6 +16059,33 @@
       {"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}
     ]
   }],
+  "view3two": [{
+    "version": 1,
+    "about": "VIEW-03: two players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with four or fewer playing, a modem player is paced at 0.1 s like the others.",
+    "setup": {"mission": "Mission1", "map": 3, "modem": ["Beta"], "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Rates counted from the packets each game received.",
+    "steps": [
+      {"do": "turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "view3three": [{
+    "version": 1,
+    "about": "VIEW-03: three players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with four or fewer playing, a modem player is paced at 0.1 s like the others.",
+    "setup": {"mission": "Mission1", "map": 3, "modem": ["Beta"], "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Rates counted from the packets each game received.",
+    "steps": [
+      {"do": "captains 1 90", "watch": 12, "answer": "started", "look": "", "events": []},
+      {"do": "turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
   "view3four": [{
     "version": 1,
     "about": "VIEW-03: four players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with more than four playing, a modem player is paced at 0.125 s instead of 0.1 s.",

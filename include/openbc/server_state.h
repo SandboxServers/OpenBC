@@ -95,6 +95,7 @@ extern int         g_system_index;
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
+extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, ever */
 extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;

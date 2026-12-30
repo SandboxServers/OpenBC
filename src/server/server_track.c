@@ -123,6 +123,7 @@ void bc_track_all_peers(void)
 {
     static i32 flying[BC_SHIP_SLOTS];       /* object id, 0 = no ship */
     static bool burning[BC_SHIP_SLOTS];
+    static u32 lost[BC_SHIP_SLOTS];         /* g_ship_losses at the last look */
     if (!bc_track_active()) return;
 
     /* The starbase of Mission5 too, in the slot past the players: the original's
@@ -132,10 +133,12 @@ void bc_track_all_peers(void)
         i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
                ? p->ship.object_id : 0;
         bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
-        /* The old ship's numbers are still there unless it was replaced or
-         * its player left. A ship lost before it had a row is known by its burning. */
-        if (id == 0 && (flying[i] != 0 ? p->ship.object_id == flying[i]
-                                       : burns && !burning[i]))
+        /* One death a wreck. A loss since the last look is a new wreck, also of a ship that
+         * came and went in between, while the one before it flew or still burned. Else the
+         * old ship's numbers are still there unless it was replaced or its player left. */
+        bool wreck = burns && g_ship_losses[i] != lost[i];
+        lost[i] = g_ship_losses[i];
+        if (id == 0 && (wreck || (!burns && flying[i] != 0 && p->ship.object_id == flying[i])))
             bc_track_peer(i, "death", NULL);
         if (id != 0 && id != flying[i]) bc_track_peer(i, "spawn", NULL);
         if (id != 0) bc_track_peer(i, "ship", NULL);
