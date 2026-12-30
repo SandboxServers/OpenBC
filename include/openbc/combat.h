@@ -24,6 +24,12 @@
 void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
+/* As a server charges them, after the hold or idle tick of the same frame: a phaser bank
+ * is charged by the clock that discharges it, so its first step comes a whole one after its
+ * beam ends. The cannons get cannons_dt, which may be 0. */
+void bc_combat_charge_step(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 cannons_dt);
 /* The same for the ship a client flies itself, as the bot does: no quarter. */
 void bc_combat_charge_own_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
@@ -186,13 +192,13 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
  * 60% it lets part of the damage through, 60% of it falling to none. What gets
  * through does its full damage to the hull and to each system within
  * damage_radius. */
-void bc_combat_apply_weapon(bc_ship_state_t *target,
+f32 bc_combat_apply_weapon(bc_ship_state_t *target,
                             const bc_ship_class_t *cls,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit);
 
 /* The same for a torpedo, whose blast shrinks with the damage it has left. */
-void bc_combat_apply_torpedo(bc_ship_state_t *target,
+f32 bc_combat_apply_torpedo(bc_ship_state_t *target,
                              const bc_ship_class_t *cls,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit);
@@ -227,8 +233,10 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
 
 /* What a hit on a ship without a hull shape counts for, from what it did: the shields lost
- * by it, and whether anything behind them was hurt. As for one with a shape, in full. */
-void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt);
+ * by it, whether anything behind them was hurt, and what hit again there, which is what
+ * bc_combat_apply_weapon() and bc_combat_apply_torpedo() return. As for one with a shape,
+ * in full. */
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt, f32 again);
 
 /* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
  * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line
