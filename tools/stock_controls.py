@@ -2159,10 +2159,12 @@ def unfit(steps, about, scene, folder=None):
     return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
 
 
-def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None):
+def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
+            apart=()):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions.
-    found: a dict to take what was read as different, {(step, reading): way}."""
+    found: a dict to take what was read as different, {(step, reading): way}.
+    apart: of ALIKE_RUNS, what the second run may say otherwise, being what is tried."""
     names = [one, *more, two]
     others = list(again)
     try:
@@ -2182,7 +2184,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None)
         if x and (why := untrusted(x, run)):
             return refuse(f"{why} in {run}")
     for key in ALIKE_RUNS:
-        values = {said(x, key) for x in about}
+        values = {said(x, key) for x in (about[:-1] if key in apart else about)}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
     for mod in dict.fromkeys(filter(None, (modded(x) for x in about if x))):

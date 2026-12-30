@@ -2,7 +2,11 @@
 """Ours against the original, one scene, as two sets of runs.
 
     python tools/set_judge.py ORIGINAL_RUN... --against OUR_RUN...
-                             [--first RUN_OF_THE_FIRST_SET...]
+                             [--first RUN_OF_THE_FIRST_SET...] [--pilot-proof]
+
+--pilot-proof asks another thing: does a new pilot leave the original as it was? Both
+sides are then runs of the original, the first with one pilot and the second with
+another; in all else they have to be alike as ever.
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -100,10 +104,10 @@ def word_of(verdicts, differs, open_):
     return MATCHED if n[MATCHED] >= len(verdicts) / 2 else UNDECIDED
 
 
-def judge(originals, ours, one_run=12, first=()):
+def judge(originals, ours, one_run=12, first=(), pilot_proof=False):
     """among(), and a DIFFERENT over more than one machine judged machine by machine
     (stock_controls.on_same_machine)."""
-    result = among(originals, ours, one_run, first)
+    result = among(originals, ours, one_run, first, pilot_proof)
     if result[0] != DIFFERENT:
         return result
     about = [(f, grader.load(f)[1]) for f in ours]
@@ -113,7 +117,7 @@ def judge(originals, ours, one_run=12, first=()):
     def again(theirs, mine):
         if min(len(theirs), len(mine)) < LEAST:
             return None
-        judged = among(theirs, mine, one_run, first)
+        judged = among(theirs, mine, one_run, first, pilot_proof)
         return None if judged[0] == NO_COMPARISON else judged
 
     results = grader.on_same_machine([(f, grader.load(f)[1]) for f in originals], about, again)
@@ -130,11 +134,11 @@ def judge(originals, ours, one_run=12, first=()):
     return word, result[1], said, differs, open_
 
 
-def among(originals, ours, one_run=12, first=()):
+def among(originals, ours, one_run=12, first=(), pilot_proof=False):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""
-    why = unlike(originals, ours) or repeated(first, ours)
+    why = unlike(originals, ours, pilot_proof) or repeated(first, ours)
     if why:
         return (NO_COMPARISON, [NO_COMPARISON] * len(ours), [(why, len(ours))], [], [])
     verdicts, seen = [], collections.Counter()
@@ -142,8 +146,9 @@ def among(originals, ours, one_run=12, first=()):
     for i, run in enumerate(ours):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            verdict = grader.compare(ref[0], run, ref[1:], None, False,
-                                     [x for j, x in enumerate(ours) if j != i])
+            verdict = grader.compare(ref[0], run, ref[1:], None, pilot_proof,
+                                     [x for j, x in enumerate(ours) if j != i],
+                                     apart=("pilot",) if pilot_proof else ())
         verdicts.append(verdict)
         if verdict != MATCHED:
             step, lines = "", []
@@ -192,7 +197,7 @@ def among(originals, ours, one_run=12, first=()):
     return (word, verdicts, said, differs, open_)
 
 
-def unlike(originals, ours):
+def unlike(originals, ours, pilot_proof=False):
     """Why the two sets may not be counted together, None if they may. compare() looks at
     the runs it is given; how often is counted over every one."""
     same = grader.twice(originals + ours)
@@ -200,9 +205,19 @@ def unlike(originals, ours):
         return f"a run is given twice: {same[0]} | {same[1]}"
     about = [grader.load(folder)[1] for folder in originals + ours]
     for key in grader.ALIKE_RUNS:
+        if pilot_proof and key == "pilot":
+            continue
         values = {grader.said(x, key) for x in about}
         if len(values) > 1:
             return f"not the same {key}: " + " | ".join(sorted(values))
+    if pilot_proof:
+        if any(x.get("server") != "stock" for x in about):
+            return "a pilot proof takes runs of the original on both sides"
+        sides = [{str(x.get("pilot")) for x in about[:len(originals)]},
+                 {str(x.get("pilot")) for x in about[len(originals):]}]
+        if any(len(x) != 1 or "None" in x for x in sides) or sides[0] == sides[1]:
+            return ("a pilot proof takes one pilot a side, and two of them: "
+                    + " against ".join(" and ".join(sorted(x)) for x in sides))
     return None
 
 
@@ -267,6 +282,8 @@ def good(folders):
 
 def main():
     args = sys.argv[1:]
+    pilot_proof = "--pilot-proof" in args
+    args = [x for x in args if x != "--pilot-proof"]
     if "--against" not in args:
         sys.exit(__doc__)
     cut = args.index("--against")
@@ -278,7 +295,8 @@ def main():
     originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:
         sys.exit("no good runs on one side")
-    word, verdicts, seen, differs, open_ = judge(originals, ours, first=first)
+    word, verdicts, seen, differs, open_ = judge(originals, ours, first=first,
+                                                  pilot_proof=pilot_proof)
     for line, n in seen:
         print(f"{n}x {line}")
     for line in differs:
