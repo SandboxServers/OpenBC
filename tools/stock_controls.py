@@ -900,6 +900,17 @@ def run(a):
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
+        # What a game wrote about its crash stays with the run.
+        for game in games:
+            if game.crashes() > 0:
+                name = os.path.splitext(os.path.basename(game.frames))[0]
+                with open(os.path.join(game.folder, "stbc.RPT"), encoding="latin-1") as f:
+                    text = f.read()
+                at = -1
+                for _ in range(game.crashes()):     # the last ones are this run's
+                    at = text.rfind("Exception code", 0, at if at >= 0 else len(text))
+                with open(path(name + ".rpt"), "w", encoding="latin-1") as f:
+                    f.write(text[max(0, at - 2000):])
     finally:
         # Before anything is closed: what stopped by itself. A run in which no game ever
         # reached the server says nothing about it.
