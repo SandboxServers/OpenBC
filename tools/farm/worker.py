@@ -1018,11 +1018,15 @@ class Worker(lane.WorkerLane):
     def hand_in(self, out):
         """Where worker.json names the store's settings ("telemetry_store"), what the flight's
         programs wrote goes there from this machine; it stays in the recording too. The rows
-        counted, for the record and for whoever would load them again; None if not done."""
+        counted, for the record and for whoever would load them again; None if not done.
+        A modded game's rows are not sent: they may carry the mod's own texts."""
         settings = self.config.get("telemetry_store") if hasattr(self, "config") else None
         files = sorted(f for f in glob.glob(os.path.join(glob.escape(out), "telemetry-*.zst"))
                        if os.path.getsize(f))
         if not settings or not files:
+            return None
+        run = os.path.join(out, "run.json")
+        if os.path.exists(run) and (wire.read_json(run) or {}).get("mod"):
             return None
         try:
             beside = os.path.dirname(os.path.abspath(__file__))     # the kit; else the repo

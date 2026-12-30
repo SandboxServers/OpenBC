@@ -1613,6 +1613,8 @@ def test_a_machine_hands_its_telemetry_to_the_store():
             said = wire.read_json(os.path.join(out, "run.json"), {})
             assert said["telemetry rows"] == {"lines": 5, "stored": 5}, said
             assert asked == [("settings", ["telemetry-server-0.jsonl.zst"], "job7/try1", 5)], asked
+            wire.write_json(os.path.join(out, "run.json"), {"mod": "some-mod-1"})
+            assert who.hand_in(out) is None and len(asked) == 1, "a modded game's rows stay"
             who.config = {}
             assert who.hand_in(out) is None
         # a store that is away leaves the flight as it was
