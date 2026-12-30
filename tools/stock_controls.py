@@ -706,6 +706,8 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
+            elif words == ["end", "captains"]:    # the server's own, from outside
+                answer = end_captains(host.process.pid) if a.server == "ours" else "not ours"
             elif words[0] == "captains":    # captains COUNT SECONDS
                 captains(int(words[1]), int(words[2]))
                 answer = "started"
@@ -1475,6 +1477,42 @@ def moved_over(folder, name, when):
             if len(x) > 3 and x[2] == "moved over" and abs(float(x[1]) - when) < 2.0:
                 return float(x[3])
     return 0.0
+
+
+def end_captains(server):
+    """End the program that flies the server's own captains, which the server is to start
+    again. Only that server's: other tests may fly captains on this machine. By the
+    system's own calls: some machines of the farm have no tool that lists processes."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):              # PROCESSENTRY32
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD),
+                    ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                    ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("parent", wintypes.DWORD), ("priority", wintypes.LONG),
+                    ("flags", wintypes.DWORD), ("exe", ctypes.c_char * 260)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.Process32First.argtypes = kernel.Process32Next.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    shot = kernel.CreateToolhelp32Snapshot(2, 0)        # the processes
+    entry, found, more = Entry(), "none found", True
+    entry.size = ctypes.sizeof(Entry)
+    more = kernel.Process32First(shot, ctypes.byref(entry))
+    while more:
+        if entry.parent == server and entry.exe.lower() == b"openbc-bot.exe":
+            handle = kernel.OpenProcess(1, False, entry.pid)    # to end it
+            if handle and kernel.TerminateProcess(handle, 1):
+                found = "ended"
+            if handle:
+                kernel.CloseHandle(handle)
+        more = kernel.Process32Next(shot, ctypes.byref(entry))
+    kernel.CloseHandle(shot)
+    return found
 
 
 def server_rounds(scene):
