@@ -11,7 +11,7 @@ end from everybody, and a new column changes every line: kept from both sides, t
 is there twice. So each is merged by what it holds, from the common ancestor, HEAD and
 MERGE_HEAD:
 
-    runs.csv     row by row
+    runs.csv     by run (case, number and variant) and column
     checks.csv   by check and column; evidence both sides added to is put together
     scenes.json  scene by scene
 
@@ -19,7 +19,6 @@ What both sides changed differently is named and left for a person, and the comm
 fails. The pages made from the records are not merged: take either side and run report.
 """
 import argparse
-import collections
 import csv
 import io
 import json
@@ -52,39 +51,51 @@ def written(head, rows):
 
 
 def join_runs(base, ours, theirs):
-    """The merged file and what a person has to decide. A side may have columns that
-    the other has not got yet, at the end."""
+    """The merged file and what a person has to decide. A run is its case, its number
+    and its variant, and each column of it is held against the common ancestor. A side
+    may have columns that the others have not got yet, at the end."""
     tables = [table(t) for t in (base, ours, theirs)]
     head = max((t[0] for t in tables), key=len)
     for other, _ in tables:
         if other != head[:len(other)]:
             raise ValueError(f"{RUNS}: the columns of the sides differ in more than new ones")
-    b, o, t = [[tuple(r + [""] * (len(head) - len(r))) for r in rows] for _, rows in tables]
-    # A column that some side has not got says nothing about whether a row was changed.
-    width = min(len(t_[0]) for t_ in tables)
-    key = lambda row: row[:width]
-    cb, co, ct = (collections.Counter(map(key, x)) for x in (b, o, t))
-    removed, added = cb - ct, (ct - cb) - (co - cb)
-    theirs_of = {key(r): r for r in t}
+    at = [head.index(n) for n in ("case_id", "run_id", "variant")]
+    sides, wrong = [], []
+    for _, rows in tables:
+        of = {}
+        for row in rows:
+            row = row + [""] * (len(head) - len(row))
+            name = tuple(row[i] for i in at)
+            if name in of:
+                wrong.append(f"{RUNS}: twice on one side: run {' '.join(name)}")
+            of[name] = row
+        sides.append(of)
+    b, o, t = sides
     out = []
-    for row in o:
-        if removed[key(row)]:
-            removed[key(row)] -= 1
+    for name in list(o) + [n for n in t if n not in o]:
+        was, mine, their = b.get(name), o.get(name), t.get(name)
+        said = f"{RUNS}: run {' '.join(name).strip()}"
+        if mine is None or their is None:
+            there = mine or their
+            if was is None:
+                out.append(there)               # new on one side
+            elif there != was:                  # the other side removed it
+                wrong.append(said + (" was changed here and removed there" if mine
+                                     else " was removed here and changed there"))
+                if mine:
+                    out.append(mine)
             continue
-        other = theirs_of.get(key(row), row)
-        out.append(tuple(x or y for x, y in zip(row, other)))
-    for row in t:
-        if added[key(row)]:
-            added[key(row)] -= 1
-            out.append(row)
-    at = [head.index(n) for n in ("case_id", "run_id", "variant") if n in head]
-    name = lambda row: tuple(row[i] for i in at)
-    allowed = collections.Counter()
-    for side in (b, o, t):
-        allowed |= collections.Counter(map(name, side))
-    twice = collections.Counter(map(name, out)) - allowed
-    return written(head, out), [f"{RUNS}: changed on both sides: run {' '.join(k)}"
-                                for k in twice]
+        merged = list(mine)
+        for c, column in enumerate(head):
+            x, y, z = (was[c] if was else ""), mine[c], their[c]
+            if y == z or z == x:
+                continue
+            if y == x:
+                merged[c] = z
+            else:
+                wrong.append(f"{said}, {column}: here {y!r}, there {z!r}")
+        out.append(merged)
+    return written(head, out), wrong
 
 
 def join_checks(base, ours, theirs):

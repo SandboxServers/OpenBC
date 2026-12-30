@@ -91,6 +91,34 @@ class Join(unittest.TestCase):
         for said in ("run A r1", "A, status", "scenes.json: one"):
             self.assertIn(said, done.stdout)
 
+    def test_a_status_edit_on_one_side_keeps_the_screen_filled_on_the_other(self):
+        done = self.merge(
+            {RUNS: "case_id,variant,run_id,status\nA,,r1,Different\n"},
+            {RUNS: "case_id,variant,run_id,status,screen\nA,,r1,Matched,undrawn\n"})
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.read(RUNS),
+                         "case_id,variant,run_id,status,screen\nA,,r1,Different,undrawn\n")
+
+    def test_two_different_screens_are_named(self):
+        done = self.merge(
+            {RUNS: "case_id,variant,run_id,status,screen\nA,,r1,Matched,drawn\n"},
+            {RUNS: "case_id,variant,run_id,status,screen\nA,,r1,Matched,undrawn\n"})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("run A r1, screen: here 'drawn', there 'undrawn'", done.stdout)
+
+    def test_a_run_edited_here_and_removed_there_is_named_and_kept(self):
+        done = self.merge({RUNS: "case_id,variant,run_id,status\nA,,r1,Different\n"},
+                          {RUNS: "case_id,variant,run_id,status\n"})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("run A r1 was changed here and removed there", done.stdout)
+        self.assertIn("A,,r1,Different", self.read(RUNS))
+
+    def test_a_run_removed_here_and_edited_there_is_named(self):
+        done = self.merge({RUNS: "case_id,variant,run_id,status\n"},
+                          {RUNS: "case_id,variant,run_id,status\nA,,r1,Different\n"})
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("run A r1 was removed here and changed there", done.stdout)
+
 
 if __name__ == "__main__":
     ran = unittest.main(exit=False).result
