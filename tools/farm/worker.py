@@ -1015,10 +1015,40 @@ class Worker(lane.WorkerLane):
                 self.pack(unpacked[1], unpacked[2])
                 self.bring_home(unpacked[1], results)
                 tries.append(unpacked[0])
-            except (OSError, ValueError):
-                pass
-        wire.write_json(os.path.join(results, "pending.json"),
-                        {"rc": rc, "note": note, "tries": tries})
+            except Exception as error:
+                self.say(f"{ident}: try {unpacked[0]} could not be packed: {error}")
+                self.set_aside(ident, unpacked[1])
+        # Without this note nothing is handed over and the job is flown again, over what
+        # is here. A full disk: asked again until there is room, the job still this one's.
+        while True:
+            try:
+                wire.write_json(os.path.join(results, "pending.json"),
+                                {"rc": rc, "note": note, "tries": tries})
+                return
+            except OSError as error:
+                self.say(f"{ident}: its note could not be written: {error}")
+                if stop.wait(10):
+                    return
+
+    def say(self, line):
+        """log, where the disk may be too full to take it."""
+        try:
+            self.log(line)
+        except OSError:
+            pass
+
+    def set_aside(self, ident, out):
+        """A try that could not be packed, out of the way of what clears results and of a
+        later flight of the job: to held/ beside it, by name alone, which needs no room."""
+        held = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(out))), "held")
+        name = os.path.join(held, f"{ident}-{os.path.basename(out)}-{int(time.time())}")
+        for old, new in ((out, name), (out + ".console", name + ".console")):
+            try:
+                if os.path.exists(old):
+                    os.makedirs(held, exist_ok=True)
+                    os.replace(old, new)
+            except OSError as error:
+                self.say(f"{ident}: left where it is, {old}: {error}")
 
     def pack(self, out, began, beside=None, ran=None, programs=""):
         """ran: (the runner's exit code,) for a try that came to an end. programs: the
