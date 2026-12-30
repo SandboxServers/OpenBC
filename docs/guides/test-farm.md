@@ -176,7 +176,7 @@ waiting (`module!export+offset`). It only reads, pausing the thread for a moment
 ## The campaign: one long session on every host
 
 Beside its fights each worker (except one for drawn fights only) can fly one campaign
-session, 1, 2 or 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
+session, 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
 slot, no queue holds it up, and it has labs 90 and 91 and port 22690 to itself.
 
 ```

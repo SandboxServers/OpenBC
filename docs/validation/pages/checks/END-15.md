@@ -17,4 +17,8 @@
 
 From the first flight to the end of a 60 s round: 50 to 52 s on the original, whose clock runs from the start of the server, and 59 s on ours (runs k-time)
 
-**Note:** Astra's review of 6683ce6
+**Finding:** seen
+
+**Note:** Astra's review of 6683ce6; build 101c421 inferred from when its programs were built
+
+**Fixed or seen in:** 101c421

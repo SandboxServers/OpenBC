@@ -6,9 +6,11 @@ stock client looking on, on our server or the original's.
                                      --port P --out FOLDER [--hours H]
                                      [--server ours|original] [--floor GB] [--plan]
 
-Length and server follow from host and session number: over nine sessions a host flies
-each of 1, 2 and 3 hours twice on ours and once on the original, and hosts start the
-cycle at different places. --plan prints that as one line of JSON and flies nothing.
+A session is three hours (--hours for a shorter one, to fill a gap). The server follows
+from host and session number: of nine sessions a host flies six on ours and three on the
+original, and hosts start the cycle at different places. In half of those on ours, some of
+the captains are the server's own (--captains). session.json says what each client that
+looked on was sent of torpedoes and beams ("shots shown"). --plan prints that as one line of JSON and flies nothing.
 
 PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
 watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
@@ -34,7 +36,8 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import long_run                                           # noqa: E402
 
-LENGTHS = (1, 2, 3)
+HOURS = 3
+SERVER_CAPTAINS = 4     # of the ships: the server's own, in the sessions that have them
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
 # Of eight sessions of a host: five free for all, two team games, one with the starbase.
@@ -45,12 +48,12 @@ KINDS = ("Mission1", "Mission1", "Mission2", "Mission1", "Mission1", "Mission3",
 def plan(host, session):
     """(hours, server) of a host's session, counted from 0."""
     first = zlib.crc32(f"lane {host}".encode()) % 3
-    return (LENGTHS[(session + first) % 3], SERVERS[(session // 3 + first) % 3])
+    return (HOURS, SERVERS[(session // 3 + first) % 3])
 
 
 def kind(host, session):
-    """(mission, seed) of a host's session.  A host's nine sessions have each length on
-    ours twice and on the original once; those three fly the same mission from the same
+    """(mission, seed) of a host's session.  Of a host's nine sessions, three in the same
+    place of their three (two on ours, one on the original) fly the same mission from the same
     seed, so that they pair up.  Over 72 sessions each length gets every mission."""
     block, length = session // 9, session % 3
     first = zlib.crc32(f"kind {host}".encode()) % len(KINDS)
@@ -106,6 +109,22 @@ def seen(out):
                 got["second power changes"] += power is not None and \
                     gear.get("power", power) != power
                 power = gear.get("power", power)
+    return got
+
+
+def shots(out):
+    """The torpedoes and beams each client that looked on was sent (the game's messages 25
+    and 26), so that a lost one can be held against its count."""
+    got = {}
+    for pattern in ("watcher*.log", "second*.log"):
+        for name in sorted(glob.glob(os.path.join(out, pattern))):
+            count = {"torpedoes": 0, "beams": 0}
+            with open(name, encoding="latin-1") as f:
+                for line in f:
+                    field = line.rstrip("\n").split("\t")
+                    if len(field) > 3 and field[2] == "message" and field[3] in ("25", "26"):
+                        count["torpedoes" if field[3] == "25" else "beams"] += 1
+            got[os.path.basename(name)] = count
     return got
 
 
@@ -179,6 +198,9 @@ def main(argv=None):
     # A real server also fills at once, after a round: another one in four of ours tries it.
     rush = server == "ours" and a.session % 4 == 3
     facts["first joins"] = "at once" if rush else "apart"
+    own = SERVER_CAPTAINS if server == "ours" and \
+        zlib.crc32(f"captains {a.host}:{a.session}".encode()) % 2 == 0 else 0
+    facts["server captains"] = own
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -215,6 +237,8 @@ def main(argv=None):
         options += ["--quick-returns"]
     if rush:
         options += ["--apart", "0"]
+    if own:
+        options += ["--server-captains", str(own)]
     if a.bare:
         if server != "original":
             print("cannot start: --bare is of the original's server")
@@ -222,7 +246,7 @@ def main(argv=None):
         options += ["--bare"]
         facts["bare"] = True
     facts.update({"build": build, "undrawn": True, "speed": 1,
-                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet,
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet - own,
                   "round minutes": int(options[options.index("--round") + 1]),
                   "began": int(time.time())})
 
@@ -283,7 +307,8 @@ def main(argv=None):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(now, f)
     facts.update({"flown seconds": round(time.time() - began), "ended": why,
-                  "exit": status, "counts": total, "findings": findings})
+                  "exit": status, "counts": total, "findings": findings,
+                  "shots shown": shots(a.out)})
     facts["traffic kept"] = keep_traffic or bool(findings)
     say()
     try:
