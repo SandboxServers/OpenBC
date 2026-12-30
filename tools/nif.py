@@ -269,6 +269,12 @@ def packed(layer, cells):
     return base64.b64encode(bytes(out)).decode().rstrip("=")
 
 
+def digest(path):
+    """What hull() writes down of the model it read."""
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()     # older Pythons have no file_digest
+
+
 def hull(path, cells=CELLS):
     """hull.json of the ship whose model this is."""
     if os.path.getsize(path) > MOST_BYTES:

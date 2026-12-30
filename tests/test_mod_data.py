@@ -407,6 +407,28 @@ def test_a_ship_has_the_hull_of_its_model():
         assert "from their models: 1 of 2" in report and why in report, (file, report)
 
 
+def test_shapes_of_older_models_are_named():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    with tempfile.TemporaryDirectory() as folder:
+        game, out = os.path.join(folder, "game"), os.path.join(folder, "out")
+        write(game, {**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": A_BOX})
+        mod_data.make(game, out)
+
+        def again():
+            try:
+                mod_data.make(game, out)
+            except SystemExit as e:
+                return str(e)
+            raise AssertionError("it wrote into a folder that is not empty")
+
+        assert "new folder" in again() and "out of date" not in again()
+        write(game, {"../data/Heron.nif": A_BOX + b"changed"})
+        assert "other models by now for Heron" in again(), again()
+        os.remove(os.path.join(game, "data", "Heron.nif"))
+        assert "other models by now for Heron" in again(), again()
+
+
 def test_a_map_is_read():
     report, found = made(WRITTEN)
     ring = found["maps/system-1.json"]

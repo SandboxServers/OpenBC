@@ -419,21 +419,46 @@ def figures_of(job):
     return found
 
 
+def model_of(folder, script):
+    """The model a ship's script names. Only what is in a listing of the game's folder is
+    found, so nothing outside of it."""
+    named = set(re.findall(r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+                           Files(folder).text("ships", script)))
+    if len(named) != 1:
+        raise Unreadable("its script names no model" if not named else
+                         "its script names several models")
+    name = named.pop()
+    path = Files(os.path.dirname(os.path.abspath(folder))).path(*re.split(r"[/\\]+", name))
+    if not path or not os.path.isfile(path):
+        raise Unreadable(f"{name} is not there")
+    return path
+
+
+def outdated(folder, out):
+    """The ships in an earlier OUT whose shape is not that of their model today."""
+    found, ships = [], os.path.join(out, "ships")
+    for name in sorted(os.listdir(ships)) if os.path.isdir(ships) else []:
+        try:
+            with open(os.path.join(ships, name, "ship.json"), encoding="utf-8") as f:
+                ship = json.load(f)["name"]
+            with open(os.path.join(ships, name, "hull.json"), encoding="utf-8") as f:
+                was = json.load(f)["model_sha256"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue                    # no shape, or none of this tool's
+        try:
+            now = nif.digest(model_of(folder, ship))
+        except (OSError, Unreadable):
+            now = None
+        if now != was:
+            found.append(str(ship))
+    return found
+
+
 def shape_of(job):
     """The hull of one ship from its model, in a process of its own, or why there is none."""
     folder, script = job
     try:
-        named = set(re.findall(
-            r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
-            Files(folder).text("ships", script)))
-        if len(named) != 1:
-            return "its script names no model" if not named else "its script names several models"
-        name = named.pop()
-        # Only what is in a listing of the game's folder is found, so nothing outside of it.
-        path = Files(os.path.dirname(os.path.abspath(folder))).path(*re.split(r"[/\\]+", name))
-        if not path or not os.path.isfile(path):
-            return f"its model {name} is not there"
-        return nif.hull(path)
+        return nif.hull(model_of(folder, script))
     except (Unreadable, nif.NotAModel) as e:
         return f"its model was not read: {e}"
     except Exception as e:          # pylint: disable=broad-except
@@ -816,7 +841,10 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     if not folder:
         sys.exit(f"{game_dir} has no scripts folder: give the folder the game is in")
     if os.path.isdir(out) and os.listdir(out):
-        sys.exit(f"{out} has something in it already: give a new folder")
+        old = outdated(folder, out)
+        sys.exit(f"{out} has something in it already: give a new folder" + (
+            f". It is out of date: the mod has other models by now for {', '.join(old)}"
+            if old else ""))
     checked = hashes(game_dir)
     empty = never_started(checked)
     if empty:
