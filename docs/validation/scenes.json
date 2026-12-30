@@ -61578,12 +61578,12 @@
  "respawncost": [
  {
   "version": 1,
-  "about": "What None's count loses at a game's own new ship, with no shot fired: 60 idle ships, Alpha with the torpedo fix and Beta without (it says Cancel) blow themselves up in turn. Not graded.",
+  "about": "What None's count loses at a game's own new ship with no shot in the air: 60 captains built without weapons, Alpha with the torpedo fix and Beta without blow themselves up in turn, neither fires. Flown with the quiet build. Not graded.",
   "setup": {
    "patience": 120,
    "mission": "Mission1",
    "map": 3,
-   "seats": 64,
+   "seats": 2,
    "crowd": true,
    "tick report": true,
    "memory": true,
@@ -61604,7 +61604,8 @@
    "refuses": "Beta",
    "server args": [
     "--torpedo-fix"
-   ]
+   ],
+   "captains": 60
   },
   "players": [
    "Alpha"
@@ -61623,13 +61624,6 @@
     "do": "join Beta",
     "watch": 30,
     "answer": "joined",
-    "look": "",
-    "events": []
-   },
-   {
-    "do": "crowd 60 900 birdofprey 300,0,0",
-    "watch": 60,
-    "answer": "started",
     "look": "",
     "events": []
    },
@@ -61757,7 +61751,7 @@
    "patience": 120,
    "mission": "Mission1",
    "map": 3,
-   "seats": 64,
+   "seats": 2,
    "crowd": true,
    "tick report": true,
    "memory": true,
