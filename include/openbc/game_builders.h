@@ -172,6 +172,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_REPAIR_COMPLETED   0x00800074
 #define BC_EVENT_REPAIR_CANNOT      0x00800075
 #define BC_EVENT_OBJECT_EXPLODING   0x0080004E
+#define BC_EVENT_MISSION_START      0x00800015
 
 /* ObjPtrEvent network event types (factory BC_FACTORY_OBJ_PTR_EVENT).
  * Account for ~45% of combat PythonEvent traffic (see pythonevent-wire-format.md).
