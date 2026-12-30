@@ -123,6 +123,14 @@ static void ask_in(guest_t *g, u8 key)
     take_packets();
 }
 
+/* ask_in, saying another address: another computer behind the same sender. */
+static void ask_saying(guest_t *g, u8 key, u8 last)
+{
+    const u8 msg[] = { 0x03, 15, 0xC0, 0, 0, 127, 0, 0, last, key, 1, 1, 1, 0, 0 };
+    say(g, msg, (int)sizeof(msg), 1);
+    take_packets();
+}
+
 static void ack_system(guest_t *g, u8 seq)
 {
     const u8 msg[] = { 0x01, seq, 0, 0x02 };
@@ -425,6 +433,86 @@ TEST(player_who_comes_again_replaces_the_old_one)
     CHECK(g_peers.count == 2 && g_peers.peers[1].connect_key == 0x01010102);
 done:
     bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* Seats taken by people: the server's own is one more. */
+static int people(void) { return g_peers.count - 1; }
+
+static void silent_for(int seat, u32 ms)
+{
+    g_peers.peers[seat].last_recv_time = bc_ms_now() - ms;
+}
+
+static int seat_of_key(u8 key)
+{
+    const u32 whole = (u32)key | 0x01010100u;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].connect_key == whole)
+            return i;
+    return -1;
+}
+
+/* A game that crashed comes back from the same computer with a new port and key, to a
+ * server full with its own old seat. */
+TEST(a_silent_seat_is_given_to_its_owner_coming_back)
+{
+    guest_t a, b;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    CHECK(people() == 1);
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS - 2000);
+    ask_in(&b, 2);                      /* not silent long enough: full */
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) < 0);
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS + 1);
+    ask_in(&b, 3);
+    CHECK(seat_of_key(1) < 0 && people() == 0);
+    Sleep(2100);                        /* as who has just left, asked again */
+    ask_in(&b, 3);
+    CHECK(seat_of_key(3) >= 0 && people() == 1);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+/* Two games on one computer, or two computers behind one router: nobody who is
+ * talking, or says another address, is touched. */
+TEST(a_living_player_behind_the_same_address_stays)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    ask_in(&b, 2);                      /* a is talking */
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) >= 0 && people() == 2);
+    silent_for(seat_of_key(1), 60000);
+    silent_for(seat_of_key(2), 60000);
+    ask_saying(&c, 3, 9);               /* another computer's own address */
+    CHECK(people() == 3);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+TEST(of_two_silent_seats_the_longest_silent_goes)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    ask_in(&b, 2);
+    silent_for(seat_of_key(1), 20000);
+    silent_for(seat_of_key(2), 30000);
+    ask_in(&c, 3);
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) < 0);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
     close_server();
 }
 
@@ -1275,6 +1363,9 @@ TEST_MAIN_BEGIN()
     RUN(between_rounds_refused_after_45_seconds);
     RUN(who_waits_is_not_told_to_the_browser);
     RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(a_silent_seat_is_given_to_its_owner_coming_back);
+    RUN(a_living_player_behind_the_same_address_stays);
+    RUN(of_two_silent_seats_the_longest_silent_goes);
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);
