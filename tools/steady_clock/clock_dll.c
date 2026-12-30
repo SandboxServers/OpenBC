@@ -386,11 +386,81 @@ static BOOL use_modem(void)
            replace("rasapi32.dll", "RasGetConnectStatusA", (DWORD)(ULONG_PTR)line_connected);
 }
 
+/* For tests: beside the frame log, a .crash file with what an access violation was at:
+ * the game's own report can stop after its first line. The first ones only, as a program
+ * may handle some itself. */
+static WCHAR g_crash_path[MAX_PATH + 8];
+
+static int where(char *out, int room, DWORD address)
+{
+    MEMORY_BASIC_INFORMATION m;
+    char name[MAX_PATH];
+    if (!VirtualQuery((const void *)(ULONG_PTR)address, &m, sizeof(m)) ||
+        m.Type != MEM_IMAGE ||
+        !GetModuleFileNameA((HMODULE)m.AllocationBase, name, sizeof(name)))
+        return snprintf(out, (size_t)room, "%08lX", (unsigned long)address);
+    const char *base = strrchr(name, '\\');
+    return snprintf(out, (size_t)room, "%08lX=%s+%lX", (unsigned long)address,
+                    base ? base + 1 : name,
+                    (unsigned long)(address - (DWORD)(ULONG_PTR)m.AllocationBase));
+}
+
+static LONG CALLBACK note_crash(EXCEPTION_POINTERS *info)
+{
+    static LONG noted;
+    const EXCEPTION_RECORD *r = info->ExceptionRecord;
+    const CONTEXT *c = info->ContextRecord;
+    if (r->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || InterlockedIncrement(&noted) > 20)
+        return EXCEPTION_CONTINUE_SEARCH;
+    char text[4096], at[MAX_PATH + 32];
+    const int room = (int)sizeof(text) - 400;
+    where(at, sizeof(at), (DWORD)(ULONG_PTR)r->ExceptionAddress);
+    int n = snprintf(text, sizeof(text),
+        "violation %ld at %s, %s %08lX, game ms %lu\r\n"
+        "eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX esp %08lX\r\nstack:",
+        (long)noted, at, r->ExceptionInformation[0] ? "writing" : "reading",
+        (unsigned long)r->ExceptionInformation[1], (unsigned long)GetTickCount(),
+        c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    /* Return addresses: whatever on the stack points into a program or a library. */
+    for (DWORD i = 0; i < 1024 && n < room; i++) {
+        DWORD value;
+        MEMORY_BASIC_INFORMATION m;
+        if (!ReadProcessMemory(GetCurrentProcess(),
+                               (const void *)(ULONG_PTR)(c->Esp + 4 * i), &value, 4, NULL))
+            break;
+        if (value < 0x10000 || !VirtualQuery((const void *)(ULONG_PTR)value, &m, sizeof(m)) ||
+            m.Type != MEM_IMAGE || !(m.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE)))
+            continue;
+        where(at, sizeof(at), value);
+        n += snprintf(text + n, sizeof(text) - (size_t)n, " %s", at);
+    }
+    if (n > (int)sizeof(text) - 3) n = (int)sizeof(text) - 3;
+    text[n++] = '\r';
+    text[n++] = '\n';
+    HANDLE file = CreateFileW(g_crash_path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
+                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file != INVALID_HANDLE_VALUE) {
+        DWORD written;
+        WriteFile(file, text, (DWORD)n, &written, NULL);
+        CloseHandle(file);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void watch_for_crashes(void)
+{
+    DWORD len = GetEnvironmentVariableW(L"OPENBC_FRAME_LOG", g_crash_path, MAX_PATH);
+    if (!len || len >= MAX_PATH) return;
+    memcpy(g_crash_path + len, L".crash", sizeof(L".crash"));
+    AddVectoredExceptionHandler(1, note_crash);
+}
+
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(self);
+    watch_for_crashes();
     if (!use_no_draw() || !use_modem()) return FALSE;
 
     /* For tests: how is the game with Windows' own clocks? */
