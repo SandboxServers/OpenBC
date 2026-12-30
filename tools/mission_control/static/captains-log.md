@@ -984,15 +984,17 @@ If you run a server: a ship file that can't be read now stops the start, and the
 > Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
 
 ## milestone big-games | 2026-12-30T13:25Z | A hundred and twenty captains
-= We wanted to know how big a battle the server can carry. With 64 computer captains it held for an hour on two of three machines. With 120 it only just missed our limit, and the original game gave in first.
+= We wanted to know how big a battle the server can carry. With 64 computer captains it held on all three machines we tried, once the third one ran the right version. With 120 it only just missed our limit, and the original game gave in first.
 
 A game of Bridge Commander has sixteen seats. That's plenty for an evening, and nowhere near enough to find out what a server is made of. So in the test yard we took the number off the door.
 
-First came 64 computer captains, for an hour, with two original games watching. Every captain flew, every captain fired, and about six ships a minute went up in smoke. On two machines the server hardly noticed. On a third it fell behind: about one step in nine came late. There the server runs through a translation layer instead of on real Windows, and sending each message costs it far more. Why quite so much more, we don't know yet.
+First came 64 computer captains, for an hour, with two original games watching. Every captain flew, every captain fired, and about six ships a minute went up in smoke. On two machines the server hardly noticed. On a third it fell behind: about one step in nine came late. That machine runs Linux, and we had given it the Windows server and a translator. So we gave it our Linux server instead, and in a quarter of an hour not one step was late.
 
 Then 120. All of them came in and flew. We want fewer than one step in a thousand to be late, and here it was a little over two. Close, but a miss is a miss.
 
 The first to give in was the original game. It went from 52 pictures a second down to 13, stood still for up to ten seconds at a time, and closed after 61 minutes. We can hardly blame it. Nobody in 2002 told it about 120 starships.
+
+> If you host on Linux, use the Linux server. It needed 5 to 6 milliseconds a step where the translated one needed about 14. That comparison was shorter than the big test, and no original game was connected.
 
 > This is a test of strength, not a new game mode. A normal game still holds sixteen, people and computer captains together.
 
