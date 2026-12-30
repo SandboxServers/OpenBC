@@ -52,6 +52,15 @@ four UDP ports to that address.
 `OPENBC_MAPS` and `OPENBC_LOG_FLOOD_CAP` need a server that has `--maps` and `--log-flood-cap`.
 An image without them starts all the same, and `docker compose logs` says what was left out.
 
+**Restarts for age.** While somebody is always on a server, the game time it hands to joining
+players keeps growing, and the original counts it more coarsely after some days. `restart.sh`
+restarts a server that has been up two days as soon as no person is on it, and after five days at
+a round's end with the players told; one server at a time, never during an update
+(`OPENBC_RESTART_AFTER_HOURS`, `OPENBC_RESTART_LATEST_HOURS`). Run it from the crontab of a user
+who may use Docker:
+
+    */10 * * * * sh /path/to/public-servers/restart.sh >> /path/to/public-servers/restart.log 2>&1
+
 **To open one server only,** set `OPENBC_SERVERS=dm` in `.env` and start with `sh update.sh`, not
 with a bare `docker compose up -d`, which starts all four; with `OPENBC_PUBLIC=yes` all four
 would announce themselves.
@@ -148,6 +157,7 @@ again, about a minute and a half after it stopped answering.
     sh test_logkeep.sh        # Linux: the log keeper's limits, signals and exit status
     sh test_entrypoint.sh     # what the server is started with, newer and older
     sh test_update.sh         # an update tells the players first, or does nothing
+    sh test_restart.sh        # who is restarted for age, and when not
     sh test_firewall.sh       # Docker: the network rules, on a made-up network
 
 `tests/test_client_fix.c` starts a server with `settings/server.toml` and holds that a

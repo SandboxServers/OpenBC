@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 mkdir "$t/bin" "$t/s"
-cp "$here/update.sh" "$here/rollback.sh" "$t/"
+cp "$here/common.sh" "$t/"; cp "$here/update.sh" "$here/rollback.sh" "$t/"
 # The stand-ins keep what is true in files under $t/s:
 #   img-<service>     the image it runs          people-<service>  how many people
 #   ends-<service>    status asks until its round has ended         norcon  no administration

@@ -18,38 +18,9 @@ anyway=${2:-}
 docker image inspect "openbc-server:$new" >/dev/null 2>&1 || { echo "no image openbc-server:$new: docker load or sh build.sh" >&2; exit 1; }
 [ -f .env ] || : > .env
 old=$(sed -n 's/^OPENBC_TAG=//p' .env)
-rcon_py=rcon.py
-[ -f "$rcon_py" ] || rcon_py=../../tools/rcon.py
+. ./common.sh
+lock wait
 
-setting() { v=$(sed -n "s/^$1=//p" .env); echo "${v:-$2}"; }
-upper() { echo "$1" | tr a-z A-Z; }
-game_port() {
-    case $1 in dm) setting OPENBC_PORT_DM 22101 ;; tdm) setting OPENBC_PORT_TDM 22102 ;;
-               uvn) setting OPENBC_PORT_UVN 22103 ;; def) setting OPENBC_PORT_DEF 22104 ;; esac
-}
-rcon_port() {
-    case $1 in dm) setting OPENBC_RCON_PORT_DM 22211 ;; tdm) setting OPENBC_RCON_PORT_TDM 22212 ;;
-               uvn) setting OPENBC_RCON_PORT_UVN 22213 ;; def) setting OPENBC_RCON_PORT_DEF 22214 ;; esac
-}
-# rcon <service> <command words>: the answer; fails where there is no remote administration.
-rcon() {
-    name=$1
-    shift
-    secret=$(docker compose exec -T "$name" cat /run/openbc-secret/rcon.secret 2>/dev/null) || return 1
-    [ -n "$secret" ] || return 1
-    OPENBC_RCON_SECRET=$secret python3 "$rcon_py" --port "$(rcon_port "$name")" "$@" 2>/dev/null
-}
-running_on() {      # the image a service runs, nothing if it does not run
-    id=$(docker compose ps -q "$1" 2>/dev/null) || return 0
-    [ -z "$id" ] || docker inspect -f '{{if .State.Running}}{{.Config.Image}}{{end}}' "$id"
-}
-people_on() {       # a number, or ? when the server does not answer
-    if said=$(rcon "$1" players); then
-        printf '%s\n' "$said" | grep -c '^player ' || true
-    else
-        docker compose exec -T "$1" /opt/openbc/openbc-probe "$(game_port "$1")" 2>/dev/null || echo '?'
-    fi
-}
 move() { OPENBC_TAG=$new docker compose up -d "$1"; }
 remember() {
     { grep -v '^OPENBC_TAG' .env || true
@@ -59,10 +30,6 @@ remember() {
     } > .env.new
     mv .env.new .env
 }
-
-servers=$(setting OPENBC_SERVERS "dm tdm uvn def")
-servers=${servers#\"}
-servers=${servers%\"}
 
 pending=
 for s in $servers; do

@@ -4,3 +4,4 @@ telemetry.env
 rcon.secret
 firewall.env
 secrets/
+.lock
