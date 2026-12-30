@@ -575,6 +575,8 @@ def run(a):
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                     *server_rounds(scene),
                     *(["--tick-report"] if "tick report" in setup else []),
+                    # captains of the server's own, in seats beside the players'
+                    *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
@@ -708,6 +710,16 @@ def run(a):
             elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN]
                 captains(*(int(x) for x in words[1:]))
                 answer = "started"
+            elif what == "kill captains":   # the program our server started for them
+                found = subprocess.run(
+                    ["powershell", "-NoProfile", "-Command",
+                     "(Get-CimInstance Win32_Process -Filter \"ParentProcessId=%d and "
+                     "Name='openbc-bot.exe'\").ProcessId" % programs[0].pid],
+                    capture_output=True, text=True, check=False).stdout.split()
+                for pid in found:
+                    subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                                   check=False)
+                answer = "killed" if found else "no captains"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
                 answer = "answered" if step["reply"] else "silent"

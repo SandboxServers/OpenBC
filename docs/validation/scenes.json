@@ -16246,5 +16246,103 @@
      }
     ]
    }
- ]
+ ],
+  "ownseats": [
+   {
+    "version": 1,
+    "about": "A server with captains of its own in eight seats beside eight for people: two stock players, what the server list counts, and the captains' program ended and started again. Our server only. Judged by tools/full_game.py.",
+    "menus": true,
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 8,
+     "captains": 8,
+     "restart after": 20,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 0 0"
+     },
+     "Beta": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 60 0"
+     },
+     "limits": {
+      "time": 30
+     }
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 45,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "query",
+      "watch": 2,
+      "answer": "answered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 180,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "kill captains",
+      "watch": 45,
+      "answer": "killed",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "query",
+      "watch": 2,
+      "answer": "answered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 150,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ]
 }
