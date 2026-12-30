@@ -2798,17 +2798,17 @@ TEST(named_shots_are_the_ones_nobody_would_hear)
     ASSERT(!heard_by_seat_2(false, true, 1, 0));
     g_peers.peers[2].has_ship = false;                  /* nothing is close to nobody */
     ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
-    /* The last mark: nothing of the others' is heard, however near or aimed. */
+    /* However many it has been, an attack is heard, and so is one close by. */
     g_peers.peers[2].has_ship = true;
-    g_peers.peers[2].ship.pos.x = 1.0f;
-    g_named_shots_after = 100000;
-    for (int i = 0; i < 3600; i++) {
-        heard_by_seat_2(false, true, 1, 0x4003ffff);
+    g_peers.peers[2].ship.pos.x = 500.0f;
+    for (int i = 0; i < 5000; i++) {
+        ASSERT(heard_by_seat_2(false, true, 1, 0x4003ffff));
         bc_reliable_clear(&g_peers.peers[1].reliable_out);
         bc_reliable_clear(&g_peers.peers[2].reliable_out);
     }
-    ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
-    ASSERT(!heard_by_seat_2(true, true, 11, 0x4003ffff));
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));
+    g_peers.peers[2].ship.pos.x = 1.0f;
+    ASSERT(heard_by_seat_2(false, true, 1, 0));
     g_named_shots_after = -1;
     ASSERT(heard_by_seat_2(false, false, 1, 0));        /* off: all as they are */
 }
