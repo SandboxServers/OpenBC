@@ -1,3 +1,4 @@
+/* ports: 29991-29992 */
 #include "test_util.h"
 #include "memory_net.h"
 #include "openbc/server_handshake.h"

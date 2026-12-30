@@ -1,3 +1,4 @@
+/* ports: 29970 */
 /* Do all clients end up seeing the same game?
  *
  * Each client rebuilds its world from the bytes it receives (world_view.h).

@@ -32,6 +32,10 @@ endif
 # What newer compilers refuse is an error with older ones too.
 REFUSED  := -Werror=implicit-function-declaration -Werror=implicit-int \
             -Werror=int-conversion -Werror=incompatible-pointer-types
+# Apple's clang refuses a const handed to a pointer that may write; gcc only warns unless told.
+ifeq (,$(findstring clang,$(shell $(CC) --version)))
+    REFUSED += -Werror=discarded-qualifiers -Werror=discarded-array-qualifiers
+endif
 CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic $(REFUSED) -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
 DEPFLAGS  = -MMD -MP -MF $(@:.o=.d)
 LDFLAGS  :=

@@ -1,3 +1,4 @@
+/* ports: any free */
 #include "test_util.h"
 #include "openbc/log.h"
 #include "openbc/master.h"

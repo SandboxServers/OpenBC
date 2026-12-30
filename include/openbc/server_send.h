@@ -12,7 +12,8 @@
 bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len);
 
 /* The same for a message of the transport's own (type below 0x32), such as a boot. */
-void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len);
+/* False if there was no room for it. */
+bool bc_queue_system(int peer_slot, u8 type, const u8 *body, int len);
 
 /* Send a player what is overdue for an acknowledgement, one packet at most. */
 void bc_resend_overdue(int peer_slot, u32 now_ms);

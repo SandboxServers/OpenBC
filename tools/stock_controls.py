@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import signal
 import random
 import re
 import socket
@@ -320,8 +321,83 @@ def pace(ran, found, asked, speed):
     return slow, unjudged, halts
 
 
-def end(program):
-    if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
+# How long our server is given to go when asked, before it is killed. It tells its players
+# and writes out what it holds, its telemetry with the rest.
+ASK_WAIT = 8
+# Then it is asked a second time, which leaves its players untold: by now their games are
+# closed and answer no goodbye, for which it would wait 15 s.
+ASK_AGAIN = 1.5
+
+
+def under_wine():
+    """There the Ctrl+Break does not reach the server: seen on a farm machine."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    return hasattr(ctypes.WinDLL("ntdll"), "wine_get_version")
+
+
+def behind_launcher(launcher):
+    """(gone(seconds), kill()) for the server a launcher started, held before anything is
+    asked of either: the launcher goes at once on the same signal. None if not found."""
+    rows, kernel = processes()
+    for pid, parent, exe in rows:
+        if parent == launcher and exe == b"openbc-server.exe":
+            handle = kernel.OpenProcess(0x00100001, False, pid)     # wait for it, end it
+            if handle:
+                return (lambda seconds: kernel.WaitForSingleObject(
+                            handle, int(seconds * 1000)) == 0,
+                        lambda: kernel.TerminateProcess(handle, 1))
+    return None
+
+
+def ask(program, seconds, behind=None):
+    """Ask our server to stop, as Ctrl+Break on its console does, or SIGTERM: "asked" if
+    it went, "killed" if it has to be, or had to be here, behind the launcher."""
+    def gone(wait):
+        try:
+            program.wait(wait)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
+    server, kill = behind or (gone, None)   # without behind, end() kills what stays
+    def signalled():
+        # Only ever to a group of its own, see start_program(), and only while the server
+        # in it lives. By its number: the launcher that began the group may be gone.
+        try:
+            os.kill(program.pid, signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
+        except OSError:     # no console to send it through
+            return False
+        return True
+
+    first = min(ASK_AGAIN, seconds)
+    if signalled() and (server(first) or signalled() and server(seconds - first)):
+        return "asked"
+    if kill:
+        kill()
+    return "killed"
+
+
+def start_program(command, name, **how):
+    """Start one of our programs. Our server is asked to stop at the end, which takes a
+    group of its own."""
+    ours = name == "openbc-server.exe"
+    program = subprocess.Popen(command, **how, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP
+                               if ours and os.name == "nt" else 0)
+    program.asked_to_stop = ours
+    return program
+
+
+def end(program, seconds=ASK_WAIT):
+    launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
+    if getattr(program, "asked_to_stop", False) and program.poll() is None:
+        behind = behind_launcher(program.pid) if launched else None
+        if (behind or not launched) and not under_wine():
+            program.how = ask(program, seconds, behind)
+        else:
+            program.how = "killed"
+    if launched:    # end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
                        capture_output=True, check=False)
     program.terminate()
@@ -429,9 +505,9 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
-        programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
-                                         stderr=subprocess.STDOUT,
-                                         stdin=subprocess.DEVNULL))
+        programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
+                                      stdout=out, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL))
         return programs[-1]
 
     def watch(seconds):
@@ -886,6 +962,9 @@ def run(a):
             about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
+        how = [p.how for p in programs if getattr(p, "how", None)]
+        if how:             # its telemetry is whole only if it was "asked"
+            about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
         # The pilot makes the original's host step over errors of its scripts.
@@ -1071,13 +1150,15 @@ def round_is_on(row, after):
     return row[2] == "state" and row[3] == "flying" and float(row[1]) > after
 
 
-def present(scene, everyone=False):
+def present(scene, everyone=False, steps=None):
     """The players who are in the game at each step of a scene: those the grader reads,
     or everyone who has a game."""
     there = set(scene["players"])
-    for rule in scene["steps"]:
+    for i, rule in enumerate(scene["steps"]):
         words = rule["do"].split()
-        if words[0] in ("join", "return"):
+        if steps and i < len(steps) and turned_away(rule, steps[i]):
+            pass                    # asked in that run, and was not let in
+        elif words[0] in ("join", "return"):
             there.add(words[1])
         elif words[0] in ("leave", "drop", "close", "kill"):
             there.discard(words[1])
@@ -1087,11 +1168,25 @@ def present(scene, everyone=False):
                                  else {"Alpha", "Beta"}))
 
 
+def compared(scene, runs, everyone=False):
+    """Who every one of these runs had at each step: what they can be compared by. That
+    one let somebody in and another did not is told on its own, see grade()."""
+    each = [list(present(scene, everyone, steps)) for steps in runs]
+    return [frozenset.intersection(*at) for at in zip(*each)]
+
+
+def only(steps, there):
+    """A run without the screens of who was not in every run it is compared with."""
+    return [{key: value for key, value in step.items()
+             if key not in SCREENS or key.capitalize() in here}
+            for step, here in zip(steps, there)]
+
+
 def sound(steps, scene):
     """A copy of a run without what does not say anything about the step it is recorded
     at: the row of a ship that stopped coming, or that was another player's."""
     steps = json.loads(json.dumps(steps))
-    for step, there in zip(steps, present(scene)):
+    for step, there in zip(steps, present(scene, steps=steps)):
         for side in SCREENS:
             s = step.get(side)
             if not s:
@@ -1493,7 +1588,7 @@ def invalid(steps, scene, bot=False):
             return f"step {i + 1} of {len(rules)} is not '{rule['do']}'"
     if len(steps) != len(rules):
         return f"{len(steps)} steps instead of {len(rules)}"
-    for step, rule, there in zip(steps, rules, present(scene)):
+    for step, rule, there in zip(steps, rules, present(scene, steps=steps)):
         what = rule["do"]
         for side in SCREENS:
             s = step.get(side)
@@ -1516,7 +1611,7 @@ def invalid(steps, scene, bot=False):
                 and not turned_away(rule, step):
             return f"the order '{what}' was not carried out: {step['answer']}"
     # A game under another name is nobody to any reading.
-    for name in sorted({n for there in present(scene) for n in there}):
+    for name in sorted({n for there in present(scene, steps=steps) for n in there}):
         screens = [x for x in SCREENS if x != name.lower() and any(s.get(x) for s in steps)] \
             or [name.lower()]
         lists = [s[x]["players"] for s in steps for x in screens if s.get(x)]
@@ -1597,10 +1692,17 @@ def moved_over(folder, name, when):
     return 0.0
 
 
-def end_captains(server):
-    """End the program that flies the server's own captains, which the server is to start
-    again. Only that server's: other tests may fly captains on this machine. By the
-    system's own calls: some machines of the farm have no tool that lists processes."""
+def captains_of(rows, started):
+    """The programs that fly a server's captains, from rows of (pid, parent, exe). What
+    was started is the server, or at another speed the launcher that started it."""
+    servers = {started} | {pid for pid, parent, exe in rows
+                           if parent == started and exe == b"openbc-server.exe"}
+    return [pid for pid, parent, exe in rows
+            if parent in servers and exe == b"openbc-bot.exe"]
+
+
+def processes():
+    """(pid, parent, exe) of everything running, and the system's own calls."""
     import ctypes
     from ctypes import wintypes
 
@@ -1616,20 +1718,31 @@ def end_captains(server):
     kernel.Process32First.argtypes = kernel.Process32Next.argtypes = [
         wintypes.HANDLE, ctypes.POINTER(Entry)]
     kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     shot = kernel.CreateToolhelp32Snapshot(2, 0)        # the processes
-    entry, found, more = Entry(), "none found", True
+    entry, rows = Entry(), []
     entry.size = ctypes.sizeof(Entry)
     more = kernel.Process32First(shot, ctypes.byref(entry))
     while more:
-        if entry.parent == server and entry.exe.lower() == b"openbc-bot.exe":
-            handle = kernel.OpenProcess(1, False, entry.pid)    # to end it
-            if handle and kernel.TerminateProcess(handle, 1):
-                found = "ended"
-            if handle:
-                kernel.CloseHandle(handle)
+        rows.append((entry.pid, entry.parent, entry.exe.lower()))
         more = kernel.Process32Next(shot, ctypes.byref(entry))
     kernel.CloseHandle(shot)
+    return rows, kernel
+
+
+def end_captains(server):
+    """End the program that flies the server's own captains, which the server is to start
+    again. Only that server's: other tests may fly captains on this machine. By the
+    system's own calls: some machines of the farm have no tool that lists processes."""
+    rows, kernel = processes()
+    found = "none found"
+    for pid in captains_of(rows, server):
+        handle = kernel.OpenProcess(1, False, pid)    # to end it
+        if handle and kernel.TerminateProcess(handle, 1):
+            found = "ended"
+        if handle:
+            kernel.CloseHandle(handle)
     return found
 
 
@@ -2411,7 +2524,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if about[-1].get("server") == "ours":
         for note in past_returns(runs[-1], runs[:-1], scene["setup"].get("limits")):
             print(f"known difference 'returner's score' (JOIN-22): {note}")
-    there = list(present(scene))
+    there = compared(scene, runs)
+    runs = [only(steps, there) for steps in runs]
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
     # A tractor scene is about its beam, whatever its steps ask to be looked at.
     if (name or about[0]["scene"]).startswith("tow"):
@@ -2525,7 +2639,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     # only take a match away.
     left = []
     unlike = world_check.against_originals(names[:-1], names[-1],
-                                           list(present(scene, True)),
+                                           compared(scene, runs, True),
                                            about[0].get("other") == "bot",
                                            world_check.kinds_of(scene), left)
     if left:
