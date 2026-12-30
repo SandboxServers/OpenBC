@@ -561,10 +561,15 @@ def run(a):
         # "gamma_from": from another's address while they play, and may not be let in
         gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
                       setup.get("gamma_from", "127.0.0.3"))
-        if not gamma.state("flying", patience) and "gamma_from" not in setup:
+        if gamma.state("flying", patience):
+            in_now(gamma)
+            return gamma
+        if "gamma_from" not in setup:
             raise SystemExit("Gamma got no ship")
-        in_now(gamma)
-        return gamma
+        gamma.__exit__()
+        left.append(gamma.crashes())
+        games.remove(gamma)
+        return None
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
     try:
@@ -641,8 +646,7 @@ def run(a):
                 answer = "over" if over else "never over"
             elif what == "until the round is on":   # the server starts it by itself
                 began = game_clock.now()
-                on = alpha.wait(lambda f, after=began: (f[2] == "state" and
-                                f[3] != "round over" and float(f[1]) > after), 120)
+                on = alpha.wait(lambda f, after=began: round_is_on(f, after), 120)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "on" if on else "never on"
             elif words[0] == "host" and words[1] == "boot":     # host boot NAME
@@ -672,8 +676,13 @@ def run(a):
                         answer = rule.get("answer", "done")
             elif words[0] == "join":
                 name = words[1].lower()
+                answer = "joined"
                 if name == "gamma":
-                    sides["gamma"] = join_gamma()
+                    gamma = join_gamma()
+                    if gamma:
+                        sides["gamma"] = gamma
+                    else:
+                        answer = "not let in"
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
@@ -681,7 +690,6 @@ def run(a):
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
-                answer = "joined"
             elif words[0] == "leave" and words[1] == "Beta" and a.other == "bot":
                 answer = "left" if beta.quit() else "did not leave"
             elif words[0] == "drop" and words[1] == "Beta" and a.other == "bot":
@@ -1047,15 +1055,31 @@ def booted_answer(asked, players, said):
     return "booted" if right else "not booted"
 
 
+# What the runner answers for somebody coming who may be turned away. Either is what
+# happened, not an order gone wrong; where the servers differ in it, that is a difference.
+ADMISSION = {"got in", "joined", "not let in"}
+
+
+def turned_away(rule, step):
+    """Did somebody ask to come in at this step, and was not let in?"""
+    return step.get("answer") == "not let in" and rule["do"].split()[0] in ("return", "join")
+
+
+def round_is_on(row, after):
+    """Does this row of a pilot say it flies in a round begun after that time? A client
+    back at the menus says "no game" or "joining", which is no round."""
+    return row[2] == "state" and row[3] == "flying" and float(row[1]) > after
+
+
 def present(scene, everyone=False):
     """The players who are in the game at each step of a scene: those the grader reads,
     or everyone who has a game."""
     there = set(scene["players"])
     for rule in scene["steps"]:
         words = rule["do"].split()
-        if words[0] == "join":
+        if words[0] in ("join", "return"):
             there.add(words[1])
-        elif words[0] in ("leave", "drop", "close"):
+        elif words[0] in ("leave", "drop", "close", "kill"):
             there.discard(words[1])
         elif words[:2] == ["host", "boot"]:
             there.discard(words[2])
@@ -1488,7 +1512,8 @@ def invalid(steps, scene, bot=False):
             if not s.get("map") or not s["players"] or s["scores"] is None:
                 return f"{side} has no map, players or scores at '{what}'"
         # That nobody died or won is a result, not a failed order.
-        if step["answer"] != rule["answer"] and not step["answer"].startswith("never"):
+        if step["answer"] != rule["answer"] and not step["answer"].startswith("never") \
+                and not turned_away(rule, step):
             return f"the order '{what}' was not carried out: {step['answer']}"
     # A game under another name is nobody to any reading.
     for name in sorted({n for there in present(scene) for n in there}):
@@ -1886,6 +1911,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
         for (side, name, field), who in sorted(lacking.items()):
             evidence[1].append(f"insufficient evidence: {side} has no {name}'s {field} in "
                                + ", ".join(names[n] for n in sorted(who)))
+        answers = [step.get("answer") for step in steps]
+        if answers[-1] in ADMISSION and answers[-1] not in answers[:-1]:
+            events[0].append(f"'{rule['do']}' was '{answers[-1]}' on ours, "
+                             f"'{answers[0]}' on the original")
         for side in [x for x in SCREENS if steps[0].get(x)]:
             # A game whose round is over lists no ships: nothing is asked of one then, on
             # either side. Over for one side only is a difference, whatever is looked at.
