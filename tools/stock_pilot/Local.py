@@ -504,6 +504,7 @@ def Pilot():
     if pMenus is None:
         State("joining")
         return
+    Beams(pGame)
     if Order("collisions", "") == "1":
         Collisions(pGame)
     import Multiplayer.MissionMenusShared
@@ -607,9 +608,7 @@ def Collisions(pGame):
     if not g_bCollisions:
         g_bCollisions = 1
         for eType, sName in ((App.ET_OBJECT_COLLISION, ".Collided"),
-                             (App.ET_HOST_OBJECT_COLLISION, ".Reported"),
-                             (App.ET_TRACTOR_BEAM_STARTED_HITTING, ".BeamOn"),
-                             (App.ET_TRACTOR_BEAM_STOPPED_HITTING, ".BeamOff")):
+                             (App.ET_HOST_OBJECT_COLLISION, ".Reported")):
             App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
 
 
@@ -692,7 +691,19 @@ def Draws(pShip):
                 "%d/%d/%d" % (i + 1, len(lParts), len(lLine)), lParts[i])
 
 
-# tractorhit: game time, on or off, whose beam, what it hits
+# tractorhit: game time, on or off, whose beam, what it hits, in every copy of the game
+g_bBeams = 0
+
+
+def Beams(pGame):
+    global g_bBeams
+    if not g_bBeams:
+        g_bBeams = 1
+        for eType, sName in ((App.ET_TRACTOR_BEAM_STARTED_HITTING, ".BeamOn"),
+                             (App.ET_TRACTOR_BEAM_STOPPED_HITTING, ".BeamOff")):
+            App.g_kEventManager.AddBroadcastPythonFuncHandler(eType, pGame, __name__ + sName)
+
+
 def BeamOn(pObject, pEvent):
     BeamAt("on", pEvent)
     pObject.CallNextHandler(pEvent)
