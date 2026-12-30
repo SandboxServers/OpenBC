@@ -100,6 +100,22 @@
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "allsides": [{
+    "version": 1,
+    "about": "A Cube of a modded game fires its one torpedo three times at a Galaxy that sits still: what each side of the shields loses in the game of the one who fires, of the one who is hit and on the server. The mod's script for a hit takes from all six sides, but the shot is told to the others under the number of another weapon. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 42, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 8, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }],
   "owncaptains": [{
     "version": 1,
     "about": "One player against six captains of the server's own, ten minutes, as on a small server that is short of players: does the player's game show them all and stay up. Our server only. Not graded.",

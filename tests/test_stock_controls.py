@@ -1263,6 +1263,9 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+OF_A_MOD = ("allsides",)        # scenes with a ship the original game does not have
+
+
 def checks(verdicts, by_scene):
     results = []
 
@@ -1344,7 +1347,9 @@ def checks(verdicts, by_scene):
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
     for name, whole, idle in by_scene:
-        check(f"{name}: all that has to happen does", whole, MATCHED)
+        # How many systems a mod's ship has is not known here, so no run is held whole
+        check(f"{name}: all that has to happen does", whole,
+              INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
