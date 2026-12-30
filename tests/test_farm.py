@@ -6,6 +6,7 @@ import glob
 import json
 import os
 import pathlib
+import random
 import shutil
 import socket
 import subprocess
@@ -820,7 +821,7 @@ def test_a_large_recording_comes_in_parts():
             packed = pathlib.Path(r.tmp, "run.zip")
             with zipfile.ZipFile(packed, "w") as z:
                 z.writestr("run.json", "{}")
-                z.writestr("big.bin", os.urandom(4500))
+                z.writestr("big.bin", random.Random(1).randbytes(4500))
             # half of it is there already, as after a connection that broke
             half = pathlib.Path(r.tmp, "half")
             half.write_bytes(packed.read_bytes()[:1000])
@@ -862,7 +863,7 @@ def test_a_large_upload_hears_that_it_is_not_wanted():
         w = worker.Worker(folder)
         w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
         packed = pathlib.Path(r.tmp, "run.zip")
-        packed.write_bytes(os.urandom(20 << 20))
+        packed.write_bytes(random.Random(2).randbytes(20 << 20))
         r.farm.queue["t-0"]["note"] = "cancelled"
         try:
             w.scheduler.ask("POST", "/v1/result/t-0/1", packed)
@@ -894,7 +895,7 @@ def test_a_large_recording_nobody_wants_holds_up_no_other():
             os.makedirs(w.path("results", ident))
             with zipfile.ZipFile(w.path("results", ident, "try1.zip"), "w") as z:
                 z.writestr("run.json", "{}")
-                z.writestr("big.bin", os.urandom(size))
+                z.writestr("big.bin", random.Random(size).randbytes(size))
             wire.write_json(w.path("results", ident, "pending.json"),
                             {"rc": 0, "note": "", "tries": [1]})
         assert w.pending() == ["t-1", "t-0"]
@@ -924,6 +925,85 @@ def test_the_board_is_told_where_a_job_stands():
         w.stage("t-0", "flying")
         w.stage("t-0", "packing")
         assert w.stages["t-0"]["stage"] == "packing" and w.stages["t-0"]["since"]
+
+
+def test_parts_survive_what_can_go_wrong():
+    was = worker.PART
+    worker.PART = 1000
+    try:
+        with Round() as r:
+            out = r.submit({})
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+            packed = pathlib.Path(r.tmp, "run.zip")
+            with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("run.json", "{}")
+                z.writestr("zeros.bin", bytes(5_000_000))       # small packed, large not
+                z.writestr("noise.bin", random.Random(3).randbytes(2500))
+            total, record = packed.stat().st_size, r.farm.queue["t-0"]
+            room = r.farm.drive_room
+            r.farm.drive_room = lambda extra=(): {"free gb": 15.004, "drive": "x",
+                                                   "state": "warn"}
+            try:        # no room to unpack: kept on both sides, asked again later
+                w.send("t-0", 1, packed)
+                raise AssertionError("taken")
+            except OSError as error:
+                assert "cannot take it now" in str(error), error
+            r.farm.drive_room = room
+            assert any(n.startswith("part-") for n in os.listdir(r.farm.path("tmp")))
+            w.send("t-0", 1, packed)        # and then goes, with nothing sent again
+            assert os.path.exists(os.path.join(out, "t0", "zeros.bin"))
+            # the answer got lost: the same is said again, and nothing is unpacked twice
+            said = json.loads(w.scheduler.ask("POST", "/v1/whole/t-0/1", wire.canonical(
+                {"sha": wire.sha_file(packed)})))
+            assert said == {"folder": "t0"} and os.listdir(out) == ["t0"], (said, record)
+            # called off between the last part and the whole: the parts go
+            w.scheduler.ask("POST", f"/v1/part/t-0/2/0-{total}",
+                            worker.Slice(packed, 0, 1000))
+            record["note"] = "cancelled"
+            try:
+                w.scheduler.ask("POST", "/v1/whole/t-0/2", wire.canonical({"sha": "0"}))
+                raise AssertionError("taken")
+            except urllib.error.HTTPError as error:
+                assert error.code == 404
+            assert not [n for n in os.listdir(r.farm.path("tmp")) if n.startswith("part-")]
+    finally:
+        worker.PART = was
+
+
+def test_a_second_packing_knows_the_held_telemetry():
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            w = worker.Worker.__new__(worker.Worker)
+            w.folder = tmp
+            out = os.path.join(tmp, "results", "j", "try1")
+            os.makedirs(out)
+            with open(os.path.join(out, "telemetry-server-0.jsonl.zst"), "wb") as f:
+                f.write(b"x" * 101)
+            first = w.hold(out)
+            assert first == w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+    finally:
+        worker.HELD = was
+
+
+def test_what_could_not_be_set_aside_is_not_cleared():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def pack(out, began, *_):
+            raise OSError("disk full")
+
+        w.pack, w.set_aside = pack, lambda *_: False
+        w.once()
+        w.running["t-0"]["thread"].join(120)
+        w.deliver()
+        assert os.path.isdir(w.path("results", "t-0", "try1"))
+        assert os.path.exists(w.path("results", "t-0", "refused.json"))
 
 
 def test_a_recording_not_taken_is_said_once():
