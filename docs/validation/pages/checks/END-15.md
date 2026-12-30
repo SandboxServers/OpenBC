@@ -1,4 +1,4 @@
-# END-15: The first round's clock starts when the server starts on the original and at the first flight on ours, so ours runs longer.
+# END-15: The first round's clock starts when the server starts on the original and when the first player connects on ours, so ours runs longer.
 
 [All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-15
 

@@ -345,6 +345,38 @@ TEST(a_kill_after_the_end_that_reaches_the_limit_says_the_end_again)
     ASSERT(over);
 }
 
+/* Two die and the first death reaches the limit: the second counts too, and the end is
+ * said a second time, as the original's host does, which is not sent its own end. */
+TEST(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    one_ship();
+    bc_peer_t *p = &g_peers.peers[1];
+    bc_player_id_take(&g_player_ids, 1, 0);
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 0);
+    teams();
+    g_team_mode = false;
+    g_player_deaths[1] = 0;
+    g_use_score_limit = false;
+    g_frag_limit = 1;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    leavers_torpedo(1, 1000000.0f);
+    const int first = told_of(2, BC_MSG_END_GAME);
+    p->has_ship = true;
+    p->ship.alive = true;
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    leavers_torpedo(1, 1000000.0f);
+    const int second = told_of(2, BC_MSG_END_GAME), deaths = g_player_deaths[1];
+    g_game_ended = false;
+    g_frag_limit = 0;
+    g_player_deaths[1] = 0;
+    ASSERT_EQ_INT(first, 1);
+    ASSERT_EQ_INT(second, 1);
+    ASSERT_EQ_INT(deaths, 2);
+}
+
 /* The starbase dies after the clock has run out, of a torpedo still in the air: the end
  * is said again once it has burnt out, and no loss counts from its death on. */
 TEST(nothing_counts_after_the_starbase_has_died)
@@ -2631,6 +2663,7 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
 }
 
 TEST_MAIN_BEGIN()
+    RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
     RUN(other_capitals_do_not_take_over_a_score);
     RUN(holes_are_sent_and_the_oldest_give_way);
