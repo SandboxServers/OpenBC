@@ -33,6 +33,9 @@ def main():
                            line(3.0, "C>S", who, gone), line(4.0, "S>C", who, gone)])
     check("each once, only what the server sends, with number and name", found,
           [(1.0, "127.0.0.1", 0, 3, "Ann"), (4.0, "127.0.0.1", 5, 3, "")])
+    twice = [line(1.0, "S>C", who, name), line(2.0, "S>C", who, name)]
+    check("with repeats, as often as it was sent",
+          [found[0] for found in about_players(twice, repeats=True)], [1.0, 2.0])
     boot = message(4, 3, bytes([1, 3]))
     check("a boot: its reason and who", about_players([line(5.0, "S>C", who, boot)]),
           [(5.0, "127.0.0.1", 4, 3, "reason 1")])
