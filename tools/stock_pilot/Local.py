@@ -332,7 +332,7 @@ def Start(pTopWindow):
     pTopWindow.AddPythonFuncHandlerForInstance(ET_BEGIN, __name__ + ".Begin")
     pTopWindow.AddPythonFuncHandlerForInstance(ET_TICK, __name__ + ".Tick")
     if Order("bare", "0") != "1" and Order("quiet", "0") != "1" and \
-       Order("gone", "0") != "1":
+       Order("gone", "0") != "1" and Order("light", "0") != "1":
         App.g_kEventManager.AddBroadcastPythonFuncHandler(
             App.ET_NETWORK_MESSAGE_EVENT, pTopWindow, __name__ + ".Message")
     AddTimer(pTopWindow, ET_BEGIN, LONG_AGO, 0.0)
