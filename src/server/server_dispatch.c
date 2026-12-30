@@ -1613,9 +1613,11 @@ static void release_phasers(int shooter_slot)
     f32 hits[BC_MAX_PHASER_BANKS];
     bool past[BC_MAX_PHASER_BANKS];
     bc_combat_release_past_shields(&shooter->ship, past);
-    bc_combat_phaser_release(&shooter->ship,
-                             bc_registry_get_ship(&g_registry, shooter->class_index),
-                             target, hits);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, shooter->class_index);
+    if (target)
+        bc_combat_phaser_reaches(&shooter->ship, cls, target,
+            bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
+    bc_combat_phaser_release(&shooter->ship, cls, target, hits);
     if (target) apply_phaser_hits(shooter_slot, target_slot, hits, past);
 }
 
@@ -1832,6 +1834,8 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
         shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
             &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
+    bc_combat_phaser_reaches(&shooter->ship, cls, target,
+        bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
     f32 hits[BC_MAX_PHASER_BANKS];
     if (bc_combat_phaser_hold_tick(&shooter->ship, cls, target, dt, hits) > 0.0f)
         apply_phaser_hits(shooter_slot, target_slot, hits, NONE_PAST);
@@ -3266,7 +3270,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
-            bc_queue_reliable(peer_slot, mi, mi_len);
+            if (bc_queue_reliable(peer_slot, mi, mi_len) && first_join)
+                bc_mission_init_queued(peer_slot);
         }
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
@@ -3440,7 +3445,7 @@ void bc_handle_payload(int peer_slot, u8 *payload, int len)
 /* A banned address or a wrong password is turned away before anything else, as by the
  * original. asked: the connect message. */
 static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key,
-                     bool *captain)
+                     bool *captain, u32 *stated)
 {
     u8 reason;
 
@@ -3450,6 +3455,7 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
      * is not the one its packets come from; ours looks up both. */
     u32 said = from->ip;
     if (asked->payload_len >= 7) memcpy(&said, asked->payload + 3, sizeof(said));
+    *stated = said;
 
     /* slot 0 is the server's own seat */
     bc_ban_refresh(g_banlist_path, g_peers.count <= 1);
@@ -3534,8 +3540,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
         }
         if (slot < 0) {
             bool captain;
-            if (has_connect && may_join(from, asked, key, &captain))
-                bc_handle_connect_as(from, key, captain);
+            u32 said;
+            if (has_connect && may_join(from, asked, key, &captain, &said))
+                bc_handle_connect_said(from, key, captain, said);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -3544,7 +3551,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
             bool captain;
-            if (may_join(from, asked, key, &captain)) bc_handle_connect_as(from, key, captain);
+            u32 said;
+            if (may_join(from, asked, key, &captain, &said))
+                bc_handle_connect_said(from, key, captain, said);
             return;
         }
         if (has_connect) {
@@ -3599,7 +3608,7 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             bc_reliable_ack((tmsg->flags & 0x02) ? &peer->system_out
                                                  : &peer->reliable_out,
                             tmsg->seq, tmsg->payload_len > 0 ? tmsg->payload[0] : -1);
-            if (tmsg->flags & 0x02) bc_announce_release(slot);
+            bc_announce_release(slot);
             continue;
         }
 
@@ -3688,6 +3697,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                     }
                     peer->name[j] = '\0';
                     if (j > 0) {
+                        /* Before the name is compared with the others': the one who
+                         * has it may be this player from before. */
+                        if (!bc_take_own_seat(slot)) continue;
                         make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);

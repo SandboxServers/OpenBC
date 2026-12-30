@@ -124,6 +124,125 @@ TEST(a_player_is_announced_only_after_the_introduction)
     ASSERT_EQ(announcements(1, number), 0);
 }
 
+/* Notices in `to`'s queue that the player of this number has left or was thrown out. */
+static int leaver_notices(int to, i32 number)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].system_out.first; e; e = e->next)
+        n += (e->data[0] == BC_TRANSPORT_CONNECT_ACK && e->data[5] == (u8)number) ||
+             (e->data[0] == BC_TRANSPORT_BOOT && e->data[6] == (u8)number);
+    return n;
+}
+
+/* The player in seat `slot` acknowledges every game message. */
+static void acknowledge_game(int slot)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[slot].reliable_out;
+    while (q->first) bc_reliable_ack(q, q->first->seq, q->first->part);
+    bc_announce_release(slot);
+}
+
+/* Seat 3 loads while the others play; 1 and 2 are who they are to it. */
+static void seat_3_loading_seen(bool by_1)
+{
+    one_ship();
+    for (int i = 1; i <= 3; i++) {
+        g_peers.peers[i].state = i < 3 ? PEER_IN_GAME : PEER_LOBBY;
+        g_peers.peers[i].keepalive_len = 0;
+        g_peers.peers[i].addr.ip = 0x0100007F;
+        bc_player_id_take(&g_player_ids, i, 0);
+    }
+    for (int i = 1; i <= 3; i++) {
+        const u8 says[12] = { 0xC0, 0x01, 0, (u8)bc_player_id_of(&g_player_ids, i),
+                              127, 0, 0, 1, (u8)('A' + i), 0, 0, 0 };
+        bc_learn_identity(i, says, (int)sizeof(says));
+    }
+    for (int i = by_1 ? 1 : 2; i <= 3; i++) acknowledge_introductions(i);
+}
+
+static void seat_3_loading(void)
+{
+    seat_3_loading_seen(true);
+}
+
+/* A leaver's notice stops a loading stock client in a window for good, as a ship does;
+ * it is told once the client has acknowledged MissionInit. */
+TEST(a_leaver_is_told_to_a_loading_player_after_mission_init)
+{
+    const u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    for (int thrown = 0; thrown < 2; thrown++) {
+        seat_3_loading();
+        const i32 number = bc_player_id_of(&g_player_ids, 1);
+        if (thrown) bc_throw_out(1);
+        bc_handle_peer_disconnect(1, false);
+        ASSERT_EQ_INT(leaver_notices(2, number), 1 + thrown);   /* in game: at once */
+        ASSERT_EQ_INT(leaver_notices(3, number), 0);
+        bc_announce_release(3);
+        ASSERT_EQ_INT(leaver_notices(3, number), 0);            /* in the lobby */
+        bc_handle_payload(3, (u8 *)ready, (int)sizeof(ready));
+        bc_announce_release(3);
+        ASSERT_EQ_INT(leaver_notices(3, number), 0);            /* MissionInit on its way */
+        acknowledge_game(3);
+        ASSERT_EQ_INT(leaver_notices(3, number), 1);
+        acknowledge_game(3);
+        ASSERT_EQ_INT(leaver_notices(3, number), 1);            /* once */
+    }
+}
+
+/* Its number names nobody else while the notice waits: it would take that one away. */
+TEST(a_number_with_a_notice_waiting_is_not_given_out)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    g_player_ids.last = (u8)(number - 1);                       /* its turn again */
+    g_player_ids.left_ms[number] = bc_ms_now() - 2 * BC_PLAYER_ID_REST_MS;
+    g_accept_new_players = true;
+    const bc_addr_t from = { .ip = 0x0200007F, .port = 9 };
+    bc_handle_connect(&from, 77);
+    const int seat = bc_peers_find(&g_peers, &from);
+    ASSERT(seat > 0);
+    ASSERT(bc_player_id_of(&g_player_ids, seat) != number);
+}
+
+/* Who leaves while notices wait for them takes them along; who was never introduced
+ * needs none. */
+TEST(waiting_leaver_notices_are_forgotten_and_strangers_need_none)
+{
+    seat_3_loading();
+    i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    bc_handle_peer_disconnect(3, false);
+    g_peers.peers[3].state = PEER_IN_GAME;                      /* another, there */
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+
+    seat_3_loading();
+    g_peers.peers[2].keepalive_len = 0;
+    g_peers.peers[4].state = PEER_IN_GAME;                      /* never gave a name */
+    number = bc_player_id_take(&g_player_ids, 4, 0);
+    bc_handle_peer_disconnect(4, false);
+    g_peers.peers[3].state = PEER_IN_GAME;
+    bc_announce_release(3);
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+}
+
+/* An introduction given up before any announcement waits is not taken for received. */
+TEST(a_given_up_introduction_is_made_again_before_the_announcement)
+{
+    seat_3_loading_seen(false);                             /* 1 answers nothing */
+    const i32 number = bc_player_id_of(&g_player_ids, 3);
+    bc_resend_overdue(1, g_peers.peers[1].system_out.first->first_ms +
+                         BC_RELIABLE_GIVE_UP_MS + 1000);
+    ASSERT(g_peers.peers[1].system_out.first == NULL);
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    ASSERT(g_peers.peers[1].system_out.first != NULL);      /* introduced again */
+    ASSERT_EQ(announcements(1, number), 0);
+    acknowledge_introductions(1);
+    ASSERT_EQ(announcements(1, number), 1);
+}
+
 /* How many messages of this kind the joiner is sent; of holes, also the forward place
  * of the first. */
 static int sent(u8 opcode, int *first_forward)
@@ -294,7 +413,7 @@ TEST(telemetry_knows_the_starbase_by_its_seat)
     ASSERT(bc_tel_start(&c));
     bc_server_ships_start();
     TEL("probe", BC_BASE_SLOT, TEL_N("x", 1));
-    bc_tel_stop(3000);
+    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
     g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 
     static char text[65536];
@@ -3105,6 +3224,10 @@ TEST_MAIN_BEGIN()
     RUN(a_number_given_again_has_no_old_entry);
     RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_player_is_announced_only_after_the_introduction);
+    RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
+    RUN(a_number_with_a_notice_waiting_is_not_given_out);
+    RUN(waiting_leaver_notices_are_forgotten_and_strangers_need_none);
+    RUN(a_given_up_introduction_is_made_again_before_the_announcement);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);

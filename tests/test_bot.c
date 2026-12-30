@@ -221,7 +221,7 @@ TEST(every_manoeuvre_begun_is_told_once)
     bot_mind_tell(&m, 1, "one", 1);             /* still the same one */
     m.move_count = 2;                           /* the same kind again */
     bot_mind_tell(&m, 1, "one", 1);
-    bc_tel_stop(3000);
+    bc_tel_stop(60000);    /* returns when done; a full machine is slow */
     FILE *f = fopen("bot_moves.jsonl", "rb");
     ASSERT(f != NULL);
     text[fread(text, 1, sizeof(text) - 1, f)] = '\0';

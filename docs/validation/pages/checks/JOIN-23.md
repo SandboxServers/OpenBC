@@ -1,11 +1,11 @@
-# JOIN-23: Returner to a full server: the original lets them in half-broken, ours refuses until 45 s. A mend is proposed on branch life/rejoin, awaiting the owner.
+# JOIN-23: Full server: the original lets a returner in half-broken; ours gives them their silent seat of the same name. Decided by the owner on 2026-12-30 (DIFF-21).
 
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-23
 
 > [!WARNING]
-> **Different. This is not final.** openbc-server differs here, or a later flight disagreed with the result. What follows is the proof so far.
+> **To renew, not final.** This check differs on purpose, but we can't confirm it on the current build.
 
-**How it is known:** Measured in paired games, not complete.
+**How it is known:** Measured in paired games.
 
 ## What is checked
 

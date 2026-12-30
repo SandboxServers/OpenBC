@@ -20,7 +20,8 @@ More in [Differences from the original server](differences-from-the-original.md)
 
 ## The original does this too
 
-Recorded on the original server. OpenBC doesn't try to fix what happens inside your own game.
+Recorded on the original server. OpenBC can't mend what happens inside your own game; what it does about each fault is in
+[Known limitations and faults of the original game](original-game-faults.md).
 
 | What you see | What's known | Record |
 |---|---|---|

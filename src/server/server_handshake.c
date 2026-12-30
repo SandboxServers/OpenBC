@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include "openbc/server_state.h"
 #include "server_captains.h"
 #include "openbc/server_send.h"
@@ -195,6 +196,97 @@ static void told_address(u8 address[4], int seat)
     address[3] = (u8)seat;
 }
 
+/* What `to` has of the introduction of the player in seat `about`. */
+enum { INTRO_NONE, INTRO_SENT, INTRO_KNOWN, INTRO_GIVEN_UP };
+static u8 g_intro[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
+
+static bool introduction_unacknowledged(int to, int about)
+{
+    const u8 id = (u8)bc_player_id_of(&g_player_ids, about);
+    /* [type][length and flags: 2][number: 2], then the player's own number */
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].system_out.first; e; e = e->next)
+        if (e->data[0] == BC_TRANSPORT_KEEPALIVE && e->len > 5 && e->data[5] == id)
+            return true;
+    return false;
+}
+
+/* A leaver a player has yet to be told of, by number: how (LEFT, or the reason of a boot
+ * and one) and from which seat.
+ *
+ * A player's mission is there before the panel its handler for a leaver rebuilds: that
+ * comes with MissionInit, and the script error stops a game in a window for good. The
+ * notice goes in the transport's own queue and could overtake MissionInit, so it waits
+ * until MissionInit, and what went before it, is acknowledged. */
+#define LEFT 1
+static struct { u8 how, seat; } g_held[BC_MAX_PLAYERS][BC_LAST_PLAYER_ID + 1];
+static struct { bool pending; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+
+void bc_mission_init_queued(int to)
+{
+    g_mission_init[to].pending = true;
+    g_mission_init[to].seq = (u16)(g_peers.peers[to].reliable_out.next_seq - 1);
+}
+
+static bool loading(int to)
+{
+    if (g_peers.peers[to].state < PEER_IN_GAME) return true;
+    if (!g_mission_init[to].pending) return false;
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
+        if ((i16)(u16)(e->seq - g_mission_init[to].seq) <= 0) return true;
+    g_mission_init[to].pending = false;
+    return false;
+}
+
+static void send_leaver(int to, u8 id, int how, int seat)
+{
+    if (how == LEFT) {
+        u8 goodbye[5] = { id, 0, 0, 0, 0 };
+        told_address(goodbye + 1, seat);
+        bc_queue_system(to, BC_TRANSPORT_CONNECT_ACK, goodbye, (int)sizeof(goodbye));
+    } else {
+        const u8 boot[2] = { (u8)(how - 1), id };
+        bc_queue_system(to, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
+    }
+}
+
+static void send_held_leaver(int to, u8 id)
+{
+    if (id > BC_LAST_PLAYER_ID || !g_held[to][id].how) return;
+    send_leaver(to, id, g_held[to][id].how, g_held[to][id].seat);
+    g_held[to][id].how = 0;
+}
+
+static void tell_leaving(int to, int about, int how)
+{
+    const u8 id = (u8)bc_player_id_of(&g_player_ids, about);
+    if (!loading(to)) {
+        send_leaver(to, id, how, about);
+    } else if (id <= BC_LAST_PLAYER_ID && !g_held[to][id].how &&
+               (g_intro[to][about] == INTRO_SENT || g_intro[to][about] == INTRO_KNOWN)) {
+        /* Somebody never introduced to them needs no notice. */
+        g_held[to][id].how = (u8)how;
+        g_held[to][id].seat = (u8)about;
+    }
+}
+
+void bc_tell_thrown_out(int to, int about, u8 reason)
+{
+    tell_leaving(to, about, reason + 1);
+}
+
+/* A number somebody has yet to be told has left goes to nobody else meanwhile. */
+static void rest_held_numbers(u32 now_ms)
+{
+    for (int to = 1; to < BC_MAX_PLAYERS; to++)
+        for (int id = 1; id <= BC_LAST_PLAYER_ID; id++)
+            if (g_held[to][id].how) {
+                g_player_ids.resting[id] = true;
+                g_player_ids.left_ms[id] = now_ms;
+            }
+}
+
+static void forget_announcements(int slot);
+
 /* Tell one player who another is, under the name in identity. */
 static void tell_identity(int to, int about, const u8 *identity, int identity_len)
 {
@@ -210,7 +302,10 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
     len = end + 2;
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
+    send_held_leaver(to, body[0]);      /* before its number names somebody else */
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
+    if (g_intro[to][about] != INTRO_KNOWN && introduction_unacknowledged(to, about))
+        g_intro[to][about] = INTRO_SENT;
 }
 
 static void introduce(int to, int about)
@@ -231,6 +326,8 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     bool first = peer->keepalive_len == 0;
 
     if (peer->state == PEER_REFUSED) return;
+    /* Still beyond the limit: no name came that is a silent player's. */
+    if (peer->one_over && !bc_take_own_seat(slot)) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
         int n = len < room ? len : room;
@@ -254,6 +351,7 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     if (peer->keepalive_len >= 8)
         told_address(peer->keepalive_data + 4, slot);
     if (!first) return;
+    forget_announcements(slot);                     /* whoever sat there before */
     u8 asked[sizeof(peer->keepalive_data)];         /* the name as it came */
     int asked_len = peer->keepalive_len;
     memcpy(asked, peer->keepalive_data, (size_t)asked_len);
@@ -301,18 +399,11 @@ static struct { u32 order; int len; u8 msg[ANNOUNCE_SIZE]; }
     g_waiting[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
 static u32 g_announced;
 
-static bool introduction_unacknowledged(int to, int about)
-{
-    const u8 id = (u8)bc_player_id_of(&g_player_ids, about);
-    /* [type][length and flags: 2][number: 2], then the player's own number */
-    for (const bc_reliable_entry_t *e = g_peers.peers[to].system_out.first; e; e = e->next)
-        if (e->data[0] == BC_TRANSPORT_KEEPALIVE && e->len > 5 && e->data[5] == id)
-            return true;
-    return false;
-}
-
 void bc_announce_player(int to, int about, const u8 *msg, int len)
 {
+    /* One given up never arrived: they are introduced again, and it waits for that. */
+    if (g_intro[to][about] == INTRO_GIVEN_UP && g_peers.peers[about].keepalive_len)
+        introduce(to, about);
     if (len <= ANNOUNCE_SIZE && introduction_unacknowledged(to, about)) {
         g_waiting[to][about].order = ++g_announced;
         g_waiting[to][about].len = len;
@@ -326,6 +417,11 @@ void bc_announce_player(int to, int about, const u8 *msg, int len)
 void bc_announce_release(int to)
 {
     if (to <= 0 || to >= BC_MAX_PLAYERS) return;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_intro[to][i] == INTRO_SENT && !introduction_unacknowledged(to, i))
+            g_intro[to][i] = INTRO_KNOWN;
+    if (!loading(to))
+        for (int id = 1; id <= BC_LAST_PLAYER_ID; id++) send_held_leaver(to, (u8)id);
     for (;;) {
         int next = -1;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -344,16 +440,22 @@ void bc_announce_release(int to)
  * will never have one: it isn't sent, as it could crash the game. */
 void bc_announce_give_up(int to)
 {
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_waiting[to][i].order && !introduction_unacknowledged(to, i))
-            g_waiting[to][i].order = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (introduction_unacknowledged(to, i)) continue;
+        if (g_intro[to][i] == INTRO_SENT) g_intro[to][i] = INTRO_GIVEN_UP;
+        g_waiting[to][i].order = 0;
+    }
 }
 
 /* A seat is given up: nothing waits for it or about it any more. */
 static void forget_announcements(int slot)
 {
-    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
         g_waiting[slot][i].order = g_waiting[i][slot].order = 0;
+        g_intro[slot][i] = g_intro[i][slot] = INTRO_NONE;
+    }
+    memset(g_held[slot], 0, sizeof(g_held[slot]));
+    g_mission_init[slot].pending = false;
 }
 
 static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
@@ -808,15 +910,9 @@ static bool connect_rate_limited(u32 ip, u32 now_ms)
  * host threw them out. Only their own number or the host's ends the game for them. */
 static void tell_of_leaver(int slot, bool timed_out)
 {
-    const u8 id = (u8)bc_player_id_of(&g_player_ids, slot);
-    const u8 boot[2] = { BC_BOOT_TIMED_OUT, id };
-    u8 goodbye[5] = { id, 0, 0, 0, 0 };
-    told_address(goodbye + 1, slot);
-
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (i == slot || g_peers.peers[i].state < PEER_WAITING) continue;
-        if (timed_out) bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
-        else bc_queue_system(i, BC_TRANSPORT_CONNECT_ACK, goodbye, (int)sizeof(goodbye));
+        tell_leaving(i, slot, timed_out ? BC_BOOT_TIMED_OUT + 1 : LEFT);
     }
 }
 
@@ -917,6 +1013,82 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     bc_handle_connect_as(from, key, false);
 }
 
+static bool same_name(const char *a, const char *b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
+    return !*a && !*b;
+}
+
+/* A seat that may be the asker's own from before: sent from the same address, saying the
+ * same address of its own, under another key, and silent long enough. name: and called
+ * so; NULL: whatever it is called, for the name is not known yet. The longest silent. */
+static int silent_seat_of(const bc_addr_t *from, u32 key, u32 said, const char *name,
+                          u32 now)
+{
+    int found = -1;
+    u32 longest = BC_REPLACE_SILENT_MS - 1;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->state == PEER_EMPTY || p->captain || p->connect_key == key ||
+            p->addr.ip != from->ip || p->said_ip != said ||
+            (name && !same_name(p->name, name)))
+            continue;
+        if (now - p->last_recv_time > longest) {
+            longest = now - p->last_recv_time;
+            found = i;
+        }
+    }
+    return found;
+}
+
+/* One seat beyond the limit at a time, see bc_handle_connect_said(). */
+static int g_one_over;
+
+static bool somebody_is_one_over(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].one_over) return true;
+    return false;
+}
+
+/* The name says who is asking, and comes only after a seat is given. So a full server
+ * that may be asked by one of its own silent players seats the asker beyond the limit,
+ * and bc_take_own_seat() decides. With all the seats there are taken it cannot. */
+void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said)
+{
+    const bool known = bc_peers_find(&g_peers, from) >= 0;
+    g_one_over = !captain && !known && seated(false) >= g_info.maxplayers &&
+                 !somebody_is_one_over() &&
+                 silent_seat_of(from, key, said, NULL, bc_ms_now()) >= 0;
+    bc_handle_connect_as(from, key, captain);
+    const int slot = bc_peers_find(&g_peers, from);
+    if (slot >= 0 && !known) {
+        g_peers.peers[slot].said_ip = said;
+        g_peers.peers[slot].one_over = g_one_over != 0;
+    }
+    g_one_over = 0;
+}
+
+bool bc_take_own_seat(int slot)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    const u32 now = bc_ms_now();
+    const int old = peer->captain || !peer->name[0] ? -1
+        : silent_seat_of(&peer->addr, peer->connect_key, peer->said_ip, peer->name, now);
+    if (old >= 0 && old != slot) {
+        LOG_INFO("net", "slot=%d is %s again, silent for %u ms", old, peer->name,
+                 now - g_peers.peers[old].last_recv_time);
+        peer->one_over = false;
+        bc_handle_peer_disconnect(old, false);
+        return true;
+    }
+    if (!peer->one_over) return true;
+    LOG_WARN("net", "slot=%d is not a player of ours coming back: server full", slot);
+    g_stats.boots_full++;
+    bc_boot_peer(slot, BC_BOOT_SERVER_FULL);
+    return false;
+}
+
 void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
 {
     char addr_str[32];
@@ -945,9 +1117,9 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
     if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
-    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
+    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers + g_one_over)
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains + g_one_over,
                                bc_ms_now(), burning);
     if (slot >= 0) g_peers.peers[slot].captain = captain;
     if (slot < 0) {
@@ -978,6 +1150,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     bc_forget_seat_wrecks(slot);
     g_seat_held &= ~(1u << slot);
     clear_slot_score_state(slot);
+    rest_held_numbers(bc_ms_now());
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
     for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;
