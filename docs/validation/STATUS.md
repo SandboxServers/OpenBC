@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 987 runs are on record.
+**79 of 345 checks are closed.** 1027 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 35 |  | 15 | 12 |  | 3 |  |  | 5 |
 | M2 World consistency | 102 | 5 | 56 | 1 | 30 |  |  | 10 |  |
-| M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
+| M3 Ship simulation | 38 | 11 | 25 | 2 |  |  |  |  |  |
 | M4 Combat simulation | 83 | 20 | 58 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
-| **All** | **344** | **66** | **194** | **18** | **42** | **4** | **1** | **12** | **7** |
+| **All** | **345** | **66** | **195** | **18** | **42** | **4** | **1** | **12** | **7** |
 
 ## Seen on a build, not fixed
 
@@ -186,6 +186,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SHIELD-03 | Drain one then all faces, vary generator condition, power and continued fire | One facing drained, watched filling at 100, 0 and 75 percent generator power: facing values the same while it fills, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: all faces, a damaged generator, continued fire, the rate of each facing. Under fire (scene underfire, en31 to en36, tools/shield_rates.py, build 5ce8f37): a Vor'cha's rear facing, hit in bursts from astern, fills between them and after a cloak at 0.124 to 0.139 percent a second on the original and 0.121 to 0.133 on ours (the rule: 0.128), and each burst leaves it as low, in three pairs. Only the rear facing was hit |  |
 | SHIELD-06 | Late join with one face breached and another charging | Somebody joins while a drained facing is charging, shields lowered: the newcomer sees the same facing values and switch state, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: a breached face, the quantization read off the wire |  |
 | SHIELD-08 | Join while a ship has its shields lowered, then raise them with no power given to them | Somebody joins while the shields are lowered, then they are raised: the newcomer sees the same facing before and after, in two pairs (scene recharge 4, rf1-recharge to rf3-recharge). In the third pair ours charged a lowered facing about three times faster (78.8 against 70 percent at the join); the original does the same in 2 of its 9 runs of versions 2 to 4, ours in 3 of 9: a shield's charge is worked out by the game of the ship's owner. To do: raising them with no power given (50 percent was set) |  |
+| SHIELD-09 | Shoot a facing through with torpedoes and phasers at a ship whose aft systems sit behind it | Scene shieldburst (30 December, 40 pairs, tags UF and UH, pilot fd340aaedc77 in all 80 records, handed in with --new-pilot). Rule fixed before flying: the tube's lowest health in the first 20 s after the first damage, one value a run; 20 pairs, a second 20 only if two-sided Mann-Whitney p fell between 0.01 and 0.05 (it was 0.0144), then judged once on 40 against 40 with p < 0.01. Result: ours mean 95.31 percent, original 95.90, p = 0.0001. Shield drain, the damage to the tractor beside the tube, repair speed and repair order are alike; the difference is in torpedo leftovers reaching the tube. By the source the single hit is alike. Torpedo step length cannot explain it: the leftovers land 0.083 from the tube's damage point, inside a reach of 0.23 or more, and vary under 0.01. A lead, not proven: relative to the first hull damage the torpedoes arrive about 0.3 s later on ours. To do: have the pilot write every weapon hit and compare torpedo for torpedo. |  |
 | CLOAK-01 | Engage from raised and lowered shields, attempt on incapable ship | Engage and disengage with shields up: cloak state the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: from lowered shields, on a ship that cannot cloak. Engaged with shields lowered and raised, asked of a ship without a device: cloak state and power settings the same on both screens; the Sovereign has no cloak on either, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The other ship's lock on it goes when it cloaks and is back after the decloak, the same in those runs. To do: the shields going down themselves |  |
 | CLOAK-02 | Toggle during both transitions and repeat rapidly when cooldown ends | Reversed while engaging and again straight after: every reversal taken and the final state the same on both screens, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: toggling during the decloak, and repeats at the moment the cooldown ends. Asked for again 1 s into the decloak, and on/off/on/off at 1 to 2 s apart (scene cloaks 4, en41 to en46, build 5ce8f37): cloak state and power settings the same at every step on both screens. In the second after the first decloak the other player's game had its lock back in 2 of 3 runs of ours and in none of the original's; from the next second on the same, and the pilot's rows are a second apart, so whether ours is earlier is not settled |  |
 | CLOAK-03 | Fire each group throughout decloak, then raise shields | Primary fire while cloaked: no shield of the target falls on either, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: firing each group throughout the decloak, raising shields after. Primary fire from the decloak on: the phasers take the same from the other ship's shield, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: the other weapon groups, the earliest legal shot, raising shields after. Under fire (scene decloaks 2, rw1-decloaks to rw3-decloaks, build 03aafc5): the shields go off at the cloak and come back a second after the decloak, and the shots take the same from shields and hull in two pairs; in the third one hull reading lies between the original's. Stated difference: ours always sends the shield generator's switch (0x0A) and the original sends it in about half of its recordings, otherwise only the cloaking device's. That ours holds the shields while the owner still says cloaked is proven by the test suite only. Also differing in these runs: the departed ship's hull at the last step, 0 against 4 to 19 |  |
@@ -364,23 +365,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| TZ2-beamsysklight | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| TZ3-beamsysklight | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| UA1-beamsysklight | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Inconclusive | Verdict of the pair: inconclusive, against all the original runs of the scene. |
-| UA2-beamsysklight | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Inconclusive | Verdict of the pair: inconclusive, against all the original runs of the scene. |
-| UA3-beamsysklight | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| TZ1-beamsysshuttle | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| TZ2-beamsysshuttle | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Inconclusive | Verdict of the pair: to be confirmed, against all the original runs of the scene. |
-| TZ3-beamsysshuttle | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| TZ1-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| TZ2-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| TZ3-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| UA1-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| UA2-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| UA3-beamsyssov | BEAM-07 | 2026-12-30 | 0bf80ace (beamsys) 55508a5d4a9a | Different | The same systems but one, at the very edge of its reach. |
-| UC1-beamsyssovoff | BEAM-07 | 2026-12-30 | 0bf80ace (beamoff) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| UC2-beamsyssovoff | BEAM-07 | 2026-12-30 | 0bf80ace (beamoff) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| UC3-beamsyssovoff | BEAM-07 | 2026-12-30 | 0bf80ace (beamoff) 55508a5d4a9a | Matched | Verdict of the pair: matched, against all the original runs of the scene. |
-| UG1-towcross | TRACT-07 | 2026-12-30 | 0bf80ace (towcross) 55508a5d4a9a | Matched | Matched in all 11 steps. |
-| UG2-towcross | TRACT-07 | 2026-12-30 | 0bf80ace (towcross) 55508a5d4a9a | Matched | Matched in all 11 steps. |
-| UG3-towcross | TRACT-07 | 2026-12-30 | 0bf80ace (towcross) 55508a5d4a9a | Matched | Matched in all 11 steps. |
+| UH1-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 95.69. |
+| UH10-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 95.69, ours 94.90. |
+| UH11-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 96.08. |
+| UH12-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 96.08. |
+| UH13-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 94.51. |
+| UH14-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 96.08. |
+| UH15-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 94.90. |
+| UH16-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 94.51. |
+| UH17-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 94.51, ours 95.69. |
+| UH18-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 95.29, ours 94.90. |
+| UH19-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 94.12. |
+| UH2-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 94.51. |
+| UH20-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 95.29. |
+| UH3-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 96.08. |
+| UH4-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 96.08. |
+| UH5-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 94.90. |
+| UH6-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 94.51, ours 94.12. |
+| UH7-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 95.69, ours 95.69. |
+| UH8-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.08, ours 95.69. |
+| UH9-shieldburst | SHIELD-09 | 2026-12-30 | 0bf80ace (shieldburst) 55508a5d4a9a | Inconclusive | Aft tube's lowest health in the first 20 s: original 96.47, ours 96.08. |
