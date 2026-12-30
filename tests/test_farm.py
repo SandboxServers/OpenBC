@@ -31,6 +31,7 @@ import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
 import telemetry    # noqa: E402
 import lane                     # noqa: E402
+import quiet                    # noqa: E402
 import wire         # noqa: E402
 import worker       # noqa: E402
 
@@ -2138,9 +2139,22 @@ def test_kit_imports():
             z.extractall(os.path.join(tmp, "farm"))
         done = subprocess.run(
             [sys.executable, "-I", "-B", "-c",
-             "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, telemetry",
+             "import sys; sys.path.insert(0, sys.argv[1]); import farm, worker, lane, quiet, telemetry",
              os.path.join(tmp, "farm")], capture_output=True, text=True, cwd=tmp, check=False)
         assert done.returncode == 0, done.stderr
+
+
+def test_startup_movies_and_own_games():
+    """What a muted machine leaves out of a copy, and whose sound it mutes."""
+    for rel in ("client/data/Movies/BCLogo.bik", "dedi/Data/movies/Opening.bik"):
+        assert worker.startup_movie(rel), rel
+    for rel in ("client/data/Movies/Loading.bik", "client/data/Movies/back.bik",
+                "client/sfx/Opening.bik", "client/stbc.exe"):
+        assert not worker.startup_movie(rel), rel
+    with tempfile.TemporaryDirectory() as tmp:
+        assert quiet.within(os.path.join(tmp, "labs", "stbc.exe"), [tmp])
+        assert not quiet.within(tmp + "x" + os.sep + "stbc.exe", [tmp])
+        assert not quiet.within("", [tmp])
 
 
 def test_no_port_gives_seat_back():
