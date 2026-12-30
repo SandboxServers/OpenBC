@@ -25636,5 +25636,274 @@
      }
     ]
    }
+  ],
+  "lossmessages": [
+   {
+    "version": 1,
+    "about": "setplayerrates again, logging every change of target, camera, fire and helm menu, to tie losses to messages. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 1 5",
+      "SETPLAYER_17_at_1_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 5 15",
+      "SETPLAYER_17_at_5_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 20 40",
+      "SETPLAYER_17_at_20_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 200 200",
+      "SETPLAYER_17_at_200_a_minute 17 0c010000 0e008000 {MINE} 00000000 {MINE}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fly 10",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "helmmenu",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 800,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "losscontrol": [
+   {
+    "version": 1,
+    "about": "lossmessages without any message. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fly 10",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "helmmenu",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 800,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "burst": [
+   {
+    "version": 1,
+    "about": "Bursts of 100, 500 and 1,000 SetPlayer messages just after both ships appear, before a target is chosen. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 60000 100",
+      "SETPLAYER_17_burst_100 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 60000 500",
+      "SETPLAYER_17_burst_500 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "@ 60000 1000",
+      "SETPLAYER_17_burst_1000 17 0c010000 0e008000 {MINE} 00000000 {MINE}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 110,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 5,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 5,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

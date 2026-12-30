@@ -35,6 +35,8 @@
 #                 every script function called, with None's count
 #   held=1        once a second: the name of its target and its speed
 #   cure=1        once flying: the two bridge menus' handlers return at once for a torpedo
+#   view=1        None's count at every tick, and at every change the target, the camera's
+#                 mode, which weapons fire, and whether the helm menu is open
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -64,7 +66,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -384,7 +386,8 @@ def Tick(pObject, pEvent):
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
         if Order("bare", "0") != "1" and \
-           (g_iTicks % 10 == 0 or Order("events", "0") == "1"):
+           (g_iTicks % 10 == 0 or Order("events", "0") == "1" or
+            Order("view", "0") == "1"):
             NoneRefs()
     except:
         Error()
@@ -1704,6 +1707,14 @@ def Act(pShip, sWhat, lArgs):
         pEvent.SetObjPtr(Named(pShip, lArgs[0]))
         pEvent.SetEventType(App.ET_REPAIR_INCREASE_PRIORITY)
         App.g_kEventManager.AddEvent(pEvent)
+    elif sWhat == "helmmenu":           # open the helm menu, and leave it
+        HelmMenu().Open()
+    elif sWhat == "holdfire":           # the triggers once, and held
+        vCentre = App.TGPoint3()
+        vCentre.SetXYZ(0, 0, 0)
+        for pSystem in (pShip.GetPhaserSystem(), pShip.GetPulseWeaponSystem()):
+            if pSystem is not None and not App.IsNull(pSystem):
+                pSystem.StartFiring(pShip.GetTarget(), vCentre)
     elif sWhat == "selfdestruct":
         kStream = App.TGBufferStream()
         kStream.OpenBuffer(16)
@@ -1867,6 +1878,8 @@ def Music(pShip):
 def NoneRefs():
     import sys
     Log("nonerefs", sys.getrefcount(None))
+    if Order("view", "0") == "1":
+        View()
     if Order("held", "0") == "1" and g_iTicks % 10 == 0:
         pGame = App.Game_GetCurrentGame()
         if pGame is None or App.IsNull(pGame):
@@ -1879,6 +1892,58 @@ def NoneRefs():
         if pTarget is not None and not App.IsNull(pTarget):
             sName = pTarget.GetName()
         Log("held", sName, "%.2f" % pShip.GetVelocityTG().Length())
+
+
+g_sView = ""
+
+
+def HelmMenu():
+    pDatabase = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pWindow = App.TacticalControlWindow_GetTacticalControlWindow()
+    pMenu = pWindow.FindMenu(pDatabase.GetString("Helm"))
+    App.g_kLocalizationManager.Unload(pDatabase)
+    return pMenu
+
+
+def Ask(pObject, sName):
+    if pObject is None or not hasattr(pObject, sName):
+        return "?"
+    try:
+        return str(getattr(pObject, sName)())
+    except:
+        return "!"
+
+
+def View():
+    global g_sView
+    pGame = App.Game_GetCurrentGame()
+    if pGame is None or App.IsNull(pGame):
+        return
+    pShip = pGame.GetPlayer()
+    if pShip is None or App.IsNull(pShip):
+        return
+    try:
+        pTarget = pShip.GetTarget()
+        sTarget = "-"
+        if pTarget is not None and not App.IsNull(pTarget):
+            sTarget = pTarget.GetName()
+        sMode = "-"
+        pCamera = App.Game_GetPlayerCamera()
+        if pCamera is not None and not App.IsNull(pCamera):
+            pMode = pCamera.GetCurrentCameraMode()
+            if pMode is not None and not App.IsNull(pMode):
+                sMode = Ask(pMode, "GetObjID")
+        sFire = Ask(pShip.GetPhaserSystem(), "IsFiring") + Ask(pShip.GetPulseWeaponSystem(),
+                                                              "IsFiring")
+        pMenu = HelmMenu()
+        sNow = "target=%s camera=%s firing=%s menu=%s,%s" % (
+            sTarget, sMode, sFire, Ask(pMenu, "IsOpened"), Ask(pMenu, "IsVisible"))
+    except:
+        Error()
+        return
+    if sNow != g_sView:
+        g_sView = sNow
+        Log("view", sNow)
 
 
 # With "events": one line per thing that comes or goes. The counts are None's before
