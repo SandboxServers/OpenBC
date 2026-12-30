@@ -1619,7 +1619,8 @@ int main(int argc, char **argv)
             last_tick = now;
             /* That the server stood still, whatever it then sent: tests read this. */
             if (gap > 3u * BC_TICK_MS)
-                LOG_DEBUG("tick", "Late tick: %u ms after the one before", (unsigned)gap);
+                LOG_DEBUG("tick", "Late tick: %u ms after the one before, begun %u ms ago",
+                          (unsigned)gap, (unsigned)(bc_ms_now() - now));
 
             u64 took = bc_us_now() - began;
             /* Waiting on the disk, on another program, or working? */
