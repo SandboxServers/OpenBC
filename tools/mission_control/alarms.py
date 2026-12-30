@@ -85,6 +85,10 @@ def of_machines(snap, now):
         yield alarm('broken', 'scheduler', 'The figures of the test machines stand still',
                     f'the scheduler last wrote them {ago(old)} ago; it has stopped or cannot write{error()}', farm['written'], 'fleet')
         return                  # what it says of the machines is as old
+    room = farm.get('room') or {}
+    if room.get('state') == 'stop':
+        yield alarm('broken', 'farm:room', 'No test flight starts: the drive for the recordings is full',
+                    f'{room.get("free gb")} GB free', 0, 'fleet')
     silent = [now - m['heard'] for m in farm['machines']]
     hush = len(silent) > 1 and min(silent) > 120                # all at once: that is the scheduler, not the machines
     if hush:

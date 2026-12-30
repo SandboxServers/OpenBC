@@ -874,9 +874,12 @@ class Reading(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
             with open(os.path.join(d, 'status.json'), 'w', encoding='utf-8') as f:
-                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs}, f)
+                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs, 'room': {'drive': 'X:', 'free gb': 9, 'state': 'stop'}}, f)
             got = flights.Flights(c).look({}, [])
-            machine = machines.farm(c)['machines'][0]
+            farm = machines.farm(c)
+        machine = farm['machines'][0]
+        self.assertIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': farm}, now)])
+        self.assertNotIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': dict(farm, room=None)}, now)])
         by = {j['name']: j for q in got['queues'] for j in q['jobs']}
         self.assertEqual({k: j['state'] for k, j in by.items()}, {'fly': 'run', 'pack': 'home', 'wait': 'home', 'send': 'home', 'held': 'home',
                                                                   'old': 'late', 'odd': 'late', 'new': 'run'})
