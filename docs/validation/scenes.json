@@ -59750,5 +59750,97 @@
      }
     ]
    }
+  ],
+  "joinchurn": [
+   {
+    "version": 1,
+    "about": "Two players join while 14 captains blow themselves up in turns. Each joiner must get a ship and see the server's ships. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 15,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "churn": 14,
+     "patience": 90
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 10,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "join120": [
+   {
+    "version": 1,
+    "about": "120 captains: one player joins. Must get a ship and see the server's ships. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 120,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "why": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "patience": 90
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

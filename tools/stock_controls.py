@@ -729,6 +729,37 @@ def run(a):
                 output="openbc-bot-captains.out")
         crowds[-1] = programs[-1]
 
+    def churn(count):
+        """Captains who come and go all the time, so that ships appear and vanish while
+        a player loads: two programs, all of one blowing itself up at a time. Returns
+        what ends the blowing up; the captains stay, and come back."""
+        import threading
+        over = threading.Event()
+        files = [path("churn%d.orders" % i) for i in (1, 2)]
+        for i, orders in enumerate(files):
+            with open(orders, "w", encoding="utf-8"):
+                pass
+            program("openbc-bot.exe", "--join",
+                    f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                    "--data", data,
+                    "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                    "--from", "127.0.0.%d" % (4 + i), "--name", ("Kappa", "Lambda")[i],
+                    "--count", str(count // 2), "--ship", "galaxy", "--spacing", "30",
+                    "--pos", ("600,0,0", "-600,0,0")[i], "--behavior", "idle",
+                    "--weapons", "none", "--respawn", "1", "--duration", "900",
+                    "--orders", orders, "--track", path("churn%d.tsv" % (i + 1)),
+                    output="churn%d.out" % (i + 1))
+
+        def turn():
+            lines, at = [[], []], 0
+            while not over.wait(setup.get("churn every", 6)):
+                lines[at].append("%d selfdestruct" % (len(lines[at]) + 1))
+                with open(files[at], "a", encoding="utf-8", newline="\n") as f:
+                    f.write(lines[at][-1] + "\n")
+                at = 1 - at
+        threading.Thread(target=turn, daemon=True).start()
+        return over.set
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -802,8 +833,15 @@ def run(a):
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
                 record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
+        calm = churn(setup["churn"]) if setup.get("churn") else None
+        if calm:
+            time.sleep(8)       # all of them in
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
+        if calm:
+            watch(20)           # they keep coming and going under the players' eyes
+            calm()              # then they stay, and everybody's list should agree
+            watch(20)
         watch(5)
         # A bot has no game to look into: it is no side.
         sides = {"alpha": alpha, **({"beta": beta} if beta and a.other == "client" else {})}
