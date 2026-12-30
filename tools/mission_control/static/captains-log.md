@@ -894,7 +894,7 @@ And one more, found on the way. Our server gives every newcomer a number, and th
 
 > We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.
 
-## pr 256 255 258 | merged | 2026-12-30T08:55Z | The manual
+## pr 256 255 258 | merged | 2026-12-30T09:38Z | The manual
 = There's a proper manual now: how to start, how to play with friends, and how to run your own server.
 
 Every ship has a manual. Most crews find it years later, under the captain's chair, still in its wrapping. We'd like you to find this one sooner.
@@ -903,11 +903,11 @@ It starts where you do: a first game with friends, and what to do when something
 
 The engineers got a shelf of their own: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject.
 
-It comes in three parts, and two are aboard. The third, change #258, brings a new front page, every option and file looked up in one place, how we test and what we accept as proof, and a corner each for people who build mods and people who'd like to help.
+It came aboard in three parts, and the last one brought a new front page, every option and file looked up in one place, how we test and what we accept as proof, and a corner each for people who build mods and people who'd like to help.
 
 > The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
 
-> Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.
+> Nobody has run a server on macOS by hand yet either.
 
 ## pr 259 | open | 2026-12-30T09:04Z | Good manners
 = Joining should no longer freeze your game, or crash the game of somebody already aboard. Lowered shields cost power as they should, and the right person gets to restart a round.
