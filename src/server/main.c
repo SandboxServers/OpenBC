@@ -422,15 +422,6 @@ static int players_present(void)
     return n;
 }
 
-/* The server's captains are no people: an hour of them alone would otherwise hand
- * the next person a game time of days. */
-static int people_present(void)
-{
-    int n = 0;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) n++;
-    return n;
-}
 
 /* Theirs was taken from the clock as it stood when they joined: they join again. */
 static void restart_captains(void)
@@ -1519,7 +1510,7 @@ int main(int argc, char **argv)
             u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
-            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, people_present());
+            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, bc_people_present());
             bc_game_clock_restarted(dropped);
             if (dropped > 0.0f) restart_captains();
             const f32 before = g_game_time;
