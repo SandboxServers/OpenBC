@@ -351,7 +351,6 @@ static bool spawn(int i, int species, f32 x, const char *star_system)
 #define VR_TRIES        3
 
 static struct {
-    long from;
     int  stood_ms;
     int  updates[VR_CLIENTS][VR_CLIENTS], health[VR_CLIENTS][VR_CLIENTS];
 } g_window;
@@ -366,19 +365,47 @@ static long log_length(const char *path)
     return size;
 }
 
-/* How long the server says it stood still since that place in its log. */
-static int stood_still_ms(const char *path, long from)
+/* A line's time on the server's clock, ms since its log began; -1 if it has none. */
+static long stamp_ms(const char *line)
+{
+    unsigned h, m, s, ms;
+    if (sscanf(line, "[%u:%u:%u.%u]", &h, &m, &s, &ms) != 4) return -1;
+    return (long)(((h * 60u + m) * 60u + s) * 1000u + ms);
+}
+
+/* How far this program's clock is ahead of the server's: now, less the last time in its
+ * log. Lines are written a little after their time, so the least seen is the nearest. */
+static long clock_ahead(const char *path)
+{
+    char line[512];
+    long last = -1;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0x7FFFFFFF;
+    if (fseek(f, -65536L, SEEK_END) != 0) fseek(f, 0, SEEK_SET);
+    while (fgets(line, sizeof(line), f))
+        if (stamp_ms(line) >= 0) last = stamp_ms(line);
+    fclose(f);
+    return last < 0 ? 0x7FFFFFFF : (long)bc_ms_now() - last;
+}
+
+/* How long the server says it stood still between two times of its clock: of each late
+ * tick, the part that lies between them. Read from after: the file holds earlier servers'
+ * lines too, whose clocks began at nothing as well. */
+static int stood_still_ms(const char *path, long after, long from, long to)
 {
     char line[512];
     int stood = 0;
     FILE *f = fopen(path, "rb");
     if (!f) return 0;
-    if (from > 0 && fseek(f, from, SEEK_SET) != 0) from = 0;
+    if (after > 0) fseek(f, after, SEEK_SET);
     while (fgets(line, sizeof(line), f)) {
         const char *said = strstr(line, "Late tick: ");
+        const long at = stamp_ms(line);
         unsigned ms = 0;
-        if (said && sscanf(said, "Late tick: %u ms", &ms) == 1)
-            stood += (int)ms - (int)(VR_TICK * 1000.0f);
+        if (!said || at < 0 || sscanf(said, "Late tick: %u ms", &ms) != 1) continue;
+        const long began = at - (long)ms > from ? at - (long)ms : from;
+        const long within = (at < to ? at : to) - began - (long)(VR_TICK * 1000.0f);
+        if (within > 0) stood += (int)within;
     }
     fclose(f);
     return stood;
@@ -392,14 +419,19 @@ static bool count_ten_seconds(void)
     char log[64];
     snprintf(log, sizeof(log), "server_test_%u%s.log", (unsigned)VR_PORT, test_part_tag());
     for (int try = 0; try < VR_TRIES; try++) {
-        g_window.from = log_length(log);
+        long ahead = clock_ahead(log), seen;
         memset(g_lab.updates, 0, sizeof(g_lab.updates));
         memset(g_lab.health, 0, sizeof(g_lab.health));
+        const long after = log_length(log);
+        const long from = (long)bc_ms_now();
         pump(VR_WINDOW_MS);
+        const long to = (long)bc_ms_now();
         memcpy(g_window.updates, g_lab.updates, sizeof(g_window.updates));
         memcpy(g_window.health, g_lab.health, sizeof(g_window.health));
-        pump(VR_RECORD_MS);
-        g_window.stood_ms = stood_still_ms(log, g_window.from);
+        if ((seen = clock_ahead(log)) < ahead) ahead = seen;
+        pump(VR_RECORD_MS);             /* a late tick at the end is written after it */
+        if ((seen = clock_ahead(log)) < ahead) ahead = seen;
+        g_window.stood_ms = stood_still_ms(log, after, from - ahead, to - ahead);
         if (g_window.stood_ms <= VR_STOOD_MOST) return true;
         printf("\n    the server stood still %d ms of %d\n    ", g_window.stood_ms,
                VR_WINDOW_MS);
@@ -418,6 +450,25 @@ static bool about(int count, int want)
         printf("\n    %d updates, want %d to %d (the server stood still %d ms)\n    ",
                count, fewest, want + slack, g_window.stood_ms);
     return ok;
+}
+
+/* What excuses a count is only the standing still that lies inside it. */
+TEST(only_the_stalls_inside_the_count_are_excused)
+{
+    static const char log[] = "vr_late_ticks_test.log";
+    FILE *f = fopen(log, "wb");
+    ASSERT(f != NULL);
+    fputs("[00:00:01.000] [DEBUG] [tick] Late tick: 533 ms after the one before\n"  /* before */
+          "[00:00:02.200] [DEBUG] [tick] Late tick: 433 ms after the one before\n"  /* 200 in */
+          "[00:00:05.000] [DEBUG] [tick] Late tick: 1033 ms after the one before\n" /* all in */
+          "[01:00:00.000] [INFO ] [tick] Long tick: 900000 us\n"
+          "[00:00:12.100] [DEBUG] [tick] Late tick: 333 ms after the one before\n"  /* 233 in */
+          "[00:00:12.600] [DEBUG] [tick] Late tick: 433 ms after the one before\n", /* after */
+          f);
+    fclose(f);
+    const int stood = stood_still_ms(log, 0, 2000, 12000);
+    remove(log);
+    ASSERT_EQ_INT(stood, (200 - 33) + 1000 + (233 - 33));
 }
 
 TEST(a_server_keeps_these_rates)
@@ -517,6 +568,7 @@ TEST_MAIN_BEGIN()
     RUN(own_damage_shows_within_a_second);
     RUN(cloak_is_told_again_each_second);
     RUN(a_burning_ship_drifts_on);
+    RUN(only_the_stalls_inside_the_count_are_excused);
     RUN(a_server_keeps_these_rates);
     RUN(a_server_tells_a_modem_player_less_often);
 TEST_MAIN_END()
