@@ -124,7 +124,7 @@ TEST(test_api_version_default_value)
 
 TEST(test_module_entry_symbol)
 {
-    ASSERT(strcmp(OBC_MODULE_ENTRY_SYMBOL, "obc_module_load_2") == 0);
+    ASSERT(strcmp(OBC_MODULE_ENTRY_SYMBOL, "obc_module_load_4") == 0);
 }
 
 TEST(test_kill_constants_distinct)

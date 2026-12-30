@@ -289,5 +289,7 @@ bool json_bool(const json_value_t *val)
 int json_int(const json_value_t *val)
 {
     if (!val || val->type != JSON_NUMBER) return 0;
+    if (val->number >= 2147483647.0) return 2147483647;         /* no int beyond is defined */
+    if (val->number <= -2147483648.0) return -2147483647 - 1;
     return (int)val->number;
 }

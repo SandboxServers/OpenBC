@@ -884,12 +884,21 @@ MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
 
 
+def starts_drawn(about):
+    """Whether any game of the run began its clock elsewhere than at the helper's own
+    60000 (stock_lab.clock_start). 60000 named on purpose is that value all the same."""
+    at = about.get("game start ms") or []
+    if isinstance(at, dict):
+        at = [value for each in at.values() for value in each]
+    return any(value != 60000 for value in at)
+
+
 def said(run, key):
     """What a run says of one of ALIKE_RUNS or MAY_DIFFER, as it is held against others.
     A link that only taps the packets, [0, 0], adds what no link adds."""
     value = run.get(key)
     if key == "game start ms":      # each run draws its own values
-        return "drawn apart" if value else "None"
+        return "drawn apart" if starts_drawn(run) else "None"
     return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
@@ -1892,7 +1901,7 @@ def silent_at_alert_0(about):
     starts drawn apart it told in 24 of 24 runs there, against 23 of 328 (29 Dec); every
     other Windows sometimes does. Scenes with an alert order are compared within one kind."""
     return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-") \
-        and not about.get("game start ms")
+        and not starts_drawn(about)
 
 
 # One run of ours that differs may differ by chance: an original held against the other
@@ -2340,6 +2349,10 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
+    # before anything is made or started: our server, the original's and a link in between
+    linked = a.link or a.lose or link_faults(a) or a.tap
+    for port in [a.port] + ([a.port + 500] if linked else []):
+        stock_lab.refuse_port(port, a.launcher)
     about = run(a)
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again

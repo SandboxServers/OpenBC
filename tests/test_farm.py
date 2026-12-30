@@ -1162,6 +1162,10 @@ def test_sped_fights_stay_within_the_judged_number():
         r.farm.queue.pop("a")
         r.farm.queue["a"] = {"state": "leased", "worker": "kitchen", "job": job}
         assert r.farm.room("kitchen", job)[0], "a campaign session takes none of the judged"
+        # nor does the number judged for its speed hold the others back
+        r.farm.trusted = lambda worker: {"4": {"game": job["game"], "at once": 4},
+                                         "1": {"game": job["game"], "at once": 2}}
+        assert r.farm.room("kitchen", job)[0]
 
 
 def test_modded_jobs_stay_apart():
@@ -1248,6 +1252,20 @@ def test_roster_names_may_have_capitals():
     assert wire.CHECK.fullmatch("roster names Rook Rook rook")
     assert not wire.CHECK.fullmatch("roster names Ro;ok b c")
     assert not wire.CHECK.fullmatch("Roster")
+    # the whole job, as the scheduler and a worker take it
+    job = {**JOB, "runner": "check", "scene": "check", "speed": 1, "draw": False, "tap": False,
+           "link": {}, "switches": [], "mark": "roster names Rook Rook rook"}
+    assert wire.check_job(dict(job))
+    assert raises(wire.check_job, {**job, "runner": "scene", "scene": "arcs",
+                                   "mark": "Arcs 1 00000000"})
+    with Round() as r:
+        r.join()
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        record = next(iter(r.farm.queue.values()))
+        r.farm.add({**record, "job": {**record["job"], **job, "id": "rooks",
+                                      **{k: record["job"][k] for k in ("programs", "tools", "game")}}})
+        assert r.farm.queue["rooks"]["state"] == "queued", r.farm.queue["rooks"]["note"]
 
 
 def test_drawn_evidence_flies_quiet():
@@ -1267,6 +1285,48 @@ def test_drawn_evidence_flies_quiet():
         assert r.farm.room("kitchen", other["job"])[0]
         r.farm.queue["c"] = dict(other)
         assert not r.farm.room("kitchen", other["job"])[0]
+
+
+def test_join_again_is_a_check():
+    """"join N again": the player comes back in another seat."""
+    assert wire.CHECK.fullmatch("join 1 again") and not wire.CHECK.fullmatch("join 1 twice")
+    assert wire.check_words("join 1 again") == ("stock_join.py",
+                                               ["--mission", "1", "--minimize", "--again"])
+    assert wire.check_words("join 2")[1] == ["--mission", "2", "--minimize"]
+
+
+def test_starved_drawn_evidence_goes_first():
+    """After STARVED seconds nothing else starts where it waits, whatever the priorities."""
+    with Round() as r:
+        r.join()
+        r.farm.machines["kitchen"].update(heard=time.time(), info={})
+        r.submit({}, {"scene": "arcs"})
+        r.farm.take_in()
+        other, waits = list(r.farm.queue.values())
+        waits["job"]["draw"] = True
+        waits.update(owner="renew", priority=-10)
+        for n in "abc":
+            r.farm.queue[n] = {"state": "leased", "worker": "kitchen", "job": {**JOB, "draw": False}}
+        r.farm.may_take = lambda *_: True
+        assert r.farm.next_for("kitchen") is other
+        waits["submitted"] -= scheduler.STARVED + 1
+        assert r.farm.next_for("kitchen") is None       # it drains
+        del r.farm.queue["c"]
+        assert r.farm.next_for("kitchen") is waits
+
+
+def test_campaign_waits_beside_drawn_evidence():
+    """A session is one more beside a flight: none while two already fly beside evidence."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(campaign_state(tmp), lambda _: None)
+        said = {"fields": wire.FIELDS, "free": 0, "free campaign": 1, "running": []}
+        other = {"state": "leased", "worker": "barn", "heard": 1000, "job": {**JOB, "draw": False}}
+        sched.queue["a"] = {**other, "job": {**JOB, "draw": True}, "owner": "renew"}
+        sched.queue.update({"b": dict(other), "c": dict(other)})
+        ask = lambda: sched.campaign_poll("barn", said, [], 1000)[0]
+        assert ask() == []
+        del sched.queue["c"]
+        assert [x["runner"] for x in ask()] == ["campaign"]
 
 
 def test_modded_hand_in():

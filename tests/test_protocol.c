@@ -852,7 +852,7 @@ TEST(checksum_resp_parse_round0)
     int len = build_round0_response(buf, sizeof(buf),
                                      0x4DAFCB2F, 0x373EB677, 0xF8A0A768);
 
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ(resp.round_index, 0);
     ASSERT_EQ(resp.dir_hash, 0x4DAFCB2F);
@@ -874,7 +874,7 @@ TEST(checksum_resp_validate_ok)
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
                                      0x4DAFCB2F, 0x373EB677, 0xF8A0A768);
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_OK);
 }
@@ -892,7 +892,7 @@ TEST(checksum_resp_validate_content_mismatch)
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
                                      0x4DAFCB2F, 0x373EB677, 0xDEADBEEF);
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_FILE_MISMATCH);
 }
@@ -910,7 +910,7 @@ TEST(checksum_resp_validate_dir_mismatch)
     u8 buf[256];
     int len = build_round0_response(buf, sizeof(buf),
                                      0xBADBAD00, 0x373EB677, 0xF8A0A768);
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, len));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_DIR_MISMATCH);
 }
@@ -935,7 +935,7 @@ TEST(checksum_resp_validate_file_missing)
     bc_buf_write_u16(&b, 0);  /* 0 files */
     bc_buf_write_u8(&b, 0);   /* 0 subdirs */
 
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(bc_checksum_response_parse(&resp, buf, (int)b.pos));
     ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_FILE_MISSING);
 }
@@ -967,7 +967,7 @@ TEST(checksum_resp_parse_depth_limit)
     bc_buf_write_u16(&b, 0); /* file_count = 0 */
     bc_buf_write_u8(&b, 0);  /* subdir_count = 0 */
 
-    bc_checksum_resp_t resp;
+    static bc_checksum_resp_t resp;
     ASSERT(!bc_checksum_response_parse(&resp, buf, (int)b.pos));
 }
 
@@ -1056,12 +1056,12 @@ TEST(delete_player_build)
     ASSERT_EQ(buf[8], 0x00);
 
     /* DeletePlayerAnim: [0x18][name_len:u32][name:bytes] */
-    len = bc_delete_player_anim_build(buf, sizeof(buf), "Cady");
+    len = bc_delete_player_anim_build(buf, sizeof(buf), "Nova");
     ASSERT_EQ_INT(len, 9);  /* 1 + 4 + 4 */
     ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_ANIM);
     ASSERT_EQ(buf[1], 4);  /* name_len, four bytes */
     ASSERT_EQ(buf[2] | buf[3] | buf[4], 0);
-    ASSERT_EQ(buf[5], 'C');
+    ASSERT_EQ(buf[5], 'N');
 }
 
 /* === Reliable delivery tests === */
@@ -1282,6 +1282,29 @@ TEST(inbox_puts_parts_together)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
+/* A message is sent when a packet has it as a message, not when its bytes turn up in
+ * another message's body. */
+TEST(only_a_message_of_its_own_counts_as_sent)
+{
+    static bc_reliable_queue_t q;
+    const u8 payload[2] = { 0x2C, 7 };
+    const bc_reliable_entry_t *e = bc_reliable_add(&q, BC_TRANSPORT_RELIABLE, payload, 2, 0);
+    ASSERT(e != NULL);
+
+    /* [direction][count], then an unreliable message that holds the whole of e */
+    u8 pkt[64] = { 0x01, 1, BC_TRANSPORT_RELIABLE, 0, 0 };
+    pkt[3] = (u8)(3 + e->len);
+    memcpy(pkt + 5, e->data, (size_t)e->len);
+    bc_reliable_on_wire(&q, pkt, 5 + e->len, 100);
+    ASSERT(q.first->unsent);
+
+    memcpy(pkt + 2, e->data, (size_t)e->len);
+    bc_reliable_on_wire(&q, pkt, 2 + e->len, 200);
+    ASSERT(!q.first->unsent);
+    ASSERT_EQ_INT(200, (int)q.first->sent_ms);
+    bc_reliable_clear(&q);
+}
+
 TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
 {
     static bc_inbox_t in;
@@ -1306,6 +1329,29 @@ TEST(inbox_is_not_blocked_by_nonsense_or_by_being_full)
     ASSERT(bc_inbox_next(&in, &len) == NULL);
 }
 
+/* The longest message still comes in when the store is as full as others may make it. */
+TEST(inbox_takes_every_part_of_the_one_due_when_full)
+{
+    static bc_inbox_t in;
+    u8 data[4];
+    int len;
+    memset(&in, 0, sizeof(in));
+
+    bc_transport_msg_t m;
+    for (int seq = 1; seq < BC_INBOX_HELD; seq++) {
+        m = numbered(data, seq, -1);
+        bc_inbox_put(&in, &m);
+    }
+    for (int part = 0; part < BC_INBOX_MAX_PARTS; part++) {
+        m = numbered(data, 0, part);
+        if (part == 0) data[1] = BC_INBOX_MAX_PARTS;
+        ASSERT(bc_inbox_put(&in, &m));
+    }
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
+    ASSERT_EQ_INT(BC_INBOX_MAX_PARTS, len);
+    ASSERT(bc_inbox_next(&in, &len) != NULL);
+}
+
 TEST(inbox_holds_what_piles_up_behind_a_lost_message)
 {
     static bc_inbox_t in;
@@ -1327,6 +1373,43 @@ TEST(inbox_holds_what_piles_up_behind_a_lost_message)
         ASSERT_EQ((u8)seq, got[0]);
     }
     ASSERT(bc_inbox_next(&in, &len) == NULL);
+}
+
+/* A mod may keep its ships in many folders: all that a list can hold are looked at. */
+TEST(as_many_folders_are_checked_as_the_list_can_hold)
+{
+    static bc_checksum_resp_t resp;
+    static bc_manifest_dir_t dir;
+    static bc_manifest_file_t files[BC_MANIFEST_MAX_SUBDIRS];
+    static u8 buf[2000];
+    memset(&dir, 0, sizeof(dir));
+    dir.dir_name_hash = 0x55;
+    dir.subdir_count = BC_MANIFEST_MAX_SUBDIRS;
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, sizeof(buf));
+    bc_buf_write_u8(&b, BC_OP_CHECKSUM_RESP);
+    bc_buf_write_u8(&b, 2);
+    bc_buf_write_u32(&b, 0x55);
+    bc_buf_write_u16(&b, 0);
+    bc_buf_write_u8(&b, BC_MANIFEST_MAX_SUBDIRS);
+    for (u32 i = 0; i < BC_MANIFEST_MAX_SUBDIRS; i++) {
+        files[i].name_hash = 1000 + i;
+        files[i].content_hash = 2000 + i;
+        dir.subdirs[i].name_hash = 100 + i;
+        dir.subdirs[i].files = &files[i];
+        dir.subdirs[i].file_count = 1;
+        bc_buf_write_u32(&b, 100 + i);
+    }
+    for (u32 i = 0; i < BC_MANIFEST_MAX_SUBDIRS; i++) {
+        bc_buf_write_u16(&b, 1);
+        bc_buf_write_u32(&b, 1000 + i);
+        bc_buf_write_u32(&b, 2000 + i);
+        ASSERT(bc_buf_write_u8(&b, 0));
+    }
+    ASSERT(bc_checksum_response_parse(&resp, buf, (int)b.pos));
+    ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_OK);
+    files[BC_MANIFEST_MAX_SUBDIRS - 1].content_hash++;
+    ASSERT_EQ_INT(bc_checksum_response_validate(&resp, &dir), CHECKSUM_FILE_MISMATCH);
 }
 
 /* With some 900 ship files a client's list is 7 KB, in 18 parts of the original's size. */
@@ -1818,8 +1901,11 @@ TEST_MAIN_BEGIN()
     /* Fragment reassembly -- error paths */
     RUN(inbox_gives_each_message_once_and_in_order);
     RUN(inbox_puts_parts_together);
+    RUN(only_a_message_of_its_own_counts_as_sent);
     RUN(inbox_is_not_blocked_by_nonsense_or_by_being_full);
+    RUN(inbox_takes_every_part_of_the_one_due_when_full);
     RUN(inbox_holds_what_piles_up_behind_a_lost_message);
+    RUN(as_many_folders_are_checked_as_the_list_can_hold);
     RUN(a_large_mods_list_of_files_comes_through);
     RUN(inbox_of_a_sender_of_nonsense_stays_small_and_recovers);
 

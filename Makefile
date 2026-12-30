@@ -148,6 +148,23 @@ $(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OB
 # --- Server binary ---
 server: $(BUILD)/openbc-server$(EXE)
 
+# Which build this is, for --version and the log: the commit and its date, with a + when
+# files differ from it. From git in a checkout (under WSL the path a Windows worktree
+# names its git folder by has to be turned into a Linux one); a source archive carries it
+# in build_export.h. make BUILD_ID="..." says it by hand.
+ifneq ($(wildcard .git),)
+BUILD_ID ?= $(shell d=`sed -n 's/^gitdir: //p' .git 2>/dev/null`; case "$$d" in (?:*) d=`wslpath -u "$$d" 2>/dev/null`; if [ -n "$$d" ]; then export GIT_DIR="$$d" GIT_WORK_TREE=.; fi;; esac; id=`git log -1 --format="%h %cs" 2>/dev/null` && { c=`git status --porcelain -uno 2>/dev/null | head -c1`; echo "$$id$${c:++}"; })
+endif
+
+.PHONY: build-id
+$(BUILD)/build_id.h: build-id
+	@mkdir -p $(@D)
+	@echo '#define OBC_BUILD_ID "$(BUILD_ID)"' | cmp -s - $@ || echo '#define OBC_BUILD_ID "$(BUILD_ID)"' > $@
+
+MAIN_OBJS := $(BUILD)/src/server/main.o $(BUILD)/tests/ticks/main.o
+$(MAIN_OBJS): $(BUILD)/build_id.h
+$(MAIN_OBJS): CFLAGS += -I$(BUILD)
+
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(TIMER_LIBS) $(DL_LIBS)
@@ -261,7 +278,7 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_send$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
@@ -282,6 +299,11 @@ $(TICKS)/net.o: src/server/network/net.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
+
+# Which ship a hit is for is the server's own to say: the test links the server.
+$(BUILD)/tests/test_hit_ship$(EXE): tests/test_hit_ship.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The wire's test takes the same network, and the real clock.
 $(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/net.o $(filter-out %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))

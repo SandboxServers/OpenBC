@@ -301,11 +301,11 @@ TEST(weapon_words_say_whether_pulses_fire)
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
-    ASSERT(same_as_captured(CADY_SHIP_DATA, (int)sizeof(CADY_SHIP_DATA), 0, 2,
-                            "Cady2"));
-    ASSERT(same_as_captured(DAUNTLESS_SHIP_DATA,
-                            (int)sizeof(DAUNTLESS_SHIP_DATA), 1, 3,
-                            "XFS01 Dauntless"));
+    ASSERT(same_as_captured(NOVA_SHIP_DATA, (int)sizeof(NOVA_SHIP_DATA), 0, 2,
+                            "Nova2"));
+    ASSERT(same_as_captured(MERIDIAN_SHIP_DATA,
+                            (int)sizeof(MERIDIAN_SHIP_DATA), 1, 3,
+                            "Test01 Meridian"));
 }
 
 /* What the original client writes for each ship's systems when it spawns. */
@@ -540,8 +540,8 @@ TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
     char whom[34];
-    ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
-    ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
+    ASSERT(bot_parse_order("bot attack Test01 Meridian ", "Bot", &did, whom));
+    ASSERT(did == BOT_ATTACK && strcmp(whom, "Test01 Meridian") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
     ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
     ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);
@@ -721,6 +721,30 @@ TEST(being_rammed_pushes_the_bot_away)
         ASSERT(!touching);
     }
     ASSERT(pushed[1] > 3.0f * pushed[0]);
+}
+
+/* A stock ship knocked off its middle goes on turning until its helm is used. */
+TEST(being_rammed_off_the_middle_turns_the_bot)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bc_vec3_t was = s->st.fwd;
+    bot_obstacle_t rammer;
+    bot_impact_t hit;
+    bool touching = false;
+    memset(&rammer, 0, sizeof(rammer));
+    /* Above its middle and coming from ahead, whichever way it heads. */
+    rammer.pos = bc_vec3_add(bc_vec3_scale(s->st.fwd, 3.0f), s->st.up);
+    rammer.vel = bc_vec3_scale(s->st.fwd, -4.0f);
+    rammer.radius = rammer.size = 3.0f;
+    rammer.mass = 100.0f;
+    ASSERT(bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+    for (int tick = 0; tick < 2000; tick++) bot_ship_fly(s, NULL, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) > 0.001f);
+    ASSERT(bc_vec3_len(bc_vec3_cross(was, s->st.fwd)) > 0.02f);
+    ASSERT(fabsf(bc_vec3_len(s->st.fwd) - 1.0f) < 0.001f);
+    bot_ship_steer(s, bc_vec3_add(s->st.pos, was), 0.0f, true, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) == 0.0f);
 }
 
 /* --- Weapons --- */
@@ -2148,9 +2172,13 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     ASSERT(GOES_FOR(999.0f, 0.1f));             /* within half: identification begins */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
-    c.in_nebula = true;
-    c.nebula_sensors = 1.0f;
+    c.in_nebula = true;                         /* what it knows does not count there */
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
+    c.nebula_far = -500.0f;                     /* and a nebula can bring it nearer */
+    ASSERT(GOES_FOR(2499.0f, 0.1f));
+    c.nebula_far = 500.0f;
+    ASSERT(!GOES_FOR(1600.0f, 0.1f));
+    c.nebula_far = 0.0f;
     c.in_nebula = false;
     c.ship.cloaked = true;
     ASSERT(!GOES_FOR(100.0f, 0.1f));
@@ -2542,6 +2570,45 @@ TEST(a_start_far_out_on_a_station_is_moved_off_it)
     ASSERT(farthest > 200.0f);
 }
 
+/* A captain comes back at its own place, where another ship may be by then. */
+TEST(a_start_keeps_clear_of_the_ships_there)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = ship_named("Warbird");
+    ASSERT(cls != NULL);
+    f32 reach = bot_hull_reach(cls);
+    bc_vec3_t home = { -5.0f, 0.0f, 35.0f };
+    bot_obstacle_t ship[120];
+    memset(ship, 0, sizeof(ship));
+    for (int i = 0; i < 120; i++) {
+        ship[i].cls = cls;
+        ship[i].radius = reach;
+    }
+
+    ship[0].pos = (bc_vec3_t){ 1000.0f, 0.0f, 35.0f };          /* nobody near */
+    ASSERT(bc_vec3_dist(bot_start_clear(home, reach, ship, 1), home) == 0.0f);
+
+    ship[0].pos = (bc_vec3_t){ 1.6f, 0.0f, 35.0f };             /* 6.6 units away */
+    ship[1].pos = (bc_vec3_t){ 27.0f, 0.0f, 35.0f };
+    bc_vec3_t at = bot_start_clear(home, reach, ship, 2);
+    for (int i = 0; i < 2; i++)
+        ASSERT(bc_vec3_dist(at, ship[i].pos) >= 2.0f * reach);
+    ASSERT(bc_vec3_dist(at, home) < 100.0f);
+
+    /* Ships all over: still a place, no worse than where it was to be. */
+    for (int i = 0; i < 120; i++)
+        ship[i].pos = (bc_vec3_t){ home.x + (f32)(i % 5 - 2) * reach,
+                                   home.y + (f32)(i / 5 % 5 - 2) * reach,
+                                   home.z + (f32)(i / 25 - 2) * reach };
+    at = bot_start_clear(home, reach, ship, 120);
+    f32 before = 1.0e9f, after = 1.0e9f;
+    for (int i = 0; i < 120; i++) {
+        before = fminf(before, bc_vec3_dist(home, ship[i].pos));
+        after = fminf(after, bc_vec3_dist(at, ship[i].pos));
+    }
+    ASSERT(after >= before);
+}
+
 /* A station lies differently in every round. Its solid reaches well past the middles
  * of its hull's cells, which the search outward measures from. */
 TEST(a_start_in_a_station_is_clear_of_it_however_it_lies)
@@ -2710,11 +2777,13 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(being_rammed_off_the_middle_turns_the_bot);
     RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_start_keeps_clear_of_the_ships_there);
     RUN(a_start_in_a_station_is_clear_of_it_however_it_lies);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(a_start_far_out_on_a_station_is_moved_off_it);

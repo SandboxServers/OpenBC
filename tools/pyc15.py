@@ -14,6 +14,7 @@ import struct
 import sys
 
 MAGIC = b"\x99\x4e\r\n"                 # Python 1.5
+MOST_WRITTEN = 20_000_000       # letters; the longest script of three games takes 3.4 million
 
 
 class Code:
@@ -84,20 +85,41 @@ COMPARE = ("<", "<=", "==", "!=", ">", ">=", "in", "not in", "is", "is not", "ex
 UNARY = {10: "+", 11: "-", 12: "not ", 15: "~"}
 
 
+class _Room:
+    """How much may be written for one file, over all steps. A value can be doubled again and
+    again in a few bytes, so whatever is copied is taken from this before it is."""
+    def __init__(self, left=MOST_WRITTEN):
+        self.left = left
+
+    def take(self, *copied):
+        for piece in copied:
+            self.left -= piece if isinstance(piece, int) else (
+                len(piece) if isinstance(piece, str) else 1)
+        if self.left < 0:
+            raise ValueError("it says too much for its size")
+
+
 class _Dict:
     """A dictionary being written out: its items are stored one by one after it is made."""
-    def __init__(self):
-        self.items = []
+    def __init__(self, room):
+        self.items, self.room = [], room
 
     def __str__(self):
-        return "{" + ", ".join(f"{k}: {v}" for k, v in self.items) + "}"
+        out = []
+        self.room.take(20)
+        for k, v in self.items:
+            k, v = str(k), str(v)
+            self.room.take(k, v, 4)
+            out.append(f"{k}: {v}")
+        return "{" + ", ".join(out) + "}"
 
 
 class _Function:
-    def __init__(self, code, defaults=()):
-        self.code, self.defaults = code, tuple(map(str, defaults))
+    def __init__(self, code, defaults, room):
+        self.code, self.defaults, self.room = code, tuple(map(str, defaults)), room
 
     def signature(self):
+        self.room.take(20, *self.defaults)
         args = self.code.varnames[:self.code.argcount]
         plain = len(args) - len(self.defaults)
         args = args[:plain] + tuple(f"{a}={d}" for a, d in zip(args[plain:], self.defaults))
@@ -106,7 +128,7 @@ class _Function:
         return ", ".join(args + tuple(s + n for s, n in zip(stars, more)))
 
     def __str__(self):                  # one without a name, inside an expression
-        body = lines(self.code)
+        body = lines(self.code, room=self.room)
         if len(body) == 1 and body[0].startswith("return "):
             return f"(lambda {self.signature()}: {body[0][7:]})".replace("lambda :", "lambda:")
         return "(# not read: a function)"
@@ -160,6 +182,7 @@ class _Row(str):
 
 POP_TOP, ROT_TWO, POP_BLOCK, END_FINALLY, EXTENDED_ARG = 1, 2, 87, 88, 143
 JUMP_FORWARD, JUMP_IF_FALSE, JUMP_IF_TRUE, JUMP_ABSOLUTE = 110, 111, 112, 113
+NAMED = (90, 91, 95, 96, 97, 105, 107)  # these write a name into the text
 QUIET = ("@", "import ")                # what is on the stack and no statement
 
 
@@ -167,8 +190,8 @@ class _Body:
     """The lines of one code object. A branch, a loop and a try are read as the
     compiler lays them out; anything else is marked and passed over."""
 
-    def __init__(self, code):
-        self.code, self.steps = code, _steps(code.code)
+    def __init__(self, code, room):
+        self.code, self.steps, self.room = code, _steps(code.code), room
         self.order = list(self.steps)
         self.before = dict(zip(self.order[1:], self.order))
         self.globals = []
@@ -177,11 +200,21 @@ class _Body:
     def op(self, at):
         return self.steps[at][0] if at in self.steps else None
 
+    def copies(self, op, arg, stack):
+        """What a step writes once more: the values it takes, or a name."""
+        if op in (92, 93):                              # each part names the whole
+            return [arg * (8 + len(stack[-1]) if stack and isinstance(stack[-1], str) else 8)]
+        count = {102: arg, 103: arg, 130: arg, 132: arg, 131: 1 + ((arg or 0) & 255) + 2 * (
+            (arg or 0) >> 8)}.get(op, 3)
+        named = [self.code.names[arg]] if op in NAMED else []
+        return [4 + count, *(stack[-count:] if count else ()), *named]
+
     def branch(self, at, end, stack):
         """JUMP_IF_FALSE or _TRUE at `at`. Returns its lines and where to go on."""
         op, arg, after = self.steps[at]
         target = after + arg
         test = str(stack.pop() if stack else "?")
+        self.room.take(test, 4)
         last = self.before.get(target)
         if target > end or target not in self.steps and target != len(self.code.code):
             return [f"# not read: {op}"], after
@@ -225,6 +258,7 @@ class _Body:
 
     def inside(self, at, end, stack=None):
         out = self.block(at, end, [] if stack is None else stack)
+        self.room.take(*out)
         return ["\t" + line for line in out or ["pass"]]
 
     def otherwise(self, out, at, loop_end, end):
@@ -256,7 +290,8 @@ class _Body:
         done = after + arg
         if stack:
             stack.pop()                                 # the count so far
-        over = stack.pop() if stack else "?"
+        over = str(stack.pop()) if stack else "?"
+        self.room.take(over, 4)
         body = self.block(after, self.before[done], ["@item"])
         name = body.pop(0)[:-len(" = @item")] if body and body[0].endswith(" = @item") else "?"
         return self.otherwise([f"for {name} in {over}:"] + ["\t" + x for x in body or ["pass"]],
@@ -291,7 +326,7 @@ class _Body:
             body = self.block(here, stop, stack)
             if body and body[0].endswith(" = @"):       # except Error, caught
                 caught = body.pop(0)[:-len(" = @")]
-                kind += ", " + (f"({caught})" if ", " in caught else caught)
+                kind += ", " + (f"({caught})" if "," in caught else caught)
             out += [f"except{kind}:"] + ["\t" + line for line in body or ["pass"]]
             if self.op(stop) == JUMP_FORWARD:
                 done = max(done, self.steps[stop][2] + self.steps[stop][1])
@@ -315,8 +350,10 @@ class _Body:
         def assign(target, value):
             if isinstance(value, _Part):                # a, b = ...: with the last of them
                 value.group[value.place] = f"({target})" if isinstance(target, _Row) else target
+                self.room.take(1 + len(value.group) // 16)
                 if None in value.group:
                     return
+                self.room.take(str(value.whole), *value.group)
                 row = ", ".join(value.group)
                 row += "," if len(value.group) == 1 else ""
                 return assign(f"[{row}]" if value.a_list else _Row(row), value.whole)
@@ -329,7 +366,7 @@ class _Body:
         def store(name, value):
             if isinstance(value, _Function):
                 out.append(f"def {name}({value.signature()}):")
-                out.extend(lines(value.code, "\t") or ["\tpass"])
+                out.extend(lines(value.code, "\t", self.room) or ["\tpass"])
             elif value != f"import {name}":
                 assign(name, value)
 
@@ -347,6 +384,7 @@ class _Body:
                 piece, at = self.attempt(at, end)
                 out += piece
                 continue
+            self.room.take(*self.copies(op, arg, stack))
             here, at = at, after
             if op == 120:                               # SETUP_LOOP
                 self.ends.append(after + arg)
@@ -355,6 +393,7 @@ class _Body:
             elif op == 100:                             # LOAD_CONST
                 value = code.consts[arg]
                 stack.append(value if isinstance(value, Code) else _text(value))
+                self.room.take(stack[-1])
             elif op in (101, 116):                      # LOAD_NAME, LOAD_GLOBAL
                 stack.append(code.names[arg])
             elif op == 124:                             # LOAD_FAST
@@ -412,7 +451,7 @@ class _Body:
             elif op == 103:                             # BUILD_LIST
                 stack.append("[" + ", ".join(map(str, many(arg))) + "]")
             elif op == 104:                             # BUILD_MAP
-                stack.append(_Dict())
+                stack.append(_Dict(self.room))
             elif op in (92, 93):                        # UNPACK_TUPLE, UNPACK_LIST
                 value, group = pop(), [None] * arg
                 for i in reversed(range(arg)):
@@ -441,19 +480,20 @@ class _Body:
                 taken = []                              # IMPORT_FROM, one for each name
                 while self.op(at) == 108:
                     taken.append(code.names[self.steps[at][1]])
+                    self.room.take(taken[-1], 4)
                     at = self.steps[at][2]
                 out.append(f"from {code.names[arg]} import {', '.join(taken)}" if taken
                            else f"import {code.names[arg]}")
                 stack.append(f"import {code.names[arg].split('.')[0]}")
             elif op == 132:                             # MAKE_FUNCTION
                 function = pop()
-                stack.append(_Function(function, many(arg)))
+                stack.append(_Function(function, many(arg), self.room))
             elif op == 89:                              # BUILD_CLASS
                 body, bases, name = pop(), pop(), pop()
                 name = str(name).strip('"')
                 out.append(f"class {name}{bases}:")
                 if isinstance(body, _Function):
-                    out.extend([line for line in lines(body.code, "\t")
+                    out.extend([line for line in lines(body.code, "\t", self.room)
                                 if not line.startswith("\treturn")] or ["\tpass"])
                 stack.append(f"import {name}")
             elif op == 80:
@@ -467,8 +507,8 @@ class _Body:
             elif op == 130:                             # RAISE_VARARGS
                 out.append("raise " + ", ".join(map(str, many(arg))))
             elif op == 85:                              # EXEC_STMT
-                spaces, names, text = pop(), pop(), pop()
-                out.append(f"exec {text} in {names}, {spaces}")
+                known, own, text = pop(), pop(), pop()
+                out.append(f"exec {text} in {own}, {known}")
             elif op == 83:                              # RETURN_VALUE
                 value = pop()
                 if value not in ("None", "?"):
@@ -480,12 +520,13 @@ class _Body:
         return out
 
 
-def lines(code, indent=""):
+def lines(code, indent="", room=None):
     """The source lines of a code object, functions and classes inside it included."""
-    body = _Body(code)
+    body = _Body(code, room or _Room())
     out = body.block(0, len(code.code), [])
     if body.globals:
         out.insert(0, "global " + ", ".join(body.globals))
+    body.room.take(*out)
     return [indent + line for line in out]
 
 

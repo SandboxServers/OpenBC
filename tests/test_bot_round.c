@@ -86,6 +86,38 @@ TEST(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart)
     ASSERT(b.flying);
 }
 
+/* A full server of captains: never two in one class, though there are hardly more
+ * classes than captains, and each still gets to fly them all. */
+TEST(captains_of_one_program_never_fly_the_same_ship_twice_at_once)
+{
+    ASSERT(bc_registry_load_dir(&g_reg, g_data));
+    int classes = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) classes += !g_reg.ships[i].server_only;
+    static bool flown[MAX_BOTS][BC_MAX_SHIPS];
+    g_bot_count = 14;
+    memset(g_bots, 0, sizeof(g_bots));
+    for (int i = 0; i < g_bot_count; i++) bot_mind_init(&g_bots[i].mind, (u32)i + 1u, 0.0f);
+    u32 dice = 7;
+    for (int turn = 0; turn < 4000; turn++) {
+        dice = dice * 1103515245u + 12345u;
+        bot_t *b = &g_bots[(dice >> 16) % (u32)g_bot_count];
+        b->flying = false;
+        deal(b);
+        b->flying = true;
+        ASSERT(!g_reg.ships[b->class_index].server_only);
+        flown[b - g_bots][b->class_index] = true;
+        for (int i = 0; i < g_bot_count; i++)
+            if (&g_bots[i] != b && g_bots[i].flying)
+                ASSERT(g_bots[i].class_index != b->class_index);
+    }
+    for (int i = 0; i < g_bot_count; i++) {
+        int all = 0;
+        for (int k = 0; k < g_reg.ship_count; k++) all += flown[i][k];
+        ASSERT_EQ_INT(classes, all);
+    }
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart);
+    RUN(captains_of_one_program_never_fly_the_same_ship_twice_at_once);
 TEST_MAIN_END()

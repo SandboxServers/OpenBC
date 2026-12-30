@@ -289,12 +289,13 @@ void bc_torpedo_launched(int index, int shooter_slot)
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
 static void send_torpedoes(int peer_slot)
 {
+    const i32 first = bc_late_torpedo_ids(peer_slot - 1, g_info.maxplayers >= BC_CLIENT_SEATS);
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
 
         bc_torpedo_object_t object = {
-            .id = BC_LATE_TORPEDO_IDS + i, .kind = t->net_type,
+            .id = first + i, .kind = t->net_type,
             .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
             .system = t->system, .system_len = t->system_len,
             .shooter_ship = t->shooter_ship, .target = t->target_id,
@@ -506,12 +507,12 @@ static void send_settings_and_gameinit(int peer_slot)
  *     -- is suppressed, which is exactly the threat described in issue #40.
  *
  * The ring buffer holds the last BC_CONNECT_RATE_SLOTS disconnected IPs.
- * With 16 slots and a 2-second window this comfortably covers every
- * realistic scenario (BC_MAX_PLAYERS is 9).
+ * With 32 slots and a 2-second window this comfortably covers every
+ * realistic scenario, a full house of 16 leaving at once included.
  * ---------------------------------------------------------------------------
  */
 #define BC_CONNECT_RATE_LIMIT_MS  2000  /* 2-second cooldown after disconnect */
-#define BC_CONNECT_RATE_SLOTS     16    /* ring-buffer size; ≥ BC_MAX_PLAYERS  */
+#define BC_CONNECT_RATE_SLOTS     32    /* ring-buffer size; ≥ BC_MAX_PLAYERS  */
 
 typedef struct {
     u32 ip;              /* network-byte-order IPv4 address           */
@@ -774,7 +775,7 @@ void bc_handle_checksum_response(int peer_slot,
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             /* Full hex dump for debugging */
             int dump_len = msg->payload_len < 128 ? msg->payload_len : 128;
@@ -838,7 +839,7 @@ void bc_handle_checksum_response(int peer_slot,
                   peer_slot, round, msg->payload_len);
     } else {
         /* Parse and validate against manifest */
-        static bc_checksum_resp_t resp;     /* 36 KB */
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);

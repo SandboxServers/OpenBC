@@ -56,6 +56,7 @@ mod_packs = []              # Additional data pack directories
 [gamespy]
 enabled = true              # false: as --no-master --no-lan
 lan_discovery = true        # false: as --no-lan
+public = true               # false: as --no-master (the home network still finds it)
 master = []                 # Master server addresses (host:port)
 
 [master]

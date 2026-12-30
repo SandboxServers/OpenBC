@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 #define FED_STARBASE 30         /* the original's species number */
@@ -75,6 +76,13 @@ static bool originals_data(const char *data_dir)
     return its;
 }
 
+/* A ship's number, or 0 for none. "7.9" is no ship and not the seventh either. */
+static bool is_number_of_ship(const json_value_t *v)
+{
+    double n = json_number(v);
+    return v->type == JSON_NUMBER && n >= 0.0 && n <= 255.0 && n == floor(n);
+}
+
 static bool is_a(const json_value_t *v, json_type_t type) { return !v || v->type == type; }
 
 /* What is wrong with a mode's file, or NULL: it is taken over */
@@ -91,7 +99,7 @@ static const char *take(const json_value_t *mode)
     if (unsupported) return unsupported;
     if (!teams || !is_a(teams, JSON_BOOL)) return "it does not say whether there are teams";
     if (!is_a(spectators, JSON_BOOL)) return "its \"spectators\" is neither true nor false";
-    if (!is_a(base, JSON_NUMBER) || (base && (json_int(base) < 0 || json_int(base) > 255)))
+    if (base && !is_number_of_ship(base))
         return "its starbase is no number of a ship";
     if (base && json_int(base) && g_registry_loaded &&
         !bc_registry_find_ship(&g_registry, (u16)json_int(base)))
