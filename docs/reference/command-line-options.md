@@ -149,7 +149,7 @@ that isn't an option, or a bad value, stops the program.
 | `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
-| `--teams` | off | A team game: each bot takes the side with fewer. |
+| `--teams` | off | A team game: the bots divide evenly over the two sides among themselves, whatever the people do. An odd one out takes the side with fewer people. |
 | `--captain` | off | Used by a server that runs its own captains: the bot comes back after falling out, with the server's secret. |
 | `--log-file <path>` | none | Writes the bot's log to this file as well. |
 | `--behavior <list>` | `idle` | `idle`, `circle`, `ram`, `come` or `attack`. |

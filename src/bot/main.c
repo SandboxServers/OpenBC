@@ -422,23 +422,20 @@ static void deal(bot_t *b)
     b->class_index = bot_deal(&b->mind, b->deck, all, n, &b->dealt, taken);
 }
 
-/* The side with fewer: the other captains flown here count, and the people this one has
- * been told of. One already on a side stays unless that leaves it the larger. */
+/* This captain's side: by its place among those flown here, and for an odd one out by
+ * the people this one has been told of. */
 static int side_for(const bot_t *b)
 {
-    int on[2] = { 0, 0 };
-    for (int i = 0; i < g_bot_count; i++)
-        if (&g_bots[i] != b && g_bots[i].team >= 0) on[g_bots[i].team]++;
+    int people[2] = { 0, 0 };
     for (int n = 0; n < 256; n++) {
         if (!b->world.team_of[n]) continue;
         bool ours = false;
         for (int i = 0; i < g_bot_count; i++)
             ours = ours || (g_bots[i].net.state == BOT_IN_GAME &&
                             g_bots[i].net.wire_slot == n);
-        if (!ours) on[b->world.team_of[n] - 1]++;
+        if (!ours) people[b->world.team_of[n] - 1]++;
     }
-    if (b->team >= 0) return on[b->team] > on[!b->team] ? !b->team : b->team;
-    return on[1] < on[0];
+    return bot_side((int)(b - g_bots), g_bot_count, people);
 }
 
 static void spawn(bot_t *b, u32 now)
@@ -905,7 +902,7 @@ static void usage(void)
         "  --ship LIST          Ship, or several separated by commas\n"
         "                       (default galaxy)\n"
         "  --team N             0 or 1 in team games (default: free for all)\n"
-        "  --teams              A team game: each takes the side with fewer\n"
+        "  --teams              A team game: the bots divide evenly over the two sides\n"
         "  --behavior LIST      idle, circle, ram, come or attack; one for all, or\n"
         "                       one for each bot (default idle)\n"
         "  --target LIST        Whose ship to go for, by player name\n"

@@ -763,6 +763,12 @@ int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, i
     return n;
 }
 
+int bot_side(int index, int count, const int people[2])
+{
+    if (index == count - 1 && count % 2) return people[1] < people[0];
+    return index % 2;
+}
+
 int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
              const bool *taken)
 {

@@ -47,7 +47,8 @@ at most 16, so lower `--max` or `--captains` if the server refuses to start.
   goes on without captains and says so in its log.
 - A captain flies another ship each life, from those the original's ship menu offers: never the freighter or the
   starbase. In Mission3 the first side flies the Federation's ships and the second all others, as that menu has it.
-- In a team game, each captain takes the side with fewer.
+- In a team game, the captains divide evenly among themselves, four and four of eight, however the people stand: six
+  people on one side and two on the other stay that uneven.
 - While no person is in, no time or point limit ends the captains' round. The first person to arrive gets a new round
   if it has a limit, unless they were in this one before.
 

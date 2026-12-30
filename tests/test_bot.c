@@ -409,6 +409,21 @@ TEST(captains_take_only_what_the_menu_offers_their_side)
     ASSERT_EQ_INT(15, bot_menu_ships(&g_reg, "", 1, all));      /* no rule of sides */
 }
 
+/* Eight captains are four and four whatever the people do; only an odd one out goes by
+ * them. */
+TEST(captains_divide_evenly_among_themselves)
+{
+    static const int people[][2] = { { 0, 0 }, { 6, 2 }, { 0, 8 }, { 1, 0 } };
+    for (int p = 0; p < 4; p++) {
+        int on[2] = { 0, 0 };
+        for (int i = 0; i < 8; i++) on[bot_side(i, 8, people[p])]++;
+        ASSERT(on[0] == 4 && on[1] == 4);
+    }
+    ASSERT_EQ_INT(1, bot_side(6, 7, people[1]));
+    ASSERT_EQ_INT(0, bot_side(6, 7, people[2]));
+    ASSERT_EQ_INT(0, bot_side(6, 7, people[0]));
+}
+
 TEST(a_team_goes_with_its_player)
 {
     static rc_world_t w;
@@ -2808,6 +2823,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(captains_take_only_what_the_menu_offers_their_side);
+    RUN(captains_divide_evenly_among_themselves);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);

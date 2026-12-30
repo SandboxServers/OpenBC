@@ -92,6 +92,11 @@ int bot_mind_roll(bot_mind_t *m, int n);
  * that side's. side: 0 or 1, -1 for none. Returns how many. */
 int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all);
 
+/* The side of the captain at index of count in a team mission: the captains divide
+ * among themselves, one side and the other in turn, however the people stand. An odd
+ * one out goes to the side with fewer people. */
+int bot_side(int index, int count, const int people[2]);
+
 int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
              const bool *taken);
 
