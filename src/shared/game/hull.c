@@ -585,7 +585,15 @@ static f32 reach_of(const bc_hull_shape_t *h)
     far.x = fmaxf(fabsf(h->low.x), fabsf(h->low.x + size.x * (f32)h->cells[0]));
     far.y = fmaxf(fabsf(h->low.y), fabsf(h->low.y + size.y * (f32)h->cells[1]));
     far.z = fmaxf(fabsf(h->low.z), fabsf(h->low.z + size.z * (f32)h->cells[2]));
-    return bc_vec3_len(far) * 1.001f + 0.001f;      /* and a little for the rounding */
+    return bc_vec3_len(far) * 1.01f + 0.001f;       /* and a little, see square() */
+}
+
+/* Whether a ship's axes are so nearly square and of length one that reach_of() holds. A
+ * game may send any two directions, and of slanting ones the offsets add up to more. */
+static bool square(const bc_hull_pose_t *a)
+{
+    return fabsf(bc_vec3_dot(a->fwd, a->up)) < 0.005f &&
+           bc_vec3_dot(a->fwd, a->fwd) < 1.005f && bc_vec3_dot(a->up, a->up) < 1.005f;
 }
 
 #define ROW_KEPT 256         /* cells across a ship; past these each is worked out anew */
@@ -601,7 +609,7 @@ static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec
     int count = h->cells[0] * h->cells[1] * h->cells[2], found = 0;
     /* Near the starbase is mostly far from it: a ship inside the ball round it, its
      * cells by the tens of thousands, and nothing of it there. */
-    if (!solid_near(in, origin, reach_of(h), count)) return 0;
+    if (square(a) && !solid_near(in, origin, reach_of(h), count)) return 0;
     /* Two large ships side by side come here with a hundred thousand cells and more, so
      * what is the same along a row or a layer is worked out once. The sums are taken in
      * the order of filled_middle and of placing it, and so come out the same to the bit. */
