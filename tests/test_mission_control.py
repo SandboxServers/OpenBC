@@ -1776,7 +1776,7 @@ class Dolls(unittest.TestCase):
                'actual': 'same', 'first_difference': '', 'scene': 'kill 2 aa', 'evidence': 'lab: fights-x/a1-kill-stock-client and -ours-client'}
         self.of.data = {'commit': 'abcdef012', 'rows': {'END-1': row}, 'runs': {'END-1': [one]}, 'closures': {}, 'main': {},
                         'rules': {'END-1': [{'rule': 'r', 'source': '', 'decides': 'same', 'there': 'yes', 'ours': '', 'proof': '',
-                                             'flown': '', 'note': 'n'}]}, 'reference': '', 'changes': {},
+                                             'flown': '', 'note': 'n'}]}, 'reference': '', 'changes': {}, 'held': {}, 'pages': set(), 'now': {},
                         'words': evidence.words_of('| Status | Meaning |\n|---|---|\n| In progress | Part of it, [see](x.md) |\n| M5 | T | Every mode |'),
                         'scenes': {'kill': [{'version': 2, 'about': 'One kill'}]}}
 
@@ -1798,6 +1798,20 @@ class Dolls(unittest.TestCase):
         for status in ('Matched', 'Excluded', 'Deviation', 'Inconclusive', 'Different', 'In progress'):
             self.assertTrue(evidence.why(row(status=status), [{'status': 'Matched'}], None), status)
 
+    def test_a_closed_check_says_whether_it_still_holds(self):
+        rows = [dict({k: '' for k in ('summary', 'action', 'grade', 'finding')}, id=i, status=s, group='g', milestone='M1')
+                for i, s in (('A-1', 'Matched'), ('A-2', 'Matched'), ('A-3', 'Excluded'), ('A-4', 'Proven'), ('A-5', 'Open'))]
+        standing = [{'check': i, 'state': s, 'commit': 'c' * 12, 'date': '2026-01-02', 'changes': w}
+                    for i, s, w in (('A-1', 'holds', ''), ('A-2', 'old', 'abcdef12 A change'), ('A-4', 'differs', ''))]
+        now = evidence.holding(rows, [], [], [], standing)
+        self.assertEqual(now, {'A-1': 'Prefinal', 'A-2': 'To renew', 'A-3': 'Prefinal', 'A-4': 'Different', 'A-5': 'Open'})
+        self.assertEqual(evidence.holding(rows, [], [], [], []), {})        # records from before it was asked
+        self.assertEqual((self.of.outline()['held'], self.of.outline()['cells'][0][8], self.of.check('END-1')['held']), (None, '', None))
+        self.of.data.update(held={'END-1': dict(standing[1], check='END-1')}, now={'END-1': 'To renew'}, pages={'docs/validation/pages/checks/END-1.md'})
+        self.assertEqual(self.of.outline()['held'], {'commit': 'ccccccc', 'date': '2026-01-02'})
+        got = self.of.check('END-1')
+        self.assertEqual((got['now'], got['held']['state'], got['page']), ('To renew', 'old', 'docs/validation/pages/checks/END-1.md'))
+
     def test_down_to_the_step(self):
         got = self.of.run('END-1', 'a1', True)
         self.assertEqual([o['server'] for o in got['of']], ['stock', 'ours'])
@@ -1818,6 +1832,13 @@ class Dolls(unittest.TestCase):
         self.assertIsNone(self.of.file('END-1', 'a1', 0, '../../../../secret.txt'))
         self.assertIsNone(self.of.file('END-1', 'a1', 9, 'steps.json'))
         self.assertIn('fire', self.of.file('END-1', 'a1', 0, 'steps.json')['text'])
+
+    def test_links_to_github_stay_whole_and_nothing_else_does(self):
+        link = 'https://github.com/a/b/pull/7'
+        self.assertEqual(web.scrub({'url': link, 'l': [f'see {link}.']}), {'url': link, 'l': [f'see {link}.']})
+        for hidden in ('https://store.invalid/x', 'http://github.com/x', 'https://github.com.invalid/x', 'C:/Users/x', 'xC:/Users/x', 's://github.com/x', '/home/x/y'):
+            self.assertIn('(a path)', web.scrub(hidden), hidden)
+        self.assertEqual(web.scrub(link + '?C:/Users/x'), link + '?(a path)')
 
     def test_what_a_stranger_gets(self):
         got = web.scrub(self.of.run('END-1', 'a1', False))
