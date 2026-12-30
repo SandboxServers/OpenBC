@@ -191,15 +191,16 @@ static bool fix_was_offered(int slot)
 static void fix_ask(int slot)
 {
     u8 msg[128];
-    const char *dir = BC_CLIENT_FIX_DIR, *name = BC_CLIENT_FIX_NAME;
+    /* The whole folder, no name: a game that finds no file of the name asked for
+     * cannot list the folder, and then answers nothing at all. */
+    const char *dir = BC_CLIENT_FIX_DIR;
     bc_buffer_t b;
     bc_buf_init(&b, msg, sizeof(msg));
     if (bc_buf_write_u8(&b, BC_OP_CHECKSUM_REQ) &&
         bc_buf_write_u8(&b, BC_CLIENT_FIX_ROUND) &&
         bc_buf_write_u16(&b, (u16)strlen(dir)) &&
         bc_buf_write_bytes(&b, (const u8 *)dir, strlen(dir)) &&
-        bc_buf_write_u16(&b, (u16)strlen(name)) &&
-        bc_buf_write_bytes(&b, (const u8 *)name, strlen(name)) &&
+        bc_buf_write_u16(&b, 0) &&
         bc_buf_write_bit(&b, false)) {
         g_fix[slot] = FIX_ASKED;
         bc_queue_reliable(slot, msg, (int)b.pos);
@@ -215,7 +216,7 @@ static void fix_done(int slot)
     send_checksum_request(slot, 0);
 }
 
-/* The answer to fix_ask(): the folder's files of that name, so none or ours. */
+/* The answer to fix_ask(): the folder's files, ours among them or not. */
 static void fix_answer(int slot, const bc_transport_msg_t *msg)
 {
     static bc_checksum_resp_t resp;     /* 266 KB */

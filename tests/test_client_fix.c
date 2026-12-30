@@ -119,6 +119,10 @@ TEST(offered_once)
     u32 said = htonl(0x0A000001);
     ASSERT(join(&p, "Ann", said));
     ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    bc_checksum_request_t req;
+    ASSERT(bc_client_parse_checksum_request(p.msg, p.len, &req));
+    ASSERT(strcmp(req.directory, BC_CLIENT_FIX_DIR) == 0);
+    ASSERT(req.filter[0] == '\0' && !req.recursive);    /* see fix_ask() */
     answer(&p, false, 0);
     ASSERT(next(&p, "Ann", 3000));
     int path = (int)strlen(BC_CLIENT_FIX_PATH);
