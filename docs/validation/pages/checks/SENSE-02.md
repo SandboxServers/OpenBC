@@ -1,4 +1,4 @@
-# SENSE-02: Sensor power, and sensors switched off, change what a ship sees the same way on both servers. Sensors damaged by weapons must be flown again.
+# SENSE-02: Sensor power, sensors off and sensors damaged by phasers change what a ship sees alike on both servers. Ours ended about 1% lower under fire; three pairs cannot say if that is real.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-02
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scenes approach50, approach125 and approachoff 1, three pairs each, no teleports. 50 percent: near at 590; 125: in range at 2995, visible from 3300 (above 120 percent); off: nothing seen down to 862, seen and identified once back at 100. Alike on both. burnleave (burned sensors) did not hit: no result. To do: sensor damage, flown; the sense2 readings came after 'beside' moves
+Scenes approach50, approach125 and approachoff 1, three pairs each, no teleports. 50 percent: near at 590; 125: in range at 2995, visible from 3300 (above 120 percent); off: nothing seen down to 862, seen and identified once back at 100. Alike on both. burnleave 1 did not hit. burnleave 2 (bm1 to bm3): range falls with each volley from 1600, original to 1148, 1148, 1060, ours to 1136 in all three; hull 57.65, 57.65, 49.41 against 56.47, 56.47, 56.86. The array is repaired on the way out, so where a damaged array loses a ship is not measured. To do: that; the sense2 readings came after 'beside' moves
 
 **Test or tool:** tools/stock_controls.py
 
