@@ -11,8 +11,8 @@ SHIPS = {'BirdOfPrey': 'Bird of Prey', 'CardFreighter': 'Cardassian Freighter',
          'CardHybrid': 'Cardassian Hybrid', 'KessokHeavy': 'Kessok Heavy',
          'KessokLight': 'Kessok Light', 'Vorcha': "Vor'cha"}
 LINE = re.compile(r'\[(\d+):(\d\d):(\d\d)\.\d+\] \[[^\]]*\] \[(\w+)\] (.*)')
-HIT = re.compile(r'torpedo hit: (\S+) -> (\S+), ([\d.]+) dmg')
-KILL = re.compile(r'(\S+) destroyed (?:by (\w+) from (\S+)|(.*))')
+HIT = re.compile(r'torpedo hit: (.+?) -> (.+), ([\d.]+) dmg')
+KILL = re.compile(r'(.+?) destroyed (?:by (\w+) from (.+)|(.*))')
 NAME = re.compile(r'slot=(\d+) player name: (.+)')
 SHIP = re.compile(r'slot=(\d+) ship initialized: (\w+)')
 GONE = re.compile(r'Player removed: \S+ \(slot (\d+)\)')
@@ -78,6 +78,7 @@ def by_server_log(logs):
     def over(name, t):                      # that ship's life has ended
         if name in fly:
             cls, since, kills = fly.pop(name)
+            who[name]                       # so that every name told is a name known
             top('life', t - since, f'{name} {in_a(cls)}')
     t = 0
     for t, part, s in lines(logs, logs.names[0]):
@@ -109,7 +110,7 @@ def by_server_log(logs):
                              'lost_ship': bc and nice(bc), 'how': how})
                 over(b, t)
             elif 'fired torpedo' in s or 'fired pulse' in s:
-                a = s.split(' ', 1)[0]
+                a = s.partition(' fired ')[0]
                 n['torpedoes' if 'torpedo' in s else 'bolts'] += 1
                 who[a]['shots'] += 1
                 if cls(a):
@@ -159,6 +160,22 @@ def by_captains(logs):
                         best['life'] = (t - since, f'{m[1]} {in_a(cls)}')
                     cls = None
     return {'n': n, 'who': who, 'ship': ship, 'weapon': {}, 'best': best, 'feed': [], 'shots': False}
+
+
+OURS = re.compile(r'(?:Cap|Watcher|Second)\d*|Dedicated Server|Starbase')      # what campaign_session.py and long_run.py call them
+
+
+def unnamed(count):
+    """What a session counted, with every name that is none of ours as Player 1, Player 2."""
+    people = [n for n in count.get('who', {}) if not OURS.fullmatch(n)]
+    if not people:
+        return count
+    as_ = {n: f'Player {i + 1}' for i, n in enumerate(people)}
+    find = re.compile(r'(?<!\S)(?:' + '|'.join(re.escape(n) for n in sorted(people, key=len, reverse=True)) + r')(?!\S)')
+    say = lambda s: as_.get(s) or find.sub(lambda m: as_[m[0]], s) if isinstance(s, str) else s
+    return dict(count, who={as_.get(n, n): v for n, v in count['who'].items()},
+                best={k: (v[0], say(v[1])) for k, v in count['best'].items()},
+                feed=[dict(f, by=say(f['by']), lost=say(f['lost'])) for f in count['feed']])
 
 
 def server_end(info):

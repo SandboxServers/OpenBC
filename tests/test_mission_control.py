@@ -1379,7 +1379,7 @@ class Battle(unittest.TestCase):
     def setUp(self):
         self.asked, self.last, self.ended, self.name, self.hits = [], 1000.0, 1, '', None
         self.akiras = (2, 2)                # the connection of each of the two
-        self.mod = ''
+        self.mod, self.game, self.bots = '', 100.0, False
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir)
         self.path = os.path.join(self.dir, 'reader.json')
@@ -1393,11 +1393,15 @@ class Battle(unittest.TestCase):
         akira = [[2, '' if self.mod else 'Akira', '', 3, conn, 3] + [0.0] * 9 + [80.0] * 8 for conn in self.akiras]
         found = (
             ('max(game_time) AS game', [{'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b',
-                                         'first': 900.0, 'last': self.last, 'game': 100.0}]),
+                                         'first': 900.0, 'last': self.last, 'game': self.game}]),
             ("argMin(n['x'], ts) AS x", [ship + [500.0] + [100.0] * 6 + [50.0],
                                          [1, 5] + ship[2:] + [250.0, 0.0] + [100.0] * 5 + [50.0],
                                          [2, 0] + akira[0], [3, 5] + akira[1]]),
             ('openbc.modded', [{'run': 'run-1', 'mod': self.mod}] if self.mod else []),
+            ("event = 'bot.ship'", [[70, 'Cap1', 1000, 9000]] if self.bots else []),
+            ("AND conn > 0 GROUP BY 1, 2", [[1, 70, 1000, 9000], [2, 71, 1000, 2000], [7, 70, 9500, 9900]]),
+            ('maxMap(n)', [[1, {'Hull': 1000.0, 'Bridge': 40.0}]]),
+            ("max(if(mapContains(n, 'hull')", [[1] + [1000.0] * 8]),
             ('producer_health', [{'run': 'run-1', 'last': self.last, 'ended': self.ended}]),
             ("s['weapon']", self.hits or [[1.0, 1, 2, 'phasers', 30.0, 30.0, 0.0, 4, 0, 0, 0, 0],
                              [2.0, 1, 3, 'torpedo', 70.0, 20.0, 50.0, 0, 0, 0, 0, 9]]),
@@ -1423,7 +1427,7 @@ class Battle(unittest.TestCase):
         self.assertEqual(d['tally']['torpedoes'], [2, 1])
         self.assertEqual([m[1] for m in d['marks']], ['ship.lost', 'player.leave', 'ship.left'])
         said = ' '.join(f[0] for f in d['findings'])
-        for part in ('Galaxy 1 did the most damage: 100, 100 %', '1 ship lost, the first after 50 s (Akira 2)',
+        for part in ('Ann (Galaxy) did the most damage: 100, 100 %', '1 ship lost, the first after 50 s: Player 2 (Akira)',
                      '1 of 2 torpedoes', 'worst took 40 ms'):
             self.assertIn(part, said)
 
@@ -1439,6 +1443,47 @@ class Battle(unittest.TestCase):
         d = battle.Battles(self.path, self.ask).get('run-1')
         self.assertEqual((d['modded'], d['players'][1]['classes']), ('', ['Akira']))
         self.assertTrue(battle.public(d)['systems'])
+
+    def test_a_long_flight_is_read_in_parts(self):
+        self.game = 7300.0
+        b = battle.Battles(self.path, self.ask)
+        d = b.get('run-1', -1.0, 3)
+        self.assertEqual((d['parts'], d['part'], d['long'], d['whole']), (12, 3, 600, 7300.0))      # the short rest is in the last
+        self.assertTrue(any("event = 'hit'" in q and 'game_time > 1800.0 AND game_time <= 2400.0' in q for q in self.asked))
+        self.assertEqual(d['ships'][0]['rows'][0][10], 50.0)                # hurt already, and 100 % is of the whole flight
+        self.assertEqual(d['systems'][1][0], [0.0, {'Hull': 50.0, 'Bridge': 100.0}])
+        self.assertEqual([b.get('run-1', -1.0, p)['part'] for p in (None, 0, 99)], [0, 0, 11])
+        self.assertEqual(b.get('run-1', -1.0, 11)['long'], 700)
+        self.last, self.ended, self.asked[:] = time.time(), 0, []
+        d = battle.Battles(self.path, self.ask).get('run-1')                # live: the last minutes
+        self.assertEqual((d['live'], d['part'], d['long']), (True, None, 600))
+        self.assertTrue(any("event = 'hit'" in q and 'game_time > 6700.0' in q for q in self.asked))
+        self.assertEqual([web.part_of(x) for x in ('3', '', '-1', 'x', '1234567')], [3, None, None, None, None])
+
+    def test_people_are_numbered_and_captains_named(self):
+        self.assertEqual(battle.crew([[1, 70, 0, 50], [2, 71, 0, 50], [7, 70, 60, 90], [9, 72, 60, 90]],
+                                     [[70, 'Cap1', 0, 55], [72, '#0123456789abcdef', 60, 90]], {2: 'Ann', 7: 'Ann'}),
+                         {1: ('Cap1', 0), 2: ('', 1), 7: ('', 1), 9: ('Captain', 0)})
+        ships = {1: {'player': 1}, 2: {'player': 2}, 3: {'player': 3}}
+        men = [{'key': k, 'slot': k, 'classes': [c], 'captain': who, 'person': 0} for k, who, c in ((1, 'Cap1', 'Akira'), (2, '', 'Akira'), (3, 'Cap1', 'Galaxy'))]
+        got = battle.together(men, ships)
+        self.assertEqual([(p['key'], p['slot'], p['classes']) for p in got], [(1, 3, ['Akira', 'Galaxy']), (2, 2, ['Akira'])])
+        self.assertEqual(ships[3]['player'], 1)
+
+    def test_a_persons_name_leaves_the_scoreboard_for_everybody(self):
+        path = os.path.join(os.path.dirname(self.path), 'server.log')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join('[00:00:%02d.0] [INFO] [%s] %s' % x for x in (
+                (1, 'handshake', 'slot=12 player name: John Doe'), (2, 'game', 'slot=12 ship initialized: Galaxy (species=3)'),
+                (3, 'game', 'slot=15 player name: Cap14'), (4, 'game', 'slot=15 ship initialized: Akira (species=1)'),
+                (5, 'combat', 'John Doe fired torpedo -> Cap14 (ammo 9)'), (6, 'combat', 'torpedo hit: John Doe -> Cap14, 50.0 dmg'),
+                (7, 'combat', 'Cap14 destroyed by torpedo from John Doe'))) + '\n')
+        c = scoreboard.by_server_log(scoreboard.Logs(os.path.dirname(path), 'server.log'))
+        self.assertEqual((c['who']['John Doe']['kills'], c['who']['John Doe']['hits'], c['who']['John Doe']['shots']), (1, 1, 1))
+        shown = web.public({'scoreboard': {'sessions': [{'count': c}]}})['scoreboard']['sessions'][0]['count']
+        self.assertNotIn('Doe', json.dumps(shown))
+        self.assertIn('Cap14', shown['who'])
+        self.assertIn('Player 1 in a Galaxy on Cap14', json.dumps(shown))
 
     def test_one_that_is_over_is_asked_for_once_and_a_live_one_again(self):
         b = battle.Battles(self.path, self.ask)
@@ -1515,7 +1560,10 @@ class Battle(unittest.TestCase):
 
     def test_who_flew_and_what_the_line_carried(self):
         d = battle.Battles(self.path, self.ask).get('run-1')
-        self.assertEqual([p['who'] for p in d['players']], ['Ann', ''])
+        self.assertEqual([p['who'] for p in d['players']], ['Ann', 'Player 2'])
+        self.assertEqual([p['who'] for p in battle.public(d)['players']], ['Player 1', 'Player 2'])
+        self.bots = True
+        self.assertEqual([p['who'] for p in battle.public(battle.Battles(self.path, self.ask).get('run-1'))['players']], ['Cap1', 'Player 1'])
         for shown in (d, web.scrub(battle.public(d))):
             self.assertEqual((shown['net'][0]['bytes_in'], shown['net'][0]['bytes_out']), (500.0, 900.0))
         self.assertNotIn('Ann', json.dumps(battle.public(d)))
@@ -1530,13 +1578,13 @@ class Battle(unittest.TestCase):
         self.name = 'Someone'
         b = battle.Battles(self.path, self.ask)
         d = b.get('run-1')
-        self.assertIn('Someone 1 did the most damage', d['findings'][0][0])
-        self.assertIn('Galaxy 1 did the most damage', battle.public(d)['findings'][0][0])
+        self.assertIn('Ann (Galaxy) did the most damage', d['findings'][0][0])
+        self.assertIn('Player 1 (Galaxy) did the most damage', battle.public(d)['findings'][0][0])
         self.assertNotIn('Someone', json.dumps(battle.public(d)))
         report = {'run': 'run-1', 'findings': d['findings'], 'plain': battle.public(d)['findings']}
         snap = {'battles': {'runs': [], 'report': report}}
-        self.assertNotIn('Someone', json.dumps(web.public(snap)))
-        self.assertIn('Someone', json.dumps(snap))                          # the board's own copy is left alone
+        self.assertNotIn('Ann', json.dumps(web.public(snap)))
+        self.assertIn('Ann', json.dumps(snap))                          # the board's own copy is left alone
 
 
 class Designs(unittest.TestCase):

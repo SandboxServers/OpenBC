@@ -166,6 +166,13 @@ developers' note. What it claims has to be true; only the scenery is made up. No
 A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. For a pull request that
 is still open GitHub's word counts, so `open` may stay until the entry is touched again. Merged ones without an entry are listed on the page.
 
+## Long and full battles
+
+A flight of more than twenty minutes is read and shown in parts of ten; a live one shows its last ten. Everything counted on the
+page is of that part and says so, while 100 % of a ship is the most it had in the whole flight. Up to 16 seats can be told
+apart: eight colours, hollow from the ninth seat on, with the name beside it. Without a sign-in our own captains go by their names, since
+their programs tell them, and whoever else is there is Player 1, Player 2: on the battle page and on the scoreboard.
+
 ## Telemetry health
 
 `#telemetry`, opened from Fleet: the flights that sent in the last day, and whether what each program

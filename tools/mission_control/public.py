@@ -317,7 +317,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 since = number(query.get('since', '-1').split('.')[0])          # whole seconds, so that all who watch share one answer
                 since = -1.0 if since is None else float(since)
-                body = of.once((path, run, since), 3, lambda: self.battle(of.battles.get(run, since)))
+                part = web.part_of(query.get('part', ''))
+                body = of.once((path, run, since, part), 3, lambda: self.battle(of.battles.get(run, since, part)))
         except (RuntimeError, TimeoutError, ValueError):
             return self.say(503, {'error': 'busy just now, try again in a moment'})
         return self.send(200, body, packed=True) if body else self.say(404, {'error': 'this flight told of no ships'})
