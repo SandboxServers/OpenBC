@@ -33,10 +33,12 @@ Then, in this folder:
 
 Put these two lines into `.env` beside `compose.yaml`, then `docker compose up -d`:
 
-    OPENBC_BIND=0.0.0.0
+    OPENBC_BIND=<the host's own LAN address>
     OPENBC_PUBLIC=yes
 
-Apply the network rules first (below), and forward the four UDP ports to the host.
+Bind them to that one address, not to all: other programs on the host, such as games of a test
+farm, then cannot reach them over another. Apply the network rules first (below), and forward the
+four UDP ports to that address.
 
 ## Settings
 

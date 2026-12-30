@@ -70,9 +70,9 @@ for s in $pending; do
     [ -n "$(running_on $s)" ] || continue
     [ "$(people_on $s)" != 0 ] || continue
     if [ "$anyway" = --anyway ]; then
-        rcon $s say "This server restarts for an update in a moment." >/dev/null && told="$told $s" || true
+        rcon $s say "This server restarts for an update in a moment. It is back in about a minute." >/dev/null && told="$told $s" || true
     else
-        rcon $s say "This server restarts for an update when this round ends." >/dev/null ||
+        rcon $s say "This server restarts for an update when this round ends. It is back in about a minute." >/dev/null ||
             { echo "not updated: people on $s (or it does not answer), and they cannot be told. --anyway updates all the same" >&2; exit 1; }
         told="$told $s"
     fi
@@ -99,7 +99,7 @@ while :; do
             left="$left $s"
             # for those who came in since, every two minutes
             [ $((waited % 120)) -ge "$poll" ] || [ $waited = 0 ] ||
-                rcon $s say "This server restarts for an update when this round ends." >/dev/null || true
+                rcon $s say "This server restarts for an update when this round ends. It is back in about a minute." >/dev/null || true
         fi
     done
     pending=$left

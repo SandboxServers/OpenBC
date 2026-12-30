@@ -36,7 +36,7 @@ case $port in 22211) n=dm ;; 22212) n=tdm ;; 22213) n=uvn ;; 22214) n=def ;; esa
 case "$1" in
     players) i=0; while [ $i -lt "$(cat "$s/people-$n")" ]; do echo "player P$i"; i=$((i+1)); done
              echo "captain Captain" ;;
-    say) echo "say $n" >> "$s/log" ;;
+    say) echo "say $n" >> "$s/log"; shift; echo "$*" >> "$s/lines" ;;
     status) left=$(cat "$s/ends-$n"); echo $((left - 1)) > "$s/ends-$n"
             if [ "$left" -le 1 ]; then echo "round ended"; else echo "round running, 60 s of 1200 left"; fi ;;
 esac
@@ -61,6 +61,7 @@ grep -q '^OPENBC_TAG_BEFORE=old' "$t/.env" || fail "the way back is not noted"
 
 reset; echo 2 > "$t/s/people-tdm"; echo 3 > "$t/s/ends-tdm"
 run new || fail "a round to wait for: $(cat "$t/s/out")"
+grep -q 'back in about a minute' "$t/s/lines" || fail "not told that the server comes back"
 on tdm new
 [ "$(grep -n 'say tdm' "$t/s/log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'up tdm' "$t/s/log" | cut -d: -f1)" ] || fail "not told first"
 [ "$(cat "$t/s/ends-tdm")" = 0 ] || fail "did not wait for the round's end"
@@ -70,7 +71,9 @@ reset; echo 1 > "$t/s/people-uvn"; touch "$t/s/norcon"
 ! run new || fail "updated over people it cannot tell"
 for n in dm tdm uvn def; do on $n old; done
 grep -q '^OPENBC_TAG=old' "$t/.env" || fail "a refused update changed .env"
+rm -f "$t/s/norcon" "$t/s/lines"
 run new --anyway || fail "--anyway"
+grep -q 'back in about a minute' "$t/s/lines" || fail "the last word does not say it comes back"
 for n in dm tdm uvn def; do on $n new; done
 
 reset; echo 1 > "$t/s/people-def"; echo 99999 > "$t/s/ends-def"
