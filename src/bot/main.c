@@ -1112,6 +1112,15 @@ int main(int argc, char **argv)
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
     }
+    for (int side = 0; g_deck && side < 2; side++) {
+        int all[BC_MAX_SHIPS];
+        const int wanted = g_teams ? side : g_team;
+        if (bot_menu_ships(&g_reg, g_side0, wanted, all) == 0) {
+            fprintf(stderr, "openbc-bot: no ship to deal for side %d: nothing in %s is of "
+                    "the faction \"%s\", or everything is\n", wanted, g_data, g_side0);
+            return 1;
+        }
+    }
     if (!game_dir && !g_captain && !bot_answers_load(&g_answers, answers)) {
         fprintf(stderr, "openbc-bot: cannot load %s\n", answers);
         return 1;

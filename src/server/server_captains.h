@@ -26,9 +26,11 @@ bool bc_captains_change(int seats);
 
 /* Run the captains' program, against the server on this port. exe_of: the server's
  * own path, beside which the program is; data: the ship data's folder, or NULL; side0:
- * the faction side 0 flies, NULL or empty for any. */
+ * the faction side 0 flies, NULL or empty for any; a name with a quote or a backslash
+ * cannot be handed on, and no captains start then. seed: of their ways, 0 to take one
+ * from the clock at each start. */
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
-                       bool teams, const char *side0);
+                       bool teams, const char *side0, u32 seed);
 
 /* The captains' program: openbc-bot beside the server's own file. */
 void bc_captains_program(const char *exe_of, char *out, size_t cap);

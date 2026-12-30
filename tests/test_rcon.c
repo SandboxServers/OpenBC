@@ -217,9 +217,14 @@ TEST(a_secret_file_is_read_without_its_line_end)
     f = fopen(file, "wb");
     fclose(f);
     const bool empty = bc_rcon_secret(file, got, &len) != NULL && len == 0;
+    f = fopen(file, "wb");                  /* the longest there is, and a byte more */
+    for (int i = 0; i < BC_RCON_SECRET_MAX; i++) fputc('s', f);
+    fputs("\r\nX", f);
+    fclose(f);
+    const bool more = bc_rcon_secret(file, got, &len) != NULL && len == 0;
     remove(file);
     const bool missing = bc_rcon_secret(file, got, &len) != NULL;
-    ASSERT(good && too_short && empty && missing);
+    ASSERT(good && too_short && empty && more && missing);
 }
 
 TEST(a_right_command_is_done_and_the_next_one_too)
@@ -317,7 +322,7 @@ TEST(rubbish_is_not_obeyed)
     ASSERT(come(&c));
     say_line(&c, much, (int)sizeof(much));           /* a line without an end */
     char rest[64];
-    ASSERT(take(c.s, rest, sizeof(rest)) <= 0 && g_ran == 0);   /* closed, or reset */
+    ASSERT(take(c.s, rest, sizeof(rest)) == 0 && g_ran == 0);   /* closed, or reset */
     SHUT(c.s);
     bc_rcon_stop();
 }
@@ -356,6 +361,27 @@ TEST(who_stalls_holds_nobody_up)
     bc_rcon_stop();
 }
 
+static void unheard(void *ctx, const char *line)
+{
+    (void)ctx;
+    (void)line;
+}
+
+TEST(a_password_is_not_logged_and_a_long_command_is_not_cut)
+{
+    char out[64];
+    bc_admin_logged("passwordPUBLIC_SAMPLE", out, sizeof(out));    /* a tab was taken out */
+    ASSERT(strcmp(out, "password ...") == 0);
+    bc_admin_logged("password", out, sizeof(out));
+    ASSERT(strcmp(out, "password") == 0);
+    char line[600];
+    memset(line, ' ', sizeof(line));
+    memcpy(line, "restart", 7);
+    line[sizeof(line) - 2] = 'x';
+    line[sizeof(line) - 1] = '\0';
+    ASSERT(!bc_admin_do(line, unheard, NULL));
+}
+
 TEST_MAIN_BEGIN()
     bc_log_init(LOG_ERROR, NULL);
     if (!bc_net_init()) return 1;
@@ -367,4 +393,5 @@ TEST_MAIN_BEGIN()
     RUN(nothing_can_be_said_again);
     RUN(rubbish_is_not_obeyed);
     RUN(who_stalls_holds_nobody_up);
+    RUN(a_password_is_not_logged_and_a_long_command_is_not_cut);
 TEST_MAIN_END()

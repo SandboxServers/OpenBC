@@ -1637,6 +1637,11 @@ class RealGames(unittest.TestCase):
             self.assertGreater(gamma['falls'][1], 2000)
             self.assertIsNone(gamma['ships_left'])
             self.assertGreater(gamma['left'], 0)
+        with tempfile.TemporaryDirectory() as d:                                               # the reserve without the handlers
+            self.write(d, 'beta', 1020, [4010000 - 170 * i for i in range(31)], handlers=0)
+            self.write(d, 'gamma', 1020, [10000] * 31, handlers=4)
+            self.record(d)
+            self.assertEqual([(g['fix'], g['reserve']) for g in self.view.read(d)['games']], [(False, True), (True, False)])
         close = [[t, 1000 - 10 * (t > 50) - 10 * (t > 60)] for t in range(100)]
         self.assertEqual(self.view.falls(close, [50, 60], 0), [20, 0])                         # none counted twice
 
