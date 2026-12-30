@@ -1,4 +1,4 @@
-# SENSE-03: In a nebula a ship is seen half as far. A ship that only watches from inside one is not limited so. Players cannot launch probes in multiplayer. Scans are not tried.
+# SENSE-03: A nebula bends the distance sensors measure, through a fault of the original: a ship may be lost at half range or seen much farther. Our server's ships and captains now do the same.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-03
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Flown without moves, original host, 3 each on a lab node: target in the nebula lost at 1167 (rangewatch), open space at 2407 (rangeopen); watcher in the nebula kept a ship from 2200 to 2887 (rangeinfar). nebula1's pairs on both servers used 'beside' moves, which do not dependably update sensor lists: like for like only. Probe button greyed (ScienceMenuHandlers.py). To do: flown pairs on ours, scans
+Source: SetClass::GetDistance adds (factor-1) x the part inside, per nebula; SphereDistanceModifier::ModifyDistance takes one length from the far end, so the part can be negative. Flown on the original, map 5 at 0.5: target in the nebula lost at 1167 (formula 1158), watcher inside kept a ship to 2887 (formula: never lost); scene nebula7 3 flights: from the middle a ship 5000 away is identified, the reverse sees nothing. Server: bc_world_seen_distance, tests with computed numbers (work/nebula-rule). Probe button greyed. To do: factor 2 flown; a server-flown ship seen flying; scans
 
 **Note:** Only maps 5 and 6 have nebulae. A watcher inside read ships in range even at 5000; why is not known
 
