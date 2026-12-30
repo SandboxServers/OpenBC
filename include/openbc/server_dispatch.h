@@ -100,8 +100,9 @@ void bc_check_time_limit(void);
 /* End the round for everybody, with one of the BC_END_REASON_ numbers. */
 void bc_end_round(i32 reason, const char *why);
 
-/* The owner's: the round ends, if it has not, and the next begins at once. */
-void bc_restart_round(const char *why);
+/* The owner's: the round ends, if it has not, and the next begins at once. True if it
+ * has to wait first, for a ship in warp. */
+bool bc_restart_round(const char *why);
 
 /* What the mission's script settles about the limit, whatever was asked for: Mission5
  * has no score limit. Call once the map is known; true if that changed the setting. */

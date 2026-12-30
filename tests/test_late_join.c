@@ -180,9 +180,22 @@ TEST(a_warp_takes_the_ship_to_another_place)
     memset(&g_world, 0, sizeof(g_world));
 }
 
-/* A change of map waits for whoever is in warp, their game would stop for good; and
- * nobody can hold a round up by warping on. */
-TEST(a_change_of_map_waits_for_a_ship_in_warp)
+/* A ship taken in mid-warp stops its player's game, so every new round waits. */
+static void warper(int slot, u8 place)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    p->state = PEER_IN_GAME;
+    p->has_ship = true;
+    p->ship.alive = true;
+    p->ship.place = place;
+}
+
+static void seconds(int n)
+{
+    for (int i = 0; i < n; i++) bc_next_round_tick(1.0f);
+}
+
+TEST(a_new_round_waits_for_a_ship_in_warp)
 {
     one_ship();
     mission1();
@@ -192,38 +205,60 @@ TEST(a_change_of_map_waits_for_a_ship_in_warp)
     ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
     g_system_index = 8;
     ASSERT(bc_rotation_set("8,1,9", false, why, sizeof(why)));
-    bc_peer_t *p = &g_peers.peers[1];
-    p->state = PEER_IN_GAME;
-    p->has_ship = true;
-    p->ship.alive = true;
-    bc_next_round_tick(20.0f);
 
-    p->ship.place = BC_PLACE_WARPING;
-    bc_restart_round("test");
-    ASSERT_EQ_INT(8, g_system_index);
-    bc_next_round_tick(8.0f);
-    ASSERT_EQ_INT(8, g_system_index);
-    p->ship.place = 1;                          /* out of warp */
-    bc_next_round_tick(1.0f);
-    bc_next_round_tick(8.0f);
-    ASSERT_EQ_INT(8, g_system_index);           /* its game is given a while */
-    bc_next_round_tick(2.0f);
+    warper(1, 0);                               /* nobody warps: at once */
+    ASSERT(!bc_restart_round("test"));
     ASSERT_EQ_INT(1, g_system_index);
+    g_system_index = 8;
+    ASSERT(bc_rotation_set("8,1,9", false, why, sizeof(why)));
 
-    p->state = PEER_IN_GAME;
-    p->has_ship = true;
-    p->ship.alive = true;
-    p->ship.place = BC_PLACE_WARPING;           /* and never out of it */
-    bc_restart_round("test");
-    ASSERT(g_game_ended);
-    for (int i = 0; i < 31; i++) bc_next_round_tick(1.0f);
-    ASSERT(!g_game_ended);                      /* the round came all the same */
-    ASSERT_EQ_INT(1, g_system_index);           /* on the map they know */
+    warper(1, BC_PLACE_WARPING);
+    ASSERT(bc_restart_round("test"));
+    seconds(8);
+    ASSERT_EQ_INT(8, g_system_index);
+    warper(1, 1);                               /* out of warp */
+    seconds(9);
+    ASSERT_EQ_INT(8, g_system_index);           /* its game is given a while */
+    seconds(2);
+    ASSERT_EQ_INT(1, g_system_index);
+    ASSERT(!g_game_ended);
 
     ASSERT(bc_rotation_set("", false, why, sizeof(why)));
-    bc_next_round_tick(20.0f);
+    warper(1, BC_PLACE_WARPING);                /* the same map waits as well */
+    ASSERT(bc_restart_round("test"));
+    ASSERT(g_game_ended);
+    seconds(30);
+    warper(1, 0);
+    seconds(4);
+    ASSERT(g_game_ended);
+    seconds(2);                                 /* after 30 s, 5 will do */
+    ASSERT(!g_game_ended);
     memset(&g_world, 0, sizeof(g_world));
     g_system_index = 1;
+}
+
+TEST(who_warps_on_and_on_is_removed_for_the_new_round)
+{
+    one_ship();
+    mission1();
+    warper(1, BC_PLACE_WARPING);
+    warper(2, 0);
+    ASSERT(bc_restart_round("test"));
+    for (int s = 0; s < 89; s++) {              /* 1: 8 s in warp, 2 s out, again */
+        warper(1, s % 10 < 8 ? BC_PLACE_WARPING : 0);
+        if (s == 85) warper(2, BC_PLACE_WARPING);       /* once: not removed */
+        seconds(1);
+        ASSERT(g_game_ended);
+    }
+    ASSERT(g_peers.peers[1].state >= PEER_IN_GAME);
+    warper(1, BC_PLACE_WARPING);
+    seconds(2);
+    ASSERT(g_peers.peers[1].state < PEER_IN_GAME);
+    ASSERT(g_peers.peers[2].state >= PEER_IN_GAME);
+    ASSERT(g_game_ended);                       /* 2 is still on the way */
+    warper(2, 0);
+    seconds(6);
+    ASSERT(!g_game_ended);
 }
 
 /* How many announcements (0x17) of the player with that number wait in a seat's
@@ -3800,7 +3835,8 @@ TEST(a_captains_wreck_from_the_restart_burns_no_longer_than_any)
 }
 
 TEST_MAIN_BEGIN()
-    RUN(a_change_of_map_waits_for_a_ship_in_warp);
+    RUN(a_new_round_waits_for_a_ship_in_warp);
+    RUN(who_warps_on_and_on_is_removed_for_the_new_round);
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
     RUN(other_capitals_do_not_take_over_a_score);
