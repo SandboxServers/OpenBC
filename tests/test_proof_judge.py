@@ -229,6 +229,42 @@ def test_same_machine():
         assert rows() == [grader.ELSEWHERE, "PROVEN"]
 
 
+def test_near():
+    """Undrawn runs of the drawn originals' machine come first, whatever would be found."""
+    runs = {"p[de]": ["d0", "d1", "d2"], "pu": ["a0", "a1", "a2", "b0", "b1", "b2"]}
+
+    def counted(root, pattern, scene, each=3):
+        return runs[pattern][:each], []
+
+    def load(folder):
+        return [], {"machine": "there" if folder.startswith("a") else "here"}
+
+    asked = []
+    with tempfile.TemporaryDirectory() as top, \
+            mock.patch.object(proof_judge, "counted", counted), \
+            mock.patch.object(grader, "load", load), \
+            mock.patch.object(grader, "drawn_baseline", lambda *a: None):
+        for n, word in enumerate(("PROVEN", "NOT PROVEN", "UNDECIDED")):
+            book = os.path.join(top, str(n))
+            with mock.patch.object(proof_judge, "judge",
+                                   lambda d, u, repeat: asked.append(u) or (word, "")), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                proof_judge.main([top, "shields", "--book", book])
+        assert asked == [["b0", "b1", "b2"]] * 3, asked
+        assert proof_judge.near(top, "shields", [], 3)[0] == ["a0", "a1", "a2"]
+        runs["pu"] = ["a0", "a1", "a2", "b0"]
+        assert proof_judge.near(top, "shields", runs["p[de]"], 3)[0] == ["b0", "a0", "a1"]
+        # a row marked superseded no longer stands for its scene
+        book = os.path.join(top, "old")
+        with open(book, "w", encoding="utf-8") as f:
+            f.write("shields\t03:00\tNOT PROVEN\tsuperseded: judged again; hull\t\n")
+        runs["pu"] = ["b0", "b1", "b2"]
+        with mock.patch.object(proof_judge, "judge", lambda d, u, repeat: ("PROVEN", "")), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            proof_judge.main([top, "shields", "--book", book])
+        assert "shields PROVEN" in out.getvalue(), out.getvalue()
+
+
 def test_repeat():
     """--six: the same difference in two undrawn runs, not one run's DIFFERENT."""
     speed, path = (3, "alpha sees points of 2"), (4, "beta sees Alpha's path")
@@ -259,7 +295,7 @@ def main():
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
              test_six, test_repeat,
-             test_same_machine]
+             test_same_machine, test_near]
     for test in tests:
         test()
         print("ok  ", test.__name__)
