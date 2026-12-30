@@ -148,6 +148,14 @@ A change both branches have word for word is no clash, nor is white space or a l
 branch whose code is all in main or the collecting branch already is listed as superseded. Not seen: what is not committed, what
 stands outside every function, and changes in different functions that need each other.
 
+## Flying, or only not here yet
+
+To the scheduler a flight is under way until its recording has arrived. "Flying" on the pages means that the game runs. For the
+rest a job in `status.json` may carry `stage`: `{"stage": "flying" | "packing" | "waiting" | "sending" | "held", "since": unix time,
+"sent" and "bytes", "why"}`; all but the first are shown as ended, with where the recording is. Where a machine says no stage, a flight
+far past its usual time is shown as overdue, not as flying: its game may hang or have ended long ago. A flight that ended is
+done here once its recording has arrived; whether somebody judged it is not known here.
+
 ## The captain's log
 
 `static/captains-log.md` is the story of the project, written by hand and shown at `#log`. **Every pull request gets an

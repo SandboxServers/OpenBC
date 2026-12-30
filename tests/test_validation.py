@@ -268,6 +268,11 @@ def screen_cases():
             validation.validation_screen.screen_of_run(e, named)
             for e in ("fights-c/x1-stock", "lab: fights-c, x1-stock and x1-ours",
                       "x1-stock", "fights-d/y1-stock")] == ["", "", "drawn", "drawn"], named
+        yield "a flight missing where it is written is not borrowed from another folder named", \
+            validation.validation_screen.screen_of_run(
+                "fights-c/x1-stock, fights-a/x1-ours", named) == "" \
+            and validation.validation_screen.flights_of(
+                "fights-c/x1-stock, fights-a/x1-ours", named)[1], named
         yield "a note's words are no flights", validation.validation_screen.screen_of_run(
             "fights-d/y1-stock; tools/stock_controls.py: 403 on ours, 404 on stock", named) \
             == "drawn", ""

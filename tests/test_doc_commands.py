@@ -2,9 +2,14 @@
 """Every command the manual shows: its program is where the build pages put it, the page
 says how to build it, and the program or script has the options the command gives it.
 """
-import ast
+import argparse
+import contextlib
+import functools
+import importlib.util
+import io
 import os
 import re
+import sys
 import unittest
 
 from test_docs_pages import ROOT, pages
@@ -15,6 +20,11 @@ SHELLS = ('', 'bash', 'sh', 'shell', 'console', 'powershell', 'pwsh', 'bat', 'cm
 # or what build-from-source.md copies there
 BUILT = {f'./build/openbc-{p}': p for p in ('server', 'bot', 'replay', 'hash')}
 IN_FOLDER = {f'.\\openbc-{p}.exe': p for p in ('server', 'bot')}
+# the lab is Windows: the programs where a Windows build left them
+LAB = {f'<bin-folder>\\openbc-{p}.exe': p for p in ('server', 'bot', 'replay')}
+LAB_BUILD = r'PLATFORM=Windows|unit-and-integration-tests\.md#build|build-the-lab\.md'
+# scripts with subcommands: each command is read by the script's own parser
+PARSED = ('tools/farm/farm.py', 'tools/telemetry/store.py')
 SOURCES = {'server': 'src/server/main.c', 'bot': 'src/bot/main.c', 'replay': 'src/bot/replay.c',
            'hash': 'tools/manifest.c'}
 
@@ -43,7 +53,7 @@ def shown(text):
 
 
 def words(command):
-    return re.findall(r'"[^"]*"|<[^>]*>|[^\s"<]+', command)
+    return re.findall(r'(?:"[^"]*"|<[^>]*>|[^\s"<])+', command)
 
 
 def dashed(rest):
@@ -65,51 +75,62 @@ def script_text(path):
     return text
 
 
-def farm_commands():
-    """farm.py's commands -> the options each one cannot do without."""
-    tree = ast.parse(read('tools', 'farm', 'farm.py'))
-    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'main')
-    needed = {}                                     # a name in main() -> required options
-    for node in ast.walk(main):
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
-            calls = [c for c in ast.walk(node.value) if isinstance(c, ast.Call)
-                     and getattr(c.func, 'id', '') == 'arg']
-            needed[node.targets[0].id] = [
-                c.args[0].value for c in calls
-                if any(k.arg == 'required' and k.value.value for k in c.keywords)]
-    found = {}
-
-    def take(names, args):
-        for name in names:
-            found[name] = [o for a in args if isinstance(a, ast.Name) for o in needed.get(a.id, [])
-                           ] + [o for a in args if isinstance(a, ast.Starred)
-                                for o in needed.get(getattr(a.value, "id", ""), [])]
-
-    loops = set()
-    for node in ast.walk(main):
-        if isinstance(node, ast.For):
-            for call in ast.walk(node):
-                if isinstance(call, ast.Call) and getattr(call.func, 'id', '') == 'command':
-                    loops.add(call)
-                    take([e.value for e in node.iter.elts], call.args[1:])
-    for call in ast.walk(main):
-        if isinstance(call, ast.Call) and getattr(call.func, 'id', '') == 'command' \
-                and call not in loops:
-            take([call.args[0].value], call.args[1:])
-    return found
+class Caught(Exception):
+    pass
 
 
-def wrong(command, page, farm):
+@functools.lru_cache(maxsize=None)
+def parser_of(script):
+    """The argument parser a script's main() builds, taken at the moment it would read."""
+    folder = os.path.join(ROOT, os.path.dirname(script))
+    spec = importlib.util.spec_from_file_location(
+        'shown_' + os.path.basename(script)[:-3], os.path.join(ROOT, script))
+    module = importlib.util.module_from_spec(spec)
+    before, read_args = sys.path[:], argparse.ArgumentParser.parse_args
+
+    def take(parser, *args, **kwargs):
+        raise Caught(parser)
+
+    try:
+        sys.path[:0] = [folder, os.path.join(ROOT, 'tools')]
+        spec.loader.exec_module(module)
+        argparse.ArgumentParser.parse_args = take
+        module.main([])
+    except Caught as caught:
+        return caught.args[0]
+    finally:
+        argparse.ArgumentParser.parse_args, sys.path[:] = read_args, before
+    raise AssertionError(f'{script} read no arguments')
+
+
+def refused(script, args):
+    """What the script's parser says against these arguments, or None."""
+    if {'-h', '--help'} & set(args):
+        return None
+    # a placeholder stands for something that would be accepted, also where a number goes
+    args = [re.sub(r'<[^>]*>', '1', a.strip('"')) for a in args]
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+            parser_of(script).parse_args(args)
+    except SystemExit:
+        return said.getvalue().strip().split('error: ')[-1]
+    return None
+
+
+def wrong(command, page):
     """What is wrong with one command line of a page, as a list."""
     parts = words(command)
     first, found = parts[0], []
-    program = BUILT.get(first) or IN_FOLDER.get(first)
+    program = BUILT.get(first) or IN_FOLDER.get(first) or LAB.get(first)
     if re.search(r'(^|[/\\>])openbc-(server|bot|replay|hash)(\.exe)?$', first):
         if not program:
             return [f'{first}: not a path the build pages give']
         if first in BUILT and program != 'server' and not re.search(
                 rf'\bmake\b[^\n`]*\b({program}|all)\b', page):
             found.append(f'{first}: the page does not say how to build it (make {program})')
+        if first in LAB and not re.search(LAB_BUILD, page):
+            found.append(f'{first}: the page does not say how to build for Windows')
         source = read(*SOURCES[program].split('/'))
         found += [f'{first} has no option {o}' for o in dashed(parts[1:]) if f'"{o}"' not in source]
         return found
@@ -126,37 +147,45 @@ def wrong(command, page, farm):
         text = script_text(script)
         found += [f'{script} has no option {o}' for o in dashed(rest)
                   if not re.search(rf'''["']{re.escape(o)}["']''', text) and o != '--help']
-        if script == 'tools/farm/farm.py' and rest and '--help' not in rest:
-            if rest[0] not in farm:
-                return found + [f'farm.py has no command {rest[0]}']
-            found += [f'farm.py {rest[0]} needs {o}' for o in farm[rest[0]] if o not in dashed(rest)]
+        if script in PARSED:
+            why = refused(script, rest)
+            if why:
+                found.append(f'{script}: {why}')
     return found
 
 
 class Commands(unittest.TestCase):
     def test_every_command_shown(self):
-        farm, bad, seen = farm_commands(), [], 0
+        bad, seen = [], 0
         for name, text in manual():
             for command in shown(text):
                 seen += 1
-                bad += [f'{name}: {what}' for what in wrong(command, text, farm)]
+                bad += [f'{name}: {what}' for what in wrong(command, text)]
         self.assertEqual(bad, [], '\n' + '\n'.join(bad))
         self.assertGreater(seen, 100)
 
     def test_it_sees_what_is_wrong(self):
-        farm = farm_commands()
-        self.assertIn('--state', farm['resume'])
-        self.assertIn('--dir', farm['local'])
+        farm = 'python tools/farm/farm.py '
         for command in ('openbc-server --no-master', 'build/openbc-server',
                         './build/openbc-server --no-such', './build/openbc-bot --join x',
+                        r'<bin-folder>\openbc-replay.exe --in x',
                         'python tools/no_such.py', 'python tools/validation_pages.py --no-such',
-                        r'python tools\farm\farm.py resume <name>',
-                        'python tools/farm/farm.py fly --state <farm>'):
-            self.assertTrue(wrong(command, 'make server', farm), command)
+                        farm + 'resume <name>', farm + 'fly --state <farm>',
+                        # required, though declared in the command's own line
+                        farm + 'game --state <farm>',
+                        farm + 'bots --state <farm> --bin <b> --out <r> <tag>',
+                        # an option of another command
+                        farm + 'status --state <farm> --seeds 1-12',
+                        farm + 'resume <name> --state <farm> --only x',
+                        'python tools/telemetry/store.py ask'):
+            self.assertTrue(wrong(command, 'make server'), command)
         for command in ('./build/openbc-server --no-master --password=<text>',
-                        r'.\openbc-server.exe --console',
-                        'python tools/farm/farm.py resume <name> --state <farm>'):
-            self.assertEqual(wrong(command, 'make server', farm), [], command)
+                        r'.\openbc-server.exe --console', farm + 'status --state <farm>',
+                        farm + 'resume <name> --state <farm>',
+                        farm + 'kit <name> --state <farm> --out <o> --hours <n> --slots <n>',
+                        farm + 'game --state <farm> --from <lab-folder>'):
+            self.assertEqual(wrong(command, 'make server'), [], command)
+        self.assertEqual(wrong(r'<bin-folder>\openbc-server.exe --no-lan', 'PLATFORM=Windows'), [])
         self.assertEqual(list(shown('```bash\n# a note\nmake a && ./b -x \\\n  -y  # why\n```\n')),
                          ['make a', './b -x -y'])
 

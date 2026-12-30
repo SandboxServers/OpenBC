@@ -84,11 +84,14 @@ def flights_of(evidence, folders):
             ones = sorted(n for n in folders if fnmatch.fnmatchcase(n, name)) or [name]
         for one in ones:
             there = folders.get(one) or folders.get(one + "-client") or []
-            # the path as written settles it, else the folders the record names at all
-            best = [f for f in there
-                    if beside and ("/" + f.rsplit("/", 1)[0]).endswith("/" + beside)] \
-                or [f for f in there if any(f"/{r}/" in f for r in roots)]
-            if not best and not (beside or roots):     # the record names no folder at all
+            # the folder written for it, or beside the one before it, is where it has to
+            # be; the folders a record only mentions count where none was written
+            if beside:
+                best = [f for f in there
+                        if ("/" + f.rsplit("/", 1)[0]).endswith("/" + beside)]
+            elif roots:
+                best = [f for f in there if any(f"/{r}/" in f for r in roots)]
+            else:
                 best = there
             # one folder under two paths is one; two of one name cannot be told apart
             best = list({os.path.normcase(os.path.realpath(f)): f for f in best}.values())

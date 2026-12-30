@@ -239,6 +239,53 @@ def load(store, path, given=None, table="openbc.events"):
     return total
 
 
+def stored(store, run):
+    """How many rows of this flight's own programs the store holds, each counted once."""
+    return int(post(store, "SELECT uniqExact(proc, seq, ts) FROM openbc.events "
+                           "WHERE run = {run:String} AND source IN ('server', 'bot')",
+                    param_run=run) or 0)
+
+
+def lines_in(store, paths):
+    """The rows of these packed files, counted by the store (it unpacks what we need not)."""
+    total = 0
+    for path in paths:
+        with open(path, "rb") as f:
+            for part in joined(zstd_frames(f)):
+                total += post(store, "INSERT INTO openbc.counting FORMAT LineAsString", part,
+                              encoding="zstd", wait_end_of_query=1, async_insert=0)
+    return total
+
+
+def hand_in(store, paths, run, lines=None, **settings):
+    """Gets the rows of one flight's packed files into the store, none twice, however often it
+    is asked. lines: how many the files hold, if known; with that many there, nothing is sent.
+    Returns how many the store then holds."""
+    have = stored(store, run)
+    if lines is not None and have >= lines:
+        return have
+    def send(table):
+        for path in paths:
+            with open(path, "rb") as f:
+                for part in joined(zstd_frames(f)):
+                    post(store, f"INSERT INTO {table} FORMAT JSONEachRow", part, encoding="zstd",
+                         input_format_skip_unknown_fields=1, wait_end_of_query=1,
+                         async_insert=0, **settings)
+    if not have:        # nothing there to tell apart: as the files are
+        send("openbc.events")
+    else:               # a load that was cut off: only what is not there yet
+        send("openbc.incoming")
+        names = ", ".join(
+            row.split("\t")[0]
+            for row in post(store, "DESCRIBE TABLE openbc.events FORMAT TSVRaw").splitlines()
+            if not row.startswith("tier\t"))
+        post(store, f"INSERT INTO openbc.events ({names}) SELECT {names} FROM openbc.incoming "
+                    "WHERE run = {run:String} AND (proc, seq, ts) NOT IN (SELECT proc, seq, ts "
+                    "FROM openbc.events WHERE run = {run:String}) LIMIT 1 BY proc, seq, ts",
+             param_run=run, **settings)
+    return stored(store, run)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)

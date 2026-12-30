@@ -82,7 +82,12 @@ manifest() {
                GROUP BY run, proc, source, event
                UNION ALL
                SELECT run, proc, source, event, max(rows), toUInt64(0), min(first_seq), max(last_seq)
-               FROM openbc.manifest GROUP BY run, proc, source, event)
+               FROM openbc.manifest GROUP BY run, proc, source, event
+               UNION ALL
+               -- what an earlier check wanted, should its note in the manifest have failed
+               SELECT run, proc, source, event, max(rows_wanted), toUInt64(0), min(first_seq),
+                      max(last_seq)
+               FROM openbc.kept_seen GROUP BY run, proc, source, event)
          GROUP BY run, proc, source, event
          SETTINGS max_threads = 2" &&
     ask "INSERT INTO openbc.manifest (run, proc, source, event, rows, first_seq, last_seq)
