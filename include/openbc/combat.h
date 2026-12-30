@@ -215,6 +215,8 @@ bc_strike_t bc_combat_strike(const bc_ship_state_t *target, const bc_ship_class_
  * it misses. */
 typedef struct {
     f32 shields, hull;        /* strength of the hits, which is what earns points */
+    f32 again, again_radius;  /* the part of hull that hit once more, and its blast:
+                               * a hole of its own; 0 if nothing did */
     bc_vec3_t at;             /* where it came to the hull, or else to the shields,
                                * in the target's own frame */
     f32 radius;               /* of the blast at the hull; 0 if none got there */
