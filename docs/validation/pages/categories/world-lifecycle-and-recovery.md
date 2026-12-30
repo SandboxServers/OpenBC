@@ -10,7 +10,7 @@
 |---|---|---|---|
 | [SPAWN-03](../checks/SPAWN-03.md) | In progress | Recorded notes, no paired runs | A late joiner is now sent everyone's score as on the original. What the first moments look like to them is not compared yet. |
 | [SPAWN-04](../checks/SPAWN-04.md) | In progress | Measured in paired games, not complete | A late joiner is now told of torpedoes in flight. Held beams, tractors and pulse shots are still to be tried. |
-| [SPAWN-05](../checks/SPAWN-05.md) | In progress | Measured in paired games, not complete | A late joiner now sees holes shot into hulls. They have not been compared hole by hole, nor during a death. |
+| [SPAWN-05](../checks/SPAWN-05.md) | In progress | Measured in paired games, not complete | A late joiner sees holes shot into hulls, and joining while a destroyed ship is still there matches. Holes have not been compared one by one. |
 | [SPAWN-06](../checks/SPAWN-06.md) | In progress | Recorded notes, no paired runs | Our own test passes: the number of a lost ship brings no other ship. Not compared with the original. |
 | [SPAWN-07](../checks/SPAWN-07.md) | In progress | Recorded notes, no paired runs | Torpedoes of a player who leaves still hit, and nobody is credited, alike on both. A kill by such a torpedo is not tried. |
 | [SPAWN-08](../checks/SPAWN-08.md) | In progress | Measured in paired games, not complete | A newcomer taking a just-vacated seat can be invisible to others; ours now avoids this on purpose by resting the seat and removing the wreck. |
