@@ -3,7 +3,8 @@
 > **Status: Planned, mostly not built** (checked 2026-12-29). This page describes where modding is meant to go.
 > What works for a mod today: `--data DIR` for ship, weapon and map data of its own,
 > `--manifest FILE` (made with `openbc-hash generate`) for the player's files, and
-> `-m` for the mission a player's game loads.
+> `-m` for the mission a player's game loads. [`tools/mod_data.py`](README.md#make-the-data-from-your-install) makes
+> the data and file list from a modded install (experimental).
 > Not built: Lua, game modes and missions in TOML, mod manifests and data packs
 > (`mod_packs` and `mode_file` are read and then ignored), and the stock game as
 > modules, so there is nothing yet for a module to replace.
