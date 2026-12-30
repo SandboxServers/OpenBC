@@ -15,4 +15,4 @@
 | [CLOAK-04](../checks/CLOAK-04.md) | In progress | Measured in paired games, not complete | Running out of power drops the cloak at the same moment. A destroyed cloaking device is not tried. |
 | [CLOAK-05](../checks/CLOAK-05.md) | In progress | Measured in paired games, not complete | Cloaking under torpedo fire shows like damage, but too few runs to decide. Tractor, ramming and splash are untried. |
 | [CLOAK-06](../checks/CLOAK-06.md) | In progress | Measured in paired games, not complete | A newcomer sees a hidden ship the same on both. Joining during the fade in or out is not tried. |
-| [CLOAK-07](../checks/CLOAK-07.md) | In progress | Recorded notes, no paired runs | Ours now waits for repair before a damaged device cloaks, as read from the original; not yet compared in a paired game. |
+| [CLOAK-07](../checks/CLOAK-07.md) | In progress | Measured in paired games, not complete | A damaged cloaking device, before cloaking and while hidden, behaved as on the original in three pairs each. Not yet compared with drawn games. |

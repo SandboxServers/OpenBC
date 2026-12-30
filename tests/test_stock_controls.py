@@ -159,6 +159,7 @@ def test_events_some_originals_show():
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
+    assert stock_controls.server_rounds({"setup": {"restart_after": 30}}) == ["--restart-after", "30"]
 
 
 def test_past_returns():
@@ -621,6 +622,29 @@ def test_a_later_order_that_fails():
         stock_controls.settle_later([(step, pending)])
         assert step["answer"] == answer, step
         assert game.given == ([] if fails or seconds else ["selfdestruct"])
+
+
+def test_an_answer_is_waited_for_reading_each_line_once():
+    looked = []
+
+    class Line(list):
+        def __getitem__(self, at):
+            if at == 2:
+                looked.append(self[0])
+            return list.__getitem__(self, at)
+
+    class Game:
+        def __init__(self):
+            self.lines = [Line([n, "0.0", "ship"]) for n in range(50)]
+
+        def wait(self, found, seconds):
+            self.lines.append(Line([50, "0.0", "orders", "{'act': '7 selfdestruct'}"]))
+            self.lines.append(Line([51, "0.0", "act", "selfdestruct", "done"]))
+            return next((f for f in self.lines if found(f)), None)
+
+    assert stock_controls.answered(Game(), 7, "selfdestruct") == "done"
+    assert [n for i, n in enumerate(looked) if n not in looked[:i]] == list(range(52))
+    assert len([n for n in looked if n < 50]) == 50, "a line of before was read again"
 
 
 def test_a_scene_that_fails_takes_its_later_orders_back():
@@ -1338,6 +1362,7 @@ def checks(verdicts, by_scene):
     test_shared_addresses()
     test_a_later_order_that_fails()
     test_a_scene_that_fails_takes_its_later_orders_back()
+    test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
     test_past_returns()
     test_ghost_place()

@@ -34,6 +34,8 @@ If the programs or game copy don't match the reference, nothing is flown.
 It records how many fights the machine ran at once while qualifying. A fight flown with more beside it says
 `machine trusted: false`. If the machine is later judged good with more, `farm.py release <name> --state <farm>`
 (try `--dry-run` first) trusts the earlier runs that were within their scene's halt limit.
+After a change of the machine's Windows or hardware, add `--since "<date> <time>"` with the time of the change, such
+as `"2026-12-29 05:05"`: without it, runs flown on the old setup are trusted too.
 
 ## Quarantine
 

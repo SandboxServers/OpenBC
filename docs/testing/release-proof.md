@@ -31,7 +31,7 @@ It refuses when:
 - the lab's recordings aren't there;
 - a check that was final on the last release isn't ready now, unless you name it with `--drop <check>`.
 
-It then adds one row for each **Prefinal** check to `releases.csv` and writes the pages again. Commit both.
+It then adds one row for each **Prefinal** check to `releases.csv` and writes the pages again. Commit `releases.csv`, `standing.csv` and the pages together.
 
 ## What a row holds
 
@@ -55,12 +55,13 @@ Only the last release counts for **Final**. Earlier rows stay in the file and ar
 
 ## Dropped claims
 
-`--drop` leaves a check out and records no reason. Write the check and why in the commit message or the check's note.
+`--drop` lets the release go ahead although a check that was final last time isn't ready now, and records no reason.
+It doesn't leave out a check that is ready. Write the check and why in the commit message or the check's note.
 
 ## Keep what a reader needs
 
-A person without the lab can read `releases.csv`, `standing.csv`, the tables and the generated pages at the release's
-commit. They can't grade a run again: recordings aren't in the repository. Keep the recordings the release names; see
+A person without the lab can read `releases.csv`, `standing.csv`, the tables and the generated pages at the commit that
+added the release's rows. The `commit` column names the code that was checked, which is earlier. They can't grade a run again: recordings aren't in the repository. Keep the recordings the release names; see
 [Manage storage and deletion](../operations/retention.md).
 
 ## Related

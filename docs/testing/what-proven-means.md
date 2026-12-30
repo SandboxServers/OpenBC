@@ -92,7 +92,7 @@ A check is done only when these have been looked at, where they apply:
 ## How much a match can see
 
 A match by *n* pairs has seen *n* games (more in [Variation and replication](statistics.md)). A difference that shows in a share *p* of games appears in at least one of them
-with probability 1-(1-p)^n. With three pairs, a difference has to show in about four games of ten before you'd see it
+with probability 1-(1-p)^n, if the games don't depend on each other. With three pairs, a difference has to show in about four games of ten before you'd see it
 four times in five. So a match is a statement about what was looked at, not a promise about every game.
 
 Say which combinations were tested. Never say what percentage of the game is covered.

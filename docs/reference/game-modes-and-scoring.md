@@ -79,6 +79,7 @@ sends; we haven't checked every label a game shows for them.
 ## The next round
 
 - A new round starts `restart_after` seconds after the last, with scores at zero.
+- With `restart_after = 0`, no new round starts while anyone stays.
 - If everyone leaves after a round has ended, the server is ready for a new one at once.
 - The time limit starts to count when somebody connects to the empty server.
 - Players who join after a round has ended wait for the next one.

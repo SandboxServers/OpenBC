@@ -5,7 +5,7 @@ don't need the game.
 
 ## Prerequisites
 
-Git, Python 3 and a C toolchain.
+Git, Python 3.11 or later, and a C toolchain.
 
 | You work on | You build with | Command |
 |---|---|---|
@@ -35,6 +35,10 @@ Details and pitfalls are in [Run the unit and integration tests](../testing/unit
 
    `make test-fast` runs the C tests side by side instead. In MSYS2, keep `PLATFORM=Windows CC=gcc` on `make test`
    and `make test-fast`.
+
+   After a build for Windows from Linux or WSL, a plain `make test` builds for Linux again, over the Windows object
+   files. In WSL, which runs Windows programs, use `make PLATFORM=Windows test`. Plain Linux can't run them: build and
+   test natively in a second clone.
 
 Build into the default `build` folder: the tests that start a server look for it there. One clone holds one system's
 object files, so use a second clone for a second system.

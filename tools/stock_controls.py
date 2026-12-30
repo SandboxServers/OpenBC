@@ -558,8 +558,10 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
-        if not gamma.state("flying", patience):
+        # "gamma_from": from another's address while they play, and may not be let in
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
+                      setup.get("gamma_from", "127.0.0.3"))
+        if not gamma.state("flying", patience) and "gamma_from" not in setup:
             raise SystemExit("Gamma got no ship")
         in_now(gamma)
         return gamma
@@ -637,6 +639,12 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif what == "until the round is on":   # the server starts it by itself
+                began = game_clock.now()
+                on = alpha.wait(lambda f, after=began: (f[2] == "state" and
+                                f[3] != "round over" and float(f[1]) > after), 120)
+                print(f"after {game_clock.now() - began:.1f} s")
+                answer = "on" if on else "never on"
             elif words[0] == "host" and words[1] == "boot":     # host boot NAME
                 since = game_clock.now()
                 asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
@@ -695,6 +703,37 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "left"
+            elif words[0] == "stall":       # stall NAME SECONDS: its game stands still
+                import stock_door           # it imports what imports us
+                sides[words[1].lower()].order(ping=1)
+                watch(3)
+                stock_door.freeze(sides[words[1].lower()], float(words[2]), watch)
+                step["woke"] = game_clock.now()     # the watch is after it
+                answer = "stalled"
+            elif words[0] == "kill":        # kill NAME: its game ends without a word
+                gone = sides.pop(words[1].lower())
+                gone.__exit__()
+                left.append(gone.crashes())
+                games.remove(gone)
+                answer = "killed"
+            elif words[0] == "return":      # return Beta: in again, and what it was told
+                again = start(client(a.lab, log_of("Beta"), copy="client2", **pilot("Beta")),
+                              "127.0.0.2")
+                since = game_clock.now()
+                got = bool(again.state("flying", patience))
+                if got:
+                    step["in after"] = round(game_clock.now() - since, 1)
+                    in_now(again)
+                    beta = sides["beta"] = again
+                    marks["beta"] = 0
+                step["heard"] = [f[2:4] for f in again.lines
+                                 if f[2] in ("told", "network", "state")]
+                print(f"Beta {'got in' if got else 'was not let in'}: {step['heard'][-4:]}")
+                if not got:
+                    again.__exit__()
+                    left.append(again.crashes())
+                    games.remove(again)
+                answer = "got in" if got else "not let in"
             elif words[0] in ("drop", "close"):
                 # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())
@@ -716,6 +755,8 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
+            elif words == ["end", "captains"]:    # the server's own, from outside
+                answer = end_captains(host.process.pid) if a.server == "ours" else "not ours"
             elif words[0] == "captains":    # captains COUNT SECONDS
                 captains(int(words[1]), int(words[2]))
                 answer = "started"
@@ -1361,24 +1402,44 @@ def order_later(game, seconds, what):
     return timer, due, errors, (game, what, given)
 
 
-def pilots_answer(lines, number, what):
-    """What the pilot said of order NUMBER, None if it never read it or said nothing. The
-    pilot reads its orders once a second, so a following order may have replaced this one
-    unread: only its own "orders" line shows that it was read, and the answer follows."""
+def answer_to(number, what):
+    """A reader of a pilot's lines, one after another: gives what it said of order NUMBER
+    at the line that says it, else None. The pilot reads its orders once a second, so a
+    following order may have replaced this one unread: only its own "orders" line shows
+    that it was read, and the answer follows."""
     read = False
-    for f in lines:
+
+    def see(f):
+        nonlocal read
         if f[2] == "orders" and f"'act': '{number} {what}'" in f[3]:
             read = True
         elif read and f[2] == "act" and f[3] == what:
             return f[4]
-    return None
+        return None
+
+    return see
 
 
 def answered(game, number, what, seconds=8):
-    """The pilot's answer to an order, waited for a while."""
-    if pilots_answer(game.lines, number, what) is None:
-        game.wait(lambda f: pilots_answer(game.lines, number, what) is not None, seconds)
-    return pilots_answer(game.lines, number, what)
+    """The pilot's answer to an order, waited for a while; None if it never read it or said
+    nothing. Every line is read once."""
+    see, said, had = answer_to(number, what), [], len(game.lines)
+
+    def heard(f):
+        said.append(see(f))
+        return said[-1] is not None
+
+    if not any(heard(f) for f in game.lines[:had]):
+        passed = [had]              # wait() begins at the first line again
+
+        def new(f):
+            if passed[0]:
+                passed[0] -= 1
+                return False
+            return heard(f)
+
+        game.wait(new, seconds)
+    return said[-1] if said else None
 
 
 def settle_later(pending):
@@ -1511,12 +1572,49 @@ def moved_over(folder, name, when):
     return 0.0
 
 
+def end_captains(server):
+    """End the program that flies the server's own captains, which the server is to start
+    again. Only that server's: other tests may fly captains on this machine. By the
+    system's own calls: some machines of the farm have no tool that lists processes."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):              # PROCESSENTRY32
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD),
+                    ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                    ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("parent", wintypes.DWORD), ("priority", wintypes.LONG),
+                    ("flags", wintypes.DWORD), ("exe", ctypes.c_char * 260)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.Process32First.argtypes = kernel.Process32Next.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(Entry)]
+    kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    shot = kernel.CreateToolhelp32Snapshot(2, 0)        # the processes
+    entry, found, more = Entry(), "none found", True
+    entry.size = ctypes.sizeof(Entry)
+    more = kernel.Process32First(shot, ctypes.byref(entry))
+    while more:
+        if entry.parent == server and entry.exe.lower() == b"openbc-bot.exe":
+            handle = kernel.OpenProcess(1, False, entry.pid)    # to end it
+            if handle and kernel.TerminateProcess(handle, 1):
+                found = "ended"
+            if handle:
+                kernel.CloseHandle(handle)
+        more = kernel.Process32Next(shot, ctypes.byref(entry))
+    kernel.CloseHandle(shot)
+    return found
+
+
 def server_rounds(scene):
     """How our server is to start the next round: never by itself in a scene, as the
     original's host does not. Where the pilot restarts, a second restart put every ship
     back on the pilot's other place; where it does not, a round that ended began again
-    under ours only."""
-    return ["--restart-after", "0"]
+    under ours only. A scene of ours alone, where nobody touches the server, says in its
+    setup after how many seconds ("restart_after")."""
+    return ["--restart-after", str(scene.get("setup", {}).get("restart_after", 0))]
 
 
 def past_ghosts(steps, scene, about, folder):
@@ -2193,10 +2291,12 @@ def unfit(steps, about, scene, folder=None):
     return "not the scene's map: " + ", ".join(sorted(maps)) if maps else None
 
 
-def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None):
+def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
+            apart=()):
     """Hold a run on our server against one on the original, and more of the original's.
     To calibrate, the second is a run on the original too, made under other conditions.
-    found: a dict to take what was read as different, {(step, reading): way}."""
+    found: a dict to take what was read as different, {(step, reading): way}.
+    apart: of ALIKE_RUNS, what the second run may say otherwise, being what is tried."""
     names = [one, *more, two]
     others = list(again)
     try:
@@ -2216,7 +2316,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None)
         if x and (why := untrusted(x, run)):
             return refuse(f"{why} in {run}")
     for key in ALIKE_RUNS:
-        values = {said(x, key) for x in about}
+        values = {said(x, key) for x in (about[:-1] if key in apart else about)}
         if len(values) > 1:
             return refuse(f"not the same {key}: " + " | ".join(sorted(values)))
     for mod in dict.fromkeys(filter(None, (modded(x) for x in about if x))):
