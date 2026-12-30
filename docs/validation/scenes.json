@@ -110,6 +110,35 @@
       {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
       {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}
     ]
+  }, {
+    "version": 5,
+    "about": "SENSE-05: burnleave's shooter and target (which its flights show reach the hull): Beta, a Sovereign, aims at the sensor array, a warp nacelle and the warp core of Alpha's Bird of Prey (alert 0) in turn, then takes Gamma and Alpha again and fires without aiming. Read: the health of every system of Alpha's as its own game has it, after each volley.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "15 60 0", "team": 0}, "Gamma": {"ship": 5, "at": "300 150 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The systems' health in Beta's own game after each volley.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Sensor_Array", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Port_Warp", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Warp_Core", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Gamma", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
   }],
   "targetkeys": [{
     "version": 1,
