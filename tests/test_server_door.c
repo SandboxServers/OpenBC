@@ -490,10 +490,10 @@ TEST(a_silent_seat_is_given_to_its_owner_coming_back)
     silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS + 1);
     ask_in(&c, 3);                      /* seated beyond the limit, to be named */
     CHECK(seat_of_key(1) >= 0 && seat_of_key(3) >= 0 && people() == 2);
-    name_in(&c, "beta");
+    name_in(&c, "Beta");
     CHECK(seat_of_key(1) < 0 && people() == 1);
     CHECK(seat_of_key(3) >= 0 && !sent_away(3) && !g_peers.peers[seat_of_key(3)].one_over);
-    CHECK(strcmp(g_peers.peers[seat_of_key(3)].name, "beta") == 0);     /* no number */
+    CHECK(strcmp(g_peers.peers[seat_of_key(3)].name, "Beta") == 0);     /* no number */
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
@@ -518,6 +518,10 @@ TEST(another_name_puts_nobody_out)
     ask_in(&c, 3);
     name_in(&c, "");
     CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(3));
+    bc_peers_remove(&g_peers, seat_of_key(3));
+    ask_in(&b, 4);
+    name_in(&b, "beta");    /* other capitals: a kept score would not be theirs either */
+    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(4));
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);

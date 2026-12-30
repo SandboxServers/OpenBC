@@ -1,4 +1,3 @@
-#include <ctype.h>
 #include "openbc/server_state.h"
 #include "server_captains.h"
 #include "openbc/server_send.h"
@@ -1021,15 +1020,9 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     bc_handle_connect_as(from, key, false);
 }
 
-static bool same_name(const char *a, const char *b)
-{
-    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
-    return !*a && !*b;
-}
-
 /* A seat that may be the asker's own from before: sent from the same address, saying the
  * same address of its own, under another key, and silent long enough. name: and called
- * so; NULL: whatever it is called, for the name is not known yet. The longest silent. */
+ * exactly so, as a kept score is (other capitals may be somebody else); NULL: whatever it is called, for the name is not known yet. The longest silent. */
 static int silent_seat_of(const bc_addr_t *from, u32 key, u32 said, const char *name,
                           u32 now)
 {
@@ -1039,7 +1032,7 @@ static int silent_seat_of(const bc_addr_t *from, u32 key, u32 said, const char *
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->state == PEER_EMPTY || p->captain || p->connect_key == key ||
             p->addr.ip != from->ip || p->said_ip != said ||
-            (name && !same_name(p->name, name)))
+            (name && strcmp(p->name, name) != 0))
             continue;
         if (now - p->last_recv_time > longest) {
             longest = now - p->last_recv_time;
