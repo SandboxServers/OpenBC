@@ -140,6 +140,16 @@ FROM (SELECT run, source, proc, minute, min(first_ts) AS first_ts, max(last_ts) 
       FROM openbc.producer_minute GROUP BY run, source, proc, minute)
 GROUP BY run, source, proc;
 
+-- Rows sent here are only counted, by the store's answer, and kept nowhere (store.py).
+CREATE TABLE IF NOT EXISTS openbc.counting (line String) ENGINE = Null;
+
+-- Where the rows of a file that was loaded in part wait, to be told from those already
+-- there. Emptied by time.
+CREATE TABLE IF NOT EXISTS openbc.incoming AS openbc.events
+ENGINE = MergeTree ORDER BY (run, proc, seq);
+ALTER TABLE openbc.incoming ADD COLUMN IF NOT EXISTS arrived DateTime('UTC') DEFAULT now();
+ALTER TABLE openbc.incoming MODIFY TTL arrived + INTERVAL 1 DAY;
+
 -- A flight in openbc.keep is kept whole: every row of it, events and detail alike.
 -- The manifest is what it held when it was kept; kept_check says whether it still does.
 CREATE TABLE IF NOT EXISTS openbc.manifest
