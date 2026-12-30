@@ -18090,5 +18090,37 @@
      "events": []
     }
    ]
+  }],
+  "housemate": [{
+   "version": 1,
+   "menus": true,
+   "about": "Two games from one address, each joining through the menus with its own connect key: Gamma comes while Beta plays. Both state the same address, as two games on one computer do; two computers in one house state different ones, which the lab cannot make.",
+   "setup": {"mission": "Mission1", "map": 1, "gamma_from": "127.0.0.2", "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "Gamma": {"ship": 5, "at": "0 -40 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but who is listed and what each is told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 20,
+     "answer": "joined",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 55,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    }
+   ]
   }]
 }

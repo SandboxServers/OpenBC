@@ -548,8 +548,10 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
-        if not gamma.state("flying", patience):
+        # "gamma_from": from another's address while they play, and may not be let in
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
+                      setup.get("gamma_from", "127.0.0.3"))
+        if not gamma.state("flying", patience) and "gamma_from" not in setup:
             raise SystemExit("Gamma got no ship")
         in_now(gamma)
         return gamma
