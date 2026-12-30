@@ -205,9 +205,10 @@ def unseen(column, numeric, tolerance, judged):
     return out
 
 
-def compare_groups(reference, judged, tolerance):
+def compare_groups(reference, judged, tolerance, smallest=None):
     """(family p-value, [(own p-value, name, the two groups' values)]) of two lists of
-    values_of. The list is sorted, smallest p first."""
+    values_of. The list is sorted, smallest p first. smallest: a list to take, of every
+    split, the smallest p any value came to in it."""
     runs = [*reference, *judged]
     all_splits = splits(len(runs), len(judged))
     total = len(all_splits)
@@ -250,6 +251,8 @@ def compare_groups(reference, judged, tolerance):
     found.append((ps[0], "values the reference never showed, of each run",
                   tuple(strange[0])))
     family = sum(x <= least[0] + 1e-12 for x in least) / total
+    if smallest is not None:
+        smallest.extend(least)
     return family, sorted(found, key=lambda f: f[0])
 
 
