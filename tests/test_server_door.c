@@ -652,6 +652,47 @@ done:
     close_server();
 }
 
+/* A goodbye as the server's loop hands it over, from 127.0.1.n, where nobody listens. */
+static void goodbye_from_elsewhere(int n)
+{
+    const u8 data[] = { 3, 1,  0x05, 5, 0xC0, 1, 0 };
+    const u8 ip[4] = { 127, 0, 1, (u8)n };
+    static bc_packet_t pkt;
+    bc_addr_t from = { 0, 0x0900 };
+    memcpy(&from.ip, ip, sizeof(ip));
+    if (bc_transport_parse(data, (int)sizeof(data), &pkt)) bc_door_goodbye(&from, &pkt);
+}
+
+/* The twice a second holds however many other addresses ask in between: an address
+ * that was answered keeps its place, and with every place taken nobody new is. */
+TEST(other_addresses_do_not_shorten_the_wait)
+{
+    guest_t a;
+    const u8 bye[] = { 0x05, 5, 0xC0, 1, 0 };
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    a.dir = 3;
+    say(&a, bye, (int)sizeof(bye), 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == 6);
+    for (int n = 1; n <= 40; n++) goodbye_from_elsewhere(n);
+    say(&a, bye, (int)sizeof(bye), 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == -1);
+    Sleep(600);                      /* every place is free again, and taken again */
+    for (int n = 41; n <= 80; n++) goodbye_from_elsewhere(n);
+    say(&a, bye, (int)sizeof(bye), 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == -1);    /* no place for a new one */
+    Sleep(600);
+    say(&a, bye, (int)sizeof(bye), 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == 6);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 /* Nothing but a goodbye gets a stranger an answer. */
 TEST(a_stranger_is_answered_nothing_else)
 {
@@ -1240,6 +1281,7 @@ TEST_MAIN_BEGIN()
     RUN(goodbye_is_repeated_until_answered);
     RUN(a_goodbye_from_somebody_dropped_is_answered);
     RUN(goodbye_answers_to_strangers_are_small_and_limited);
+    RUN(other_addresses_do_not_shorten_the_wait);
     RUN(a_stranger_is_answered_nothing_else);
     RUN(silent_player_is_dropped_after_45_seconds);
     RUN(no_lan_leaves_the_query_port_alone);
