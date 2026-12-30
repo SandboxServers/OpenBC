@@ -403,11 +403,6 @@ static bool begins_salvo(int shooter_slot, i32 cannon, u32 now)
 /* How near a shooter is heard well. The game's sounds fade from 50 units to 700. */
 #define SHOT_CLOSE_BY 60.0f
 
-/* Past this many shots without a name nothing of the others' is heard: a sound lost is
- * better than a game lost, and what is left of the count, some 1,700 shots, is for the
- * player's own. */
-#define SHOTS_LAST_MARK 3500u
-
 /* Whether a shot concerns this player: aimed at their ship, or fired from close by. */
 static bool concerns(int slot, int shooter_slot, i32 target)
 {
@@ -437,7 +432,7 @@ void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, 
         g_shot_owed[i] = false;
         if (g_peers.peers[i].state < PEER_IN_GAME || !counts_shots(i)) continue;
         if (i != shooter_slot)
-            g_shot_owed[i] = !sounds || g_shots[i] >= SHOTS_LAST_MARK ||
+            g_shot_owed[i] = !sounds ||
                              (g_shots[i] >= (u32)g_named_shots_after &&
                               !concerns(i, shooter_slot, shot->target));
         if (!g_shot_owed[i]) count_shot(i);

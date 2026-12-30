@@ -185,10 +185,9 @@ static void usage(const char *prog)
         "                     crashes them much later (default: never). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard,\n"
-        "                     and after 3500 none of the others'. Its own shots\n"
-        "                     still use it up. A game that used up its\n"
-        "                     count at another address, or before the server was\n"
+        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     These and its own still use it up. A game that used up\n"
+        "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");
     fprintf(stderr,
         "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
