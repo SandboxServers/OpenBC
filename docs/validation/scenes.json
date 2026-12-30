@@ -37831,19 +37831,22 @@
       "ship": 5,
       "at": "-60 -80 0",
       "team": 0,
-      "paths": 1
+      "paths": 1,
+    "tubes": 1
      },
      "Beta": {
       "ship": 5,
       "at": "60 -80 0",
       "team": 0,
-      "paths": 1
+      "paths": 1,
+    "tubes": 1
      },
      "Gamma": {
       "ship": 5,
       "at": "0 0 0",
       "team": 0,
-      "paths": 1
+      "paths": 1,
+    "tubes": 1
      },
      "server args": [
       "--named-shots-after",
@@ -37862,7 +37865,7 @@
       "events": []
      },
      {
-      "do": "crowd 1 1100 galaxy 150,260,0 0 Delta 127.0.0.13",
+      "do": "crowd 1 1100 galaxy 45,260,0 0 Delta 127.0.0.13",
       "watch": 10,
       "answer": "started",
       "look": "",
