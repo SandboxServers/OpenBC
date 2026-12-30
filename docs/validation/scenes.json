@@ -38686,5 +38686,414 @@
      }
     ]
    }
+  ],
+  "audible16": [
+   {
+    "version": 1,
+    "about": "Fourteen captains and two players who fight all the time, a Bird of Prey and a Sovereign, a hundred minutes, shots named by hearing from the 2000th. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 14,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "plain16": [
+   {
+    "version": 1,
+    "about": "Fourteen captains and two players who fight all the time, a Bird of Prey and a Sovereign, a hundred minutes, stock shots. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 14,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": []
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
