@@ -17829,5 +17829,61 @@
      ]
     }
    ]
+  }],
+  "siegetime": [{
+   "version": 1,
+   "about": "Mission5 to its time limit: one attacker, one defender, the starbase left standing; who is told what at the end, then the next round and its end.",
+   "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {"time": 1}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 15,
+     "answer": "sent",
+     "look": "round scores",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    }
+   ]
   }]
 }
