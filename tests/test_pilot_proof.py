@@ -109,7 +109,16 @@ def test_a_failed_new_run_is_not_flown_over():
             word, lines = judged(run(name, **about), why)
             assert word == pilot_proof.DIFFERENT and any(said in x for x in lines), (name, lines)
         word, lines = judged(run("same", host_errors=["known"]), "the order was not carried out")
-        assert word == pilot_proof.NO_COMPARISON, lines
+        assert word == pilot_proof.NO_COMPARISON and "not carried out" in lines[-1], lines
+        # a crash that left no steps, and a record nobody can read
+        bare = run("bare", **{"games crashed": 1})
+        os.remove(os.path.join(bare, "steps.json"))
+        assert judged(bare)[0] == pilot_proof.DIFFERENT
+        torn = run("torn")
+        with open(os.path.join(torn, "steps.json"), "w", encoding="utf-8") as f:
+            f.write("[{")
+        word, lines = judged(torn)
+        assert word == pilot_proof.NO_COMPARISON and "cannot be read" in lines[-1], lines
 
 
 if __name__ == "__main__":

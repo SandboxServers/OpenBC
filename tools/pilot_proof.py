@@ -16,7 +16,9 @@ The rule, fixed before any flight it judges:
    server stopped, a script error no old run has, a pilot that failed or fell silent, and
    what cannot be chance (stock_controls.SURE: players, messages, ships, kills, deaths,
    rounds) missing or other than in every old run. A gap in a record of anything else
-   is counted by the shares.
+   is counted by the shares. Any other new run that cannot be judged refuses the proof:
+   what was spoiled from outside is marked so in its run.json, what was flown again is
+   given in its place, and why is said with the proof.
 2. Else every reading is compared as group_judge.py compares groups: how often each value
    came, all readings at once (Westfall and Young). DIFFERENT where the family's p is
    ALPHA or less.
@@ -27,7 +29,9 @@ Numbers within the scene's tolerance are one value to the shares, as to group_ju
 
 Fewer than LEAST good runs a side is UNDECIDED: with 3 against 3 nothing can be found.
 """
+import json
 import math
+import os
 
 import group_judge
 import scenes
@@ -126,35 +130,60 @@ def certain(old, new):
 
 def judge(old, new):
     """(word, lines) of the old pilot's run folders and the new one's, every run of each,
-    the failed ones too."""
-    lines, sides, broke = [], [], []
+    the failed ones too. A new run that failed is never just left out: it differs, or the
+    proof is refused until the folders hold only what can be judged."""
+    lines, sides, broke, refused, marks = [], [], [], [], set()
     errors = [set(), set()]
     for number, folders in enumerate((old, new)):
         side = []
         for folder in folders:
-            steps, about = grader.load(folder)
-            outside = grader.outside_limit(about) or grader.untrusted(about, folder) \
-                if about else "no run.json"
-            if outside or not steps:
-                lines.append(f"left out: {folder}: {outside or 'no record'}")
+            steps, about, problem = None, None, None
+            try:
+                steps, about = grader.load(folder)
+            except (OSError, ValueError) as error:
+                problem = f"a record cannot be read: {error}"
+                try:        # what stopped is told there all the same
+                    with open(os.path.join(folder, "run.json"), encoding="utf-8") as f:
+                        about = json.load(f)
+                except (OSError, ValueError):
+                    pass
+            about = about or {}
+            outside = about and (grader.outside_limit(about)
+                                 or grader.untrusted(about, folder))
+            if outside:     # nothing of the pilot's doing
+                lines.append(f"left out: {folder}: {outside}")
                 continue
-            scene = scenes.find(about["scene"])
-            errors[number] |= errors_of(steps, about)
-            why = grader.invalid(steps, scene, False)
+            errors[number] |= errors_of(steps or [], about)
             if number and (about.get("games crashed") or about.get("server stopped")):
                 broke.append(f"a game crashed or the server stopped: {folder}")
-            elif number and why and ("pilot failed" in why or "wrote nothing" in why):
-                broke.append(f"{why}: {folder}")
-            if why:
-                lines.append(f"left out: {folder}: {why}")
-            else:
+                continue
+            why = problem or (None if about else "no run.json") or (None if steps else "no record")
+            if not why:
+                marks.add(about.get("scene"))
+                why = grader.invalid(steps, scenes.find(about["scene"]), False)
+            if not why:
                 side.append((folder, steps, about))
+                continue
+            if number and ("pilot failed" in why or "wrote nothing" in why):
+                broke.append(f"{why}: {folder}")
+            elif number:
+                refused.append(f"a new run cannot be judged: {why}: {folder}")
+            else:
+                lines.append(f"left out: {folder}: {why}")
         sides.append(side)
     broke += [f"a script error no old run has: {e}" for e in sorted(errors[1] - errors[0])]
+    if len(marks) > 1:
+        return NO_COMPARISON, lines + [f"not one scene: {sorted(map(str, marks))}"]
     if broke:
-        return DIFFERENT, lines + broke
+        return DIFFERENT, lines + broke + refused
+    if refused:
+        return NO_COMPARISON, lines + refused
     if not all(sides):
         return NO_COMPARISON, lines + ["a side has no good run"]
+    import set_judge        # which hands its --pilot-proof here
+    why = set_judge.unlike(*[[f for f, _, _ in side] for side in sides], True)
+    if why:
+        return NO_COMPARISON, lines + [why]
     machines = [{a.get("machine") for _, _, a in side} for side in sides]
     if machines[0] != machines[1]:
         return NO_COMPARISON, lines + [f"not the same machines: {machines[0]} and {machines[1]}"]

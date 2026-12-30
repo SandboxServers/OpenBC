@@ -296,9 +296,7 @@ def main():
         if not first:
             sys.exit(__doc__)
     if pilot_proof:     # every run goes in, a failed one of the new side tells too
-        why = unlike(good(args[:cut]), good(rest), True)
-        word, lines = (NO_COMPARISON, [why]) if why else \
-            __import__("pilot_proof").judge(args[:cut], rest)
+        word, lines = __import__("pilot_proof").judge(args[:cut], rest)
         print(*lines, sep="\n")
         print(f"{word}: pilot proof by shares")
         return
