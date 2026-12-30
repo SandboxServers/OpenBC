@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_admin.h"
 #include "server_captains.h"
 #include "server_rotation.h"
 #include "openbc/server_send.h"
@@ -1272,6 +1273,29 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
+/* A player's game whose map is changed while their ship is between two places stops for
+ * good a few seconds later (seen on Albirea and Poseidon, 3 of 3; a plain restart there
+ * is harmless). So a change of map waits until nobody has been in warp for a while, and
+ * where that does not come, the round starts on the same map and the next one changes. */
+/* After the last has come out: its game still runs the end of its warp script. A change
+ * 3.2 s after arriving froze it, 3.4 s did not (undrawn games, 8 flights). */
+#define WARP_SETTLED_SEC 10.0f
+#define WARP_HOLD_SEC    30.0f      /* the longest a change waits */
+
+static bool g_round_waits;                      /* a new round is waiting */
+static f32  g_round_waited;
+static f32  g_round_no_warp = WARP_SETTLED_SEC;
+
+static bool somebody_warping(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i != BC_BASE_SLOT && p->state >= PEER_IN_GAME && !p->captain && p->has_ship &&
+            p->ship.alive && p->ship.place == BC_PLACE_WARPING) return true;
+    }
+    return false;
+}
+
 /* With nobody there, a round that is over makes way for a new one, and the clock of
  * the next waits for its first player. The original does neither: once its time is
  * up nobody can join until its operator starts another round. */
@@ -1279,6 +1303,7 @@ void bc_keep_empty_server_open(void)
 {
     if (g_game_ended) {
         LOG_INFO("game", "Everybody has left: ready for a new round");
+        g_round_waits = false;
         bc_rotation_advance();
         reset_round_for_restart();
     } else if (g_time_limit > 0 && bc_captains_seats() <= 0) {
@@ -1308,6 +1333,18 @@ static int send_mission_init(int peer_slot)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(bool may_change_map)
 {
+    if (may_change_map && bc_rotation_next() != g_system_index &&
+        (somebody_warping() || g_round_no_warp < WARP_SETTLED_SEC)) {
+        if (!g_round_waits) {
+            g_round_waits = true;
+            g_round_waited = 0.0f;
+            LOG_INFO("game", "A player is in warp: the new round waits");
+            bc_server_say(0, "New map when nobody is in warp.");
+        }
+        return;
+    }
+    g_round_waits = false;
+
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
     if (may_change_map && bc_rotation_advance()) {
@@ -1366,6 +1403,19 @@ void bc_round_for_first_person(u32 ip)
 void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
+    g_round_no_warp = somebody_warping() ? 0.0f : g_round_no_warp + dt;
+    if (g_round_waits) {
+        waited = 0.0f;
+        g_round_waited += dt;
+        if (g_round_no_warp >= WARP_SETTLED_SEC) {
+            start_new_round(true);
+        } else if (g_round_waited >= WARP_HOLD_SEC) {
+            LOG_INFO("game", "Still in warp after %.0f s: the new round is on this map",
+                     (double)WARP_HOLD_SEC);
+            start_new_round(false);
+        }
+        return;
+    }
     if (!g_game_ended || g_restart_after <= 0) {
         waited = 0.0f;
         return;
