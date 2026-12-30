@@ -47,7 +47,7 @@
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
-#define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
+#define RESPAWN_ID_STEP   BC_SHIP_NUMBER_STEP
 
 typedef struct {
     bot_client_t net;
@@ -74,6 +74,8 @@ typedef struct {
     int  power;               /* all power sliders, percent; 0 = as they are */
     int  shown_hull;          /* last hull percentage printed */
     bot_state_t shown_state;
+    u32  closed_ms;           /* since when out of the game, as a captain; 0 = not */
+    int  tries;               /* to get back in, without success */
     bot_mind_t mind;          /* with --mind */
     int  deck[BC_MAX_SHIPS];  /* with --deck: the ships, shuffled */
     int  dealt;               /* of them */
@@ -103,6 +105,11 @@ static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
 static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
+static bool               g_captain = false;    /* the server's own, which comes back */
+/* A captain that falls out tries again after this long, and the program ends when one
+ * has tried so often without getting in: the server is gone, or wants a new one. */
+#define REJOIN_MS      10000u
+#define REJOIN_TRIES   6
 static int                g_seed = 1;
 static f32                g_rate = 1.0f;
 
@@ -417,7 +424,9 @@ static void spawn(bot_t *b, u32 now)
     /* A stock client ignores an object id it has seen before. */
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
-        id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
+        /* A captain goes on where the server says its seat's numbers ended. */
+        id = (b->net.first_id ? b->net.first_id : bc_make_ship_id(b->net.slot)) +
+             b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
@@ -752,6 +761,31 @@ static void fly(bot_t *b, u32 now, f32 dt)
 
 static void tell_view(bot_t *b);
 
+/* The server's captain, out of the game: in again as a new player. */
+static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
+{
+    if (!b->closed_ms) b->closed_ms = now ? now : 1;
+    if (now - b->closed_ms < REJOIN_MS) return true;
+    if (++b->tries > REJOIN_TRIES) return false;
+    bot_client_t was = b->net;
+    memset(&b->net, 0, sizeof(b->net));
+    snprintf(b->net.name, sizeof(b->net.name), "%s", was.name);
+    b->net.answers = was.answers;
+    b->net.game_dir = was.game_dir;
+    b->net.from_ip = was.from_ip;
+    b->net.password = was.password;
+    b->net.capture = was.capture;
+    b->net.on_message = was.on_message;
+    b->net.ctx = was.ctx;
+    memset(&b->world, 0, sizeof(b->world));
+    b->flying = b->spawn_due = b->round_over = false;
+    b->spawns = 0;
+    b->ids = 0;                       /* the server says where to go on */
+    b->closed_ms = 0;
+    b->shown_state = BOT_CONNECTING;
+    return bot_client_open(&b->net, host);
+}
+
 static void bot_tick(bot_t *b, u32 now, f32 dt)
 {
     if (b->net.state == BOT_CLOSED && b->shown_state == BOT_CLOSED) return;
@@ -855,6 +889,9 @@ static void usage(void)
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
+        "  --captain            As a server runs its captains: comes back after\n"
+        "                       falling out, with the server's secret\n"
+        "  --log-file FILE      Write the log to this file as well\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
         "                       (default manifests/vanilla-1.1-answers.txt)\n"
@@ -912,7 +949,8 @@ static void stop_telemetry(void)
 
 /* Every option: a word that is not one of these ends the bot. */
 static const char *const OPTIONS[] = {
-    "-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal", "--join",
+    "-h", "--help", "-v", "--deck", "--captain", "--log-file", "--finish",
+    "--telemetry-personal", "--join",
     "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
@@ -924,7 +962,7 @@ static const char *const OPTIONS[] = {
 int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
-    const char *track = NULL, *capture = NULL, *game_dir = NULL;
+    const char *track = NULL, *capture = NULL, *game_dir = NULL, *log_file = NULL;
     const char *answers = "manifests/vanilla-1.1-answers.txt";
     const char *behaviors = "idle", *targets = "", *weapons = "all", *powers = "0";
     bc_vec3_t places[MAX_BOTS] = { { 30.0f, 0.0f, 0.0f } };
@@ -949,6 +987,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--captain") == 0) { g_captain = true; continue; }
         if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
         size_t known = 0;
@@ -1006,6 +1045,7 @@ int main(int argc, char **argv)
             g_rate = strtof(val, &end);
             ok = end != val && *end == '\0' && g_rate >= 0.0f && g_rate <= 100.0f;
         }
+        else if (strcmp(opt, "--log-file") == 0) log_file = val;
         else if (strcmp(opt, "--duration") == 0) ok = parse_int(val, 1, 86400, &duration);
         else if (strcmp(opt, "--pos") == 0) {
             for (const char *p = val; ok && p && placed < MAX_BOTS; ) {
@@ -1028,14 +1068,14 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    bc_log_init(level, NULL);
+    bc_log_init(level, log_file);
     if (bc_tel_start(&tel)) LOG_INFO("bot", "Telemetry goes to %s", tel.sink);
     atexit(stop_telemetry);             /* also on the exits of a failed start */
     if (!bc_registry_load_dir(&g_reg, g_data)) {
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
     }
-    if (!game_dir && !bot_answers_load(&g_answers, answers)) {
+    if (!game_dir && !g_captain && !bot_answers_load(&g_answers, answers)) {
         fprintf(stderr, "openbc-bot: cannot load %s\n", answers);
         return 1;
     }
@@ -1062,6 +1102,7 @@ int main(int argc, char **argv)
         if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
         else snprintf(b->net.name, sizeof(b->net.name), "%.24s%d", name, i + 1);
         b->net.answers = &g_answers;
+        if (g_captain) b->net.password = getenv("OPENBC_CAPTAIN_SECRET");
         b->net.game_dir = game_dir ? dir : NULL;
         b->net.on_message = on_message;
         b->net.ctx = b;
@@ -1169,8 +1210,15 @@ int main(int argc, char **argv)
 
         int open = 0;
         for (int i = 0; i < opened; i++) {
-            bot_tick(&g_bots[i], now, dt);
-            open += g_bots[i].net.state != BOT_CLOSED ? 1 : 0;
+            bot_t *b = &g_bots[i];
+            bot_tick(b, now, dt);
+            if (b->net.state == BOT_IN_GAME) b->tries = 0;
+            if (g_captain && b->net.state == BOT_CLOSED) {
+                if (!rejoin(b, &host, now)) goto done;
+                open++;
+                continue;
+            }
+            open += b->net.state != BOT_CLOSED ? 1 : 0;
         }
         if (open == 0 && opened == g_bot_count) goto done;
 

@@ -328,14 +328,19 @@ static void send_identity(bot_client_t *c)
 
 static void send_connect(bot_client_t *c, u32 now)
 {
-    u8 msg[15];
+    u8 msg[15 + 2 * 64];
+    int len = 15;
     memset(msg, 0, sizeof(msg));
     msg[0] = BC_TRANSPORT_CONNECT;
-    msg[1] = (u8)sizeof(msg);
     msg[2] = 0xC0;                    /* reliable, counter 0 */
     memcpy(msg + 5, &c->local_ip, 4);
     memcpy(msg + 9, &c->connect_key, 4);
-    put_message(c, msg, (int)sizeof(msg));
+    /* [password utf-16, ends with a zero] from the 14th byte on */
+    if (c->password)
+        for (const char *p = c->password; *p && len < (int)sizeof(msg) - 1; p++, len += 2)
+            msg[len - 2] = (u8)*p;
+    msg[1] = (u8)len;
+    put_message(c, msg, len);
     flush_packet(c);
     c->low_counter = 1;               /* this message was 0 */
     c->connect_ms = now;
@@ -472,6 +477,9 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
             c->host_time_ms = now;
             c->slot = p[6];
         }
+        break;
+    case BC_MSG_CAPTAIN_NUMBERS:
+        if (len >= 5) memcpy(&c->first_id, p + 1, 4);
         break;
     case BC_OP_GAME_INIT: {
         const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };

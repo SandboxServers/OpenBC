@@ -210,7 +210,8 @@ class Tally:
             hull = float(p[10])
         except ValueError:
             return
-        if kind == "ship" and hull < self.hull.get(ship, hull):
+        wreck = len(p) > 13 and p[13].strip() == "wreck"     # burning is no damage done
+        if kind == "ship" and not wreck and hull < self.hull.get(ship, hull):
             self.ships[cls]["hull lost, percent of one"] += self.hull[ship] - hull
         self.hull[ship] = hull
 

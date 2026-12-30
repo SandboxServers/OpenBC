@@ -22,7 +22,8 @@ work may now be refused:** such values were once skipped or pulled into range.
 ```toml
 [server]
 port = 22101                # UDP listen port
-max_players = 9             # Seats, one of them the server's own (1-9)
+max_players = 9             # Seats, one of them the server's own (1-17). Past 9 is more than the original's menu offers
+captains = 0                # Computer captains beside the players; together at most 16
 name = "OpenBC Server"      # Server name shown in browser
 password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace

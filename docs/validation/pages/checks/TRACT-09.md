@@ -1,11 +1,11 @@
-# TRACT-09: Not tested: two battery limits on the tractor beam are decided by each machine from its own copy.
+# TRACT-09: A tractor beam held with every system at full runs out after the same time as on the original and cannot be started again.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-09
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,6 +15,18 @@
 
 ## Proof
 
-Two limits of the main battery decide on each machine by its own copy. TRACT-01 and TRACT-08 do not name them
+towbattery: the beam ends after 99.4 to 99.8 s on both and a new start is refused, 3 runs each. To do: the 5 and 1 percent limits one by one, the backup battery, what an observer sees
+
+**Finding:** checked
 
 **Note:** Found by the source audit of 2026-12-27
+
+**Issue:** 213
+
+**Fixed or seen in:** de7846dd
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-towbattery-20261229"></a>towbattery-20261229 | 2026-12-29 |  | towbattery 1 5e8047c9 | original 1.1 dedicated server | de7846dd | Matched | 3 runs each: beam ends after 99.4 to 99.8 s, restart refused |
