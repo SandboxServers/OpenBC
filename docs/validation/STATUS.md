@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 947 runs are on record.
+**79 of 344 checks are closed.** 953 runs are on record.
 
 ## By milestone
 
@@ -365,12 +365,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| world-jg2-joindying23 | SPAWN-05 | 2026-12-29 | b9986ada 8f8781d8 47aa8cd79f9d | Matched | both: the joiner is listed while the wreck is still on the owner screen, never lists the wreck, lists the new ship; same scores |
-| world-jg3-joindying23 | SPAWN-05 | 2026-12-29 | b9986ada 8f8781d8 47aa8cd79f9d | Matched | both: the joiner is listed while the wreck is still on the owner screen, never lists the wreck, lists the new ship; same scores |
-| u1-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
-| u2-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
-| u3-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
-| u4-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
 | u5-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
 | u6-stopone | FIRE-02 | 2026-12-29 | main 8b51156 9ec11c067e46 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): MATCHED, 5 runs matched, 1 inconclusive. |
 | u1-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): UNDECIDED. One run of ours had other points (1784 against 1688 to 1738); Beta died in the ram step in 3 of 6 on the original and 1 of 6 on ours. |
@@ -385,3 +379,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | u4-match | SPAWN-09 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): UNDECIDED. One run of ours had other points (1784 against 1688 to 1738); Beta died in the ram step in 3 of 6 on the original and 1 of 6 on ours. Thrown ships were not looked for in these runs. |
 | u5-match | SPAWN-09 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): UNDECIDED. One run of ours had other points (1784 against 1688 to 1738); Beta died in the ram step in 3 of 6 on the original and 1 of 6 on ours. Thrown ships were not looked for in these runs. |
 | u6-match | SPAWN-09 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | flown without a drawn screen; the scene is not proven the same undrawn, so this closes nothing. Set verdict (6 originals, 6 ours): UNDECIDED. One run of ours had other points (1784 against 1688 to 1738); Beta died in the ram step in 3 of 6 on the original and 1 of 6 on ours. Thrown ships were not looked for in these runs. |
+| dr1-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Different | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 199, beta 822; original alpha 125, beta 1023, server 959 (limit for this scene 1250). Judged DIFFERENT on points, beside 2 runs of the original. Beta did not die in the ram step on either of those two, so this is not yet a confirmed difference. |
+| dr2-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 367, beta 1589; original alpha 431, beta 708, server 452 (limit for this scene 1250). No comparison: the halts, on a PC up for over 380 hours, are over what is judged. |
+| dr3-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Different | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 123, beta 617; original alpha 169, beta 215, server 552 (limit for this scene 1250). Judged DIFFERENT on points, beside 2 runs of the original. Beta did not die in the ram step on either of those two, so this is not yet a confirmed difference. |
+| dr4-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 124, beta 1344; original alpha 1087, beta 1663, server 1594 (limit for this scene 1250). No comparison: the halts, on a PC up for over 380 hours, are over what is judged. |
+| dr5-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 1504, beta 4290; original alpha 5036, beta 5624, server 5609 (limit for this scene 1250). No comparison: the halts, on a PC up for over 380 hours, are over what is judged. |
+| dr6-match | RUN-01 | 2026-12-29 | main e2d1978 83731002c962 | Inconclusive | Drawn on the lab PC, speed 1. Longest halts in ms: ours alpha 4333, beta 4257; original alpha 138, beta 339, server 1425 (limit for this scene 1250). No comparison: the halts, on a PC up for over 380 hours, are over what is judged. |
