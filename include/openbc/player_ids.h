@@ -29,6 +29,8 @@ typedef struct {
     bool resting[BC_LAST_PLAYER_ID + 1];
     u32  left_ms[BC_LAST_PLAYER_ID + 1];
     bool scored[BC_LAST_PLAYER_ID + 1];       /* the score list still has its last holder */
+    bool held[BC_LAST_PLAYER_ID + 1];         /* somebody has yet to hear that its last
+                                               * holder left: it names nobody else */
 } bc_player_ids_t;
 
 static inline bool bc_is_valid_player_id(i32 player_id)
@@ -67,7 +69,16 @@ static inline void bc_player_id_keep(bc_player_ids_t *ids, i32 player_id)
         ids->scored[player_id] = true;
 }
 
-/* A number for who sits down there. With the few seats there are, one is always free. */
+/* Whether there is a number for one more player. */
+static inline bool bc_player_id_any_free(const bc_player_ids_t *ids)
+{
+    for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
+        if (id != BC_UNUSED_PLAYER_ID && !ids->held[id] && bc_player_slot_of(ids, id) < 0)
+            return true;
+    return false;
+}
+
+/* A number for who sits down there, 0 if every one is taken or held. */
 static inline i32 bc_player_id_take(bc_player_ids_t *ids, int slot, u32 now_ms)
 {
     if (slot < 1 || slot >= BC_MAX_PLAYERS) return 0;
@@ -79,7 +90,8 @@ static inline i32 bc_player_id_take(bc_player_ids_t *ids, int slot, u32 now_ms)
     int best = 0, rank = 4;
     for (int i = BC_FIRST_PLAYER_ID; i <= BC_LAST_PLAYER_ID && rank > 0; i++) {
         id = id >= BC_LAST_PLAYER_ID ? BC_FIRST_PLAYER_ID : id + 1;
-        if (id == BC_UNUSED_PLAYER_ID || bc_player_slot_of(ids, id) >= 0) continue;
+        if (id == BC_UNUSED_PLAYER_ID || ids->held[id] ||
+            bc_player_slot_of(ids, id) >= 0) continue;
         const bool resting = ids->resting[id] &&
                              now_ms - ids->left_ms[id] <= BC_PLAYER_ID_REST_MS;
         const int its = (resting ? 2 : 0) + (ids->scored[id] ? 1 : 0);
@@ -88,6 +100,7 @@ static inline i32 bc_player_id_take(bc_player_ids_t *ids, int slot, u32 now_ms)
             rank = its;
         }
     }
+    if (!best) return 0;
     ids->resting[best] = false;
     ids->scored[best] = false;
     ids->of_slot[slot] = (u8)best;

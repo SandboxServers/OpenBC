@@ -243,6 +243,55 @@ TEST(a_given_up_introduction_is_made_again_before_the_announcement)
     ASSERT_EQ(announcements(1, number), 1);
 }
 
+/* Given up is not acknowledged: a game that never had MissionInit gets no notice. */
+TEST(a_lost_mission_init_keeps_leaver_notices_back)
+{
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_peer_disconnect(1, false);
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_resend_overdue(3, g_peers.peers[3].reliable_out.first->first_ms +
+                         BC_RELIABLE_GIVE_UP_MS + 1000);
+    ASSERT(g_peers.peers[3].reliable_out.first == NULL);
+    bc_announce_release(3);                                 /* 3 answers something else */
+    ASSERT_EQ_INT(leaver_notices(3, number), 0);
+}
+
+/* Comings and goings while somebody loads use the numbers up: none is given twice, and
+ * then the server is full. */
+TEST(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in)
+{
+    seat_3_loading();
+    g_accept_new_players = true;
+    bool given[BC_LAST_PLAYER_ID + 1] = { false };
+    for (int i = 1; i <= 3; i++) given[bc_player_id_of(&g_player_ids, i)] = true;
+    bc_handle_peer_disconnect(1, false);
+    bool twice = false;
+    int in = 0;
+    for (; in < 2 * BC_LAST_PLAYER_ID; in++) {
+        const bc_addr_t from = { .ip = 0x0300007F + ((u32)in << 24), .port = 9 };
+        bc_handle_connect(&from, 1000 + (u32)in);
+        const int seat = bc_peers_find(&g_peers, &from);
+        if (seat < 0) break;
+        const i32 number = bc_player_id_of(&g_player_ids, seat);
+        twice = twice || given[number];
+        given[number] = true;
+        const u8 says[12] = { 0xC0, 0x01, 0, (u8)number, 127, 0, 0, 1, 'N', 0, 0, 0 };
+        bc_learn_identity(seat, says, (int)sizeof(says));
+        acknowledge_introductions(3);
+        g_peers.peers[seat].state = PEER_IN_GAME;
+        bc_handle_peer_disconnect(seat, false);
+    }
+    ASSERT(!twice);
+    ASSERT(in > 90 && in < BC_LAST_PLAYER_ID);
+    for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].system_out);
+    bc_handle_peer_disconnect(3, false);                    /* the last to wait goes */
+    const bc_addr_t late = { .ip = 0x0400007F, .port = 9 };
+    bc_handle_connect(&late, 5);
+    ASSERT(bc_peers_find(&g_peers, &late) > 0);
+}
+
 /* How many messages of this kind the joiner is sent; of holes, also the forward place
  * of the first. */
 static int sent(u8 opcode, int *first_forward)
@@ -3228,6 +3277,8 @@ TEST_MAIN_BEGIN()
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(waiting_leaver_notices_are_forgotten_and_strangers_need_none);
     RUN(a_given_up_introduction_is_made_again_before_the_announcement);
+    RUN(a_lost_mission_init_keeps_leaver_notices_back);
+    RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);

@@ -1,3 +1,4 @@
+/* ports: 29907 */
 /* A server with captains of its own: it starts them, they take no person's seat, the
  * server list counts people only, and they come back after their program ends.
  *

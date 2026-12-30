@@ -160,11 +160,16 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     memset(srv, 0, sizeof(*srv));
     srv->port = port;
 
-    /* A server of another test on this port would answer in ours' place. */
+    /* A server of another test on this port would answer in ours' place. One that is
+     * only just going is given two seconds. */
     bc_socket_t taken;
-    if (!bc_socket_open_at(&taken, htonl(0x7F000001), port)) {
-        fprintf(stderr, "  HARNESS: port %u is in use, by another test?\n", port);
-        return false;
+    int tries = 20;
+    while (!bc_socket_open_at(&taken, htonl(0x7F000001), port)) {
+        if (--tries == 0) {
+            fprintf(stderr, "  HARNESS: port %u is in use, by another test?\n", port);
+            return false;
+        }
+        Sleep(100);
     }
     bc_socket_close(&taken);
 

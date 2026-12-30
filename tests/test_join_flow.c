@@ -1,3 +1,4 @@
+/* ports: 29640 29645 29870-29880 */
 /*
  * Join Flow Test -- verifies DeletePlayerUI (0x17) is sent to the
  * joining player during the NewPlayerInGame response sequence, and
@@ -24,6 +25,7 @@
 
 #define JF_PORT       29870
 #define JF_STRAY_PORT  29640
+#define JF_REJOIN_PORT 29645     /* 29881 is test_self_destruct's */
 #define MANIFEST_PATH "tests/fixtures/manifest.json"
 #define GAME_DIR      "tests/fixtures/"
 
@@ -536,13 +538,13 @@ TEST(a_silent_player_coming_back_leaves_before_they_arrive)
 
     CHECK(bc_net_init());
     net_ok = true;
-    CHECK(test_server_start(&srv, JF_PORT + 11, MANIFEST_PATH));
+    CHECK(test_server_start(&srv, JF_REJOIN_PORT, MANIFEST_PATH));
     srv_ok = true;
-    CHECK(test_client_connect_observed(&stay, JF_PORT + 11, "Survivor", 0, GAME_DIR,
+    CHECK(test_client_connect_observed(&stay, JF_REJOIN_PORT, "Survivor", 0, GAME_DIR,
                                        on_leaving, &heard));
     stay_ok = true;
     tc_connect_key = 1111;
-    CHECK(test_client_connect(&gone, JF_PORT + 11, "Leaver", 1, GAME_DIR));
+    CHECK(test_client_connect(&gone, JF_REJOIN_PORT, "Leaver", 1, GAME_DIR));
     CHECK(stay.number == 2 && gone.number == 3);
     CHECK(test_client_send_reliable(&gone, spawn, (int)sizeof(spawn)));
     test_client_drain(&stay, 500);
@@ -559,7 +561,7 @@ TEST(a_silent_player_coming_back_leaves_before_they_arrive)
      * name. */
     heard.watched = &stay;
     tc_connect_key = 2222;
-    CHECK(test_client_connect(&back, JF_PORT + 11, "Leaver", 1, GAME_DIR));
+    CHECK(test_client_connect(&back, JF_REJOIN_PORT, "Leaver", 1, GAME_DIR));
     back_ok = true;
     for (int i = 0; i < 100 && !stay.introductions[4]; i++) test_client_drain(&stay, 50);
     test_client_drain(&stay, 2300);

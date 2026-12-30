@@ -1,3 +1,4 @@
+/* ports: 29999 */
 /* Who the server takes for one of its own captains. */
 
 #include "test_util.h"

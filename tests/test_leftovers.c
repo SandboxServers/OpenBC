@@ -1,3 +1,4 @@
+/* ports: 22391 */
 /*
  * No server is left running by a test program that ends badly: one that is killed, one
  * that is ended by a signal as `timeout` sends it, and one that returns in the middle of
