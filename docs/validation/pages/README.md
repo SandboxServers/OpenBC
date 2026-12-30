@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 265 of 344 checks are not closed.
+**This is not an all-clear:** 266 of 345 checks are not closed.
 
 0 are final and 22 are ready for the next release.
 
@@ -45,7 +45,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Hit resolution and destructive geometry](categories/hit-resolution-and-destructive-geometry.md) |  |  |  | 1 |  | 3 | 4 | 8 |
 | [Ramming and environments](categories/ramming-and-environments.md) |  |  |  |  |  | 4 | 7 | 11 |
 | [Death, scoring and next round](categories/death-scoring-and-next-round.md) |  |  | 3 |  |  | 14 |  | 17 |
-| [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 3 | 10 | 13 |
+| [Transport and endurance](categories/transport-and-endurance.md) |  |  |  |  |  | 3 | 11 | 14 |
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  |  | 6 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 |  |  |  |  | 4 | 7 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 22 | 57 | 4 | 1 | 194 | 66 | 344 |
+| **All** |  | 22 | 57 | 4 | 1 | 194 | 67 | 345 |
