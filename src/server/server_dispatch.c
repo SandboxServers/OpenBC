@@ -1295,12 +1295,11 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
-/* A player's game whose ship is taken while it is between two places is left with its
- * warp half done. With a change of map it sent nothing more some 10 s later (3 of 3 on
- * Albirea); restarted on the same map, at its next press of Warp (3 of 3). So every new
- * round waits until nobody has been in warp for a while. After the warp time and those
- * seconds a change 3.2 s after arriving still froze the game, 3.4 s did not (undrawn
- * games, 8 flights). */
+/* A player's game whose ship is taken while it is between two places stops for good
+ * about 10 s later, after a change of map and after a restart on the same map (3 of 3
+ * each, the latter on the original's server as well). So every new round waits until
+ * nobody has been in warp for a while. A change of map 3.2 s after a ship arrived still
+ * froze its game, 3.4 s did not (undrawn games, 8 flights). */
 #define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
 #define WARP_SHORT_SEC    5.0f      /* what will do after WARP_EASE_SEC */
 #define WARP_EASE_SEC    30.0f
