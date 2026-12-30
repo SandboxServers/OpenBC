@@ -205,11 +205,20 @@ def stopper(on_signal):
     return program
 
 
+def assert_asked(program):
+    """Gone of its own accord. Under Wine the runner does not ask, and kills."""
+    if stock_controls.under_wine():
+        assert program.how == "killed" and program.poll() is not None, program.how
+    else:
+        assert program.how == "asked" and program.returncode == 0, (program.how,
+                                                                    program.returncode)
+
+
 def test_our_server_goes_when_asked():
     program = stopper("lambda *a: sys.exit(0)")
     stock_controls.end(program, 10)
     program.stdout.close()
-    assert program.how == "asked" and program.returncode == 0, (program.how, program.returncode)
+    assert_asked(program)
 
 
 def test_a_server_that_waits_is_asked_again():
@@ -217,7 +226,7 @@ def test_a_server_that_waits_is_asked_again():
     program = stopper("lambda *a, seen=[]: sys.exit(0) if seen else seen.append(1)")
     stock_controls.end(program, 10)
     program.stdout.close()
-    assert program.how == "asked" and program.returncode == 0, (program.how, program.returncode)
+    assert_asked(program)
 
 
 def test_a_server_that_does_not_go_is_killed():
