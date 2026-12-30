@@ -54,7 +54,7 @@ function table(r) {
     ${line('Ships lost', x => n0(x.deaths))}
     ${line('Others’ shots seen', x => x.joined == null ? '–' : shot(x.seen), 'torpedoes and pulse bolts sent the ordinary way; quieter ones aren’t counted')}
     ${line('Own shots', x => x.joined == null ? '–' : shot(x.shots), 'torpedoes and pulse bolts, by the server’s log')}
-    ${line('Quieter shots', () => r.quiet == null ? 'not told' : r.quiet ? 'on' : 'off', 'the server’s other way to spare the reserve')}
+    ${line('Quieter shots', () => r.quiet == null ? 'not told' : (r.quiet ? 'on' : 'off') + (r.quiet_told ? '<div class="faint">as the testers told</div>' : ''), 'the server’s other way to spare the reserve')}
     ${line('Longest standstill', x => x.stall ? `${x.stall[0].toFixed(1)} s<div class="faint">at ${mins(x.stall[1])}</div>` : 'not known', 'one picture to the next, after the start')}
   </tbody></table></div>`;
 }

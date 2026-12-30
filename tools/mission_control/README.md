@@ -129,7 +129,8 @@ what it saw and fired, its count of None, its longest standstill and how it ende
 configuration names folders of recordings; a `run.json` in them, or up to two folders down, is read once
 and kept beside the other state. The count is the pilot's, written inside the game once a second. "Would last" is
 reckoned from the last ten minutes and says so. Whether shots were sent the quieter way is known only
-where `run.json` has `"server args"`. On the home board only.
+where `run.json` has `"server args"`; for other folders `"real_games_quiet": {folder: false}` notes what the
+testers said, and the page says that it is their word. On the home board only.
 
 ## Who waits for whom, findings, and what changed
 

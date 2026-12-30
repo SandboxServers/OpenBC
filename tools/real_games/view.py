@@ -180,8 +180,9 @@ def read(folder):
 
 
 class Runs:
-    def __init__(self, folders, keep=''):
+    def __init__(self, folders, keep='', told=None):
         self.folders, self.keep, self.lock = folders, keep, threading.Lock()
+        self.told = {os.path.normpath(k): v for k, v in (told or {}).items()}      # by hand: {folder: quieter shots or not}
         self.known, self.asked, self.busy, self.waiting = {}, 0, False, 0
 
     def stamp(self, folder):
@@ -226,6 +227,14 @@ class Runs:
                 return folder[len(root) + 1:].replace(os.sep, '/')
         return os.path.basename(folder)
 
+    def by_hand(self, folder, run):
+        """Whether shots were sent the quieter way, by the testers' word where the recording does not say."""
+        if run['quiet'] is None:
+            for root, quiet in self.told.items():
+                if folder.startswith(root + os.sep):
+                    return {'quiet': bool(quiet), 'quiet_told': True}
+        return {}
+
     def look(self):
         """Hands out what is there and reads on beside it, a minute apart at least."""
         with self.lock:
@@ -238,13 +247,14 @@ class Runs:
             if not self.busy and (not self.asked or time.monotonic() - self.asked > 60):
                 self.busy, self.asked = True, time.monotonic()
                 threading.Thread(target=self.load, daemon=True).start()
-        runs = [dict(r, id=self.name(folder)) for folder, (_, r) in list(self.known.items()) if r]
+        runs = [dict(r, id=self.name(folder), **self.by_hand(folder, r)) for folder, (_, r) in list(self.known.items()) if r]
         return {'runs': sorted(runs, key=lambda r: -r['began']), 'reading': self.waiting if self.busy else 0,
                 'named': bool(self.folders)}
 
 
 RUNS = Runs([f for f in os.environ.get('OPENBC_REAL_GAMES', '').split(os.pathsep) if f],
-            os.path.join(os.environ['OPENBC_MISSION_STATE'], 'real-games.json') if os.environ.get('OPENBC_MISSION_STATE') else '')
+            os.path.join(os.environ['OPENBC_MISSION_STATE'], 'real-games.json') if os.environ.get('OPENBC_MISSION_STATE') else '',
+            json.loads(os.environ.get('OPENBC_REAL_GAMES_QUIET') or '{}'))
 
 
 def runs(query, signed):

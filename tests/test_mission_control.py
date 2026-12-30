@@ -1603,6 +1603,11 @@ class RealGames(unittest.TestCase):
                     time.sleep(.05)
             self.assertFalse(again.busy)
             self.assertEqual(len(again.known), 1)
+            told = self.view.Runs([os.path.join(d, 'runs')], told={os.path.join(d, 'runs', 'a'): False})
+            for quiet, says in ((None, {'quiet': False, 'quiet_told': True}), (True, {})):         # a recording's own word goes first
+                self.assertEqual(told.by_hand(one, {'quiet': quiet}), says)
+            self.assertEqual(told.by_hand(one.replace('one', 'two') + 'b', {'quiet': None}), {'quiet': False, 'quiet_told': True})
+            self.assertEqual(told.by_hand(os.path.join(d, 'runs', 'ab', 'one'), {'quiet': None}), {})
 
 
 class SeenBy(unittest.TestCase):
