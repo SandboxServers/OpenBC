@@ -16042,5 +16042,171 @@
       {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "view3four": [{
+    "version": 1,
+    "about": "VIEW-03: four players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with more than four playing, a modem player is paced at 0.125 s instead of 0.1 s.",
+    "setup": {"mission": "Mission1", "map": 3, "modem": ["Beta"], "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Rates counted from the packets each game received.",
+    "steps": [
+      {"do": "captains 2 90", "watch": 12, "answer": "started", "look": "", "events": []},
+      {"do": "turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "view3five": [{
+    "version": 1,
+    "about": "VIEW-03: five players, Beta's game saying it is on a modem, Alpha's not. Both turn on the spot so there is always something to tell. Counted: updates a second each of them gets about the other. From the source: with more than four playing, a modem player is paced at 0.125 s instead of 0.1 s.",
+    "setup": {"mission": "Mission1", "map": 3, "modem": ["Beta"], "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Rates counted from the packets each game received.",
+    "steps": [
+      {"do": "captains 3 90", "watch": 12, "answer": "started", "look": "", "events": []},
+      {"do": "turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta turn 0 0 30", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 40, "answer": "waited", "look": "", "events": []}
+    ]
+  }],
+  "approach": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 2400, near at 1200, identified 4 s after that.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -2600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 230, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approach50": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 1200, near at 600.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -1600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 50", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 150, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approach125": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies in toward one at rest, whose sensors are read all the way. From the source: seen at 3000.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 -3300 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is the distance at which each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 125", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 90, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "leaveback": [{
+    "version": 1,
+    "about": "Without teleports: a ship flies past the watcher, from 1500 before it to beyond 2700 after it: found, identified, and then where it is lost on the way out.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -1500 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "Version 2 starts at 600 so the flight ends beyond 2400: version 1 stopped at 1962. A ship flies past the watcher and on: identified, then where it is lost, if it is.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 500, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "approachoff": [{
+    "version": 1,
+    "about": "Without teleports: the watcher's sensors are switched off (power 0) and a ship flies in from 2600: what it sees, and what when they are switched on again.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "30 -2600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where each flag changes.",
+    "steps": [
+      {"do": "power Sensor_Array 0", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 230, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "power Sensor_Array 100", "watch": 15, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "burnleave": [{
+    "version": 1,
+    "about": "Without teleports: a Sovereign burns the watcher's sensor array with aimed phasers, then flies away. Where it is lost, held against the array's health at that moment.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 40 -2", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where the flags change and the sensor array's health then.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Sensor_Array", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
+  }, {
+    "version": 2,
+    "about": "Version 2 turns the shooter to the watcher first (version 1 never hit). A Sovereign burns a Bird of Prey's sensor array (range 1600) with aimed phasers, then flies on past it and away: where it is lost, against the array's health.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "15 60 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where the flags change and the sensor array's health then.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta face Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Sensor_Array", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
