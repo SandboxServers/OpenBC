@@ -588,7 +588,7 @@ def check_job(job):
             raise ValueError("not a job for bot_fight.py")
     elif job["runner"] == "check":
         if job["scene"] != "check" or not CHECK.fullmatch(job["mark"]) or job["speed"] != 1 \
-                or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+                or job["tap"] or job["link"] or job["switches"]:
             raise ValueError("not a job for a client check")
     elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \
