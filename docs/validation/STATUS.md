@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**78 of 344 checks are closed.** 920 runs are on record.
+**79 of 344 checks are closed.** 923 runs are on record.
 
 ## By milestone
 
@@ -12,10 +12,10 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M1 Host compatibility | 35 |  | 15 | 12 |  | 3 |  |  | 5 |
 | M2 World consistency | 102 | 5 | 56 | 1 | 30 |  |  | 10 |  |
 | M3 Ship simulation | 37 | 11 | 24 | 2 |  |  |  |  |  |
-| M4 Combat simulation | 83 | 22 | 57 | 1 |  | 1 |  | 2 |  |
+| M4 Combat simulation | 83 | 20 | 58 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 36 | 30 | 6 |  |  |  |  |  |  |
-| **All** | **344** | **68** | **193** | **17** | **42** | **4** | **1** | **12** | **7** |
+| **All** | **344** | **66** | **194** | **18** | **42** | **4** | **1** | **12** | **7** |
 
 ## Seen on a build, not fixed
 
@@ -197,6 +197,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | FIRE-05 | Hold all groups during turn, power cut, damaged bank, lost lock, death and respawn | Phasers and cannons of a Vor'cha held while it turns away and back, and while their power is cut and given back (scene holdthrough 1, three pairs with the wire recorded, build ab90c7c): on both the phaser start is sent once, cannon bolts stop out of arc and without power and come back with no new press, and the bolts passed on agree in every step but for one shot's timing. The grader's differences are step-end hull and shield readings during fire. To do: damaged bank, lost lock (cloak), death and respawn, a late observer |  |
 | BEAM-01 | Switch through all levels before and during continuous fire | Levels set before firing: each phaser level set is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: switching during continuous fire; drain and damage by level |  |
 | BEAM-02 | Sweep each arc edge, origin and aim point, including Akira firing at level Galaxy at range 28 | Asked an original host what each of the 75 banks of all ships can hit in 2000 directions: OpenBC says the same in every one (tests/fixtures/phaser_arcs.txt, tests/test_held_weapons.c). To do: starting and stopping at the edge of an arc between two moving ships. The 700 units a beam is long (scene reach 1, three pairs drawn and three headless, work/pr-8 b33f053): from 690 both fire, from 720 neither starts. Where a beam starts (19b782b, in work/pr-11): each step of fire takes the point of the bank's arc facing the target, not the arc's middle; a Sovereign's beams at a Vor'cha meet it within 0.006 of the original's logged points (scene underfire). Every ship swept on f20c4fe, without the later hull guard 9e36265: no ship worse, 32 of 32 runs against the originals. The one new flag, a Sovereign target's bottom shield at step 30 in 3 of 8 runs, is chance: the original does the same in 3 of 15. Phaser button, 29 Dec (scenes phasertap 1 and phasertapedge 1 of work/phaser-tap, three drawn pairs each, fights-m4-phasertap; both sides are the original client, which decides the firing): just past the upper arc edge, at 72 to 74 degrees, a charged dorsal strip still fired in 6 of 11 presses on the original and 6 of 10 on ours, and past the lower edge in none of 12 on the original and 1 of 12 on ours. Side edges and a moving target are not tried. |  |
+| BEAM-03 | Hold less than one damage step, exactly one, several and fractional remainder | Flights bl1 and bl2, held volleys of 7.2 s, two a side: on both servers a bank pays at release what it owes since its last lump, the first meeting the shield and the rest getting past it. The original's lumps come every 0.507 s, ours every 0.500 s, so what gets past differs with the length of the hold, either way, by 2 to 3 steps of 0.39 % of hull. To do: holds shorter than one lump and exactly one, and the shield face. |  |
 | BEAM-05 | Cross a third ship or terrain through a live beam, rotate target out of arc | A beam held on a Sovereign with a third one on the line (scene between 1, three pairs, next2 322a169): both servers give the damage to the ship in the way, all matched. To do: the target turned or moved out of arc during the beam |  |
 | ORD-01 | Cycle every ammunition type before, during and after reload, switch back | Ammunition switched before firing: the ammunition chosen is reported the same (Vor'cha), in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: during and after a reload, every type, other ships |  |
 | ORD-05 | Repeat same shot against stationary, crossing, accelerating, braking and turning targets | test_held_weapons: torpedoes allow for acceleration, as in the reference. Not compared with the original |  |
@@ -313,6 +314,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | MOTION-04 | Fly circles, sharp turns and abrupt stops, then stop sending input | tools/motion_gap.py over recordings, see docs/validation/world-consistency.md, MATCHED by the tool against limits from the original runs' own spread (turn_hits.py likewise for where hits land): told turning median/95% original 1.40/3.01, ours 1.25/2.68; straight 0.47/1.12, 0.31/1.06; speed change 0.83/1.45, 0.78/1.34; stopped 0.62/1.22, 0.50/0.93. Seen turning 1.65/2.86, 1.65/2.63. Silent owner: scene silentflight, alike. Hit location: scene turnhits, tools/turn_hits.py, 3 runs a server each: undrawn at 40-90 ms 4.1 s behind the turn on both (worst halt 221 ms): matched by these three pairs. The drawn pairs agree (3.9 and 4.0 s) but do not count: five of their six runs halted 575 to 909 ms, over the 500 ms a scene without a limit is allowed, and all on a PC not trusted for measuring. To fly again on a trusted one |  |
 | CLOAK-08 | Set shield power to 0, cloak, decloak and wait 2 s | The end of a decloak changes a power setting of 0 to 100 percent (L896). CLOAK-03 and POWER-04 do not combine the two. Shield power 0, cloak, decloak, 12 s watched: shield power is 100 percent afterwards on the owner's screen and the observer's, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). The dedicated host has no screen; what it holds shows only through what the others see. In the logs of those six runs, on all twelve screens, the shields' power returns (off) as the decloak ends and the shields switch on 0.99 to 1.01 s later |  |
 | FIRE-01 | Tap, hold, release, repeat start and release after switching targets | Tap, hold, release, a second press while held and release after changes of target (scene refire 5, three pairs, next2 322a169): all matched, and in the banks' own log the same banks start and stop within about 0.2 s. Which weapon is selected and the other two groups held across a change of target: scene stopone. The taps are not read on the screen, only in the banks' log. A lit strip at 3 of 5 charge or more fired on every press inside the arc, and one under 3 gave no beam until it reached 3, on both (same scenes). Renewed on 53602b3 (scene controls, speed 4): 3 of 3 pairs matched. The originals were flown new with the built clock helper: the earlier originals' helper cannot fly on the farm's seats. |  |
+| BEAM-04 | Drain first bank to exhaustion while a second is eligible, interrupt as it recharges | handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank charges read from each copy's own records and the same to two places: one bank of the two that bear fires at a time, about 5.5 s each from full; with both dry and the button held, a bank starts again at a charge of 3.0 and fires about 3.4 s; presses at up to 2.16 are refused. Not covered: other ship types, and banks in different arcs. |  |
 | END-16 | Let a round with a limit of one minute end on the clock, ask for the next and let that end too | Scene time, three pairs on 0880846 (fights-20261227-m0, q): the same as on the original at every step, with the ships where the original has them. When the round ends is not compared (END-14, END-15) |  |
 
 ## Different on purpose
@@ -368,9 +370,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| m22-nebula7 | SENSE-03 | 2026-12-29 | none | In progress | exactly reversed: the outer ship identifies the inner one, which sees nothing |
-| m23-nebula7 | SENSE-03 | 2026-12-29 | none | In progress | exactly reversed: the outer ship identifies the inner one, which sees nothing |
-| vm1-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
 | vm1-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
 | vn1-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: 10.0 updates a second to the modem player and the wired one |
 | vo2-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: 10.0 updates a second to the modem player and the wired one |
@@ -388,3 +387,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | vp2-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp3-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | towhurt3-20261229 | TRACT-08 | 2026-12-29 | 26cce1b6 | Matched | Six runs each, all matched: the beam ends when the emitter holding the ship is destroyed, and a repaired emitter does not start it again. |
+| TS1-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
+| TS2-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
+| TS3-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
