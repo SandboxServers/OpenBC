@@ -1059,7 +1059,7 @@ Three times, the one who had said Cancel was gone before the tea was cold. The o
 ## pr 267 | open | 2026-12-30T18:44Z | Same crew, new stars
 = A server can change the map after every round, and everybody stays aboard. Computer captains mind their manners, and whoever runs a server can look after it from afar.
 
-Winning in the same nebula for the ninth time gets old. In the original, a new map means that the host starts over and everybody joins again. Now a server can go through a list of maps, one each round, and you stay in the game while the stars change around you. We flew it through all nine maps and back again, with two original games and eight computer captains. It's off unless the owner turns it on.
+Winning in the same nebula for the ninth time gets old. The original has no way to play another map each round. Now a server can go through a list of maps, one each round, and you stay in the game while the stars change around you. We flew it through all nine maps and back again, with two original games and eight computer captains. It's off unless the owner turns it on.
 
 There's one catch. The original's clock runs too fast after a change of map. So your game isn't sent a time limit then, and the server tells you in the chat how long is left.
 
