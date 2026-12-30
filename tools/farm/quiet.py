@@ -12,6 +12,7 @@ import time
 from ctypes import wintypes
 
 EVERY = 0.2     # seconds between looks: a new game is heard no longer than this
+UNHEARD = 90    # seconds of flying without a game to mute before it is said
 
 CLSID_ENUMERATOR = "BCDE0395-E52F-467C-8E3D-C4579291692E"
 IID_ENUMERATOR = "A95664D2-9614-4F35-A746-DE8DB63617E6"
@@ -71,7 +72,8 @@ def image(pid):
 def within(path, folders):
     """Whether the program at path lies in one of the folders."""
     path = os.path.normcase(os.path.abspath(path)) if path else ""
-    return any(path.startswith(os.path.normcase(os.path.abspath(x)) + os.sep)
+    # join: one separator at the end, also for a folder that is a drive's root.
+    return any(path.startswith(os.path.join(os.path.normcase(os.path.abspath(x)), ""))
                for x in folders)
 
 
@@ -138,11 +140,25 @@ class Muter(threading.Thread):
     """Mutes the games of the folders for as long as the program runs. ok is False once
     Windows could not be asked, and why says so: then no game is to be started."""
 
-    def __init__(self, folders, log=print):
+    def __init__(self, folders, log=print, flying=lambda: False):
         super().__init__(daemon=True)
-        self.folders, self.log = folders, log
+        self.folders, self.log, self.flying = folders, log, flying
+        self.since = None       # fights run and no game's sound has been found since
+        self.told = False
         self.ok, self.why = False, "not looked yet"
         self.looked = threading.Event()
+
+    def heard(self, found, now):
+        """Say once if fights run for long and no sound of their games is found to mute:
+        then either they have none, or the folders do not match them."""
+        if found or not self.flying():
+            self.since, self.told = None, False
+            return
+        self.since = self.since or now
+        if not self.told and now - self.since > UNHEARD:
+            self.told = True
+            self.log(f"fights have run for {UNHEARD} s and no game of theirs was found to "
+                     f"mute under {', '.join(self.folders())}: they may be heard")
 
     def run(self):
         try:
@@ -153,7 +169,7 @@ class Muter(threading.Thread):
             return
         while True:
             try:
-                mute(self.folders())
+                self.heard(mute(self.folders()), time.monotonic())
                 self.ok, self.why = True, ""
             except OSError as error:
                 if self.ok or not self.looked.is_set():
