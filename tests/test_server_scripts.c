@@ -237,7 +237,140 @@ TEST(what_a_script_asks_for_as_it_starts_is_checked_too)
     for (int i = COUNT(WHERE); i-- > 0;) DROP_DIR(WHERE[i]);
 }
 
+/* Known content in its known place. Every file here has content of its own, all of one size,
+ * so that nothing but the hash and the place tells them apart. */
+typedef struct { const char *path; char what; } laid;
+static const laid ROUND[] = {                   /* a mod as the list has it */
+    { "Effects.pyc", 'I' }, { "Tactical/__init__.pyc", 'b' }, { "Tactical/Projectiles/__init__.pyc", 'c' },
+    { "Tactical/Projectiles/Pebble.pyc", 'd' }, { "Tactical/Projectiles/Stone.pyc", 'e' },
+    { "Helper.pyc", 'h' },                      /* asked for by Effects as it starts */
+    { "Spare/Pebble.pyc", 's' }, { "Tactical/Projectiles/Pebble2.pyc", 'n' }, { "Spare/Helper.pyc", 't' },
+};
+static const laid SQUARE[] = {                  /* and another one beside it */
+    { "Effects.pyc", 'I' }, { "Tactical/__init__.pyc", 'B' }, { "Tactical/Projectiles/__init__.pyc", 'c' },
+    { "Tactical/Projectiles/Pebble.pyc", 'D' }, { "Tactical/Projectiles/Stone.pyc", 'E' },
+    { "Helper.pyc", 'H' },
+};
+#define PLAYED 6                                /* of each mod's files, those the game has */
+#define PEBBLE "Tactical/Projectiles/Pebble.pyc"
+#define STONE  "Tactical/Projectiles/Stone.pyc"
+
+/* 'I' imports Helper; the others do nothing, with that letter in the name they carry. */
+static size_t content(char what, u8 out[128])
+{
+    static const u8 IMPORTS[] = {
+        0x99, 0x4E, 0x0D, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x63, 0x00, 0x00, 0x00,
+        0x00, 0x04, 0x00, 0x00, 0x00, 0x73, 0x0A, 0x00, 0x00, 0x00, 0x6B, 0x00,
+        0x00, 0x5A, 0x00, 0x00, 0x64, 0x00, 0x00, 0x53, 0x28, 0x01, 0x00, 0x00,
+        0x00, 0x4E, 0x28, 0x01, 0x00, 0x00, 0x00, 0x73, 0x06, 0x00, 0x00, 0x00,
+        0x48, 0x65, 0x6C, 0x70, 0x65, 0x72, 0x28, 0x00, 0x00, 0x00, 0x00, 0x73,
+        0x07, 0x00, 0x00, 0x00, 0x6D, 0x61, 0x64, 0x65, 0x2E, 0x70, 0x79, 0x73,
+        0x01, 0x00, 0x00, 0x00, 0x3F, 0x01, 0x00, 0x73, 0x00, 0x00, 0x00, 0x00,
+    };
+    if (what == 'I') { memcpy(out, IMPORTS, sizeof(IMPORTS)); return sizeof(IMPORTS); }
+    memcpy(out, SCRIPT, sizeof(SCRIPT));
+    out[47] = (u8)what;                         /* the m of made.py */
+    return sizeof(SCRIPT);
+}
+
+/* Does a game start that has this mod's files, but for up to two that hold something else? */
+static bool plays(const laid *mod, laid one, laid two)
+{
+    static bc_projectile_def_t kinds[] = { { .name = "Pebble", .script = "Pebble" },
+                                           { .name = "Stone", .script = "Stone" } };
+    static const char *const EFFECTS = GAME "/scripts/Effects";
+    char text[4096], path[256], hash[65];
+    u8 data[128];
+    int n = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\n");
+    for (int m = 0; m < 2; m++) {
+        n += snprintf(text + n, sizeof(text) - (size_t)n, "mod\t%s\n", m ? "Squares 2.0" : "Rounds 1.0");
+        for (int i = 0; i < (m ? COUNT(SQUARE) : COUNT(ROUND)); i++) {
+            const laid *f = m ? &SQUARE[i] : &ROUND[i];
+            size_t len = content(f->what, data);
+            script_sha256(data, len, hash);
+            n += snprintf(text + n, sizeof(text) - (size_t)n, "file\t%s\t%d\t%s\n", hash, (int)len, f->path);
+        }
+    }
+    script_sha256(text, (size_t)n, hash);
+    n += snprintf(text + n, sizeof(text) - (size_t)n, "end\t%s\n", hash);
+
+    for (int i = 0; i < COUNT(FOLDERS); i++) MAKE_DIR(FOLDERS[i]);
+    MAKE_DIR(EFFECTS);
+    laid all[PLAYED + 2];
+    memcpy(all, mod, PLAYED * sizeof(*mod));
+    all[PLAYED] = one;                          /* written last: over the mod's own, or beside it */
+    all[PLAYED + 1] = two;
+    bool made = put(LIST, text, (size_t)n, '\0');
+    for (int i = 0; i < PLAYED + 2; i++) {
+        if (!all[i].path) continue;
+        snprintf(path, sizeof(path), GAME "/scripts/%s", all[i].path);
+        made &= put(path, data, content(all[i].what, data), '\0');
+    }
+    g_registry.projectiles = kinds;
+    g_registry.projectile_count = COUNT(kinds);
+    snprintf(g_why, sizeof(g_why), "the test could not write its files");
+    bool ok = made && bc_scripts_open(GAME, LIST, false, g_why, sizeof(g_why));
+    bc_scripts_close();
+
+    g_registry.projectiles = NULL;
+    g_registry.projectile_count = 0;
+    remove(LIST);
+    for (int i = 0; i < PLAYED + 2; i++) {
+        if (!all[i].path) continue;
+        snprintf(path, sizeof(path), GAME "/scripts/%s", all[i].path);
+        remove(path);
+    }
+    DROP_DIR(EFFECTS);
+    for (int i = COUNT(FOLDERS); i-- > 0;) DROP_DIR(FOLDERS[i]);
+    if (!ok) printf("[%s] ", g_why);
+    return ok;
+}
+#define AS_IT_IS (laid){ NULL, 0 }
+/* It does not start, and says that this file is why. */
+#define STOPS_AT(file, mod, one, two) \
+    ASSERT(!plays(mod, one, two) && strstr(g_why, "The script " file " is ") != NULL)
+
+TEST(both_mods_start_with_every_file_in_its_place)
+{
+    ASSERT(plays(ROUND, AS_IT_IS, AS_IT_IS));
+    ASSERT(plays(SQUARE, AS_IT_IS, AS_IT_IS));
+}
+
+TEST(a_known_script_under_another_folder_or_name_stops_the_start)
+{
+    STOPS_AT(PEBBLE, ROUND, ((laid){ PEBBLE, 's' }), AS_IT_IS);     /* the one from Spare */
+    STOPS_AT(PEBBLE, ROUND, ((laid){ PEBBLE, 'n' }), AS_IT_IS);     /* Pebble2 beside it */
+    /* where the list has no file at all */
+    STOPS_AT("Effects/__init__.pyc", ROUND, ((laid){ "Effects/__init__.pyc", 'h' }), AS_IT_IS);
+}
+
+TEST(two_known_scripts_that_changed_places_stop_the_start)
+{
+    STOPS_AT(PEBBLE, ROUND, ((laid){ PEBBLE, 'e' }), ((laid){ STONE, 'd' }));
+}
+
+TEST(a_known_script_of_another_mod_stops_the_start)
+{
+    STOPS_AT(PEBBLE, ROUND, ((laid){ PEBBLE, 'D' }), AS_IT_IS);
+    STOPS_AT(PEBBLE, SQUARE, ((laid){ PEBBLE, 'd' }), AS_IT_IS);
+}
+
+/* Helper is read only when Effects imports it. */
+TEST(what_is_asked_for_as_it_starts_must_be_in_its_place_too)
+{
+    STOPS_AT("Helper.pyc", ROUND, ((laid){ "Helper.pyc", 'x' }), AS_IT_IS);     /* known nowhere */
+    STOPS_AT("Helper.pyc", ROUND, ((laid){ "Helper.pyc", 't' }), AS_IT_IS);     /* from another folder */
+    STOPS_AT("Helper.pyc", ROUND, ((laid){ "Helper.pyc", 'e' }), AS_IT_IS);     /* of another name */
+    STOPS_AT("Helper.pyc", ROUND, ((laid){ "Helper.pyc", 'H' }), AS_IT_IS);     /* of another mod */
+    STOPS_AT("Helper.pyc", SQUARE, ((laid){ "Helper.pyc", 'h' }), AS_IT_IS);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(both_mods_start_with_every_file_in_its_place);
+    RUN(a_known_script_under_another_folder_or_name_stops_the_start);
+    RUN(two_known_scripts_that_changed_places_stop_the_start);
+    RUN(a_known_script_of_another_mod_stops_the_start);
+    RUN(what_is_asked_for_as_it_starts_must_be_in_its_place_too);
     RUN(what_a_script_asks_for_as_it_starts_is_checked_too);
     RUN(a_game_whose_scripts_are_known_starts);
     RUN(one_changed_script_stops_the_start_and_is_named);
