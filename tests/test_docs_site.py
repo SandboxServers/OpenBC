@@ -134,7 +134,17 @@ def test_hostile_markdown_is_escaped():
         assert '<script' not in text and 'hidden()' not in text and 'fine' in page.ids
         assert '<img src=x onerror=alert(2)>' in page.words and 'one' in page.words
 
-        for bad in ('<svg><script>x()</script></svg>', '<svg onload="x()"/>'):
+        svg = 'xmlns="http://www.w3.org/2000/svg"'
+        for bad in ('<svg><script>x()</script></svg>', '<svg onload="x()"/>',
+                    f'<svg {svg}><script>x()</script></svg>', f'<svg {svg} onload="x()"/>',
+                    '<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:script>x()</s:script></s:svg>',
+                    f'<svg {svg} xmlns:h="http://www.w3.org/1999/xhtml"><h:script>x()</h:script></svg>',
+                    f'<?xml-stylesheet href="x.xsl" type="text/xsl"?><svg {svg}/>',
+                    f'<!DOCTYPE svg [<!ENTITY a "b">]><svg {svg}/>',
+                    f'<svg {svg}><a href="javascript:x()"/></svg>',
+                    f'<svg {svg}><image href="https://evil.example/p.png"/></svg>',
+                    f'<svg {svg}><rect style="fill: url(https://evil.example/p)"/></svg>',
+                    f'<svg {svg}><foreignObject/></svg>', '<svg'):
             repository(root, {'docs/x.svg': bad})
             try:
                 docs_site.render(root)
@@ -187,6 +197,16 @@ def test_only_its_own_folders():
         assert run(out, '--root', root)[0] == 0
         assert 'note.txt' in contents(out) and 'a/b.html' not in contents(out)
         assert not os.path.exists(os.path.join(out, 'a'))
+        # a new page would land on a file made by hand: nothing changes, also on a second try
+        for new, hand in (('docs/new.md', 'new.html'), ('docs/sub/c.md', 'sub')):
+            repository(out, {hand: 'by hand'})
+            repository(root, {new: '# New\n'})
+            before = contents(out)
+            for _ in range(2):
+                code, said = run(out, '--root', root)
+                assert code not in (0, None) and contents(out) == before, said
+            os.remove(os.path.join(out, hand))
+            assert run(out, '--root', root)[0] == 0
         # a list that names a file outside is not obeyed
         with open(os.path.join(out, docs_site.MARKER), 'a', encoding='utf-8') as f:
             f.write('../other/keep.txt\n')

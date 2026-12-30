@@ -13,25 +13,27 @@ OpenBC folder, or name each file with an [option](command-line-options.md).
 
 ## What the server reads
 
-None of these is required to start. Without the manifest and the ship data the server does much less.
+The server doesn't start without ship data, or without a manifest unless you give `--no-checksum`. The rest it can do
+without.
 
 | File or folder | What it is | If it's missing | Secret? | Keep at an upgrade? |
 |---|---|---|---|---|
 | `server.toml` | [Settings](server-toml.md). | The defaults apply. A file named with `--config` must exist. | If it holds a password or telemetry key | Yes. Compare it with the new one. |
-| `manifests/*.json` | Manifest of the game files players must have. | Players aren't checked, and the server warns. | No | Take the one that came with the program. |
-| `data/<set>/` | [Ship data](ship-data.md). | The server passes messages on and leaves damage to the players' games. | No | Take the one that came with the program. |
+| `manifests/*.json` | Manifest of the game files players must have. | The server doesn't start, unless you give `--no-checksum`. | No | Take the one that came with the program. |
+| `data/<set>/` | [Ship data](ship-data.md). | The server doesn't start. | No | Take the one that came with the program. |
 | `banlist.txt` | [Who may not join](#ban-list). | Nobody is banned. A file named with `--banlist` must be readable. | Holds addresses | Yes |
 | `masterserver.txt` | [Your own master servers](#master-server-list). | The built-in list applies. | No | Yes |
 | Module libraries | Named in `[[modules]]`. | The server doesn't start. | No | Rebuild for the new server if it asks. |
 
-With more than one manifest or data set to choose from, the server doesn't start until you name one.
+With more than one data set to choose from, or more than one manifest and no `--no-checksum`, the server doesn't start
+until you name one.
 
 ## What the server writes
 
 | File | When | Contents | Secret? |
 |---|---|---|---|
-| `openbc-<date>-<time>.log` | Each start, unless `--no-log-file` | The log. The name uses your local time. | Addresses, names and chat |
-| The `--log-file` file | When asked | The log. Replaced at each start. | Addresses, names and chat |
+| `openbc-<date>-<time>.log` | Each start, unless you name a log file or give `--no-log-file` | The log. The name uses your local time. | Addresses, names and chat |
+| The `--log-file` or `log_file` file | When asked | The log, added to at each start. A `====` line marks where each begins. | Addresses, names and chat |
 | The `--track` file | When asked | A tab-separated table of ships' positions and health. | Players' names |
 | The `--record` file | When asked | What players send, for `openbc-replay`. | Everything players send |
 | The `file:` telemetry target | When telemetry is on | Events. A name ending in `.zst` is compressed. | Names and addresses are hashed, unless `--telemetry-personal` |

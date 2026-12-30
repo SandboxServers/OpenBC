@@ -34,8 +34,8 @@ here holds for main at `3d4c0b7f`, as of 2026-12-29. For what players can do, se
 
 ## Keep a matching set
 
-Program, data, manifest and settings file belong to one commit. Write the commit down with your copy; the program
-can't tell you. See [Choose a compatible build](../start/builds.md).
+Program, data, manifest and settings file belong to one commit. `--version` prints the program's commit; the data files
+don't say theirs, so write it down with your copy. See [Choose a compatible build](../start/builds.md).
 
 ## Related
 
