@@ -31,6 +31,10 @@ void bc_log_init(bc_log_level_t level, const char *log_file_path);
  * one for the file, so that neither ever holds up the caller. Off writes out what is
  * queued and goes back to writing each line at once, as at the start. */
 void bc_log_threaded(bool on);
+/* Turn the per-call-site log-flood cap on or off (off by default). On a public server it
+ * is turned on so one client cannot flood the log; off for tests, the farm and grading,
+ * which count log lines and must see every one. */
+void bc_log_flood_cap(bool on);
 /* Lines dropped because a writer fell behind, since the program began. */
 void bc_log_dropped(unsigned long *console, unsigned long *file);
 
