@@ -998,10 +998,10 @@ The first to give in was the original game. It went from 52 pictures a second do
 
 > This is a test of strength, not a new game mode. A normal game still holds sixteen, people and computer captains together.
 
-## pr 263 | open | 2026-12-30T13:47Z | The ship in between
+## pr 263 | merged | 2026-12-30T16:42Z | The ship in between
 = A phaser beam that hits another ship on the way now loses strength by the distance to that ship. The rest is test records and sturdier tests.
 
-You aim at a Warbird far away, and somebody blunders into your beam. How much does it hurt them? In the original that depends on how far away they are. Ours went by the distance to the Warbird you were aiming at. Now it's the blunderer who counts. You'd only notice at long range, and probably only if you're the blunderer.
+You aim at a Warbird far away, and somebody blunders into your beam. How much does it hurt them? In the original that depends on how far away they are. Ours went by the distance to the Warbird you were aiming at. Now it's the blunderer who counts. It shows when the ship you're aiming at is far away, and mostly to whoever flew into the beam: they got off about a quarter too lightly.
 
 The rest was patient work with two servers side by side: ours and the original.
 
@@ -1009,6 +1009,6 @@ Near the seams of a Warbird's shield, the same side takes the hit on both. Disab
 
 None of that closes a check yet. It's still 74 of 347. These flights had no picture, and some checks want more than one look.
 
-> The beam with a ship in between is tested by calculation only. We haven't flown it with three real ships yet.
+> When this went in, we had only calculated the beam with a ship in between. We've flown it since, with three ships, three times on each server and without a picture. The ship in the way took 13.8 percent of its shields on the original and 14.0 on ours. Before, it was 10.6.
 
-> Our own tests embarrassed us twice this morning. One lost patience with a slow machine. The other took a stray packet for the server's answer and declared the server broken. The server was fine.
+> Our own tests embarrassed us three times this morning. One lost patience with a slow machine. Two took a packet that wasn't meant for them for the server's answer, one of them mail for a guest who had already left, and declared the server broken. The server was fine.
