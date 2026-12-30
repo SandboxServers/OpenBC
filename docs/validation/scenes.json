@@ -16681,5 +16681,119 @@
    ],
    "menus": true
   }
+ ],
+
+ "heldlate": [
+  {
+   "version": 1,
+   "about": "SPAWN-04: Alpha holds a tractor beam and the fire key on a third ship while Beta joins from a cold start. Each game logs for every ship whether its phasers and tractor are on (gear), so the joiner's screen is held against Alpha's own. Torpedoes and pulses in flight are torpedolate's.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what the two screens say is compared.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "crowd 1 200 galaxy 0,25,0",
+     "watch": 8,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Gamma",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "phasers 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "tractor 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "tow 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 5,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "tow 0",
+     "watch": 5,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
  ]
 }
