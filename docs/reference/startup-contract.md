@@ -60,8 +60,9 @@ A public server that doesn't check files also warns about that.
 |---|---|
 | `[gamespy] enabled = false` | No master server and no local search. |
 | `[gamespy] public = false` | No master server. The home network still finds it. `--master` overrules it. |
-| The same, with `--master <host:port>` | That master is used. Local search stays off. |
-| The same, with `--lan-port <port>` | Local search is on at that port. Masters stay off. |
+| `[gamespy] public = false`, with `--master <host:port>` | That master is used. Local search isn't affected. |
+| `[gamespy] enabled = false`, with `--master <host:port>` | That master is used. Local search stays off. |
+| `[gamespy] enabled = false`, with `--lan-port <port>` | Local search is on at that port. Masters stay off. |
 | `--no-master` with `--master` | No master server. |
 | `--master` on the command line | Replaces the file's list. |
 | No master named anywhere | `masterserver.txt` in the start folder, or else the built-in list. |

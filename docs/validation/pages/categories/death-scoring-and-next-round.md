@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [END-15](../checks/END-15.md) | To renew | Recorded notes, no paired runs | The first round's clock starts when the server starts on the original and at the first flight on ours, so ours runs longer. |
+| [END-15](../checks/END-15.md) | To renew | Recorded notes, no paired runs | The first round's clock starts when the server starts on the original and when the first player connects on ours, so ours runs longer. |
 | [END-16](../checks/END-16.md) | To renew | Measured in paired games | A round that ends on the clock and restarts behaves like the original. |
 | [END-17](../checks/END-17.md) | To renew | Recorded notes, no paired runs | After a round ends the original lets nobody new join; ours takes newcomers into the next round, which is a decided difference. |
 | [END-01](../checks/END-01.md) | In progress | Recorded notes, no paired runs | Self-destruct matched in one paired run. Cancelling, leaving and being killed during the countdown are untried. |
@@ -21,7 +21,7 @@
 | [END-08](../checks/END-08.md) | In progress | Measured in paired games, not complete | A tie on time ends the same way, with no winner. Simultaneous kills and an empty team are untried. |
 | [END-09](../checks/END-09.md) | In progress | Recorded notes, no paired runs | The original stays locked after an empty server until restarted; ours stays open on purpose. |
 | [END-10](../checks/END-10.md) | In progress | Measured in paired games, not complete | On the results screen nobody can fire and chat works alike. Leaving or changing team there is not compared. |
-| [END-11](../checks/END-11.md) | In progress | Measured in paired games, not complete | Restarting with a burning wreck works alike, many times in a row. Held beams and torpedoes across a restart are untried. |
+| [END-11](../checks/END-11.md) | In progress | Measured in paired games, not complete | Restarting works alike with a burning wreck, a dead player or one just gone. Nobody new can join the original after a round. Held beams and torpedoes across a restart are untried. |
 | [END-12](../checks/END-12.md) | In progress | Measured in paired games, not complete | A burning wreck keeps flying and turning alike on both screens. |
 | [END-13](../checks/END-13.md) | In progress | Measured in paired games, not complete | Points for kills match, including the original's own two different totals. Single kinds of scoring are not yet tried one by one. |
 | [END-14](../checks/END-14.md) | In progress | Recorded notes, no paired runs | Not shown yet: the test run orders each restart itself, so it cannot tell whether rounds restart alone. |

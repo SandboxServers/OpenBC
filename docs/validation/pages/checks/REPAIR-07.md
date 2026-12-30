@@ -1,11 +1,11 @@
-# REPAIR-07: The order in which hull and systems are repaired was fixed. A longer wait after damage still needs repeating.
+# REPAIR-07: Slow repair of a slightly hurt ship, alone and beside other damage, matched the original in three pairs. Not yet compared with drawn games.
 
 [All checks](../README.md) > [Damage control](../categories/damage-control.md) > REPAIR-07
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,10 +15,16 @@
 
 ## Proof
 
-Before bd6f8d6 the hull came before most systems in the list of repairs; nacelles could not be hurt before 6e85cbf. To do: repeat the shield scene's last minute, where ours recovered from 92.2 to 93.3 percent and the original ended at 91.4 to 92.2
+Before bd6f8d6 the hull came before most systems in the list of repairs; nacelles could not be hurt before 6e85cbf. To do: repeat the shield scene's last minute, where ours recovered from 92.2 to 93.3 percent and the original ended at 91.4 to 92.2 farm 2026-12-29, scene repairslow 2, 3 pairs matched, parts to 1/255; undrawn only. Version 1 read health 1 s after an order, too soon on both servers.
 
 **Finding:** fixed
 
 **Note:** Astra's review of 6683ce6
 
 **Fixed or seen in:** bd6f8d6
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m3c1-repairslow"></a>m3c1-repairslow<br><a id="run-m3c2-repairslow"></a>m3c2-repairslow<br><a id="run-m3c3-repairslow"></a>m3c3-repairslow | 2026-12-29 | hull alone, then beside two systems | repairslow 2 56c68ee5 | original 1.1 dedicated server 81d884e1922c | e283e1d (main) 6f4edf45db97 | Matched | Same parts healed at the same rate, to one step of 1/255. The first version looked 1 s after an order, too soon on both servers. |

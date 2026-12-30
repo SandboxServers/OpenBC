@@ -30,7 +30,7 @@ scripts only, not flown. A flown case names its check in `checks.csv`.
 | Case | Original | Ours | Grade |
 |------|----------|------|-------|
 | Two ships destroy each other | Two separate deaths, each handled in turn | The same | flown (rammed scenes) |
-| The first of the two reaches the limit | The dedicated host is not sent its own end of the round: it counts the second too and sends the end again | Counts the first only | source; **differs**. Staged in eight flights of the original (scene doubleloss): never both destroyed, so unproven; ours unchanged |
+| The first of the two reaches the limit | The dedicated host is not sent its own end of the round: it counts the second too and sends the end again | The same | source; unit test. A later kill that reaches the limit after the end was flown (scene lastfrag, three runs). Two in the same ram were never staged on the original (scene doubleloss, eight flights) |
 | Time runs out in the tick of a kill | Whichever is handled first | The same order is not proven | source; not flown |
 | The starbase is destroyed in the kill that reaches Mission5's limit | The starbase's end wins | The same | source; unit test |
 

@@ -22,7 +22,7 @@ python tools/farm/farm.py status --state <farm>
 
 | Reason | What to do |
 |---|---|
-| paused by hand | `farm.py resume <name>` |
+| paused by hand | `farm.py resume <name> --state <farm>` |
 | somebody uses the machine, whole screen, on battery, disk or memory short | wait, or change `worker.json` |
 | not trusted for this kind of fight on this game copy | [qualify the machine](worker-qualification.md) |
 | it doesn't hold the mod, lacks a third seat or drawn seats, or runs the wrong system | hand it to another machine |
@@ -49,7 +49,8 @@ A silent console is not proof that nothing happens: a game writes nothing while 
 - A run that didn't fly, or counts neither way at speed, is flown again by the worker, at most three tries, each in
   its own folder.
 - A run the machine was too slow for is handed in again at most twice.
-- `farm.py again <id>` flies a finished fight once more. `farm.py cancel <what>` calls jobs off.
+- `farm.py again <id> --state <farm>` flies a finished fight once more. `farm.py cancel <what> --state <farm>` calls
+  jobs off.
 
 ## Keep the incomplete record
 

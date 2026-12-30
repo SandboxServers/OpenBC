@@ -153,6 +153,32 @@ def test_hostile_markdown_is_escaped():
                 pass
 
 
+def test_what_is_brought_along():
+    # a page may bring pictures and tables, nothing a browser could run, and not the list
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ('x.xml', 'x.xsl', 'x.mht', 'x', '.openbc-docs-site'):
+            root = repository(os.path.join(tmp, name + '-repo'),
+                              {'docs/README.md': f'# Home\n\n[a]({name})\n', 'docs/' + name: 'note.txt\n'})
+            try:
+                docs_site.render(root)
+                raise AssertionError(f'{name} was copied')
+            except SystemExit:
+                pass
+
+
+def test_names_that_could_not_be_written():
+    # the list's name as a folder, or a folder named as a file the build makes: refused
+    # before there is anything in the folder
+    with tempfile.TemporaryDirectory() as tmp:
+        for number, name in enumerate(('.openbc-docs-site/p.png', 'a/.OpenBC-docs-site/p.png',
+                                       '.openbc-docs-site/b.md', 'style.css/p.png', 'index.html/p.png')):
+            root = repository(os.path.join(tmp, f'repo{number}'),
+                              {'docs/README.md': f'# Home\n\n[a]({name})\n', 'docs/' + name: '# B\n'})
+            out = os.path.join(tmp, f'site{number}')
+            code, said = run(out, '--root', root)
+            assert code not in (0, None) and not os.path.exists(out), (name, said)
+
+
 def test_markdown_the_pages_use():
     page = docs_site.Page(
         '# A `[b]` c, d\n## Twice\n## Twice\n\n1. one\n   - inner **bold** and *it*\n2. two\n\n'
@@ -207,6 +233,14 @@ def test_only_its_own_folders():
                 assert code not in (0, None) and contents(out) == before, said
             os.remove(os.path.join(out, hand))
             assert run(out, '--root', root)[0] == 0
+        # an empty folder made by hand where a page belongs: nothing is removed first
+        os.makedirs(os.path.join(out, 'empty.html'))
+        repository(root, {'docs/empty.md': '# Empty\n'})
+        before = contents(out)
+        code, said = run(out, '--root', root)
+        assert code not in (0, None) and contents(out) == before, said
+        os.rmdir(os.path.join(out, 'empty.html'))
+        assert run(out, '--root', root)[0] == 0
         # a list that names a file outside is not obeyed
         with open(os.path.join(out, docs_site.MARKER), 'a', encoding='utf-8') as f:
             f.write('../other/keep.txt\n')
