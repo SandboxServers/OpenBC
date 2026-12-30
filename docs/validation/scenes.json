@@ -25231,5 +25231,75 @@
      }
     ]
    }
+  ],
+  "teamcap2": [
+   {
+    "version": 1,
+    "about": "One stock player in a team mission with six captains, ten minutes. Not graded.",
+    "setup": {
+     "mission": "Mission2",
+     "map": 3,
+     "seats": 2,
+     "captains": 6,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 600,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "teamcap5": [
+   {
+    "version": 1,
+    "about": "One stock player in a team mission with six captains, ten minutes. Not graded.",
+    "setup": {
+     "mission": "Mission5",
+     "map": 3,
+     "seats": 2,
+     "captains": 6,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 600,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
