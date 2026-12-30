@@ -54,7 +54,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "collisions", "draws", "apart", "dialog",
+         "join", "collisions", "draws", "apart", "dialog", "nones",
          "shots", "senses", "alter", "ping")
 g_dOrders = {}
 g_iLine = 0
