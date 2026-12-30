@@ -605,29 +605,54 @@ done:
     close_server();
 }
 
-/* Who is never put out: somebody sending from another address, whatever they state,
- * and the same game asking again from another port (the same key). */
-TEST(another_sender_or_the_same_key_puts_nobody_out)
+/* A silent "Beta", and somebody who asks from another port under that name, different
+ * in one thing. seated: given a seat by the connect message; stays: the old Beta is
+ * still there once the name is in. */
+static bool asks_as_beta(int limit, int differs, bool *seated, bool *stays)
 {
     guest_t a;
-    bc_addr_t elsewhere;
-    ASSERT(open_server(4));
-    ASSERT(open_guest(&a));
+    if (!open_server(limit) || !open_guest(&a)) return false;
     ask_in(&a, 1);
+    name_in(&a, "Beta");
     const int seat = seat_of_key(1);
-    CHECK(seat >= 0);
+    if (seat < 0) return false;
     const bc_peer_t *p = &g_peers.peers[seat];
     silent_for(seat, 40000);
-    elsewhere = p->addr;
-    elsewhere.ip ^= 0x01000000u;        /* another sender, the same stated address */
-    bc_handle_connect_said(&elsewhere, 0x01010109u, false, p->said_ip);
-    CHECK(seat_of_key(1) == seat && people() == 2);
-    elsewhere = p->addr;
-    elsewhere.port ^= 0x0100;           /* another port, the same game's key */
-    bc_handle_connect_said(&elsewhere, p->connect_key, false, p->said_ip);
-    CHECK(g_peers.peers[seat].state != PEER_EMPTY && people() == 3);
-done:
+    bc_addr_t from = p->addr;
+    u32 key = 0x01010109u, said = p->said_ip;
+    from.port ^= 0x0100;
+    if (differs == 1) from.ip ^= 0x01000000u;       /* another sender */
+    if (differs == 2) said ^= 0x01000000u;          /* another stated address */
+    if (differs == 3) key = p->connect_key;         /* the same game's key */
+    bc_handle_connect_said(&from, key, false, said);
+    const int slot = bc_peers_find(&g_peers, &from);
+    *seated = slot >= 0;
+    if (slot >= 0) {
+        snprintf(g_peers.peers[slot].name, sizeof(g_peers.peers[slot].name), "Beta");
+        bc_take_own_seat(slot);
+    }
+    *stays = seat_of_key(1) == seat;
     bc_socket_close(&a.sock);
+    close_server();
+    return true;
+}
+
+/* Who is never put out: somebody sending from another address, saying another one, or
+ * with the same game's key. A full server gives them no seat; one with room seats them
+ * and keeps the old player through the name. With none of the three they are the
+ * player coming back, which shows that the cases above can fail. */
+TEST(another_sender_address_or_the_same_key_puts_nobody_out)
+{
+    bool seated = false, stays = false;
+    for (int differs = 1; differs <= 3; differs++) {
+        CHECK(asks_as_beta(1, differs, &seated, &stays));
+        CHECK(!seated && stays);
+        CHECK(asks_as_beta(4, differs, &seated, &stays));
+        CHECK(seated && stays);
+    }
+    CHECK(asks_as_beta(1, 0, &seated, &stays));
+    CHECK(seated && !stays);
+done:
     close_server();
 }
 
@@ -1509,7 +1534,7 @@ TEST_MAIN_BEGIN()
     RUN(a_living_player_behind_the_same_address_stays);
     RUN(of_two_silent_seats_the_one_of_that_name_goes);
     RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
-    RUN(another_sender_or_the_same_key_puts_nobody_out);
+    RUN(another_sender_address_or_the_same_key_puts_nobody_out);
     RUN(the_returner_keeps_the_score_and_others_keep_theirs);
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);

@@ -759,6 +759,11 @@ def run(a):
                         sides["gamma"] = gamma
                     else:
                         answer = "not let in"
+                        if rule.get("ours says") and a.server == "ours":
+                            watch(1)        # for the server to have written it
+                            with open(path("server.log"), encoding="utf-8",
+                                      errors="replace") as f:
+                                answer = refused_as(rule, answer, f.read(), a.server)
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
@@ -1142,6 +1147,14 @@ ADMISSION = {"got in", "joined", "not let in"}
 def turned_away(rule, step):
     """Did somebody ask to come in at this step, and was not let in?"""
     return step.get("answer") == "not let in" and rule["do"].split()[0] in ("return", "join")
+
+
+def refused_as(rule, answer, said, server):
+    """The runner's answer for somebody turned away, where the step says by which rule of
+    ours ("ours says", a line of its log): a refusal for another reason is no proof."""
+    if server == "ours" and answer == "not let in" and rule.get("ours says", "") not in said:
+        return "not let in, for another reason"
+    return answer
 
 
 def round_is_on(row, after):
