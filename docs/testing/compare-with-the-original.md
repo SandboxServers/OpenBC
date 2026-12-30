@@ -163,8 +163,18 @@ any game on openbc-server (made with `openbc-server --record <file>`).
 
 `make -j4 all` builds both programs into `build/`.
 
-A tapped run can't be replayed yet: `wire_view.py <run-folder> --messages` writes each player as an address, where
-`openbc-replay` and `compare_battles.py` read a player number.
+### From a tapped run
+
+A run flown with `--tap` against the original already holds both sides, so it is its own reference and needs no step 1
+or 3. Write its messages out, replay them into openbc-server as in step 2, and compare:
+
+```powershell
+python tools\wire_view.py <tapped-run-folder> --messages messages.tsv
+<bin-folder>\openbc-replay.exe --join 127.0.0.1:23700 --in messages.tsv --out ours.tsv
+python tools\compare_battles.py messages.tsv ours.tsv
+```
+
+`openbc-replay` takes at most eight players. A run with more leaves the rest out.
 
 `openbc-replay` joins as each player and sends what they sent, when they sent it. The players don't react, so once a
 ship dies at another moment the two games part ways. To see how much is chance, replay into the original twice and
