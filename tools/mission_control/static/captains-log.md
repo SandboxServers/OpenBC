@@ -849,13 +849,13 @@ We also practiced leaving. Go, wait a minute, come back, and both servers take y
 
 Imagine fighting a ship you can only feel, not see. That was our server with a mod. It knew a ship's systems and roughly how big she was, but not her shape. So it aimed for the middle, and every torpedo ended up in the same unlucky compartment.
 
-You can guess how that went. With BC Remastered, our test ship was lost to torpedoes after 43 seconds. On the original she lasts two minutes.
+You can guess how that went. With BC Remastered, our test ship was lost to torpedoes after 43 seconds. On the original she lasts two minutes. (The 43 seconds are from a single run.)
 
-Now the server knows her hull. If you run one with a mod, our setup tool reads the ships' shapes from the models in your own copy of the mod. It has done that for every ship in BC Remastered and in Orion Delta. Then we flew the same torpedo run again, three times on the original and three times on ours. Two minutes on both, less than two seconds apart.
+Now the server knows her hull. If you run one with a mod, our setup tool reads the ships' shapes from the models in your own copy of the mod. It has done that for every ship in BC Remastered and in Orion Delta. Then we flew the same torpedo run again, three times on the original and three times on ours. Two minutes on both, about a second apart.
 
 If a ship's shape can't be read, the server says so when it starts, and shots hit a plain box around her systems. Not pretty, but much better than the unlucky compartment.
 
-Now the small print, in large letters. This is experimental. We've flown one attacker against one target, with torpedoes, in BC Remastered. Orion Delta's hulls are read, but haven't been in a fight yet. Phasers and collisions with the new hulls are still to come. And a mod's own scripts don't run on our server yet, so its special weapons don't work.
+Now the small print, in large letters. This is experimental. With the new hulls we've flown one attacker against one target, with torpedoes, in BC Remastered. Orion Delta's hulls are read, but haven't been in a fight yet. Phasers and collisions with the new hulls are still to come. And a mod's own scripts don't run on our server yet, so its special weapons don't work.
 
 > Nothing of any mod is in our project, not a model and not a number. The shapes are worked out on your computer, from your files, and they stay there.
 
