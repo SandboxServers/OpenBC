@@ -54,6 +54,81 @@ static void one_ship(void)
     g_peers.peers[2].state = PEER_IN_GAME;
 }
 
+static void mission1(void);     /* below */
+
+/* Two ships at the same spot bump only when they are in one place of the map. */
+TEST(ships_in_different_places_do_not_bump)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    for (int i = 1; i <= 2; i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        p->class_index = 0;
+        bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0,
+                     0x3fffffff + i, (u8)i, 0);
+        p->has_ship = true;
+    }
+    g_peers.peers[2].ship.pos.x = 0.1f;
+    g_peers.peers[1].ship.speed = 5.0f;     /* not both at rest */
+    g_peers.peers[1].ship.vel.y = 5.0f;
+    g_collision_dmg = true;
+
+    g_peers.peers[2].ship.place = 2;
+    const bc_vec3_t before = g_peers.peers[1].ship.vel;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) == 0);
+
+    g_peers.peers[2].ship.place = 0;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) != 0);
+}
+
+/* A warp as a stock client sends it: its own ship, the region's script, where to arrive
+ * and the warp time. Until it is there the ship meets nothing; then it is in the other
+ * place, where the planet of the place it left is not. */
+TEST(a_warp_takes_the_ship_to_another_place)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bool damaged;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+
+    static const char name[] = "Systems.Albirea.Albirea1";
+    const int n = (int)sizeof(name) - 1;
+    u8 msg[64] = { BC_OP_START_WARP, 0x2a, 0x81, 0, 0, 0xed, 0, 0x80, 0, 0, 0, 0, 0 };
+    for (int i = 0; i < 4; i++) msg[13 + i] = (u8)((u32)p->ship.object_id >> (8 * i));
+    msg[17] = (u8)n;
+    memcpy(msg + 18, name, (size_t)n);
+    const f32 warp_time = 5.0f;
+    memcpy(msg + 18 + n + 12, &warp_time, 4);
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
+
+    /* The game says where it arrives while the warp is still on: on the planet of the
+     * place it left. */
+    const bc_body_t *planet = NULL;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 0 && g_world.bodies[i].kind == BC_BODY_PLANET)
+            planet = &g_world.bodies[i];
+    ASSERT(planet != NULL);
+    p->ship.told.pos = planet->pos;
+    p->ship.pos = planet->pos;
+    ASSERT(bc_world_step(1, 8.0f));
+    ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
+    ASSERT(bc_world_step(1, 1.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    ASSERT(p->ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 /* How many announcements (0x17) of the player with that number wait in a seat's
  * game messages. */
 static int announcements(int to, i32 number)
@@ -1072,6 +1147,99 @@ TEST(held_phasers_wait_for_the_sensors)
         for (int i = 0; i < 100; i++) bc_combat_charge_tick(s, cls, 1.0f, 0.1f);
         ASSERT(phasers_do(30) > 0.0f);
     }
+    one_ship();
+}
+
+/* Two Galaxys 40 apart, the second dead ahead of the first. */
+static const bc_ship_class_t *two_galaxys(void)
+{
+    one_ship();
+    if (!bc_registry_load_dir(&g_registry, "data/vanilla-1.1")) return NULL;
+    g_registry_loaded = true;
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 2; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        bc_ship_assign_subsystem_ids(&p->ship, cls);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        bc_ship_place(&p->ship, 0.0f, slot == 1 ? 0.0f : 40.0f, 0.0f);
+        p->ship.told.pos = p->ship.pos;
+    }
+    return cls;
+}
+
+/* Where a ship has warped to another place of the map, or is on the way, its beams and
+ * those on it are forgotten, as the original forgets a target that left its set. */
+TEST(no_beam_reaches_into_another_place)
+{
+    const u8 places[][2] = { { 0, 1 }, { 1, 0 }, { 0, BC_PLACE_WARPING },
+                             { BC_PLACE_WARPING, BC_PLACE_WARPING } };
+    for (int way = 0; way < 4; way++) {
+        ASSERT(two_galaxys() != NULL);
+        bc_ship_state_t *s = &g_peers.peers[1].ship, *t = &g_peers.peers[2].ship;
+        s->phaser_target_id = s->tractor_target_id = t->object_id;
+        ASSERT(phasers_do(30) > 0.0f);
+        s->place = places[way][0];
+        t->place = places[way][1];
+        ASSERT(phasers_do(30) == 0.0f);
+        ASSERT_EQ_INT(s->phaser_target_id, -1);
+        bc_tractor_hold_step(1, 0.1f);
+        ASSERT_EQ_INT(s->tractor_target_id, -1);
+    }
+    /* Both in the same place elsewhere, it is as at the start. */
+    ASSERT(two_galaxys() != NULL);
+    g_peers.peers[1].ship.place = g_peers.peers[2].ship.place = 2;
+    g_peers.peers[1].ship.phaser_target_id = g_peers.peers[2].ship.object_id;
+    ASSERT(phasers_do(30) > 0.0f);
+    one_ship();
+}
+
+/* A torpedo flies in the place it was fired in, and meets only what is there. */
+TEST(no_torpedo_meets_a_ship_in_another_place)
+{
+    ASSERT(two_galaxys() != NULL);
+    bc_vec3_t from = { 0.0f, 0.0f, 0.0f }, to = { 0.0f, 80.0f, 0.0f }, point;
+    i32 id = 0;
+    ASSERT(bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
+    g_peers.peers[2].ship.place = 1;
+    ASSERT(!bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
+    ASSERT(bc_torpedo_meet(1, 1, from, to, &id, &point, NULL));   /* fired there */
+    ASSERT(!bc_torpedo_meet(1, BC_PLACE_WARPING, from, to, &id, &point, NULL));
+
+    /* It keeps the place when its shooter has gone on. */
+    g_peers.peers[1].ship.place = 1;
+    bc_projectile_def_t kind = { .damage = 500.0f, .lifetime = 30.0f };
+    int i = bc_torpedo_spawn(&g_torpedoes, &kind, 1, -1, from, NULL, from,
+                             (bc_vec3_t){ 0.0f, 1.0f, 0.0f }, 10.0f);
+    bc_torpedo_launched(i, 1);
+    g_peers.peers[1].ship.place = 0;
+    ASSERT_EQ_INT(g_torpedoes.torpedoes[i].place, 1);
+    one_ship();
+}
+
+/* A client that reports ramming a ship which is elsewhere hurts nobody. */
+TEST(no_collision_reaches_into_another_place)
+{
+    ASSERT(two_galaxys() != NULL);
+    bc_ship_state_t *own = &g_peers.peers[1].ship, *other = &g_peers.peers[2].ship;
+    bc_ship_place(other, 0.0f, 5.0f, 0.0f);
+    other->told.pos = other->pos;
+    u8 hit[22] = { BC_OP_COLLISION_EFFECT };
+    f32 force = 1000.0f;
+    memcpy(hit + 9, &other->object_id, 4);
+    memcpy(hit + 13, &own->object_id, 4);
+    memcpy(hit + 18, &force, 4);
+    const f32 whole = own->shield_hp[0] + own->hull_hp;
+    other->place = 1;
+    bc_handle_payload(1, hit, sizeof(hit));
+    f32 now = own->hull_hp;
+    ASSERT(own->shield_hp[0] + now == whole);
+    other->place = 0;
+    bc_handle_payload(1, hit, sizeof(hit));
+    ASSERT(own->shield_hp[0] + own->hull_hp < whole);
     one_ship();
 }
 
@@ -3402,6 +3570,8 @@ TEST_MAIN_BEGIN()
     RUN(a_number_given_again_has_no_old_entry);
     RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_player_is_announced_only_after_the_introduction);
+    RUN(ships_in_different_places_do_not_bump);
+    RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(a_number_rests_from_when_its_notice_went);
@@ -3418,6 +3588,9 @@ TEST_MAIN_BEGIN()
     RUN(killing_the_starbase_scores);
     RUN(held_phasers_wait_for_the_sensors);
     RUN(a_player_put_out_holds_no_beams);
+    RUN(no_beam_reaches_into_another_place);
+    RUN(no_torpedo_meets_a_ship_in_another_place);
+    RUN(no_collision_reaches_into_another_place);
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);

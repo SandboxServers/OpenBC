@@ -880,6 +880,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     int len = 0;
     const u8 *system = bc_star_system_of(shooter, &len);
+    t->place = shooter->ship.place;
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
     if (!bc_is_valid_player_id(number)) return;
     t->shooter_number = (u8)number;     /* whose it is, also when they have left */
