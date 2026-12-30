@@ -1002,7 +1002,9 @@ def main(argv=None):
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
     for name in ("pause", "resume"):
-        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""))
+        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""),
+                *([arg("--only", default="", help="an owner whose jobs that name the host "
+                       "it still takes, one at a time")] if name == "pause" else []))
     command("priority", arg("what", help="an owner, a mark, or how a name begins"),
             arg("priority", type=int), state)
     command("again", arg("id", help="a finished job"), state)
@@ -1101,7 +1103,8 @@ def main(argv=None):
                         a.what)
     elif a.do in ("pause", "resume"):
         for host in a.hosts:
-            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why})
+            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why,
+                                     **({"only": a.only} if getattr(a, "only", "") else {})})
     elif a.do == "priority":
         order(a.state, "priority", {"what": a.what, "priority": a.priority})
     elif a.do == "again":

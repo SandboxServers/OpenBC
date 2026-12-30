@@ -1512,6 +1512,27 @@ def test_no_seat_by_caps_or_pause_is_told():
         assert "caps.json" in r.farm.stuck(record)
 
 
+def test_pause_for_one_owner():
+    """A machine paused "for" an owner takes that owner's jobs that name it, one at a
+    time, and nothing else."""
+    with Round() as r:
+        r.join()
+        r.farm.order_pause("kitchen", True, "crowd", "h")
+        r.submit({}, {"scene": "arcs"}, tag="a")
+        r.farm.take_in()
+        first, second = r.farm.queue.values()
+        assert r.farm.held_back("kitchen", first)           # names nobody
+        first["pin"] = second["pin"] = "kitchen"
+        first["owner"], second["owner"] = "x", "h"
+        assert r.farm.held_back("kitchen", first)           # another's
+        assert not r.farm.held_back("kitchen", second)
+        first.update(state="leased", worker="kitchen")
+        assert r.farm.held_back("kitchen", second)          # one at a time
+        r.farm.order_pause("kitchen", True, "all")
+        first.update(state="done")
+        assert r.farm.held_back("kitchen", second)
+
+
 def test_no_undrawn_seat_is_told():
     """A machine that says it has no seats takes no undrawn job; one that says nothing of
     its seats counts as before, and drawn jobs have seats of their own."""
