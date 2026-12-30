@@ -202,7 +202,7 @@ function sessionPanel() {
 function airPanel() {
   const fly = jobs().filter(j => j.state === 'run').sort((a, b) => b.elapsed - a.elapsed);
   const rows = fly.map(j => {
-    const part = Math.min(100, 100 * j.elapsed / j.typical), over = j.elapsed > Math.max(3 * j.typical, 600);
+    const part = Math.min(100, 100 * j.elapsed / j.typical), over = j.elapsed > j.limit;
     return `<div class="air"><span class="one" title="${esc(j.about || j.name)}">${over ? '<span class="bad">▲ </span>' : ''}${esc(j.scene)} <span class="faint">${j.server === 'stock' ? 'original' : 'ours'}</span>${modTag(j)}</span>
       <span class="one dim">${esc((j.q.session || j.q.owner || '?').replace('OpenBC ', ''))} · ${esc(j.machine || 'here')}</span>
       <span class="bar"><i class="${over ? 'late' : 'doing'}" style="width:${part}%"></i></span><span class="num dim">${dur(j.elapsed)}</span></div>`;
@@ -315,7 +315,7 @@ function sincePanel() {
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
-  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))}); ${r.closed_main} in main</span></div></div>
+  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))}); ${r.closed_main} in main${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
     <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${burnup(r.history)}
     <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
   return panel('p-prog', 'Toward parity', 'records', body);

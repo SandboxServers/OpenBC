@@ -17,7 +17,11 @@
 
 The original keeps scores by player number and gives a returning player a new one, so the score starts at zero. Its scripts say it was meant to be kept. Ours keeps it by name. Decided 2026-12-27. The kept score counts toward the round's limit, so a round can end sooner than on the original (evening 3, undrawn, score limit: kept points ended 7 of 8 rounds on ours one kill sooner and 1 two kills sooner). A damager who returns before the victim dies is credited under the new number on ours and the old one on the original (contribreturns 1, three pairs). Caveat (M0, 2026-12-28): the lab's clients join again with the same connect key, a real player with a new one, so results on rejoining are not yet proof of real play.
 
+**Finding:** seen
+
 **Issue:** 216
+
+**Fixed or seen in:** cbeb244
 
 ## Paired runs
 

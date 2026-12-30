@@ -571,7 +571,7 @@ def every_kind_of_session_comes_up_and_pairs():
         seen.add((hours, server, mission))
         pairs.setdefault((seed, mission, hours), []).append(server)
     games = [campaign_session.kind(host, s)[0] for s in range(72)]
-    return (len(seen) == 3 * 2 * 4
+    return (len(seen) == 2 * 4 and {h for h, *_ in seen} == {3}
             and all(sorted(p) == ["original", "ours", "ours"] for p in pairs.values())
             and [games.count(f"Mission{n}") for n in (1, 2, 3, 5)] == [45, 9, 9, 9])
 
@@ -588,6 +588,49 @@ def half_the_sessions_captains_finish():
     a = long_run.parser().parse_args(["--bin", "b", "--out", "o", "--finish"])
     return (len(said) == 4 and 24 <= said["ours", True] + said["original", True] <= 48
             and long_run.captain_flying(a, 1, 2)[-1] == "--finish")
+
+
+def half_of_ours_have_the_servers_captains():
+    said = collections.Counter()
+    for session in range(72):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            campaign_session.main(["--host", "somebody", "--session", str(session), "--plan"])
+        facts = json.loads(out.getvalue())
+        said[facts["server"], facts["server captains"] > 0] += 1
+    named = collections.Counter()
+    for session in range(72):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            campaign_session.main(["--host", "somebody", "--session", str(session), "--plan"])
+        facts = json.loads(out.getvalue())
+        named[facts["server"], facts["named shots after"]] += 1
+        if bool(facts["server captains"]) != facts["seating"].startswith("server captains"):
+            return False
+    if named["original", 2000] or not 16 <= named["ours", 2000] <= 32:
+        return False
+    a = long_run.parser().parse_args(["--bin", "b", "--out", "o", "--server-captains", "4"])
+    return (not said["original", True] and 16 <= said["ours", True] <= 32
+            and a.server_captains == 4)
+
+
+def the_draws_hang_on_nothing_else():
+    """Every one of the eight ways to fall comes up among one host's sessions."""
+    for host in ("somebody", "alpha", "shed", "attic"):
+        seen = {tuple(campaign_session.coin(what, host, s)
+                      for what in ("finish", "captains", "named")) for s in range(72)}
+        if len(seen) != 8:
+            return False
+    return True
+
+
+def shots_shown_are_counted_a_client():
+    with tempfile.TemporaryDirectory() as out:
+        with open(os.path.join(out, "watcher.log"), "w", encoding="latin-1") as f:
+            f.write(line(1, "message", "25") + line(2, "message", "26") +
+                    line(3, "message", "26") + line(4, "message", "7") + line(5, "message", "2"))
+        return campaign_session.shots(out) == {
+            "watcher.log": {"torpedoes": 1, "torpedoes as objects": 1, "beams": 2}}
 
 
 def main():
@@ -652,7 +695,10 @@ def main():
             ("a seat that never got in", a_seat_that_never_got_in_is_seen()),
             ("a cut score line is read from its tables", a_cut_score_line_is_read_from_its_tables()),
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),
-            ("half the sessions' captains finish", half_the_sessions_captains_finish())]
+            ("half the sessions' captains finish", half_the_sessions_captains_finish()),
+            ("half of ours have the server's captains", half_of_ours_have_the_servers_captains()),
+            ("the draws hang on nothing else", the_draws_hang_on_nothing_else()),
+            ("shots shown are counted", shots_shown_are_counted_a_client())]
     for name, ok in more:
         print("ok  " if ok else "FAIL", name)
     passed = (got == want) + table + sum(ok for _, ok in more)

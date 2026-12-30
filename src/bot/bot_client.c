@@ -482,9 +482,11 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
         if (len >= 5) memcpy(&c->first_id, p + 1, 4);
         break;
     case BC_OP_GAME_INIT: {
-        const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+        /* The third byte, which the game does not send, tells our server that this is
+         * no game: it is shown every shot as it is (--named-shots-after). */
+        const u8 ready[3] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20, 'B' };
         c->set_up = true;
-        if (!c->hold_ready) bot_client_send(c, ready, 2, true);
+        if (!c->hold_ready) bot_client_send(c, ready, sizeof(ready), true);
         break;
     }
     case BC_OP_DELETE_PLAYER_UI:

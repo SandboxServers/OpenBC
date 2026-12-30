@@ -29,7 +29,10 @@ else
     POSIX_DEFS := -D_DEFAULT_SOURCE
 endif
 
-CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
+# What newer compilers refuse is an error with older ones too.
+REFUSED  := -Werror=implicit-function-declaration -Werror=implicit-int \
+            -Werror=int-conversion -Werror=incompatible-pointer-types
+CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic $(REFUSED) -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
 DEPFLAGS  = -MMD -MP -MF $(@:.o=.d)
 LDFLAGS  :=
 LDLIBS   := -lm

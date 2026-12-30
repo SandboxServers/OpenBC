@@ -206,6 +206,77 @@ def games_end(info):
             'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
 
 
+GAME_LOG = re.compile(r'(watcher|second)(\d*)\.log')
+SILENT = 60         # seconds without a word from the server after which a game is no longer in the match
+ENOUGH = 10         # hours on board from which on a build says something
+
+
+def aboard(rows):
+    """(from, until, last line) of one original game, from its own log: from when it flew a ship of its own to
+    the last word it got from the server. While it still chooses one it tells of the others' ships, so those
+    say nothing; and a game the server has dropped flies on by itself, so its last line is no sign of life.
+    None for what never came."""
+    first = until = end = None
+    for row in rows:
+        cells = row.rstrip('\r\n').split('\t', 4)
+        try:
+            at, what = float(cells[1]), cells[2]
+        except (IndexError, ValueError):            # cut off where the game died
+            continue
+        end = at
+        if first is None and what == 'state' and cells[3:4] == ['flying']:
+            first = at
+        elif what == 'message':
+            until = at
+    return first, until, end
+
+
+def lives(info, logs):
+    """What became of the original games in a session: the seconds each was on board, how many were lost, and how
+    many never got a ship. One watches to the end, another comes and goes. None where the records do not tell."""
+    counts, over = info.get('counts') or {}, (info.get('began') or 0) + (info.get('flown seconds') or 0)
+    names = [n for n in logs.names if GAME_LOG.fullmatch(os.path.basename(n))]
+    if not names or not info.get('began') or not info.get('flown seconds') or info.get('speed', 1) != 1:
+        return None
+    out, lost, silent, never = [], 0, 0, 0
+    number = {n: int(m[2] or 1) for n in names for m in [GAME_LOG.fullmatch(os.path.basename(n))] if m[1] == 'watcher'}
+    # The next one comes only when one is lost, so all but the last were; whether that was, too, the count or its silence tells.
+    gone = max([int(counts.get('watcher lost') or 0)] + [i - 1 for i in number.values()])
+    for name in names:
+        with logs.open(name) as f:
+            first, until, end = aboard(f)
+        if first is None:
+            never += 1
+            continue
+        if until is None:                           # it flew, and its log holds no word of any server: nothing to measure by
+            return None
+        until = max(until, first)                   # not a word after it had its ship: no time on board, but a game all the same
+        out.append(until - first)
+        if name in number:
+            lost += number[name] <= gone or over - until > SILENT           # it is there to stay
+        else:
+            silent += end - until > SILENT
+    # The other one leaves on purpose too: only the session itself knows when its game ended by itself.
+    return {'aboard': out, 'lost': lost + max(silent, int(counts.get('second lost') or 0)), 'never': never}
+
+
+def clients(sessions):
+    """How long an original game lasts on our server: the longest ever, and all on the newest build that has flown enough."""
+    ours = [s for s in sessions if s['server'] == 'ours' and not s['up']]
+    told, builds = [s for s in ours if s.get('lives')], {}
+    for s in told:
+        builds.setdefault(s['build'], []).append(s)
+    hours = {b: sum(sum(s['lives']['aboard']) for s in of) / 3600 for b, of in builds.items()}
+    enough = [b for b in builds if hours[b] >= ENOUGH]
+    if not enough:
+        return None
+    build = max(enough, key=lambda b: max(s['started'] for s in builds[b]))
+    of = builds[build]
+    return {'longest': max(t for s in told for t in s['lives']['aboard']), 'build': build, 'last': max(s['started'] for s in of),
+            'seconds': 3600 * hours[build], 'lost': sum(s['lives']['lost'] for s in of), 'never': sum(s['lives']['never'] for s in of),
+            'unknown': sum(s['build'] == build for s in ours) - len(of)}
+
+
 class Games:
     """The public games: NAME.log of the server and NAME-bots.log of the captains, in a folder
     that holds nothing else. Which names are captains is said by their own log alone."""
@@ -243,6 +314,7 @@ class Scoreboard:
         self.config = config
         self.got = {}                   # when each flying session's logs were last fetched
         self.seen = {}
+        self.lives = {}                 # what a finished session's folder told of its games
 
     def fetch(self, host, ident):
         """Where a flying session's logs can be read now."""
@@ -269,6 +341,15 @@ class Scoreboard:
         if self.seen.get(ident, (None,))[0] != logs.mark:
             self.seen[ident] = (logs.mark, (by_server_log if server == 'ours' else by_captains)(logs))
         return self.seen[ident][1]
+
+    def lived(self, home, info):
+        logs = Logs(home, '*.log')
+        if self.lives.get(home, (None,))[0] != logs.mark:
+            try:
+                self.lives[home] = (logs.mark, lives(info, logs))
+            except (OSError, zipfile.BadZipFile):   # being packed at this moment
+                return None
+        return self.lives[home][1]
 
     def sessions(self):
         with open(os.path.join(self.config.farm, 'queue.json'), encoding='utf-8') as f:
@@ -316,6 +397,10 @@ class Scoreboard:
                         'hours': number_of(info.get('hours') or said.get('hours')), 'up': up, 'started': r['started'], 'ended': r.get('ended'),
                         'flown': (now - r['started']) if up else info.get('flown seconds') or max(0, (r.get('ended') or 0) - r['started']),
                         'server_end': None if up else server_end(info), 'games': None if up else games_end(info),
+                        'build': r['job'].get('build') or '', 'lives': None if up or not info else self.lived(home, info),
                         'rc': r.get('rc'), 'note': r.get('note') or '', 'findings': len(info.get('findings') or []) or number_of(said.get('findings')) or 0, 'count': c,
                         'age': None if not up else 0 if not self.config.campaign_hosts[r['worker']][0] else max(0.0, now - self.got[ident]) if ident in self.got else -1})
-        return {'now': now, 'sessions': sorted(out, key=lambda s: -s['started'])}
+        told = clients(out)
+        for s in out:
+            s.pop('lives')
+        return {'now': now, 'clients': told, 'sessions': sorted(out, key=lambda s: -s['started'])}

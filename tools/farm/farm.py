@@ -136,7 +136,8 @@ def python_zip(target, prefix=None):
 
 
 # What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
-KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py",
+       "quiet.py")
 
 
 def farm_zip(target):
