@@ -16651,5 +16651,142 @@
      }
     ]
    }
+  ],
+  "freshmusic": [
+   {
+    "version": 1,
+    "about": "A stock player keeps one ship far off while fourteen captains die and come back, and a second stock player fights among them, on a server with --fresh-music. At the end the first flies in and out again. Wholly the game's own scripts. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "fresh music": true
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 1100 10",
+      "watch": 30,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 660,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha away nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "stalemusic": [
+   {
+    "version": 1,
+    "about": "A stock player keeps one ship far off while fourteen captains die and come back, and a second stock player fights among them, on a server without --fresh-music. At the end the first flies in and out again. Wholly the game's own scripts. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 1100 10",
+      "watch": 30,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 660,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha away nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

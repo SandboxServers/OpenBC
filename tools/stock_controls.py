@@ -319,8 +319,8 @@ def pace(ran, found, asked, speed):
     return slow, unjudged, halts
 
 
-def end_children(parent, name):
-    """End the programs of this name that the process started, and say how many. By the
+def children(parent, name, then):
+    """What then(kernel32, pid) says of each program of this name that the process started. By the
     system's own list, which a farm node without PowerShell has too."""
     import ctypes
     from ctypes import wintypes
@@ -340,18 +340,48 @@ def end_children(parent, name):
     kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
     kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
     listed = kernel.CreateToolhelp32Snapshot(2, 0)          # the processes
-    entry, ended = Entry(), 0
+    entry, found = Entry(), []
     entry.size = ctypes.sizeof(Entry)
     more = kernel.Process32First(listed, ctypes.byref(entry))
     while more:
         if entry.parent == parent and entry.exe.decode("mbcs").lower() == name:
-            handle = kernel.OpenProcess(1, False, entry.pid)    # to terminate it
-            if handle:
-                ended += bool(kernel.TerminateProcess(handle, 1))
-                kernel.CloseHandle(handle)
+            found.append(then(kernel, entry.pid))
         more = kernel.Process32Next(listed, ctypes.byref(entry))
     kernel.CloseHandle(listed)
-    return ended
+    return found
+
+
+def end_children(parent, name):
+    """End them, and say how many."""
+    def stop(kernel, pid):
+        handle = kernel.OpenProcess(1, False, pid)      # to terminate it
+        if not handle:
+            return False
+        done = bool(kernel.TerminateProcess(handle, 1))
+        kernel.CloseHandle(handle)
+        return done
+    return sum(children(parent, name, stop))
+
+
+def memory_of(kernel, pid):
+    """(working set, private bytes) of a process, or None."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):   # PROCESS_MEMORY_COUNTERS_EX
+        _fields_ = [("size", wintypes.DWORD), ("faults", wintypes.DWORD),
+                    ("sizes", ctypes.c_size_t * 9)]
+
+    kernel.K32GetProcessMemoryInfo.argtypes = (wintypes.HANDLE, ctypes.POINTER(Counters),
+                                               wintypes.DWORD)
+    handle = kernel.OpenProcess(0x0410, False, pid)     # to query and read
+    if not handle:
+        return None
+    counters = Counters()
+    counters.size = ctypes.sizeof(Counters)
+    got = kernel.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.size)
+    kernel.CloseHandle(handle)
+    return (counters.sizes[1], counters.sizes[8]) if got else None
 
 
 def end(program):
@@ -463,11 +493,23 @@ def run(a):
                                          stdin=subprocess.DEVNULL))
         return programs[-1]
 
+    sampled = [0.0]
+
     def watch(seconds):
         end = game_clock.now() + seconds
         while game_clock.now() < end:
             for game in games:
                 game.poll()
+            # For a scene that asks: what each game holds, every five seconds.
+            if "memory" in scenes.SCENES[a.scene][-1]["setup"] and os.name == "nt" \
+                    and time.time() - sampled[0] >= 5.0:
+                sampled[0] = time.time()
+                for game in games:
+                    name = os.path.splitext(os.path.basename(game.frames))[0]
+                    for got in children(game.process.pid, "stbc.exe", memory_of):
+                        if got:
+                            with open(path(name + ".memory"), "a", encoding="ascii") as f:
+                                f.write("%.1f\t%d\t%d\n" % (sampled[0], got[0], got[1]))
             game_clock.sleep(0.1)
 
     data = os.path.join(a.bin, "data", "vanilla-1.1")       # a build kept with its data
@@ -617,6 +659,7 @@ def run(a):
                     *(["--tick-report"] if "tick report" in setup else []),
                     # captains of the server's own, in seats beside the players'
                     *(["--captains", str(setup["captains"])] if "captains" in setup else []),
+                    *(["--fresh-music"] if setup.get("fresh music") else []),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
