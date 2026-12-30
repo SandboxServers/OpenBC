@@ -60907,5 +60907,49 @@
     }
    ]
   }
+ ],
+ "joinleaveslow": [
+  {
+   "version": 1,
+   "about": "joinleave, gentler, for the original server: six captains, one leaving or dying every 2.5 s. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 16,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1,
+     "each": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "churn": 6,
+    "patience": 90,
+    "churn leave": true,
+    "churn every": 2.5
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
