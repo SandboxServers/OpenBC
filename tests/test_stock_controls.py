@@ -156,9 +156,64 @@ def test_events_some_originals_show():
     assert grade([whole, whole], whole)[1]
 
 
+def test_who_is_turned_away():
+    rule = {"do": "return Beta", "answer": "got in"}
+    assert stock_controls.turned_away(rule, {"answer": "not let in"})
+    assert stock_controls.turned_away({"do": "join Gamma"}, {"answer": "not let in"})
+    assert not stock_controls.turned_away(rule, {"answer": "got in"})
+    assert not stock_controls.turned_away({"do": "kill Beta"}, {"answer": "not let in"})
+    # A newcomer who never flies is not "joined".
+    housemate = stock_controls.scenes.SCENES["housemate"][0]
+    said = [{"what": r["do"], "answer": r["answer"]} for r in housemate["steps"]]
+    said[1]["answer"] = "not let in"
+    why = stock_controls.invalid(said, housemate)
+    assert not why or "not carried out" not in why, why
+
+
+def test_the_round_is_on_only_when_flying():
+    row = lambda state, at=10.0: ["1", str(at), "state", state]
+    assert stock_controls.round_is_on(row("flying"), 5.0)
+    for state in ("round over", "no game", "joining", "ship 7 chosen", "dead"):
+        assert not stock_controls.round_is_on(row(state), 5.0), state
+    assert not stock_controls.round_is_on(row("flying", 4.0), 5.0)
+
+
+def test_who_is_killed_is_not_there_until_back():
+    scene = stock_controls.scenes.SCENES["killback"][0]
+    there = list(stock_controls.present(scene))
+    assert [sorted(t) for t in there] == [["Alpha", "Beta"], ["Alpha"],
+                                          ["Alpha", "Beta"], ["Alpha", "Beta"]]
+
+
+def test_a_game_is_stopped_whole_or_not_at_all():
+    import stock_door
+
+    class Game:
+        class process:
+            pid = 1
+
+    def tried(opens, stops):
+        done, waited = [], []
+        api = (lambda pid: pid if pid in opens else None,
+               lambda h: h in stops,
+               lambda h: done.append(("go on", h)), lambda h: done.append(("close", h)))
+        with mock.patch.object(stock_door, "family", return_value=[1, 2]):
+            try:
+                stock_door.freeze(Game, 60, waited.append, api)
+            except SystemExit:
+                return "refused", done, waited
+        return "stopped", done, waited
+
+    assert tried({1, 2}, {1, 2}) == ("stopped", [("go on", 1), ("go on", 2), ("close", 1),
+                                                 ("close", 2)], [60])
+    assert tried({1}, {1, 2}) == ("refused", [("go on", 1), ("close", 1)], [])
+    assert tried({1, 2}, {1}) == ("refused", [("go on", 1), ("close", 1), ("close", 2)], [])
+
+
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
+    assert stock_controls.server_rounds({"setup": {"restart_after": 30}}) == ["--restart-after", "30"]
 
 
 def test_past_returns():
@@ -345,6 +400,18 @@ def test_known_differences():
         assert found(one, *changed) is None, changed
     assert stock_controls.known_differences("shields")
     assert not stock_controls.known_differences("controls")
+
+
+def test_nothing_is_excused_between_originals():
+    """A proof of one original run against another, as of a new pilot, reads no
+    difference of OpenBC's past."""
+    for calibrate, asked in ((True, 0), (False, 1)):
+        with mock.patch.object(stock_controls, "known_differences", return_value=[]) as known:
+            compare("controls", play("controls"), play("controls"), calibrate=calibrate,
+                    about=lambda i, c=calibrate: {"server": "stock" if c or i != 1 else "ours",
+                                                  "scene": scenes.name_of(
+                                                      "controls", scenes.SCENES["controls"][0])})
+        assert known.call_count == asked, (calibrate, known.call_count)
 
 
 def test_telemetry_is_asked_for_by_a_file():
@@ -623,6 +690,29 @@ def test_a_later_order_that_fails():
         assert game.given == ([] if fails or seconds else ["selfdestruct"])
 
 
+def test_an_answer_is_waited_for_reading_each_line_once():
+    looked = []
+
+    class Line(list):
+        def __getitem__(self, at):
+            if at == 2:
+                looked.append(self[0])
+            return list.__getitem__(self, at)
+
+    class Game:
+        def __init__(self):
+            self.lines = [Line([n, "0.0", "ship"]) for n in range(50)]
+
+        def wait(self, found, seconds):
+            self.lines.append(Line([50, "0.0", "orders", "{'act': '7 selfdestruct'}"]))
+            self.lines.append(Line([51, "0.0", "act", "selfdestruct", "done"]))
+            return next((f for f in self.lines if found(f)), None)
+
+    assert stock_controls.answered(Game(), 7, "selfdestruct") == "done"
+    assert [n for i, n in enumerate(looked) if n not in looked[:i]] == list(range(52))
+    assert len([n for n in looked if n < 50]) == 50, "a line of before was read again"
+
+
 def test_a_scene_that_fails_takes_its_later_orders_back():
     """A step that raises ends the scene from its finally part: an order not yet due must
     not reach a game being closed, and the games close even if settling fails."""
@@ -674,9 +764,9 @@ def play(name):
     for rule in scene["steps"]:
         heard = {n: [] for n in NUMBERS}
         words = rule["do"].split()
-        if words[0] == "join" and words[1] in NUMBERS:      # others have no screen graded
+        if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
-        elif words[0] in ("leave", "drop", "close") or words[:2] == ["host", "boot"]:
+        elif words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
@@ -1341,10 +1431,15 @@ def checks(verdicts, by_scene):
     test_shared_addresses()
     test_a_later_order_that_fails()
     test_a_scene_that_fails_takes_its_later_orders_back()
+    test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
+    test_who_is_turned_away()
+    test_the_round_is_on_only_when_flying()
+    test_who_is_killed_is_not_there_until_back()
+    test_a_game_is_stopped_whole_or_not_at_all()
     test_early_end()
     test_round_over()
     test_events_some_originals_show()
@@ -1582,6 +1677,7 @@ def checks(verdicts, by_scene):
     test_systems()
     test_bot_seat()
     test_known_differences()
+    test_nothing_is_excused_between_originals()
     test_tractor_announced()
     test_orders_name_one_system()
     results.append(True)

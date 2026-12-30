@@ -180,6 +180,12 @@ def of_sending(snap, now):
     if t.get('damaged'):
         yield alarm('broken', 'sending:kept', f'{t["damaged"]} of {t["kept"]} kept flights have lost rows in the store',
                     'they were kept as evidence', 0, 'telemetry')
+    if t and t.get('kept', 0) is None:
+        yield alarm('watch', 'sending:kept', 'Not known whether the flights kept as evidence are still whole',
+                    'the store could not answer that question', 0, 'telemetry')
+    elif t.get('kept') and now - t['checked'] > 3600:
+        yield alarm('watch', 'sending:unchecked', 'The flights kept as evidence are no longer checked',
+                    f'last counted {ago(now - t["checked"])} ago', t['checked'], 'telemetry')
     senders = [p for r in t.get('runs', []) for p in r['senders']]
     silent = [p for p in senders if p['state'] == 'silent' and now - p['last'] < 3600]
     if silent:

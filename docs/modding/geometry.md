@@ -1,0 +1,29 @@
+# Model limitations for imported ships
+
+The server cannot read a ship's model. Without a measured hull shape it treats your imported ship as a ball.
+
+## What the server uses
+
+| Data | What it is for | If it is missing |
+|---|---|---|
+| `hull.json` | where shots meet the hull, and ship-to-ship contact | the ship is a ball |
+| `radius` | size of the ball and of the ship in general | stock values were measured in a running game; scripts don't give it, so for a mod the server guesses from how far the systems reach |
+| system positions | which system a hit hurts | from the ship's scripts |
+
+The file format is in [ship data](../reference/ship-data.md). Stock shapes were measured on a running original with
+[`hull_shapes.py`](../../tools/hull_shapes.py) and the lab's pilot, not read from model files. That procedure has not
+been tried on mod ships.
+
+## What that means in a game
+
+- A shot can count where the model has empty space, or pass where the model has a part sticking out.
+- Two ships can touch earlier or later than they look.
+- Kill points can differ. In an experimental build, ships without a shape paid fewer points than on the original; the
+  fix is now on main, and a smaller gap may remain (see [the study](../papers/studies/scoring-variance.md)).
+
+## Scope of checking
+
+Where shots hit and when ships collide with imported models has not been compared with the original. Treat it as
+provisional.
+
+*Applies to the main branch at `3d4c0b7f`.*

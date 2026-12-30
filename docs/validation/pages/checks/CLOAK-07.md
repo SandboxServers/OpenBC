@@ -1,11 +1,11 @@
-# CLOAK-07: Ours now waits for repair before a damaged device cloaks, as read from the original; not yet compared in a paired game.
+# CLOAK-07: A damaged cloaking device, before cloaking and while hidden, behaved as on the original in three pairs each. Not yet compared with drawn games.
 
 [All checks](../README.md) > [Cloaking and visibility](../categories/cloaking-and-visibility.md) > CLOAK-07
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,10 +15,19 @@
 
 ## Proof
 
-Device at half, set by the original host's pilot, then asked to cloak (scene cloakorder 2, enb2, packets): the player's game sends cloak on at once although the device is disabled, the original host leaves the shields up, the others see the device switched on, and the ship cloaks by itself once repair passes the threshold, with no further word from the player. Ours cloaked any device with condition left and took the shields off while the player's screen showed them up; fixed (test_registry: damaged_cloak_waits_for_repair). The fix is not yet held against the original in a paired game, since only the original's host can set a condition. To do: damaged while cloaked
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene cloakhidden) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+Device at half, set by the original host's pilot, then asked to cloak (scene cloakorder 2, enb2, packets): the player's game sends cloak on at once although the device is disabled, the original host leaves the shields up, the others see the device switched on, and the ship cloaks by itself once repair passes the threshold, with no further word from the player. Ours cloaked any device with condition left and took the shields off while the player's screen showed them up; fixed (test_registry: damaged_cloak_waits_for_repair). At first the fix could not be held against the original, since only the original's host could set a condition. Our server takes the same damage order now: farm 2026-12-29, scenes cloakorder and cloakhidden (damaged while cloaked), 3 pairs each matched; undrawn only, cloakhidden has no drawn comparison.
 
 **Finding:** fixed
 
 **Note:** Found by the source audit of 2026-12-27
 
 **Fixed or seen in:** 868e15e
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m3b1-cloakorder"></a>m3b1-cloakorder<br><a id="run-m3b2-cloakorder"></a>m3b2-cloakorder<br><a id="run-m3b3-cloakorder"></a>m3b3-cloakorder | 2026-12-29 | damaged before it cloaks | cloakorder 2 65cefa9b | original 1.1 dedicated server 81d884e1922c | e283e1d (main) 6f4edf45db97 | Matched | Refused and engaging by itself after repair, alike in every step. |
+| <a id="run-m3b1-cloakhidden"></a>m3b1-cloakhidden<br><a id="run-m3b2-cloakhidden"></a>m3b2-cloakhidden<br><a id="run-m3b3-cloakhidden"></a>m3b3-cloakhidden | 2026-12-29 | damaged while cloaked | cloakhidden 1 07e4822c | original 1.1 dedicated server 81d884e1922c | e283e1d (main) 6f4edf45db97 | Matched | Dropped at once, stays off while below what it needs, cloaks again when asked after repair. |

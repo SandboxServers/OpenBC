@@ -15,7 +15,9 @@
 
 ## Proof
 
-towhurt 3: with the ship astern, destroying the forward emitter leaves the beam on; destroying the aft one too ends it; repairing the forward one does not start it again; matched in 6 of 6. Not tested: a new start in reach after repair (ordered from 82 to 84 units, further than the beam was seen to fire). Versions 1 and 2 damaged nothing (the order named no system) and count for nothing. towwreck: the ship held destroys itself, the holder flies off; same positions on both. To do: mode switch, power, cloak, late join. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towhurt and towwreck 6 of 6 on each
+**Undrawn, not proven the same as drawn:** Every run listed here (scene towhurt, towwreck) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+towhurt 3: with the ship astern, destroying the forward emitter leaves the beam on; destroying the aft one too ends it; repairing the forward one does not start it again; matched in 6 of 6. Not tested: a new start in reach after repair (ordered from 82 to 84 units, further than the beam was seen to fire). Versions 1 and 2 damaged nothing (the order named no system) and count for nothing. towwreck: the ship held destroys itself, the holder flies off; same positions on both. To do: mode switch, power, cloak, late join. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towhurt and towwreck 6 of 6 on each The flights were handed in with --new-pilot; both records of each pair name pilot fd340aaedc77, whose proof as the reference came afterwards.
 
 **Finding:** checked
 

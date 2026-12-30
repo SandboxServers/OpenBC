@@ -13516,7 +13516,7 @@
     ],
     "menus": true
   }],
- "latehealth": [
+  "latehealth": [
   {
    "version": 1,
    "about": "Beta damages many of Alpha's parts, Alpha cloaks, Beta leaves and joins again: does the newcomer see the cloak and the same health of every part as the others, on both servers?",
@@ -13785,7 +13785,7 @@
     ],
     "menus": true
   }],
- "pods": [
+  "pods": [
   {
    "version": 1,
    "about": "Original server only (the host pilot sets the conditions). A Galaxy at full speed and full yaw with its impulse pods whole, one, two and all three below their threshold (50 %), and one worn to 75 %. Not graded: speed, acceleration and turn rate are read against the pods' condition at the time.",
@@ -14319,7 +14319,7 @@
    ]
   }
  ],
- "podsingle": [
+  "podsingle": [
   {
    "version": 1,
    "about": "The control for \"pods\": a Bird of Prey, with one impulse engine, whole, worn to 75 % and below its threshold. Original server only. Not graded.",
@@ -15056,7 +15056,7 @@
    ]
   }
  ],
- "between": [
+  "between": [
    {
     "version": 1,
     "about": "Phasers of a Sovereign held on Beta with a third ship, Gamma, on the line between them: who is hit. Damage is read when nothing has been fired for a while.",
@@ -15171,7 +15171,7 @@
     ]
    }
   ],
- "reach": [
+  "reach": [
    {
     "version": 1,
     "about": "Phasers of a Sovereign near the 700 units a beam is long: from 690 away Beta is hit, from 720 no beam starts, and one already burning does nothing once the ship is moved out to 720. Damage is read when nothing has been fired for a while.",
@@ -16379,8 +16379,8 @@
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
   }],
- "handoff": [{"version": 1, "about": "A Sovereign holds its phasers on another until the banks run low, lets go and presses again while they recharge: which banks take over, how many fire at once and what charge a bank needs to start again. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 12, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 25, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}, {"version": 2, "about": "A Sovereign holds its phasers on another for long after the banks run dry: at what charge a bank starts again by itself, and which. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 90, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}],
- "joindying3": [
+  "handoff": [{"version": 1, "about": "A Sovereign holds its phasers on another until the banks run low, lets go and presses again while they recharge: which banks take over, how many fire at once and what charge a bank needs to start again. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 12, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 25, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}, {"version": 2, "about": "A Sovereign holds its phasers on another for long after the banks run dry: at what charge a bank starts again by itself, and which. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 90, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}],
+  "joindying3": [
   {
    "version": 1,
    "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 3 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
@@ -16507,7 +16507,7 @@
    "menus": true
   }
  ],
- "joindying6": [
+  "joindying6": [
   {
    "version": 1,
    "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 6 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
@@ -16634,7 +16634,7 @@
    "menus": true
   }
  ],
- "joindying20": [
+  "joindying20": [
   {
    "version": 1,
    "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 20 s after Beta's game is told to join. That game starts cold and has its first ship about 26 s after the order, so it comes in while the wreck is there. What each screen lists is judged by tools/world_check.py. joindying3 and 6 died too early for this.",
@@ -16698,7 +16698,7 @@
    "menus": true
   }
  ],
- "joindying23": [
+  "joindying23": [
   {
    "version": 1,
    "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 23 s after Beta's game is told to join. That game starts cold and has its first ship about 26 s after the order, so it comes in while the wreck is there. What each screen lists is judged by tools/world_check.py. joindying3 and 6 died too early for this.",
@@ -16761,5 +16761,1589 @@
    ],
    "menus": true
   }
- ]
+ ],
+  "nextround": [{
+   "version": 2,
+   "about": "As 1, with 40 seconds before Beta comes back: in 1 the original, asked again within seconds, gave no ship (its known trouble with a quick return).",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 1}, "seats": 3},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 12,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 0,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 40,
+     "answer": "left",
+     "look": "scores lost round",
+     "events": ["Beta gone"]
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "scores lost",
+     "events": ["Beta here", "Beta alive"]
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "crowd 1 45 galaxy 0,-120,0",
+     "watch": 0,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 3,
+   "about": "As 2, with rounds of two minutes: in 2 the round was over before Beta was back, and the original then lets nobody in.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 2}, "seats": 3},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 12,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 0,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "scores lost round",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "scores lost",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "crowd 1 45 galaxy 0,-120,0",
+     "watch": 0,
+     "answer": "started",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 4,
+   "about": "As 3, without anybody coming in after a round has ended: the original lets nobody new in from then on (END-17), 15 of 15 returns in 1 to 3 got no ship.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 2}, "seats": 3},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 12,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 0,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "scores lost round",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 5,
+   "about": "As 4, with 4 seconds after the second restart before Beta leaves (at none, a screen was read while the round changed over), and Beta's new ship no longer expected after Beta has gone.",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 2}, "seats": 3},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 12,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 40,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 4,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "leave Beta",
+     "watch": 25,
+     "answer": "left",
+     "look": "scores lost round",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 20,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 3,
+     "answer": "over",
+     "look": "round messages",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores lost",
+     "events": []
+    }
+   ]
+  }
+ ],
+  "strangers": [{
+   "version": 1,
+   "about": "Ready for strangers, the short form: two players and six captains of the server's own, a fight, dying and coming back, chat, one leaving and returning, the round ending by its clock and the next one starting by itself, with nothing said to the server. Our server only. Not graded against the original, which has no captains.",
+   "setup": {"mission": "Mission1", "map": 3, "captains": 6, "restart_after": 30, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0}, "limits": {"time": 5}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "chat good luck",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 44",
+      "Beta hears 44"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 60,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 7",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "leave Beta",
+     "watch": 20,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 20,
+     "answer": "joined",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 100,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 5,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "until the round is on",
+     "watch": 15,
+     "answer": "on",
+     "look": "round scores",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "chat again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 44",
+      "Beta hears 44"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 60,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }],
+  "emptied": [{
+   "version": 1,
+   "about": "Everybody leaves in the middle of a round: a three-minute limit, a death scored, both gone for 40 s, one comes back. What the one who comes back is shown of the scores, and when that round ends (the original: by its own clock; ours: a whole limit later).",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 3}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded: the difference is what it shows.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "scores",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 10,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "leave Alpha",
+     "watch": 40,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Alpha",
+     "watch": 10,
+     "answer": "joined",
+     "look": "scores players round",
+     "events": [
+      "Alpha here"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "round scores",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "round scores",
+     "events": []
+    }
+   ]
+  }],
+  "sides": [{
+   "version": 1,
+   "about": "Mission3, the two factions: a side talks among itself, a kill across sides scores, one leaves and comes back on the other side, and then flies that side's enemy's hull (only the player's own menu keeps to a side's ships; neither host checks it).",
+   "setup": {"mission": "Mission3", "map": 3, "Alpha": {"apart": 10, "ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 6, "at": "0 15 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+   "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "teamchat for our side",
+     "watch": 2,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Beta shield 1 falls"
+     ]
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack until Beta",
+     "groups": [
+      "points"
+     ],
+     "watch": 20,
+     "answer": "lost",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1",
+      "Alpha points rise",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 10,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta choosing",
+     "watch": 10,
+     "answer": "joined",
+     "look": "scores players",
+     "events": ["Beta here"]
+    },
+    {
+     "do": "team Beta 0",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "teamchat now on one side",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta hears 45"
+     ]
+    },
+    {
+     "do": "team Beta 1",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat apart again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "Mission3, the two factions: a side talks among itself, a kill across sides scores, one leaves and comes back on the other side, and then flies that side's enemy's hull (only the player's own menu keeps to a side's ships; neither host checks it). As 1, with 30 s before the leaver comes back: after 10 the original gave no menu (its known trouble with a quick return).",
+   "setup": {"mission": "Mission3", "map": 3, "Alpha": {"apart": 10, "ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 6, "at": "0 15 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+   "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "teamchat for our side",
+     "watch": 2,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Beta shield 1 falls"
+     ]
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack until Beta",
+     "groups": [
+      "points"
+     ],
+     "watch": 20,
+     "answer": "lost",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1",
+      "Alpha points rise",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 30,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta choosing",
+     "watch": 10,
+     "answer": "joined",
+     "look": "scores players",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "team Beta 0",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 15,
+     "answer": "ordered",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "teamchat now on one side",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta hears 45"
+     ]
+    },
+    {
+     "do": "team Beta 1",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat apart again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    }
+   ]
+  }, {
+   "version": 3,
+   "about": "Mission3, the two factions: a side talks among itself, a kill across sides scores, one leaves, comes back, changes to the other side and flies that side's enemy's hull (only the player's own menu keeps to a side's ships; neither host checks it). In 2 the screen of one still choosing a ship could not be graded.",
+   "setup": {"mission": "Mission3", "map": 3, "Alpha": {"apart": 10, "ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 6, "at": "0 15 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {"hull": 2.0, "shield": 4.0, "points": 35},
+   "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "teamchat for our side",
+     "watch": 2,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    },
+    {
+     "do": "target Beta",
+     "watch": 1,
+     "answer": "done",
+     "look": "gear",
+     "events": [
+      "Alpha target=Beta"
+     ]
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 5,
+     "answer": "done",
+     "look": "hurt scores",
+     "events": [
+      "Beta shield 1 falls"
+     ]
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do attack until Beta",
+     "groups": [
+      "points"
+     ],
+     "watch": 20,
+     "answer": "lost",
+     "look": "scores lost messages",
+     "events": [
+      "Alpha kills +1",
+      "Beta deaths +1",
+      "Alpha points rise",
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 30,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 15,
+     "answer": "joined",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "team Beta 0",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat now on one side",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta hears 45"
+     ]
+    },
+    {
+     "do": "team Beta 1",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 30,
+     "answer": "done",
+     "look": "scores",
+     "events": [
+      "Beta deaths +1"
+     ]
+    },
+    {
+     "do": "teamchat apart again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 45",
+      "Beta misses 45"
+     ]
+    }
+   ]
+  }],
+  "siegetime": [{
+   "version": 1,
+   "about": "Mission5 to its time limit: one attacker, one defender, the starbase left standing; who is told what at the end, then the next round and its end.",
+   "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {"time": 1}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 15,
+     "answer": "sent",
+     "look": "round scores",
+     "events": [
+      "round on",
+      "Alpha new ship"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "Mission5 to its time limit: one attacker, one defender, the starbase left standing; who is told what at the end, then the next round and its end. As 1, without asking for a new ship after a finished round, which lists none.",
+   "setup": {"mission": "Mission5", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {"time": 1}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 15,
+     "answer": "sent",
+     "look": "round scores",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 6,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over",
+      "Alpha hears 56",
+      "Beta hears 56"
+     ]
+    }
+   ]
+  }],
+  "stall": [{
+   "version": 1,
+   "about": "A client's game stands still for 60 s, longer than the 45 s either server waits, and goes on: what each side is told then and in the 90 s after, and whether a chat still gets through. A first look: no event is required.",
+   "setup": {"mission": "Mission1", "map": 0, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "stall Beta 60",
+     "watch": 90,
+     "answer": "stalled",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "beta chat awake again",
+     "watch": 8,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 2,
+   "about": "A client's game stands still for 60 s, longer than the 45 s either server waits, and goes on: what each side is told then and in the 90 s after, and whether a chat still gets through. A first look: no event is required. As 1, watched 200 s after waking, with the woken client telling each second when it last heard the host.",
+   "setup": {"mission": "Mission1", "map": 0, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "stall Beta 60",
+     "watch": 200,
+     "answer": "stalled",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "beta chat awake again",
+     "watch": 8,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }, {
+   "version": 3,
+   "about": "A client's game stands still for 60 s, longer than the 45 s either server waits, and goes on: what each side is told then and in the 90 s after, and whether a chat still gets through. A first look: no event is required. As 2, on map 1 (neither server takes 0). As 1, watched 200 s after waking, with the woken client telling each second when it last heard the host.",
+   "setup": {"mission": "Mission1", "map": 1, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "stall Beta 60",
+     "watch": 200,
+     "answer": "stalled",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "beta chat awake again",
+     "watch": 8,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }],
+  "captainsrounds": [{
+    "version": 1,
+    "about": "Server captains over three rounds with two players: one leaves and comes back, the captains' program is ended from outside and the server is to start it again, then another round. Our server only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "captains": 6, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "scores lost messages round", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "scores lost messages round", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "scores lost messages round", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "scores lost messages round", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "scores lost messages round", "events": []},
+      {"do": "end captains", "watch": 45, "answer": "ended", "look": "scores lost messages round", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "scores lost messages round", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "scores lost messages round", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "scores lost messages round", "events": []},
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "scores lost messages round", "events": []}
+    ]
+  }],
+  "repairslow": [{"version": 1, "about": "REPAIR-07: the hull alone hurt a little and watched for a minute, then hurt again beside two other systems, by the host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 17000 Hull", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 17000 Hull", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 9500 Shield_Generator", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 1900 Cloaking_Device", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}]}, {"version": 2, "about": "REPAIR-07: the hull alone hurt a little and watched for a minute, then hurt again beside two other systems, by the host. Version 2 watches 4 s after each order: a ship's health takes up to 2 s to reach a game, on both servers.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 17000 Hull", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 17000 Hull", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 9500 Shield_Generator", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 1900 Cloaking_Device", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}]}],
+  "repairdown": [{"version": 1, "about": "REPAIR-04: a Vor'cha with a hull and a cloaking device to mend has its repair system set below what it needs, then partly back, then whole, by the host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 9000 Hull", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 500 Cloaking_Device", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 40 Repair_System", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 300 Repair_System", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 800 Repair_System", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}]}],
+  "shieldfull": [{"version": 1, "about": "SHIELD-07: as shieldbatt, but no facing is drained: batteries drawn down, then shields lowered for 30 s with every facing full; drawn down again and lowered with the generator at 0.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0, "draws": 1}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Impulse_Engines 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Sensor_Array 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Torpedoes 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Disruptor_Cannons 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Disruptor_Beams 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 1", "watch": 40, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 15, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 1", "watch": 40, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 15, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Shield_Generator 0", "watch": 15, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 0", "watch": 30, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}]}],
+  "cloakhidden": [{"version": 1, "about": "CLOAK-07 while hidden: a cloaked Bird of Prey's cloaking device is set to half by the host, below what it needs; then left to the crews and asked to cloak again.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 6, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "cloak 1", "watch": 15, "answer": "done", "look": "gear hurt", "events": []}, {"do": "host condition Alpha 400 Cloaking_Device", "watch": 3, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 60, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 60, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 1", "watch": 12, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}]}],
+  "shieldraise": [{"version": 1, "about": "A Vor'cha's facing is shot through, its shields lowered and their power cut; somebody joins, they are raised with no power, somebody joins again, the power comes back.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 6.0}, "tolerance_from": "A long burst takes a little more or less each time.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "beta fire primary 1", "watch": 35, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 1 falls"]},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=0"]},
+      {"do": "power Shield_Generator 0", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha power[1]=0"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
+      {"do": "alert 2", "watch": 15, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
+      {"do": "power Shield_Generator 100", "watch": 20, "answer": "done", "look": "gear hurt", "events": ["Alpha power[1]=100"]}
+    ]
+  }, {"version": 2, "about": "A Vor'cha's rear facing is shot through with torpedoes and phasers, its shields lowered; somebody joins, they are raised again, somebody joins once more. In version 1 the phasers alone took a fifth of the facing.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 6.0}, "tolerance_from": "A long burst takes a little more or less each time.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 45, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 1 falls"]},
+      {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=0"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
+      {"do": "alert 2", "watch": 15, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
+      {"do": "leave Beta", "watch": 16, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 12, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]}
+    ]
+  }],
+  "shieldgen": [{"version": 1, "about": "A Bird of Prey with its shields lowered is shot at its shield generator; then it raises them, is shot again, is left to be repaired and shot once more. What the shields do while it is down, and how they fill once it works.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 6, "at": "0 0 0", "team": 0, "draws": 1}, "Beta": {"apart": 10, "ship": 5, "at": "0 -12 9", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 8.0}, "tolerance_from": "Long bursts take a little more or less each time.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta aim Shield_Generator", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta fire primary 1", "watch": 14, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]},
+      {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 45, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 60, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": []},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire primary 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}
+    ]
+  }],
+  "shieldbatt": [{"version": 1, "about": "SHIELD-07: batteries drawn down with sliders at 125 and 40 s of cloak, two facings drained, then 20 s with shields lowered and 20 s cloaked, the batteries read every second.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0, "draws": 1}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Impulse_Engines 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Sensor_Array 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Shield_Generator 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Torpedoes 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Disruptor_Cannons 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "power Disruptor_Beams 125", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 1", "watch": 40, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 15, "answer": "done", "look": "gear hurt", "events": []}, {"do": "beta fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []}, {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []}, {"do": "turn 0 0 30", "watch": 4, "answer": "done", "look": "gear hurt", "events": []}, {"do": "turn 0 0 0", "watch": 2, "answer": "done", "look": "gear hurt", "events": []}, {"do": "beta fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": []}, {"do": "beta fire primary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []}, {"do": "alert 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "alert 2", "watch": 10, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 1", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}, {"do": "cloak 0", "watch": 12, "answer": "done", "look": "gear hurt", "events": []}, {"do": "fly 0", "watch": 20, "answer": "done", "look": "gear hurt", "events": []}]}],
+  "beamsysmarauder": [{"version": 1, "about": "Ship 9 (Marauder) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 9, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyshybrid": [{"version": 1, "about": "Ship 12 (CardHybrid) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 12, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "aimedge": [{"version": 1, "about": "A Sovereign fires on a Galaxy 10 units off at elevations through the edge of its top banks' arcs, first with nothing aimed at and then aimed at the bridge, which lies above the middle: is a bank lit on the ship and still silent when the aimed part is out of its arc? Read from the lit and banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 3, "at": "0 10 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.95 7.19", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.43 7.66", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.02 7.99", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 5.59 8.29", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 5.15 8.57", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 4.69 8.83", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 4.23 9.06", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 3.75 9.27", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "aim Bridge", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.95 7.19", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.43 7.66", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.02 7.99", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 5.59 8.29", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 5.15 8.57", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 4.69 8.83", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 4.23 9.06", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 3.75 9.27", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}],
+  "beamwhosov": [{"version": 1, "about": "Ship 5 (Sovereign) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host. With the banks rows, to see which banks fire and for how long.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1, "banks": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "banks": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "shieldburst": [{"version": 1, "about": "shieldraise 2 up to its phaser burst: what gets to the systems as a drained rear shield gives way.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 -15 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 8.0, "shield": 6.0}, "tolerance_from": "A long burst takes a little more or less each time.", "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]}, {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "alert 2", "watch": 4, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]}, {"do": "beta fire secondary 1", "watch": 1, "answer": "done", "look": "gear hurt", "events": []}, {"do": "beta fire primary 1", "watch": 45, "answer": "done", "look": "gear hurt", "events": ["Alpha shield 1 falls"]}]}],
+  "beamsysshuttle": [{"version": 1, "about": "Ship 15 (Shuttle) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 15, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyssov": [{"version": 1, "about": "Ship 5 (Sovereign) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamwhokeldon": [{"version": 1, "about": "Ship 11 (Keldon) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host. With the banks rows, to see which banks fire and for how long.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 11, "at": "0 0 0", "team": 0, "often": 1, "banks": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "banks": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsysamb": [{"version": 1, "about": "Ship 2 (Ambassador) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 2, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsysvor": [{"version": 1, "about": "A Vor'cha holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "elevation": [{"version": 1, "about": "A Sovereign, level, and a target 20 units off at elevations from 70 degrees above to 70 below, ahead and abeam: which banks light on the weapons display and which fire (banks and lit rows), for the complaint that ready banks did not fire until the ship was level with the target.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 3, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 20 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 19.7 3.5", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 18.8 6.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 17.3 10", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 14.1 14.1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.8 18.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 19.7 -3.5", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 18.8 -6.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 17.3 -10", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 14.1 -14.1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 0 6.8 -18.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 20 0 0", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 19.7 0 3.5", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 18.8 0 6.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 17.3 0 10", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 14.1 0 14.1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 6.8 0 18.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 19.7 0 -3.5", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 18.8 0 -6.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 17.3 0 -10", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 14.1 0 -14.1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta place 6.8 0 -18.8", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsysgalor": [{"version": 1, "about": "Ship 10 (Galor) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 10, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyskheavy": [{"version": 1, "about": "Ship 13 (KessokHeavy) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 13, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyskeldon": [{"version": 1, "about": "Ship 11 (Keldon) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 11, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsys": [{"version": 1, "about": "A Galaxy holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 3, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsysakira": [{"version": 1, "about": "Ship 1 (Akira) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 1, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "matchnoram": [{"version": 1, "about": "The scene match without the ram, as its control: the attack that follows the ram there follows the first kill here.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}}, "players": ["Alpha"], "tolerance": {"points": 35}, "tolerance_from": "As in the scene frags.", "steps": [{"do": "chat is anybody here", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44"]}, {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]}, {"do": "chat hello from alpha", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}, {"do": "teamchat for our side", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 45", "Beta hears 45"]}, {"do": "power Shield_Generator 125", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha power[1]=125"]}, {"do": "phasers 2", "watch": 2, "answer": "done", "look": "gear", "events": ["Alpha phasers=2/0"]}, {"do": "alert 0", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]}, {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]}, {"do": "cloak 1", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=1010"]}, {"do": "cloak 0", "watch": 7, "answer": "done", "look": "gear", "events": ["Alpha cloak=0000"]}, {"do": "fly 50", "watch": 2, "answer": "done", "look": "", "events": ["Alpha moves"]}, {"do": "fly 0", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Alpha kills +0", "Alpha new ship"]}, {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]}, {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]}, {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]}, {"do": "fight until the round is over", "watch": 3, "answer": "over", "look": "scores round messages", "events": ["round over", "Alpha points rise"]}, {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "chat after the round", "watch": 2, "answer": "sent", "look": "messages", "events": ["Alpha hears 44", "Beta hears 44"]}, {"do": "restart", "watch": 15, "answer": "sent", "look": "scores lost messages round", "events": ["round on"]}, {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]}, {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]}, {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}]}],
+  "beamsysklight": [{"version": 1, "about": "Ship 14 (KessokLight) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 14, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyssovoff": [{"version": 1, "about": "Ship 5 (Sovereign) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host. The side position is 3 units further forward, away from the edge of the aft tractor's reach.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 3 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamwhohybrid": [{"version": 1, "about": "Ship 12 (CardHybrid) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host. With the banks rows, to see which banks fire and for how long.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 12, "at": "0 0 0", "team": 0, "often": 1, "banks": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1, "banks": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsysnebula": [{"version": 1, "about": "Ship 4 (Nebula) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 4, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "beamsyswarbird": [{"version": 1, "about": "Ship 8 (Warbird) holds its phasers on a Sovereign whose shield generator the host has destroyed, from behind and then from the side: which systems lose health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 8, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 25 0", "team": 0, "often": 1}, "limits": {"often": 1}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "beta place 25 0 0", "watch": 25, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0}, "tolerance_from": "As in the scene controls."}],
+  "viewtarget": [{
+    "version": 1,
+    "about": "VIEW-02: whether a chosen target is told of at the full rate. Alpha targets Beta, 600 units off, and clears the target again, twice, and never fires. A game that changes its target names the one it had before, so if the host goes by that, Beta comes fast while Alpha has no target.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Counted from the packets each game received, step by step.",
+    "steps": [
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "", "events": []},
+      {"do": "target Beta", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "viewedges": [{
+    "version": 1,
+    "about": "VIEW-01: a ship put just below, at and just above 170, 228 and 343 units from the one watching, going out and then back in.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 100 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Counted from the packets each game received, step by step.",
+    "steps": [
+      {"do": "beta place 0 169 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 170 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 171 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 227 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 228 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 229 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 342 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 343 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 344 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 343 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 342 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 229 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 228 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 227 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 171 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 170 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 169 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+  "killback": [{
+   "version": 1,
+   "menus": true,
+   "about": "A full server: Beta's game is killed and started again at once, joining through the menus, so from the same address with a new port and connect key, while their old seat is still taken.",
+   "setup": {"mission": "Mission1", "map": 1, "seats": 2, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but whether they get in and what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "kill Beta",
+     "watch": 2,
+     "answer": "killed",
+     "look": "players",
+     "events": []
+    },
+    {
+     "do": "return Beta",
+     "watch": 20,
+     "answer": "got in",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 50,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    }
+   ]
+  }],
+  "housemate": [{
+   "version": 1,
+   "menus": true,
+   "about": "Two games from one address, each joining through the menus with its own connect key: Gamma comes while Beta plays. Both state the same address, as two games on one computer do; two computers in one house state different ones, which the lab cannot make.",
+   "setup": {"mission": "Mission1", "map": 1, "gamma_from": "127.0.0.2", "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "Gamma": {"ship": 5, "at": "0 -40 0", "team": 0}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but who is listed and what each is told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    },
+    {
+     "do": "join Gamma",
+     "watch": 20,
+     "answer": "joined",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 55,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    }
+   ]
+  }],
+  "lowalone": [{"version": 1, "about": "Low-power phasers on a Sovereign without shields from behind, aimed first at an aft tractor with no other system in its reach, then at the hull: what loses health on each host.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear", "events": []}, {"do": "host condition Beta 0 Shield_Generator", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": []}, {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": []}, {"do": "phasers 0", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "aim Aft_Tractor_2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}, {"do": "aim Hull", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "hurt", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 3.0, "shield": 4.0}, "tolerance_from": "As in lowphasers."}]
 }

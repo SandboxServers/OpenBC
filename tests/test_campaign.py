@@ -624,6 +624,22 @@ def the_draws_hang_on_nothing_else():
     return True
 
 
+def a_watcher_turned_away_comes_again_three_times():
+    with tempfile.TemporaryDirectory() as out:
+        said = {"told": ["3", "1.0", "told", "Disconnected: Too many players."]}
+        watcher = long_run.Watcher.__new__(long_run.Watcher)
+        watcher.log = os.path.join(out, "watcher2.log")
+        watcher.game = argparse.Namespace(last=lambda kind: said.get(kind))
+        full = watcher.refused()
+        table = os.path.join(out, "refused.tsv")
+        due = [long_run.turned_away(table, watcher, n, 100.0) for n in range(4)]
+        got = campaign_session.refused(out)
+        said["told"] = ["4", "2.0", "told", "Disconnected."]
+        return (full and not watcher.refused() and due == [150.0] * 3 + [float("inf")]
+                and [x["in a row"] for x in got] == ["1", "2", "3", "4"]
+                and campaign_session.lost(out) == [])
+
+
 def a_lost_games_last_word_is_kept():
     with tempfile.TemporaryDirectory() as out:
         said = [["1", "100.5", "message", "7"]]
@@ -714,6 +730,8 @@ def main():
             ("half the sessions' captains finish", half_the_sessions_captains_finish()),
             ("half of ours have the server's captains", half_of_ours_have_the_servers_captains()),
             ("a lost game's last word is kept", a_lost_games_last_word_is_kept()),
+            ("a watcher turned away comes again three times",
+             a_watcher_turned_away_comes_again_three_times()),
             ("the draws hang on nothing else", the_draws_hang_on_nothing_else()),
             ("shots shown are counted", shots_shown_are_counted_a_client())]
     for name, ok in more:

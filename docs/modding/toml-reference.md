@@ -16,7 +16,7 @@ A number out of the range given below, something else where a number belongs, or
 file that cannot be parsed stops the server: it says the file, the key and what is
 allowed. The command line's numbers are held to the same ranges. **A file that used to
 work may now be refused:** such values were once skipped or pulled into range.
-`port` is 1-65535, `system` 1-9, `difficulty` 0-2, `respawn_time` 0-3600 and
+`port` is 1-65535, `system` 1-99, `difficulty` 0-2, `respawn_time` 0-3600 and
 `heartbeat_interval` 10-3600. `0` does not mean "no limit": use `-1`.
 
 ```toml
@@ -27,18 +27,18 @@ captains = 0                # Computer captains beside the players; together at 
 name = "OpenBC Server"      # Server name shown in browser
 password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace
-log_file = ""               # Optional log file path (empty = stdout only)
+log_file = ""               # Log file, appended to (empty = a new one named after the time)
 
 [game]
 map = "Multiplayer.Episode.Mission1.Mission1"   # Map mission string
-system = 1                  # Star system index (1-9)
+system = 1                  # Map number: 1-9 are the stock systems, up to 99 with a mod's data
 time_limit = -1             # Minutes, 1-254 (-1 = none)
 restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = never)
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
 fresh_music = true          # See --no-fresh-music
-friendly_fire = true        # No effect: teammates can always be hurt, as in the original
+friendly_fire = false       # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
 #   "warning"    = track + warn at threshold, never end game (stock default)
@@ -60,9 +60,9 @@ allow_unknown_scripts = false   # true: also take scripts that are not on the li
 mod_packs = []              # Additional data pack directories
 
 [gamespy]
-enabled = true              # false: as --no-master --no-lan
-lan_discovery = true        # false: as --no-lan
-public = true               # false: as --no-master (the home network still finds it)
+enabled = true              # false: as --no-master --no-lan; --master, --lan-port switch theirs back on
+lan_discovery = true        # false: as --no-lan; --lan-port switches it back on
+public = true               # false: as --no-master (the home network still finds it); --master overrules
 master = []                 # Master server addresses (host:port)
 
 [master]
@@ -218,7 +218,7 @@ priority = 50
 |-------|------|----------|-------------|
 | `name` | string | Yes | Mission display name |
 | `mode` | string | Yes | Game mode filename (without .toml) |
-| `system` | int | No | Star system index (1-9) |
+| `system` | int | No | Star system index (1-99; the stock game has 1-9) |
 | `map` | string | No | Override map string |
 
 ## Mod Manifest

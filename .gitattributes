@@ -10,9 +10,6 @@
 # Says which commit a source archive was made from
 src/server/build_export.h export-subst
 
-# Everybody adds runs at the end: keep the lines of both sides
-docs/validation/runs.csv merge=union
-
 # Built from tools/mission_control/designs
 *.wasm binary
 tools/mission_control/static/designs/departures.js linguist-generated=true

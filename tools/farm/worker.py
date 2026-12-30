@@ -396,6 +396,8 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
+HELD = 1_000_000_000    # bytes: server telemetry larger than this stays on the machine
+PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
@@ -634,6 +636,9 @@ class Worker(lane.WorkerLane):
     def waiting_mb(self):
         size = 0
         for path in glob.glob(self.path("results", "*", "*.zip")):
+            # one the scheduler wants no more is kept, but waits for nothing
+            if os.path.exists(os.path.join(os.path.dirname(path), "refused.json")):
+                continue
             try:
                 size += os.path.getsize(path)
             except FileNotFoundError:       # just handed over and cleared away
@@ -1010,10 +1015,40 @@ class Worker(lane.WorkerLane):
                 self.pack(unpacked[1], unpacked[2])
                 self.bring_home(unpacked[1], results)
                 tries.append(unpacked[0])
-            except (OSError, ValueError):
-                pass
-        wire.write_json(os.path.join(results, "pending.json"),
-                        {"rc": rc, "note": note, "tries": tries})
+            except Exception as error:
+                self.say(f"{ident}: try {unpacked[0]} could not be packed: {error}")
+                self.set_aside(ident, unpacked[1])
+        # Without this note nothing is handed over and the job is flown again, over what
+        # is here. A full disk: asked again until there is room, the job still this one's.
+        while True:
+            try:
+                wire.write_json(os.path.join(results, "pending.json"),
+                                {"rc": rc, "note": note, "tries": tries})
+                return
+            except OSError as error:
+                self.say(f"{ident}: its note could not be written: {error}")
+                if stop.wait(10):
+                    return
+
+    def say(self, line):
+        """log, where the disk may be too full to take it."""
+        try:
+            self.log(line)
+        except OSError:
+            pass
+
+    def set_aside(self, ident, out):
+        """A try that could not be packed, out of the way of what clears results and of a
+        later flight of the job: to held/ beside it, by name alone, which needs no room."""
+        held = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(out))), "held")
+        name = os.path.join(held, f"{ident}-{os.path.basename(out)}-{int(time.time())}")
+        for old, new in ((out, name), (out + ".console", name + ".console")):
+            try:
+                if os.path.exists(old):
+                    os.makedirs(held, exist_ok=True)
+                    os.replace(old, new)
+            except OSError as error:
+                self.say(f"{ident}: left where it is, {old}: {error}")
 
     def pack(self, out, began, beside=None, ran=None, programs=""):
         """ran: (the runner's exit code,) for a try that came to an end. programs: the
@@ -1034,6 +1069,9 @@ class Worker(lane.WorkerLane):
                 about["server telemetry"] = "asked"
             else:
                 about["server telemetry"] = "no"
+            held = self.hold(out)
+            if held:
+                about["server telemetry held"] = held
             if ran:             # of this try; the job's own are those of its last
                 about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:
@@ -1044,6 +1082,25 @@ class Worker(lane.WorkerLane):
                 for name in names:
                     full = os.path.join(path, name)
                     z.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
+
+    def hold(self, out):
+        """Server telemetry too large to travel in the recording: moved, never cut, to
+        held/<job> in this worker's folder, with a note where it was. {name: bytes}."""
+        held = {}
+        for name in sorted(os.listdir(out)):
+            full = os.path.join(out, name)
+            if name.startswith("telemetry-server") and os.path.getsize(full) > HELD:
+                folder = self.path("held", os.path.basename(os.path.dirname(out)))
+                os.makedirs(folder, exist_ok=True)
+                size = os.path.getsize(full)
+                shutil.move(full, os.path.join(folder, f"{os.path.basename(out)}-{name}"))
+                held[name] = size
+        if held:
+            with open(os.path.join(out, "TELEMETRY-HELD.txt"), "w", encoding="utf-8") as f:
+                f.write("Too large to travel with the recording; kept on the machine that "
+                        "flew it, in its worker's held folder:\n" + "".join(
+                            f"  {name}  {size} bytes\n" for name, size in held.items()))
+        return held
 
     def bring_home(self, out, results):
         """A try packed on another drive: its zip to the results, the rest goes."""
@@ -1057,6 +1114,49 @@ class Worker(lane.WorkerLane):
         found = glob.glob(self.path("results", "*", "pending.json"))
         return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
 
+    def send(self, ident, attempt, packed):
+        """One recording: in one piece, or a large one in parts, going on where the
+        scheduler has got to."""
+        total = os.path.getsize(packed)
+        if total <= PART:
+            self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed, timeout=600)
+            return
+        piece = packed.with_name("part.bin")
+        at, stalls = 0, 0
+        try:
+            while True:
+                with open(packed, "rb") as f:
+                    f.seek(at)
+                    with open(piece, "wb") as out:
+                        left = min(PART, total - at)
+                        while left:
+                            block = f.read(min(left, 1 << 20))
+                            out.write(block)
+                            left -= len(block)
+                try:
+                    have = json.loads(self.scheduler.ask(
+                        "POST", f"/v1/part/{ident}/{attempt}/{at}-{total}", piece,
+                        timeout=600))["have"]
+                except Unsigned:        # a scheduler that knows no parts
+                    if total > 4_000_000_000:
+                        raise
+                    self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed,
+                                       timeout=600)
+                    return
+                stalls = 0 if have > at else stalls + 1
+                at = have
+                if at >= total:
+                    break
+                if stalls > 2:
+                    raise OSError(f"no headway at {at} of {total} bytes")
+        finally:
+            if piece.exists():
+                piece.unlink()
+        said = self.scheduler.ask("POST", f"/v1/whole/{ident}/{attempt}",
+                                  wire.canonical({"sha": wire.sha_file(packed)}), timeout=600)
+        if json.loads(said).get("again"):
+            raise OSError("the parts did not add up to the whole: it goes again")
+
     def deliver(self):
         """Hand over what is waiting. What cannot go now stays, and goes later, also after
         this program or the scheduler was started again."""
@@ -1066,9 +1166,7 @@ class Worker(lane.WorkerLane):
             said = wire.read_json(note)
             try:
                 for attempt in list(said["tries"]):
-                    self.scheduler.ask(
-                        "POST", f"/v1/result/{ident}/{attempt}",
-                        pathlib.Path(results, f"try{attempt}.zip"), timeout=600)
+                    self.send(ident, attempt, pathlib.Path(results, f"try{attempt}.zip"))
                     said["tries"].remove(attempt)
                     wire.write_json(note, said)
                 self.scheduler.ask("POST", f"/v1/done/{ident}", wire.canonical(

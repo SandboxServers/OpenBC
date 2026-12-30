@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 15 of the 18 runs listed here (scene approach125, approach50, approachoff, burnleave) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Scenes approach50, approach125 and approachoff 1, three pairs each, no teleports. 50 percent: near at 590; 125: in range at 2995, visible from 3300 (above 120 percent); off: nothing seen down to 862, seen and identified once back at 100. Alike on both. burnleave 1 did not hit. burnleave 2 (bm1 to bm3): range falls with each volley from 1600, original to 1148, 1148, 1060, ours to 1136 in all three; hull 57.65, 57.65, 49.41 against 56.47, 56.47, 56.86. No difference: on average ours took slightly less (hull left 56.6 against 54.9) and the two overlap volley by volley; the late spread is whether one more volley's tail lands (read by the combat stream too). The array is repaired on the way out, so where a damaged array loses a ship is not measured. To do: that; the sense2 readings came after 'beside' moves
 
 **Test or tool:** tools/stock_controls.py

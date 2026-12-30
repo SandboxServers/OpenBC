@@ -165,18 +165,23 @@ bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt)
 #define GOODBYE_GAP_MS    500
 #define GOODBYE_ADDRESSES 32
 
-static struct { u32 ip, at_ms; } g_goodbyes[GOODBYE_ADDRESSES];
-static int g_next_goodbye;
+static struct { u32 ip, at_ms; bool used; } g_goodbyes[GOODBYE_ADDRESSES];
 
-/* True, and remembered, if this address may be answered now. */
+/* True, and remembered, if this address may be answered now. An address keeps its
+ * place for the whole gap: while every place is taken, no other address is answered. */
 static bool may_answer(u32 ip, u32 now_ms)
 {
-    for (int i = 0; i < GOODBYE_ADDRESSES; i++)
-        if (g_goodbyes[i].ip == ip && now_ms - g_goodbyes[i].at_ms < GOODBYE_GAP_MS)
+    int place = -1;
+    for (int i = 0; i < GOODBYE_ADDRESSES; i++) {
+        if (!g_goodbyes[i].used || now_ms - g_goodbyes[i].at_ms >= GOODBYE_GAP_MS)
+            place = i;
+        else if (g_goodbyes[i].ip == ip)
             return false;
-    g_goodbyes[g_next_goodbye].ip = ip;
-    g_goodbyes[g_next_goodbye].at_ms = now_ms;
-    g_next_goodbye = (g_next_goodbye + 1) % GOODBYE_ADDRESSES;
+    }
+    if (place < 0) return false;
+    g_goodbyes[place].ip = ip;
+    g_goodbyes[place].at_ms = now_ms;
+    g_goodbyes[place].used = true;
     return true;
 }
 

@@ -1,0 +1,38 @@
+# Scenes proven to read the same without a drawn screen as with one, one a line. A run
+# flown undrawn closes a check only for a scene named here (validation.py check).
+# The project's lab keeps the proofs; add a scene here when it has one.
+starbaseblind
+reload
+starbasefalls
+map2
+map8
+matesram
+map5
+cloakorder
+map6
+map7
+chatmates
+starbasetimeup
+map9
+starbasefires
+uvn
+contribdies
+roundwait
+podsingle
+beam
+ownsurvivor
+map4
+starbaseshared
+chatfoes
+map3
+time
+controls
+deaths
+drain
+birdburst
+alertburst
+silentflight
+helm
+hull
+starbasecloak
+between

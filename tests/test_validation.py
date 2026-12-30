@@ -201,6 +201,84 @@ def rule_cases():
     yield "no rules, no section", not validation.rule_section([])
 
 
+def screen_cases():
+    """validation.py screen: old and new rows mixed, filled from the flights' records."""
+    with tempfile.TemporaryDirectory() as tmp:
+        def put(path, text):
+            path = os.path.join(tmp, path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            return path
+
+        put("fights-a/x1-stock/run.json", '{"no_draw": null}')
+        put("fights-a/x1-ours/run.json", '{"no_draw": null}')
+        put("fights-a/x2-stock/run.json", '{}')
+        put("fights-a/x2-stock/alpha.frames", "1000\t64\t0\n")        # nothing drawn
+        put("fights-a/x2-stock/server.frames", "1000\t64\t9\n")
+        put("fights-a/x3-ours/steps.json", "[]")
+        put("fights-a/x3-ours/Alpha.frames", "1000\t64\t500\n")
+        put("fights-a/y7-stock/run.json", '{"no_draw": "64"}')
+        table = put("runs.csv", "run_id,case_id,date,status,evidence,screen\r\n"
+                    'a,X-01,2026-12-29,Matched,"fights-a/x1-stock and x1-ours"\r\n'
+                    'b,X-01,2026-12-30,Matched,"fights-a/x2-stock",\r\n'
+                    'c,X-01,2026-12-30,Matched,"fights-a/x3-ours, x3-stock",\r\n'
+                    'd,X-01,2026-12-30,Matched,"fights-a/x1-stock",undrawn\r\n'
+                    'e,X-01,2026-12-30,Matched,"fights-a/y[1-9]-stock",\r\n')
+        folders = validation.validation_screen.index([tmp])
+        said, good = validation.validation_screen.bring(table, folders, "2026-12-30")
+        with open(table, encoding="utf-8", newline="") as f:
+            rows = {r["run_id"]: r["screen"] for r in csv.DictReader(f)}
+        want = {"a": "drawn", "b": "undrawn", "c": "", "d": "undrawn", "e": "undrawn"}
+        yield "old and new rows come out filled", good and rows == want, (rows, said)
+        yield "what could not be filled is named", any(
+            line.startswith("not filled: run c ") for line in said), said
+        with open(table, "rb") as f:
+            once = f.read()
+        validation.validation_screen.bring(table, folders, "2026-12-30")
+        with open(table, "rb") as f:
+            yield "a second run changes nothing", f.read() == once, ""
+        put("runs.csv", "run_id,case_id,date,status,evidence\na,X-01,d\n")
+        said, good = validation.validation_screen.bring(table, folders, "2026-12-30")
+        yield "rows of neither form are left alone", not good, said
+        table = put("quoted.csv", 'run_id,case_id,date,status,evidence,screen\n'
+                    'a,X-01,2026-12-30,Matched,"fights-a/x1-stock",""\n')
+        said, good = validation.validation_screen.bring(table, folders, "2026-12-30")
+        with open(table, encoding="utf-8", newline="") as f:
+            yield "a quoted empty field is filled", [r["screen"] for r in csv.DictReader(f)] == [
+                "drawn"], said
+        put("other/fights-a/x1-stock/run.json", '{"no_draw": "64"}')
+        twice = validation.validation_screen.index([tmp])
+        yield "two folders of one name are not told apart", validation.validation_screen.\
+            screen_of_run("fights-a/x1-stock", twice) == "", twice["x1-stock"]
+        yield "one folder found twice is one", validation.validation_screen.screen_of_run(
+            "fights-a/x1-stock", validation.validation_screen.index([tmp + "/fights-a"] * 2)) \
+            == "drawn", ""
+        put("fights-b/x1-stock/run.json", '{"no_draw": "64"}')
+        both = validation.validation_screen.index([tmp + "/fights-a", tmp + "/fights-b"])
+        yield "the path as written picks between two of one name", [
+            validation.validation_screen.screen_of_run(f"{top}/x1-stock", both)
+            for top in ("fights-a", "fights-b")] == ["drawn", "undrawn"], both["x1-stock"]
+        put("fights-c/note.txt", "")
+        put("fights-d/y1-stock/join.json", "{}")
+        put("fights-d/y1-stock/alpha.frames", "1\t2\t30\n")
+        named = validation.validation_screen.index([tmp + "/fights-a", tmp + "/fights-c",
+                                                    tmp + "/fights-d"])
+        yield "a flight of the same name elsewhere says nothing of the one named", [
+            validation.validation_screen.screen_of_run(e, named)
+            for e in ("fights-c/x1-stock", "lab: fights-c, x1-stock and x1-ours",
+                      "x1-stock", "fights-d/y1-stock")] == ["", "", "drawn", "drawn"], named
+        yield "a note's words are no flights", validation.validation_screen.screen_of_run(
+            "fights-d/y1-stock; tools/stock_controls.py: 403 on ours, 404 on stock", named) \
+            == "drawn", ""
+        ours = put("list.txt", "# why\nram\ngone\n")
+        put("shared/proven-scenes", "ram 3\nbeam\n")
+        said = validation.validation_screen.take_over(ours, os.path.join(tmp, "shared"))
+        with open(ours, encoding="utf-8") as f:
+            now = f.read()
+        yield "the lab's list is taken over", now == "# why\nram\nbeam\n", (now, said)
+
+
 def main():
     results = []
     for name, status, finding, build, want in FINDINGS:
@@ -220,6 +298,24 @@ def main():
         results.append((name, (not found) == want, found))
     for name, bad in BAD:
         results.append((name, bool(validation.problems([check("In progress")], [bad])), []))
+    name = SCENE.partition(" ")[0]
+    for what, screen, date, proven, want in (
+            ("undrawn on a scene not proven closes nothing", "undrawn", "2026-12-30", set(), False),
+            ("undrawn on a proven scene closes", "undrawn", "2026-12-30", {name}, True),
+            ("drawn closes", "drawn", "2026-12-30", set(), True),
+            ("a matching run says how it was drawn", "", "2026-12-30", {name}, False),
+            ("from before the column", "", "2026-12-29", set(), True),
+            ("no such screen", "half", "2026-12-29", {name}, False)):
+        found = validation.problems(
+            [check("Matched")], [run(p, screen=screen, date=date, openbc_build="abc1234") for p in ("s1", "s2", "s3")],
+            proven=proven, commit=lambda word: True)
+        results.append((what, (not found) == want, found))
+    results.append(("the list of proven scenes is read",
+                    bool(validation.proven_undrawn()) and all(
+                        " " not in n for n in validation.proven_undrawn()), ""))
+    results += screen_cases()
+    found = validation.problems([check("In progress")], [run("s1"), run("s1")])
+    results.append(("a run that is there twice", any("2 times" in f for f in found), found))
     one = {"id": "X-01", "way": "test", "proof": "tests/test_validation.py"}
     for name, status, lines, want in (
             ("proven by a test that is there", "Proven", [one], True),

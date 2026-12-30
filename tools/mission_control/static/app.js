@@ -153,6 +153,8 @@ function capPanel() {
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
   const mods = [[all.filter(j => j.state === 'run' && j.modded).length, 'flying'], [queued.filter(j => j.modded).length, 'waiting'], [f.hour_modded, 'ended, last hour']].filter(x => x[0]);
   if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
+  const room = S.farm?.room;
+  if (room?.state) body += `<p class="${room.state === 'stop' ? 'bad' : 'note'}">Drive ${esc(room.drive)} has ${esc(room['free gb'])} GB free: ${room.state === 'stop' ? 'no recording is taken and no fight starts' : 'below 15 GB no recording is taken and no fight starts'}</p>`;
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';
@@ -322,7 +324,7 @@ function sincePanel() {
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
-  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))}); ${r.closed_main} in main${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
+  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))})${r.ref === 'origin/main' ? '' : `; ${r.closed_main} in main`}${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
     <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${burnup(r.history)}
     <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
   return panel('p-prog', 'Toward parity', 'records', body);
@@ -444,8 +446,8 @@ const percent = x => x == null ? 'not known' : x >= 1 ? '100 %' : Math.min(99.9,
 function telemetryView() {
   const t = S.sending;
   if (!t) return panel('', 'Telemetry', 'sending', `<p class="quiet">${S.sources.sending ? 'Not read yet.' : 'No store is set up.'}</p>`);
-  const n = k => t.runs.filter(r => r.state === k).length, g = t.growth;
-  const count = ['sending', 'whole', 'gaps', 'silent', 'clock'].filter(n).map(k => `${n(k)} ${k === 'gaps' ? 'with gaps' : SENT[k][1]}`).join(', ');
+  const n = k => t.tally[k] || 0, g = t.growth, all = Object.values(t.tally).reduce((a, x) => a + x, 0);
+  const count = ['sending', 'whole', 'gaps', 'silent', 'clock'].filter(n).map(k => `${n(k).toLocaleString()} ${k === 'gaps' ? 'with gaps' : SENT[k][1]}`).join(', ');
   const from = new Set(t.runs.flatMap(r => r.senders.map(p => p.machine))), quiet = (S.farm?.machines || []).map(m => m.name).filter(m => !from.has(m));
   const flights = t.runs.map(r => det('sent:' + r.run, 'sess', `<span class="g${r.state === 'gaps' || r.state === 'silent' ? ' warn' : ''}">${SENT[r.state][0]}</span><span class="name one">${esc(r.run)}</span><span class="strip"></span><span class="now">${SENT[r.state][1]}${r.state === 'gaps' || r.state === 'silent' ? `, ${percent(r.arrived)} arrived` : ''}</span><span class="age num">${age(r.last)}</span>`,
     `<div class="scroll"><table><thead><tr><th>program</th><th>arrived</th><th>rows missing</th><th>last word</th><th>rows a second</th><th>delay</th><th>buffer, fullest</th></tr></thead><tbody>${r.senders.map(p => `<tr><td>${esc(p.source)}<div class="faint">${esc([p.machine, p.build].filter(Boolean).join(', '))}</div></td><td class="num">${percent(p.told ? 1 - p.missing / p.told : null)}</td><td class="num">${Math.round(p.missing).toLocaleString()}</td><td class="num">${age(p.last)}</td>${p.rate ? `<td class="num">${Math.round(p.rate).toLocaleString()}</td><td class="num">${Math.round(p.delay_ms)} ms</td><td class="num">${(100 * p.buffer_worst).toFixed(1)} %</td>` : '<td class="faint" colspan="3">not told</td>'}</tr>`).join('')}</tbody></table></div>`)).join('');
@@ -453,10 +455,10 @@ function telemetryView() {
   const whole = x => Math.round(x).toLocaleString(), sum = k => t.lost.reduce((a, x) => a + x[k], 0), of = k => new Set(t.lost.filter(x => x[k]).map(x => x.run)).size;
   const said = [of('lost') && `${plural(of('lost'), 'flight')} lost ${whole(sum('lost'))} rows for good.`, of('away') && `${whole(sum('away'))} rows of ${plural(of('away'), 'flight')} have not arrived: waiting in files on the machines that flew, where a build keeps such files, or lost.`].filter(Boolean).join(' ');
   const lost = table(['flight', 'lost', 'waiting or lost', 'of all it sent', 'last loss reported'], t.lost.map(x => [`${esc(x.run)}<div class="faint">${esc(x.source)}</div>`, whole(x.lost), whole(x.away) + (x.filed == null ? '' : `<div class="faint">${whole(x.filed)} written to a file</div>`), x.share == null ? 'not known' : (100 * x.share).toFixed(x.share < .1 ? 1 : 0) + ' %', x.last ? age(x.last) + ' ago' : '–']));
-  return `<div class="stack">${panel('', 'Rows lost or waiting', 'sending', said ? `<p>${said}</p>${lost}` : '<p>No row is known to be lost, and none is missing from the last day.</p>')}${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${flights}
+  return `<div class="stack">${panel('', 'Rows lost or waiting', 'sending', said ? `<p>${said}</p>${lost}` : '<p>No row is known to be lost, and none is missing from the last day.</p>')}${panel('', 'Flights that sent telemetry in the last day', 'sending', `<p>${count || 'None.'}</p>${t.runs.length && now() - t.runs[0].last > 1800 ? `<p class="warn">The newest word in the store is ${age(t.runs[0].last)} old. Flights since then aren’t counted here: many write to files first, which are loaded later.</p>` : ''}${all > t.runs.length ? `<p class="dim">${whole(all)} in all. Listed are those with missing rows and the newest, ${t.runs.length} together.</p>` : ''}${flights}
       ${quiet.length ? `<p class="dim">Nothing yet from ${esc(quiet.join(', '))}.</p>` : ''}`)}
     ${panel('', 'Room in the store', 'sending', `<div class="row"><span class="grow">${room}</span>${oldOf('telemetry')}</div>
-      <div class="row"><span class="grow">${t.kept ? `${t.kept - t.damaged} of ${t.kept} flights kept as evidence are still whole` : 'No flight is kept as evidence yet'}</span></div>
+      <div class="row"><span class="grow">${t.kept == null ? 'Not known whether the flights kept as evidence are still whole: the store couldn’t answer' : t.kept ? `${t.kept - t.damaged} of ${plural(t.kept, 'flight')} kept as evidence ${t.kept === 1 ? 'is' : 'are'} still whole, counted ${age(t.checked)} ago` : 'No flight is kept as evidence yet'}</span></div>
       <div class="row dim"><span class="grow">${(g.ours_bytes / 1e9).toFixed(2)} of ${(g.cap_bytes / 1e9).toFixed(0)} GB used${g.bytes_per_flight_hour ? ` · one hour of flight takes ${(g.bytes_per_flight_hour / 1e6).toFixed(0)} MB` : ''}</span></div>`)}</div>`;
 }
 
