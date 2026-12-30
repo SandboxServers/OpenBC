@@ -368,14 +368,22 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
 def hand_in(state, records):
     path = os.path.join(state, "inbox", records[0]["job"]["id"] + ".json")
     wire.write_json(path, records)
-    for why, n in never_flown(state, {r["job"]["id"] for r in records}).items():
+    idents = {r["job"]["id"] for r in records}
+    never = never_flown(state, idents)
+    refused = {why: n for why, n in never.items() if why.startswith("refused: ")}
+    if refused:     # they are failed already: whoever hands in must not go on unawares
+        rest = len(records) - sum(refused.values())
+        raise ValueError("; ".join(f"{n} of these {len(records)} jobs {why}"
+                                   for why, n in refused.items())
+                         + (f". The other {rest} are queued." if rest else ". None is queued."))
+    for why, n in never.items():
         print(f"WARNING: {n} of these {len(records)} jobs will not be flown as things are: "
               f"{why}", flush=True)
 
 
 def never_flown(state, idents, patience=15):
-    """{why: how many} of the jobs just handed in that the scheduler says no machine will
-    fly; {} at once where no scheduler is writing its status."""
+    """{why: how many} of the jobs just handed in that the scheduler refused ("refused:
+    ...") or says no machine will fly; {} at once where no scheduler is writing its status."""
     path = os.path.join(state, "status.json")
     until = time.time() + patience
     while True:
@@ -386,8 +394,11 @@ def never_flown(state, idents, patience=15):
         if len(seen) >= len(idents) or time.time() > until:
             found = {}
             for job in seen:
-                if job.get("stuck"):
-                    found[job["stuck"]] = found.get(job["stuck"], 0) + 1
+                why = job.get("stuck")
+                if job.get("state") == "failed" and str(job.get("note")).startswith("refused: "):
+                    why = job["note"]
+                if why:
+                    found[why] = found.get(why, 0) + 1
             return found
         time.sleep(1)
 

@@ -994,6 +994,14 @@ class Farm(lane.SchedulerLane):
                 job["stuck"] = known[key]
                 pair = (job["owner"] or "?", known[key])
                 stuck[pair] = stuck.get(pair, 0) + 1
+        # A batch refused at the door is told for a day, unless it was handed in again.
+        accepted = {r["name"] for r in self.queue.values()
+                    if not str(r.get("note")).startswith("refused: ")}
+        refused = {(r.get("owner") or "?", r["name"]): r["note"] for r in self.queue.values()
+                   if str(r.get("note")).startswith("refused: ")
+                   and now - r.get("submitted", 0) < 86400 and r["name"] not in accepted}
+        for (owner, _), why in refused.items():     # one handed in twice is one
+            stuck[owner, why] = stuck.get((owner, why), 0) + 1
         return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
                 "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
 
