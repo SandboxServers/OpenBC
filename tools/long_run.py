@@ -523,6 +523,8 @@ def parser():
     ap.add_argument("--server-captains", type=int, default=0, metavar="N",
                     help="of our server only: N captains fewer of ours, and N of the "
                          "server's own")
+    ap.add_argument("--named-shots-after", type=int, metavar="N",
+                    help="of our server only: its option of this name")
     ap.add_argument("--apart", type=float, default=APART,
                     help="seconds between the captains' first joins; 0: all at once, not on "
                          "the original")
@@ -590,7 +592,9 @@ def run(a):
                      "--time-limit", round_limit(a.round), "--restart-after", "10", "--tick-report",
                      "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"),
-                     *(["--captains", str(a.server_captains)] if a.server_captains else []))
+                     *(["--captains", str(a.server_captains)] if a.server_captains else []),
+                     *([] if a.named_shots_after is None else
+                       ["--named-shots-after", str(a.named_shots_after)]))
     captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet - a.server_captains
     seats = [None] * captains       # (process, output, when its line is cut, stay)
     due = [time.time() + 1 + a.apart * i for i in range(captains)]
