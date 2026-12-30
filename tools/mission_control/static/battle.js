@@ -62,6 +62,8 @@ function battleMount() {
   seenMount();
   if (!bframe) bframe = requestAnimationFrame(battleLoop);
 }
+// Whether what is shown grows: a part picked by hand is a replay, also while its flight goes on.
+const growing = () => !!B.d?.live && B.d.part == null;
 async function battleLoad(run, part = null) {
   const as = me.signed_in;
   Object.assign(B, {run, as, part, whole: 0, d: null, error: '', follow: null, asked: Date.now()});
@@ -70,7 +72,7 @@ async function battleLoad(run, part = null) {
   try {
     const d = await api('api/battle?run=' + encodeURIComponent(run) + (part == null ? '' : '&part=' + part));
     if (B.run !== run || B.as !== as || B.part !== part) return;
-    battleTake(d); B.live = d.live; B.t = d.live ? B.end : B.start; B.play = d.live || !still();
+    battleTake(d); B.live = growing(); B.t = B.live ? B.end : B.start; B.play = B.live || !still();
     battleView3(); battleFill(); seenMount();
   } catch (e) { if (B.run === run && B.as === as && $('#bsay')) { B.error = e.message; B.again = Date.now() + 10000; $('#bsay').textContent = 'This battle cannot be shown just now: ' + e.message; } }
 }
@@ -94,7 +96,13 @@ async function battleMoreRows() {
   const run = B.run, as = B.as, other = () => B.run !== run || B.as !== as || B.part != null || !B.d, whole = Date.now() - B.whole > 20000 || !B.whole;
   B.asked = Date.now();
   try {
-    if (whole) { const d = await api('api/battle?run=' + encodeURIComponent(run)); if (other()) return; B.whole = Date.now(); battleTake(d); if (!d.live) B.live = false; battleFill(); return; }
+    if (whole) {
+      let d = await api('api/battle?run=' + encodeURIComponent(run)); if (other()) return;
+      const stay = B.d.part ?? d.parts - 1;       // a long one that ended stays at its last minutes, not at its first
+      if (!d.live && d.parts && d.part !== stay) { d = await api(`api/battle?run=${encodeURIComponent(run)}&part=${stay}`); if (other()) return; }
+      B.whole = Date.now(); battleTake(d); if (!d.live) B.live = false; if (B.t < B.start || B.t > B.end) B.t = d.live ? B.end : B.start;
+      battleFill(); return;
+    }
     const from = Math.max(0, B.end - B.d.step), m = await api(`api/battle?run=${encodeURIComponent(run)}&since=${from.toFixed(1)}`);
     if (other()) return;
     if (!m.live) { B.whole = B.asked = 0; return; }         // over: once more the whole of it, with its sums
@@ -148,7 +156,7 @@ function battleLoop(ms) {
   const was = B.t;
   if (B.play && !B.seek) {
     if (B.live) { const to = B.end - 1; B.t = Math.abs(to - B.t) > 12 ? to : B.t + dt * Math.max(.2, 1 + (to - B.t) * .15); }
-    else { B.t += dt * B.speed; if (B.t >= B.end) { B.t = B.end; B.play = B.d.live; if (B.d.live) B.live = true; battleButtons(); } }
+    else { B.t += dt * B.speed; if (B.t >= B.end) { B.t = B.end; B.play = growing(); if (B.play) B.live = true; battleButtons(); } }
   }
   battlePaint(was); battleWords();
 }
@@ -326,7 +334,7 @@ function battleHands(box) {
   const cv = $('#stage canvas'), touch = new Map(); let moved = 0, wide = 0;
   $('#bpick').onchange = e => { location.hash = 'battle/' + encodeURIComponent(e.target.value); };
   $('#bpart').onchange = e => battleLoad(B.run, e.target.value === '' ? null : +e.target.value);
-  $('#bplay').onclick = battleToggle; $('#blive').onclick = () => { B.live = B.play = true; };
+  $('#bplay').onclick = battleToggle; $('#blive').onclick = () => { if (growing()) B.live = B.play = true; else battleLoad(B.run); };
   $('#bprev').onclick = () => battleStep(-1); $('#bnext').onclick = () => battleStep(1);
   $('#bstory').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; B.live = B.play = false; B.t = Math.min(B.end, +b.dataset.go + .05); const s = +b.dataset.ship; if (s > 0 && byKey(s) && B.follow !== s) battleFollow(s); B.cards = 0; };
   $('#bspeed').onchange = e => { B.speed = +e.target.value; };
@@ -340,7 +348,7 @@ function battleHands(box) {
   new ResizeObserver(() => { if ($('#battle')) battleLine(); }).observe(box);
 }
 const battleZoom = k => { B.zoom = Math.max(.3, Math.min(14, B.zoom * k)); };
-const battleToggle = () => { if (!B.play && B.t >= B.end && !B.d?.live) B.t = B.start; B.play = !B.play; if (!B.play) B.live = false; };
+const battleToggle = () => { if (!B.play && B.t >= B.end && !growing()) B.t = B.start; B.play = !B.play; if (!B.play) B.live = false; };
 // Space plays and stops, the arrows go five seconds, + and - come closer and go away.
 function battleKey(e) {
   if (!B.d || e.target.closest?.('button, a, summary')) return false;
