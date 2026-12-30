@@ -39,6 +39,7 @@
 #                 mode, which weapons fire, and whether the helm menu is open
 #   gone=1        once it flies: write None's count a last time and take this file's
 #                 timer handler away, so that nothing of it runs again
+#   linger=N      without a ship, wait N seconds before taking a new one
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -68,7 +69,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -614,6 +615,11 @@ def Pilot():
         return
     if pShip is None or App.IsNull(pShip):
         g_bPlaced = 0
+        global g_iWithout
+        g_iWithout = g_iWithout + 1
+        if g_iJoin != 7 and g_iWithout < 10 * string.atoi(Order("linger", "0")):
+            State("waiting before a new ship")
+            return
         iShip = string.atoi(Order("ship", "0"))
         pSet = Multiplayer.MissionShared.g_pStartingSet
         if iShip == 0 or pSet is None or App.IsNull(pSet):
@@ -624,6 +630,8 @@ def Pilot():
             Joined("ship")
         State("ship %d chosen" % iShip)
         return
+    global g_iWithout
+    g_iWithout = 0
     if not g_bPlaced:
         g_bPlaced = 1
         g_fImpulse = None
@@ -1905,6 +1913,7 @@ def NoneRefs():
 
 
 g_sView = ""
+g_iWithout = 0
 
 
 def HelmMenu():
@@ -1931,6 +1940,17 @@ def View():
         return
     pShip = pGame.GetPlayer()
     if pShip is None or App.IsNull(pShip):
+        try:
+            sMode = "-"
+            pCamera = pGame.GetPlayerCamera()
+            if pCamera is not None and not App.IsNull(pCamera):
+                sMode = Ask(pCamera.GetCurrentCameraMode(), "GetObjID")
+            sNow = "target=(noship) camera=%s" % sMode
+            if sNow != g_sView:
+                g_sView = sNow
+                Log("view", sNow)
+        except:
+            Error()
         return
     try:
         pTarget = pShip.GetTarget()

@@ -34599,5 +34599,1812 @@
      }
     ]
    }
+  ],
+  "death0": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (not at all). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "death500": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (--refill-death 500). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {},
+     "server args": [
+      "--refill-death",
+      "500"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "death1500": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (--refill-death 1500). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {},
+     "server args": [
+      "--refill-death",
+      "1500"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "null500": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (--refill-death 500 --refill-null). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {},
+     "server args": [
+      "--refill-death",
+      "500",
+      "--refill-null"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "null1500": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (--refill-death 1500 --refill-null). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {},
+     "server args": [
+      "--refill-death",
+      "1500",
+      "--refill-null"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "nullnow1500": [
+   {
+    "version": 1,
+    "about": "The second player destroys its ship eight times; a test server refills at each death (--refill-death 1500 --refill-null --refill-after 0). Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "view": 1,
+      "keepnone": 1,
+      "linger": 15
+     },
+     "limits": {},
+     "server args": [
+      "--refill-death",
+      "1500",
+      "--refill-null",
+      "--refill-after",
+      "0"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 3,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 40,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta helmmenu",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

@@ -728,6 +728,7 @@ def run(a):
                       if setup.get("stress music") else []),
                     *(["--crowd"] if setup.get("crowd") else []),
                     *stress,
+                    *setup.get("server args", []),      # a test build's own
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
