@@ -70,7 +70,7 @@ individual dirty-bit values — effectively a periodic full sync.
 
 ### STBC RE memo
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tick-rate-inventory-validation-20260528.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tick-rate-inventory-validation-20260528.md`
 
 The memo's "Rate-Limit Gates Discovered" table lists the 1.0f force-resend constant and identifies
 both `tracker+0x4` (full force-resend) and `tracker+0x24` (position anchor) gates in
@@ -166,8 +166,8 @@ dirty-bit state. Match stock's "force position resend" behavior.)
 
 ## Cross-References
 
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tick-rate-inventory-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\protocol\stateupdate.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\architecture\main-loop-timing.md`
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tick-rate-inventory-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/protocol/stateupdate.md`
+- STBC doc: `STBC-Dedicated-Server/docs/architecture/main-loop-timing.md`
 - Related bug: `20260226-stateupdate-authority-and-cadence-gap.md` — broader StateUpdate authority/cadence issues
 - Related bug: `20260529-per-system-tick-gates-missing.md` — per-system tick gates (same general cadence theme)
