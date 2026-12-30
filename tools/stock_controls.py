@@ -581,7 +581,7 @@ def run(a):
     def pilot(name):
         return dict(name=name, do="hold", **setup[name])
 
-    joins = {"Alpha": 0, "Beta": 0, "Gamma": 0}
+    joins = {"Alpha": 0, "Beta": 0, "Gamma": 0, "Delta": 0}
 
     def log_of(name):
         """A log of its own for every time somebody joins."""
@@ -684,7 +684,45 @@ def run(a):
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
-        alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
+        if setup.get("together"):   # several games at once, all from one address
+            third = a.third
+            places = {"Alpha": (a.lab, a.copy), "Beta": (a.lab, "client2"),
+                      "Gamma": (third, "client"), "Delta": (third, "client2")}
+            joined = {n: start(client(places[n][0], log_of(n), copy=places[n][1],
+                                      **pilot(n)), "127.0.0.2")
+                      for n in setup["together"]}
+            about["together"] = {}
+            for n, game in joined.items():
+                about["together"][n] = {
+                    "had a ship": bool(game.in_ship(n, patience)),
+                    "told": [f[3] for f in list(game.lines) if f[2] == "told"]}
+            print("together:", about["together"])
+            for game in joined.values():
+                in_now(game)
+            return joined["Alpha"]
+        alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")),
+                      *(["127.0.0.2"] if setup.get("stalls") else []))
+        if setup.get("stalls"):    # seats held by some who never answer the file check
+            alpha.wait(lambda f: f[2] == "join" and f[3] == "search", patience)
+            os.environ["OBC_STALL"] = "1"
+            for i in range(setup["stalls"]):
+                program("openbc-bot.exe", "--join",
+                        f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
+                        "--data", data, "--answers",
+                        os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
+                        "--from", "127.0.0.2", "--name", "Stall%d" % (i + 1),
+                        "--duration", "200", output="stall%d.out" % (i + 1))
+            os.environ.pop("OBC_STALL")
+            flying = alpha.in_ship("Alpha", patience)
+            about["stalls"] = {
+                "had a ship": bool(flying),
+                "told": [(f[1], f[3]) for f in list(alpha.lines) if f[2] == "told"],
+                "searched": [f[1] for f in list(alpha.lines)
+                             if f[2] == "join" and f[3] in ("search", "found", "start")],
+                "game still up": alpha.process.poll() is None}
+            print("stalls:", about["stalls"])
+            in_now(alpha)
+            return alpha
         out = setup.get("held out")
         if out:     # a join the server is to give up on: what the game is told and does
             flying = alpha.in_ship("Alpha", out["wait"])
@@ -994,7 +1032,9 @@ def run(a):
                         answer = rule.get("answer", "done")
             elif words[0] == "join":
                 name = words[1].lower()
-                if name == "gamma":
+                if name == "gamma" and setup.get("together"):
+                    pass                    # all came at the start
+                elif name == "gamma":
                     sides["gamma"] = join_gamma()
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
