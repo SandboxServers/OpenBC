@@ -130,7 +130,13 @@ def of_flights(snap, now):
             if j['state'] == 'run' and j['elapsed'] > j['limit']:
                 yield alarm('broken', f'stuck:{j["name"]}', f'Flight {j["name"]} runs far too long',
                             f'{ago(j["elapsed"])}, ' + (f'planned for at most {ago(j["asked"])}' if j['asked'] else f'usually {ago(j["typical"])}'), now - j['elapsed'], 'tests')
-    running = [j for q in queues for j in q['jobs'] if j['state'] == 'run' and j['elapsed'] > max(1200, j['asked'])]
+            if j['state'] == 'late':
+                yield alarm('broken', f'stuck:{j["name"]}', f'Flight {j["name"]} should be over long ago',
+                            f'given out {ago(j["elapsed"])} ago. Its game hangs, or its recording is stuck on the way: the machine does not say which', now - j['elapsed'], 'tests')
+            if j['state'] == 'home' and j['stuck']:
+                yield alarm('watch', f'home:{j["name"]}', f'The recording of {j["name"]} is stuck on its way',
+                            'the flight itself has ended' + ('' if j['here'] is None else f' {ago(j["here"])} ago or more'), now - (j['here'] or 0), 'tests')
+    running = [j for q in queues for j in q['jobs'] if j['state'] in ('run', 'late') and j['elapsed'] > max(1200, j['asked'])]
     newest = max((r['end'] for r in f['recent']), default=0)
     if running and newest and now - newest > 1200:
         yield alarm('watch', 'nothing-ends', f'No flight {"is known to have" if old else "has"} ended for {ago(now - newest)}',

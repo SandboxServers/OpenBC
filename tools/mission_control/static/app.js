@@ -96,9 +96,9 @@ function spark(values, cls, label, bad) {
 // The fights in the air and the seats of a machine. This PC's are its flights of the queues, those flown without the
 // scheduler too. What a machine has beyond its seats waits there and is next.
 function seatsOf(m) {
-  const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run');
-  const on = s ? fly.length : m.flying || 0, next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
-  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`].filter(Boolean).join(', ')};
+  const s = m.name === 'this-pc' && S.flights?.slots, mine = s ? jobs().filter(j => j.machine === 'this-pc') : [], fly = mine.filter(j => j.state === 'run'), late = jobs().filter(j => j.state === 'late' && j.machine === m.name).length;
+  const on = s ? fly.length : Math.max(0, (m.flying || 0) - late), next = s ? mine.filter(j => j.note === 'next there').length : m.next || 0, drawn = fly.filter(j => j.kind === 'drawn').length;
+  return {on, of: Math.max(on, m.slots ?? (s ? s.drawn.limit + s.undrawn.limit : 0)), more: [drawn && `${drawn} of them drawn`, next && `${next} next`, m.home && `${m.home} ended, recording on its way`, late && `${late} should be over`].filter(Boolean).join(', ')};
 }
 // How old the farm's figures are, when the scheduler has stopped writing them (alarms.py says the same). 0: they are fresh.
 const staleFarm = () => S.farm?.written && now() - S.farm.written > 120 ? now() - S.farm.written : 0;
@@ -125,13 +125,20 @@ function stuckLines(all) {
   return told + det('cap-stuck', 'note', `${n(list)} waiting fight${n(list) === 1 ? '' : 's'} can't start right now`, by.map((l, i) => l.length ? `<p class="${STUCK[i][2] || ''}"><b class="num">${n(l)}</b> ${STUCK[i][1]}</p>` : '').join('')
     + causes(s => !refused(s), esc));
 }
+// A flight that has ended is not flying, though its recording may take its time to get here.
+const ON_WAY = {packing: 'its recording is being collected', waiting: 'its recording waits to be sent', sending: 'its recording is being sent', held: 'its recording is stuck'};
+const homeOf = j => j.state === 'late' ? 'should be over: its machine doesn’t say whether it still flies' : `ended, ${j.stuck && j.stage !== 'held' ? ON_WAY[j.stage] + ', and seems stuck' : ON_WAY[j.stage]}${j.part == null ? '' : `, ${Math.floor(100 * j.part)} % there`}${j.here == null ? '' : `, for ${dur(j.here)}`}`;
+const homeLines = () => {
+  const l = jobs().filter(j => j.state === 'home' || j.state === 'late');
+  return l.length ? det('cap-home', 'note', `${plural(l.length, 'flight')} ended or overdue, recording not here yet`, l.map(j => `<div class="row"><span class="grow">${j.state === 'late' || j.stuck ? '<span class="warn">▲ </span>' : ''}${esc(j.scene)} <span class="faint">${j.server === 'stock' ? 'original' : 'ours'}</span>${modTag(j)} <span class="dim">${esc(j.machine || '')} · ${homeOf(j)}</span></span><span class="num dim">${dur(j.elapsed)}</span></div>`).join('')) : '';
+};
 function capPanel() {
   const f = S.flights;
   if (!f) return panel('p-cap', 'Test capacity', 'flights', '<p class="quiet">Not read yet.</p>');
-  const all = jobs(), flying = all.filter(j => j.state === 'run').length, queued = all.filter(j => j.state === 'wait');
+  const all = jobs(), flying = all.filter(j => j.state === 'run').length, queued = all.filter(j => j.state === 'wait'), after = all.filter(j => j.state === 'home' || j.state === 'late').length;
   const hour = f.per_hour[f.per_hour.length - 1], day = f.per_hour.reduce((n, h) => n + h[0], 0), broke = f.per_hour.reduce((n, h) => n + h[1], 0);
   const waits = {}; for (const j of queued) waits[j.kind || ''] = (waits[j.kind || ''] || 0) + 1;
-  let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div><div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
+  let body = `<div class="sum kinds"><div class="stat"><b class="num">${flying}</b><span>flying</span></div>${after ? `<div class="stat"><b class="num">${after}</b><span>ended or overdue, recording not here</span></div>` : ''}<div class="stat"><b class="num">${queued.length}</b><span>waiting</span>${kindLines(waits)}</div>
     <div class="stat"><b class="num">${f.on_record ? hour[0] : '–'}</b><span>ended, last hour</span>${f.on_record ? kindLines(f.hour_kinds) : ''}</div><div class="stat" style="flex:1;min-width:120px">${spark(f.per_hour.map(h => h[0]), 'g', `flights ended per hour over 24 hours: ${day} good, ${broke} broken`, f.per_hour.map(h => h[1]))}<span>${f.on_record ? `${day} in 24 h, ${broke ? `<span class="${broke * 10 > day ? 'bad' : ''}">${broke} broke</span>` : 'none broke'}` : 'recordings not read yet'}</span></div></div>`;
   // One line a seat group. "Nothing is queued" is said once for all, not on every line.
   const row = (name, on, of, camp, why) => `<div class="cap"><span class="one" title="${esc(name)}">${esc(name)}</span><span class="seats">${cells(on, of, camp)} <span class="num dim">${on}/${of ?? '?'}</span></span>${why ? `<span class="why dim">${why}</span>` : ''}</div>`;
@@ -150,6 +157,7 @@ function capPanel() {
     const name = m.name === 'this-pc' ? 'here' : m.name;
     body += lost ? `<div class="cap"><span class="one bad">${esc(name)}</span><span class="bad">▲ lost, ${h.of} seats</span><span class="why">${why}</span></div>` : row(name, h.on, h.of, camp, why);
   }
+  body += homeLines();
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
   const mods = [[all.filter(j => j.state === 'run' && j.modded).length, 'flying'], [queued.filter(j => j.modded).length, 'waiting'], [f.hour_modded, 'ended, last hour']].filter(x => x[0]);
   if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
@@ -216,7 +224,7 @@ function airPanel() {
       <span class="one dim">${esc((j.q.session || j.q.owner || '?').replace('OpenBC ', ''))} · ${esc(j.machine || 'here')}</span>
       <span class="bar"><i class="${over ? 'late' : 'doing'}" style="width:${part}%"></i></span><span class="num dim">${dur(j.elapsed)}</span></div>`;
   }).join('');
-  return panel('p-air', `In the air · ${fly.length}`, 'flights', rows ? `<div class="airs">${rows}</div>` : '<p class="quiet">Nothing is flying.</p>');
+  return panel('p-air', `In the air · ${fly.length}`, 'flights', (rows ? `<div class="airs">${rows}</div>` : '<p class="quiet">Nothing is flying.</p>'));
 }
 
 /* ---------- progress and code ---------- */
@@ -432,7 +440,7 @@ function buildsView() {
     c.ok ? '<p class="dim">Built and every test suite passed.</p>' : me.signed_in ? `<pre class="full">${esc((c.lines || []).join('\n') || 'No line of it names the fault; the session has the whole output.')}</pre>` : signText('why it failed') || '<p class="dim">Why it failed is kept in the lab.</p>')).join('') || '<p class="quiet">No check seen in the sessions that run now.</p>';
   const used = table(['build of our server', 'scheduler jobs', 'recorded here', 'last'], b.used.map(u => [
     `${esc(u.build)}${u.machines.length ? `<div class="faint">on ${esc(u.machines.join(', '))}</div>` : ''}`,
-    [u.flying && `${u.flying} flying`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
+    [u.flying && `${u.flying} flying`, u.home && `${u.home} ended, recording on its way`, u.waiting && `${u.waiting} waiting`, u.done && `${u.done} done`, u.broke && `<span class="bad">${u.broke} broke</span>`].filter(Boolean).join(', ') || '–',
     u.recorded + (u.recorded_broke ? ` <span class="faint">(${u.recorded_broke} broke)</span>` : ''), u.last ? age(u.last) : '–']));
   const machines = table(['machine', 'flying now', 'last flown'], Object.entries(b.machines).sort().map(([k, v]) => [esc(k), esc(v.now.join(', ')) || '–', esc(v.last) || '–']));
   return `<div class="grid2"><div class="stack">${panel('', 'main', 'main', mainRows)}${panel('', 'Open pull requests', 'pulls', pulls)}${panel('', `Checks on ${HERE()} · ${good} good, ${all.length - good} not`, 'builds', lanes + checks)}</div>
@@ -476,15 +484,15 @@ const VIEW = {
     if (!f) return panel('', 'Tests', 'flights', 'Not read yet.');
     const queueRow = q => {
       const n = s => q.jobs.filter(j => j.state === s).length;
-      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}${modTag(j)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
+      const rows = q.jobs.map(j => `<tr><td>${{run: '● flying', home: '◐ ended', late: '▲ overdue', wait: '○ waits', done: '✓ done', bad: '▲ broke'}[j.state]}</td><td class="full">${esc(j.name)}${modTag(j)}<div class="faint">${esc([j.about, j.build].filter(Boolean).join(' · '))}</div></td>
         <td class="num">${j.state === 'wait' ? '~' + dur(j.typical) : dur(j.elapsed)}${j.state === 'run' ? ` <span class="faint">of ~${dur(j.typical)}</span>` : ''}</td><td>${esc(j.machine || '')}</td>
-        <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : esc(j.note || '')}</td></tr>`).join('');
+        <td>${q.where === 'farm' && (j.state === 'done' || j.state === 'bad') && j.id ? btn('fly again', 'again', {id: j.id}) : j.state === 'home' || j.state === 'late' ? homeOf(j) + (j.note ? `<div class="faint">${esc(j.note)}</div>` : '') : esc(j.note || '')}</td></tr>`).join('');
       const acts = q.where === 'farm' && q.owner ? `<div class="opts">${btn('first in line', 'priority', {what: q.owner, priority: 10}, `Put all of ${q.owner}'s queued fights ahead of the others?`)}${btn('normal priority', 'priority', {what: q.owner, priority: 0})}${btn('cancel all of ' + q.owner, 'cancel', {what: q.owner}, `Cancel every queued AND flying fight of "${q.owner}"? Runs in the air end and do not count.`, 'danger')}</div>` : '';
-      return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
+      return det('q:' + q.id, 'sess', `<span class="g">${n('run') ? '●' : '○'}</span><span class="name one">${esc(q.mark || q.jobs[0]?.name || '')}</span><span class="strip"></span><span class="now dim">${esc((q.session || q.owner || 'nobody known').replace('OpenBC ', ''))} · ${q.where === 'farm' ? 'through the scheduler' : 'started directly'} · ${n('run')} flying, ${n('home') ? `${n('home')} ended and on the way, ` : ''}${n('late') ? `<span class="warn">${n('late')} overdue</span>, ` : ''}${n('wait')} waiting, ${n('done')} done${n('bad') ? `, <span class="bad">${n('bad')} broke</span>` : ''}</span><span class="age num">${age(q.since)}</span>`,
         `<div class="scroll"><table><tbody>${rows}</tbody></table></div>${acts}`);
     };
     // What flies or broke stands open; what only waits is one line, however many queues it is.
-    const calm = f.queues.filter(q => !q.jobs.some(j => j.state === 'run' || j.state === 'bad')), few = calm.length < 6 ? [] : calm;
+    const calm = f.queues.filter(q => !q.jobs.some(j => ['run', 'home', 'late', 'bad'].includes(j.state))), few = calm.length < 6 ? [] : calm;
     const queues = f.queues.filter(q => !few.includes(q)).map(queueRow).join('') + (few.length ? det('q:calm', 'fold', `<span>${few.length} queues only wait, ${plural(few.reduce((n, q) => n + q.jobs.filter(j => j.state === 'wait').length, 0), 'flight')}</span>`, few.map(queueRow).join('')) : '');
     const recent = [...f.recent.filter(r => r.bad), ...f.recent.filter(r => !r.bad).slice(0, 25)].map(r => `<tr><td>${r.bad ? '<span class="bad">▲ broke</span>' : '✓'}</td><td class="full">${esc(r.name)}${modTag(r)}<div class="faint">${esc(r.folder)}</div></td><td class="num">${r.seconds == null ? 'length not known' : dur(r.seconds)}</td><td class="num">${age(r.end)} ago</td></tr>`).join('');
     const loose = f.loose.map(p => `<div class="row"><span class="grow">${esc(p.name)}${p.lab ? ' in lab ' + esc(p.lab) : ''} <span class="dim">${esc((p.session || 'no session known').replace('OpenBC ', ''))}</span></span><span class="num dim">since ${age(p.since)}</span></div>`).join('');

@@ -864,6 +864,32 @@ class Reading(unittest.TestCase):
         self.assertEqual(flights.next_up(jobs, 0, {}), set())                   # a machine for drawn fights only
         self.assertEqual(len(flights.next_up(jobs, 9, {}, 1)), 4)
 
+    def test_a_flight_that_has_ended_is_not_flying_until_its_recording_is_here(self):
+        now = time.time()
+        told = {'fly': {'stage': 'flying', 'since': now - 9000}, 'pack': {'stage': 'packing', 'since': now - 60},
+                'wait': {'stage': 'waiting', 'since': now - 4000}, 'send': {'stage': 'sending', 'since': now - 60, 'sent': 30, 'bytes': 120},
+                'held': {'stage': 'held', 'why': 'the disk is full'}, 'old': None, 'odd': {'stage': 'dancing'}, 'new': 'flying'}
+        jobs = [{'id': f'{k}-0', 'name': k, 'state': 'leased', 'runner': 'scene', 'scene': 's', 'server': 'ours', 'machine': 'alpha', 'owner': 'me', 'build': 'b',
+                 'submitted': now - 9100, 'started': now - (60 if k == 'new' else 9000), **({'stage': v} if v else {})} for k, v in told.items()]
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            with open(os.path.join(d, 'status.json'), 'w', encoding='utf-8') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs}, f)
+            got = flights.Flights(c).look({}, [])
+            machine = machines.farm(c)['machines'][0]
+        by = {j['name']: j for q in got['queues'] for j in q['jobs']}
+        self.assertEqual({k: j['state'] for k, j in by.items()}, {'fly': 'run', 'pack': 'home', 'wait': 'home', 'send': 'home', 'held': 'home',
+                                                                  'old': 'late', 'odd': 'late', 'new': 'run'})
+        self.assertEqual({k for k, j in by.items() if j.get('stuck')}, {'wait', 'held'})
+        self.assertEqual((by['send']['part'], by['held']['note'], by['held']['here']), (.25, 'the disk is full', None))
+        self.assertAlmostEqual(by['pack']['elapsed'], 8940, delta=2)                # as long as the flight was, not the way home
+        self.assertEqual((machine['flying'], machine['next'], machine['home']), (4, 0, 4))     # those on their way hold no seat
+        self.assertEqual({a['key'] for a in alarms.of_flights({'flights': got, 'farm': {'written': now, 'machines': []}}, now)},
+                         {'stuck:fly', 'stuck:old', 'stuck:odd', 'home:wait', 'home:held'})
+        self.assertNotIn('disk', json.dumps(web.public({'flights': got})))          # a machine's own words are for those signed in
+        self.assertEqual(flights.way_home({'state': 'leased', 'stage': {'stage': 'sending', 'since': 'x', 'sent': 5, 'bytes': 0}}, now),
+                         {'stage': 'sending', 'here': None, 'part': None, 'stuck': False})
+
     def test_a_drawn_fight_takes_no_seat_of_the_others(self):
         jobs = [{'id': i, 'state': 'leased', 'runner': 'scene', 'started': n} for n, i in enumerate('abcd')]
         self.assertEqual(flights.next_up(jobs[:2], 1, {'a': False, 'b': True}), set())      # one of each: both fly
@@ -884,7 +910,7 @@ class Reading(unittest.TestCase):
             c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
             os.makedirs(os.path.join(d, 'slots'))
             jobs = [{'id': f'a-{i}', 'name': f'x{i}', 'state': 'leased', 'runner': 'bots' if i > 2 else 'scene', 'scene': 'ram', 'server': 'ours',
-                     'machine': 'this-pc', 'started': i, 'speed': 1} for i in range(5)]
+                     'machine': 'this-pc', 'started': time.time() - 10 + i, 'speed': 1} for i in range(5)]
             for name, what in (('status.json', {'machines': {'this-pc': {'info': {'slots': 2}}}, 'jobs': jobs}),
                                ('queue.json', {j['id']: dict(j, job={'draw': False}) for j in jobs})):
                 with open(os.path.join(d, name), 'w') as f:
@@ -1990,8 +2016,10 @@ class Designs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
-        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ')]
-        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
+                                                                                            'const det = ', 'const plural = ', 'const modTag = ', 'const ON_WAY = ', 'const homeOf = ')]
+        script += [text[text.index('const homeLines = '):].split('\n};\n')[0] + '\n};']
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
             const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
@@ -2003,10 +2031,17 @@ class Designs(unittest.TestCase):
             show([pc], [job('run', 'drawn'), job('wait', 'headless', {note: 'next there'}), job('wait', 'headless')]);
             show([far], [job('run', 'drawn')]);
             show([far], []);
-            show(null, []);""")
+            show(null, []);
+            const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
+            show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
+            console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
         said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
-        self.assertEqual([x.strip() for x in said.strip().split('\n')],
-                         ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19'])
+        *said, words = said.strip().split('\n')
+        self.assertEqual([x.strip() for x in said],
+                         ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
+                          'alpha 1/10 1 ended, recording on its way, 1 should be over'])       # neither holds a seat as flying
+        self.assertIn('|1|flying|2|ended or overdue, recording not here|', words)
+        self.assertIn('its recording is being sent, 25 % there', words)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_fights_that_cannot_start_are_told_by_cause(self):

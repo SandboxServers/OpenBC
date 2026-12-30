@@ -16,6 +16,32 @@ GAMES = ('stbc.exe', 'openbc-server.exe', 'openbc-bot.exe', 'openbc-client.exe')
 STATES = {'queued': 'wait', 'leased': 'run', 'done': 'done', 'failed': 'bad'}
 
 
+# What a machine may say of a job it has. Only "flying" means that its game runs; the seconds after which one is stuck there.
+STAGES = {'flying': None, 'packing': 1800, 'waiting': 1800, 'sending': 7200, 'held': 0}
+
+
+def stage_of(j):
+    """The stage its machine tells of a job, None where it tells none: an older worker, or a word unknown here."""
+    s = j.get('stage') if j.get('state') == 'leased' else None
+    return s if isinstance(s, dict) and s.get('stage') in STAGES else None
+
+
+def landed(j):
+    """Its game has ended, and its recording is not here yet: to the scheduler it is one with those that fly."""
+    s = stage_of(j)
+    return bool(s) and s['stage'] != 'flying'
+
+
+def way_home(j, now):
+    """Where the recording of an ended flight is: the stage, for how long, how much was sent, and whether it is stuck there."""
+    s = stage_of(j)
+    since = s.get('since') if isinstance(s.get('since'), (int, float)) else None
+    size, sent = s.get('bytes'), s.get('sent')
+    part = min(1, sent / size) if isinstance(size, (int, float)) and isinstance(sent, (int, float)) and size > 0 else None
+    return {'stage': s['stage'], 'here': None if since is None else max(0, now - since), 'part': part,
+            'stuck': s['stage'] == 'held' or since is not None and now - since > STAGES[s['stage']]}
+
+
 def option(cmd, name):
     m = re.search(name + r' (?:"([^"]+)"|(\S+))', cmd)
     return (m.group(1) or m.group(2)) if m else ''
@@ -196,7 +222,7 @@ def next_up(jobs, seats, draws, flying=None):
     seats it has, not which fight sits; they are taken in the order of coming, so the last ones wait.
     Drawn fights have seats of their own, and a machine takes none of them ahead: all it has fly.
     Fights of bots have their own too. flying: how many of all are in the air, where that is known."""
-    mine = sorted((j for j in jobs if j['state'] == 'leased' and j.get('runner') not in ('campaign', 'bots')),
+    mine = sorted((j for j in jobs if j['state'] == 'leased' and not landed(j) and j.get('runner') not in ('campaign', 'bots')),
                   key=lambda j: (not draws.get(j['id']), j.get('started') or 0))
     if flying is None:
         shown = sum(bool(draws.get(j['id'])) for j in mine)
@@ -392,13 +418,18 @@ class Flights:
                             (owner.lower() == s['stream'].lower() or owner.lower() in s['name'].lower())), None)
             shown = []
             for j in jobs:
-                state = 'wait' if j['id'] in waits else STATES.get(j['state'], 'wait')
+                state = 'home' if landed(j) else 'wait' if j['id'] in waits else STATES.get(j['state'], 'wait')
+                home = way_home(j, now) if state == 'home' else {}
                 a, b = j.get('started') or 0, j.get('ended') or 0
+                if state == 'home':
+                    b = now - (home['here'] or 0)
                 shown.append(job(j['name'], j['scene'], j['server'], state,
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
                                  minutes=minutes.get(j['id']), machine=j.get('machine') or '', speed=j.get('speed') or 1,
                                  kind=kind_of(draws.get(j['id']), j.get('speed')), modded=modded(job=j),
-                                 note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
+                                 note='next there' if j['id'] in waits else (state == 'home' and str(stage_of(j).get('why') or '')) or j.get('note') or '', id=j['id'], build=j.get('build') or '', **home))
+                if state == 'run' and shown[-1]['elapsed'] > shown[-1]['limit'] and not stage_of(j):
+                    shown[-1]['state'] = 'late'                 # its game may hang, or have ended long ago: nobody says which
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
                         'since': min(j.get('submitted') or now for j in jobs), 'lanes': 64, 'jobs': shown})
         return out

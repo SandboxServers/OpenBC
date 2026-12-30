@@ -952,3 +952,16 @@ It isn't all backwards. 167 flights joined the records, 1,123 in all: shields, t
 The manual got its first round of red ink, too: 28 corrections, some of them commands that didn't work the way we'd written them. If you tried one and doubted yourself, it was us.
 
 > An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
+
+## pr 261 | open | 2026-12-30T11:26Z | Read the label
+= Nothing changes in the game. Our test pages now say what they rest on, our tools stopped dropping things, and every command in the manual has been checked.
+
+A sickbay can have the best medicine in the quadrant. If the bottle has no label, nobody should drink it.
+
+So we've been writing labels. 45 of our check pages rest on flights that ran without a picture, where we haven't yet shown that it makes no difference. Each of them now says so, right above the proof, in plain words. None of the 45 was counted as passed, and that's how it stays until we've looked.
+
+Then we went after the things that fall off the table at night. A test machine with a full disk now holds on to its recording. A very long recording travels in parts. And a test player who finds the server full waits a moment and knocks again, instead of going home in a huff.
+
+Remember the red ink in the manual? We got tired of finding those mistakes by reading. Now a test takes every command the manual shows and checks that the program and its options exist. It found six more on its first day. Humbling, but that's what it's for.
+
+> Mission control had two labels of its own to fix. The page on data delivery said "in the last day" and saw only a small part of it: 135 flights of 5,839. And it now tells you when the newest flights haven't been loaded yet.
