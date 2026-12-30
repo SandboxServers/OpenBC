@@ -3,7 +3,7 @@
 [All checks](../README.md) > [Full match acceptance](../categories/full-match-acceptance.md) > RUN-01
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
 **How it is known:** Measured in paired games, not complete.
 

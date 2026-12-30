@@ -24,3 +24,4 @@ handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
 | <a id="run-TS1-handoff"></a>TS1-handoff<br><a id="run-TS2-handoff"></a>TS2-handoff<br><a id="run-TS3-handoff"></a>TS3-handoff | 2026-12-29 |  | handoff 2 ff326654 | original 1.1 dedicated server 81d884e1922c | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
+| <a id="run-TR1-handoff"></a>TR1-handoff<br><a id="run-TR2-handoff"></a>TR2-handoff<br><a id="run-TR3-handoff"></a>TR3-handoff | 2026-12-29 |  | handoff 1 e5ba22ab | original 1.1 dedicated server 81d884e1922c | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: stock_controls.py --compare over the three pairs, 12 steps, graded again 30 December. Flown without a drawn screen. |

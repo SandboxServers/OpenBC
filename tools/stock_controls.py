@@ -349,6 +349,16 @@ def close_all(closers, every=False):
     return stopped or (failed if every else None)
 
 
+def tear_down(pending, games, programs, links):
+    """The end of a scene, however it ends: first the orders still to come are settled, so
+    that none reaches a game that is closing, then everything is closed, whatever fails.
+    Gives back an interrupt that came meanwhile, see close_all()."""
+    return close_all([lambda: settle_later(pending)]
+                     + [g.__exit__ for g in reversed(games)]
+                     + [lambda p=p: end(p) for p in programs]
+                     + [link.__exit__ for link in links])
+
+
 def telemetry_options(a, name, before):
     """(options, environment) that make our server or a bot tell telemetry: asked for by a
     file data/telemetry.on among the programs (bot_fight.telemetry_sink), which are the
@@ -815,7 +825,6 @@ def run(a):
                     step[n]["heard"] = heard(g)
             done.append(step)
             print(f"{what}: {answer}")
-        settle_later(pending)
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
@@ -826,9 +835,8 @@ def run(a):
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
-        stopped = close_all([g.__exit__ for g in reversed(games)]
-                            + [lambda p=p: end(p) for p in programs]
-                            + [link.__exit__ for link in links])
+        # First the orders still to come: none may reach a game that is closing.
+        stopped = tear_down(pending, games, programs, links)
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
         # The pilot makes the original's host step over errors of its scripts.
