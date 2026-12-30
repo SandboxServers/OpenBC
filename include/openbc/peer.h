@@ -8,6 +8,7 @@
 #include "openbc/inbox.h"
 #include "openbc/reliable.h"
 #include "openbc/ship_state.h"
+#include "openbc/token_bucket.h"
 
 /*
  * Peer management -- tracks connected clients in a fixed-size slot array.
@@ -93,6 +94,8 @@ typedef struct {
     u32                 last_torpedo_time[BC_MAX_TORPEDO_TUBES]; /* Anti-cheat: last torp ms */
     u8                  fire_violations; /* Rapid-fire violation counter */
     u32                 violation_window_start; /* Window start for rate-limit tracking */
+    bc_token_t          fire_bucket;     /* Paces how fast this peer's weapon shots are relayed */
+    bc_token_t          patience;        /* Spent by each held-back shot; empty => thrown out */
 
     /* Respawn */
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */

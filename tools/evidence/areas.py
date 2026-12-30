@@ -38,6 +38,7 @@ FILES = {
     'src/server/server_track.c': [NOTHING],
     'src/shared/log/writer.c': [NOTHING],
     'src/shared/log/flood.c': [NOTHING],        # off unless asked for (--log-flood-cap)
+    'src/shared/net/token_bucket.c': [NOTHING],  # a plain token bucket; tells nothing itself
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
@@ -142,7 +143,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
     (r'launch_pulse', 'torpedo weapons'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
-    (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires', 'weapons'),
+    (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires|fire_flood_drops', 'weapons'),
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
