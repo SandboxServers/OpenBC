@@ -25,6 +25,7 @@ import json
 import locale
 import math
 import os
+import signal
 import random
 import re
 import socket
@@ -320,8 +321,57 @@ def pace(ran, found, asked, speed):
     return slow, unjudged, halts
 
 
-def end(program):
-    if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
+# How long our server is given to go when asked, before it is killed. It tells its players
+# and writes out what it holds, its telemetry with the rest.
+ASK_WAIT = 8
+
+
+def behind_launcher(launcher):
+    """(gone(seconds), kill()) for the server a launcher started, held before anything is
+    asked of either: the launcher goes at once on the same signal. None if not found."""
+    rows, kernel = processes()
+    for pid, parent, exe in rows:
+        if parent == launcher and exe == b"openbc-server.exe":
+            handle = kernel.OpenProcess(0x00100001, False, pid)     # wait for it, end it
+            if handle:
+                return (lambda seconds: kernel.WaitForSingleObject(
+                            handle, int(seconds * 1000)) == 0,
+                        lambda: kernel.TerminateProcess(handle, 1))
+    return None
+
+
+def ask(program, seconds, behind=None):
+    """Ask our server to stop, as Ctrl+Break on its console does, or SIGTERM: "asked" if
+    it went, "killed" if it has to be, or had to be here, behind the launcher."""
+    def gone(wait):
+        try:
+            program.wait(wait)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+
+    server, kill = behind or (gone, None)   # without behind, end() kills what stays
+    try:
+        # Only ever to a program that began a group of its own: see start_server().
+        program.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt" else signal.SIGTERM)
+    except OSError:     # no console to send it through
+        server = lambda wait: False
+    if server(seconds):
+        return "asked"
+    if kill:
+        kill()
+    return "killed"
+
+
+def end(program, seconds=ASK_WAIT):
+    launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
+    if getattr(program, "asked_to_stop", False) and program.poll() is None:
+        behind = behind_launcher(program.pid) if launched else None
+        if behind or not launched:
+            program.how = ask(program, seconds, behind)
+        else:
+            program.how = "killed"
+    if launched:    # end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
                        capture_output=True, check=False)
     program.terminate()
@@ -429,9 +479,13 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
-        programs.append(subprocess.Popen(start + [exe, *options], cwd=ROOT, env=own, stdout=out,
-                                         stderr=subprocess.STDOUT,
-                                         stdin=subprocess.DEVNULL))
+        # Ours is asked to stop at the end, which takes a group of its own.
+        ours = name == "openbc-server"
+        programs.append(subprocess.Popen(
+            start + [exe, *options], cwd=ROOT, env=own, stdout=out, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if ours and os.name == "nt" else 0))
+        programs[-1].asked_to_stop = ours
         return programs[-1]
 
     def watch(seconds):
@@ -886,6 +940,9 @@ def run(a):
             about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
         # First the orders still to come: none may reach a game that is closing.
         stopped = tear_down(pending, games, programs, links)
+        how = [p.how for p in programs if getattr(p, "how", None)]
+        if how:             # its telemetry is whole only if it was "asked"
+            about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
         # The pilot makes the original's host step over errors of its scripts.
@@ -1622,10 +1679,8 @@ def captains_of(rows, started):
             if parent in servers and exe == b"openbc-bot.exe"]
 
 
-def end_captains(server):
-    """End the program that flies the server's own captains, which the server is to start
-    again. Only that server's: other tests may fly captains on this machine. By the
-    system's own calls: some machines of the farm have no tool that lists processes."""
+def processes():
+    """(pid, parent, exe) of everything running, and the system's own calls."""
     import ctypes
     from ctypes import wintypes
 
@@ -1641,15 +1696,25 @@ def end_captains(server):
     kernel.Process32First.argtypes = kernel.Process32Next.argtypes = [
         wintypes.HANDLE, ctypes.POINTER(Entry)]
     kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     shot = kernel.CreateToolhelp32Snapshot(2, 0)        # the processes
-    entry, found, rows = Entry(), "none found", []
+    entry, rows = Entry(), []
     entry.size = ctypes.sizeof(Entry)
     more = kernel.Process32First(shot, ctypes.byref(entry))
     while more:
         rows.append((entry.pid, entry.parent, entry.exe.lower()))
         more = kernel.Process32Next(shot, ctypes.byref(entry))
     kernel.CloseHandle(shot)
+    return rows, kernel
+
+
+def end_captains(server):
+    """End the program that flies the server's own captains, which the server is to start
+    again. Only that server's: other tests may fly captains on this machine. By the
+    system's own calls: some machines of the farm have no tool that lists processes."""
+    rows, kernel = processes()
+    found = "none found"
     for pid in captains_of(rows, server):
         handle = kernel.OpenProcess(1, False, pid)    # to end it
         if handle and kernel.TerminateProcess(handle, 1):
