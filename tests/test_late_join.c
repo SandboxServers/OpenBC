@@ -2596,6 +2596,14 @@ static const char *named_object_to(int slot)
     return NULL;
 }
 
+/* A shot the original's players hear: a torpedo of a group, or the first bolt. */
+static void heard_shot(u8 opcode, const u8 *payload, int len)
+{
+    const bc_fired_t shot = { .bolt = opcode == BC_OP_PULSE_FIRE, .sounds = true,
+                             .weapon = 7 };
+    bc_shot_fired(1, &shot, payload, len);
+}
+
 /* A tracked launch: past the mark the object by name and no fire message, below it
  * and for a bot the fire message, for the shooter nothing. */
 static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
@@ -2619,7 +2627,7 @@ static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
     const u8 fire[] = { opcode, 1, 2, 3, 4, 5 };
     g_named_shots_after = 1;
     g_peers.peers[3].state = PEER_EMPTY;
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(opcode, fire, sizeof(fire));
     bc_shot_over(fire, sizeof(fire));
     g_peers.peers[3].state = PEER_IN_GAME;
     int before[5];
@@ -2629,7 +2637,7 @@ static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
     torpedo->active = true;
     torpedo->shooter_slot = 1;
     torpedo->net_type = kind;
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(opcode, fire, sizeof(fire));
     bc_torpedo_launched(0, 1);
     bc_shot_over(fire, sizeof(fire));
     g_named_shots_after = -1;
@@ -2675,7 +2683,7 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     const u8 fire[] = { BC_OP_TORPEDO_FIRE, 1, 2, 3 };
 
     for (int i = 0; i < 2; i++) {
-        bc_shot_fired(1, fire, sizeof(fire));
+        heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
         bc_shot_over(fire, sizeof(fire));
     }
     ASSERT_EQ(g_peers.peers[1].reliable_out.count, 0);
@@ -2683,7 +2691,7 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     ASSERT_EQ(g_peers.peers[3].reliable_out.count, 2);
 
     /* Past the mark, with no launch: the message after all. */
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 2);
     bc_shot_over(fire, sizeof(fire));
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 3);
@@ -2695,7 +2703,7 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     bc_shots_leave(3);
     g_peers.peers[3].addr.ip = 0x0400007f;
     bc_shots_join(3);
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 3);
     ASSERT_EQ(g_peers.peers[3].reliable_out.count, 4);
     bc_shot_over(fire, sizeof(fire));
@@ -2706,7 +2714,7 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     bc_shots_leave(3);
     bc_shots_join(3);
     bc_shots_join(2);
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 4);
     ASSERT_EQ(g_peers.peers[3].reliable_out.count, 4);
     bc_shot_over(fire, sizeof(fire));
@@ -2716,10 +2724,66 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     /* A captain and a bot get the message however far past the mark. */
     g_peers.peers[2].captain = true;
     g_peers.peers[3].not_the_game = true;
-    bc_shot_fired(1, fire, sizeof(fire));
+    heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, 6);
     ASSERT_EQ(g_peers.peers[3].reliable_out.count, 6);
     g_named_shots_after = -1;
+}
+
+/* Whether seat 2 is sent the fire message at once, so that it hears the launch. */
+static bool heard_by_seat_2(bool bolt, bool sounds, i32 cannon, i32 target)
+{
+    const u8 fire[] = { bolt ? BC_OP_PULSE_FIRE : BC_OP_TORPEDO_FIRE, 1, 2, 3 };
+    const bc_fired_t shot = { .bolt = bolt, .sounds = sounds, .weapon = cannon,
+                             .target = target };
+    const int before = g_peers.peers[2].reliable_out.count;
+    bc_shot_fired(1, &shot, fire, sizeof(fire));
+    const bool heard = g_peers.peers[2].reliable_out.count > before;
+    bc_shot_over(fire, sizeof(fire));
+    return heard;
+}
+
+TEST(named_shots_are_the_ones_nobody_would_hear)
+{
+    one_ship();
+    static u32 address = 0x0b000000;
+    g_peers.peers[2].addr.ip = ++address;
+    bc_shots_join(2);
+    g_peers.peers[2].has_ship = true;
+    g_peers.peers[2].ship.object_id = 0x4003ffff;
+    g_peers.peers[2].ship.pos = (bc_vec3_t){ 500.0f, 0.0f, 0.0f };
+
+    g_named_shots_after = 1000;
+    ASSERT(!heard_by_seat_2(false, false, 1, 0));       /* a torpedo on its own */
+    ASSERT(heard_by_seat_2(false, true, 1, 0));         /* one of a group */
+    ASSERT(heard_by_seat_2(true, true, 11, 0));         /* a salvo's first bolt */
+    ASSERT(!heard_by_seat_2(true, true, 12, 0));        /* and its second */
+    ASSERT(heard_by_seat_2(true, true, 11, 0));         /* the next salvo */
+
+    g_named_shots_after = 0;                            /* past the mark */
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));        /* far away */
+    ASSERT(!heard_by_seat_2(true, true, 11, 0x3fffffff));
+    ASSERT(heard_by_seat_2(false, true, 1, 0x4003ffff));    /* aimed at seat 2 */
+    ASSERT(!heard_by_seat_2(false, false, 1, 0x4003ffff));  /* silent all the same */
+    g_peers.peers[2].ship.pos.x = 50.0f;
+    ASSERT(heard_by_seat_2(false, true, 1, 0));         /* close by */
+    g_peers.peers[2].ship.pos.x = 70.0f;
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));
+    g_peers.peers[2].has_ship = false;                  /* nothing is close to nobody */
+    ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
+    /* The last mark: nothing of the others' is heard, however near or aimed. */
+    g_peers.peers[2].has_ship = true;
+    g_peers.peers[2].ship.pos.x = 1.0f;
+    g_named_shots_after = 100000;
+    for (int i = 0; i < 3600; i++) {
+        heard_by_seat_2(false, true, 1, 0x4003ffff);
+        bc_reliable_clear(&g_peers.peers[1].reliable_out);
+        bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    }
+    ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
+    ASSERT(!heard_by_seat_2(true, true, 11, 0x4003ffff));
+    g_named_shots_after = -1;
+    ASSERT(heard_by_seat_2(false, false, 1, 0));        /* off: all as they are */
 }
 
 TEST_MAIN_BEGIN()
@@ -2800,6 +2864,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_is_told_of_until_it_has_burned_out);
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
+    RUN(named_shots_are_the_ones_nobody_would_hear);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
 TEST_MAIN_END()
