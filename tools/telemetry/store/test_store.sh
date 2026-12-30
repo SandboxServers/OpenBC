@@ -112,7 +112,7 @@ for twin in twin-a twin-b; do
 done
 check "both are kept" "100	100" "SELECT countIf(run = 'twin-a'), countIf(run = 'twin-b') FROM openbc.events WHERE tier = 3"
 ask "ALTER TABLE openbc.events DELETE WHERE run IN ('twin-a', 'twin-b') SETTINGS mutations_sync = 1"
-for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run IN ('twin-a', 'twin-b')"; done
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run IN ('twin-a', 'twin-b')"; done
 
 # The writer of the rescue refused, as a full disk refuses it.
 ask "INSERT INTO openbc.keep (run, why) VALUES ('full', 'test')"
@@ -125,10 +125,62 @@ check "what cannot be saved stays" 40000 "SELECT count() FROM openbc.events WHER
 check "and a day with nothing kept still goes" 20000 "SELECT count() FROM openbc.events WHERE run = 'nobody'"
 check "with nothing left in between" 0 "SELECT count() FROM openbc.dropping"
 ask "ALTER TABLE openbc.events DELETE WHERE run IN ('full', 'nobody') SETTINGS mutations_sync = 1"
-for t in keep manifest; do ask "DELETE FROM openbc.$t WHERE run = 'full'"; done
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'full'"; done
 check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WHERE tier = 3"
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"
+# A kept flight of its own that loses rows.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('lost', 'test')"
+fill 0 lost
+sh cap.sh >/dev/null
+check "another kept flight is whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' AND event = 'hit' AND seq < 100 SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+sh cap.sh >/dev/null
+check "a kept flight that lost rows is told" "3	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' AND event = 'kill' SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+check "also when all of a kind are gone" "2	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'lost'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'lost' SETTINGS mutations_sync = 1"
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'lost'"; done
+
+# A flight's file handed in from the machine that flew it (store.py, beside this or above).
+loader=$here/store.py
+[ -f "$loader" ] || loader=$here/../store.py
+if [ -f "$loader" ]; then
+    seq 1 300000 | awk '{printf "{\"ts\":\"%s 00:00:01.%06d\",\"proc\":5,\"run\":\"handed/try1\",\"source\":\"server\",\"event\":\"tick\",\"seq\":%d}\n", day, $1, $1}' day="$(date -u +%F)" > rows.jsonl
+    head -n 100000 rows.jsonl | zstd -q -o half.jsonl.zst
+    zstd -q rows.jsonl -o whole.jsonl.zst
+    printf '{"url":"http://127.0.0.1:%s","user":"writer","password":"%s"}' "$PORT" "$(cat secrets/writer)" > writer.json
+    hand() {
+        python3 -c 'import sys, importlib.util as u
+s = u.spec_from_file_location("store", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+who, files = m.config("writer.json"), [sys.argv[2]]
+n = m.lines_in(who, files); print(n, m.hand_in(who, files, "handed/try1", n))' "$loader" "$1"
+    }
+    got=$(hand half.jsonl.zst); check "a file handed in is all there" "100000 100000" "SELECT '$got'"
+    got=$(hand whole.jsonl.zst); check "one cut off is made whole" "300000 300000" "SELECT '$got'"
+    hand whole.jsonl.zst >/dev/null
+    check "and none twice" 300000 "SELECT count() FROM openbc.events WHERE run = 'handed/try1'"
+    ask "ALTER TABLE openbc.events DELETE WHERE run = 'handed/try1' SETTINGS mutations_sync = 1"
+    rm rows.jsonl half.jsonl.zst whole.jsonl.zst writer.json
+fi
+
+# The check is stored but its note in the manifest is not: what was wanted is still wanted.
+ask "INSERT INTO openbc.keep (run, why) VALUES ('unnoted', 'test')"
+fill 0 unnoted
+sh cap.sh >/dev/null
+ask "DELETE FROM openbc.manifest WHERE run = 'unnoted'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'unnoted' AND event = 'kill' SETTINGS mutations_sync = 1"
+sh cap.sh >/dev/null
+check "a check whose note failed is remembered" "3	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'unnoted'"
+ask "ALTER TABLE openbc.events DELETE WHERE run = 'unnoted' SETTINGS mutations_sync = 1"
+for t in keep manifest kept_seen; do ask "DELETE FROM openbc.$t WHERE run = 'unnoted'"; done
+
+ask "INSERT INTO openbc.manifest (run, proc, source, event, rows, first_seq, last_seq)
+     VALUES ('unseen', 1, 'server', 'tick', 10, 1, 10)"
+check "a kept flight not yet counted is listed" "1	1	0" "SELECT count(), countIf(complete IS NULL), max(toUnixTimestamp(checked)) FROM openbc.kept_check WHERE run = 'unseen'"
+ask "DELETE FROM openbc.manifest WHERE run = 'unseen'"
 
 # A reserve of more than half the free disk is not yet a full disk.
 free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")

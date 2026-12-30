@@ -7,7 +7,7 @@ import re
 import shutil
 import time
 
-from .flights import drawn, ended_jobs, next_up, read_json, read_text
+from .flights import drawn, ended_jobs, landed, next_up, read_json, read_text
 
 
 def counted(live):
@@ -53,7 +53,7 @@ def farm(config):
         day = [j for j in ended_jobs(mine) if j['ended'] > now - 86400]
         hour = [j for j in day if j['ended'] > now - 3600]
         sessions = [j for j in mine if j.get('runner') == 'campaign']
-        live = next((j for j in sessions if j['state'] == 'leased'), None)
+        live = next((j for j in sessions if j['state'] == 'leased' and not landed(j)), None)
         ended = sorted((j for j in sessions if j.get('ended')), key=lambda j: j['ended'])
         waiting = next_up(mine, info.get('slots'), draws)
         machines.append({
@@ -62,7 +62,8 @@ def farm(config):
             'slots': info.get('slots'), 'paused': info.get('paused'),
             'by_hand': m.get('paused by hand'), 'waits': m.get('waits', ''), 'system': info.get('system', ''),
             'uptime_h': info.get('uptime h'),
-            'flying': sum(j['state'] == 'leased' and j.get('runner') != 'campaign' for j in mine) - len(waiting), 'next': len(waiting),
+            'flying': sum(j['state'] == 'leased' and not landed(j) and j.get('runner') != 'campaign' for j in mine) - len(waiting), 'next': len(waiting),
+            'home': sum(landed(j) for j in mine),
             'done_hour': sum(j['state'] == 'done' for j in hour), 'failed_hour': sum(j['state'] == 'failed' for j in hour),
             'done_day': sum(j['state'] == 'done' for j in day), 'failed_day': sum(j['state'] == 'failed' for j in day),
             'trusted': sorted(k for k, v in (m.get('qualified') or {}).items() if v),
@@ -77,6 +78,7 @@ def farm(config):
             builds[j.get('owner') or '?'] = builds.get(j.get('owner') or '?', 0) + 1
     return {'written': d.get('written', 0), 'machines': machines, 'refused': refusal(config.farm), 'queued_by': builds,
             'queued': sum(j['state'] == 'queued' for j in jobs),
+            'room': d.get('room'),                              # of the drive the recordings go to
             'stuck': d.get('stuck', []),                        # queued, and no machine will fly them as things are
             'campaign_build': (campaign.get('build') or {}).get('name', '')}
 

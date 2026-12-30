@@ -61,6 +61,8 @@ ENOUGH = 100e9
 HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
 DEAF = 75               # seconds without a message: the server has dropped a game
+AGAIN = 50              # seconds before a watcher that found the server full comes again
+TRIES = 3               # times it comes again, one refusal after the other
 HOLD = 1800             # how long a hung game is kept when hold-frozen asks for one
 SILENT = 60     # seconds the server may take to give such a player up
 
@@ -352,6 +354,14 @@ def note_lost(table, who, player):
     return word
 
 
+def turned_away(table, watcher, tries, now):
+    """A watcher that found the server full: notes it and returns when the next one comes,
+    never after TRIES. Not a lost game: it never got in."""
+    with open(table, "a", encoding="utf-8") as f:
+        f.write(f"watcher\t{os.path.basename(watcher.log)}\t{tries + 1}\t{time.time():.1f}\n")
+    return now + AGAIN if tries < TRIES else math.inf
+
+
 class Watcher:
     """One stock client in a seat, holding still."""
 
@@ -414,6 +424,12 @@ class Watcher:
         if message and message[1] != self.heard:
             self.heard, self.since = message[1], time.time()
         return self.since is not None and time.time() - self.since > DEAF
+
+    def refused(self):
+        """It was told the server is full, as happens while the seat of the one before it
+        is still held, and will not try again by itself."""
+        told = self.game.last("told")
+        return bool(told and "Too many players" in told[3])
 
     def frozen(self):
         """Its process runs on and has written nothing for a while: it hangs."""
@@ -614,6 +630,7 @@ def run(a):
     watcher, watchers = None, 1
     held, held_until = None, 0.0        # a hung watcher kept to be looked at
     watcher_due = quiet_due = 0.0       # when a lost one comes back
+    refusals = 0                        # of watchers, since the last one that got in
     soon = 0 if a.quick_returns else RETURN
     second, seconds = None, 0
     second_at = 0.0         # when it is to quit, or to come back
@@ -843,6 +860,19 @@ def run(a):
                     server.game.poll()
                 if second:
                     second.game.poll()
+                if watcher:
+                    watcher.game.poll()     # so that both checks read the same lines
+                if watcher and watcher.game.last("message"):
+                    refusals = 0
+                if watcher and watcher.refused():
+                    watcher_due = turned_away(path("refused.tsv"), watcher, refusals, now)
+                    refusals += 1
+                    watchers += 1
+                    tell("Watcher", "found the server full")
+                    watcher.leave()
+                    watcher = None
+                    if a.original:
+                        server.watcher = None
                 if watcher and not watcher.look():
                     word = note_lost(path("lost.tsv"), "watcher", watcher)
                     report = os.path.join(a.watch, "client", "stbc.RPT")

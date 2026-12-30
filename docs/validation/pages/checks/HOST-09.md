@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 tools/stock_host.py --scene states, three pairs (states2 to states4, ours with --restart-after 0): empty, choosing a ship, flying, full (a newcomer is refused alike) and round over give the same answers (maximum players aside: the lab's seat limit does not reach the original's list). After the host restarts, the original still says debriefing and admits nobody; ours says open playing and admits (DIFF-04) 2026-12-29, farm (m0-checks, on 53602b3): at the results, after one of two players has gone (both still list two), a newcomer is told Too many players by ours; the original shows Connecting... and says nothing more in 30 s. Three of three; earlier flights (states2 to states4) varied. With a free seat (JOIN-09, stays and restart, three pairs each) the original's newcomer is told nothing and gives up after 45 s as Timed Out, also when the host restarts; on the full server it was watched for 30 s only. Whether ours keeps its text is put to the owner, recommended: keep.
 
 **Finding:** seen

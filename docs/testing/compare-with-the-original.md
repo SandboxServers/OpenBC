@@ -139,29 +139,28 @@ any game on openbc-server (made with `openbc-server --record <file>`).
 `sent.tsv` holds only what the players sent, so it can't be compared with anything by itself
 (`compare_battles.py` says `NO COMPARISON`). The reference is that file joined with what the original answers to it:
 
+The lab is Windows, so use a [Windows build](unit-and-integration-tests.md#build)
+(`make -j4 all PLATFORM=Windows CC=gcc` in MSYS2, without `CC=gcc` from WSL). `<bin-folder>` is where its programs are.
+
 1. Replay into the original server, started in your lab:
 
-   ```bash
-   openbc-replay --join <original>:<port> --from 127.0.0.2 --answers manifests/vanilla-1.1-answers.txt --in sent.tsv --out original.tsv
+   ```powershell
+   <bin-folder>\openbc-replay.exe --join <original>:<port> --from 127.0.0.2 --answers manifests\vanilla-1.1-answers.txt --in sent.tsv --out original.tsv
    ```
 
 2. Replay into openbc-server, run in its own window:
 
-   ```bash
-   openbc-server -p 23700 --no-master --data data/vanilla-1.1
-   openbc-replay --join 127.0.0.1:23700 --in sent.tsv --out ours.tsv
+   ```powershell
+   <bin-folder>\openbc-server.exe -p 23700 --no-master --data data\vanilla-1.1
+   <bin-folder>\openbc-replay.exe --join 127.0.0.1:23700 --in sent.tsv --out ours.tsv
    ```
 
 3. Join the players' messages with the original's answers, and compare:
 
-   ```bash
-   cat sent.tsv original.tsv > reference.tsv
-   python tools/compare_battles.py reference.tsv ours.tsv
+   ```powershell
+   cmd /c copy /b sent.tsv+original.tsv reference.tsv
+   python tools\compare_battles.py reference.tsv ours.tsv
    ```
-
-   In PowerShell, make the file with `cmd /c copy /b sent.tsv+original.tsv reference.tsv`.
-
-The programs are in your build folder.
 
 A tapped run can't be replayed yet: `wire_view.py <run-folder> --messages` writes each player as an address, where
 `openbc-replay` and `compare_battles.py` read a player number.

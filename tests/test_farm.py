@@ -5,6 +5,8 @@ import argparse
 import glob
 import json
 import os
+import pathlib
+import random
 import shutil
 import socket
 import subprocess
@@ -12,6 +14,7 @@ import tarfile
 import struct
 import sys
 import tempfile
+from unittest import mock
 import threading
 import time
 import traceback
@@ -806,6 +809,218 @@ def test_two_uploads_two_folders():
             os.path.join(out, "t0-r2", "run.json")), said
 
 
+def test_a_large_recording_comes_in_parts():
+    was = worker.PART
+    worker.PART = 1000
+    try:
+        with Round() as r:
+            out = r.submit({})
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+            packed = pathlib.Path(r.tmp, "run.zip")
+            with zipfile.ZipFile(packed, "w") as z:
+                z.writestr("run.json", "{}")
+                z.writestr("big.bin", random.Random(1).randbytes(4500))
+            # half of it is there already, as after a connection that broke
+            half = pathlib.Path(r.tmp, "half")
+            half.write_bytes(packed.read_bytes()[:1000])
+            total = packed.stat().st_size
+            w.scheduler.ask("POST", f"/v1/part/t-0/1/0-{total}", half)
+            w.send("t-0", 1, packed)
+            with open(os.path.join(out, "t0", "big.bin"), "rb") as f:
+                with zipfile.ZipFile(packed) as z:
+                    assert f.read() == z.read("big.bin")
+            assert not [n for n in os.listdir(r.farm.path("tmp")) if n.startswith("part-")]
+    finally:
+        worker.PART = was
+
+
+def test_large_server_telemetry_stays_on_the_machine():
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            out = os.path.join(folder, "results", "t-0", "try1")
+            os.makedirs(out)
+            for name, size in (("telemetry-server-0.jsonl.zst", 101), ("server.log", 500)):
+                with open(os.path.join(out, name), "wb") as f:
+                    f.write(b"x" * size)
+            assert w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+            assert sorted(os.listdir(out)) == ["TELEMETRY-HELD.txt", "server.log"]
+            kept = os.path.join(folder, "held", "t-0", "try1-telemetry-server-0.jsonl.zst")
+            assert os.path.getsize(kept) == 101
+    finally:
+        worker.HELD = was
+
+
+def test_a_large_upload_hears_that_it_is_not_wanted():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        packed = pathlib.Path(r.tmp, "run.zip")
+        packed.write_bytes(random.Random(2).randbytes(20 << 20))
+        r.farm.queue["t-0"]["note"] = "cancelled"
+        try:
+            w.scheduler.ask("POST", "/v1/result/t-0/1", packed)
+            raise AssertionError("taken")
+        except urllib.error.HTTPError as error:
+            assert error.code == 404, error.code
+
+
+def test_a_kept_recording_does_not_stop_the_machine():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        for name in ("t-0", "t-1"):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(b"x" * 2_000_000)
+        assert w.waiting_mb() == 4
+        open(os.path.join(folder, "results", "t-0", "refused.json"), "w").close()
+        assert w.waiting_mb() == 2
+
+
+def test_a_large_recording_nobody_wants_holds_up_no_other():
+    with Round() as r:
+        out = r.submit({}, {"scene": "arcs"})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 2, "running": []}))
+        for ident, size in (("t-0", 20 << 20), ("t-1", 100)):
+            os.makedirs(w.path("results", ident))
+            with zipfile.ZipFile(w.path("results", ident, "try1.zip"), "w") as z:
+                z.writestr("run.json", "{}")
+                z.writestr("big.bin", random.Random(size).randbytes(size))
+            wire.write_json(w.path("results", ident, "pending.json"),
+                            {"rc": 0, "note": "", "tries": [1]})
+        assert w.pending() == ["t-1", "t-0"]
+        r.farm.queue["t-0"]["note"] = "cancelled"
+        w.deliver()
+        assert os.path.exists(w.path("results", "t-0", "refused.json"))
+        assert os.path.exists(w.path("results", "t-0", "try1.zip")) and not w.pending()
+        assert os.path.exists(os.path.join(out, "t1", "run.json"))
+
+
+def test_the_board_is_told_where_a_job_stands():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def poll(stage):
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical(
+                {"free": 1, "running": ["t-0"], "stages": {"t-0": stage}}))
+            return r.farm.status()["jobs"][0].get("stage")
+
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        assert "stage" not in r.farm.status()["jobs"][0]
+        said = {"stage": "sending", "since": 5, "sent": 1, "bytes": 2, "why": "x" * 200}
+        assert poll({**said, "more": 1}) == {**said, "why": "x" * 80}
+        assert poll({"stage": "lunch"}) is None
+        w.stage("t-0", "flying")
+        w.stage("t-0", "packing")
+        assert w.stages["t-0"]["stage"] == "packing" and w.stages["t-0"]["since"]
+
+
+def test_parts_survive_what_can_go_wrong():
+    was = worker.PART
+    worker.PART = 1000
+    try:
+        with Round() as r:
+            out = r.submit({})
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+            packed = pathlib.Path(r.tmp, "run.zip")
+            with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("run.json", "{}")
+                z.writestr("zeros.bin", bytes(5_000_000))       # small packed, large not
+                z.writestr("noise.bin", random.Random(3).randbytes(2500))
+            total, record = packed.stat().st_size, r.farm.queue["t-0"]
+            room = r.farm.drive_room
+            r.farm.drive_room = lambda extra=(): {"free gb": 15.004, "drive": "x",
+                                                   "state": "warn"}
+            try:        # no room to unpack: kept on both sides, asked again later
+                w.send("t-0", 1, packed)
+                raise AssertionError("taken")
+            except OSError as error:
+                assert "cannot take it now" in str(error), error
+            said = json.loads(w.scheduler.ask("POST", "/v1/whole/t-0/1", wire.canonical(
+                {"sha": wire.sha_file(packed)})))
+            assert said["again"], "an older worker must not take it for done"
+            r.farm.drive_room = room
+            assert any(n.startswith("part-") for n in os.listdir(r.farm.path("tmp")))
+            w.send("t-0", 1, packed)        # and then goes, with nothing sent again
+            assert os.path.exists(os.path.join(out, "t0", "zeros.bin"))
+            # the answer got lost: the same is said again, and nothing is unpacked twice
+            said = json.loads(w.scheduler.ask("POST", "/v1/whole/t-0/1", wire.canonical(
+                {"sha": wire.sha_file(packed)})))
+            assert said == {"folder": "t0"} and os.listdir(out) == ["t0"], (said, record)
+            # called off between the last part and the whole: the parts go
+            w.scheduler.ask("POST", f"/v1/part/t-0/2/0-{total}",
+                            worker.Slice(packed, 0, 1000))
+            record["note"] = "cancelled"
+            try:
+                w.scheduler.ask("POST", "/v1/whole/t-0/2", wire.canonical({"sha": "0"}))
+                raise AssertionError("taken")
+            except urllib.error.HTTPError as error:
+                assert error.code == 404
+            assert not [n for n in os.listdir(r.farm.path("tmp")) if n.startswith("part-")]
+    finally:
+        worker.PART = was
+
+
+def test_a_second_packing_knows_the_held_telemetry():
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            w = worker.Worker.__new__(worker.Worker)
+            w.folder = tmp
+            out = os.path.join(tmp, "results", "j", "try1")
+            os.makedirs(out)
+            with open(os.path.join(out, "telemetry-server-0.jsonl.zst"), "wb") as f:
+                f.write(b"x" * 101)
+            first = w.hold(out)
+            assert first == w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+    finally:
+        worker.HELD = was
+
+
+def test_what_could_not_be_set_aside_is_not_cleared():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+
+        def pack(out, began, *_):
+            raise OSError("disk full")
+
+        w.pack, w.set_aside = pack, lambda *_: False
+        w.once()
+        w.running["t-0"]["thread"].join(120)
+        w.deliver()
+        assert os.path.isdir(w.path("results", "t-0", "try1"))
+        assert os.path.exists(w.path("results", "t-0", "refused.json"))
+
+
+def test_a_recording_not_taken_is_said_once():
+    with Round() as r:
+        r.submit({})
+        r.farm.take_in()
+        said = []
+        r.farm.log = said.append
+        r.farm.turn_down("t-0", "too large")
+        r.farm.turn_down("t-0", "too large")
+        assert len(said) == 1 and said[0].startswith("ALARM"), said
+        assert any("too large" in s["why"] for s in r.farm.status()["stuck"])
+
+
 def test_unsigned_errors_say_nothing():
     """An error anybody could have sent does not make a worker drop a recording."""
     with Round() as r:
@@ -842,9 +1057,37 @@ def test_pack_failed_is_not_done():
         w.pack = pack
         r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)
+        w.running["t-0"]["thread"].join(120)
         said = wire.read_json(w.path("results", "t-0", "pending.json"))
         assert said["rc"] is None and not said["tries"] and "disk full" in said["note"], said
+        # what was flown is kept, where handing over does not clear it away
+        w.deliver()
+        kept = os.listdir(w.path("held"))
+        assert any(n.startswith("t-0-try1-") for n in kept), kept
+
+
+def test_the_note_is_written_when_there_is_room_again():
+    was = wire.write_json
+    fails = [2]
+
+    def full(path, value):
+        if path.endswith("pending.json") and fails[0]:
+            fails[0] -= 1
+            raise OSError("disk full")
+        was(path, value)
+
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        r.submit({})
+        worker.wire.write_json = full
+        try:
+            w.once()
+            w.running["t-0"]["thread"].join(120)
+        finally:
+            worker.wire.write_json = was
+        said = wire.read_json(w.path("results", "t-0", "pending.json"))
+        assert not fails[0] and said["tries"] == [1], (fails, said)
 
 
 def test_this_pc_is_no_newcomer():
@@ -1555,16 +1798,16 @@ def test_pause_for_one_owner():
         r.submit({}, {"scene": "arcs"}, tag="a")
         r.farm.take_in()
         first, second = r.farm.queue.values()
-        assert r.farm.held_back("kitchen", first)           # names nobody
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # names nobody
         first["pin"] = second["pin"] = "kitchen"
         first["owner"], second["owner"] = "x", "h"
-        assert r.farm.held_back("kitchen", first)           # another's
-        assert not r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # another's
+        assert not r.farm.held_back("kitchen", second, r.farm.paused())
         first.update(state="leased", worker="kitchen")
-        assert r.farm.held_back("kitchen", second)          # one at a time
+        assert r.farm.held_back("kitchen", second, r.farm.paused())          # one at a time
         r.farm.order_pause("kitchen", True, "all")
         first.update(state="done")
-        assert r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", second, r.farm.paused())
 
 
 def test_the_record_says_whether_the_server_told():
@@ -1585,6 +1828,78 @@ def test_the_record_says_whether_the_server_told():
             said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
         # also where the runner wrote no run.json
         assert said == ["no", "asked", "file"], said
+
+
+def test_the_pauses_are_read_once_however_many_jobs():
+    with Round() as r:
+        r.join()
+        r.farm.order_pause("kitchen", True, "crowd", "h")
+        for tag in "abcdefgh":
+            r.submit({}, {"scene": "arcs"}, tag=tag)
+        r.farm.take_in()
+        for record in r.farm.queue.values():
+            record.update(pin="kitchen", owner="x")
+        reads, was = [], r.farm.paused
+        r.farm.paused = lambda: reads.append(1) or was()
+        assert r.farm.next_for("kitchen") is None and len(reads) == 1, reads
+        reads.clear()
+        r.farm.status()
+        assert len(reads) == 1, reads
+
+
+def test_a_full_drive_is_told_and_takes_nothing():
+    was = scheduler.shutil.disk_usage
+    free = [100e9]
+    try:
+        scheduler.shutil.disk_usage = lambda _: argparse.Namespace(free=free[0])
+        with Round() as r:
+            r.join()
+            r.submit({}, {"scene": "arcs"})
+            r.farm.take_in()
+            record = next(iter(r.farm.queue.values()))
+            assert r.farm.drive_room()["state"] == "" and r.farm.fits(record, 4e9)
+            assert r.farm.status()["room"]["state"] == ""
+            free[0] = 39e9
+            assert r.farm.drive_room()["state"] == "warn" and r.farm.fits(record, 4e9)
+            assert not r.farm.fits(record, 13e9), "it would not leave 15 GB"
+            free[0] = 14e9
+            assert r.farm.status()["room"]["state"] == "stop" and not r.farm.fits(record, 0)
+    finally:
+        scheduler.shutil.disk_usage = was
+
+
+def test_a_machine_hands_its_telemetry_to_the_store():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.config, who.log = tmp, {"telemetry_store": "settings"}, lambda said: None
+        out = os.path.join(tmp, "job7", "try1")
+        os.makedirs(out)
+        open(out + ".console", "w").close()
+        with open(os.path.join(out, "telemetry-server-0.jsonl.zst"), "w") as f:
+            f.write("x")
+        asked = []
+
+        class Store:
+            config = staticmethod(lambda path: path)
+            lines_in = staticmethod(lambda who, files: 5)
+
+            @staticmethod
+            def hand_in(store, files, run, lines, **settings):
+                asked.append((store, [os.path.basename(f) for f in files], run, lines))
+                return 5
+
+        with mock.patch.dict(sys.modules, {"store": Store}):
+            who.pack(out, 0)
+            said = wire.read_json(os.path.join(out, "run.json"), {})
+            assert said["telemetry rows"] == {"lines": 5, "stored": 5}, said
+            assert asked == [("settings", ["telemetry-server-0.jsonl.zst"], "job7/try1", 5)], asked
+            who.config = {}
+            assert who.hand_in(out) is None
+        # a store that is away leaves the flight as it was
+        Store.config = staticmethod(lambda path: open(os.path.join(tmp, "not there")))
+        who.config = {"telemetry_store": "settings"}
+        with mock.patch.dict(sys.modules, {"store": Store}):
+            assert who.hand_in(out) is None
 
 
 def test_no_undrawn_seat_is_told():

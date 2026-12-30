@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09) 2026-12-29, farm (m0-checks, on 53602b3): stock_host.py --scene states, three pairs: all 17 questions answered alike at the results and after a reset (but for DIFF-04 and the most players). While choosing a ship only status was asked.
 
 **Finding:** checked

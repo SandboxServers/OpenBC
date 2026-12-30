@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene cloaks) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 Reversed while engaging and again straight after: every reversal taken and the final state the same on both screens, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). To do: toggling during the decloak, and repeats at the moment the cooldown ends. Asked for again 1 s into the decloak, and on/off/on/off at 1 to 2 s apart (scene cloaks 4, en41 to en46, build 5ce8f37): cloak state and power settings the same at every step on both screens. In the second after the first decloak the other player's game had its lock back in 2 of 3 runs of ours and in none of the original's; from the next second on the same, and the pilot's rows are a second apart, so whether ours is earlier is not settled
 
 **Test or tool:** tests/test_cloak_shield_delay.c

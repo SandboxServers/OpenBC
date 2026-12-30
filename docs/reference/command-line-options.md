@@ -18,8 +18,9 @@ The smallest command for a first test, from the OpenBC folder after a
 ./build/openbc-server --no-master
 ```
 
-The examples on this page name the programs as that build leaves them. In the downloaded Windows folder, write
-`.\openbc-server.exe` and `.\openbc-bot.exe` instead.
+The examples on this page name the programs as that build leaves them. In a Windows server folder, downloaded or
+made as [the build page](../host/build-from-source.md#windows) says, write `.\openbc-server.exe` and
+`.\openbc-bot.exe` instead.
 
 - An option wins over [server.toml](server-toml.md). A default below is what you get with neither.
 - A word that isn't an option, or an option without its value, stops the server before it starts.
@@ -46,7 +47,7 @@ The examples on this page name the programs as that build leaves them. In the do
 | `--max <n>` | `9` | Seats, 1 to 17. One seat is the server's own, so 16 players at most. Past 9 is more than the original's menu offers. With 1 there's still room for one player. |
 | `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
-| `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts while anyone stays. |
+| `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
 | `--kill-limit` | off | Makes `--frag-limit` count kills. |
@@ -129,7 +130,8 @@ Telemetry is off until you name a place for it. See [Telemetry](../telemetry/REA
 openbc-bot --join <host>[:<port>] [options]
 ```
 
-The smallest command, with the server on the same PC:
+The smallest command, with the server on the same PC. After a build from source on Linux or macOS, build the bot
+first with `make bot`:
 
 ```sh
 ./build/openbc-bot --join 127.0.0.1

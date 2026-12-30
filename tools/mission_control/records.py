@@ -34,6 +34,16 @@ def newest_ref(config):
     return max(refs, key=number_of, default='origin/main')      # of equals the first, the newest
 
 
+def leading(config, ref):
+    """That branch, or main where the branch lacks the newest records of main: once merged it is left behind."""
+    last = run(['git', 'log', '-1', '--format=%H', 'origin/main', '--', PATH], config.repo).strip()
+    try:
+        run(['git', 'merge-base', '--is-ancestor', last, ref], config.repo)
+        return ref
+    except subprocess.CalledProcessError:
+        return 'origin/main'
+
+
 def not_uploaded(config, ref):
     """A work/pr-N on this PC that is newer than the one shown and was not pushed yet."""
     refs = run(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/work/'], config.repo).split()
@@ -89,14 +99,15 @@ def history(config, ref, days=14):
 
 
 def look(config, evidence=None):
-    ref = newest_ref(config)
+    newest = newest_ref(config)
+    ref = leading(config, newest)
     rows = parse(run(['git', 'show', f'{ref}:{PATH}'], config.repo))
     main = {r['id']: (r.get('finding') or '').strip()
             for r in parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))}
     main_rows = parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))
     milestones = count(rows)
     differences = [d for d in (stage(r, main) for r in rows) if d]
-    out = {'ref': ref, 'next': not_uploaded(config, ref), 'at': time.time(),
+    out = {'ref': ref, 'next': not_uploaded(config, newest), 'at': time.time(),
            'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
            'closed_main': sum(r['status'] in CLOSED for r in main_rows),
            'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],

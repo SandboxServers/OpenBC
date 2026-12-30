@@ -23,8 +23,8 @@ sessions of the same program through `tools/campaign_session.py`.
 | `<n> joins failed one after another` | gave up after 20 failed joins | 1 |
 | `the starbase is gone: the round is over` | only against the original: it takes nobody new after a restart | 1 |
 
-Exit 0 is not "passed": a stopped run exits 0 too. A campaign session separates them: 0 flew the planned time, 1 broke
-off, 2 couldn't start, 3 was stopped or short of disk. Its `session.json` says why.
+Exit 0 is not "passed": a stopped run exits 0 too. A campaign session separates them: 0 flew the planned time, or ended
+early because the original's starbase was gone; 1 broke off, 2 couldn't start, 3 was stopped or short of disk. Its `session.json` says why.
 
 ## Grade five things apart
 

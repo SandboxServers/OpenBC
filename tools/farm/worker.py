@@ -9,6 +9,7 @@ import concurrent.futures
 import ctypes
 import glob
 import io
+import hashlib
 import json
 import os
 import socket
@@ -335,6 +336,34 @@ def preflight(folder, config, game_mb=700):
 
 # Talking to the scheduler.
 
+class Slice:
+    """A piece of a file as a request's body, read where it lies."""
+
+    def __init__(self, path, at, length):
+        self.path, self.at, self.length, self.left, self.f = path, at, length, length, None
+
+    def read(self, n=-1):
+        data = self.f.read(self.left if n is None or n < 0 else min(n, self.left))
+        self.left -= len(data)
+        return data
+
+    def open(self):
+        self.f, self.left = open(self.path, "rb"), self.length
+        self.f.seek(self.at)
+        return self
+
+    def mark(self):
+        mark = hashlib.sha256()
+        self.open()
+        for block in iter(lambda: self.read(1 << 20), b""):
+            mark.update(block)
+        self.close()
+        return mark.hexdigest()
+
+    def close(self):
+        self.f.close()
+
+
 class Unsigned(ConnectionError):
     """An error that does not carry the scheduler's signature: anybody may have sent it,
     so it says nothing about a job."""
@@ -354,14 +383,15 @@ class Scheduler:
 
     def ask(self, method, path, body=b"", timeout=60, again=True):
         """body: bytes, or a pathlib.Path whose file is sent."""
-        is_file = isinstance(body, pathlib.Path)
+        is_slice = isinstance(body, Slice)
+        is_file = isinstance(body, pathlib.Path) or is_slice
         headers = wire.request_headers(
             self.key, self.name, method, path, b"" if is_file else body,
             now=time.time() + self.offset,
-            mark=wire.sha_file(body) if is_file else None)
-        sent = open(body, "rb") if is_file else body
+            mark=body.mark() if is_slice else wire.sha_file(body) if is_file else None)
+        sent = body.open() if is_slice else open(body, "rb") if is_file else body
         if is_file:
-            headers["Content-Length"] = str(os.path.getsize(body))
+            headers["Content-Length"] = str(body.length if is_slice else os.path.getsize(body))
 
         def genuine(answer, status, data):
             want = wire.response_sign(self.key, headers["X-Farm-Nonce"], status, data)
@@ -396,6 +426,8 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
+HELD = 1_000_000_000    # bytes: server telemetry larger than this stays on the machine
+PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
@@ -443,6 +475,7 @@ class Worker(lane.WorkerLane):
         self.python = python
         self.fetching = threading.Lock()
         self.running = {}       # job id: {"thread", "lab", "stop": Event}
+        self.stages = {}        # job id: where it stands, as the board shows it
         self.aloft, self.counting = {}, threading.Lock()
         self.checking = None
         self.fetched = {}       # a bundle's files, all of them here
@@ -634,6 +667,9 @@ class Worker(lane.WorkerLane):
     def waiting_mb(self):
         size = 0
         for path in glob.glob(self.path("results", "*", "*.zip")):
+            # one the scheduler wants no more is kept, but waits for nothing
+            if os.path.exists(os.path.join(os.path.dirname(path), "refused.json")):
+                continue
             try:
                 size += os.path.getsize(path)
             except FileNotFoundError:       # just handed over and cleared away
@@ -915,6 +951,7 @@ class Worker(lane.WorkerLane):
         ident, rc, note, tries = job["id"], None, "", []
         results = self.path("results", ident)
         unpacked = None         # a try begun whose recording is not yet packed
+        keep = False            # results are not to be cleared: something lies only there
         own = None              # a folder of programs no other fight runs from
         try:
             os.makedirs(results, exist_ok=True)
@@ -940,6 +977,9 @@ class Worker(lane.WorkerLane):
                 out = os.path.join(results if bots or home == self.folder
                                    else os.path.join(home, "out", ident), f"try{attempt}")
                 os.makedirs(os.path.dirname(out), exist_ok=True)
+                if os.path.isdir(out) and not os.path.exists(out + ".zip") \
+                        and not self.set_aside(ident, out):
+                    raise OSError("an earlier try that is nowhere else lies in the way")
                 shutil.rmtree(out, ignore_errors=True)
                 turn = None if bots else self.turn(job["draw"])
                 seats = wire.FAST_SEATS if job.get("speed", 1) > 1 and not job["draw"] else 1
@@ -958,6 +998,7 @@ class Worker(lane.WorkerLane):
                         turn.release(seats)
                     raise OSError("no free port for this seat")
                 unpacked = (attempt, out, began)
+                self.stage(ident, "flying")
                 if not bots:
                     self.takes_off(ident, True)
                 self.log(f"{ident}: try {attempt} starts in lab {number}, "
@@ -985,6 +1026,7 @@ class Worker(lane.WorkerLane):
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
+                self.stage(ident, "packing")
                 self.pack(out, began, beside, (rc,), programs)
                 self.bring_home(out, results)
                 unpacked = None
@@ -1010,10 +1052,81 @@ class Worker(lane.WorkerLane):
                 self.pack(unpacked[1], unpacked[2])
                 self.bring_home(unpacked[1], results)
                 tries.append(unpacked[0])
-            except (OSError, ValueError):
-                pass
-        wire.write_json(os.path.join(results, "pending.json"),
-                        {"rc": rc, "note": note, "tries": tries})
+            except Exception as error:
+                self.say(f"{ident}: try {unpacked[0]} could not be packed: {error}")
+                keep = not self.set_aside(ident, unpacked[1])
+        # Without this note nothing is handed over and the job is flown again, over what
+        # is here. A full disk: asked again until there is room, the job still this one's.
+        while True:
+            try:
+                wire.write_json(os.path.join(results, "pending.json"),
+                                {"rc": rc, "note": note, "tries": tries,
+                                 **({"keep": True} if keep else {})})
+                self.stage(ident, "waiting")
+                return
+            except OSError as error:
+                self.stage(ident, "held", why="the disk is full")
+                self.say(f"{ident}: its note could not be written: {error}")
+                if stop.wait(10):
+                    return
+
+    def stage(self, ident, name, **more):
+        """Where a job stands: "flying", "packing", "waiting", "sending" or "held". since
+        is when it came to that."""
+        stages = self.__dict__.setdefault("stages", {})
+        was = stages.get(ident) or {}
+        since = was["since"] if was.get("stage") == name else int(time.time())
+        stages[ident] = {"stage": name, "since": since, **more}
+
+    def say(self, line):
+        """log, where the disk may be too full to take it."""
+        try:
+            self.log(line)
+        except OSError:
+            pass
+
+    def set_aside(self, ident, out):
+        """A try that could not be packed, out of the way of what clears results and of a
+        later flight of the job: to held/ beside it, by name alone, which needs no room."""
+        held = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(out))), "held")
+        name = os.path.join(held, f"{ident}-{os.path.basename(out)}-{int(time.time())}")
+        done = True
+        for old, new in ((out, name), (out + ".console", name + ".console")):
+            try:
+                if os.path.exists(old):
+                    os.makedirs(held, exist_ok=True)
+                    os.replace(old, new)
+            except OSError as error:
+                self.say(f"{ident}: left where it is, {old}: {error}")
+                done = False
+        return done
+
+    def hand_in(self, out):
+        """Where worker.json names the store's settings ("telemetry_store"), what the flight's
+        programs wrote goes there from this machine; it stays in the recording too. The rows
+        counted, for the record and for whoever would load them again; None if not done."""
+        settings = self.config.get("telemetry_store") if hasattr(self, "config") else None
+        files = sorted(f for f in glob.glob(os.path.join(glob.escape(out), "telemetry-*.zst"))
+                       if os.path.getsize(f))
+        if not settings or not files:
+            return None
+        try:
+            beside = os.path.dirname(os.path.abspath(__file__))     # the kit; else the repo
+            sys.path += [beside, os.path.join(beside, "..", "telemetry")]
+            import store
+            who = store.config(settings)
+            run = os.path.basename(out)
+            if run.startswith("try"):       # as the runners name it (bot_fight.run_name)
+                run = os.path.basename(os.path.dirname(os.path.abspath(out))) + "/" + run
+            began = time.time()
+            lines = store.lines_in(who, files)
+            have = store.hand_in(who, files, run, lines, priority=10, max_threads=2)
+            self.log(f"{run}: {have} of {lines} telemetry rows in the store, "
+                     f"{time.time() - began:.0f} s")
+            return {"lines": lines, "stored": have}
+        except (Exception, SystemExit) as error:        # the recording has them all
+            self.log(f"{out}: telemetry not loaded: {str(error)[:300]}")
+            return None
 
     def pack(self, out, began, beside=None, ran=None, programs=""):
         """ran: (the runner's exit code,) for a try that came to an end. programs: the
@@ -1034,6 +1147,13 @@ class Worker(lane.WorkerLane):
                 about["server telemetry"] = "asked"
             else:
                 about["server telemetry"] = "no"
+            rows = self.hand_in(out)
+            if rows:
+                about["telemetry rows"] = rows
+            held = self.hold(out)
+            if held:
+                about["server telemetry"] = "file"
+                about["server telemetry held"] = held
             if ran:             # of this try; the job's own are those of its last
                 about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:
@@ -1045,6 +1165,33 @@ class Worker(lane.WorkerLane):
                     full = os.path.join(path, name)
                     z.write(full, os.path.relpath(full, out).replace(os.sep, "/"))
 
+    def hold(self, out):
+        """Server telemetry too large to travel in the recording: moved, never cut, to
+        held/<job> in this worker's folder, with a note where it was. {name: bytes}."""
+        held = {}
+        for name in sorted(os.listdir(out)):
+            full = os.path.join(out, name)
+            if name.startswith("telemetry-server") and os.path.getsize(full) > HELD:
+                folder = self.path("held", os.path.basename(os.path.dirname(out)))
+                os.makedirs(folder, exist_ok=True)
+                size = os.path.getsize(full)
+                to = os.path.join(folder, f"{os.path.basename(out)}-{name}")
+                if os.path.exists(to):      # an earlier flight's: kept too
+                    os.replace(to, f"{to}.{int(os.path.getmtime(to))}")
+                shutil.move(full, to)
+        # by what lies there: a second packing of the try finds none left in out
+        folder = self.path("held", os.path.basename(os.path.dirname(out)))
+        start = os.path.basename(out) + "-"
+        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+            if name.startswith(start) and name.endswith((".zst", ".jsonl")):
+                held[name[len(start):]] = os.path.getsize(os.path.join(folder, name))
+        if held:
+            with open(os.path.join(out, "TELEMETRY-HELD.txt"), "w", encoding="utf-8") as f:
+                f.write("Too large to travel with the recording; kept on the machine that "
+                        "flew it, in its worker's held folder:\n" + "".join(
+                            f"  {name}  {size} bytes\n" for name, size in held.items()))
+        return held
+
     def bring_home(self, out, results):
         """A try packed on another drive: its zip to the results, the rest goes."""
         if os.path.dirname(out) == results:
@@ -1055,7 +1202,45 @@ class Worker(lane.WorkerLane):
     def pending(self):
         """Jobs flown here whose recordings the scheduler does not have yet."""
         found = glob.glob(self.path("results", "*", "pending.json"))
-        return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
+        def size(note):     # the small ones first: none waits behind a large one
+            return sum(os.path.getsize(z) for z in
+                       glob.glob(os.path.join(os.path.dirname(note), "*.zip"))
+                       if os.path.exists(z)), note
+        return [os.path.basename(os.path.dirname(x)) for x in sorted(found, key=size)]
+
+    def send(self, ident, attempt, packed):
+        """One recording: in one piece, or a large one in parts, going on where the
+        scheduler has got to."""
+        total = os.path.getsize(packed)
+        if total <= PART:
+            self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed, timeout=600)
+            return
+        at, stalls = 0, 0
+        while True:
+            try:
+                have = json.loads(self.scheduler.ask(
+                    "POST", f"/v1/part/{ident}/{attempt}/{at}-{total}",
+                    Slice(packed, at, min(PART, total - at)), timeout=600))["have"]
+            except Unsigned:        # a scheduler that knows no parts
+                if total > 4_000_000_000:
+                    raise
+                self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed,
+                                   timeout=600)
+                return
+            stalls = 0 if have > at else stalls + 1
+            at = have
+            self.stage(ident, "sending", sent=at, bytes=total)
+            if at >= total:
+                break
+            if stalls > 2:
+                raise OSError(f"no headway at {at} of {total} bytes")
+        said = self.scheduler.ask("POST", f"/v1/whole/{ident}/{attempt}",
+                                  wire.canonical({"sha": wire.sha_file(packed)}), timeout=600)
+        said = json.loads(said)
+        if said.get("busy") or said.get("full"):
+            raise OSError("the scheduler cannot take it now: it goes again")
+        if said.get("again"):
+            raise OSError("the parts did not add up to the whole: it goes again")
 
     def deliver(self):
         """Hand over what is waiting. What cannot go now stays, and goes later, also after
@@ -1066,23 +1251,28 @@ class Worker(lane.WorkerLane):
             said = wire.read_json(note)
             try:
                 for attempt in list(said["tries"]):
-                    self.scheduler.ask(
-                        "POST", f"/v1/result/{ident}/{attempt}",
-                        pathlib.Path(results, f"try{attempt}.zip"), timeout=600)
+                    self.stage(ident, "sending")
+                    self.send(ident, attempt, pathlib.Path(results, f"try{attempt}.zip"))
                     said["tries"].remove(attempt)
                     wire.write_json(note, said)
                 self.scheduler.ask("POST", f"/v1/done/{ident}", wire.canonical(
                     {"rc": said["rc"], "note": said["note"]}))
-                shutil.rmtree(results, ignore_errors=True)     # the scheduler has it all
+                if said.get("keep"):    # what could not be packed stays
+                    os.replace(note, os.path.join(results, "refused.json"))
+                else:
+                    shutil.rmtree(results, ignore_errors=True)  # the scheduler has it all
+                self.stages.pop(ident, None)
             except urllib.error.HTTPError as error:
                 if error.code == 404:       # it wants none of it: kept, not asked again
                     os.replace(note, os.path.join(results, "refused.json"))
+                    self.stages.pop(ident, None)
                     self.log(f"{ident}: the scheduler wants it no more, kept in {results}")
                 elif error.code != 503:
+                    self.stage(ident, "held", why=f"the scheduler answered {error.code}")
                     self.log(f"{ident}: not handed over: {error}")
-            except (OSError, Refused) as error:
+            except (OSError, Refused) as error:     # the next one is tried all the same
+                self.stage(ident, "waiting")
                 self.log(f"{ident}: not handed over yet: {error}")
-                return
 
     # The loop.
 
@@ -1216,6 +1406,9 @@ class Worker(lane.WorkerLane):
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
                 "checks": True, "mods": self.config.get("mods") or [],
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
+                "stages": {i: self.stages.get(i) or {"stage": "waiting"}
+                           for i in [*self.running, *waiting]
+                           if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
                 "info": {**machine_info(self.folder), "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}

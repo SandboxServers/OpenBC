@@ -6,7 +6,7 @@ import re
 import subprocess
 import time
 
-from .flights import read_json, read_text
+from .flights import landed, read_json, read_text
 from .repo import run
 
 KEPT = 14 * 86400
@@ -130,7 +130,7 @@ class Builds:
         builds, machines = {}, {}
 
         def of(name):
-            return builds.setdefault(name, {'build': name, 'flying': 0, 'waiting': 0, 'done': 0, 'broke': 0,
+            return builds.setdefault(name, {'build': name, 'flying': 0, 'home': 0, 'waiting': 0, 'done': 0, 'broke': 0,
                                             'recorded': 0, 'recorded_broke': 0, 'machines': set(),
                                             'first': 0, 'last': 0})
 
@@ -151,6 +151,8 @@ class Builds:
             if not name or j.get('server') != 'ours':
                 continue
             state = {'leased': 'flying', 'queued': 'waiting', 'done': 'done', 'failed': 'broke'}.get(j.get('state'))
+            if landed(j):
+                state = 'home'
             m = machines.setdefault(j.get('machine'), {'now': set(), 'last': '', 'at': 0}) if j.get('machine') else None
             if state == 'flying' and m:
                 m['now'].add(name)

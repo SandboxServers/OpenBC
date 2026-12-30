@@ -15,6 +15,8 @@
 
 ## Proof
 
+**Undrawn, not proven the same as drawn:** Every run listed here flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
 All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) 2026-12-29, farm (m0-checks, on 53602b3): joined from the LAN list in missions 2, 3 and 5, three pairs each: listed and joined alike (tools of work/m1-host). Flown again with a proof that does not rest on the joining game's word (jr1 to jr3, m0-checks-proof, new pilot): on both servers a second player sees the ship, and ours logs it initialized; nine pairs.
 
 **Finding:** checked

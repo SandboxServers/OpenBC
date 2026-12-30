@@ -264,6 +264,24 @@ def run_table(runs):
     return lines
 
 
+def undrawn_note(runs):
+    """What a page says of its runs that show nothing about a drawn screen, so that no
+    text of a record has to remember it."""
+    proven = validation_screen.proven_undrawn()
+    unproven = [r for r in runs if validation_screen.seen_undrawn_only(r, proven)]
+    if not unproven:
+        return []
+    names = sorted({(r.get('scene') or '').partition(' ')[0] for r in unproven} - {''})
+    if len(names) > 4:          # the runs' table names every one
+        names = names[:3] + [f'{len(names) - 3} more']
+    on = f' (scene {", ".join(names)})' if names else ''
+    share = 'Every run' if len(unproven) == len(runs) else f'{len(unproven)} of the {len(runs)} runs'
+    return [f'**Undrawn, not proven the same as drawn:** {share} listed here{on} flew without a '
+            'drawn screen, where that is not shown to read the same as a drawn one. '
+            f'{"It says" if len(runs) == 1 else "These say"} nothing yet about players who see the '
+            'game.', '']
+
+
 def check_page(check, state, runs, closure, row, release, history=()):
     cid, status = check['id'], check['status']
     lines = [f'# {cid}: {cell(check["summary"] or check["action"])}', '',
@@ -288,6 +306,7 @@ def check_page(check, state, runs, closure, row, release, history=()):
                   'What follows is the proof so far.']
     lines += ['', f'**How it is known:** {known(check, runs, closure)}.', '', '## What is checked', '', f'**Do:** {cell(check["action"])}', '',
               f'**It passes when:** {cell(check["grade"])}', '', '## Proof', '']
+    lines += undrawn_note(runs)
     if closure:
         lines += [f'Shown by `{closure["way"]}`: {cell(closure["proof"])}', '']
     lines += [cell(check['evidence']) if check['evidence'] else 'None yet.', '']
