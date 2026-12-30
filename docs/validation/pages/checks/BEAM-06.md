@@ -11,7 +11,7 @@
 
 **Do:** Hold phasers at the lowest level on a subsystem, then on bare hull, with the shields down
 
-**It passes when:** The hull loses nothing while another part is in reach and takes the damage when none is
+**It passes when:** On a dedicated server the hull takes the damage as well as every part in reach, at any power level, for every player's ship
 
 ## Proof
 
