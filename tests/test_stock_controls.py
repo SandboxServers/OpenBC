@@ -159,6 +159,7 @@ def test_events_some_originals_show():
 def test_server_rounds():
     assert stock_controls.server_rounds({"steps": [{"do": "restart"}]}) == ["--restart-after", "0"]
     assert stock_controls.server_rounds({"steps": [{"do": "do hold"}]}) == ["--restart-after", "0"]
+    assert stock_controls.server_rounds({"setup": {"restart_after": 30}}) == ["--restart-after", "30"]
 
 
 def test_past_returns():

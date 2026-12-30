@@ -627,6 +627,12 @@ def run(a):
                     over = alpha.wait(ended, 90)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif what == "until the round is on":   # the server starts it by itself
+                began = game_clock.now()
+                on = alpha.wait(lambda f, after=began: (f[2] == "state" and
+                                f[3] != "round over" and float(f[1]) > after), 120)
+                print(f"after {game_clock.now() - began:.1f} s")
+                answer = "on" if on else "never on"
             elif words[0] == "host" and words[1] == "boot":     # host boot NAME
                 since = game_clock.now()
                 asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
@@ -1453,8 +1459,9 @@ def server_rounds(scene):
     """How our server is to start the next round: never by itself in a scene, as the
     original's host does not. Where the pilot restarts, a second restart put every ship
     back on the pilot's other place; where it does not, a round that ended began again
-    under ours only."""
-    return ["--restart-after", "0"]
+    under ours only. A scene of ours alone, where nobody touches the server, says in its
+    setup after how many seconds ("restart_after")."""
+    return ["--restart-after", str(scene.get("setup", {}).get("restart_after", 0))]
 
 
 def past_ghosts(steps, scene, about, folder):

@@ -21,6 +21,8 @@ def possible(do):
     words = do.split()
     if "until the round is over" in do:
         return {"over"}
+    if do == "until the round is on":
+        return {"on"}
     if words[0] == "do":                    # "do WHAT TARGET SHIP": until SHIP is lost
         return {"lost"} if len(words) > 3 else {"ordered"}
     if words[0] in HARNESS:

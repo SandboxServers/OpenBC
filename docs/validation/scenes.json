@@ -17215,5 +17215,118 @@
     }
    ]
   }
- ]
+ ],
+  "strangers": [{
+   "version": 1,
+   "about": "Ready for strangers, the short form: two players and six captains of the server's own, a fight, dying and coming back, chat, one leaving and returning, the round ending by its clock and the next one starting by itself, with nothing said to the server. Our server only. Not graded against the original, which has no captains.",
+   "setup": {"mission": "Mission1", "map": 3, "captains": 6, "restart_after": 30, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 60 0", "team": 0}, "limits": {"time": 5}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "",
+     "events": [
+      "Beta here"
+     ]
+    },
+    {
+     "do": "chat good luck",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 44",
+      "Beta hears 44"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 60,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 7",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "scores",
+     "events": [
+      "Beta new ship"
+     ]
+    },
+    {
+     "do": "leave Beta",
+     "watch": 20,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "join Beta",
+     "watch": 20,
+     "answer": "joined",
+     "look": "scores players",
+     "events": [
+      "Beta here",
+      "Beta alive"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 100,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "until the round is over",
+     "watch": 5,
+     "answer": "over",
+     "look": "round messages scores",
+     "events": [
+      "round over"
+     ]
+    },
+    {
+     "do": "until the round is on",
+     "watch": 15,
+     "answer": "on",
+     "look": "round scores",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "chat again",
+     "watch": 3,
+     "answer": "sent",
+     "look": "messages",
+     "events": [
+      "Alpha hears 44",
+      "Beta hears 44"
+     ]
+    },
+    {
+     "do": "do attack nearest",
+     "watch": 60,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }]
 }
