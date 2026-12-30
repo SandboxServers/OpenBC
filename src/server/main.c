@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "openbc/server_state.h"
+#include "server_captains.h"
 #include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
@@ -131,6 +132,9 @@ static void usage(const char *prog)
         "  --max <n>          Seats, one of them the server's own (default: 9, at most\n"
         "                     17). With 1 there is still room for one player. Past 9\n"
         "                     is more than the original's menu offers\n"
+        "  --captains <n>     Computer captains beside the players, run by the server\n"
+        "                     (openbc-bot next to it). They take no player's seat;\n"
+        "                     players and captains together are at most 16\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
@@ -187,6 +191,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--console", false },
     { "--banlist", true },
     { "--max", true },
+    { "--captains", true },
     { "--system", true },
     { "--time-limit", true },
     { "--tick-report", false },
@@ -348,6 +353,7 @@ int main(int argc, char **argv)
     const char *name = "OpenBC Server";
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
     int max_players = BC_DEFAULT_SEATS;
+    int captains = 0;
     const char *manifest_path = NULL;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];
@@ -401,6 +407,7 @@ int main(int argc, char **argv)
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
+    captains    = g_server_cfg.captains;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
@@ -468,6 +475,10 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
             max_players = (int)n;
+        } else if (strcmp(argv[i], "--captains") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--captains", argv[++i], 0, OBC_SEATS_MAX - 1, &n)) return 1;
+            captains = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
             long n;
             if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
@@ -585,6 +596,20 @@ int main(int argc, char **argv)
     /* Apply parsed settings to globals */
     g_map_name = map;
     g_max_players = max_players;
+    g_bound_ip = bind_ip;
+    {
+        const int people = max_players > 1 ? max_players - 1 : 1;
+        if (people + captains > BC_CLIENT_SEATS) {
+            fprintf(stderr, "%d players and %d captains are %d, and the game holds %d: "
+                    "lower --max or --captains\n", people, captains, people + captains,
+                    BC_CLIENT_SEATS);
+            return 1;
+        }
+        if (!bc_captains_prepare(captains)) {
+            fprintf(stderr, "Cannot make the captains' secret\n");
+            return 1;
+        }
+    }
     g_accept_new_players = true;
     g_game_ended = false;
     g_game_time = 0.0f;
@@ -1099,6 +1124,8 @@ int main(int argc, char **argv)
     fflush(stdout);     /* only bc_log() does it by itself */
 
     bc_server_ships_start();
+    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL))
+        LOG_WARN("captains", "The server goes on without them");
 
     /* Initialize event bus and load modules */
     obc_event_bus_init();
@@ -1435,6 +1462,10 @@ int main(int argc, char **argv)
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
+            if (bc_captains_tick(now))
+                for (int i = 1; i < BC_MAX_PLAYERS; i++)
+                    if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+                        bc_handle_peer_disconnect(i, false);
             bc_stel_part("us.flush");
 
             if (now - last_track >= BC_TRACK_INTERVAL_MS) {
@@ -1526,6 +1557,7 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+    bc_captains_stop();
 #ifdef _WIN32
     timeEndPeriod(1);
 #endif

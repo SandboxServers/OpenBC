@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_captains.h"
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
@@ -65,8 +66,11 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
+    /* People only: the captains take no seat anybody could have had. */
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state == PEER_WAITING) g_info.numplayers--;
+        if (g_peers.peers[i].state == PEER_WAITING ||
+            (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain))
+            g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
@@ -118,11 +122,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 /* --- Static combat/utility helpers --- */
 
 /* The player limit MissionInit tells: 8, whatever smaller number the server takes,
- * or the server's own where it takes more, as the original's host sends its own. */
+ * or the server's own where it takes more, as the original's host sends its own. The
+ * captains count: a client only shows it, beside a list that has them on it. */
 static int bc_mission_init_total_slots(void)
 {
-    return g_info.maxplayers > BC_MISSION_INIT_PLAYER_LIMIT
-        ? g_info.maxplayers : BC_MISSION_INIT_PLAYER_LIMIT;
+    const int all = g_info.maxplayers + bc_captains_seats();
+    return all > BC_MISSION_INIT_PLAYER_LIMIT ? all : BC_MISSION_INIT_PLAYER_LIMIT;
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -1212,7 +1217,7 @@ void bc_next_round_tick(f32 dt)
 static int host_slot(void)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state > PEER_WAITING) return i;
+        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) return i;
     return -1;
 }
 
@@ -3308,7 +3313,8 @@ void bc_handle_payload(int peer_slot, u8 *payload, int len)
 
 /* A banned address or a wrong password is turned away before anything else, as by the
  * original. asked: the connect message. */
-static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key)
+static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32 key,
+                     bool *captain)
 {
     u8 reason;
 
@@ -3321,6 +3327,10 @@ static bool may_join(const bc_addr_t *from, const bc_transport_msg_t *asked, u32
 
     /* slot 0 is the server's own seat */
     bc_ban_refresh(g_banlist_path, g_peers.count <= 1);
+    *captain = asked->payload_len > before &&
+        bc_captains_knows(asked->payload + before, asked->payload_len - before,
+                          from->ip, g_bound_ip);
+    if (*captain) return true;           /* ours: no password of the players' */
     if (bc_ban_listed(from->ip) || bc_ban_listed(said))
         reason = BC_BOOT_BANNED;
     else if (!bc_password_matches(g_password,
@@ -3397,7 +3407,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             }
         }
         if (slot < 0) {
-            if (has_connect && may_join(from, asked, key)) bc_handle_connect(from, key);
+            bool captain;
+            if (has_connect && may_join(from, asked, key, &captain))
+                bc_handle_connect_as(from, key, captain);
             return;
         }
         if (has_connect && key != g_peers.peers[slot].connect_key) {
@@ -3405,7 +3417,8 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
              * in the original; the client asks again until it is let in. */
             LOG_INFO("net", "slot=%d connects anew, dropping the old player", slot);
             bc_handle_peer_disconnect(slot, false);
-            if (may_join(from, asked, key)) bc_handle_connect(from, key);
+            bool captain;
+            if (may_join(from, asked, key, &captain)) bc_handle_connect_as(from, key, captain);
             return;
         }
         if (has_connect) {

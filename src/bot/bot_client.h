@@ -58,6 +58,7 @@ typedef struct {
     const char *game_dir;             /* folder to hash instead, or NULL */
     u32 from_ip;                      /* own address to use, 0 = any */
     u32 say_key;                      /* for connect_key, 0 = one of its own */
+    const char *password;             /* said with the connect, or NULL; ASCII */
     bc_writer_t *capture;             /* log of every message, or NULL */
     bot_message_fn on_message;
     bool        came_reliably;        /* how the message now with on_message came */

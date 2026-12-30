@@ -96,6 +96,9 @@ Options:
   --console          Take commands typed into the server: players, kick NAME
   --system <n>       Star system index 1-9, or as a mod counts them (default: 1)
   --max <n>          Seats, one of them the server's own (default: 9)
+  --captains <n>     Computer captains the server runs itself (default: 0), beside
+                     the players: they take no player's seat, the server list counts
+                     players only, and together they are at most 16
   --time-limit <n>   Time limit in minutes
   --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
   --frag-limit <n>   Points that end the round, in ten thousands (as stock)

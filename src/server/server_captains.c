@@ -1,0 +1,224 @@
+#ifdef _WIN32
+#  define _CRT_RAND_S            /* rand_s */
+#  include <stdlib.h>
+#  include <winsock2.h>
+#  include <windows.h>
+#else
+#  ifdef __linux__
+#    include <sys/prctl.h>
+#  endif
+#  include <fcntl.h>
+#  include <signal.h>
+#  include <stdlib.h>
+#  include <sys/types.h>
+#  include <sys/wait.h>
+#  include <unistd.h>
+#endif
+
+#include "server_captains.h"
+
+#include "openbc/access.h"
+#include "openbc/log.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#define SECRET_LEN    32           /* hex digits */
+#define AGAIN_MS      5000u        /* from its end to its next start */
+#define LOG_FILE      "openbc-captains.log"
+
+static int  g_seats;
+static char g_secret[SECRET_LEN + 1];
+static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512];
+static u32  g_ended_ms;
+static bool g_wanted, g_running;
+
+#ifdef _WIN32
+static HANDLE g_process, g_job;
+#else
+static pid_t g_pid;
+#endif
+
+static bool random_bytes(u8 *out, int n)
+{
+#ifdef _WIN32
+    for (int i = 0; i < n; i++) {
+        unsigned int v;
+        if (rand_s(&v) != 0) return false;
+        out[i] = (u8)v;
+    }
+    return true;
+#else
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (!f) return false;
+    const bool ok = fread(out, 1, (size_t)n, f) == (size_t)n;
+    fclose(f);
+    return ok;
+#endif
+}
+
+bool bc_captains_prepare(int seats)
+{
+    u8 raw[SECRET_LEN / 2];
+    g_seats = 0;
+    if (seats <= 0) return true;
+    if (!random_bytes(raw, (int)sizeof(raw))) return false;
+    for (int i = 0; i < (int)sizeof(raw); i++)
+        snprintf(g_secret + 2 * i, 3, "%02x", raw[i]);
+    g_seats = seats;
+#ifdef _WIN32
+    return _putenv_s("OPENBC_CAPTAIN_SECRET", g_secret) == 0;   /* a child's too */
+#else
+    return setenv("OPENBC_CAPTAIN_SECRET", g_secret, 1) == 0;
+#endif
+}
+
+int bc_captains_seats(void) { return g_seats; }
+
+bool bc_captains_knows(const u8 *password, int len, u32 from_ip, u32 bound)
+{
+    u8 first;
+    memcpy(&first, &from_ip, 1);             /* network order: 127 comes first */
+    if (g_seats <= 0 || (first != 127 && (bound == 0 || from_ip != bound))) return false;
+    return password && len >= 2 * SECRET_LEN &&
+           bc_password_matches(g_secret, password, len);
+}
+
+static bool run(void)
+{
+#ifdef _WIN32
+    char command[1400];
+    int n = snprintf(command, sizeof(command),
+                     "\"%s\" --captain --join %s --count %s --mind %s --deck --name Captain "
+                     "--log-file " LOG_FILE, g_exe, g_join, g_count, g_seed);
+    if (g_data[0] && n > 0 && n < (int)sizeof(command))
+        snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE,
+                        CREATE_SUSPENDED | CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
+        return false;
+    if (g_job) AssignProcessToJobObject(g_job, pi.hProcess);
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    g_process = pi.hProcess;
+    return true;
+#else
+    const char *args[20] = { g_exe, "--captain", "--join", g_join, "--count", g_count,
+                             "--mind", g_seed, "--deck", "--name", "Captain",
+                             "--log-file", LOG_FILE };
+    int n = 13;
+    if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
+    args[n] = NULL;
+    const pid_t pid = fork();
+    if (pid < 0) return false;
+    if (pid == 0) {
+        /* Only calls safe after a fork from here on. */
+#ifdef __linux__
+        prctl(PR_SET_PDEATHSIG, SIGTERM);
+#endif
+        const int nothing = open("/dev/null", O_RDWR);
+        if (nothing >= 0) { dup2(nothing, 0); dup2(nothing, 1); dup2(nothing, 2); }
+        for (int fd = 3; fd < 256; fd++) close(fd);      /* not the server's sockets */
+        execv(g_exe, (char *const *)args);
+        _exit(127);
+    }
+    g_pid = pid;
+    return true;
+#endif
+}
+
+bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data)
+{
+    if (g_seats <= 0) return true;
+    /* Beside the server, under its own name */
+    int dir = (int)strlen(exe_of);
+    while (dir > 0 && exe_of[dir - 1] != '/' && exe_of[dir - 1] != '\\') dir--;
+#ifdef _WIN32
+    char self[560];
+    const DWORD got = GetModuleFileNameA(NULL, self, sizeof(self));
+    if (got > 0 && got < sizeof(self)) {
+        exe_of = self;
+        dir = (int)got;
+        while (dir > 0 && self[dir - 1] != '\\' && self[dir - 1] != '/') dir--;
+    }
+    snprintf(g_exe, sizeof(g_exe), "%.*sopenbc-bot.exe", dir, exe_of);
+    g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
+    if (g_job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit;
+        memset(&limit, 0, sizeof(limit));
+        limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(g_job, JobObjectExtendedLimitInformation, &limit,
+                                sizeof(limit));
+    }
+#else
+    snprintf(g_exe, sizeof(g_exe), "%.*sopenbc-bot", dir, dir ? exe_of : "");
+    if (!dir) snprintf(g_exe, sizeof(g_exe), "./openbc-bot");
+#endif
+    u8 ip[4] = { 127, 0, 0, 1 };
+    if (bound) memcpy(ip, &bound, 4);
+    snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
+    snprintf(g_count, sizeof(g_count), "%d", g_seats);
+    /* Other captains' ways at each start of the server */
+    snprintf(g_seed, sizeof(g_seed), "%u", (unsigned)(bc_ms_now() % 100000u) + 1u);
+    snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
+    g_wanted = true;
+    g_running = run();
+    if (!g_running) {
+        LOG_ERROR("captains", "Cannot start %s", g_exe);
+        return false;
+    }
+    LOG_INFO("captains", "%d captains started (%s), their log: " LOG_FILE, g_seats, g_exe);
+    return true;
+}
+
+bool bc_captains_tick(u32 now_ms)
+{
+    if (!g_wanted) return false;
+    if (g_running) {
+        int code = -1;                        /* -1: ended by a signal */
+#ifdef _WIN32
+        DWORD said = 0;
+        if (WaitForSingleObject(g_process, 0) != WAIT_OBJECT_0) return false;
+        if (GetExitCodeProcess(g_process, &said)) code = (int)said;
+        CloseHandle(g_process);
+        g_process = NULL;
+#else
+        int status = 0;
+        if (waitpid(g_pid, &status, WNOHANG) == 0) return false;
+        if (WIFEXITED(status)) code = WEXITSTATUS(status);
+#endif
+        g_running = false;
+        g_ended_ms = now_ms;
+        LOG_WARN("captains", "The captains' program ended (%d), starting it again in %u s",
+                 code, AGAIN_MS / 1000u);
+        return true;
+    }
+    if (now_ms - g_ended_ms < AGAIN_MS) return false;
+    g_running = run();
+    if (!g_running) g_ended_ms = now_ms;
+    return false;
+}
+
+void bc_captains_stop(void)
+{
+    if (!g_wanted) return;
+    g_wanted = false;
+    if (!g_running) return;
+#ifdef _WIN32
+    TerminateProcess(g_process, 0);
+    WaitForSingleObject(g_process, 2000);
+    CloseHandle(g_process);
+    g_process = NULL;
+#else
+    kill(g_pid, SIGTERM);
+    for (int i = 0; i < 200 && waitpid(g_pid, NULL, WNOHANG) == 0; i++) usleep(10000);
+    if (waitpid(g_pid, NULL, WNOHANG) == 0) {
+        kill(g_pid, SIGKILL);
+        waitpid(g_pid, NULL, 0);
+    }
+#endif
+    g_running = false;
+}

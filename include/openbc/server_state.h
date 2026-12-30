@@ -92,6 +92,7 @@ extern bool        g_friendly_fire;
 extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
+extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
 extern int         g_restart_after;
 extern int         g_frag_limit;
