@@ -322,7 +322,7 @@ function sincePanel() {
 function progressPanel(full) {
   const r = S.records;
   if (!r) return panel('p-prog', 'Toward parity', 'records', '<p class="quiet">Not read yet.</p>');
-  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))}); ${r.closed_main} in main${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
+  let body = `<div class="sum"><div class="stat"><b class="num">${r.closed}<span class="dim" style="display:inline;font-size:15px"> of ${r.checks}</span></b><span>checks closed (${esc(r.ref.replace('origin/', ''))})${r.ref === 'origin/main' ? '' : `; ${r.closed_main} in main`}${r.next ? `. ${esc(r.next)} is newer, but not uploaded yet` : ''}</span></div></div>
     <div class="bar" role="img" aria-label="${r.closed} of ${r.checks} closed"><i style="width:${100 * r.closed / r.checks}%"></i></div>${burnup(r.history)}
     <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
   return panel('p-prog', 'Toward parity', 'records', body);
