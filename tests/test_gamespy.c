@@ -136,6 +136,79 @@ TEST(answer_holds_only_what_was_asked)
     ASSERT(gs_is(&got, 0, GS_BASIC GS_INFO GS_RULES "\\player_0\\Alpha\\final\\"));
 }
 
+TEST(a_player_name_cannot_forge_reply_fields)
+{
+    /* The players reply is built from the names players choose. A backslash in a
+     * name would split the QR1 framing and let a player forge a key; gs_players must
+     * sanitize the name before it goes on the wire. */
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
+    snprintf(info.player_names[0], sizeof(info.player_names[0]),
+             "Eve\\numplayers\\99");
+
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\player_0\\Evenumplayers99\\final\\"));
+    /* the forged key must not appear as a key of its own */
+    ASSERT(!gs_has_key(got.data[0], got.len[0], "numplayers"));
+}
+
+TEST(an_ordinary_name_reaches_the_reply_byte_for_byte)
+{
+    /* Accents (UTF-8, bytes >= 0x80) and caret colour codes are left untouched: only
+     * the delimiter and control bytes are stripped. */
+    bc_server_info_t info;
+    gs_got_t got;
+    gs_full(&info);
+    snprintf(info.player_names[0], sizeof(info.player_names[0]),
+             "^3J\xC3\xB6rg^7");          /* "Jörg" with colour codes */
+
+    ASSERT(gs_ask(&info, "\\players\\", &got) == 1);
+    ASSERT(gs_is(&got, 0, "\\player_0\\^3J\xC3\xB6rg^7\\final\\"));
+}
+
+TEST(rate_limit_allows_a_normal_source_then_caps_a_flood)
+{
+    bc_gamespy_rate_t r;
+    memset(&r, 0, sizeof(r));
+    u32 ip = htonl(0x0A000001), now = 100000;
+
+    int allowed = 0;
+    for (int i = 0; i < BC_GAMESPY_RATE_PER_IP + 5; i++)
+        if (bc_gamespy_rate_allow(&r, ip, now)) allowed++;
+    ASSERT(allowed == BC_GAMESPY_RATE_PER_IP);          /* capped within the window */
+
+    /* the next window answers again */
+    ASSERT(bc_gamespy_rate_allow(&r, ip, now + BC_GAMESPY_RATE_WINDOW_MS));
+}
+
+TEST(rate_limit_keeps_sources_independent)
+{
+    bc_gamespy_rate_t r;
+    memset(&r, 0, sizeof(r));
+    u32 now = 100000;
+    u32 a = htonl(0x0A000001), b = htonl(0x0A000002);
+
+    /* exhaust a; b (a different slot) is untouched and still answered */
+    for (int i = 0; i < BC_GAMESPY_RATE_PER_IP; i++) bc_gamespy_rate_allow(&r, a, now);
+    ASSERT(!bc_gamespy_rate_allow(&r, a, now));
+    ASSERT(bc_gamespy_rate_allow(&r, b, now));
+}
+
+TEST(rate_limit_has_a_global_ceiling)
+{
+    bc_gamespy_rate_t r;
+    memset(&r, 0, sizeof(r));
+    u32 now = 100000;
+
+    /* many distinct sources, one query each: the global ceiling stops the flood even
+     * though no single source is over its own limit */
+    int allowed = 0;
+    for (int i = 0; i < BC_GAMESPY_RATE_GLOBAL + 100; i++)
+        if (bc_gamespy_rate_allow(&r, htonl(0x30000000u + (u32)i), now)) allowed++;
+    ASSERT(allowed == BC_GAMESPY_RATE_GLOBAL);
+}
+
 TEST(answer_order_is_the_servers_not_the_querys)
 {
     bc_server_info_t info;
@@ -910,6 +983,11 @@ TEST_MAIN_BEGIN()
 
     /* Unit tests: response building */
     RUN(answer_holds_only_what_was_asked);
+    RUN(a_player_name_cannot_forge_reply_fields);
+    RUN(an_ordinary_name_reaches_the_reply_byte_for_byte);
+    RUN(rate_limit_allows_a_normal_source_then_caps_a_flood);
+    RUN(rate_limit_keeps_sources_independent);
+    RUN(rate_limit_has_a_global_ceiling);
     RUN(answer_order_is_the_servers_not_the_querys);
     RUN(unknown_and_unclosed_keys_get_only_final);
     RUN(query_number_rises_and_parts_count_from_one);

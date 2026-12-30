@@ -62,6 +62,9 @@ typedef struct {
     u32               said_ip;         /* the address its connect said it has */
     bool              one_over;        /* seated beyond the limit until its name is known */
     u32               state_time;      /* When it began to wait, or was refused */
+    u32               join_start;      /* When the file-check rounds really began (for
+                                          the join-progress deadline); its own stamp so
+                                          the file-box timer on state_time cannot move it */
     char                name[BC_PLAYER_NAME_SIZE];
     bool                renamed;         /* Somebody here had the name already */
     /* The client's identity message, to tell the others: 8 bytes, then the name,
@@ -139,5 +142,11 @@ void bc_peers_remove(bc_peer_mgr_t *mgr, int slot);
 /* Check for timed-out peers. Removes peers with no activity for timeout_ms.
  * Returns number of peers removed. */
 int bc_peers_timeout(bc_peer_mgr_t *mgr, u32 now_ms, u32 timeout_ms);
+
+/* True when a peer (not one of our own captains) is still running its checksum rounds
+ * and has been at it longer than BC_JOIN_LIMIT_MS -- alive but never finishing its
+ * join, so its seat should be reclaimed. A peer in the lobby or waiting between rounds
+ * returns false: those waits are legitimate and may be long. */
+bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms);
 
 #endif /* OPENBC_PEER_H */

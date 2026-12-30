@@ -10,10 +10,14 @@
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
+#include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
 #include "server_ships.h"
+#include "server_rotation.h"
+#include "server_admin.h"
 #include "server_console.h"
+#include "server_rcon.h"
 #include "server_lab.h"
 #include "openbc/tick.h"
 #include "openbc/server_stats.h"
@@ -172,6 +176,8 @@ static void usage(const char *prog)
         "                     players and captains together are at most 16\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
+        "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
+        "  --maps-shuffled    Take them in shuffled order, each once before any again\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -211,11 +217,19 @@ static void usage(const char *prog)
         "                     a ship's shields counts\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
+        "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
+        "                     flood the log (off by default; for public servers)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
         "                     are still answered, so the home network may still find it\n"
         "  --lan-port <port>  Answer LAN queries on this port, not 6500 (for tests)\n"
-        "  --console          Take commands typed here: players, kick NAME\n"
+        "  --console          Take commands typed here: players, kick NAME, say TEXT...\n"
+        "  --rcon <port>      The same commands over TCP, from tools/rcon.py; needs a\n"
+        "                     secret of 16 bytes or more, from --rcon-secret-file or the\n"
+        "                     environment variable OPENBC_RCON_SECRET\n"
+        "  --rcon-secret-file <path>\n"
+        "  --rcon-bind <ip>   Where --rcon listens (default 127.0.0.1: reach it by ssh)\n"
+        "  --rcon-allow-public  Listen elsewhere than 127.0.0.1, without encryption\n"
         "  --lab-orders <path>  For tests: set ships' health and end rounds as the file says\n"
         "                     (needs --no-master)\n"
         "  --log-level <lvl>  Log verbosity: quiet|error|warn|info|debug|trace (default: info)\n"
@@ -247,6 +261,10 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "-m", true },
     { "--password", true },
     { "--console", false },
+    { "--rcon", true },
+    { "--rcon-secret-file", true },
+    { "--rcon-bind", true },
+    { "--rcon-allow-public", false },
     { "--banlist", true },
     { "--max", true },
     { "--captains", true },
@@ -262,6 +280,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--telemetry-tag", true },
     { "--telemetry-personal", false },
     { "--restart-after", true },
+    { "--maps", true },
+    { "--maps-shuffled", false },
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
@@ -279,6 +299,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--friendly-fire", false },
     { "--named-shots-after", true },
     { "--no-checksum", false },
+    { "--log-flood-cap", false },
     { "--no-friendly-fire", false },
     { "--master", true },
     { "--no-master", false },
@@ -433,6 +454,8 @@ int main(int argc, char **argv)
     int captains = 0;
     const char *manifest_path = NULL;
     const char *scripts_path = NULL;
+    const char *maps_list = NULL;
+    bool maps_shuffled = false;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];
     int user_master_count = 0;
@@ -442,6 +465,9 @@ int main(int argc, char **argv)
     u16 lan_port = BC_GAMESPY_QUERY_PORT;
     const char *lab_orders = NULL;
     bool console = false;
+    int rcon_port = 0;
+    const char *rcon_secret_file = NULL, *rcon_bind = NULL;
+    bool rcon_allow_public = false;
     u32 bind_ip = 0;                    /* every address */
     bc_log_level_t log_level = LOG_INFO;
     const char *log_file_path = NULL;
@@ -566,6 +592,16 @@ int main(int argc, char **argv)
             g_password = argv[i] + 11;
         } else if (strcmp(argv[i], "--console") == 0) {
             console = true;
+        } else if (strcmp(argv[i], "--rcon") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--rcon", argv[++i], 1, OBC_PORT_MAX, &n)) return 1;
+            rcon_port = (int)n;
+        } else if (strcmp(argv[i], "--rcon-secret-file") == 0 && i + 1 < argc) {
+            rcon_secret_file = argv[++i];
+        } else if (strcmp(argv[i], "--rcon-bind") == 0 && i + 1 < argc) {
+            rcon_bind = argv[++i];
+        } else if (strcmp(argv[i], "--rcon-allow-public") == 0) {
+            rcon_allow_public = true;
         } else if (strcmp(argv[i], "--banlist") == 0 && i + 1 < argc) {
             g_banlist_path = argv[++i];
             banlist_asked_for = true;
@@ -605,6 +641,10 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--restart-after", argv[++i], 0, OBC_RESTART_MAX, &n)) return 1;
             g_restart_after = (int)n;
+        } else if (strcmp(argv[i], "--maps") == 0 && i + 1 < argc) {
+            maps_list = argv[++i];
+        } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
+            maps_shuffled = true;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -647,6 +687,8 @@ int main(int argc, char **argv)
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
             g_no_checksum = true;
+        } else if (strcmp(argv[i], "--log-flood-cap") == 0) {
+            bc_log_flood_cap(true);
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
@@ -713,6 +755,38 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
+    /* Read before any child is started: none gets the secret. */
+    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
+    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
+        rcon_secret_file = g_server_cfg.rcon_secret_file;
+    if (!rcon_bind)
+        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
+    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
+    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
+    int rcon_secret_len = 0;
+    u32 rcon_ip = 0;
+    {
+        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
+                                           rcon_secret, &rcon_secret_len);
+        if (rcon_port) {
+            unsigned a, b, c, d;
+            char more;
+            if (!wrong && !rcon_secret_len)
+                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
+            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                wrong = "--rcon-bind wants an address like 127.0.0.1";
+            } else {
+                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
+            }
+            if (wrong) {
+                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                return 1;
+            }
+        }
+    }
+
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1065,9 +1139,7 @@ int main(int argc, char **argv)
         {
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
-            bc_system_entry_t *map = &g_system_table[g_system_index];
-            if (!map->key || strcmp(map->key, g_world.name) != 0)
-                map->key = map->name = g_world.name;
+            bc_rotation_name_map(g_system_index, g_world.name);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
@@ -1095,6 +1167,17 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "There is no map %d", g_system_index);
         bc_log_shutdown();
         return 1;
+    }
+
+    bc_rotation_data(data_is_dir ? data_path : NULL);
+    {
+        char bad[200];
+        if (!bc_rotation_set(maps_list ? maps_list : g_server_cfg.maps,
+                             maps_shuffled || g_server_cfg.maps_shuffled, bad, sizeof(bad))) {
+            LOG_ERROR("init", "--maps: %s", bad);
+            bc_log_shutdown();
+            return 1;
+        }
     }
 
     /* What the mission is, by the data if that says so */
@@ -1148,6 +1231,22 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    if (rcon_port) {
+        const bc_rcon_cfg_t rcon = { rcon_ip, (u16)rcon_port, rcon_allow_public,
+                                     rcon_secret, rcon_secret_len, bc_admin_do };
+        const char *wrong = bc_rcon_start(&rcon);
+        memset(rcon_secret, 0, sizeof(rcon_secret));
+        if (wrong) {
+            fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+            LOG_ERROR("init", "Remote administration on port %d: %s", rcon_port, wrong);
+            bc_net_shutdown();
+            bc_log_shutdown();
+            return 1;
+        }
+        LOG_INFO("init", "Remote administration on %s:%d", rcon_bind, rcon_port);
+    }
+    bc_admin_set_build(build_name());
+
     /* Open LAN query socket on port 6500 (GameSpy standard).
      * BC clients broadcast queries here for LAN server discovery.
      * Non-fatal if port is in use (e.g., another server instance).
@@ -1302,7 +1401,7 @@ int main(int argc, char **argv)
 
     /* After all that may still end the start: nothing is left running behind it. */
     if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
-                           bc_mode()->teams))
+                           bc_mode()->teams, bc_mode()->side0_faction))
         LOG_WARN("captains", "The server goes on without them");
 
     /* Diagnostic: check for ghost peers created during startup/probe.
@@ -1352,11 +1451,15 @@ int main(int argc, char **argv)
     u32 dropped_said_at = 0;
 
     while (g_running) {
-        /* Receive all pending packets on game port */
+        /* Receive pending packets on game port, up to the per-pass cap: a flood can
+         * never hold the loop here long enough to starve the tick; leftover packets
+         * wait in the socket for the next pass. */
         bc_addr_t from;
         int received;
-        while ((received = bc_socket_recv(&g_socket, &from,
-                                           recv_buf, sizeof(recv_buf))) > 0) {
+        int budget = BC_RECV_PASS_CAP;
+        while (budget > 0 &&
+               (received = bc_socket_recv_counted(&g_socket, &from,
+                                           recv_buf, sizeof(recv_buf), &budget)) > 0) {
             if (bc_gamespy_is_query(recv_buf, received)) {
                 TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 0));
                 bc_handle_gamespy(&g_socket, &from, recv_buf, received);
@@ -1365,10 +1468,12 @@ int main(int argc, char **argv)
             }
         }
 
-        /* Receive all pending packets on LAN query port (6500) */
+        /* Receive pending packets on LAN query port (6500), same per-pass cap. */
         if (g_query_socket_open) {
-            while ((received = bc_socket_recv(&g_query_socket, &from,
-                                               recv_buf, sizeof(recv_buf))) > 0) {
+            budget = BC_RECV_PASS_CAP;
+            while (budget > 0 &&
+                   (received = bc_socket_recv_counted(&g_query_socket, &from,
+                                               recv_buf, sizeof(recv_buf), &budget)) > 0) {
                 if (bc_gamespy_is_query(recv_buf, received)) {
                     TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 1));
                     bc_handle_gamespy(&g_query_socket, &from, recv_buf, received);
@@ -1393,6 +1498,7 @@ int main(int argc, char **argv)
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
+            bc_rotation_tick();
 
             /* Every 30 ticks (~1 second): waiting players, timeout, master heartbeat */
             if (tick_counter % 30 == 0) {
@@ -1417,6 +1523,17 @@ int main(int argc, char **argv)
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
+                    } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
+                        /* Alive (still sending keepalives) but never finishing its
+                         * checksum rounds -- a stuck or deliberate join holding a seat.
+                         * The lobby and between-rounds waits are left alone. Tell the
+                         * client, as the silence and file-box timeouts do: bc_boot_peer
+                         * sends a reliable boot and moves it to PEER_REFUSED (not an
+                         * overdue state, so it is not judged here again; the seat frees
+                         * on goodbye or the 45 s refused-state cleanup). */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: join did not complete in time", i);
+                        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
                     }
                 }
 
@@ -1430,6 +1547,8 @@ int main(int argc, char **argv)
 
             /* === Simulation tick (every 100ms when registry loaded) === */
             bc_console_tick();
+            bc_admin_tick(now);
+            bc_rcon_tick(now);
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
@@ -1735,6 +1854,7 @@ int main(int argc, char **argv)
         bc_socket_close(&g_query_socket);
         g_query_socket_open = false;
     }
+    bc_rcon_stop();
     bc_socket_close(&g_socket);
 
     /* Release Winsock */

@@ -31,5 +31,6 @@ void script_files_host(script_files *f, py_host *host);
 const char *script_files_fix(script_files *f);
 
 void script_sha256(const void *data, size_t len, char hex[65]);
+void script_sha256_raw(const void *data, size_t len, u8 out[32]);
 
 #endif

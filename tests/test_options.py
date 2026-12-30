@@ -77,11 +77,13 @@ class ServerToml(unittest.TestCase):
     def test_the_list_holds_the_keys_that_are_read(self):
         config = read("src", "server", "config.c")
         reads = set()
-        for section in ("server", "game", "data", "gamespy", "master", "telemetry"):
+        for section in ("server", "game", "data", "gamespy", "master", "rcon", "telemetry"):
             body = between(config, f"static void process_{section}_section(", "\n}")
             reads |= {(section, k) for k in re.findall(
                 r'(?:toml_table_\w+\(\w+, |TEXT\(|"%s", )"(\w+)"' % section, body)}
             reads.discard((section, section))
+        maps = between(config, "static void take_maps(", "\n}")          # a list of its own
+        reads |= {("game", k) for k in re.findall(r'toml_table_\w+\(game, "(\w+)"', maps)}
         module = between(config, "static void process_module_table(", "\n}")
         reads |= {("modules", k)
                   for k in re.findall(r'toml_table_\w+\(module, "(\w+)"', module)}

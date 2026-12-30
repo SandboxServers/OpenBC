@@ -711,7 +711,7 @@ class Door(unittest.TestCase):
             """The body comes in two parts, some time after the head: the server must wait for it."""
             data = json.dumps(body).encode()
             head = {'Host': self.host, **headers, 'Content-Length': len(data)}
-            with socket.create_connection(self.server.server_address, timeout=8) as c:
+            with socket.create_connection(self.server.server_address, timeout=60) as c:
                 c.sendall((f'{method} {path} HTTP/1.0\r\n' + ''.join(f'{k}: {v}\r\n' for k, v in head.items()) + '\r\n').encode())
                 for part in (data[:900], data[900:]):
                     time.sleep(.03)
@@ -734,7 +734,22 @@ class Door(unittest.TestCase):
             return name, dict(got), {want: 300}
         with unittest.mock.patch('socket.create_connection', sides.connect), concurrent.futures.ThreadPoolExecutor(3) as pool:
             done = list(pool.map(often, asks))
-        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done}, '\n'.join(notes[:5]))
+        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done}, '\n'.join(notes[:12]))
+
+    def test_a_refusal_arrives_however_late_the_body_comes(self):
+        """The server waited 2 s for the body, then answered and closed: a body after that reset the
+        connection, and the refusal was lost. A build machine that stood still for 3 s showed it."""
+        head = b'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: 10000\r\n\r\n'
+        with socket.create_connection(self.server.server_address, timeout=60) as c:
+            c.sendall(head)
+            time.sleep(2.5)
+            for part in (b'x' * 900, b'x' * 9100):
+                c.sendall(part)
+                time.sleep(.1)
+            self.assertIn(b' 403 ', c.recv(100))
+        with socket.create_connection(self.server.server_address, timeout=60) as c:
+            c.sendall(head)
+            self.assertIn(b' 403 ', c.recv(100))                        # before any of the body is sent
 
     def test_the_note_of_a_request_without_an_answer(self):
         """The test above failed now and then with one request unanswered, and nothing to say on which side."""
@@ -766,8 +781,8 @@ class Door(unittest.TestCase):
             self.assertRegex(ask(address), 'answered: .* 200 ')
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
-        """The server would wait ten minutes for it here, so an answer within two shows that it does not. How
-        long it does wait is the next test's: a busy build machine took more than 5 s for its 2."""
+        """The server would wait ten minutes for it here, so an answer within two shows that it answers
+        first. How long it waits after that is the next test's."""
         with unittest.mock.patch.object(web.Handler, 'timeout', 600):
             for size in ('9999', '99999999999', '-5', 'x'):
                 with self.subTest(size=size), socket.create_connection(self.server.server_address, timeout=120) as c:
@@ -775,19 +790,19 @@ class Door(unittest.TestCase):
                     self.assertIn(b' 403 ', c.recv(100))
 
     def test_how_long_a_body_is_waited_for(self):
-        for each, reads in ((0.5, 4), (0, 1 << 20)):                    # a trickle: 2 s of it; a flood: a megabyte
+        for each, reads in ((0.5, 60), (0, 1 << 20)):                   # a trickle: 30 s of it; a flood: a megabyte
             clock, waits, got = [100.0], [], []
 
             def read1(most):
                 clock[0] += each
                 got.append(1)
                 return b'a'
-            asker = unittest.mock.Mock(unread=99999999999, timeout=600)
+            asker = unittest.mock.Mock(unread=99999999999, timeout=30)
             asker.connection.settimeout, asker.rfile.read1 = waits.append, read1
             with unittest.mock.patch.object(web.time, 'monotonic', lambda: clock[0]):
                 web.Handler.drain(asker)
-            self.assertEqual((len(got), asker.unread, waits[-1]), (reads, 0, 600))
-            self.assertLessEqual(max(waits[:-1]), 2)
+            self.assertEqual((len(got), asker.unread, waits[-1]), (reads, 0, 30))
+            self.assertLessEqual(max(waits[:-1]), 30)
 
     def test_no_path_of_this_pc_without_sign_in(self):
         data = self.ask('GET', '/api/state')[1]
@@ -1816,6 +1831,18 @@ class SeenBy(unittest.TestCase):
         for run in ("x' OR 1", '', None, 'a b'):
             self.assertIsNone(s.get(run))
         self.assertTrue(battle.NAME.fullmatch('c-host-3/try1'))          # flights of the farm
+
+
+class CaptainNames(unittest.TestCase):
+    def test_the_captains_names_are_the_bots_and_no_person_is_taken_for_one(self):
+        source = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'bot', 'bot_mind.c')
+        with open(source, encoding='utf-8') as f:
+            names = re.findall(r'"(Captain [A-Z][a-z]+)"', f.read())
+        self.assertEqual(names, ['Captain ' + n for n in battle.CAPTAINS_NAMES])
+        for name in names + ['Captain', 'Captain2', 'Cap7']:
+            self.assertTrue(battle.PILOT.fullmatch(name), name)
+        for name in ('Captain Kirk', 'Captain Arden Smith', 'Arden', 'John Doe'):
+            self.assertIsNone(battle.PILOT.fullmatch(name), name)
 
 
 class Battle(unittest.TestCase):

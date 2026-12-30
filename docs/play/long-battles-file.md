@@ -3,7 +3,13 @@
 After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
 offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
 
-The crash has not yet been shown to be cured by the file in a game with stock games.
+**It puts the crash off a long way. It isn't shown to cure it.** We tested version 1 of the file three times, for about an hour,
+with stock games and a test server flying 64 computer captains, the games' windows minimized:
+
+- A game without the file closed after 8 to 9 minutes, all three times.
+- All six games with the file were still running at the end of the hour.
+- The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
+  still took about 50 to 150 of it.
 
 ## The box you see when you join
 
@@ -31,13 +37,19 @@ you're let in without it.
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
 
-It may not cure the crash completely. In tests, games with the file still lost some of this memory each time their ship
-came back, and that is being looked into.
+The menus aren't the only place the game loses this memory. For the others, the file also puts a reserve by, which
+takes about 16 MB of your game's memory until you close the game.
+
+We tested the reserve on its own, without the change to the menus, for about an hour with 64 computer captains. Both
+games that had it were still running at the end and had used less than 2 percent of it. The game without it closed after
+about 9 minutes. The whole file hasn't yet been tested in battles much longer than that, so it may not cure the crash
+completely.
 
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
-have it and doesn't ask.
+have its version and doesn't ask. If you kept an older version, **OK** on a server with a newer one replaces it as you
+join.
 
 It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
 you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
@@ -57,7 +69,7 @@ On a server with `--torpedo-fix`:
 - From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
   [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
 - At 2,000 and again at 2,600 shots, a line with `WARNING:` appears on your screen, three times over: your game
-  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you have since you last played there. The server can't tell a
+  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you've already restarted it since you last played there. The server can't tell a
   restarted game from one that left and joined again.
 
 ![A game in a fight, with a line across the screen that starts Unknown: WARNING: your game may close soon](images/long-battles-file-warning.png)

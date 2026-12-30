@@ -758,6 +758,7 @@ def run(a):
                         # the server's own, as its owner would run them
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                         *server_rounds(scene),
+                        *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         # for flights with and without the early removal of wrecks
                         *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
@@ -1074,6 +1075,10 @@ def run(a):
                            "errors": [f[3] for f in new if f[2] == "error"]}
                 if step[n]["state"] == "round over" and (step[n]["silent"] or 0.0) > SILENCE:
                     step[n]["heard"] = heard(g)
+            if setup.get("memory") and os.name == "nt":
+                step["memory"] = {
+                    n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
+                    else f"no job: {type(g).__name__}" for n, g in sides.items()}
             done.append(step)
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)

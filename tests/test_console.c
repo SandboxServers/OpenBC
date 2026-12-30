@@ -3,6 +3,7 @@
 #include "test_util.h"
 #include "openbc/log.h"
 #include "openbc/server_state.h"
+#include "server_admin.h"
 #include "server_console.h"
 #include <stdio.h>
 #include <string.h>
@@ -108,6 +109,48 @@ TEST(answers_wait_for_nobody_and_carry_no_escape_codes)
     ASSERT(bc_console_do("kick Ali ce_"));
 }
 
+/* An announced shutdown ends the server when its time is over, and not once called off. */
+TEST(an_announced_shutdown_can_be_called_off)
+{
+    bc_log_init(LOG_WARN, NULL);
+    g_running = true;
+    ASSERT(!bc_console_do("shutdown soon") && !bc_console_do("shutdown -1") &&
+           !bc_console_do("shutdown 3601") && !bc_console_do("shutdown cancel"));
+    ASSERT(bc_console_do("shutdown 90 update"));
+    bc_admin_tick(bc_ms_now() + 80000);
+    ASSERT(g_running);
+    ASSERT(bc_console_do("shutdown cancel"));
+    bc_admin_tick(bc_ms_now() + 100000);
+    ASSERT(g_running);
+    ASSERT(bc_console_do("shutdown 5"));
+    bc_admin_tick(bc_ms_now() + 4000);
+    ASSERT(g_running);
+    bc_admin_tick(bc_ms_now() + 5001);
+    ASSERT(!g_running);
+    g_running = true;
+}
+
+TEST(a_password_is_set_and_taken_off_and_not_logged)
+{
+    char logged[64];
+    bc_log_init(LOG_WARN, NULL);
+    ASSERT(bc_console_do("captains"));
+    ASSERT(!bc_console_do("captains 99") && !bc_console_do("captains x"));
+    ASSERT(!bc_console_do("captains 2"));        /* this program has no way to start any */
+    ASSERT(bc_console_do("password"));
+    ASSERT(bc_console_do("password Red Alert"));
+    ASSERT(strcmp(g_password, "Red Alert") == 0 && g_info.password);
+    ASSERT(!bc_console_do("password \xc3\xa9") && strcmp(g_password, "Red Alert") == 0);
+    ASSERT(bc_console_do("password none"));
+    ASSERT(g_password[0] == '\0' && !g_info.password);
+    bc_admin_logged("  password Red Alert", logged, sizeof(logged));
+    ASSERT(strcmp(logged, "password ...") == 0);
+    bc_admin_logged("say password x", logged, sizeof(logged));
+    ASSERT(strcmp(logged, "say password x") == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(answers_wait_for_nobody_and_carry_no_escape_codes);
+    RUN(an_announced_shutdown_can_be_called_off);
+    RUN(a_password_is_set_and_taken_off_and_not_logged);
 TEST_MAIN_END()

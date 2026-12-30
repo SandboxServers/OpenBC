@@ -34,6 +34,10 @@ void bc_throw_out(int slot);
  * False if nobody of that name has a seat. */
 bool bc_boot_by_name(const char *name);
 
+/* The seat of the player so called, as the name can be typed ('_' for a space, '?' for
+ * what no keyboard has): 0 for none, -1 for more than one. */
+int bc_seat_by_name(const char *name);
+
 /* Somebody has left: go on acknowledging their goodbye, in case an answer is lost. */
 void bc_remember_leaver(const bc_addr_t *addr, u32 key);
 

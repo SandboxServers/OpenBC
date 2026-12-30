@@ -41,6 +41,34 @@ bool bc_gamespy_is_query(const u8 *data, int len)
     return len > 0 && data[0] == '\\';
 }
 
+/* One-second windows. The ceilings (in gamespy.h) are generous: a browser refreshes a
+ * server listing only every few seconds, so BC_GAMESPY_RATE_PER_IP leaves plenty of
+ * room for several players behind one address, and BC_GAMESPY_RATE_GLOBAL for a full
+ * public browse list, while still holding the server's worst-case reflected output to a
+ * small, bounded rate. */
+bool bc_gamespy_rate_allow(bc_gamespy_rate_t *r, u32 ip, u32 now_ms)
+{
+    if (now_ms - r->global_win >= BC_GAMESPY_RATE_WINDOW_MS) {
+        r->global_win = now_ms;
+        r->global_count = 0;
+    }
+    if (r->global_count >= BC_GAMESPY_RATE_GLOBAL)
+        return false;
+
+    unsigned s = (unsigned)ip % BC_GAMESPY_RATE_SLOTS;
+    if (r->ip[s].ip != ip || now_ms - r->ip[s].win >= BC_GAMESPY_RATE_WINDOW_MS) {
+        r->ip[s].ip = ip;
+        r->ip[s].win = now_ms;
+        r->ip[s].count = 0;
+    }
+    if (r->ip[s].count >= BC_GAMESPY_RATE_PER_IP)
+        return false;
+
+    r->ip[s].count++;
+    r->global_count++;
+    return true;
+}
+
 /* The value of "\key\" in a query, if it is there: the key needs both backslashes. */
 static const char *value_of(const u8 *query, int len, const char *key, int *value_len)
 {
@@ -78,6 +106,19 @@ bool bc_gamespy_is_secure(const u8 *data, int len)
 {
     int vlen = 0;
     return value_of(data, len, "secure", &vlen) != NULL;
+}
+
+/* True if the query asks for any part of the large server report. A bare secure challenge
+ * (the master handshake) asks for none of these; only that tiny reply may skip the reply
+ * rate limit. Keys mirror the ones bc_gamespy_answer builds a report from. */
+bool bc_gamespy_asks_report(const u8 *data, int len)
+{
+    static const char *const keys[] = { "basic", "info", "rules", "players",
+                                        "status", "packets", "echo" };
+    int vlen = 0;
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+        if (value_of(data, len, keys[i], &vlen) != NULL) return true;
+    return false;
 }
 
 int bc_gamespy_extract_secure(const u8 *data, int len,
@@ -165,8 +206,14 @@ static void gs_players(gs_answer_t *a, const bc_server_info_t *info)
 
     part[0] = '\0';
     for (int i = 0; i < info->player_count && i < BC_MAX_PLAYERS; i++) {
+        /* A player picks their own name; a backslash in it would otherwise split the
+         * QR1 reply and let them forge fields like numplayers or hostname. Strip the
+         * delimiter and control bytes only -- accents, colour codes and the rest of a
+         * normal name come through byte for byte. */
+        char safe[sizeof(info->player_names[0])];
+        bc_gamespy_sanitize_name(safe, sizeof(safe), info->player_names[i]);
         int n = snprintf(part + used, sizeof(part) - (size_t)used,
-                         "\\player_%d\\%s", i, info->player_names[i]);
+                         "\\player_%d\\%s", i, safe);
         if (n < 0 || used + n >= (int)sizeof(part)) break;
         used += n;
     }

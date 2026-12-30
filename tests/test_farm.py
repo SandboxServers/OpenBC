@@ -3068,6 +3068,22 @@ def test_bot_fight_limits():
             owner="", priority=0, machine="", wait=False)) in (None, 0)
 
 
+def test_bot_fight_captains():
+    """A ship named for a mission asks for the server's own captains in it: the server is
+    started with them and its mission, and they are counted by its log."""
+    assert bot_fight.mission_of("mission3") == 3
+    assert bot_fight.mission_of("galaxy,warbird") is None
+    server, _ = bot_fight.commands("b", "o", 1, 1, 8, "mission3", 60)
+    assert server[server.index("--captains") + 1] == "8"
+    assert server[server.index("--config") + 1] == os.path.join("o", "server.toml")
+    assert server[server.index("--data") + 1] == os.path.join("b", "data", "vanilla-1.1")
+    assert os.path.isabs(server[server.index("--manifest") + 1])
+    assert "--captains" not in bot_fight.commands("b", "o", 1, 1, 8, "galaxy", 60)[0]
+    said = "slot=1 player name: Captain Arden\nslot=2 player name: Ann\n" \
+           "slot=1 player name: Captain Arden\n"
+    assert bot_fight.captains_flew(said, 8) == 1
+
+
 def test_load_limits():
     """A drawn job starts beside no more than the machine has shown, and a run it was too
     slow for is marked and flown again, twice at most."""
