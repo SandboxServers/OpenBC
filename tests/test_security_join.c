@@ -12,13 +12,15 @@
 #include "openbc/peer.h"
 #include "openbc/reliable.h"
 
-static bc_peer_t a_peer(peer_state_t state, bool captain, u32 state_time)
+/* The third argument is when the file-check rounds began; the deadline counts from there
+ * (join_start), a field of its own so the file-box timer on state_time cannot move it. */
+static bc_peer_t a_peer(peer_state_t state, bool captain, u32 join_start)
 {
     bc_peer_t p;
     memset(&p, 0, sizeof(p));
     p.state = state;
     p.captain = captain;
-    p.state_time = state_time;
+    p.join_start = join_start;
     return p;
 }
 
