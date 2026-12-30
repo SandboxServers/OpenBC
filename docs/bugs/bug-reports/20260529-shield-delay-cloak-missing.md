@@ -94,8 +94,8 @@ t=X+6  Shield-enable event fires: shields go active
 
 ### STBC RE memos
 
-- `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\gameplay-mid-cloaking-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\cloaking-state-machine.md`
+- `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/gameplay-mid-cloaking-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/cloaking-state-machine.md`
 
 The validation memo resolved both CloakTime (5.0f, not 3.0f as OpenBC originally assumed)
 and ShieldDelay (1.0f) from the .rdata constants. Both constants are independently
@@ -198,8 +198,8 @@ Matches stock behavior.
 
 ## Cross-References
 
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\gameplay-mid-cloaking-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\cloaking-state-machine.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\shield-system.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\combat-mechanics-re.md`
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/gameplay-mid-cloaking-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/cloaking-state-machine.md`
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/shield-system.md`
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/combat-mechanics-re.md`
 - Related bug: `20260220-shield-flicker-and-collision-damage.md` (shield-side replication issues)
