@@ -61,6 +61,9 @@ def main():
           told(messages() + messages(player="2"), messages() + messages(player="2", answer="ab"),
                ("1", "2")),
           (0, 1))
+    two = join(messages(player="0") + messages(player="1"))     # wire_view's numbers
+    check("unless named, the lab's two players are expected",
+          differences(two, two), ([], []))
     print(f"{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
