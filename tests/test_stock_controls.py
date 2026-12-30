@@ -1238,6 +1238,22 @@ def test_tractor_announced():
         write("server")
         check("no beam at all", said(), None)
 
+    step = {"alpha": {"ships": {"Alpha": {"gear": "tractor=1/1 alert=2"},
+                                "Beta": {"gear": None}}}}
+    check("the beam alone is compared", stock_controls.seen(step, "alpha", "beam"),
+          {"Alpha's tractor": "1/1"})
+
+
+def test_orders_name_one_system():
+    """A system's name is one word in an order, with _ for its spaces: a name in two words
+    damages nothing, which towhurt 2 was flown with."""
+    for name, versions in stock_controls.scenes.SCENES.items():
+        for step in versions[-1]["steps"]:
+            words = step["do"].split()
+            words = words[1:] if words[0] in ("host", "beta", "gamma") else words
+            if words[0] == "condition":
+                assert len(words) == 4, f"{name}: {step['do']}"
+
 
 def main():
     # A hundred scenes and the cases take minutes in a row
@@ -1485,6 +1501,7 @@ def checks(verdicts, by_scene):
     test_bot_seat()
     test_known_differences()
     test_tractor_announced()
+    test_orders_name_one_system()
     results.append(True)
 
     test_ineligible_repeats()

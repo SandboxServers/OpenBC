@@ -1,4 +1,4 @@
-# TRACT-01: The towing beam takes a ship straight ahead or astern and no other, as on the original.
+# TRACT-01: The towing beam fires at the same places as on the original: at those tried, straight ahead and astern close by and at no other.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-01
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-towedge: target at twelve places; on both servers the beam fires only at 20 units ahead and astern, not at 45 degrees, abeam, above, below, or from 100 units off; with no target it does not fire. 10 runs each. The pull moved the target about 2 units in every run where the beam was told to the others and in none where it was not, to the same place on both. towfar: fires at 78. To do: the arc edges and the longest distance exactly; a blocked line is in TRACT-07. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towedge 9 of 10 on the original, 7 of 10 on ours
+towedge: target at twelve places; on both servers the beam fires only at 20 units ahead and astern, not at 45 degrees, abeam, above, below, or from 100 units off; with no target it does not fire. 10 runs each. The pull moved the target about 2 units in every run where the beam was told to the others and in none where it was not, to the same place on both. towfar: fires at 78. To do: the arc edges and the longest distance exactly; a blocked line is in TRACT-07. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towedge 9 of 10 on the original, 7 of 10 on ours. Judged by the tool: paths and whether each holder's beam is on. Where it fired and what it hit were also read by hand
 
 **Finding:** checked
 

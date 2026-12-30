@@ -1110,7 +1110,7 @@ def needed(event, side):
     return [(name, "at", True) if what == "moves" else (name, "gear", False)]
 
 
-SHIP_LOOKS = ("gear", "hurt", "lost", "place")     # what of a look is read off a ship
+SHIP_LOOKS = ("gear", "hurt", "lost", "place", "beam")  # what of a look is read off a ship
 
 
 def round_over(runs, i, side):
@@ -1126,7 +1126,8 @@ def missing(rules, there, runs, i):
         if round_over(runs, i, side):
             continue
         want = [(name, field, False) for name in there[i] for field, needs in
-                (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
+                (("at", True), ("gear", "gear" in look or "beam" in look),
+                 ("hull", "hurt" in look),
                  ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
         want += [w for event in rules[i]["events"] for w in needed(event, side)
                  if w[0] in there[i]]
@@ -1271,6 +1272,11 @@ def seen(step, side, look, before=None):
                     value = ",".join(p if i == ANNOUNCED.get(name) or p == "-" else
                                      p.lstrip("-") for i, p in enumerate(value.split(",")))
                 out[f"{name}'s {key}"] = value
+    if "beam" in look:          # the tractor beam alone, without the rest of the gear
+        for name, ship in s["ships"].items():
+            for word in (ship["gear"] or "").split():
+                if word.startswith("tractor="):
+                    out[f"{name}'s tractor"] = word[len("tractor="):]
     if "scores" in look:
         for name, values in tally(s).items():
             # Who is on the list. What the points are is measured.
@@ -2205,6 +2211,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None)
             print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
+    # A tractor scene is about its beam, whatever its steps ask to be looked at.
+    if (name or about[0]["scene"]).startswith("tow"):
+        rules = [{**rule, "look": f"{rule['look']} beam".strip()} for rule in rules]
     if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
         told = [announced(steps, kind) for steps in runs]
         if told[-1] is None:

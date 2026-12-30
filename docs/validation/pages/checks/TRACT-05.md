@@ -1,4 +1,4 @@
-# TRACT-05: A player in multiplayer cannot push with a tractor beam: the beam only tows.
+# TRACT-05: In the stock game a player in multiplayer cannot push with a tractor beam: the beam only tows.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-05
 
