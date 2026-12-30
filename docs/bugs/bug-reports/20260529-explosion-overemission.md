@@ -152,7 +152,7 @@ clients echoing server-sent 0x29 back, or a mod behavior).
 
 ### STBC RE memo
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
 — Section 3 ("Explosion / Death Path Catalog"):
 
 > **Opcode 0x29 Explosion is ONLY sent during catch-up replay**, never as per-tick
@@ -238,7 +238,7 @@ ongoing area-effect damage.
 ## Cross-References
 
 - **Pass 1 memo (source of truth)**:
-  `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
+  `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
   (Section 3: "Explosion / Death Path Catalog")
 - Related bug: `20260529-per-handler-relay-cascade.md` — this bug supersedes the
   Phase 4 framing in that bug report
