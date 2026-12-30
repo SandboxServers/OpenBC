@@ -693,6 +693,8 @@ def run(a):
                 answer = "left"
             elif words[0] == "stall":       # stall NAME SECONDS: its game stands still
                 import stock_door           # it imports what imports us
+                sides[words[1].lower()].order(ping=1)
+                watch(3)
                 stock_door.freeze(sides[words[1].lower()], float(words[2]))
                 step["woke"] = game_clock.now()     # the watch is after it
                 answer = "stalled"

@@ -36,6 +36,7 @@
 #   shots=1       on a flying client: every torpedo and pulse in its set, at every tick
 #   senses=1      on a flying client: how far its sensors reach and what they see of
 #                 every other ship, once a second
+#   ping=1        on a client: once a second, how long since it last heard the host
 #   act=N WHAT    do one thing a player can do, once for every new N: see Act()
 # "do" and "target" may be changed while the game runs. What happens is kept in
 # the [Pilot Log] section of pilot.cfg, the last LINES lines of it;
@@ -54,7 +55,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots", "senses", "alter")
+         "shots", "senses", "alter", "ping")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -122,12 +123,26 @@ def State(sNew):
 g_sLink = ""
 
 
+g_iPing = 0
+
+
+def Ping(pNetwork):
+    global g_iPing
+    iNow = int(time.time())
+    if iNow != g_iPing:
+        g_iPing = iNow
+        Log("ping", "status %d, heard the host %.1f s ago" % (
+            pNetwork.GetConnectStatus(), pNetwork.GetTimeElapsedSinceLastHostPing()))
+
+
 def Link():
     global g_sLink
     pNetwork = App.g_kUtopiaModule.GetNetwork()
     if pNetwork is None or App.IsNull(pNetwork):
         sNew = "none"
     else:
+        if Order("ping", ""):
+            Ping(pNetwork)
         sNew = "status %d, boot reason %d, host %d" % (
             pNetwork.GetConnectStatus(), pNetwork.GetBootReason(), pNetwork.GetHostID())
     if sNew != g_sLink:
