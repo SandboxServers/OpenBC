@@ -853,10 +853,14 @@ static void maybe_warp(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     b->shields_seen = shields;
 
     bc_ship_state_t *st = &b->ship.st;
-    bool people_here = false;
-    for (int i = 0; i < RC_MAX_SHIPS && !people_here; i++)
-        people_here = is_person(&b->world.ships[i]) &&
-                      place_of(&b->world.ships[i], false) == st->place;
+    bool people_here = false, people = false;
+    for (int i = 0; i < RC_MAX_SHIPS && !people_here; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (!is_person(s)) continue;
+        people = true;
+        people_here = place_of(s, false) == st->place;
+    }
+    if (!people) people_here = true;            /* nobody to go to: it does not wait */
     if (!bot_warp_time_to_go(&b->stay, people_here, bot_mind_roll(&b->mind, 30000), now) ||
         !bot_warp_able(&b->ship) ||
         bc_world_in_nebula(&g_map, st->place, st->pos, b->ship.cls->radius)) return;
