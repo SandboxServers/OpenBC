@@ -624,6 +624,22 @@ def the_draws_hang_on_nothing_else():
     return True
 
 
+def a_lost_games_last_word_is_kept():
+    with tempfile.TemporaryDirectory() as out:
+        said = [["1", "100.5", "message", "7"]]
+        player = argparse.Namespace(
+            log=os.path.join(out, "watcher.log"),
+            game=argparse.Namespace(last=lambda kind: said[-1] if said else None))
+        table = os.path.join(out, "lost.tsv")
+        word = long_run.note_lost(table, "watcher", player)
+        said.clear()
+        long_run.note_lost(table, "second", player)
+        got = campaign_session.lost(out)
+        return (word == "100.5" and [(x["who"], x["log"], x["last word"]) for x in got] ==
+                [("watcher", "watcher.log", "100.5"), ("second", "watcher.log", "-")]
+                and float(got[0]["noticed"]) > 0)
+
+
 def shots_shown_are_counted_a_client():
     with tempfile.TemporaryDirectory() as out:
         with open(os.path.join(out, "watcher.log"), "w", encoding="latin-1") as f:
@@ -697,6 +713,7 @@ def main():
             ("every kind of session comes up", every_kind_of_session_comes_up_and_pairs()),
             ("half the sessions' captains finish", half_the_sessions_captains_finish()),
             ("half of ours have the server's captains", half_of_ours_have_the_servers_captains()),
+            ("a lost game's last word is kept", a_lost_games_last_word_is_kept()),
             ("the draws hang on nothing else", the_draws_hang_on_nothing_else()),
             ("shots shown are counted", shots_shown_are_counted_a_client())]
     for name, ok in more:
