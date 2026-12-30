@@ -54,7 +54,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "hosts", "secret", "called", "collisions", "draws", "apart", "dialog", "nones",
+         "join", "collisions", "draws", "apart", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock")
 g_dOrders = {}
 g_iLine = 0
@@ -388,30 +388,6 @@ class Escape:
         return 1
 
 
-# With "hosts": the player's own game is the server, as the menus make one: Host
-# Game, LAN, not dedicated, a password, Start.
-def HostGame(pMenus):
-    if g_iJoin == 1:
-        pMenus.g_pHostButton.SendActivationEvent()
-        Joined("host")
-    elif g_iJoin == 2:
-        pMenus.g_pHostDedicatedButton.SetChosen(0)
-        pMenus.g_pHostLanButton.SendActivationEvent()
-        for pInput, sText in ((pMenus.g_pHostPasswordInput, Order("secret", "")),
-                              (pMenus.g_pClientNameInput, Order("called", "Alpha"))):
-            pText = App.TGString()
-            pText.SetString(sText)
-            pPane = App.TGPane_Cast(pInput.GetNthChild(0))
-            App.TGParagraph_Cast(pPane.GetNthChild(0)).SetStringW(pText)
-        App.g_kConfigMapping.SetTGStringValue("Multiplayer Options", "Player Name", pText)
-        Joined("lan")
-    elif g_iJoin == 3:
-        if not pMenus.g_pHostLanButton.IsChosen() or pMenus.g_pHostInternetButton.IsChosen():
-            return
-        pMenus.g_pHostStartButton.SendActivationEvent()
-        Joined("start")
-
-
 # What the game found says in the other columns of its row, as the player reads it.
 def Listed(pMenus):
     lCells = []
@@ -435,9 +411,7 @@ def Join():
     import MainMenu.mainmenu
     import Multiplayer.MultiplayerMenus
     pMenus = Multiplayer.MultiplayerMenus
-    if g_iJoin > 0 and Order("hosts", "") == "1":
-        HostGame(pMenus)
-    elif g_iJoin == 0:
+    if g_iJoin == 0:
         # Nothing happens while the main menu is not up yet: ask again every five seconds.
         if pMenus.g_pClientButton is not None:
             Joined("menu")
@@ -646,9 +620,7 @@ def Pilot():
         g_bPlaced = 0
         iShip = string.atoi(Order("ship", "0"))
         pSet = Multiplayer.MissionShared.g_pStartingSet
-        # A player who hosts has no set yet: their own Start makes it.
-        bNone = pSet is None or App.IsNull(pSet)
-        if iShip == 0 or (bNone and Order("hosts", "") != "1"):
+        if iShip == 0 or pSet is None or App.IsNull(pSet):
             State("choosing a ship")
             return
         Finish(pMenus, iShip)

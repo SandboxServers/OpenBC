@@ -194,7 +194,8 @@ static void usage(const char *prog)
         "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     shots aimed at it or fired within 60 units are heard, and\n"
+        "                     its player is told so, once.\n"
         "                     These and its own still use it up. A game that used up\n"
         "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");
@@ -422,17 +423,6 @@ static int players_present(void)
     return n;
 }
 
-
-/* Theirs was taken from the clock as it stood when they joined: they join again. */
-static void restart_captains(void)
-{
-    const int seats = bc_captains_seats();
-    if (seats <= 0) return;
-    bc_captains_change(seats);
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
-            bc_handle_peer_disconnect(i, false);
-}
 
 /* Precedence: command line, then environment, then server.toml. */
 static const char *told_as(const char *arg, const char *env, const char *file)
@@ -1527,14 +1517,10 @@ int main(int argc, char **argv)
             u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
-            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, bc_people_present());
-            bc_game_clock_restarted(dropped);
-            if (dropped > 0.0f) restart_captains();
-            const f32 before = g_game_time;
-            g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
-            bc_hold_round_clock(before, g_game_time, dropped);
+            const f32 dropped = bc_tick_game_clock(&match_clock, now - last_tick);
             tick_counter++;
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
+            if (dropped > 0.0f) bc_restart_captains();
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             bc_rotation_tick();

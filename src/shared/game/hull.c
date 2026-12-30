@@ -588,6 +588,8 @@ static f32 reach_of(const bc_hull_shape_t *h)
     return bc_vec3_len(far) * 1.001f + 0.001f;      /* and a little for the rounding */
 }
 
+#define ROW_KEPT 256         /* cells across a ship; past these each is worked out anew */
+
 /* The corners of one hull in the solid of the other: how many, and the sum of their
  * places, seen from the other. */
 static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *sum)
@@ -600,20 +602,38 @@ static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec
     /* Near the starbase is mostly far from it: a ship inside the ball round it, its
      * cells by the tens of thousands, and nothing of it there. */
     if (!solid_near(in, origin, reach_of(h), count)) return 0;
-    for (int cell = 0; cell < count; cell++) {
-        if (h->filled[cell / 8] == 0) {
-            cell |= 7;
-            continue;
+    /* Two large ships side by side come here with a hundred thousand cells and more, so
+     * what is the same along a row or a layer is worked out once. The sums are taken in
+     * the order of filled_middle and of placing it, and so come out the same to the bit. */
+    const bc_vec3_t size = cell_size(h);
+    const int wide = h->cells[0], deep = h->cells[1];
+    bc_vec3_t across[ROW_KEPT];
+    for (int x = 0; x < wide && x < ROW_KEPT; x++)
+        across[x] = bc_vec3_add(origin, bc_vec3_scale(right, h->low.x + ((f32)x + 0.5f) * size.x));
+    for (int z = 0; z < h->cells[2]; z++) {
+        const bc_vec3_t high = bc_vec3_scale(up, h->low.z + ((f32)z + 0.5f) * size.z);
+        for (int y = 0; y < deep; y++) {
+            const bc_vec3_t along = bc_vec3_scale(fwd, h->low.y + ((f32)y + 0.5f) * size.y);
+            const int row = (z * deep + y) * wide;
+            for (int cell = row; cell < row + wide; cell++) {
+                if (h->filled[cell / 8] == 0) {
+                    cell |= 7;
+                    continue;
+                }
+                if (!filled(h, cell)) continue;
+                const int x = cell - row;
+                bc_vec3_t p = x < ROW_KEPT ? across[x]
+                    : bc_vec3_add(origin, bc_vec3_scale(right,
+                                  h->low.x + ((f32)x + 0.5f) * size.x));
+                p.x = p.x + along.x + high.x;
+                p.y = p.y + along.y + high.y;
+                p.z = p.z + along.z + high.z;
+                const int n = solid_at(in, p);
+                if (n < 0 || !bit(in->solid, n)) continue;
+                *sum = bc_vec3_add(*sum, p);
+                found++;
+            }
         }
-        if (!filled(h, cell)) continue;
-        bc_vec3_t own = filled_middle(h, cell);
-        bc_vec3_t p = bc_vec3_add(origin, bc_vec3_scale(right, own.x));
-        p = bc_vec3_add(p, bc_vec3_scale(fwd, own.y));
-        p = bc_vec3_add(p, bc_vec3_scale(up, own.z));
-        int n = solid_at(in, p);
-        if (n < 0 || !bit(in->solid, n)) continue;
-        *sum = bc_vec3_add(*sum, p);
-        found++;
     }
     return found;
 }

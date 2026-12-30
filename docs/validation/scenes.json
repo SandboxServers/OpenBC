@@ -21055,5 +21055,414 @@
  "placescaptains9": [{"version": 1, "about": "MOTION-09, ours only: one computer captain fights Alpha, who warps to another place of the system and later comes back. What the captain steers and fires at meanwhile.", "setup": {"mission": "Mission1", "map": 9, "captains": 1, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "course Poseidon1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "course Poseidon2", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}]}],
  "placesleave": [{"version": 1, "about": "MOTION-09: Beta quits, then loses the connection, in mid-warp and comes back each time; then the round restarts while Beta is in mid-warp. Where the next ship is in each game.", "setup": {"mission": "Mission1", "map": 8, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 10, "answer": "left", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "join Beta", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea2", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 10, "answer": "gone", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "join Beta", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []}, {"do": "wait", "watch": 25, "answer": "waited", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "", "events": []}]}],
  "warpin8": [{"version": 1, "about": "MOTION-08: in-system warp on map 8 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 8, "Alpha": {"ship": 5, "at": "-600 400 -100", "team": 0}, "Beta": {"ship": 5, "at": "420 400 -100", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Albirea 3", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}],
- "warpin9": [{"version": 1, "about": "MOTION-08: in-system warp on map 9 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 9, "Alpha": {"ship": 5, "at": "-300 -1340 0", "team": 0}, "Beta": {"ship": 5, "at": "800 -1340 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Poseidon 2", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}]
+ "warpin9": [{"version": 1, "about": "MOTION-08: in-system warp on map 9 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 9, "Alpha": {"ship": 5, "at": "-300 -1340 0", "team": 0}, "Beta": {"ship": 5, "at": "800 -1340 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Poseidon 2", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}],
+ "quietshots8": [{"version": 1, "menus": true, "about": "The line about distant shots and the shots on both sides of the mark, the shooter 8 km behind: Beta fires pulse bolts from there at no target, so they fly over and into Alpha, with --named-shots-after at 20. Past the mark they are sent with their sound all the same.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 -46 0", "team": 0}, "limits": {}, "named_after": 20}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: what each game was sent and hit by is counted, and the pictures looked at.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 60, "answer": "taken", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []}]}],
+ "quietshots12": [{"version": 1, "menus": true, "about": "The line about distant shots and the shots on both sides of the mark, the shooter 12 km behind: Beta fires pulse bolts from there at no target, so they fly over and into Alpha, with --named-shots-after at 20. Past the mark they are sent silent.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 -69 0", "team": 0}, "limits": {}, "named_after": 20}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: what each game was sent and hit by is counted, and the pictures looked at.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 60, "answer": "taken", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []}]}],
+ "latejoin2": [
+ {
+  "version": 1,
+  "about": "Mission2: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission2",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
+    "events": []
+   }
+  ]
+ }
+],
+ "latejoin3": [
+ {
+  "version": 1,
+  "about": "Mission3: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission3",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
+    "events": []
+   }
+  ]
+ }
+],
+ "latejoin5": [
+ {
+  "version": 1,
+  "about": "Mission5: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "host hull Starbase 60",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
+    "events": []
+   }
+  ]
+ }
+],
+ "quietshots1900": [{"version": 1, "menus": true, "about": "Where the public servers' mark of 1,900 begins, by the server's records: one stock game among 16 computer captains.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}, "captains": 16, "named_after": 1900}, "players": ["Alpha"], "tolerance": {}, "tolerance_from": "Nothing is compared: the server's log is read.", "steps": [{"do": "do hold", "watch": 2400, "answer": "ordered", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 5, "answer": "taken", "look": "", "events": []}]}]
 }
