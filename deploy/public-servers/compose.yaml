@@ -23,6 +23,7 @@ x-server: &server
     OPENBC_PUBLIC: ${OPENBC_PUBLIC:-no}
     OPENBC_MAPS: ${OPENBC_MAPS-1,2,3,4,5,6,7}          # a new map each round; empty: one map
     OPENBC_LOG_FLOOD_CAP: ${OPENBC_LOG_FLOOD_CAP-yes}
+    OPENBC_NAMED_SHOTS_AFTER: ${OPENBC_NAMED_SHOTS_AFTER-1900}   # silent distant shots; empty: never
     OPENBC_LOG_DAYS: ${OPENBC_LOG_DAYS:-30}   # logs hold players' addresses
     OPENBC_LOG_MB: ${OPENBC_LOG_MB:-1024}     # per server
   env_file:

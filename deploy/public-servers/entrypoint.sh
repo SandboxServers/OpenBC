@@ -23,6 +23,11 @@ knows() {
 [ "${OPENBC_PUBLIC:-no}" = yes ] || set -- "$@" --no-master
 # The maps a round each, by number.
 if [ -n "${OPENBC_MAPS:-}" ] && knows --maps; then set -- "$@" --maps "$OPENBC_MAPS"; fi
+# From this count on, a stock game that has taken in that much gets distant shots silently,
+# so that a long battle ends it much later.
+if [ -n "${OPENBC_NAMED_SHOTS_AFTER:-}" ] && knows --named-shots-after; then
+    set -- "$@" --named-shots-after "$OPENBC_NAMED_SHOTS_AFTER"
+fi
 # A line that repeats is held back, so that a talkative client cannot fill the log.
 if [ "${OPENBC_LOG_FLOOD_CAP:-no}" = yes ] && knows --log-flood-cap; then
     set -- "$@" --log-flood-cap
