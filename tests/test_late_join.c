@@ -149,6 +149,12 @@ TEST(a_warp_takes_the_ship_to_another_place)
     for (int i = 0; i + 9 <= heard->first->len; i++)
         if (memcmp(heard->first->data + i, "\x08" "Albirea1", 9) == 0) at = i;
     ASSERT(at > 0);
+
+    /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
+    p->ship.place = BC_MAX_PLACES;
+    bc_reliable_clear(heard);
+    bc_send_ship_as_it_is(2, 1);
+    ASSERT(heard->first == NULL);
     memset(&g_world, 0, sizeof(g_world));
 }
 
