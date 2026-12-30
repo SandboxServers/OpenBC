@@ -598,8 +598,7 @@ static void identify(bot_mind_t *m, const bot_ship_t *s, const bot_contact_t *ot
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
         if (c->ship.cloaked || entry_of(m, c->ship.object_id) >= 0) continue;
-        if (bc_vec3_dist(s->st.pos, c->ship.pos) >
-            (c->in_nebula ? near * c->nebula_sensors : near)) continue;
+        if (bc_vec3_dist(s->st.pos, c->ship.pos) + c->nebula_far > near) continue;
         m->known[m->known_next].id = c->ship.object_id;
         m->known[m->known_next].sec = 0.0f;
         m->known_next = (m->known_next + 1) % BOT_KNOWN;
@@ -611,7 +610,8 @@ static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t 
     bc_ship_state_t it = { 0 };
     it.pos = c->ship.pos;
     it.cloak_state = c->ship.cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
-    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula, c->nebula_sensors))
+    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula,
+                            bc_vec3_dist(s->st.pos, it.pos) + c->nebula_far))
         return true;
     if (c->ship.cloaked || c->in_nebula || !bc_ship_sees(&s->st, s->cls)) return false;
     int k = entry_of(m, c->ship.object_id);
@@ -746,4 +746,35 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     s->pilot_gate = true;
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
+}
+
+int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
+             const bool *taken)
+{
+    const int at = *dealt % n;
+    if (at == 0) {
+        for (int i = 0; i < n; i++) deck[i] = all[i];
+        for (int i = n - 1; i > 0; i--) {
+            int j = bot_mind_roll(m, i + 1), t = deck[i];
+            deck[i] = deck[j];
+            deck[j] = t;
+        }
+    }
+    for (int i = at; i < n; i++) {
+        if (taken[deck[i]]) continue;
+        const int card = deck[i];
+        deck[i] = deck[at];
+        deck[at] = card;
+        ++*dealt;
+        return card;
+    }
+    int free_ones = 0;
+    for (int i = 0; i < n; i++) free_ones += !taken[all[i]];
+    if (free_ones > 0) {
+        int pick = bot_mind_roll(m, free_ones);
+        for (int i = 0; i < n; i++)
+            if (!taken[all[i]] && pick-- == 0) return all[i];
+    }
+    ++*dealt;
+    return deck[at];
 }

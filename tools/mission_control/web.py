@@ -14,7 +14,7 @@ import time
 import traceback
 import urllib.parse
 
-from . import battle, auth as authmod, views
+from . import scoreboard, battle, auth as authmod, views
 from .actions import Refused
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
@@ -23,15 +23,20 @@ FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascrip
          '/dolls.js': ('dolls.js', 'text/javascript'),
          '/battle.js': ('battle.js', 'text/javascript'), '/seen.js': ('seen.js', 'text/javascript'), '/battle.css': ('battle.css', 'text/css'),
          '/app.css': ('app.css', 'text/css')}
-KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.txt': 'text/plain'}
-FILES.update({'/designs/' + n: ('designs/' + n, KINDS[os.path.splitext(n)[1]])
-              for n in sorted(os.listdir(os.path.join(STATIC, 'designs'))) if os.path.splitext(n)[1] in KINDS})
+KINDS = {'.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.txt': 'text/plain', '.svg': 'image/svg+xml'}
+FILES.update({f'/{d}/{n}': (f'{d}/{n}', KINDS[os.path.splitext(n)[1]]) for d in ('designs', 'log')
+              for n in sorted(os.listdir(os.path.join(STATIC, d))) if os.path.splitext(n)[1] in KINDS})
 OWN = {'now', 'sessions', 'tests', 'fleet', 'campaign', 'code', 'builds', 'progress', 'log', 'state', 'me', 'views',
        'evidence', 'series', 'events', 'signin', 'signout', 'act', 'app', 'dolls', 'designs', 'telemetry', 'battle', 'seen', 'handover', 'ships', 'differences'}
 HEADERS = (('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'), ('X-Frame-Options', 'DENY'),
            ('Referrer-Policy', 'no-referrer'), ('Cross-Origin-Resource-Policy', 'same-origin'),
            ('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"))
+
+
+def part_of(text):
+    """Which part of a long flight is asked for; None for the one shown by itself."""
+    return int(text) if text.isascii() and text.isdigit() and len(text) < 6 else None
 
 
 PATHS = re.compile(r'[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
@@ -61,6 +66,11 @@ def public(snap):
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
     if out.get('findings') is not None:
         out['findings'] = []
+    if out.get('games'):
+        out['games'] = scoreboard.Games.public(out['games'])
+    if out.get('scoreboard'):
+        out['scoreboard'] = dict(out['scoreboard'], sessions=[
+            dict(s, count=scoreboard.unnamed(s['count'])) if s.get('count') else s for s in out['scoreboard']['sessions']])
     report = (out.get('battles') or {}).get('report')
     if report:                                      # the sentences that name no player
         out['battles'] = dict(out['battles'], report=dict(report, findings=report['plain']))
@@ -206,7 +216,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.say(404, {'error': 'no telemetry store is set up'})
             try:
                 since = float(query.get('since', ['-1'])[0])
-                got = app.board.battles.get(query.get('run', [''])[0], round(since, 1) if 0 <= since < 1e7 else -1.0)
+                got = app.board.battles.get(query.get('run', [''])[0], round(since, 1) if 0 <= since < 1e7 else -1.0, part_of(query.get('part', [''])[0]))
             except (ValueError, RuntimeError) as e:
                 return self.say(502, {'error': str(e)[:200]})
             return self.say(200, got if signed else scrub(battle.public(got))) if got else self.say(404, {'error': 'this flight told of no ships'})

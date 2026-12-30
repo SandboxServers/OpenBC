@@ -56,6 +56,7 @@ typedef struct {
     bc_ship_state_t st;           /* object id, position, direction, speed */
     bc_vec3_t push;               /* extra velocity from being hit */
     bc_vec3_t apart;              /* and from easing out of a ship it overlaps */
+    bc_vec3_t spin;               /* and the turn a hit off its middle gave, rad/s */
     bc_vec3_t home;               /* centre of the circle */
     bool dodging, dodge_ahead;    /* too near a ship; it is in front */
     bc_vec3_t dodge;              /* the way clear of it */

@@ -320,7 +320,9 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
 {
     TEL("ship.state", slot, TEL_SHIP(s->instance),
         TEL_N("object", s->object_id), TEL_N("team", s->team_id),
-        TEL_N("alive", s->alive), TEL_DATA("class", cls->name),
+        TEL_N("alive", s->alive),
+        /* A ship's number names another ship in every mod: both are told, a mod's too. */
+        TEL_S("class", cls->name), TEL_N("species", cls->species_id),
         TEL_N("x", s->pos.x), TEL_N("y", s->pos.y), TEL_N("z", s->pos.z),
         TEL_N("fx", s->fwd.x), TEL_N("fy", s->fwd.y), TEL_N("fz", s->fwd.z),
         TEL_N("ux", s->up.x), TEL_N("uy", s->up.y), TEL_N("uz", s->up.z),
@@ -342,9 +344,13 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
         TEL_N("repairing", s->repair_count), TEL_N("torpedo_type", s->torpedo_type));
 
     static char groups[BC_MAX_SUBSYSTEMS][12];     /* the events keep the pointers */
+    static char numbered[BC_MAX_SUBSYSTEMS][12];
     if (!groups[0][0])
-        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
             snprintf(groups[i], sizeof(groups[i]), "group%d", i);
+            snprintf(numbered[i], sizeof(numbered[i]), "system%d", i);
+        }
+    const bool modded = bc_tel_modded();    /* a mod's systems go by number */
     /* In as many rows as the systems need, each naming the ship. */
     enum { ROW = 40 };
     bc_tel_field_t f[ROW + 1];
@@ -354,8 +360,8 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
     if (slots > BC_MAX_SUBSYSTEMS) slots = BC_MAX_SUBSYSTEMS;
     for (int i = 0; i < slots; i++) {
         const bc_subsystem_def_t *def = bc_ship_own_part(cls, i);
-        const char *key = def && def->name[0] ? def->name
-                        : groups[group++];
+        const char *key = !def || !def->name[0] ? groups[group++]
+                        : modded ? numbered[i] : def->name;
         const bc_tel_field_t one = TEL_N(key, s->subsystem_hp[i]);
         f[n++] = one;
         if (n == ROW + 1) {

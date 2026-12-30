@@ -377,8 +377,8 @@ TEST(who_leaves_loses_the_ship_and_the_number)
     static bc_test_client_t stay, leave;
     static leaving_t heard;
     entry_t entry = { 3, 0, 0 };
-    u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
-    memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
+    u8 spawn[3 + sizeof(NOVA_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
+    memcpy(spawn + 3, NOVA_SHIP_DATA, sizeof(NOVA_SHIP_DATA));
     i32 id = bc_make_ship_id(1);
     for (int i = 0; i < 4; i++) spawn[7 + i] = (u8)((u32)id >> (8 * i));
     memset(&heard, 0, sizeof(heard));
@@ -513,12 +513,12 @@ TEST(existing_ships_come_after_the_mission)
     join_order_t got;
     bool net_ok = false, srv_ok = false, first_ok = false, joiner_ok = false;
     int fail = 0;
-    u8 spawn[3 + sizeof(CADY_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
+    u8 spawn[3 + sizeof(NOVA_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 0, 2 };
 
     memset(&srv, 0, sizeof(srv));
     memset(&got, 0, sizeof(got));
     got.mission = got.player_list = got.score = got.ship = got.update = -1;
-    memcpy(spawn + 3, CADY_SHIP_DATA, sizeof(CADY_SHIP_DATA));
+    memcpy(spawn + 3, NOVA_SHIP_DATA, sizeof(NOVA_SHIP_DATA));
 
 #define CHECK(cond) do { \
     if (!(cond)) { \
@@ -533,7 +533,7 @@ TEST(existing_ships_come_after_the_mission)
     CHECK(test_server_start(&srv, JF_PORT + 3, MANIFEST_PATH));
     srv_ok = true;
 
-    CHECK(test_client_connect(&first, JF_PORT + 3, "Cady2", 0, GAME_DIR));
+    CHECK(test_client_connect(&first, JF_PORT + 3, "Nova2", 0, GAME_DIR));
     first_ok = true;
     CHECK(test_client_send_reliable(&first, spawn, (int)sizeof(spawn)));
     test_client_drain(&first, 500);
@@ -707,7 +707,7 @@ cleanup_quiet:
 TEST(players_are_introduced_before_they_are_named)
 {
     static bc_test_client_t c[3];
-    static const char *const names[3] = { "Cady", "Cady2", "Late" };
+    static const char *const names[3] = { "Nova", "Nova2", "Late" };
     bc_test_server_t srv;
     join_news_t news[3];
     bool net_ok = false, srv_ok = false;
@@ -779,13 +779,13 @@ TEST(introductions_and_game_messages_are_acknowledged_separately)
     net_ok = true;
     CHECK(test_server_start(&srv, JF_PORT + 5, MANIFEST_PATH));
     srv_ok = true;
-    CHECK(test_client_connect(&first, JF_PORT + 5, "Cady", 0, GAME_DIR));
+    CHECK(test_client_connect(&first, JF_PORT + 5, "Nova", 0, GAME_DIR));
     first_ok = true;
     test_client_drain(&first, 300);
 
     seen = first.seen_count;
     first.skip_game_acks = first.skip_identity_acks = true;
-    CHECK(test_client_connect(&second, JF_PORT + 5, "Cady2", 1, GAME_DIR));
+    CHECK(test_client_connect(&second, JF_PORT + 5, "Nova2", 1, GAME_DIR));
     second_ok = true;
     test_client_drain(&first, 300);
     CHECK(first.introductions[3] == 1);
