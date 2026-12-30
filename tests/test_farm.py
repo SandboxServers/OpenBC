@@ -2312,6 +2312,20 @@ def test_other_pilot_refused():
                 farm_.order_again(ident)
             again = [v["state"] for k, v in farm_.queue.items() if k.startswith("again-")]
             assert again == ["failed", "queued"], again
+            # Told on the board once a job, until a job of its name is accepted: and
+            # whoever hands one in gets a command that fails.
+            told = [(s["owner"], s["jobs"]) for s in farm_.status()["stuck"]
+                    if s["why"].startswith("refused: ")]
+            assert told == [("o", 1)], told
+            wire.write_json(os.path.join(tmp, "status.json"), farm_.status())
+            os.makedirs(os.path.join(tmp, "inbox"), exist_ok=True)
+            try:
+                farm.hand_in(tmp, [{"job": {"id": "b"}}, {"job": {"id": "a"}}])
+            except ValueError as error:
+                assert "1 of these 2 jobs refused: its pilot" in str(error), error
+                assert "--new-pilot" in str(error) and "other 1 are queued" in str(error)
+            else:
+                raise AssertionError("a refused job was handed in without a word")
         finally:
             scheduler.REFERENCE_PILOT = real
 
