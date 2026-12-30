@@ -89,13 +89,37 @@ static bool ask_list(void)
 /* A player who is not read for long takes late re-sends for news: read while waiting. */
 static bc_test_client_t *g_reading;
 
-/* Until the list names so many, and no longer than this. */
-static bool names_within(int names, int ms)
+/* How many are in the game, captains among them: the server list names only people, so
+ * this goes by the server's log. */
+static int in_game(void)
+{
+    char path[256], line[512];
+    u32 there = 0;
+    snprintf(path, sizeof(path), "server_test_%u%s.log", PORT, test_part_tag());
+    FILE *in = fopen(path, "r");
+    if (!in) return 0;
+    while (fgets(line, sizeof(line), in)) {
+        const char *at;
+        int slot;
+        if (strstr(line, "sent NewPlayerInGame") && (at = strstr(line, "slot=")) != NULL &&
+            sscanf(at, "slot=%d", &slot) == 1 && slot > 0 && slot < 32)
+            there |= 1u << slot;
+        else if (strstr(line, "Player removed") && (at = strstr(line, "(slot ")) != NULL &&
+                 sscanf(at, "(slot %d", &slot) == 1 && slot > 0 && slot < 32)
+            there &= ~(1u << slot);
+    }
+    fclose(in);
+    return ones(there);
+}
+
+/* Until so many are in the game, and no longer than this. */
+static bool in_game_within(int players, int ms)
 {
     for (int waited = 0; waited < ms; waited += 500) {
-        if (ask_list() && g_names == names) return true;
+        if (in_game() == players) return true;
         if (g_reading) test_client_drain(g_reading, 200);
         else Sleep(200);
+        Sleep(300);
     }
     return false;
 }
@@ -117,8 +141,10 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
 
-    CHECK(names_within(CAPTAINS, 30000));
+    CHECK(in_game_within(CAPTAINS, 30000));
+    CHECK(ask_list());
     CHECK(g_people == 0 && g_of == 2);
+    CHECK(g_names == 1);                     /* the server itself, and no captain */
     Sleep(3000);                             /* they make their ships */
 
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear, &first));
@@ -143,7 +169,7 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     b_ok = true;
     test_client_drain(&b, 500);
     CHECK(ask_list());
-    CHECK(g_people == 2 && g_of == 2 && g_names == 16);
+    CHECK(g_people == 2 && g_of == 2 && g_names == 2);
     CHECK(!test_client_connect(&c, PORT, "Cat", 16, GAME_DIR));      /* people are full */
 
     /* A captain is not who may begin the next round: the first person is. */
@@ -170,9 +196,10 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
         snprintf(command, sizeof(command), "pkill -KILL -P %d openbc-bot", (int)srv.pid);
         CHECK(system(command) == 0);
     }
-    CHECK(names_within(1, 3000));            /* Ann alone, without waiting for silence */
-    CHECK(names_within(CAPTAINS + 1, 40000));
-    CHECK(g_people == 1);
+    CHECK(in_game_within(1, 3000));            /* Ann alone, without waiting for silence */
+    CHECK(in_game_within(CAPTAINS + 1, 40000));
+    CHECK(ask_list());
+    CHECK(g_people == 1 && g_names == 1);
     g_reading = NULL;
     test_client_drain(&a, 6000);             /* the new ones make their ships */
     CHECK(first.made >= before + CAPTAINS);
@@ -233,7 +260,7 @@ static int team_mission(int mission, int captains, sides_t *out, int on[2])
     g_test_server_args[3] = count;
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(captains, 30000));
+    CHECK(in_game_within(captains, 30000));
     Sleep(3000);
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, out));
     a_ok = true;
@@ -310,7 +337,7 @@ TEST(captains_are_in_the_region_of_the_map)
     g_test_server_args[3] = "3";
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(3, 30000));
+    CHECK(in_game_within(3, 30000));
     Sleep(3000);                             /* they make their ships */
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_where, &where));
     a_ok = true;

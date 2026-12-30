@@ -84,6 +84,9 @@ List sites running 333networks' software ask `\info\` only, and show `gametype` 
 `maptitle`, or `mapname` where there is none. OpenBC adds both to the `\info\` part (DIFF-29):
 `gametype` is the mode in words, `maptitle` the name of the star system being played.
 
+The original's list reads `player_0` to `player_N` for N players, one name more than the count. OpenBC's own
+captains are neither counted nor named, so people are numbered from 0.
+
 ### Response Termination
 
 - `\final\` marks the end of response data
