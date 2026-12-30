@@ -28,6 +28,7 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
+ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
 UPLOAD = 4e9        # bytes: the largest recording taken (3 campaign hours made 2.1e9)
 UNPACKED = 8e9
 BOOT = ("python.zip", "farm.zip")
@@ -323,6 +324,38 @@ class Farm(lane.SchedulerLane):
                 record.update(state="failed", note="cancelled", ended=int(time.time()))
 
     # Orders from whoever looks after the farm: farm.py, or mission control.
+
+    def drive_room(self, extra=()):
+        """The fullest of the drives recordings go to: {"free gb", "drive", "state"},
+        state "stop", "warn" or "". extra: folders to count besides those in the queue."""
+        folders = {self.folder, *extra, *(r.get("out") for r in self.queue.values()
+                                          if r["state"] in ("queued", "leased"))}
+        least, drive = None, ""
+        for folder in folders:
+            while folder and not os.path.isdir(folder):     # an out not made yet
+                folder, child = os.path.dirname(folder), folder
+                folder = "" if folder == child else folder
+            if folder:
+                free = shutil.disk_usage(folder).free
+                if least is None or free < least:
+                    least, drive = free, os.path.splitdrive(os.path.abspath(folder))[0] or "/"
+        state = "" if least is None or least >= ROOM_WARN else \
+            "warn" if least >= ROOM_STOP else "stop"
+        if state != getattr(self, "room_said", ""):
+            self.room_said = state
+            self.log({"stop": f"ALARM: {drive} has {least / 1e9:.0f} GB free: no recording is "
+                              "taken and no job given out until there is more",
+                      "warn": f"{drive} has {least / 1e9:.0f} GB free: below "
+                              f"{ROOM_STOP / 1e9:.0f} nothing more is taken",
+                      "": "there is room again"}[state])
+        return {"free gb": None if least is None else round(least / 1e9, 1),
+                "drive": drive, "state": state}
+
+    def fits(self, record, size):
+        """Whether a recording of this size may be taken: received and unpacked, it must
+        leave ROOM_STOP free, so that none is ever written half."""
+        now = self.drive_room([record.get("out")])
+        return now["free gb"] is None or now["free gb"] * 1e9 - 2 * size >= ROOM_STOP
 
     def paused(self):
         """{machine: {"why", "since"}}: those given nothing new until resumed."""
@@ -751,7 +784,8 @@ class Farm(lane.SchedulerLane):
                 machine["asked"] = int(now)
             paused = self.paused()      # once for this whole answer
             pause = paused.get(worker)
-            if pause is not None and not pause.get("only"):     # "only": see held_back
+            if self.drive_room()["state"] == "stop" or \
+                    pause is not None and not pause.get("only"):    # "only": see held_back
                 free = {False: 0, True: 0, "bots": 0}
             # caps.json, read as it is now: {machine: {"undrawn": n, "drawn": n}}, fewer at
             # once than it asks for, without touching the machine.
@@ -1024,6 +1058,7 @@ class Farm(lane.SchedulerLane):
         for (owner, _), why in refused.items():     # one handed in twice is one
             stuck[owner, why] = stuck.get((owner, why), 0) + 1
         return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
+                "room": self.drive_room(),
                 "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
 
     def save_queue(self):
@@ -1125,8 +1160,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """A recording: to a file, not to memory, and only a few at once."""
         _, _, _, ident, attempt = self.path.split("/")
         with farm.lock:
-            if not farm.may_send(worker, ident):
+            record = farm.may_send(worker, ident)
+            if not record:
                 return self.refuse(404, (key, nonce))
+            if not farm.fits(record, int(self.headers.get("Content-Length", "0"))):
+                return self.refuse(507, (key, nonce))   # it keeps it and tries again
         if not farm.uploads.acquire(blocking=False):
             return self.refuse(503, (key, nonce))       # it tries again
         kept = farm.path("tmp", f"{worker}-{nonce}.zip")

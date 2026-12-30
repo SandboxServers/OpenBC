@@ -1604,6 +1604,27 @@ def test_the_pauses_are_read_once_however_many_jobs():
         assert len(reads) == 1, reads
 
 
+def test_a_full_drive_is_told_and_takes_nothing():
+    was = scheduler.shutil.disk_usage
+    free = [100e9]
+    try:
+        scheduler.shutil.disk_usage = lambda _: argparse.Namespace(free=free[0])
+        with Round() as r:
+            r.join()
+            r.submit({}, {"scene": "arcs"})
+            r.farm.take_in()
+            record = next(iter(r.farm.queue.values()))
+            assert r.farm.drive_room()["state"] == "" and r.farm.fits(record, 4e9)
+            assert r.farm.status()["room"]["state"] == ""
+            free[0] = 39e9
+            assert r.farm.drive_room()["state"] == "warn" and r.farm.fits(record, 4e9)
+            assert not r.farm.fits(record, 13e9), "it would not leave 15 GB"
+            free[0] = 14e9
+            assert r.farm.status()["room"]["state"] == "stop" and not r.farm.fits(record, 0)
+    finally:
+        scheduler.shutil.disk_usage = was
+
+
 def test_no_undrawn_seat_is_told():
     """A machine that says it has no seats takes no undrawn job; one that says nothing of
     its seats counts as before, and drawn jobs have seats of their own."""
