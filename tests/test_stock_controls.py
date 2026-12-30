@@ -1157,7 +1157,7 @@ def recorded(speed=1, slow=None):
             f.write("1000\t%d\t0\t80\t1\t1\t16\n" % (32 if name == slow else 64) * 9)
         games[-1].began, games[-1].ended = 0.0, 9.0 / speed     # as long as its lines cover
         return games[-1]
-    kept = lab.dedi, lab.client
+    kept = lab.dedi, lab.client, lab.refuse_port
     with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "out")
         sys.argv = ["", folder, "--server", "stock", "--scene", "shields", "--out", out]
@@ -1171,6 +1171,7 @@ def recorded(speed=1, slow=None):
             clock.SPEED = speed
             stock_controls.time = Clock
             clock.now, clock.sleep = Clock.time, Clock.sleep
+            lab.refuse_port = lambda *_: None        # no game, so no port
             lab.dedi = lambda *_, **orders: make("dedi", **orders)
             lab.client = lambda *_, **orders: make("client", **orders)
             with contextlib.redirect_stdout(io.StringIO()):
@@ -1181,7 +1182,7 @@ def recorded(speed=1, slow=None):
             clock.SPEED = 1
             os.environ.clear()
             os.environ.update(environment)
-            lab.dedi, lab.client = kept
+            lab.dedi, lab.client, lab.refuse_port = kept
         steps, about = stock_controls.load(out)
     return [s["what"] for s in steps], about, [g.orders for g in games]
 
