@@ -17500,5 +17500,60 @@
      }
     ]
    }
+  ],
+  "twogone": [
+   {
+    "version": 1,
+    "about": "Three stock players who all come from the server's own address, two of whose games are killed at one instant: whether the third's game stands. Wholly the game's own scripts. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "own address": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 0 0",
+      "team": 0
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0
+     },
+     "Gamma": {
+      "ship": 5,
+      "at": "0 -60 0",
+      "team": 0
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 10,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Gamma",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "kill games Beta Gamma",
+      "watch": 150,
+      "answer": "killed",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

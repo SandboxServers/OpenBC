@@ -600,7 +600,9 @@ def run(a):
             if choosing:
                 orders["ship"] = 0
             beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
-                         "127.0.0.2")
+                         # For a scene that asks: from the server's own address, as
+                         # the first player and every captain of a server come.
+                         "127.0.0.1" if setup.get("own address") else "127.0.0.2")
             if not beta.state("choosing" if choosing else "flying", patience):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             in_now(beta)
@@ -654,7 +656,8 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
-        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")), "127.0.0.3")
+        gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
+                      "127.0.0.1" if setup.get("own address") else "127.0.0.3")
         if not gamma.state("flying", patience):
             raise SystemExit("Gamma got no ship")
         in_now(gamma)
@@ -817,6 +820,16 @@ def run(a):
             elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN]
                 captains(*(int(x) for x in words[1:]))
                 answer = "started"
+            elif words[:2] == ["kill", "games"]:    # kill games NAME...: all at one instant
+                gone = [sides.pop(w.lower()) for w in words[2:]]
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/T", "/F"] + [x for g in gone for x in
+                                   ("/PID", str(g.process.pid))], capture_output=True, check=False)
+                for game in gone:
+                    left.append(game.crashes())
+                    game.__exit__()
+                    games.remove(game)
+                answer = "killed"
             elif what == "kill captains":   # the program our server started for them
                 found = end_children(programs[0].pid, "openbc-bot.exe")
                 answer = "killed" if found else "no captains"
