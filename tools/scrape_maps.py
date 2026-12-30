@@ -11,7 +11,9 @@ what they place. It does run them: only point it at scripts you trust.
 <scripts_dir> has the game's scripts as .py files (Systems/, Multiplayer/).
 <game_dir> is the game's folder. The size of an asteroid comes from its model there.
 
-Writes maps/system-N.json, N being the number of the map in SpeciesToSystem.py.
+Writes maps/system-N.json, N being the number of the map in SpeciesToSystem.py. A map
+of several places (Albirea, Poseidon) has the one players start in there, and each other
+in maps/system-N-K.json, K counting them from 1 in the order of the map's menu.
 """
 import argparse
 import json
@@ -310,10 +312,11 @@ class Scripts:
         return run_import
 
     def system_menu(self):
-        """The menu a map makes says which of its regions the players start in."""
+        """The menu a map makes says which of its regions the players start in, then
+        all there are."""
         top = Anything()
         top.__dict__["Utils"] = Anything()
-        top.Utils.__dict__["CreateSystemMenu"] = lambda name, start, *regions: start
+        top.Utils.__dict__["CreateSystemMenu"] = lambda name, *regions: regions
         return top
 
 
@@ -339,13 +342,27 @@ def asteroid_size(game_dir):
     return surface * MODEL_SCALE, radius * MODEL_SCALE
 
 
-def scrape_map(folder, game_dir, script):
+def regions_of(folder, script):
+    """The places of a map as its menu has them: the one players start in, then all."""
+    return Scripts(folder, Anything()).load("Systems", script, script).CreateMenus()
+
+
+def scrape_region(folder, game_dir, region_script):
     game = Game(asteroid_size(game_dir))
-    scripts = Scripts(folder, game)
-    start = scripts.load("Systems", script, script).CreateMenus()
-    region = scripts.load(*start.split("."))
+    region = Scripts(folder, game).load(*region_script.split("."))
     region.Initialize()
-    return start.split(".")[-1], game.maps[region.GetSetName()], game.fields
+    return region_script.split(".")[-1], game.maps[region.GetSetName()], game.fields
+
+
+def scrape_map(folder, game_dir, script):
+    """The place the players start in."""
+    return scrape_region(folder, game_dir, regions_of(folder, script)[0])
+
+
+def other_places(folder, game_dir, script):
+    """[(name, map, fields)] of the places a player can only warp to."""
+    start, *regions = regions_of(folder, script)
+    return [scrape_region(folder, game_dir, r) for r in regions if r != start]
 
 
 def write_map(path, name, found):
@@ -373,13 +390,16 @@ def main():
     for number, script in species.kSpeciesTuple:
         if not script:
             continue
-        name, found, fields = scrape_map(args.scripts_dir, args.game_dir, script)
-        write_map(os.path.join(out, f"system-{number}.json"), name, found)
-        kinds = [o.kind for o in found.objects]
-        print(f"{number} {name}: " + (", ".join(
-            f"{kinds.count(k)} {k}" for k in sorted(set(kinds))) or "nothing"))
-        for field in fields:
-            print(f"  left out: {field} (the game fills it, not the script)")
+        places = [scrape_map(args.scripts_dir, args.game_dir, script),
+                  *other_places(args.scripts_dir, args.game_dir, script)]
+        for place, (name, found, fields) in enumerate(places):
+            file = f"system-{number}-{place}.json" if place else f"system-{number}.json"
+            write_map(os.path.join(out, file), name, found)
+            kinds = [o.kind for o in found.objects]
+            print(f"{file} {name}: " + (", ".join(
+                f"{kinds.count(k)} {k}" for k in sorted(set(kinds))) or "nothing"))
+            for field in fields:
+                print(f"  left out: {field} (the game fills it, not the script)")
 
 
 if __name__ == "__main__":

@@ -1572,7 +1572,7 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     if (nearest_ship(shooter_slot, from, to, &id, &point))
         slot = find_hit_ship(id);
     g_beam_missed = "reached";
-    if (bc_world_stops(&g_world, from, point, true, &rock)) {
+    if (bc_world_stops(&g_world, g_peers.peers[shooter_slot].ship.place, from, point, true, &rock)) {
         g_beam_missed = "a body is in the way";
         return -1;
     }
@@ -1857,7 +1857,8 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
     bool blind = !bc_ship_sees(&shooter->ship, cls);
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++)
         shooter->ship.phaser_hidden[bank] = blind || bc_world_hides(
-            &g_world, bc_combat_bank_position(&shooter->ship, cls, bank), aim);
+            &g_world, shooter->ship.place,
+            bc_combat_bank_position(&shooter->ship, cls, bank), aim);
 
     bc_combat_phaser_reaches(&shooter->ship, cls, target,
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index));
@@ -1927,7 +1928,8 @@ bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 {
     (void)user_data;
     bool met = nearest_ship(shooter_slot, from, to, out_id, out_point);
-    if (!bc_world_stops(&g_world, from, met ? *out_point : to, false, out_point))
+    if (!bc_world_stops(&g_world, g_peers.peers[shooter_slot].ship.place, from,
+                        met ? *out_point : to, false, out_point))
         return met;
     *out_id = -1;
     return true;
@@ -2067,6 +2069,8 @@ bool bc_world_step(int slot, f32 dt)
     bc_ship_state_t *ship = &peer->ship;
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
+    if (bc_ship_warp_tick(ship, dt))
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
     memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
@@ -2135,6 +2139,7 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 
     if (source_slot >= 0) {
         const bc_peer_t *source = &g_peers.peers[source_slot];
+        if (!bc_same_place(&source->ship, ship)) return "ignored: not in the same place";
         const bc_ship_class_t *other =
             bc_registry_get_ship(&g_registry, source->class_index);
         f32 gap = bc_vec3_dist(source->ship.told.pos, ship->told.pos) - cls->radius -
@@ -2165,6 +2170,23 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     }
     return apply_collision_to_ship(target_slot, force, points,
                                    count > 0 ? count : 1) ? NULL : "no damage";
+}
+
+/* A warp to another place of the map. The message names the region's script, as
+ * "Systems.Albirea.Albirea1", and after it come the place to arrive and the warp time.
+ * The event filter has seen that the length fits the name. */
+static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
+{
+    if (len < 34 || !peer->has_ship || len != 34 + payload[17]) return;
+    const char *name = (const char *)payload + 18;
+    int from = payload[17];
+    while (from > 0 && name[from - 1] != '.') from--;
+    const int to = bc_world_place(&g_world, name + from, payload[17] - from);
+    if (to < 0) return;
+    f32 warp_time;
+    memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
+    bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, g_world.places[to]);
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
@@ -2883,6 +2905,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_START_WARP:
         /* As the original's host: passed on without a look at the drive. That it is
          * working is for the player's own helm to see to (HelmMenuHandlers.py). */
+        note_warp(peer_slot, peer, payload, payload_len);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         break;
 
