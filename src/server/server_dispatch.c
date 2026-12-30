@@ -782,6 +782,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
                                       extra, extra_count < SCORE_CHANGE_ENTRIES
                                                  ? extra_count : SCORE_CHANGE_ENTRIES);
     if (slen > 0) bc_send_to_all(sc, slen, true);
+    bc_note_kill(bc_ms_now());
     for (int i = SCORE_CHANGE_ENTRIES; i < extra_count; i++)
         tell_score(extra[i].player_id);
 
@@ -861,8 +862,9 @@ static i32 g_due[BC_MAX_PLAYERS];
  * minutes and a round later, on the original's server too. A new connection numbers its
  * ships from the start again, and one that meets such a leftover is ignored, its parts'
  * numbers naming the leftover's: a torpedo from it then crashes that client. Leftovers are
- * born at round restarts. So when a seat is given out, and at a restart, whoever was given
- * one of its ships is told to delete it, which does nothing where it is gone already. */
+ * born at round restarts. So when a seat is given out, whoever was given one of its ships
+ * is told to delete it, which does nothing where it is gone already. Not at the restart
+ * itself (see start_new_round). */
 #define SEAT_SHIPS 64           /* past that the highest numbers are let go: a new
                                  * connection comes to the lowest ones first */
 static struct { i32 id[SEAT_SHIPS]; int count; } g_used[BC_SHIP_SLOTS];
@@ -890,10 +892,10 @@ static void send_old_removals(void)
 }
 
 /* Whoever was given one of the seat's ships is to delete it, but for one number. */
-static void remove_old_ships(int slot, i32 but, bool own_too)
+static void remove_old_ships(int slot, i32 but)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-        if ((i == slot && !own_too) || g_peers.peers[i].state < PEER_IN_GAME) continue;
+        if (i == slot || g_peers.peers[i].state < PEER_IN_GAME) continue;
         for (int k = 0; k < g_used[slot].count; k++) {
             if (g_used[slot].id[k] == but || !(g_held[slot][k] >> i & 1u)) continue;
             g_held[slot][k] &= ~(1u << i);
@@ -1010,6 +1012,16 @@ f32 bc_seat_wreck_seconds(int slot)
     return left > 0.0f ? left : 0.0f;
 }
 
+/* An empty server's clock starts over (bc_match_clock_restart_if_idle): the times
+ * kept on it go back with it, or a wreck still burning holds its seat for an hour. */
+void bc_game_clock_restarted(f32 dropped)
+{
+    if (dropped <= 0.0f) return;
+    if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+    for (int s = 0; s < BC_SHIP_SLOTS; s++)
+        if (g_wrecks[s].object_id) g_wrecks[s].gone -= dropped;
+}
+
 void bc_clear_seat_wreck(int slot)
 {
     /* Due if it burns now, or did when the seat was given out: a screen that lags may
@@ -1022,7 +1034,7 @@ void bc_clear_seat_wreck(int slot)
     }
     if (g_clear_wrecks) {
         bc_updates_drop_seat_wrecks(slot);  /* its numbers are being deleted */
-        remove_old_ships(slot, wreck, false);
+        remove_old_ships(slot, wreck);
     }
     g_due[slot] = 0;
 }
@@ -1269,9 +1281,9 @@ static void start_new_round(void)
         if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
     }
     reset_round_for_restart();
-    /* Every ship of the round is gone, and a client can keep one anyway, on the
-     * original's server too: after the restart message, so it has cleared its own. */
-    for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0, true);
+    /* No player's ship is deleted here. Each client clears its own at the restart
+     * message and can keep one anyway, as on the original's server; deleting it after
+     * that message crashed stock clients in their ship display. */
     bc_server_ships_tell_all();
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
@@ -2678,6 +2690,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     /* Dispatch checksum responses to the handshake handler */
     if (opcode == BC_OP_CHECKSUM_RESP) {
         bc_handle_checksum_response(peer_slot, msg);
+        return;
+    }
+
+    if (opcode == BC_OP_FILE_TRANSFER_ACK) {
+        bc_handle_file_received(peer_slot);
         return;
     }
 

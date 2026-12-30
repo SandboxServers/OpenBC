@@ -7,6 +7,9 @@
 #include "openbc/transport.h"
 #include "openbc/opcodes.h"
 #include "openbc/handshake.h"
+#include "openbc/buffer.h"
+#include "openbc/checksum.h"
+#include "openbc/client_fix.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "openbc/game_events.h"
@@ -160,6 +163,150 @@ static void send_checksum_request(int peer_slot, int round)
     }
 }
 
+/* Our own file for the player's game (client_fix.h). Before the first check the game
+ * is asked whether it has it, as we have it; if not it is sent, and the game asks its
+ * player. The first check (round 0) then has the game load it, in the same join.
+ *
+ * Refusing never locks anyone out: a player is offered the file once while the server
+ * runs, so who said Cancel (their game leaves), left the box unanswered, or cannot
+ * write the file gets in the next time without it. */
+enum { FIX_NONE, FIX_ASKED, FIX_OFFERED, FIX_SENT };
+static u8 g_fix[BC_MAX_PLAYERS];
+/* The game showed it has our file, as we have it: its shots are not counted */
+static bool g_has_fix[BC_MAX_PLAYERS];
+
+#define FIX_ANSWER_MS   120000          /* for a person to answer the box */
+#define FIX_REMEMBERED  256             /* players offered it; the oldest go first */
+
+/* By address, stated address and name: two games on one computer share the addresses. */
+static struct { u32 ip, said_ip; bool used; char name[32]; } g_offered[FIX_REMEMBERED];
+static int g_offered_next;
+
+static bool fix_was_offered(int slot)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    for (int i = 0; i < FIX_REMEMBERED; i++)
+        if (g_offered[i].used && g_offered[i].ip == peer->addr.ip &&
+            g_offered[i].said_ip == peer->said_ip &&
+            strncmp(g_offered[i].name, peer->name, sizeof(g_offered[i].name) - 1) == 0)
+            return true;
+    return false;
+}
+
+static void fix_ask(int slot, u8 state)
+{
+    u8 msg[128];
+    /* The whole folder, no name: a game that finds no file of the name asked for
+     * cannot list the folder, and then answers nothing at all. */
+    const char *dir = BC_CLIENT_FIX_DIR;
+    bc_buffer_t b;
+    bc_buf_init(&b, msg, sizeof(msg));
+    if (bc_buf_write_u8(&b, BC_OP_CHECKSUM_REQ) &&
+        bc_buf_write_u8(&b, BC_CLIENT_FIX_ROUND) &&
+        bc_buf_write_u16(&b, (u16)strlen(dir)) &&
+        bc_buf_write_bytes(&b, (const u8 *)dir, strlen(dir)) &&
+        bc_buf_write_u16(&b, 0) &&
+        bc_buf_write_bit(&b, false)) {
+        g_fix[slot] = state;
+        bc_queue_reliable(slot, msg, (int)b.pos);
+        bc_flush_peer(slot);
+    } else {
+        send_checksum_request(slot, 0);
+    }
+}
+
+static void fix_done(int slot)
+{
+    g_fix[slot] = FIX_NONE;
+    send_checksum_request(slot, 0);
+}
+
+/* The answer to fix_ask(): the folder's files, ours among them or not. */
+static void fix_answer(int slot, const bc_transport_msg_t *msg)
+{
+    static bc_checksum_resp_t resp;     /* 266 KB */
+    static u8 text[BC_CLIENT_FIX_MAX];
+    int len = bc_client_fix_text(text, (int)sizeof(text));
+    if (len < 0 || !bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
+        LOG_WARN("handshake", "slot=%d unreadable answer about %s, going on without",
+                 slot, BC_CLIENT_FIX_NAME);
+        fix_done(slot);
+        return;
+    }
+    u32 name = string_hash(BC_CLIENT_FIX_NAME);
+    for (int i = 0; i < resp.file_count; i++) {
+        if (resp.files[i].name_hash == name &&
+            resp.files[i].content_hash == file_hash(text, (size_t)len)) {
+            TEL("clientfix.present", slot, TEL_N("version", 1));
+            LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
+                                  : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
+            g_has_fix[slot] = true;
+            fix_done(slot);
+            return;
+        }
+    }
+    if (g_fix[slot] == FIX_SENT) {
+        LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
+        fix_done(slot);
+        return;
+    }
+    if (fix_was_offered(slot)) {
+        LOG_INFO("handshake", "slot=%d lacks %s and was offered it before: going on without",
+                 slot, BC_CLIENT_FIX_NAME);
+        fix_done(slot);
+        return;
+    }
+
+    static u8 file[BC_CLIENT_FIX_MAX + 128];
+    bc_buffer_t b;
+    bc_buf_init(&b, file, sizeof(file));
+    size_t path = strlen(BC_CLIENT_FIX_PATH);
+    if (!bc_buf_write_u8(&b, BC_OP_FILE_TRANSFER) || !bc_buf_write_u16(&b, (u16)path) ||
+        !bc_buf_write_bytes(&b, (const u8 *)BC_CLIENT_FIX_PATH, path) ||
+        !bc_buf_write_bytes(&b, text, (size_t)len) ||
+        !bc_queue_reliable(slot, file, (int)b.pos)) {
+        fix_done(slot);
+        return;
+    }
+    bc_flush_peer(slot);
+    g_fix[slot] = FIX_OFFERED;
+    g_peers.peers[slot].state_time = bc_ms_now();
+    g_offered[g_offered_next].ip = g_peers.peers[slot].addr.ip;
+    g_offered[g_offered_next].said_ip = g_peers.peers[slot].said_ip;
+    g_offered[g_offered_next].used = true;
+    snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
+             g_peers.peers[slot].name);
+    g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
+    TEL("clientfix.offered", slot, TEL_N("version", 1));
+    LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
+}
+
+/* The game has the file, or could not write it: which, it does not say, so it is asked
+ * once more. */
+void bc_handle_file_received(int slot)
+{
+    if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
+    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    bc_queue_reliable(slot, &completed, 1);
+    TEL("clientfix.received", slot, TEL_N("version", 1));
+    fix_ask(slot, FIX_SENT);
+}
+
+static void say_warnings(u32 now_ms);
+
+/* A box nobody answers would hold the seat for good. */
+void bc_client_fix_tick(u32 now_ms)
+{
+    say_warnings(now_ms);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (g_fix[i] != FIX_OFFERED || g_peers.peers[i].state != PEER_CHECKSUMMING) continue;
+        if ((i32)(now_ms - g_peers.peers[i].state_time) < FIX_ANSWER_MS) continue;
+        LOG_INFO("handshake", "slot=%d did not answer the file box", i);
+        g_fix[i] = FIX_NONE;
+        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
+    }
+}
+
 /* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
 static u32 g_seat_held;
 
@@ -176,7 +323,10 @@ void bc_start_checksums(int slot)
     }
     g_peers.peers[slot].state = PEER_CHECKSUMMING;
     g_peers.peers[slot].checksum_round = 0;
-    send_checksum_request(slot, 0);
+    g_fix[slot] = FIX_NONE;
+    g_has_fix[slot] = false;
+    if (g_torpedo_fix) fix_ask(slot, FIX_ASKED);
+    else send_checksum_request(slot, 0);
 }
 
 /* Identities are kept as they came: three bytes of flags and number, then
@@ -491,6 +641,8 @@ static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
 static u32 g_shots[BC_MAX_PLAYERS];
 static bool g_shot_named[BC_MAX_PLAYERS];  /* told of: it began */
 static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
+static u8 g_warned[BC_MAX_PLAYERS];        /* see warn_of_the_crash() */
+static void forget_warning(int slot);
 
 /* The furthest any game at an address had come when it left. */
 #define SHOT_ADDRESSES 256
@@ -511,6 +663,8 @@ void bc_shots_join(int slot)
      * for the furthest: named too early costs a sound, too late the game. */
     const int at = left_at(g_peers.peers[slot].addr.ip);
     g_shot_named[slot] = false;
+    g_warned[slot] = 0;
+    forget_warning(slot);
     g_shots[slot] = at < 0 ? 0 : g_left_shots[at].shots;
 }
 
@@ -533,8 +687,72 @@ void bc_shots_leave(int slot)
  * bots are no game and get shots as they are, for ever. */
 static bool counts_shots(int slot)
 {
-    return g_named_shots_after >= 0 && !g_peers.peers[slot].captain &&
-           !g_peers.peers[slot].not_the_game;
+    return (g_torpedo_fix || g_named_shots_after >= 0) && !g_has_fix[slot] &&
+           !g_peers.peers[slot].captain && !g_peers.peers[slot].not_the_game;
+}
+
+/* The count after which others' shots come without their sound: what the owner gave,
+ * or with the torpedo fix offered and nothing given, NAMED_WITH_FIX. -1: never. */
+#define NAMED_WITH_FIX 2000
+static int named_mark(void)
+{
+    if (g_named_shots_after == -1 && g_torpedo_fix) return NAMED_WITH_FIX;
+    return g_named_shots_after >= 0 ? g_named_shots_after : -1;
+}
+
+/* A player without the fix is told on screen, twice at most, before their game is
+ * likely to close. Stock games were measured closing after 3,800 to 5,100 shots; the
+ * count here falls short of the game's by up to a seventh. Whether a game was restarted
+ * since its count began cannot be told, so the words hold either way. */
+
+/* A warning is a chat line, the only free text a stock game shows from a server, as a
+ * subtitle of 5 seconds: said WARN_TIMES over, so that it stands long enough to be seen,
+ * and not while a kill's line is likely up. */
+#define WARN_TIMES      3
+#define WARN_APART_MS   5000
+#define WARN_HELD_MS   15000    /* the longest a due line waits for the kills to pause */
+static struct { u8 left; u32 at_ms; } g_warning[BC_MAX_PLAYERS];
+static u32 g_killed_at;
+static bool g_anyone_killed;
+
+static void forget_warning(int slot) { g_warning[slot].left = 0; }
+
+void bc_note_kill(u32 now_ms)
+{
+    g_killed_at = now_ms;
+    g_anyone_killed = true;
+}
+
+static void warn_of_the_crash(int slot)
+{
+    const u8 due = g_shots[slot] >= g_warn_at[1] ? 2 : g_shots[slot] >= g_warn_at[0] ? 1 : 0;
+    if (due <= g_warned[slot] || g_game_ended) return;
+    g_warned[slot] = due;
+    g_warning[slot].left = WARN_TIMES;
+    g_warning[slot].at_ms = bc_ms_now();
+    LOG_INFO("game", "slot=%d warned (%d): %u shots", slot, due, (unsigned)g_shots[slot]);
+    if (bc_tel_on) TEL("shots.warned", slot, TEL_N("shots", g_shots[slot]));
+}
+
+static void say_warnings(u32 now_ms)
+{
+    const bool kill_up = g_anyone_killed && now_ms - g_killed_at < WARN_APART_MS;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!g_warning[i].left || (i32)(now_ms - g_warning[i].at_ms) < 0) continue;
+        if (kill_up && now_ms - g_warning[i].at_ms < WARN_HELD_MS) continue;
+        if (g_peers.peers[i].state < PEER_IN_GAME || g_game_ended) {
+            g_warning[i].left = 0;
+            continue;
+        }
+        u8 chat[160];
+        const int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0),
+            false, g_warned[i] == 1
+                ? "WARNING: your game may close soon. Restart it if you haven't lately."
+                : "WARNING: your game may close very soon. Restart it, unless you just did.");
+        if (len > 0) bc_queue_reliable(i, chat, len);
+        g_warning[i].left--;
+        g_warning[i].at_ms = now_ms + WARN_APART_MS;
+    }
 }
 
 /* One more shot without a name has reached this game. It costs nothing while the player
@@ -543,7 +761,8 @@ static void count_shot(int slot)
 {
     if (!g_peers.peers[slot].has_ship && g_peers.peers[slot].ship.dying_time <= 0.0f) return;
     g_shots[slot]++;
-    if (g_shot_named[slot] || g_shots[slot] < (u32)g_named_shots_after) return;
+    if (g_torpedo_fix) warn_of_the_crash(slot);
+    if (g_shot_named[slot] || named_mark() < 0 || g_shots[slot] < (u32)named_mark()) return;
     g_shot_named[slot] = true;
     LOG_INFO("game", "slot=%d past the mark: %u shots without a name",
              slot, (unsigned)g_shots[slot]);
@@ -605,9 +824,9 @@ void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, 
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         g_shot_owed[i] = false;
         if (g_peers.peers[i].state < PEER_IN_GAME || !counts_shots(i)) continue;
-        if (i != shooter_slot)
+        if (i != shooter_slot && named_mark() >= 0)
             g_shot_owed[i] = !sounds ||
-                             (g_shots[i] >= (u32)g_named_shots_after &&
+                             (g_shots[i] >= (u32)named_mark() &&
                               !concerns(i, shooter_slot, shot->target));
         if (!g_shot_owed[i]) count_shot(i);
     }
@@ -1229,6 +1448,14 @@ void bc_handle_checksum_response(int peer_slot,
     bc_peer_t *peer = &g_peers.peers[peer_slot];
     TEL("checksum.response", peer_slot, TEL_N("round", peer->checksum_round),
         TEL_N("final", peer->state == PEER_CHECKSUMMING_FINAL), TEL_N("len", msg->payload_len));
+    if (g_torpedo_fix && msg->payload_len >= 2 && msg->payload[1] == BC_CLIENT_FIX_ROUND) {
+        if (peer->state == PEER_CHECKSUMMING &&
+            (g_fix[peer_slot] == FIX_ASKED || g_fix[peer_slot] == FIX_SENT))
+            fix_answer(peer_slot, msg);
+        return;
+    }
+    if (peer->state == PEER_CHECKSUMMING && g_fix[peer_slot] != FIX_NONE) return;
+
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */

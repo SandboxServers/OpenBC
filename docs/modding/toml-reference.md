@@ -38,6 +38,7 @@ frag_limit = -1             # Points that end the round, in ten thousands, 1-254
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
 fresh_music = true          # See --no-fresh-music
+torpedo_fix = false         # See --torpedo-fix
 friendly_fire = false       # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)

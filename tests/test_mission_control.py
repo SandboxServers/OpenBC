@@ -10,6 +10,7 @@ import functools
 import gzip
 import http.client
 import http.server
+import importlib.util
 import io
 import ipaddress
 import json
@@ -765,12 +766,28 @@ class Door(unittest.TestCase):
             self.assertRegex(ask(address), 'answered: .* 200 ')
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
-        for size in ('9999', '99999999999', '-5', 'x'):
-            with socket.create_connection(self.server.server_address, timeout=8) as c:
-                began = time.monotonic()
-                c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
-                self.assertIn(b' 403 ', c.recv(100))
-                self.assertLess(time.monotonic() - began, 5)
+        """The server would wait ten minutes for it here, so an answer within two shows that it does not. How
+        long it does wait is the next test's: a busy build machine took more than 5 s for its 2."""
+        with unittest.mock.patch.object(web.Handler, 'timeout', 600):
+            for size in ('9999', '99999999999', '-5', 'x'):
+                with self.subTest(size=size), socket.create_connection(self.server.server_address, timeout=120) as c:
+                    c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
+                    self.assertIn(b' 403 ', c.recv(100))
+
+    def test_how_long_a_body_is_waited_for(self):
+        for each, reads in ((0.5, 4), (0, 1 << 20)):                    # a trickle: 2 s of it; a flood: a megabyte
+            clock, waits, got = [100.0], [], []
+
+            def read1(most):
+                clock[0] += each
+                got.append(1)
+                return b'a'
+            asker = unittest.mock.Mock(unread=99999999999, timeout=600)
+            asker.connection.settimeout, asker.rfile.read1 = waits.append, read1
+            with unittest.mock.patch.object(web.time, 'monotonic', lambda: clock[0]):
+                web.Handler.drain(asker)
+            self.assertEqual((len(got), asker.unread, waits[-1]), (reads, 0, 600))
+            self.assertLessEqual(max(waits[:-1]), 2)
 
     def test_no_path_of_this_pc_without_sign_in(self):
         data = self.ask('GET', '/api/state')[1]
@@ -1453,6 +1470,21 @@ class Build(unittest.TestCase):
                 'telemetry': {'builds': [{'said': 'secret words'}]}}
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
+    def test_the_way_to_main_is_not_shown_without_sign_in(self):
+        snap = {'alarms': [dict(kind='watch', key='clash:security/leak-fix:b', title='security/leak-fix and b change the same function', detail='bc_secret', since=0, view='code'),
+                           dict(kind='broken', key='lost:alpha', title='alpha is not heard from', detail='', since=0, view='fleet')],
+                'thought of later': ['security/leak-fix'], 'now': 5,
+                'repo': {'local': [{'name': 'security/leak-fix', 'commit': 'abc'}]},
+                'unshipped': [{'name': 'security/leak-fix', 'ahead': 3}],
+                'clashes': [{'branches': ['a', 'b'], 'function': 'bc_secret'}]}
+        out = web.public(snap)
+        self.assertNotIn('repo', out)
+        self.assertNotIn('unshipped', out)
+        self.assertNotIn('clashes', out)
+        self.assertNotIn('security', json.dumps(out))
+        self.assertNotIn('bc_secret', json.dumps(out))
+        self.assertEqual((set(out), [a['key'] for a in out['alarms']]), ({'alarms', 'now'}, ['lost:alpha']))      # only what is named goes out
+
 
 class Campaign(unittest.TestCase):
     TEXT = ('start\tpair\tscene\tverdict\n1\tp1\tkill\tDIFFERENT\n2\tp2\tkill\tNO COMPARISON\n# refused\tp2\n'
@@ -1523,6 +1555,104 @@ class Views(unittest.TestCase):
             os.environ.pop('OPENBC_TELEMETRY_STORE', None)
             if was is not None:
                 os.environ['OPENBC_TELEMETRY_STORE'] = was
+
+
+class RealGames(unittest.TestCase):
+    """tools/real_games: what is said of each original game, from the files its pilot and the server leave."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('real_games_view', os.path.join(ROOT, 'tools', 'real_games', 'view.py'))
+        cls.view = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.view)
+
+    def write(self, folder, name, joined, counts, extra=(), handlers=None, frames=()):
+        """A game that begins at 1000, comes in at `joined` and counts every 10 s from then on."""
+        rows = [(1000, 'state', 'started'), (1001, 'nonerefs', 7446), *extra]
+        if joined:
+            rows += [(joined - 1, 'network', 'status 2, host 1'), (joined, 'told', 'Connection completed.  Loading...'), (joined + 1, 'state', 'flying')]
+            rows += [(joined + 2 + 10 * i, 'nonerefs', n, *(() if handlers is None else (handlers, 1))) for i, n in enumerate(counts)]
+            rows += [(joined + 3, 'message', 25, ''), (joined + 4, 'message', 26, ''), (joined + 5, 'message', 26, ''), (joined + 5, 'message', 7, '')]
+        with open(os.path.join(folder, name + '.log'), 'w') as f:
+            f.write(''.join('\t'.join(map(str, (i, *r))) + '\n' for i, r in enumerate(sorted(rows, key=lambda r: r[0]))) + '99\t12')
+        with open(os.path.join(folder, name + '.frames'), 'w') as f:
+            f.write(''.join(f'1000\t60\t0\t60\t0\t900\t{n}\n' for n in frames))
+
+    def record(self, folder, **more):
+        with open(os.path.join(folder, 'run.json'), 'w') as f:
+            json.dump(dict({'scene': 'three 1 abc', 'server': 'ours', 'began': 990, 'ended': 1330, 'openbc_build': 'b1', 'no_draw': '64'}, **more), f)
+
+    def test_three_games_side_by_side(self):
+        with tempfile.TemporaryDirectory() as d:
+            falls = [10000 - 100 * i for i in range(31)]
+            self.write(d, 'alpha', None, (), [(1004, 'network', 'status 2, host 1'), (1005, 'dialog', 'pressed', 'Cancel')], frames=(5000, 4000, 20, 25))
+            self.write(d, 'alpha2', 1020, falls, [(1100, 'state', 'dead'), (1110, 'state', 'flying')], handlers=0, frames=(5000, 4000, 20, 2600, 30))
+            self.write(d, 'beta', 1020, [10459] * 31, [(1005, 'dialog', 'pressed', 'OK')], handlers=4)
+            self.write(d, 'gamma', 1020, [300, 200, 5])
+            open(os.path.join(d, 'gamma.rpt'), 'w').close()
+            with open(os.path.join(d, 'server.log'), 'w') as f:
+                for who, n in (('Alpha', 1), ('Alpha', 3), ('Captain4', 9), ('Beta', 2)):
+                    f.write(f'[1] [INFO ] [net] slot=1 player name: {who}\n' + f'[1] [INFO ] [combat] {who} fired pulse -> Captain7\n' * n)
+                f.write('[1] [INFO ] [combat] Beta fired torpedo (no lock)\n')
+            self.record(d)
+            run = self.view.read(d)
+            refused, falling, kept, gone = run['games']
+            self.assertEqual([g['why'] for g in run['games']], ['refused', 'stayed', 'stayed', 'crashed'])
+            self.assertEqual([g['fix'] for g in run['games']], [None, False, True, None])     # nobody looked: not known
+            self.assertEqual((refused['joined'], refused['line'], refused['seen']), (None, [], None))
+            self.assertEqual(falling['line'][-1][1], 7000)
+            self.assertAlmostEqual(falling['left'], 700, delta=5)                             # 10 a second
+            self.assertEqual((falling['deaths'], falling['stall']), (1, [2.6, 3.0]))           # not the seconds of its start
+            self.assertAlmostEqual(sum(b - a for a, b in falling['aboard']), 291, delta=2)
+            self.assertIsNone(kept['left'])
+            self.assertEqual(gone['line'][-1][1], 5)
+            self.assertEqual(kept['seen'], {'torpedo': 1, 'pulse': 2})
+            self.assertEqual([refused['shots'], falling['shots'], kept['shots'], gone['shots']], [{'torpedo': 0, 'pulse': 1}, {'torpedo': 0, 'pulse': 3}, {'torpedo': 1, 'pulse': 2}, None])
+            self.assertIsNone(run['quiet'])
+            self.record(d, **{'server args': ['--named-shots-after', '2000']})
+            self.assertTrue(self.view.read(d)['quiet'])
+
+    def test_a_count_that_falls_only_with_its_own_ships(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, 'beta', 1020, [10000] * 10 + [9910] * 11 + [9820] * 10, [(1120, 'state', 'dead'), (1125, 'state', 'flying'), (1230, 'state', 'dead'), (1235, 'state', 'flying')], handlers=4)
+            self.write(d, 'gamma', 1020, [10000 - 90 * i for i in range(31)], [(1120, 'state', 'dead'), (1125, 'state', 'flying')], handlers=0)
+            self.record(d)
+            beta, gamma = self.view.read(d)['games']
+            self.assertEqual(beta['falls'], [180, 0])
+            self.assertEqual((beta['left'], round(beta['ships_left'])), (None, 109))
+            self.assertGreater(gamma['falls'][1], 2000)
+            self.assertIsNone(gamma['ships_left'])
+            self.assertGreater(gamma['left'], 0)
+        close = [[t, 1000 - 10 * (t > 50) - 10 * (t > 60)] for t in range(100)]
+        self.assertEqual(self.view.falls(close, [50, 60], 0), [20, 0])                         # none counted twice
+
+    def test_a_recording_is_read_once_and_again_when_it_grew(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, keep = os.path.join(d, 'runs', 'a', 'one'), os.path.join(d, 'state', 'kept.json')
+            os.makedirs(one)
+            self.record(one)
+            runs = self.view.Runs([os.path.join(d, 'runs')], keep)
+            runs.load()
+            self.assertEqual([r for _, r in runs.known.values()], [None])                      # no game in it counted
+            self.write(one, 'beta', 1020, [10459] * 4, handlers=4)
+            runs.load()
+            self.assertEqual(len(runs.known[one][1]['games']), 1)
+            again = self.view.Runs([os.path.join(d, 'runs')], keep)
+            with open(keep) as f:
+                again.known = json.load(f)
+            with unittest.mock.patch.object(self.view, 'read', side_effect=AssertionError('read again')):
+                again.load()
+                self.assertEqual([r['id'] for r in again.look()['runs']], ['a/one'])
+                for _ in range(200):
+                    if not again.busy:
+                        break
+                    time.sleep(.05)
+            self.assertFalse(again.busy)
+            self.assertEqual(len(again.known), 1)
+            told = self.view.Runs([os.path.join(d, 'runs')], told={os.path.join(d, 'runs', 'a'): False})
+            for quiet, says in ((None, {'quiet': False, 'quiet_told': True}), (True, {})):         # a recording's own word goes first
+                self.assertEqual(told.by_hand(one, {'quiet': quiet}), says)
+            self.assertEqual(told.by_hand(one.replace('one', 'two') + 'b', {'quiet': None}), {'quiet': False, 'quiet_told': True})
+            self.assertEqual(told.by_hand(os.path.join(d, 'runs', 'ab', 'one'), {'quiet': None}), {})
 
 
 class SeenBy(unittest.TestCase):

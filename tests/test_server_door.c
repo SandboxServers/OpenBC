@@ -650,11 +650,19 @@ done:
 static bool asks_as_beta(int limit, int differs, bool *seated, bool *stays)
 {
     guest_t a;
-    if (!open_server(limit) || !open_guest(&a)) return false;
+    if (!open_server(limit)) return false;
+    if (!open_guest(&a)) {
+        close_server();
+        return false;
+    }
     ask_in(&a, 1);
     name_in(&a, "Beta");
     const int seat = seat_of_key(1);
-    if (seat < 0) return false;
+    if (seat < 0) {
+        bc_socket_close(&a.sock);
+        close_server();
+        return false;
+    }
     const bc_peer_t *p = &g_peers.peers[seat];
     silent_for(seat, 40000);
     bc_addr_t from = p->addr;

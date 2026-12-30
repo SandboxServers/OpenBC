@@ -39,6 +39,9 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `checksum.response` | server | a checksum answer came | round |
 | `cloak.shields` | server | shields come back after a cloak | active |
 | `cloak.state` | server | a cloak starts, stops or changes | state, why |
+| `clientfix.offered` | server | OpenBC's script is sent to a player's game, which asks them | version |
+| `clientfix.present` | server | a joining game has the script already | version |
+| `clientfix.received` | server | a game answered that the file came | version |
 | `collision.damage` | server | a collision hurt a ship | force, contacts, damage |
 | `collision.report` | server | a client reported a collision | force, contacts, objects |
 | `damage.system` | server | a hit changed a system's health | system, before, after |
@@ -81,6 +84,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |
 | `shots.unnamed` | server | a shot meant to go to a game by name went as a fire message after all: there was no launch to name, or the named object found no room in the player's queue | shots it has had without a name |
+| `shots.warned` | server | a player without the torpedo fix is told on screen that their game may close | shots it has had without a name |
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
 | `ship.lost` | server | a ship was destroyed | class and species number, where, how long it burns |
 | `ship.state` | server | each tick, for each ship | class and species number, motion, hull, shields, batteries, cloak, weapons |
