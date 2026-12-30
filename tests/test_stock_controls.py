@@ -272,6 +272,18 @@ def test_no_list_of_processes_is_no_freeze():
             raise AssertionError("an unlisted family was taken for whole")
 
 
+def test_a_refusal_for_another_reason_is_no_proof():
+    rule = stock_controls.scenes.SCENES["killother"][-1]["steps"][2]
+    by_name = "slot=3 is not a player of ours coming back: server full"
+    at_door = "Server full, refusing 127.0.0.2:1"
+    assert stock_controls.refused_as(rule, "not let in", by_name, "ours") == "not let in"
+    other = stock_controls.refused_as(rule, "not let in", at_door, "ours")
+    assert other != "not let in"
+    assert not stock_controls.turned_away(rule, {"answer": other})   # so: not graded
+    assert stock_controls.refused_as(rule, "not let in", "", "stock") == "not let in"
+    assert stock_controls.refused_as(rule, "joined", at_door, "ours") == "joined"
+
+
 def test_the_round_is_on_only_when_flying():
     row = lambda state, at=10.0: ["1", str(at), "state", state]
     assert stock_controls.round_is_on(row("flying"), 5.0)
@@ -1543,6 +1555,7 @@ def checks(verdicts, by_scene):
     test_a_server_that_waits_is_asked_again()
     test_a_server_that_does_not_go_is_killed()
     test_no_list_of_processes_is_no_freeze()
+    test_a_refusal_for_another_reason_is_no_proof()
     test_the_round_is_on_only_when_flying()
     test_who_is_killed_is_not_there_until_back()
     test_a_game_is_stopped_whole_or_not_at_all()

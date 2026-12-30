@@ -94,6 +94,11 @@ void bc_combat_phaser_reaches(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                               const bc_ship_state_t *target,
                               const bc_ship_class_t *target_cls);
 
+/* A bank's damage, worked out for the ship aimed at (aimed: how far that is, unless the
+ * bank's reach is measured), as it is on another ship the beam meets first, met away. */
+f32 bc_combat_phaser_carried(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                             int bank, f32 damage, f32 aimed, f32 met);
+
 /* Advance the phasers a ship holds on target by dt, and return the damage they
  * do. A bank that works and points at the target fires until its charge is gone,
  * and starts again once it has min_firing_charge. Most ships fire one bank at a
