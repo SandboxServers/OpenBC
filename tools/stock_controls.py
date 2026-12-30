@@ -670,7 +670,8 @@ def run(a):
                     *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *server_rounds(scene),
                     # for flights with and without the early removal of wrecks
-                    *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
+                    *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
+                      or setup.get("keep wrecks") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []),
