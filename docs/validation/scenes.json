@@ -17038,5 +17038,206 @@
      }
     ]
    }
+  ],
+  "thirtytwotry": [
+ {
+  "version": 1,
+  "about": "A try of 32 captains and two stock players, five minutes, the second joining at the second: one keeps one ship far off, the other takes new ships. Our server only. Not graded.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 34,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1
+   },
+   "limits": {},
+   "fresh music": true
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "captains 32 360 10",
+    "watch": 120,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 30,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   }
   ]
+ }
+],
+  "thirtytwo": [
+ {
+  "version": 1,
+  "about": "A try of 32 captains and two stock players, half an hour, the second joining at the tenth: one keeps one ship far off, the other takes new ships. Our server only. Not graded.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 34,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1
+   },
+   "limits": {},
+   "fresh music": true
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "captains 32 1860 10",
+    "watch": 600,
+    "answer": "started",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 30,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 150,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 120,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
 }

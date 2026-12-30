@@ -351,6 +351,26 @@ def children(parent, name, then):
     return found
 
 
+def use_of(pid):
+    """(working set, processor seconds so far) of a process, or None."""
+    import ctypes
+    from ctypes import wintypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+    memory = memory_of(kernel, pid)
+    handle = kernel.OpenProcess(0x0400, False, pid)     # to query
+    if not handle or not memory:
+        return None
+    times = [wintypes.FILETIME() for _ in range(4)]     # created, ended, kernel, user
+    got = kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in times))
+    kernel.CloseHandle(handle)
+    busy = sum(t.dwHighDateTime << 32 | t.dwLowDateTime for t in times[2:]) / 1e7
+    return (memory[0], busy) if got else None
+
+
 def end_children(parent, name):
     """End them, and say how many."""
     def stop(kernel, pid):
@@ -504,6 +524,10 @@ def run(a):
             if "memory" in scenes.SCENES[a.scene][-1]["setup"] and os.name == "nt" \
                     and time.time() - sampled[0] >= 5.0:
                 sampled[0] = time.time()
+                got = use_of(programs[0].pid) if programs and a.server == "ours" else None
+                if got:
+                    with open(path("server.use"), "a", encoding="ascii") as f:
+                        f.write("%.1f\t%d\t%.2f\n" % (sampled[0], got[0], got[1]))
                 for game in games:
                     name = os.path.splitext(os.path.basename(game.frames))[0]
                     for got in children(game.process.pid, "stbc.exe", memory_of):
