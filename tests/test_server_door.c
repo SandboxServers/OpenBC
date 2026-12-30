@@ -123,6 +123,14 @@ static void ask_in(guest_t *g, u8 key)
     take_packets();
 }
 
+/* ask_in, saying another address: another computer behind the same sender. */
+static void ask_saying(guest_t *g, u8 key, u8 last)
+{
+    const u8 msg[] = { 0x03, 15, 0xC0, 0, 0, 127, 0, 0, last, key, 1, 1, 1, 0, 0 };
+    say(g, msg, (int)sizeof(msg), 1);
+    take_packets();
+}
+
 static void ack_system(guest_t *g, u8 seq)
 {
     const u8 msg[] = { 0x01, seq, 0, 0x02 };
@@ -428,9 +436,225 @@ done:
     close_server();
 }
 
-/* Leaving and asking again at once, as a player does who comes straight back. The
- * original's own host is harmed by that within 15 s; ours ends each time with one
- * entry for them and nothing else. */
+/* Seats taken by people: the server's own is one more. */
+static int people(void) { return g_peers.count - 1; }
+
+static void silent_for(int seat, u32 ms)
+{
+    g_peers.peers[seat].last_recv_time = bc_ms_now() - ms;
+}
+
+static int seat_of_key(u8 key)
+{
+    const u32 whole = (u32)key | 0x01010100u;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].connect_key == whole)
+            return i;
+    return -1;
+}
+
+/* The name message a client sends once it has its number. */
+static void name_in(guest_t *g, const char *name)
+{
+    u8 msg[64] = { 0x00, 0, 0xC0, 0, 0, 0, 127, 0, 0, 1 };
+    int len = 10;
+    for (const char *c = name; *c && len < (int)sizeof(msg) - 4; c++) {
+        msg[len++] = (u8)*c;
+        msg[len++] = 0;
+    }
+    msg[len++] = 0;
+    msg[len++] = 0;
+    msg[1] = (u8)len;
+    say(g, msg, len, 1);
+    take_packets();
+}
+
+static bool sent_away(u8 key)
+{
+    const int seat = seat_of_key(key);
+    return seat >= 0 && g_peers.peers[seat].state == PEER_REFUSED;
+}
+
+/* A game that crashed comes back from the same computer with a new port and key, under
+ * its name, to a server full with its own old seat. */
+TEST(a_silent_seat_is_given_to_its_owner_coming_back)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS - 2000);
+    ask_in(&b, 2);                      /* not silent long enough: full */
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) < 0);
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS + 1);
+    ask_in(&c, 3);                      /* seated beyond the limit, to be named */
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(3) >= 0 && people() == 2);
+    name_in(&c, "beta");
+    CHECK(seat_of_key(1) < 0 && people() == 1);
+    CHECK(seat_of_key(3) >= 0 && !sent_away(3) && !g_peers.peers[seat_of_key(3)].one_over);
+    CHECK(strcmp(g_peers.peers[seat_of_key(3)].name, "beta") == 0);     /* no number */
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Another name is another player, whatever the addresses say: nobody leaves for them,
+ * and a full server sends them away. Likewise who gives no name. */
+TEST(another_name_puts_nobody_out)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    silent_for(seat_of_key(1), 30000);
+    ask_in(&b, 2);
+    name_in(&b, "Gamma");
+    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(2));
+    bc_peers_remove(&g_peers, seat_of_key(2));
+    ask_in(&c, 3);
+    name_in(&c, "");
+    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(3));
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Two games on one computer, or two computers behind one router: nobody who is
+ * talking, or says another address, is touched, under the same name or not. */
+TEST(a_living_player_behind_the_same_address_stays)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    ask_in(&b, 2);                      /* a is talking */
+    name_in(&b, "Beta");
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) >= 0 && people() == 2);
+    silent_for(seat_of_key(1), 60000);
+    silent_for(seat_of_key(2), 60000);
+    ask_saying(&c, 3, 9);               /* another computer's own address */
+    name_in(&c, "Beta");
+    CHECK(people() == 3);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Of two silent seats only the one called so goes, not the longer silent one. */
+TEST(of_two_silent_seats_the_one_of_that_name_goes)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Alpha");
+    ask_in(&b, 2);
+    name_in(&b, "Beta");
+    silent_for(seat_of_key(1), 30000);
+    silent_for(seat_of_key(2), 20000);
+    ask_in(&c, 3);
+    name_in(&c, "Beta");
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) < 0 && seat_of_key(3) >= 0);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Late but still there: nobody goes before 15 s of silence. Who has been put out and
+ * speaks again from the old port gets no seat back and costs the one who took it
+ * nothing. */
+TEST(a_late_player_stays_until_15_seconds_and_harms_nobody_after)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS - 1000);
+    ask_in(&b, 2);                      /* a is late, not gone */
+    name_in(&b, "Beta");
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(2) >= 0 && people() == 2);
+    silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS + 500);
+    ask_in(&c, 3);
+    name_in(&c, "Beta");
+    CHECK(seat_of_key(1) < 0 && seat_of_key(2) >= 0 && seat_of_key(3) >= 0);
+    ack_system(&a, 1);                  /* the late one is heard from again */
+    take_packets();
+    CHECK(seat_of_key(1) < 0 && seat_of_key(2) >= 0 && seat_of_key(3) >= 0);
+    CHECK(people() == 2);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Who is never put out: somebody sending from another address, whatever they state,
+ * and the same game asking again from another port (the same key). */
+TEST(another_sender_or_the_same_key_puts_nobody_out)
+{
+    guest_t a;
+    bc_addr_t elsewhere;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    ask_in(&a, 1);
+    const int seat = seat_of_key(1);
+    CHECK(seat >= 0);
+    const bc_peer_t *p = &g_peers.peers[seat];
+    silent_for(seat, 40000);
+    elsewhere = p->addr;
+    elsewhere.ip ^= 0x01000000u;        /* another sender, the same stated address */
+    bc_handle_connect_said(&elsewhere, 0x01010109u, false, p->said_ip);
+    CHECK(seat_of_key(1) == seat && people() == 2);
+    elsewhere = p->addr;
+    elsewhere.port ^= 0x0100;           /* another port, the same game's key */
+    bc_handle_connect_said(&elsewhere, p->connect_key, false, p->said_ip);
+    CHECK(g_peers.peers[seat].state != PEER_EMPTY && people() == 3);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* The score goes with the name to who comes back; nobody else's is touched. */
+TEST(the_returner_keeps_the_score_and_others_keep_theirs)
+{
+    guest_t a, b, c;
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    ask_saying(&b, 2, 9);
+    name_in(&b, "Alpha");
+    const int gone = seat_of_key(1), other = seat_of_key(2);
+    CHECK(gone >= 0 && other >= 0);
+    g_peers.peers[gone].score = 700;
+    g_peers.peers[gone].kills = 2;
+    g_player_scores[other] = 300;
+    silent_for(gone, 20000);
+    ask_in(&c, 3);
+    name_in(&c, "Beta");
+    const int back = seat_of_key(3);
+    CHECK(seat_of_key(1) < 0 && seat_of_key(2) == other && back >= 0 && back != other);
+    CHECK(g_player_scores[back] == 700 && g_player_kills[back] == 2);
+    CHECK(g_player_scores[other] == 300);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    close_server();
+}
+
 TEST(player_who_comes_straight_back_ten_times_leaves_one_entry)
 {
     guest_t a;
@@ -1275,6 +1499,13 @@ TEST_MAIN_BEGIN()
     RUN(between_rounds_refused_after_45_seconds);
     RUN(who_waits_is_not_told_to_the_browser);
     RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(a_silent_seat_is_given_to_its_owner_coming_back);
+    RUN(another_name_puts_nobody_out);
+    RUN(a_living_player_behind_the_same_address_stays);
+    RUN(of_two_silent_seats_the_one_of_that_name_goes);
+    RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
+    RUN(another_sender_or_the_same_key_puts_nobody_out);
+    RUN(the_returner_keeps_the_score_and_others_keep_theirs);
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);
     RUN(silent_player_costs_the_others_nothing);

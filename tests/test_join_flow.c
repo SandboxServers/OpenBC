@@ -322,6 +322,8 @@ typedef struct {
     i32  victim, killer;
     int  removed;           /* 0x14, or a 0x17 that is not a join */
     char order[8];
+    const bc_test_client_t *watched;    /* whose list says who has arrived */
+    int  newcomer_first;    /* number 4 was there before the leaver was said to go */
 } leaving_t;
 
 static void on_leaving(void *ctx, const u8 *p, int len)
@@ -333,6 +335,7 @@ static void on_leaving(void *ctx, const u8 *p, int len)
         if (bc_parse_delete_player_anim(p, len, &ev) &&
             strcmp(ev.player_name, "Leaver") == 0) l->left++;
         what = 'L';
+        if (l->watched) l->newcomer_first = l->watched->introductions[4];
     } else if (p[0] == BC_OP_PYTHON_EVENT && len == 25) {
         l->explosions++;
         what = 'X';
@@ -506,6 +509,79 @@ static void record_join(void *ctx, const u8 *payload, int len)
 /* Stock order: MissionInit, scores, existing ships, the player list, and only then
  * updates for those ships (docs/network-flows/join-flow.md, section 5).
  * A real client crashed on joining when ships came before the mission. */
+/* Ours: a game that crashed is started again and asks from the same computer while its
+ * old seat still stands. After 15 seconds of silence the old player leaves as anybody
+ * does: the others are told, the ship explodes, all before the newcomer is there. It
+ * has a new number, so nothing later takes its ship away with the old one's. */
+TEST(a_silent_player_coming_back_leaves_before_they_arrive)
+{
+    bool net_ok = false, srv_ok = false, stay_ok = false, back_ok = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    static bc_test_client_t stay, gone, back;
+    static leaving_t heard;
+    u8 spawn[3 + sizeof(NOVA_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
+    memcpy(spawn + 3, NOVA_SHIP_DATA, sizeof(NOVA_SHIP_DATA));
+    i32 id = bc_make_ship_id(1);
+    for (int i = 0; i < 4; i++) spawn[7 + i] = (u8)((u32)id >> (8 * i));
+    memset(&heard, 0, sizeof(heard));
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto done; \
+    } \
+} while (0)
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 11, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect_observed(&stay, JF_PORT + 11, "Survivor", 0, GAME_DIR,
+                                       on_leaving, &heard));
+    stay_ok = true;
+    tc_connect_key = 1111;
+    CHECK(test_client_connect(&gone, JF_PORT + 11, "Leaver", 1, GAME_DIR));
+    CHECK(stay.number == 2 && gone.number == 3);
+    CHECK(test_client_send_reliable(&gone, spawn, (int)sizeof(spawn)));
+    test_client_drain(&stay, 500);
+
+    /* From here on nothing comes from the old game; the other one goes on talking. */
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 15500; ) {
+        test_client_drain(&stay, 500);
+        tc_send_low_ack(&stay, 0);
+    }
+    CHECK(heard.order[0] == 0 && stay.goodbyes[3] == 0);
+
+    /* The new game asks, from another port, and gives the same name: the old player
+     * goes first, then the newcomer is there, under a number of its own and no other
+     * name. */
+    heard.watched = &stay;
+    tc_connect_key = 2222;
+    CHECK(test_client_connect(&back, JF_PORT + 11, "Leaver", 1, GAME_DIR));
+    back_ok = true;
+    for (int i = 0; i < 100 && !stay.introductions[4]; i++) test_client_drain(&stay, 50);
+    test_client_drain(&stay, 2300);
+    CHECK(stay.goodbyes[3] == 1);
+    CHECK(strcmp(heard.order, "LXS") == 0);
+    CHECK(heard.left == 1 && heard.explosions == 1 && heard.victim == 3);
+    CHECK(heard.newcomer_first == 0);
+    CHECK(back.number == 4 && stay.introductions[4] == 1 && stay.goodbyes[4] == 0);
+
+done:
+    tc_connect_key = 0;
+    bc_socket_close(&gone.sock);
+    if (back_ok) test_client_disconnect(&back);
+    if (stay_ok) test_client_disconnect(&stay);
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+
+#undef CHECK
+}
+
 TEST(existing_ships_come_after_the_mission)
 {
     static bc_test_client_t first, joiner;
@@ -884,6 +960,7 @@ TEST_MAIN_BEGIN()
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
     RUN(who_leaves_loses_the_ship_and_the_number);
+    RUN(a_silent_player_coming_back_leaves_before_they_arrive);
     RUN(existing_ships_come_after_the_mission);
     RUN(players_are_introduced_before_they_are_named);
     RUN(a_taken_name_is_told_as_it_came_and_then_numbered);

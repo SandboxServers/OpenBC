@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import scenes                                                       # noqa: E402
 
 # What stock_controls.py answers itself, by the order's first word.
-HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
+HARNESS = {"join": {"joined", "not let in"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
            "crowd": {"started"}, "captains": {"started"},
            "query": {"answered"}, "order": {"ordered"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},

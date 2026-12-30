@@ -10,6 +10,22 @@ void bc_handle_connect(const bc_addr_t *from, u32 key);
 /* The same; captain: one of the server's own, known by its secret. */
 void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain);
 
+/* A living client is silent for 5 seconds when idle and 13 while it loads, over 207
+ * recorded games. One silent longer than this, asked for again from where it was, is
+ * taken to be gone. */
+#define BC_REPLACE_SILENT_MS 15000
+
+/* A player's connect, with the address it says it has. Ours: if a seat from the same
+ * sender and the same said address, under another key, has been silent for
+ * BC_REPLACE_SILENT_MS, it leaves first, as any player does: the longest silent, if
+ * several. A seat that is talking is never touched. */
+void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said);
+
+/* A first name is here: if a silent seat of the same computer has it, that player leaves
+ * and this one takes their place. false: this one was seated beyond the limit for that,
+ * the name is another, and they are sent away. */
+bool bc_take_own_seat(int slot);
+
 /* Begin to ask a connected client about its files. */
 void bc_start_checksums(int slot);
 

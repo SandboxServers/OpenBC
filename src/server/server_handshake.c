@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include "openbc/server_state.h"
 #include "server_captains.h"
 #include "openbc/server_send.h"
@@ -325,6 +326,8 @@ void bc_learn_identity(int slot, const u8 *body, int len)
     bool first = peer->keepalive_len == 0;
 
     if (peer->state == PEER_REFUSED) return;
+    /* Still beyond the limit: no name came that is a silent player's. */
+    if (peer->one_over && !bc_take_own_seat(slot)) return;
     if (peer->renamed && !first) return;     /* the old name does not come back */
     if (body && len >= 10) {
         int n = len < room ? len : room;
@@ -1010,6 +1013,82 @@ void bc_handle_connect(const bc_addr_t *from, u32 key)
     bc_handle_connect_as(from, key, false);
 }
 
+static bool same_name(const char *a, const char *b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b)) { a++; b++; }
+    return !*a && !*b;
+}
+
+/* A seat that may be the asker's own from before: sent from the same address, saying the
+ * same address of its own, under another key, and silent long enough. name: and called
+ * so; NULL: whatever it is called, for the name is not known yet. The longest silent. */
+static int silent_seat_of(const bc_addr_t *from, u32 key, u32 said, const char *name,
+                          u32 now)
+{
+    int found = -1;
+    u32 longest = BC_REPLACE_SILENT_MS - 1;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->state == PEER_EMPTY || p->captain || p->connect_key == key ||
+            p->addr.ip != from->ip || p->said_ip != said ||
+            (name && !same_name(p->name, name)))
+            continue;
+        if (now - p->last_recv_time > longest) {
+            longest = now - p->last_recv_time;
+            found = i;
+        }
+    }
+    return found;
+}
+
+/* One seat beyond the limit at a time, see bc_handle_connect_said(). */
+static int g_one_over;
+
+static bool somebody_is_one_over(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].one_over) return true;
+    return false;
+}
+
+/* The name says who is asking, and comes only after a seat is given. So a full server
+ * that may be asked by one of its own silent players seats the asker beyond the limit,
+ * and bc_take_own_seat() decides. With all the seats there are taken it cannot. */
+void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said)
+{
+    const bool known = bc_peers_find(&g_peers, from) >= 0;
+    g_one_over = !captain && !known && seated(false) >= g_info.maxplayers &&
+                 !somebody_is_one_over() &&
+                 silent_seat_of(from, key, said, NULL, bc_ms_now()) >= 0;
+    bc_handle_connect_as(from, key, captain);
+    const int slot = bc_peers_find(&g_peers, from);
+    if (slot >= 0 && !known) {
+        g_peers.peers[slot].said_ip = said;
+        g_peers.peers[slot].one_over = g_one_over != 0;
+    }
+    g_one_over = 0;
+}
+
+bool bc_take_own_seat(int slot)
+{
+    bc_peer_t *peer = &g_peers.peers[slot];
+    const u32 now = bc_ms_now();
+    const int old = peer->captain || !peer->name[0] ? -1
+        : silent_seat_of(&peer->addr, peer->connect_key, peer->said_ip, peer->name, now);
+    if (old >= 0 && old != slot) {
+        LOG_INFO("net", "slot=%d is %s again, silent for %u ms", old, peer->name,
+                 now - g_peers.peers[old].last_recv_time);
+        peer->one_over = false;
+        bc_handle_peer_disconnect(old, false);
+        return true;
+    }
+    if (!peer->one_over) return true;
+    LOG_WARN("net", "slot=%d is not a player of ours coming back: server full", slot);
+    g_stats.boots_full++;
+    bc_boot_peer(slot, BC_BOOT_SERVER_FULL);
+    return false;
+}
+
 void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
 {
     char addr_str[32];
@@ -1038,9 +1117,9 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
     if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
-    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
+    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers + g_one_over)
          ? -1
-         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,
+         : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains + g_one_over,
                                bc_ms_now(), burning);
     if (slot >= 0) g_peers.peers[slot].captain = captain;
     if (slot < 0) {
