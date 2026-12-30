@@ -164,6 +164,17 @@ def test_join_load():
             assert grader.drawn_baseline(about, run) is None, why
         put(halted(l13=1500), pictures=40)
         assert grader.drawn_baseline(about, run) is None, "the picture is not steady after"
+        put(halted(l13=1500))
+        for other in ("alpha", "server"):   # who does not join has no load to leave out
+            for end, text in ((".frames", None), (".log", "0\t109.0\tstate\tstarted\n")):
+                if text is None:
+                    with open(os.path.join(run, "beta.frames"), encoding="ascii") as f:
+                        text = f.read()
+                with open(os.path.join(run, other + end), "w", encoding="ascii") as f:
+                    f.write(text)
+            assert grader.drawn_baseline(about, run) is None, f"{other}'s halt during a join"
+            assert grader.step_halts(run, {}) [other] == 1500
+            os.remove(os.path.join(run, other + ".frames"))
 
 
 def test_untrusted_is_refused():
@@ -208,6 +219,8 @@ def test_paired_only():
     assert grader.paired_verdict(grader.MATCHED, "nosuch", hits) == grader.INCONCLUSIVE
     assert grader.paired_verdict(grader.MATCHED, "shieldraise", hull) == grader.INCONCLUSIVE
     assert grader.paired_verdict(grader.MATCHED, "nosuch", hull) == grader.MATCHED
+    looked = {"steps": [{"do": "fire", "look": "gear hurt"}]}
+    assert grader.paired_verdict(grader.MATCHED, "nosuch", looked) == grader.INCONCLUSIVE
     assert grader.paired_verdict(grader.DIFFERENT, "nosuch", hits) == grader.DIFFERENT
     with tempfile.TemporaryDirectory() as root:
         runs = []
@@ -223,6 +236,26 @@ def test_paired_only():
         with contextlib.redirect_stdout(out):
             verdict = grader.compare(runs[0], runs[1])
         assert verdict == grader.NO_COMPARISON and "same machine" in out.getvalue()
+
+
+def test_crash_on_a_paired_machine():
+    """A crash is confirmed by a run of the same machine, judged as the comparison is."""
+    about = {"machine": "laptop-drawn", "machine trusted": False, "no_draw": None,
+             "speed": None, "scene": "nosuch 1 0", "pictures": {"alpha": 200.0},
+             "halt ms": {"alpha": 100}, "server": "ours", "games crashed": 1}
+    stock = {**about, "server": "stock", "games crashed": 0}
+    with tempfile.TemporaryDirectory() as root:
+        for name, x in (("same", about), ("other", {**about, "machine": "this-pc",
+                                                    "machine trusted": True})):
+            os.mkdir(os.path.join(root, name))
+            with open(os.path.join(root, name, "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]")
+            with open(os.path.join(root, name, "run.json"), "w", encoding="utf-8") as f:
+                json.dump(x, f)
+        for name, verdict in (("same", grader.DIFFERENT), ("other", grader.TO_CONFIRM)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert grader.broke((stock, about), [os.path.join(root, name)],
+                                    "a", "b", True) == verdict, name
 
 
 def test_old_version_is_left_out():
@@ -421,7 +454,7 @@ def test_repeat():
 
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_join_load, test_untrusted_is_refused,
-             test_paired_only,
+             test_paired_only, test_crash_on_a_paired_machine,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
              test_six, test_repeat,
