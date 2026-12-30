@@ -1,1 +1,2 @@
 change,owner,file,landed_when
+--telemetry-tag adds up,docs,src/server/main.c,"""--telemetry-tag"") == 0;"

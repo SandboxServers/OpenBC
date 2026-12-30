@@ -23,6 +23,8 @@ openbc-server --no-master
 - An option that takes a value, given twice with two different values, stops the server:
   `openbc-server: -p is given twice, with two values`. The same value twice is fine. `--master` is the exception:
   each one adds another. `--telemetry-tag` is meant to add up too, but the server refuses a second, different one.
+
+<!-- to revisit when in main: --telemetry-tag adds up -->
 - With two switches that say the opposite, such as `--collision` and `--no-collision`, the last one counts.
 - The order things happen in at start is in [Startup order](startup-contract.md).
 - Paths are read from the folder you start the server in. See [Files and folders](files-and-folders.md).
