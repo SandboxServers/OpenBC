@@ -25457,7 +25457,8 @@
       "team": 0,
       "music": 1,
       "keepnone": 1,
-      "held": 1
+      "held": 1,
+      "events": 1
      },
      "Beta": {
       "ship": 5,
@@ -25465,7 +25466,8 @@
       "team": 0,
       "music": 1,
       "keepnone": 1,
-      "held": 1
+      "held": 1,
+      "events": 1
      },
      "limits": {},
      "named shots": true
@@ -25523,7 +25525,8 @@
       "team": 0,
       "music": 1,
       "keepnone": 1,
-      "held": 1
+      "held": 1,
+      "events": 1
      },
      "Beta": {
       "ship": 5,
@@ -25531,7 +25534,8 @@
       "team": 0,
       "music": 1,
       "keepnone": 1,
-      "held": 1
+      "held": 1,
+      "events": 1
      },
      "limits": {}
     },
@@ -25566,6 +25570,67 @@
       "do": "order Beta hold",
       "watch": 15,
       "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "nonecure": [
+   {
+    "version": 1,
+    "about": "nonequick with the first player's two bridge handlers leaving torpedoes alone; the second player is as it was. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "cure": 1,
+      "keepnone": 1,
+      "events": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "quiet": 1,
+      "keepnone": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 420,
+      "answer": "waited",
       "look": "",
       "events": []
      }

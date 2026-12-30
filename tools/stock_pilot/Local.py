@@ -34,6 +34,7 @@
 #   profile=N     with events=1: between "made" and "torpedo in" of the first N torpedoes,
 #                 every script function called, with None's count
 #   held=1        once a second: the name of its target and its speed
+#   cure=1        once flying: the two bridge menus' handlers return at once for a torpedo
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -63,7 +64,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -623,6 +624,8 @@ def Pilot():
         g_bPlaced = 2
         Alter(pShip, Order("alter", ""))
     State("flying")
+    if Order("cure", "") == "1" and not g_bCured:
+        Cure()
     global g_iProbed
     if Order("probenone", "") == "1" and g_iProbed < 100:
         g_iProbed = g_iProbed + 1
@@ -2100,6 +2103,14 @@ def ProbeNone(pGame, pShip):
     for sName in ("GetName", "GetModuleName", "GetScript", "GetDisplayName"):
         if hasattr(pTorp, sName):
             Probe("torp." + sName, getattr(pTorp, sName), (), 200, 1)
+    import Bridge.ScienceMenuHandlers
+    import Bridge.HelmMenuHandlers
+    Probe("ScienceMenuHandlers.ExitedSet(torp)", Bridge.ScienceMenuHandlers.ExitedSet,
+          (pTorp,), 200, 1)
+    Probe("HelmMenuHandlers.ObjectEnteredSet(torp)",
+          Bridge.HelmMenuHandlers.ObjectEnteredSet, (pTorp,), 200, 1)
+    Probe("HelmMenuHandlers.ExitedSet(torp)", Bridge.HelmMenuHandlers.ExitedSet,
+          (pTorp,), 200, 1)
     try:
         ProbeCreated(pTorp)
     except:
@@ -2141,6 +2152,32 @@ def ProbeNone(pGame, pShip):
         Probe("one call of ship.GetName", pShip.GetName, (), 1, 1)
     Log("probe", "count at the end", sys.getrefcount(None))
     Log("probe", "done", "")
+
+
+# With "cure": the handlers for a changed thing leave torpedoes alone.
+g_bCured = 0
+
+
+class Cured:
+    def __init__(self, pFunction):
+        self.pFunction = pFunction
+
+    def __call__(self, pObject, pEvent):
+        pTorp = App.Torpedo_Cast(pEvent.GetSource())
+        if pTorp is not None and not App.IsNull(pTorp):
+            pObject.CallNextHandler(pEvent)
+            return
+        self.pFunction(pObject, pEvent)
+
+
+def Cure():
+    global g_bCured
+    g_bCured = 1
+    import Bridge.ScienceMenuHandlers
+    import Bridge.HelmMenuHandlers
+    Bridge.ScienceMenuHandlers.PropertyChange = Cured(Bridge.ScienceMenuHandlers.PropertyChange)
+    Bridge.HelmMenuHandlers.HailableChange = Cured(Bridge.HelmMenuHandlers.HailableChange)
+    Log("state", "cured")
 
 
 def Report():
