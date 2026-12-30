@@ -304,6 +304,13 @@ def clock_starts_as_applied(folder):
                 os.environ[name] = value
 
 
+def one_of_each(folder):
+    ours = ["-p", "1", "--no-master", "--max", "8", "--data", "d", "-v"]
+    return (stock_lab.server_words(ours, ["--max", "3", "--no-master", "-v"])
+            == ["-p", "1", "--no-master", "--data", "d", "-v", "--max", "3", "--no-master", "-v"]
+            and stock_lab.server_words(ours, []) == ours)
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
@@ -316,6 +323,7 @@ def main():
              ("a killed runner takes its game along", ends_with_its_runner),
              ("a game's clock start is drawn and repeated", clock_starts),
              ("the start recorded is the one applied", clock_starts_as_applied)]
+    cases.append(("a command line names no option twice", one_of_each))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

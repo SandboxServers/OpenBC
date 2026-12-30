@@ -836,7 +836,8 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
     };
     for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
         char args[128];
-        snprintf(args, sizeof(args), "-p 29989 %s", wrong[i].args);
+        snprintf(args, sizeof(args), "%s%s",
+                 strncmp(wrong[i].args, "-p ", 3) ? "-p 29989 " : "", wrong[i].args);
         ASSERT(refuses(args, wrong[i].says));
     }
 }
@@ -851,6 +852,12 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
     ASSERT(refuses("-p 29989 --password", "--password wants a value"));
     ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
     ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
+    /* One of two values would be lost unsaid; the same one twice loses nothing. */
+    ASSERT(refuses("-p 29989 -p 29988", "-p is given twice, with two values"));
+    ASSERT(refuses("-p 29989 --password one --password=two",
+                   "--password is given twice, with two values"));
+    ASSERT(refuses("-p 29989 -p 29989 --no-lan --no-lan --manifest none.json",
+                   "Failed to load manifest"));
     ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
     /* Taken as the password, not as the option: the run ends at the bad port after it. */
     ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));

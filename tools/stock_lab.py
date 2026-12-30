@@ -458,6 +458,20 @@ def dedi(lab, log, launcher=None, system=3, mission="Mission1", password=None, *
                      log, launcher, system=system, **orders)
 
 
+def server_words(defaults, more):
+    """The defaults of our server's command line, then `more`, without the defaults whose
+    option `more` gives itself: the server refuses one given twice with two values."""
+    out, at = [], 0
+    while at < len(defaults):
+        word = defaults[at]
+        takes = (word.startswith("-") and at + 1 < len(defaults)
+                 and not defaults[at + 1].startswith("--"))
+        if not (takes and word in more and word != "--master"):
+            out += defaults[at:at + 1 + takes]
+        at += 1 + takes
+    return out + list(more)
+
+
 def write_whole(path, data):
     """The file with these bytes, in one step: it is never left cut short."""
     with open(path + ".new", "wb") as f:

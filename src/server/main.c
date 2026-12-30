@@ -263,15 +263,17 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
 /* Refused: a word that is no option, one without its value, or one with an option where
- * its value belongs, a misspelt one ("--password --no-mastre") included. */
+ * its value belongs, a misspelt one ("--password --no-mastre") included; and one given
+ * twice with two values (--master may), where one of them would be lost unsaid. */
 static bool options_known(int argc, char **argv)
 {
-    const char *names[OPTION_COUNT];
+    const char *names[OPTION_COUNT], *had[OPTION_COUNT] = { 0 };
     for (size_t o = 0; o < OPTION_COUNT; o++) names[o] = OPTIONS[o].name;
     for (int i = 1; i < argc; i++) {
-        if (strncmp(argv[i], "--password=", 11) == 0) continue;
+        const bool joined = strncmp(argv[i], "--password=", 11) == 0;
+        const char *word_here = joined ? "--password" : argv[i];
         size_t o = 0;
-        while (o < OPTION_COUNT && strcmp(argv[i], names[o]) != 0) o++;
+        while (o < OPTION_COUNT && strcmp(word_here, names[o]) != 0) o++;
         if (o == OPTION_COUNT) {
             /* Not what follows a '=': that may be a password with its option mistyped. */
             char word[64];
@@ -286,13 +288,19 @@ static bool options_known(int argc, char **argv)
         bool there = i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0;
         for (size_t n = 0; there && n < OPTION_COUNT; n++)
             there = strcmp(argv[i + 1], names[n]) != 0;
+        if (joined) there = true;
         if (!there) {
             fprintf(stderr, "openbc-server: %s wants a value (see --help)%s\n", argv[i],
                     strcmp(argv[i], "--password") != 0 ? "" :
                     "; --password=TEXT takes one that looks like an option");
             return false;
         }
-        i++;
+        const char *value = joined ? argv[i] + 11 : argv[++i];
+        if (had[o] && strcmp(had[o], value) != 0 && strcmp(names[o], "--master") != 0) {
+            fprintf(stderr, "openbc-server: %s is given twice, with two values\n", names[o]);
+            return false;
+        }
+        had[o] = value;
     }
     return true;
 }
