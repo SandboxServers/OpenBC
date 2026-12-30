@@ -314,6 +314,9 @@ static void send_settings_and_gameinit(int peer_slot);
 
 void bc_start_checksums(int slot)
 {
+    /* Mark the start of the checksum phase, so the join-progress deadline
+     * (BC_JOIN_LIMIT_MS) is counted from here and reset on each round. */
+    g_peers.peers[slot].state_time = bc_ms_now();
     /* Our own captains need no look at their files. */
     if (g_peers.peers[slot].captain) {
         g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;
