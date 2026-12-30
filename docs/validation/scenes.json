@@ -61748,5 +61748,173 @@
   ],
   "menus": true
  }
+],
+ "respawnfire": [
+ {
+  "version": 1,
+  "about": "What None's count loses at a game's own new ship while shots are in the air: 60 captains fighting, Alpha with the torpedo fix and Beta without blow themselves up in turn, neither fires. Not graded.",
+  "setup": {
+   "patience": 120,
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 64,
+   "crowd": true,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 6,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 6,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1
+   },
+   "limits": {},
+   "refuses": "Beta",
+   "server args": [
+    "--torpedo-fix"
+   ],
+   "captains": 60
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 10,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 30,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "beta selfdestruct",
+    "watch": 20,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
 ]
 }
