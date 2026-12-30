@@ -767,6 +767,9 @@ def run(a):
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
+        if not scene["players"]:        # a survey by the host alone, in its log
+            surveyed(dedi, setup)
+            return about
         lose = getattr(a, "lose", 0.0)
         faults = link_faults(a)
         if a.link or a.tap or lose or faults:             # the players go through it, the server not
@@ -1239,6 +1242,18 @@ def number(s, name):
         if who == name:
             return int(n)
     return None
+
+
+def surveyed(dedi, setup):
+    """Wait for the host's survey (limits "survey") to be through. setup "until": the
+    species whose box is enough, as the survey of shapes goes on with the next ship;
+    without it, the survey's own "done". "seconds": how long it may take."""
+    until = setup.get("until")
+    last = dedi.wait(lambda f: f[2] in ("shapes", "lines") and f[3] == "done" or
+                     f[2] == "box" and f[3] == until, setup.get("seconds", 1800))
+    if not last:
+        raise SystemExit("the survey did not finish")
+    print(f"survey through: {' '.join(last[2:4])}")
 
 
 def booted_answer(asked, players, said):
