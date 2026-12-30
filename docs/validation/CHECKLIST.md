@@ -62,6 +62,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | JOIN-20 | Join with one changed file in Scripts/Multiplayer. Say OK, then join again and say Cancel | Match question, files sent, answers, reload, admission; for Cancel the clean return | [](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/NetFile.cpp#L1120) | Deviation |
 | JOIN-21 | Launch a slow torpedo, leave, and let another player take the seat before it hits. Repeat with a clean quit and a timeout | Connection, player number, place in the match and ship each end when they do on the original: who gets the kill, the score rows and what becomes of the torpedo |  | In progress |
 | JOIN-22 | Get points, leave, and join again under the same name | Known and wanted: a returning player gets the old score back |  | Deviation |
+| JOIN-23 | A player's game is killed and started again at once while their seat fills the server; and a second game comes from a playing player's address | Who is let in, what each screen lists and sees; nobody who is playing loses their place | [TGNetwork.ReceiveMessages](https://github.com/Belorisa/STBC-DECOMP/blob/778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/TGNetwork.cpp#L1296) | Different |
 
 ## Rules, social play and mission scripts
 

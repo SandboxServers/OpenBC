@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Admission and identity |  |  | 14 | 2 |  | 6 |  | 22 |
+| Admission and identity |  |  | 14 | 3 |  | 6 |  | 23 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -24,6 +24,7 @@
 | [JOIN-22](../checks/JOIN-22.md) | To renew | Measured in paired games | A returning player keeps the old score on ours and starts at zero on the original, which is a decided difference. |
 | [JOIN-08](../checks/JOIN-08.md) | Different | Measured in paired games, not complete | A delayed or repeated ready now looks as on the original, except that after a second one the original sends some notices twice, a fault of its own. |
 | [JOIN-12](../checks/JOIN-12.md) | Different | Measured in paired games, not complete | Straight back, a player harms the original: bogus entries, crashes, newcomers refused; ours takes them back. After a minute both do. Leaving and losing the host end alike. |
+| [JOIN-23](../checks/JOIN-23.md) | Different | Measured in paired games, not complete | Returner to a full server: the original lets them in half-broken, ours refuses until 45 s. A mend is proposed on branch life/rejoin, awaiting the owner. |
 | [JOIN-01](../checks/JOIN-01.md) | In progress | Recorded notes, no paired runs | With two seats both servers take two players and turn away a third with the same text. Larger servers are not compared. |
 | [JOIN-03](../checks/JOIN-03.md) | In progress | Measured in paired games, not complete | Reconnecting from the same address and port behaves alike. Separate addresses, and two players behind one address, are not tried. |
 | [JOIN-15](../checks/JOIN-15.md) | In progress | Measured in paired games, not complete | A full server, a wrong password, a ban and removal by the host are refused or told as by the original; removal is not graded. Other reasons for refusal are still to be tried. |
