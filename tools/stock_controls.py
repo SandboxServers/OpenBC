@@ -857,6 +857,33 @@ def run(a):
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
 TO_CONFIRM = "TO BE CONFIRMED"
+# Not settled, and no pass: a difference counts only against originals flown on the same
+# machine, since the original itself comes out otherwise on some (a shield refill of 82 on
+# one, 70 on others, 29 Dec).
+ELSEWHERE = "NEEDS AN ORIGINAL FROM THE SAME MACHINE"
+
+
+def flown_on(about):
+    """The machine a run was flown on. Runs from before the farm name none: they were
+    flown on this PC."""
+    return about.get("machine") or "this-pc"
+
+
+def on_same_machine(pool, judged, again, used=None):
+    """What all the judges do with a difference. pool: [(original, its run.json)] of every
+    original there is; used: those of them the difference was found against, all of pool if
+    not said; judged: the run.json of the runs that differed. again(originals) judges beside
+    those alone and returns its result, None if they are too few to say. Returns None if
+    the difference stands as found, (None, machines) if it is not settled (ELSEWHERE), else
+    (again's result, machines)."""
+    machines = {flown_on(a) for a in judged}
+    lacking = machines - {flown_on(a) for _, a in pool}
+    if lacking:
+        return None, ", ".join(sorted(lacking))
+    if all(flown_on(a) in machines for _, a in (pool if used is None else used)):
+        return None
+    result = again([x for x, a in pool if flown_on(a) in machines])
+    return result, ", ".join(sorted(machines))
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 def map_name(number):
     """What a game calls the map of that number: the last two are the campaign's."""

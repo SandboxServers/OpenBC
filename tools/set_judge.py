@@ -101,6 +101,33 @@ def word_of(verdicts, differs, open_):
 
 
 def judge(originals, ours, one_run=12, first=()):
+    """among(), and a DIFFERENT only against originals of the same machine
+    (stock_controls.on_same_machine)."""
+    result = among(originals, ours, one_run, first)
+    if result[0] != DIFFERENT:
+        return result
+    about = [grader.load(f)[1] for f in ours]
+    if any(a.get("server") == "ours" and a.get("server stopped") for a in about):
+        return result       # no original is needed to say that this differs
+
+    def again(here):
+        judged = among(here, ours, one_run, first)
+        return None if judged[0] == NO_COMPARISON else judged
+
+    settled = grader.on_same_machine([(f, grader.load(f)[1]) for f in originals], about, again)
+    if settled is None:
+        return result
+    judged, where = settled
+    if judged is None:
+        word, verdicts, said, differs, open_ = result
+        return (grader.ELSEWHERE, verdicts, said, differs,
+                open_ + [f"{grader.ELSEWHERE}: {where}"])
+    word, verdicts, said, differs, open_ = judged
+    return (word, verdicts, said + [(f"judged beside the originals of {where} alone", len(ours))],
+            differs, open_)
+
+
+def among(originals, ours, one_run=12, first=()):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""

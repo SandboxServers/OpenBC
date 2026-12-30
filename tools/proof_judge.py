@@ -18,6 +18,11 @@ the first six of each that count, judged once, into a book of its own. A value i
 if at least two drawn runs showed it; PROVEN if every undrawn run matches, NOT PROVEN if
 the same difference shows in two or more undrawn runs; anything else stays UNDECIDED for
 good and the scene stays drawn. A scene proven on three is not judged again this way.
+
+NOT PROVEN counts only against drawn originals flown where the undrawn runs were
+(stock_controls.on_same_machine): judged again beside those, and where they are fewer than
+the proof takes, the book says NEEDS AN ORIGINAL FROM THE SAME MACHINE. The scene is then
+unfinished, and judged again when asked.
 """
 import argparse
 import collections
@@ -103,6 +108,28 @@ def judge(drawn, undrawn, repeat=False):
     return "PROVEN", " ".join(verdicts)
 
 
+def same_machine(verdict, why, root, scene, drawn, undrawn, repeat):
+    """(verdict, why, the drawn runs it rests on) of a NOT PROVEN."""
+    each = len(drawn)
+    pool = [(f, grader.load(f)[1]) for f in counted(root, "p[de]", scene, None)[0]]
+    rest = []
+
+    def again(here):
+        if len(here) < each:
+            return None
+        rest.extend(here[:each])
+        return judge(here[:each], undrawn, repeat)
+
+    settled = grader.on_same_machine(pool, [grader.load(f)[1] for f in undrawn], again,
+                                     [(f, grader.load(f)[1]) for f in drawn])
+    if settled is None:
+        return verdict, why, drawn
+    result, where = settled
+    if result is None:
+        return grader.ELSEWHERE, f"drawn on {where}; beside others: {why}", drawn
+    return result[0], f"beside the drawn originals of {where}: {result[1]}", rest
+
+
 def add_to_list(path, scene):
     with open(path, "rb") as f:
         have = f.read()
@@ -125,10 +152,14 @@ def main(argv=None):
     if a.six and not a.scenes:
         ap.error("--six takes the scenes three of each left UNDECIDED, by name")
     each = EXTENDED if a.six else EACH
-    done = set()
+    done, unsettled = set(), set()
     if os.path.exists(a.book):
         with open(a.book, encoding="utf-8") as f:
-            done = {x.split("\t")[0] for x in f if x.strip()}
+            for row in (x.rstrip("\r\n").split("\t") for x in f if x.strip()):
+                if len(row) > 3 and row[2] == grader.ELSEWHERE:
+                    unsettled.add((row[0], row[3]))     # unfinished: judged again
+                else:
+                    done.add(row[0])
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue
@@ -140,11 +171,16 @@ def main(argv=None):
                       + "; ".join((bad_drawn + bad_undrawn)[:2]))
             continue
         verdict, why = judge(drawn, undrawn, a.six)
+        if verdict == "NOT PROVEN":
+            verdict, why, drawn = same_machine(verdict, why, a.root, scene, drawn, undrawn, a.six)
         # asked anew: nothing writes the reason into a run's record
         halted = [os.path.basename(x) for x in drawn
                   if "over 500" in str(grader.drawn_baseline(grader.load(x)[1], x))]
         if halted:
             why = why[:200] + "; drawn with a halt over 500 ms: " + " ".join(halted)
+        if verdict == grader.ELSEWHERE and (scene, why[:400]) in unsettled:
+            print(scene, verdict, "as before")
+            continue
         with open(a.book, "a", encoding="utf-8") as f:
             f.write("\t".join([scene, time.strftime("%H:%M"), verdict, why[:400],
                                " ".join(os.path.basename(x) for x in drawn + undrawn)]) + "\n")

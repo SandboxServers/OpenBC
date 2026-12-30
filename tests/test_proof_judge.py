@@ -192,6 +192,43 @@ def test_six():
         raise AssertionError("--six without scenes")
 
 
+def test_same_machine():
+    """A NOT PROVEN beside drawn originals of another machine is not settled, and the book
+    takes the scene again once drawn ones of that machine are there."""
+    drawn = {f"d{i}": "here" for i in range(3)}
+    undrawn = [f"u{i}" for i in range(3)]
+
+    def counted(root, pattern, scene, each=3):
+        return (list(drawn) if pattern == "p[de]" else undrawn)[:each], []
+
+    def load(folder):
+        return [], {"machine": drawn.get(folder, "there")}
+
+    with tempfile.TemporaryDirectory() as top, \
+            mock.patch.object(proof_judge, "counted", counted), \
+            mock.patch.object(proof_judge, "judge",
+                              lambda d, u, repeat: ("PROVEN", "") if "e0" in d else ("NOT PROVEN", "hull")), \
+            mock.patch.object(grader, "load", load), \
+            mock.patch.object(grader, "drawn_baseline", lambda *a: None):
+        book, names = os.path.join(top, "book"), os.path.join(top, "list")
+        open(names, "wb").close()
+        asked = [top, "shields", "--book", book, "--list", names]
+
+        def rows():
+            with contextlib.redirect_stdout(io.StringIO()):
+                proof_judge.main(asked)
+            with open(book, encoding="utf-8") as f:
+                return [x.split("\t")[2] for x in f]
+
+        assert rows() == [grader.ELSEWHERE]
+        assert rows() == [grader.ELSEWHERE]     # said once
+        with open(names, "rb") as f:
+            assert not f.read()
+        drawn.update({f"e{i}": "there" for i in range(3)})
+        assert rows() == [grader.ELSEWHERE, "PROVEN"]
+        assert rows() == [grader.ELSEWHERE, "PROVEN"]
+
+
 def test_repeat():
     """--six: the same difference in two undrawn runs, not one run's DIFFERENT."""
     speed, path = (3, "alpha sees points of 2"), (4, "beta sees Alpha's path")
@@ -221,7 +258,8 @@ def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
-             test_six, test_repeat]
+             test_six, test_repeat,
+             test_same_machine]
     for test in tests:
         test()
         print("ok  ", test.__name__)
