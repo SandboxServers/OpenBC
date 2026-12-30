@@ -978,7 +978,7 @@ class Worker(lane.WorkerLane):
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.pack(out, began, beside, (rc,))
+                self.pack(out, began, beside, (rc,), programs)
                 self.bring_home(out, results)
                 unpacked = None
                 tries.append(attempt)
@@ -1008,8 +1008,9 @@ class Worker(lane.WorkerLane):
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
-    def pack(self, out, began, beside=None, ran=None):
-        """ran: (the runner's exit code,) for a try that came to an end."""
+    def pack(self, out, began, beside=None, ran=None, programs=""):
+        """ran: (the runner's exit code,) for a try that came to an end. programs: the
+        folder it flew from, for the record of whether telemetry was asked of it."""
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -1017,6 +1018,15 @@ class Worker(lane.WorkerLane):
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
+            # Sets begun before telemetry was on for all must still be read rightly:
+            # "file": our server wrote its own here; "asked": the programs were marked
+            # and there is no such file (a store took the rows, or nothing told).
+            if any(n.startswith("telemetry-server") for n in os.listdir(out)):
+                about["server telemetry"] = "file"
+            elif programs and os.path.exists(os.path.join(programs, "data", "telemetry.on")):
+                about["server telemetry"] = "asked"
+            else:
+                about["server telemetry"] = "no"
             if ran:             # of this try; the job's own are those of its last
                 about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:

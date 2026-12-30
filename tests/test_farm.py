@@ -1563,6 +1563,26 @@ def test_pause_for_one_owner():
         assert r.farm.held_back("kitchen", second)
 
 
+def test_the_record_says_whether_the_server_told():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder = tmp
+        marked = os.path.join(tmp, "programs")
+        os.makedirs(os.path.join(marked, "data"))
+        open(os.path.join(marked, "data", "telemetry.on"), "w").close()
+        said = []
+        for n, (programs, file) in enumerate((("", ""), (marked, ""), (marked, "x"))):
+            out = os.path.join(tmp, f"try{n}")
+            os.makedirs(out)
+            open(out + ".console", "w").close()
+            if file:
+                open(os.path.join(out, "telemetry-server.jsonl.zst"), "w").close()
+            who.pack(out, 0, programs=programs)
+            said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
+        # also where the runner wrote no run.json
+        assert said == ["no", "asked", "file"], said
+
+
 def test_no_undrawn_seat_is_told():
     """A machine that says it has no seats takes no undrawn job; one that says nothing of
     its seats counts as before, and drawn jobs have seats of their own."""
