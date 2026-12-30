@@ -435,8 +435,22 @@ SELECT p.run AS run, max(p.mod) AS mod FROM openbc.producers AS p WHERE p.mod !=
 
 -- What is compared with the original, or counted as how OpenBC behaves, leaves modded
 -- flights out: ask these. The tables behind them hold every flight.
+-- A run whose rows are in openbc.events twice (files sent again before a second sending was
+-- caught). Nothing is deleted. The minute tables took the second sending for the same blocks and
+-- count it once; what counts or sums raw rows across runs reads unmodded_events, which leaves
+-- such a run out, and one run alone is counted by uniqExact(proc, seq, ts).
+CREATE TABLE IF NOT EXISTS openbc.doubled
+(
+    run  String,
+    why  String,
+    ts   DateTime('UTC') DEFAULT now()
+)
+ENGINE = ReplacingMergeTree(ts)
+ORDER BY run;
+
 CREATE OR REPLACE VIEW openbc.unmodded_events DEFINER = admin SQL SECURITY DEFINER AS
-SELECT * FROM openbc.events WHERE run NOT IN (SELECT run FROM openbc.modded);
+SELECT * FROM openbc.events WHERE run NOT IN (SELECT run FROM openbc.modded)
+    AND run NOT IN (SELECT run FROM openbc.doubled);
 CREATE OR REPLACE VIEW openbc.unmodded_event_minute DEFINER = admin SQL SECURITY DEFINER AS
 SELECT * FROM openbc.event_minute WHERE run NOT IN (SELECT run FROM openbc.modded);
 CREATE OR REPLACE VIEW openbc.unmodded_tick_minute DEFINER = admin SQL SECURITY DEFINER AS
