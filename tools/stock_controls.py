@@ -15,7 +15,6 @@ in docs/validation/scenes.json, see scenes.py. LAB is described in stock_lab.py;
 second client is a third copy of the game in it, client2.
 """
 
-import stat
 import atexit
 import argparse
 import contextlib
@@ -602,21 +601,26 @@ def run(a):
             print(f"no picture {name}-{who}")
 
     def leave_old_copy(copy, kind):
-        """A file of the server's name already in a game's folder, "old" or "readonly"
-        (which the game cannot write over), or a text of its own, as a copy kept from
-        another server: setup "old_copy" says whose."""
-        where = os.path.join(a.lab, copy, "scripts", "Multiplayer", "OpenBCTorpedoFix.py")
+        """What a game's folder has before it joins, as setup "old_copy" says: "old", a
+        file of the server's name with other words; "cannot", a folder the game may
+        make no file in; any other text, that as the file, as kept from another server."""
+        folder = os.path.join(a.lab, copy, "scripts", "Multiplayer")
+        where = os.path.join(folder, "OpenBCTorpedoFix.py")
+        everyone = "*S-1-1-0"
+        if kind == "cannot":
+            atexit.register(subprocess.run, ["icacls", folder, "/remove:d", everyone],
+                            capture_output=True)
+            subprocess.run(["icacls", folder, "/deny", f"{everyone}:(WD)"],
+                           check=True, capture_output=True)
+            return
         with open(where, "w", encoding="ascii", newline="\n") as out:
             out.write(kind if "\n" in kind else "# an older copy\n")
 
         def take_away():
             for name in (where, where + "c"):
                 if os.path.exists(name):
-                    os.chmod(name, stat.S_IWRITE | stat.S_IREAD)
                     os.remove(name)
         atexit.register(take_away)
-        if kind == "readonly":
-            os.chmod(where, stat.S_IREAD)
 
     for who, kind in setup.get("old_copy", {}).items():
         leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
