@@ -204,6 +204,9 @@ int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
         (*budget)--;                    /* a datagram was consumed, empty or not */
         if (received == 0) continue;    /* empty datagram: dropped, read the next */
 
+        /* Without a source address or port there is nobody to answer: as an empty one. */
+        if (addr.sin_addr.s_addr == 0 || addr.sin_port == 0) continue;
+
         if (from) {
             from->ip = addr.sin_addr.s_addr;
             from->port = addr.sin_port;

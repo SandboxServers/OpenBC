@@ -1056,10 +1056,12 @@ Three times, the one who had said Cancel was gone before the tea was cold. The o
 
 > This was the first version of the script, and the games ran without a picture. A server only offers it if its host turns that on.
 
-## pr 267 | open | 2026-12-30T18:44Z | Same crew, new stars
+## pr 267 | merged | 2026-12-30T19:39Z | Same crew, new stars
 = A server can change the map after every round, and everybody stays aboard. Computer captains mind their manners, and whoever runs a server can look after it from afar.
 
 Winning in the same nebula for the ninth time gets old. The original has no way to play another map each round. Now a server can go through a list of maps, one each round, and you stay in the game while the stars change around you. We flew it through all nine maps and back again, with two original games and eight computer captains. It's off unless the owner turns it on.
+
+Then we tried to catch it out. Somebody was still flying when the map changed. Somebody else came in at that very moment. In our flights with original games, both came through. And sixteen ships flew three full rounds of Deathmatch without losing anybody on the way.
 
 There's one catch. The original's clock runs too fast after a change of map. So your game isn't sent a time limit then, and the server tells you in the chat how long is left.
 

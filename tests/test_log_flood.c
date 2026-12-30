@@ -6,6 +6,12 @@
 #include "openbc/log_flood.h"
 
 #include <stdio.h>
+#ifdef _WIN32
+#  include <windows.h>
+#else
+#  include <unistd.h>
+#  define Sleep(ms) usleep((ms) * 1000)
+#endif
 
 #define LOG_PATH "test_log_flood_tmp.log"
 
@@ -65,6 +71,20 @@ TEST(the_held_back_count_is_reported)
     ASSERT_EQ_INT(4, (int)dropped);                                  /* the 4 held are reported */
 }
 
+/* A call site that was drained and then said nothing for 25 days, more than a signed 32-bit
+ * count of milliseconds holds, is full again. */
+TEST(a_long_silence_fills_the_bucket)
+{
+    bc_log_flood_t table[8];
+    memset(table, 0, sizeof(table));
+    const void *k = (const void *)(size_t)0x70;
+    u32 dropped = 0;
+    ASSERT(bc_log_flood_take(table, 8, 8, 1, 5, k, 0, &dropped));
+    ASSERT(!bc_log_flood_take(table, 8, 8, 1, 5, k, 0, &dropped));
+    ASSERT(bc_log_flood_take(table, 8, 8, 1, 5, k, 25ull * 24 * 3600 * 1000, &dropped));
+    ASSERT_EQ_INT(1, (int)dropped);
+}
+
 /* ---- the wiring in put_line ---- */
 
 static int count(const char *needle)
@@ -73,7 +93,9 @@ static int count(const char *needle)
     FILE *f = fopen(LOG_PATH, "rb");
     size_t n = f ? fread(text, 1, sizeof(text) - 1, f) : 0;
     if (f) fclose(f);
-    text[n] = '\0';
+    size_t kept = 0;               /* Windows ends its lines with \r\n */
+    for (size_t i = 0; i < n; i++) if (text[i] != '\r') text[kept++] = text[i];
+    text[kept] = '\0';
     int c = 0;
     size_t len = strlen(needle);
     for (const char *p = text; (p = strstr(p, needle)) != NULL; p += len) c++;
@@ -106,10 +128,38 @@ TEST(on_a_flood_is_capped_but_trace_is_not)
     ASSERT_EQ_INT(1000, count("trace line"));     /* a capture level is left whole */
 }
 
+/* The count is told whatever the length of the line that tells it, and the line stays whole:
+ * around the end of the fixed buffer, and past it. */
+TEST(the_count_is_told_on_long_lines_too)
+{
+    static char body[9100];
+    static const int around[] = { 8100, 8150, 8160, 8165, 8170, 8175, 8180, 8190, 9000 };
+    bc_log_flood_cap(true);
+    for (size_t i = 0; i < sizeof(around) / sizeof(around[0]); i++) {
+        remove(LOG_PATH);
+        bc_log_init(LOG_WARN, LOG_PATH);
+        memset(body, 'x', sizeof(body));
+        body[around[i]] = '\0';
+        char fmt[16];                    /* a call site of its own for each length */
+        static char formats[16][8];
+        snprintf(fmt, sizeof(fmt), "%%s!");
+        memcpy(formats[i], fmt, 4);
+        for (int k = 0; k < 600; k++) bc_log(LOG_WARN, "f", formats[i], "short");
+        Sleep(450);                      /* two lines' worth of refill */
+        bc_log(LOG_WARN, "f", formats[i], body);
+        bc_log_shutdown();
+        ASSERT_EQ_INT(1, count("x! (+"));
+        ASSERT(count(" suppressed)\n") >= 1);     /* a slow machine lets a short one through */
+    }
+    bc_log_flood_cap(false);
+}
+
 TEST_MAIN_BEGIN()
     RUN(colliding_keys_are_capped_independently);
     RUN(the_bucket_refills_over_time);
     RUN(the_held_back_count_is_reported);
+    RUN(a_long_silence_fills_the_bucket);
     RUN(off_by_default_nothing_is_capped);
     RUN(on_a_flood_is_capped_but_trace_is_not);
+    RUN(the_count_is_told_on_long_lines_too);
 TEST_MAIN_END()

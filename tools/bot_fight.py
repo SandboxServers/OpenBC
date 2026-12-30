@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -49,7 +50,7 @@ def commands(bins, out, port, seed, count, ships, seconds):
         server[server.index("--manifest") + 1] = os.path.join(ROOT, "manifests",
                                                               "vanilla-1.1.json")
         server += ["--config", os.path.join(out, "server.toml"), "--captains", str(count),
-                   "--data", os.path.join(bins, "data", "vanilla-1.1")]
+                   "--captain-seed", str(seed), "--data", os.path.join(bins, "data", "vanilla-1.1")]
     # As in tools/stock_controls.py: a file data/telemetry.on among the programs has both
     # tell telemetry into the fight's folder, the programs being the same either way.
     for who, argv in (("server", server), ("bot", bots)):
@@ -120,8 +121,33 @@ SEATS = 8
 
 
 def captains_flew(log, count):
-    """How many of count captains had come into the game, by the server's log."""
-    return min(count, len(set(re.findall(r"player name: (Captain[^\r\n]*)", log))))
+    """How many of count captains had a ship in the game and were still on the server,
+    by its log."""
+    seats, flying = {}, set()
+    for line in log.splitlines():
+        if found := re.search(r"slot=(\d+) player name: (Captain .*)$", line):
+            seats[found[1]] = found[2]
+        elif found := re.search(r"\[game\] (Captain .*?) spawned object", line):
+            flying.add(found[1])
+        elif found := re.search(r"disconnected: \S+ \(slot (\d+)\)|"
+                                r"Peer slot (\d+) timed out", line):
+            flying.discard(seats.pop(found[1] or found[2], None))
+    return min(count, len(flying))
+
+
+def stop(server, patience=15.0):
+    """Ask the server to end as from Ctrl+C, so that it takes its captains with it; kill
+    it if it does not, or cannot be asked."""
+    if server.poll() is None:
+        try:
+            server.send_signal(signal.CTRL_BREAK_EVENT if os.name == "nt"
+                               else signal.SIGTERM)
+            server.wait(timeout=patience)
+            return
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        server.kill()
+    server.wait()
 
 
 def flew(log, count):
@@ -161,7 +187,9 @@ def main(argv=None):
                     bins, os.path.join(out, f"telemetry-{who}.jsonl.zst"))[1])
                 for who in ("server", "bot")}
         server = subprocess.Popen(server_argv, cwd=out if mission else ROOT, stdout=said, stderr=subprocess.STDOUT,
-                                  stdin=subprocess.DEVNULL, env=envs["server"])
+                                  stdin=subprocess.DEVNULL, env=envs["server"],
+                                  creationflags=getattr(subprocess,
+                                                        "CREATE_NEW_PROCESS_GROUP", 0))
         try:
             time.sleep(SETTLE)
             with open(os.path.join(out, "bot.log"), "wb") as log:
@@ -169,6 +197,10 @@ def main(argv=None):
                     if mission:     # the server flies them itself
                         time.sleep(a.seconds)
                         about["bot rc"] = 0
+                        # who is still there, before the end takes them all away
+                        with open(os.path.join(out, "server.log"), encoding="utf-8",
+                                  errors="replace") as so_far:
+                            present = captains_flew(so_far.read(), a.count)
                         raise _Flown
                     about["bot rc"] = subprocess.run(
                         bot_argv, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
@@ -184,11 +216,12 @@ def main(argv=None):
                 # read while it lives: Proton tells little of a process that has ended
                 cpu, peak = process_cost(server)
                 about["server cpu s"], about["server peak mb"] = round(cpu, 2), round(peak, 1)
-            server.kill()
-            server.wait()
-    said_by = "server.log" if mission else "bot.log"
-    with open(os.path.join(out, said_by), encoding="utf-8", errors="replace") as f:
-        about["bots flew"] = (captains_flew if mission else flew)(f.read(), a.count)
+            stop(server)
+    if mission:
+        about["bots flew"] = present
+    else:
+        with open(os.path.join(out, "bot.log"), encoding="utf-8", errors="replace") as f:
+            about["bots flew"] = flew(f.read(), a.count)
     with open(os.path.join(out, "run.json"), "w", encoding="utf-8") as f:
         json.dump(about, f)
     print(about, flush=True)

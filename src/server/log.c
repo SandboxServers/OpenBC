@@ -244,7 +244,8 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
     if (g_flood_cap && level <= LOG_INFO) {
         static _Thread_local bc_log_flood_t flood[LOG_FLOOD_SLOTS];
         if (!bc_log_flood_take(flood, LOG_FLOOD_SLOTS, LOG_FLOOD_PROBE, LOG_FLOOD_BURST,
-                               LOG_FLOOD_REFILL, (const void *)fmt, now, &flood_dropped))
+                               LOG_FLOOD_REFILL, (const void *)fmt, bc_us_now() / 1000,
+                               &flood_dropped))
             return;
     }
 
@@ -257,6 +258,11 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
     char prefix[64];
     snprintf(prefix, sizeof(prefix), "[%02u:%02u:%02u.%03u] [%s] [%s] ",
              hr, min, sec, ms, level_names[level], tag);
+
+    /* The first line let through after some were dropped says how many, at its end. */
+    char note[32] = "";
+    if (flood_dropped > 0) snprintf(note, sizeof(note), " (+%u suppressed)", flood_dropped);
+    const size_t noted = strlen(note);
 
     va_list args;
     u64 began = bc_us_now();
@@ -271,8 +277,8 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
     if (body < 0) return;
     char *line = fixed;
     size_t len = head + (size_t)body;
-    if (len > sizeof(fixed) - 2) {              /* a long one: a whole payload as hex */
-        line = malloc(len + 2);
+    if (len > sizeof(fixed) - 2 - noted) {              /* a long one: a whole payload as hex */
+        line = malloc(len + noted + 2);
         if (line) {
             memcpy(line, prefix, head);
             va_copy(args, given);
@@ -280,7 +286,7 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
             va_end(args);
         } else {
             line = fixed;
-            len = sizeof(fixed) - 2;
+            len = sizeof(fixed) - 2 - noted;
         }
     }
     for (size_t i = head; i < len; i++) {
@@ -291,14 +297,8 @@ static void put_line(bc_log_level_t level, const char *tag, const char *fmt, va_
             else if (ch < 0xa0) line[i] = '?';
         } else if ((ch < 0x20 && ch != '\t') || ch == 0x7f) line[i] = '?';
     }
-    /* If this is the first line of a fresh window after some were dropped, say how many,
-     * so a flood is never silent. Only on the short-buffer path (a long hex line is sized
-     * exactly); the suffix is plain ASCII, added after the control-byte scrub above. */
-    if (flood_dropped > 0 && line == fixed) {
-        size_t room = sizeof(fixed) - len - 2;    /* leave space for '\n' and the NUL */
-        int extra = snprintf(fixed + len, room, " (+%u suppressed)", flood_dropped);
-        if (extra > 0) len += ((size_t)extra < room) ? (size_t)extra : room - 1;
-    }
+    memcpy(line + len, note, noted);
+    len += noted;
     line[len++] = '\n';
 
     if (g_console_writer) {

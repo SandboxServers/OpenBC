@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,14 @@ def nones(log):
             "a second": round((counts[0][1] - counts[-1][1]) / seconds, 1) if seconds else None}
 
 
+def split_lab(spec):
+    """(lab folder, client folder) of LAB or LAB:FOLDER; a drive's colon is not ours."""
+    lab, colon, copy = spec.rpartition(":")
+    if not colon or re.fullmatch("[A-Za-z]", lab) and copy.startswith(("/", "\\")):
+        return spec, "client"
+    return lab, copy or "client"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -80,10 +89,8 @@ def main():
 
     labs = []
     for spec in [s for s in a.labs.split(",") if s]:
-        lab, copy = spec, ""
-        if ":" in spec[2:]:                     # not the colon of a drive
-            lab, _, copy = spec.rpartition(":")
-        labs.append((os.path.abspath(lab), copy or "client"))
+        lab, copy = split_lab(spec)
+        labs.append((os.path.abspath(lab), copy))
     if len(labs) > PEOPLE:
         ap.error(f"at most {PEOPLE} clients")
     a.bin, a.out = os.path.abspath(a.bin), os.path.abspath(a.out)
@@ -112,19 +119,19 @@ def main():
 
     people = [f"Stock{i + 1}" for i in range(len(labs))]
     bots = [f"Crew{i + 1}" for i in range(PEOPLE - len(labs))]
-    others = [f"Captain{i + 1 if i else ''}" for i in range(a.captains)] + bots
+    aboard = set()          # who has had a ship, under the names the server says
     clients = [None] * len(labs)
     stays, lost = [0] * len(labs), [0] * len(labs)
     leave_at, quitting = [0.0] * len(labs), [0.0] * len(labs)
     think = [0.0] * len(labs)
     logs = [[] for _ in labs]
     processes = []
-    rounds, ended_at, said, why, server = 0, None, 0.0, "the rounds are flown", None
+    rounds, ended_at, said, why, server = 0, None, 0.0, "broke off", None
     server_log = long_run.Tail(path("server.log"))
 
     def keep_report(i):
         report = os.path.join(labs[i][0], labs[i][1], "stbc.RPT")
-        if os.path.exists(report) and os.path.getmtime(report) >= start:
+        if clients[i].game.crashes() > 0:          # of this stay, not of an earlier one
             shutil.copy(report, path(f"{people[i].lower()}-{stays[i]}.rpt"))
             return True
         return False
@@ -178,11 +185,15 @@ def main():
                 why = "stop is there"
                 break
             if ended_at and now - ended_at >= AFTER:
+                why = "the rounds are flown"
                 break
             if now >= end_by:
                 why = f"out of time after {rounds} rounds"
                 break
             for line in server_log.lines():
+                owner = re.search(r" spawned object \(owner=(.+), team=\d+\)", line)
+                if owner:
+                    aboard.add(owner[1])
                 if "Time limit reached" in line or "Frag limit" in line:
                     rounds += 1
                     note("server", f"round {rounds} ended: {line.strip()}")
@@ -225,7 +236,7 @@ def main():
                         game.quit()
                         quitting[i] = now
                 elif now >= think[i]:
-                    game.command(chance, others + [n for n in people if n != people[i]])
+                    game.command(chance, sorted(aboard - {people[i]}))
                     think[i] = now + chance.uniform(*long_run.THINK)
             if now - said >= 60:
                 tell("")
