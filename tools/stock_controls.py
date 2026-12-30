@@ -691,6 +691,11 @@ def run(a):
                 left.append(gone.crashes())
                 games.remove(gone)
                 answer = "left"
+            elif words[0] == "stall":       # stall NAME SECONDS: its game stands still
+                import stock_door           # it imports what imports us
+                stock_door.freeze(sides[words[1].lower()], float(words[2]))
+                step["woke"] = game_clock.now()     # the watch is after it
+                answer = "stalled"
             elif words[0] in ("drop", "close"):
                 # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())
