@@ -212,6 +212,14 @@ def test_our_server_goes_when_asked():
     assert program.how == "asked" and program.returncode == 0, (program.how, program.returncode)
 
 
+def test_a_server_that_waits_is_asked_again():
+    """As ours does for goodbyes from games that are closed: the second ask ends the wait."""
+    program = stopper("lambda *a, seen=[]: sys.exit(0) if seen else seen.append(1)")
+    stock_controls.end(program, 10)
+    program.stdout.close()
+    assert program.how == "asked" and program.returncode == 0, (program.how, program.returncode)
+
+
 def test_a_server_that_does_not_go_is_killed():
     program = stopper("signal.SIG_IGN")
     stock_controls.end(program, 0.5)
@@ -1523,6 +1531,7 @@ def checks(verdicts, by_scene):
     test_runs_are_compared_by_who_all_of_them_had()
     test_captains_behind_a_launcher()
     test_our_server_goes_when_asked()
+    test_a_server_that_waits_is_asked_again()
     test_a_server_that_does_not_go_is_killed()
     test_no_list_of_processes_is_no_freeze()
     test_the_round_is_on_only_when_flying()
