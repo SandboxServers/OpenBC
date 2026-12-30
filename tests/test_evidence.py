@@ -356,6 +356,12 @@ def case_a_difference_needs_an_original_from_the_same_machine():
         asked.clear()
         assert judged() == ["MATCHED"] and asked == [["s1", "s2"], ["s2"]], asked
 
+        # our server stopping differs, whatever machine the originals flew on
+        with open(os.path.join(tmp, "o1", "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"server": "ours", "scene": "s v", "rc": 0, "machine": "three", "server stopped": True}, f)
+        os.remove(table)
+        assert judged() == ["DIFFERENT"]
+
         rows = [{"stock": "", "ours": "x", "note": ""},
                 {"stock": "", "ours": "x", "note": "superseded: judged again"}]
         assert renew.standing(rows) == rows[:1]
