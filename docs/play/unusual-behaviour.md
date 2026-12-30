@@ -71,7 +71,7 @@ host gives it, or turns on `--torpedo-fix` (then for players without the file on
 | When | What you hear of them |
 |---|---|
 | From the start | A torpedo fired on its own makes no launch sound, as in the original. A salvo of pulse bolts is heard as one bolt, quieter. |
-| After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). You hear these to the end. |
+| After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). You hear these to the end. Your screen says so once: `Long battle: distant shots are now silent to keep your game from closing.` |
 
 - Your own shots and the ones you still hear go on using up the count, so a long enough battle still ends in the crash.
 - Restarting your game starts its count again. Leaving to the menu doesn't.

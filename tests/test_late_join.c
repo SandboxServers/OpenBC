@@ -3444,6 +3444,16 @@ static bool heard_by_seat_2(bool bolt, bool sounds, i32 cannon, i32 target)
     return heard;
 }
 
+/* Whether the last message queued for a seat holds these words. */
+static bool last_says(int slot, const char *words)
+{
+    const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.last;
+    const size_t n = strlen(words);
+    for (size_t at = 0; e && at + n <= (size_t)e->len; at++)
+        if (!memcmp(e->data + at, words, n)) return true;
+    return false;
+}
+
 /* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
  * times over, five seconds apart, and none of it while a kill's line is up. */
 TEST(warned_before_the_game_may_close)
@@ -3473,6 +3483,12 @@ TEST(warned_before_the_game_may_close)
     bc_client_fix_tick(now + 10000);
     bc_client_fix_tick(now + 15000);
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 3);
+    /* The line about the silent shots, due at the same mark, follows the warning. */
+    bc_client_fix_tick(now + 16000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 3);
+    bc_client_fix_tick(now + 20000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 4);
+    ASSERT(last_says(2, "distant shots are now silent"));
 
     /* Kill after kill does not hold the next warning back for ever. */
     for (int i = 0; i < 600; i++) {
@@ -3488,6 +3504,44 @@ TEST(warned_before_the_game_may_close)
     bc_client_fix_tick(due + 15100);
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, after + 1);
     g_torpedo_fix = false;
+}
+
+/* The line about distant shots: at the mark, to that player alone, once, and not again
+ * to somebody who rejoins with the count they had. */
+TEST(told_once_that_distant_shots_are_silent)
+{
+    one_ship();
+    g_peers.peers[3].state = PEER_IN_GAME;
+    for (int i = 2; i <= 3; i++) {
+        g_peers.peers[i].addr.ip = 0x0e000000u + (u32)i;
+        g_peers.peers[i].has_ship = true;
+        g_peers.peers[i].ship.object_id = 0x4003ffff + (i - 2) * 0x40000;
+        g_peers.peers[i].ship.pos.x = 500.0f * (float)(i - 1);
+        bc_shots_join(i);
+    }
+    g_peers.peers[3].not_the_game = true;
+    g_named_shots_after = 3;
+    const u32 later = bc_ms_now() + 60000;
+    for (int i = 0; i < 2; i++) ASSERT(heard_by_seat_2(false, true, 1, 0));
+    int count = g_peers.peers[2].reliable_out.count;
+    bc_client_fix_tick(later);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, count);      /* below the mark */
+    ASSERT(heard_by_seat_2(false, true, 1, 0));
+    count = g_peers.peers[2].reliable_out.count;
+    bc_client_fix_tick(later);
+    bc_client_fix_tick(later + 60000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, count + 1);
+    ASSERT(last_says(2, "distant shots are now silent"));
+
+    bc_shots_leave(2);
+    bc_shots_join(2);
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));                /* still silent */
+    g_peers.peers[2].has_ship = true;
+    ASSERT(heard_by_seat_2(false, true, 1, g_peers.peers[2].ship.object_id));
+    count = g_peers.peers[2].reliable_out.count;
+    bc_client_fix_tick(later + 120000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, count);
+    g_named_shots_after = -1;
 }
 
 TEST(named_shots_are_the_ones_nobody_would_hear)
@@ -3695,6 +3749,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
+    RUN(told_once_that_distant_shots_are_silent);
     RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);

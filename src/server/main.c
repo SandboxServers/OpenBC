@@ -194,7 +194,8 @@ static void usage(const char *prog)
         "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     shots aimed at it or fired within 60 units are heard, and\n"
+        "                     its player is told so, once.\n"
         "                     These and its own still use it up. A game that used up\n"
         "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");

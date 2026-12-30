@@ -764,6 +764,8 @@ def run(a):
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
+                        *(["--named-shots-after", str(setup["named_after"])]
+                          if "named_after" in setup else []),
                         # for flights with and without the early removal of wrecks
                         *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
                       or setup.get("keep wrecks") else []),
@@ -873,7 +875,8 @@ def run(a):
                         sides["beta"] = beta
                 marks[name] = 0
             elif words[0] == "picture":     # picture NAME MARK: of the warning's MARK
-                said = f"warned ({words[2]})"
+                said = ("told: distant shots" if words[1] == "quiet"
+                        else f"warned ({words[2]})")
                 until = game_clock.now() + 300
                 while said not in open(path("server.log"), errors="replace").read() and \
                         game_clock.now() < until:
