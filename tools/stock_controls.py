@@ -1345,30 +1345,56 @@ def near(value, original, untouched, tolerance):
 
 def order_later(game, seconds, what):
     """Order an action after so many seconds, beside the steps that follow. The timer and
-    the list its failure lands in, for settle_later()."""
-    errors, due = [], threading.Event()
+    the list its failure lands in, and whom and what it was, for settle_later()."""
+    errors, due, given = [], threading.Event(), []
 
     def give():
         due.set()
         try:
-            game.give(what)
+            given.append(game.give(what))
         except Exception as e:          # it would end the timer's thread and no more
             errors.append(str(e) or type(e).__name__)
 
     timer = threading.Timer(seconds, give)
     timer.daemon = True
     timer.start()
-    return timer, due, errors
+    return timer, due, errors, (game, what, given)
+
+
+def pilots_answer(lines, number, what):
+    """What the pilot said of order NUMBER, None if it never read it or said nothing. The
+    pilot reads its orders once a second, so a following order may have replaced this one
+    unread: only its own "orders" line shows that it was read, and the answer follows."""
+    read = False
+    for f in lines:
+        if f[2] == "orders" and f"'act': '{number} {what}'" in f[3]:
+            read = True
+        elif read and f[2] == "act" and f[3] == what:
+            return f[4]
+    return None
+
+
+def answered(game, number, what, seconds=8):
+    """The pilot's answer to an order, waited for a while."""
+    if pilots_answer(game.lines, number, what) is None:
+        game.wait(lambda f: pilots_answer(game.lines, number, what) is not None, seconds)
+    return pilots_answer(game.lines, number, what)
 
 
 def settle_later(pending):
-    """At the end of a scene: a step whose delayed order failed, or was not yet due, says
-    so instead of "scheduled", which makes the run one that cannot be graded."""
-    for step, (timer, due, errors) in pending:
+    """At the end of a scene: a step whose delayed order failed, was not yet due, or was
+    never answered as done by the pilot, says so instead of "scheduled", which makes the
+    run one that cannot be graded."""
+    for step, (timer, due, errors, (game, what, given)) in pending:
         if not due.is_set():
             timer.cancel()
             errors.append("the scene ended before it was due")
         timer.join()
+        if not errors:
+            said = answered(game, given[0], what)
+            if said != "done":
+                errors.append("the pilot never answered it" if said is None
+                              else f"the pilot said {said}")
         if errors:
             step["answer"] = f"failed: {errors[0]}"
             print(f"{step['what']}: {step['answer']}")
