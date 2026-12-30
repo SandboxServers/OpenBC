@@ -13,12 +13,14 @@
 static bool a_line_to_a_player(void)
 {
     static bool open;
-    if (!open) open = bc_net_init() && bc_socket_open(&g_socket, 0);
+    const u8 ip[4] = { 127, 0, 0, 1 }, port[2] = { 0, 9 };
+    u32 here;
+    memcpy(&here, ip, 4);
+    if (!open) open = bc_net_init() && bc_socket_open_at(&g_socket, here, 0);
     bc_reliable_clear(&g_peers.peers[2].reliable_out);
     bc_reliable_clear(&g_peers.peers[2].system_out);
     bc_outbox_init(&g_peers.peers[2].outbox);
     g_peers.peers[2].state = PEER_IN_GAME;
-    const u8 ip[4] = { 127, 0, 0, 1 }, port[2] = { 0, 9 };
     memcpy(&g_peers.peers[2].addr.ip, ip, 4);
     memcpy(&g_peers.peers[2].addr.port, port, 2);
     return open;
@@ -64,9 +66,10 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
     bc_flush_peer(2);
     ASSERT(!q->last->unsent);
 
-    /* A packet the computer would not take has not left either. */
+    /* A packet the computer would not take has not left either. (No system sends on a
+     * closed socket; to port 0 Windows does.) */
     bc_reliable_clear(q);
-    g_peers.peers[2].addr.port = 0;
+    bc_socket_close(&g_socket);
     ASSERT(bc_queue_reliable(2, payload, 2));
     bc_flush_peer(2);
     ASSERT(q->first->unsent);

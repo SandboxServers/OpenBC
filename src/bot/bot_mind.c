@@ -747,3 +747,34 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
 }
+
+int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
+             const bool *taken)
+{
+    const int at = *dealt % n;
+    if (at == 0) {
+        for (int i = 0; i < n; i++) deck[i] = all[i];
+        for (int i = n - 1; i > 0; i--) {
+            int j = bot_mind_roll(m, i + 1), t = deck[i];
+            deck[i] = deck[j];
+            deck[j] = t;
+        }
+    }
+    for (int i = at; i < n; i++) {
+        if (taken[deck[i]]) continue;
+        const int card = deck[i];
+        deck[i] = deck[at];
+        deck[at] = card;
+        ++*dealt;
+        return card;
+    }
+    int free_ones = 0;
+    for (int i = 0; i < n; i++) free_ones += !taken[all[i]];
+    if (free_ones > 0) {
+        int pick = bot_mind_roll(m, free_ones);
+        for (int i = 0; i < n; i++)
+            if (!taken[all[i]] && pick-- == 0) return all[i];
+    }
+    ++*dealt;
+    return deck[at];
+}

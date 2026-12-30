@@ -128,8 +128,9 @@ static void usage(const char *prog)
         "                     255 for any value of a part (default: banlist.txt)\n"
         "  -m <mode>          Game mode (default: \"Multiplayer.Episode.Mission1.Mission1\")\n"
         "  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)\n"
-        "  --max <n>          Seats, one of them the server's own (default: 9).\n"
-        "                     With 1 there is still room for one player\n"
+        "  --max <n>          Seats, one of them the server's own (default: 9, at most\n"
+        "                     17). With 1 there is still room for one player. Past 9\n"
+        "                     is more than the original's menu offers\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
@@ -346,7 +347,7 @@ int main(int argc, char **argv)
     u16 port = BC_DEFAULT_PORT;
     const char *name = "OpenBC Server";
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
-    int max_players = BC_MAX_PLAYERS;
+    int max_players = BC_DEFAULT_SEATS;
     const char *manifest_path = NULL;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];

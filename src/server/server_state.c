@@ -64,7 +64,7 @@ bool        g_clear_wrecks = true;
 bool        g_friendly_fire = false;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */
-int         g_max_players = BC_MAX_PLAYERS;  /* Total slots incl. dedi */
+int         g_max_players = BC_DEFAULT_SEATS;  /* Total slots incl. dedi */
 int         g_time_limit = -1;    /* Minutes, -1 = no limit */
 int         g_restart_after = 30; /* Seconds from a round to the next, 0 = never */
 int         g_frag_limit = -1;    /* Tens of thousands of points, -1 = no limit */
