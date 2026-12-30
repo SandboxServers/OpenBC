@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 977 runs are on record.
+**79 of 344 checks are closed.** 979 runs are on record.
 
 ## By milestone
 
@@ -365,8 +365,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| m3b2-cloakhidden | CLOAK-07 | 2026-12-29 | e283e1d (main) 6f4edf45db97 | Matched | Dropped at once, stays off while below what it needs, cloaks again when asked after repair. |
-| m3b3-cloakhidden | CLOAK-07 | 2026-12-29 | e283e1d (main) 6f4edf45db97 | Matched | Dropped at once, stays off while below what it needs, cloaks again when asked after repair. |
 | m3b1-repairdown | REPAIR-04 | 2026-12-29 | e283e1d (main) 6f4edf45db97 | Matched | Hull and every part alike to one step of 1/255; progress stands while the repair system is disabled. |
 | m3b2-repairdown | REPAIR-04 | 2026-12-29 | e283e1d (main) 6f4edf45db97 | Matched | Hull and every part alike to one step of 1/255; progress stands while the repair system is disabled. |
 | m3b3-repairdown | REPAIR-04 | 2026-12-29 | e283e1d (main) 6f4edf45db97 | Matched | Hull and every part alike to one step of 1/255; progress stands while the repair system is disabled. |
@@ -385,3 +383,5 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | m5x1-shieldfull | SHIELD-07 | 2026-12-30 | 1da7f031 (lowered shields) 6cfb9a29a228 | Matched | Screens and both batteries alike: lowered by the alert level 784 on the original, 784 to 1176 on ours in 31 s; with the slider at 0 both about 12000. |
 | m5x2-shieldfull | SHIELD-07 | 2026-12-30 | 1da7f031 (lowered shields) 6cfb9a29a228 | Matched | Screens and both batteries alike: lowered by the alert level 784 on the original, 784 to 1176 on ours in 31 s; with the slider at 0 both about 12000. |
 | m5x3-shieldfull | SHIELD-07 | 2026-12-30 | 1da7f031 (lowered shields) 6cfb9a29a228 | Matched | Screens and both batteries alike: lowered by the alert level 784 on the original, 784 to 1176 on ours in 31 s; with the slider at 0 both about 12000. |
+| m9x1-torpedokill | JOIN-21 | 2026-12-30 | 90347311 b7ada94630d5 | Matched | Kill, deaths and kill count to the departed shooter on both; the shooter's points 404 on ours, 401 to 468 over six originals. |
+| m9x2-torpedokill | JOIN-21 | 2026-12-30 | 90347311 b7ada94630d5 | Matched | Kill, deaths and kill count to the departed shooter on both; the shooter's points 404 on ours, 401 to 468 over six originals. |
