@@ -979,6 +979,6 @@ And one more way to trip at the door. We mended the ships that appeared while yo
 
 If you run a server: a ship file that can't be read now stops the start, and the message says which one and why. Until now the server flew on without it, and that ship's shots reached nobody. And if you stop the server while it's still loading, it goes quietly.
 
-> 11 of 14 isn't how often this happens to you. We aimed for the worst moment, and in nearly half of those games we slowed the connection down to hit it. All of these joins were flown without a picture. We haven't repeated them with games that draw.
+> 11 of 14 isn't how often this happens to you. We aimed for the worst moment. In 9 of the 14 we slowed the connection down to hit it, and all 9 froze. Of the 5 we left alone, 2 did. All of these joins were flown without a picture. We haven't repeated them with games that draw.
 
 > Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
