@@ -200,6 +200,7 @@ TEST(test_every_wrong_number_refuses_the_file)
 {
     static const char *const wrong[] = {
         "[server]\nport = 0\n",           "[server]\nmax_players = 18\n",
+        "[server]\ncaptains = 17\n",      "[server]\ncaptains = -1\n",
         "[server]\nmax_players = 0\n",    "[game]\nsystem = 100\n",
         "[game]\ntime_limit = 0\n",       "[game]\ntime_limit = 255\n",
         "[game]\nfrag_limit = 256\n",     "[game]\nrestart_after = -1\n",
@@ -213,6 +214,9 @@ TEST(test_every_wrong_number_refuses_the_file)
         ASSERT(cfg.refused);
     }
     obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(obc_config_load_str("[server]\ncaptains = 6\n", &cfg));
+    ASSERT_EQ_INT(6, cfg.captains);
     obc_config_defaults(&cfg);
     ASSERT(obc_config_load_str("[server]\nmax_players = 9\n[game]\ntime_limit = -1\n"
                                "frag_limit = 254\nrestart_after = 0\n", &cfg));

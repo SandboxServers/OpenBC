@@ -30,7 +30,8 @@ def compared(folder):
         except OSError:
             continue
         return next((w for line in reversed(lines)
-                     for w in ('NO COMPARISON', 'TO BE CONFIRMED', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE')
+                     for w in ('NO COMPARISON', 'TO BE CONFIRMED', 'MATCHED', 'DIFFERENT', 'INCONCLUSIVE',
+                               'NEEDS AN ORIGINAL FROM THE SAME MACHINE')
                      if line.startswith(w)), None)
     return None
 

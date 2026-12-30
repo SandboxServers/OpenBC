@@ -17,6 +17,8 @@
 
 #define BC_TRACK_INTERVAL_MS 200
 #define BC_TRACK_UNKNOWN     (-1.0f)
+/* The detail of a "ship" row of a destroyed ship that is still burning. */
+#define BC_TRACK_WRECK       "wreck"
 
 typedef struct {
     const char *source;        /* "server", "bot:NAME" */

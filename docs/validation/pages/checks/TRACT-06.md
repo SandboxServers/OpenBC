@@ -1,11 +1,11 @@
-# TRACT-06: Determine whether docking is offered in any dedicated mission and exercise if so
+# TRACT-06: Docking by tractor beam is not offered in multiplayer in the stock game.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-06
 
-> [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> [!NOTE]
+> **Prefinal**: this check is out of reach in dedicated multiplayer, and the result still holds. It is ready for the next release, which makes it final.
 
-**How it is known:** Not looked at.
+**How it is known:** Recorded notes, no paired runs.
 
 ## What is checked
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-None yet.
+A stock player can only tow. Read, not flown: TractorBeamSystem starts in mode 1 (tow) and StopFiring puts it back (TractorBeamSystem.cpp); the tactical panel has one Tractor toggle (TacWeaponsCtrl.cpp); the mode travels only in the object's net state at its creation, so a client's own new ship carries tow (WriteNetState/ReadNetState). SetMode is called only by AI firing (OptimizedFireScript.cpp, AI/Preprocessors.py FireScript with AddTractorBeam) and the docking step, which only runs in a docking mode (TractorBeamProjector.cpp). Followed all imports from Multiplayer/Episode Mission1, 2, 3 and 5, the multiplayer game and menu scripts and Autoexec (418 modules): no SetMode but FireScript's, no AddTractorBeam call, not AI/Compound/TractorDockTargets nor the E2M1 and E6M2 campaign missions. The only computer ship, Mission5's starbase (StarbaseAI.py, AI/Compound/StarbaseAttack.py, AI/PlainAI/StarbaseAttack.py), has no tractor beam (ships/Hardpoints/fedstarbase.py)
 
 **Test or tool:** tools/stock_controls.py

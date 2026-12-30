@@ -1,0 +1,248 @@
+/* A server with captains of its own: it starts them, they take no person's seat, the
+ * server list counts people only, and they come back after their program ends.
+ *
+ * Needs openbc-bot beside the server, and runs on Linux only: it ends that program. */
+
+#include "test_util.h"
+#include "test_harness.h"
+#include "openbc/game_builders.h"
+#include "openbc/opcodes.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define PORT      29907
+#define CAPTAINS  14
+#define MANIFEST  "tests/fixtures/manifest.json"
+#define GAME_DIR  "tests/fixtures/"
+
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s (%d people of %d, %d names)\n", __FILE__, __LINE__, \
+               #cond, g_people, g_of, g_names); \
+        fail++; \
+        goto cleanup; \
+    } \
+} while (0)
+
+static int g_people, g_of, g_names;          /* as the server list last told */
+
+typedef struct {
+    int limit;
+    u32 ships;                               /* a bit for each seat a ship came for */
+    u32 ids[256];
+    int made, repeated;                      /* ship numbers, and any told twice */
+} heard_t;
+
+static void hear(void *ctx, const u8 *msg, int len)
+{
+    heard_t *h = ctx;
+    if (len >= 2 && msg[0] == BC_MSG_MISSION_INIT) h->limit = msg[1];
+    if (len >= 11 && msg[0] == BC_OP_OBJ_CREATE_TEAM && msg[1] < 16) {
+        u32 id;
+        memcpy(&id, msg + 7, 4);
+        h->ships |= 1u << msg[1];
+        for (int i = 0; i < h->made; i++) h->repeated += h->ids[i] == id;
+        if (h->made < 256) h->ids[h->made++] = id;
+    }
+}
+
+static int ones(u32 v) { int n = 0; for (; v; v >>= 1) n += (int)(v & 1u); return n; }
+
+/* The number behind a key of the server list's answer, -1 if it is not there. */
+static int told(const char *answer, const char *key)
+{
+    const char *at = strstr(answer, key);
+    return at ? atoi(at + strlen(key)) : -1;
+}
+
+static bool ask_list(void)
+{
+    static const char query[] = "\\status\\";
+    bc_socket_t s;
+    bc_addr_t at = { 0, 0 }, from;
+    const u8 ip[4] = { 127, 0, 0, 1 }, port[2] = { PORT >> 8, PORT & 0xFF };
+    static char answer[8192];
+    u8 buf[1600];
+    int len, used = 0;
+    memcpy(&at.ip, ip, 4);
+    memcpy(&at.port, port, 2);
+    if (!bc_socket_open(&s, 0)) return false;
+    bc_socket_send(&s, &at, (const u8 *)query, (int)sizeof(query) - 1);
+    Sleep(300);
+    while ((len = bc_socket_recv(&s, &from, buf, sizeof(buf))) > 0 &&
+           used + len < (int)sizeof(answer)) {
+        memcpy(answer + used, buf, (size_t)len);
+        used += len;
+    }
+    answer[used] = '\0';
+    bc_socket_close(&s);
+    g_people = told(answer, "\\numplayers\\");
+    g_of = told(answer, "\\maxplayers\\");
+    g_names = 0;
+    for (const char *p = answer; (p = strstr(p, "\\player_")) != NULL; p++) g_names++;
+    return used > 0;
+}
+
+/* A player who is not read for long takes late re-sends for news: read while waiting. */
+static bc_test_client_t *g_reading;
+
+/* Until the list names so many, and no longer than this. */
+static bool names_within(int names, int ms)
+{
+    for (int waited = 0; waited < ms; waited += 500) {
+        if (ask_list() && g_names == names) return true;
+        if (g_reading) test_client_drain(g_reading, 200);
+        else Sleep(200);
+    }
+    return false;
+}
+
+TEST(captains_fill_the_game_and_leave_the_seats_to_people)
+{
+    static bc_test_client_t a, b, c;
+    static heard_t first, second;
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false, a_ok = false, b_ok = false;
+    int fail = 0;
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    g_test_server_args[0] = "--max";
+    g_test_server_args[1] = "3";
+    g_test_server_args[2] = "--captains";
+    g_test_server_args[3] = "14";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+
+    CHECK(names_within(CAPTAINS, 30000));
+    CHECK(g_people == 0 && g_of == 2);
+    Sleep(3000);                             /* they make their ships */
+
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear, &first));
+    a_ok = true;
+    test_client_drain(&a, 2000);
+    CHECK(first.limit == 16);
+    CHECK(ones(first.ships) == CAPTAINS);
+    {
+        /* Each captain is told to the others under an address of its own. */
+        int told_of = 0, amiss = 0;
+        u32 used = 0;
+        for (int n = 0; n < 16; n++) {
+            if (strncmp(a.known[n], "Captain", 7) != 0) continue;
+            const u8 *ip = a.known_ip[n];
+            told_of++;
+            amiss += ip[0] != 240 || ip[3] >= 32 || (used >> ip[3] & 1u);
+            used |= 1u << (ip[3] & 31);
+        }
+        CHECK(told_of == CAPTAINS && amiss == 0);
+    }
+    CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear, &second));
+    b_ok = true;
+    test_client_drain(&b, 500);
+    CHECK(ask_list());
+    CHECK(g_people == 2 && g_of == 2 && g_names == 16);
+    CHECK(!test_client_connect(&c, PORT, "Cat", 16, GAME_DIR));      /* people are full */
+
+    /* A captain is not who may begin the next round: the first person is. */
+    {
+        const u8 restart[1] = { BC_MSG_RESTART };
+        u8 seen = 0;
+        CHECK(test_client_send_reliable(&a, restart, 1));
+        for (int i = 0; i < 40 && !seen; i++) {
+            int len = 0;
+            const u8 *msg = test_client_recv_msg(&a, &len, 100);
+            seen = msg && len > 0 && msg[0] == BC_MSG_RESTART;
+        }
+        CHECK(seen);
+    }
+    test_client_disconnect(&b);
+    b_ok = false;
+
+#ifdef __linux__
+    test_client_drain(&a, 6000);             /* the ships of the new round are in */
+    const int before = first.made;
+    g_reading = &a;
+    {
+        char command[64];
+        snprintf(command, sizeof(command), "pkill -KILL -P %d openbc-bot", (int)srv.pid);
+        CHECK(system(command) == 0);
+    }
+    CHECK(names_within(1, 3000));            /* Ann alone, without waiting for silence */
+    CHECK(names_within(CAPTAINS + 1, 40000));
+    CHECK(g_people == 1);
+    g_reading = NULL;
+    test_client_drain(&a, 6000);             /* the new ones make their ships */
+    CHECK(first.made >= before + CAPTAINS);
+    CHECK(first.repeated == 0);
+#endif
+
+cleanup:
+    g_reading = NULL;
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
+typedef struct { u8 side[256]; } sides_t;         /* by player number: team + 1 */
+
+static void hear_sides(void *ctx, const u8 *msg, int len)
+{
+    sides_t *s = ctx;
+    if (len >= 6 && msg[0] == BC_MSG_TEAM_MESSAGE && msg[5] < 2)
+        s->side[msg[1]] = (u8)(msg[5] + 1);
+    if (len >= 18 && msg[0] == BC_MSG_SCORE_INIT && msg[17] < 2)
+        s->side[msg[1]] = (u8)(msg[17] + 1);
+}
+
+/* In a team mission the captains take sides, as many on one as on the other. */
+TEST(captains_take_both_sides_of_a_team_mission)
+{
+    static bc_test_client_t a;
+    static sides_t sides;
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false, a_ok = false;
+    int fail = 0, on[2] = { 0, 0 };
+
+    FILE *toml = fopen("test_captain_teams.toml", "w");
+    CHECK(toml != NULL);
+    fputs("[game]\nmap = \"Multiplayer.Episode.Mission2.Mission2\"\n", toml);
+    fclose(toml);
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--config";
+    g_test_server_args[1] = "test_captain_teams.toml";
+    g_test_server_args[2] = "--captains";
+    g_test_server_args[3] = "6";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(names_within(6, 30000));
+    Sleep(3000);
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, &sides));
+    a_ok = true;
+    test_client_drain(&a, 3000);
+    for (int i = 0; i < 256; i++)
+        if (sides.side[i]) on[sides.side[i] - 1]++;
+    printf("(%d and %d) ", on[0], on[1]);
+    CHECK(on[0] == 3 && on[1] == 3);
+
+cleanup:
+    if (a_ok) test_client_disconnect(&a);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    remove("test_captain_teams.toml");
+    ASSERT(fail == 0);
+}
+
+TEST_MAIN_BEGIN()
+    RUN(captains_fill_the_game_and_leave_the_seats_to_people);
+    RUN(captains_take_both_sides_of_a_team_mission);
+TEST_MAIN_END()
