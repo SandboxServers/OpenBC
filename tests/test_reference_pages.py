@@ -222,6 +222,20 @@ class Others(unittest.TestCase):
             told += 1
         self.assertGreater(told, 30)
 
+    def test_files_the_server_needs_to_start(self):
+        main = read("src", "server", "main.c")
+        stop = between(main, "if (no_list || !data_path) {", "\n    }")
+        self.assertIn("return 1;", stop)               # without either it does not start
+        missing = {cells[0]: cells[2] for cells in rows(page("files-and-folders.md"))
+                   if len(cells) == 5}
+        for name in ("`manifests/*.json`", "`data/<set>/`"):
+            self.assertIn("doesn't start", missing[name], name)
+
+    def test_a_named_log_file_is_added_to(self):
+        self.assertIn('fopen(log_file_path, "a")', read("src", "server", "log.c"))
+        row = [c for c in rows(page("files-and-folders.md")) if "`--log-file`" in c[0]]
+        self.assertIn("added to", row[0][2])
+
     def test_links_lead_somewhere(self):
         folder = os.path.join(ROOT, "docs", "reference")
         for name in os.listdir(folder):
