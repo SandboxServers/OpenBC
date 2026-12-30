@@ -301,11 +301,11 @@ TEST(weapon_words_say_whether_pulses_fire)
 TEST(spawn_matches_stock_akira_and_galaxy)
 {
     ASSERT(load_ships());
-    ASSERT(same_as_captured(CADY_SHIP_DATA, (int)sizeof(CADY_SHIP_DATA), 0, 2,
-                            "Cady2"));
-    ASSERT(same_as_captured(DAUNTLESS_SHIP_DATA,
-                            (int)sizeof(DAUNTLESS_SHIP_DATA), 1, 3,
-                            "XFS01 Dauntless"));
+    ASSERT(same_as_captured(NOVA_SHIP_DATA, (int)sizeof(NOVA_SHIP_DATA), 0, 2,
+                            "Nova2"));
+    ASSERT(same_as_captured(MERIDIAN_SHIP_DATA,
+                            (int)sizeof(MERIDIAN_SHIP_DATA), 1, 3,
+                            "Test01 Meridian"));
 }
 
 /* What the original client writes for each ship's systems when it spawns. */
@@ -540,8 +540,8 @@ TEST(orders_name_players_with_spaces)
 {
     bot_behavior_t did;
     char whom[34];
-    ASSERT(bot_parse_order("bot attack XFS01 Dauntless ", "Bot", &did, whom));
-    ASSERT(did == BOT_ATTACK && strcmp(whom, "XFS01 Dauntless") == 0);
+    ASSERT(bot_parse_order("bot attack Test01 Meridian ", "Bot", &did, whom));
+    ASSERT(did == BOT_ATTACK && strcmp(whom, "Test01 Meridian") == 0);
     ASSERT(bot_parse_order("Bot2 circle Ann \t", "Bot2", &did, whom));
     ASSERT(did == BOT_CIRCLE && strcmp(whom, "Ann") == 0);
     ASSERT(bot_parse_order("STOP", "Bot2", &did, whom) && did == BOT_IDLE && !whom[0]);

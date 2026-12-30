@@ -8,7 +8,7 @@
  *
  * Sources of the health windows, all server to the ship's owner:
  * - Akira: docs/wire-formats/stateupdate-wire-format/14-decoded-packet-examples.md,
- *   Example 2. The ship is the one in test_battle.c's CADY_SHIP_DATA: same
+ *   Example 2. The ship is the one in test_battle.c's NOVA_SHIP_DATA: same
  *   object ID, and its spawn position matches Example 1.
  * - The others: a stock server and a stock client recorded on 2026-12-26, one
  *   full cycle for each of the three ships flown, before they took damage.
