@@ -750,7 +750,7 @@ def run(a):
 
         def turn():
             done, at = [0] * count, 0
-            while not over.wait(setup.get("churn every", 0.5)):
+            while not over.wait(setup.get("churn every", 0.8)):
                 done[at] += 1
                 with open(files[at], "a", encoding="utf-8", newline="\n") as f:
                     f.write("%d selfdestruct\n" % done[at])
@@ -833,7 +833,7 @@ def run(a):
             os.environ["OPENBC_GAME_PORT"] = str(link)
         calm = churn(setup["churn"]) if setup.get("churn") else None
         if calm:
-            time.sleep(8)       # all of them in
+            time.sleep(30)      # all in, and coming back as fast as they go
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         if calm:
