@@ -1,7 +1,5 @@
-trigger:
-  branches:
-    include:
-      - main
+# THROWAWAY: one looped test on Windows, to see why its last check fails there. Not to be merged.
+trigger: none
 
 pr:
   branches:
@@ -13,79 +11,34 @@ jobs:
   timeoutInMinutes: 25
   strategy:
     matrix:
-      Linux:
-        vmImage: 'ubuntu-latest'
-        artifactName: 'openbc-linux'
-      macOS:
-        vmImage: 'macOS-latest'
-        artifactName: 'openbc-macos'
       Windows:
         vmImage: 'windows-latest'
-        artifactName: 'openbc-windows'
   pool:
     vmImage: $(vmImage)
 
   steps:
   - checkout: self
 
-  # Windows: install 32-bit MinGW toolchain via pre-installed MSYS2
-  # (matches cross-compile target: i686-w64-mingw32-gcc)
   - script: |
       set MSYSTEM=MINGW32
       C:\msys64\usr\bin\bash -lc "pacman -S --noconfirm --needed mingw-w64-i686-gcc make"
-    condition: eq(variables['Agent.OS'], 'Windows_NT')
     displayName: 'Install MSYS2 toolchain'
 
-  # Linux / macOS
-  - script: make -j4 all tests
-    condition: ne(variables['Agent.OS'], 'Windows_NT')
-    displayName: 'Build'
-
-  # Windows: build inside MSYS2 MINGW32 shell
   - script: |
       set MSYSTEM=MINGW32
-      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make -j4 all tests PLATFORM=Windows CC=gcc"
-    condition: eq(variables['Agent.OS'], 'Windows_NT')
+      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make -j4 build/openbc-server.exe build/tests/test_server_door.exe PLATFORM=Windows CC=gcc"
     displayName: 'Build (MSYS2)'
 
-  # The tests mostly wait for the game's clock, so they run side by side. The board
-  # needs only Python itself, on every system.
-  - script: python3 -B tools/run_tests.py --also "python3 -B tests/test_mission_control.py" --also "python3 -B tests/test_package.py build"
-    condition: and(succeeded(), ne(variables['Agent.OS'], 'Windows_NT'))
-    displayName: 'Test'
-
-  - script: |
-      set PATH=C:\msys64\mingw32\bin;%PATH%
-      python -B tools/run_tests.py --also "python -B tests/test_mission_control.py" --also "python -B tests/test_package.py build"
-    condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
-    displayName: 'Test (Windows)'
-
-  # Stage what a download needs to run: the programs (the server starts openbc-bot
-  # from its own folder for --captains), and beside them the ship data, the file
-  # lists, the settings and the licences.
-  - task: CopyFiles@2
-    inputs:
-      sourceFolder: $(Build.SourcesDirectory)/build
-      contents: |
-        openbc-server*
-        openbc-bot*
-        openbc-hash*
-        openbc-client*
-      targetFolder: $(Build.ArtifactStagingDirectory)
-    displayName: 'Stage programs'
-
-  - task: CopyFiles@2
-    inputs:
-      sourceFolder: $(Build.SourcesDirectory)
-      contents: |
-        data/**
-        manifests/**
-        server.toml
-        LICENSE
-        LICENSE-THIRD-PARTY
-      targetFolder: $(Build.ArtifactStagingDirectory)
-    displayName: 'Stage what the server reads'
-
-  - publish: $(Build.ArtifactStagingDirectory)
-    artifact: $(artifactName)
-    displayName: 'Publish artifacts'
+  - powershell: |
+      $env:PATH = "C:\msys64\mingw32\bin;$env:PATH"
+      $env:LOOPS = "150"
+      $runs = 1..4 | ForEach-Object {
+        $env:OPENBC_TEST_PART = "$_/4"
+        Start-Process -FilePath build\tests\test_server_door.exe -RedirectStandardOutput "loop$_.txt" -NoNewWindow -PassThru
+      }
+      $runs | Wait-Process -Timeout 900
+      foreach ($k in 1..4) {
+        "== loop $k : $((Select-String -Path "loop$k.txt" -Pattern ' ok$').Count) ok"
+        Select-String -Path "loop$k.txt" -Pattern 'FAIL|DIAG|^    \.|passed' | ForEach-Object { $_.Line }
+      }
+    displayName: 'Loop the one test'

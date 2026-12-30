@@ -19,6 +19,8 @@
 #  include <errno.h>
 #endif
 
+void bc_diag(const char *fmt, ...);
+
 bool bc_net_init(void)
 {
 #ifdef _WIN32
@@ -135,6 +137,7 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
 #ifdef _WIN32
     int sent = sendto((SOCKET)sock->fd, (const char *)data, len, 0,
                       (struct sockaddr *)&addr, sizeof(addr));
+    bc_diag("%lu send fd=%d to=%08lx:%u len=%d ret=%d err=%d", GetTickCount(), sock->fd, (unsigned long)ntohl(to->ip), ntohs(to->port), len, sent, sent == SOCKET_ERROR ? WSAGetLastError() : 0);
     if (sent == SOCKET_ERROR) {
         int err = WSAGetLastError();
         if (err == WSAEWOULDBLOCK) return 0;
@@ -170,6 +173,11 @@ int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
     int addr_len = sizeof(addr);
     int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
                             (struct sockaddr *)&addr, &addr_len);
+    {
+        int e = received == SOCKET_ERROR ? WSAGetLastError() : 0;
+        if (e != WSAEWOULDBLOCK) bc_diag("%lu recv fd=%d ret=%d err=%d port=%u", GetTickCount(), sock->fd, received, e, received >= 0 ? ntohs(addr.sin_port) : 0);
+        if (e) WSASetLastError(e);
+    }
     if (received == SOCKET_ERROR) {
         int err = WSAGetLastError();
         if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
@@ -204,4 +212,21 @@ void bc_addr_to_string(const bc_addr_t *addr, char *buf, int buf_size)
     snprintf(buf, (size_t)buf_size, "%u.%u.%u.%u:%u",
              ip & 0xFF, (ip >> 8) & 0xFF,
              (ip >> 16) & 0xFF, (ip >> 24) & 0xFF, port);
+}
+
+/* THROWAWAY: the last things the sockets did, for one failing test. */
+#include <stdarg.h>
+static char g_diag[256][160];
+static unsigned g_diag_n;
+void bc_diag(const char *fmt, ...);
+void bc_diag_dump(void);
+void bc_diag(const char *fmt, ...)
+{
+    va_list a; va_start(a, fmt);
+    vsnprintf(g_diag[g_diag_n++ % 256], sizeof(g_diag[0]), fmt, a);
+    va_end(a);
+}
+void bc_diag_dump(void)
+{
+    for (unsigned i = g_diag_n > 256 ? g_diag_n - 256 : 0; i < g_diag_n; i++) printf("    . %s\n", g_diag[i % 256]);
 }

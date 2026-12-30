@@ -190,7 +190,9 @@ bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt)
     for (int i = 0; i < pkt->msg_count; i++) {
         const bc_transport_msg_t *m = &pkt->msgs[i];
         if (!is_goodbye(m) || !is_reliable_system(m)) continue;
-        if (may_answer(from->ip, bc_ms_now())) {
+        const bool may = may_answer(from->ip, bc_ms_now());
+        { void bc_diag(const char *, ...); bc_diag("%u may_answer %08x:%u -> %d", (unsigned)bc_ms_now(), (unsigned)from->ip, from->port, may); }
+        if (may) {
             /* One acknowledgement, whatever else the packet holds: 6 bytes, and no
              * goodbye comes in fewer than 7. */
             bc_outbox_t reply;
