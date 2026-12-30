@@ -17238,5 +17238,267 @@
    }
   ]
  }
-]
+],
+  "freshm2": [
+   {
+    "version": 1,
+    "about": "A kept ship in a Mission2 game of the server's captains with --fresh-music. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission2",
+     "map": 3,
+     "seats": 16,
+     "captains": 13,
+     "fresh music": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 1,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 780,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "freshm3": [
+   {
+    "version": 1,
+    "about": "A kept ship in a Mission3 game of the server's captains with --fresh-music. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission3",
+     "map": 3,
+     "seats": 16,
+     "captains": 13,
+     "fresh music": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 1,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 780,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "freshm5": [
+   {
+    "version": 1,
+    "about": "A kept ship in a Mission5 game of the server's captains with --fresh-music. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission5",
+     "map": 3,
+     "seats": 16,
+     "captains": 13,
+     "fresh music": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 1,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 780,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "freshedges": [
+   {
+    "version": 1,
+    "about": "--fresh-music where it could go wrong: ships created while a player is dead, choosing or just joining, and at a round's end and restart. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "captains": 13,
+     "fresh music": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {
+      "frags": 6
+     },
+     "restart after": 20
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 120,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 60,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 60,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 60,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "leave Beta",
+      "watch": 45,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 90,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait until the round is over",
+      "watch": 480,
+      "answer": "over",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 300,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ]
 }
