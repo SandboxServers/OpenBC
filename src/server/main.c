@@ -10,6 +10,7 @@
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_door.h"
+#include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
 #include "server_ships.h"
@@ -216,6 +217,8 @@ static void usage(const char *prog)
         "                     of them is run yet\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
+        "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
+        "                     flood the log (off by default; for public servers)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
         "                     are still answered, so the home network may still find it\n"
@@ -296,6 +299,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--friendly-fire", false },
     { "--named-shots-after", true },
     { "--no-checksum", false },
+    { "--log-flood-cap", false },
     { "--no-friendly-fire", false },
     { "--master", true },
     { "--no-master", false },
@@ -683,6 +687,8 @@ int main(int argc, char **argv)
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {
             g_no_checksum = true;
+        } else if (strcmp(argv[i], "--log-flood-cap") == 0) {
+            bc_log_flood_cap(true);
         } else if (strcmp(argv[i], "--no-friendly-fire") == 0) {
             g_friendly_fire = false;
         } else if (strcmp(argv[i], "--master") == 0 && i + 1 < argc) {
@@ -1450,11 +1456,10 @@ int main(int argc, char **argv)
          * wait in the socket for the next pass. */
         bc_addr_t from;
         int received;
-        int drained = 0;
-        while (drained < BC_RECV_PASS_CAP &&
-               (received = bc_socket_recv(&g_socket, &from,
-                                           recv_buf, sizeof(recv_buf))) > 0) {
-            drained++;
+        int budget = BC_RECV_PASS_CAP;
+        while (budget > 0 &&
+               (received = bc_socket_recv_counted(&g_socket, &from,
+                                           recv_buf, sizeof(recv_buf), &budget)) > 0) {
             if (bc_gamespy_is_query(recv_buf, received)) {
                 TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 0));
                 bc_handle_gamespy(&g_socket, &from, recv_buf, received);
@@ -1465,11 +1470,10 @@ int main(int argc, char **argv)
 
         /* Receive pending packets on LAN query port (6500), same per-pass cap. */
         if (g_query_socket_open) {
-            drained = 0;
-            while (drained < BC_RECV_PASS_CAP &&
-                   (received = bc_socket_recv(&g_query_socket, &from,
-                                               recv_buf, sizeof(recv_buf))) > 0) {
-                drained++;
+            budget = BC_RECV_PASS_CAP;
+            while (budget > 0 &&
+                   (received = bc_socket_recv_counted(&g_query_socket, &from,
+                                               recv_buf, sizeof(recv_buf), &budget)) > 0) {
                 if (bc_gamespy_is_query(recv_buf, received)) {
                     TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 1));
                     bc_handle_gamespy(&g_query_socket, &from, recv_buf, received);
@@ -1522,10 +1526,14 @@ int main(int argc, char **argv)
                     } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
                         /* Alive (still sending keepalives) but never finishing its
                          * checksum rounds -- a stuck or deliberate join holding a seat.
-                         * The lobby and between-rounds waits are left alone. */
+                         * The lobby and between-rounds waits are left alone. Tell the
+                         * client, as the silence and file-box timeouts do: bc_boot_peer
+                         * sends a reliable boot and moves it to PEER_REFUSED (not an
+                         * overdue state, so it is not judged here again; the seat frees
+                         * on goodbye or the 45 s refused-state cleanup). */
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d dropped: join did not complete in time", i);
-                        bc_handle_peer_disconnect(i, true);
+                        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
                     }
                 }
 

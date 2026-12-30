@@ -63,7 +63,7 @@ GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/sha
 MANIFEST_SRC := tools/manifest.c
 TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
-LOG_SRC      := src/server/log.c src/shared/log/writer.c
+LOG_SRC      := src/server/log.c src/shared/log/writer.c src/shared/log/flood.c
 EVENT_BUS_SRC := src/server/event_bus.c
 TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
@@ -311,7 +311,7 @@ $(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUI
 
 # The server's own main loop, on the test's clock: its waits are the test's, and so is
 # the time the game goes by. Telemetry keeps the real one. Its sockets are the test's too
-# (tests/memory_net.h): net.c is built with its own five renamed out of the way.
+# (tests/memory_net.h): net.c is built with its own six renamed out of the way.
 TICKS := $(BUILD)/tests/ticks
 $(TICKS)/main.o: src/server/main.c
 	@mkdir -p $(@D)
@@ -322,9 +322,9 @@ $(TICKS)/log.o: src/server/log.c
 $(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
-$(TICKS)/net.o: src/server/network/net.c
+$(TICKS)/net.o: src/server/network/net.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv recv_counted,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
 
 # Which ship a hit is for is the server's own to say: the test links the server.

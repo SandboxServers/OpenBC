@@ -51,8 +51,8 @@ bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
     [5] = { "Multi5",   "Cloudy" },
     [6] = { "Multi6",   "Showers" },
     [7] = { "Multi7",   "Star System" },
-    [8] = { "Albirea",  "Albirea" },       /* campaign map */
-    [9] = { "Poseidon", "Poseidon" },      /* campaign map */
+    [8] = { "Albirea3", "Albirea" },       /* campaign map; the region ships are in */
+    [9] = { "Poseidon2", "Poseidon" },     /* the same */
 };
 
 /* Game settings */

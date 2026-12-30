@@ -159,6 +159,7 @@ if [ -f "$loader" ]; then
     hand() {
         python3 -c 'import sys, importlib.util as u
 s = u.spec_from_file_location("store", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+m.SLICE = 70000     # several parts, as a run of hundreds of millions of rows has
 who, files = m.config("writer.json"), [sys.argv[2]]
 n = m.lines_in(who, files); print(n, m.hand_in(who, files, "handed/try1", n))' "$loader" "$1"
     }

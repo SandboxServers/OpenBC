@@ -1040,3 +1040,16 @@ Every starbase gets them sooner or later. Somebody hails you in gibberish. Someb
 None of that should bother the captains who came to fly. So the door has become sturdier.
 
 > That's all we'll say about this one. A door is no better for having its lock described.
+
+## milestone three-long-fights | 2026-12-30T17:49Z | Three captains, three long fights
+= Three times, three original games flew among 64 computer captains. The one without our small script closed after about 8 to 9 minutes. The two with it flew the full hour, every time.
+
+The original game has an old fault: every torpedo and every pulse bolt uses up a little of something it never gets back, and when that's gone, the game closes. Our server can offer players a small script against it. But does it help when things get really loud?
+
+So we sent three original games into the biggest brawl we have. Two said OK to the script, one said Cancel. Then we did it again, and once more, and each time a different one said Cancel.
+
+Three times, the one who had said Cancel was gone before the tea was cold. The other two were still flying after an hour, with more than 24,000 shots gone by.
+
+> We don't call it cured. When a player gets a new ship, the game still loses about one for every shot in the air at that moment. In these fights that was a small part of what it had.
+
+> This was the first version of the script, and the games ran without a picture. A server only offers it if its host turns that on.

@@ -151,6 +151,10 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 static void send_checksum_request(int peer_slot, int round)
 {
     u8 payload[256];
+    /* Round 0 is where the file-check rounds really begin -- after the file box, if there
+     * was one. Re-stamp the join deadline here so the human think-time at the box is not
+     * counted against the machine's time to finish the checks. */
+    if (round == 0) g_peers.peers[peer_slot].join_start = bc_ms_now();
     int payload_len = bc_checksum_request_build(payload, sizeof(payload), round);
     if (payload_len > 0) {
         LOG_DEBUG("handshake", "slot=%d sending checksum request round %d",
@@ -237,7 +241,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     for (int i = 0; i < resp.file_count; i++) {
         if (resp.files[i].name_hash == name &&
             resp.files[i].content_hash == file_hash(text, (size_t)len)) {
-            TEL("clientfix.present", slot, TEL_N("version", 1));
+            TEL("clientfix.present", slot, TEL_N("version", 2));
             LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
                                   : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
             g_has_fix[slot] = true;
@@ -277,7 +281,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
              g_peers.peers[slot].name);
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
-    TEL("clientfix.offered", slot, TEL_N("version", 1));
+    TEL("clientfix.offered", slot, TEL_N("version", 2));
     LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
 }
 
@@ -288,7 +292,7 @@ void bc_handle_file_received(int slot)
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
     const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
-    TEL("clientfix.received", slot, TEL_N("version", 1));
+    TEL("clientfix.received", slot, TEL_N("version", 2));
     fix_ask(slot, FIX_SENT);
 }
 
@@ -314,9 +318,11 @@ static void send_settings_and_gameinit(int peer_slot);
 
 void bc_start_checksums(int slot)
 {
-    /* Mark the start of the checksum phase, so the join-progress deadline
-     * (BC_JOIN_LIMIT_MS) is counted from here and reset on each round. */
-    g_peers.peers[slot].state_time = bc_ms_now();
+    /* Stamp the start of the checksum phase on join_start (its own field, not state_time,
+     * which the file-box timer reuses), so every path that reaches a checksumming state
+     * has a sane deadline base. send_checksum_request re-stamps it when the rounds really
+     * begin, so the up-to-two-minute file-box wait does not count against the deadline. */
+    g_peers.peers[slot].join_start = bc_ms_now();
     /* Our own captains need no look at their files. */
     if (g_peers.peers[slot].captain) {
         g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;

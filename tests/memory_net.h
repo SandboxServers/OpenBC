@@ -2,7 +2,7 @@
  * The network for a test that compares a game byte for byte: datagrams handed from socket
  * to socket in this process's memory, there the moment they are sent. A real loopback does
  * not promise that (macOS delivers a step late now and then), and the server then gathers
- * the same messages into other packets. The test's build renames net.c's own five functions
+ * the same messages into other packets. The test's build renames net.c's own six functions
  * (see the Makefile), so the server and the guests both come here.
  */
 #ifndef OPENBC_MEMORY_NET_H
@@ -86,6 +86,20 @@ int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from, u8 *buf, int buf_size)
     m->first = (m->first + 1) % MEM_WAITING;
     m->count--;
     return len;
+}
+
+/* As net.c's: each datagram taken costs one of the budget, empty ones are passed over. */
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from, u8 *buf, int buf_size,
+                           int *budget)
+{
+    while (*budget > 0) {
+        const bool waits = sock->fd >= 1 && sock->fd <= MEM_SOCKETS && g_mem[sock->fd - 1].count;
+        const int len = bc_socket_recv(sock, from, buf, buf_size);
+        if (!waits) return len;
+        (*budget)--;
+        if (len != 0) return len;
+    }
+    return 0;
 }
 
 #endif /* OPENBC_MEMORY_NET_H */

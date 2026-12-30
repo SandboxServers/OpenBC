@@ -171,12 +171,18 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
  * tick (and the per-pass receive cap bounds the rest). */
 #define BC_RECV_EMPTY_SKIP 4096
 
-int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
-                   u8 *buf, int buf_size)
+/* Reads one real datagram, skipping empty ones, but never consuming more than *budget
+ * datagrams in all: each datagram read -- empty or not -- costs one from *budget, so the
+ * caller's receive pass bounds the empty-skip loop too. An attacker interleaving empty
+ * datagrams can no longer make this do more reads than the pass allows. Returns the real
+ * datagram's length (>0), or 0 when the socket is empty (would-block), a read failed, or
+ * the budget ran out on empty datagrams -- *budget is left at what remains. */
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
+                           u8 *buf, int buf_size, int *budget)
 {
     struct sockaddr_in addr;
 
-    for (int skipped = 0; skipped < BC_RECV_EMPTY_SKIP; skipped++) {
+    while (*budget > 0) {
 #ifdef _WIN32
         int addr_len = sizeof(addr);
         int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
@@ -195,7 +201,8 @@ int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
             return -1;
         }
 #endif
-        if (received == 0) continue;    /* empty datagram: drop it, read the next */
+        (*budget)--;                    /* a datagram was consumed, empty or not */
+        if (received == 0) continue;    /* empty datagram: dropped, read the next */
 
         if (from) {
             from->ip = addr.sin_addr.s_addr;
@@ -203,7 +210,17 @@ int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
         }
         return received;
     }
-    return 0;   /* drained a run of empty datagrams; yield, the socket is still hot */
+    return 0;   /* budget spent on empty datagrams; yield, the socket is still hot */
+}
+
+/* The plain receive: skip empty datagrams and return the next real one, with a budget of
+ * its own so a caller that is not draining a whole pass still cannot be spun forever. The
+ * server's main loop uses bc_socket_recv_counted directly, sharing one budget across the
+ * pass. */
+int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from, u8 *buf, int buf_size)
+{
+    int budget = BC_RECV_EMPTY_SKIP;
+    return bc_socket_recv_counted(sock, from, buf, buf_size, &budget);
 }
 
 bool bc_addr_equal(const bc_addr_t *a, const bc_addr_t *b)
