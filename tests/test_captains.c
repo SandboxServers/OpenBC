@@ -31,13 +31,21 @@ static int g_people, g_of, g_names;          /* as the server list last told */
 typedef struct {
     int limit;
     u32 ships;                               /* a bit for each seat a ship came for */
+    u32 ids[256];
+    int made, repeated;                      /* ship numbers, and any told twice */
 } heard_t;
 
 static void hear(void *ctx, const u8 *msg, int len)
 {
     heard_t *h = ctx;
     if (len >= 2 && msg[0] == BC_MSG_MISSION_INIT) h->limit = msg[1];
-    if (len >= 3 && msg[0] == BC_OP_OBJ_CREATE_TEAM && msg[1] < 16) h->ships |= 1u << msg[1];
+    if (len >= 11 && msg[0] == BC_OP_OBJ_CREATE_TEAM && msg[1] < 16) {
+        u32 id;
+        memcpy(&id, msg + 7, 4);
+        h->ships |= 1u << msg[1];
+        for (int i = 0; i < h->made; i++) h->repeated += h->ids[i] == id;
+        if (h->made < 256) h->ids[h->made++] = id;
+    }
 }
 
 static int ones(u32 v) { int n = 0; for (; v; v >>= 1) n += (int)(v & 1u); return n; }
@@ -144,6 +152,9 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(names_within(1, 3000));            /* Ann alone, without waiting for silence */
     CHECK(names_within(CAPTAINS + 1, 40000));
     CHECK(g_people == 1);
+    test_client_drain(&a, 6000);             /* the new ones make their ships */
+    CHECK(first.made >= 2 * CAPTAINS);
+    CHECK(first.repeated == 0);
 #endif
 
 cleanup:

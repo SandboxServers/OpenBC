@@ -5,6 +5,8 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_state.h"
+#include "openbc/opcodes.h"
+#include "openbc/game_builders.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -103,7 +105,28 @@ TEST(captains_alone_end_no_round)
     ASSERT(g_game_ended);
 }
 
+/* No captain is told a number that its seat has had. */
+TEST(a_seats_numbers_go_on)
+{
+    const i32 first = bc_make_ship_id(2);
+    ASSERT(bc_next_ship_number(2) == first);
+    bc_note_ship_number(2, first, true);
+    ASSERT(bc_next_ship_number(2) == first + BC_SHIP_NUMBER_STEP);
+    bc_note_ship_number(2, first + 3 * BC_SHIP_NUMBER_STEP, true);
+    bc_note_ship_number(2, first + BC_SHIP_NUMBER_STEP, true);      /* heard late */
+    ASSERT(bc_next_ship_number(2) == first + 4 * BC_SHIP_NUMBER_STEP);
+    bc_note_ship_number(2, first + 4 * BC_SHIP_NUMBER_STEP, false); /* a person */
+    ASSERT(bc_next_ship_number(2) ==
+           first + 4 * BC_SHIP_NUMBER_STEP + BC_PERSON_NUMBER_ROOM);
+    bc_note_ship_number(2, bc_make_ship_id(3), true);               /* not this seat's */
+    ASSERT(bc_next_ship_number(2) ==
+           first + 4 * BC_SHIP_NUMBER_STEP + BC_PERSON_NUMBER_ROOM);
+    bc_note_ship_number(2, first + 0x30000 - BC_SHIP_NUMBER_STEP, true);
+    ASSERT(bc_next_ship_number(2) == first + BC_SHIP_NUMBER_STEP);  /* round again */
+}
+
 TEST_MAIN_BEGIN()
     RUN(only_the_secret_from_this_computer_is_a_captain);
     RUN(captains_alone_end_no_round);
+    RUN(a_seats_numbers_go_on);
 TEST_MAIN_END()

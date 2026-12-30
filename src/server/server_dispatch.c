@@ -445,6 +445,29 @@ static bool left_this_round(u32 ip)
     return false;
 }
 
+#define SEATS_NUMBERED 16
+/* Late torpedoes are numbered from here up in a seat's range. */
+#define SHIP_NUMBERS_END 0x30000
+static i32 g_seat_next[SEATS_NUMBERED];                    /* offset in the seat's range */
+
+void bc_note_ship_number(int seat, i32 object_id, bool captain)
+{
+    if (seat < 0 || seat >= SEATS_NUMBERED) return;
+    const i32 at = object_id - bc_make_ship_id(seat);
+    if (at < 0 || at >= SHIP_NUMBERS_END) return;
+    i32 next = at + (captain ? BC_SHIP_NUMBER_STEP : BC_PERSON_NUMBER_ROOM);
+    /* The furthest there has been: a game that comes back counts from the start again,
+     * and that says nothing of what its seat had before. At the range's end, round. */
+    if (next >= SHIP_NUMBERS_END) g_seat_next[seat] = BC_SHIP_NUMBER_STEP;
+    else if (next > g_seat_next[seat]) g_seat_next[seat] = next;
+}
+
+i32 bc_next_ship_number(int seat)
+{
+    return bc_make_ship_id(seat) +
+           (seat >= 0 && seat < SEATS_NUMBERED ? g_seat_next[seat] : 0);
+}
+
 /* The round's time stands still while the captains are alone in it. */
 void bc_hold_round_clock(f32 step)
 {
@@ -3076,6 +3099,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             if (peer->object_id != bhdr.object_id)
                 clear_target_damage_ledger(peer_slot);
             peer->object_id = bhdr.object_id;
+            bc_note_ship_number(peer_slot - 1, bhdr.object_id, peer->captain);
         } else {
             int game_slot = peer_slot > 0 ? peer_slot - 1 : 0;
             peer->object_id = bc_make_ship_id(game_slot);

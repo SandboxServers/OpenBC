@@ -464,6 +464,12 @@ static void send_settings_and_gameinit(int peer_slot)
      * network peer index. Stock dedi sends slot=0 for first joiner.
      * peer_slot 1 -> game_slot 0, peer_slot 2 -> game_slot 1, etc. */
     u8 game_slot = (u8)(peer_slot > 0 ? peer_slot - 1 : 0);
+    if (peer->captain) {
+        u8 numbers[5] = { BC_MSG_CAPTAIN_NUMBERS };
+        const i32 first = bc_next_ship_number(game_slot);
+        memcpy(numbers + 1, &first, 4);
+        bc_queue_reliable(peer_slot, numbers, (int)sizeof(numbers));
+    }
     len = bc_settings_build(payload, sizeof(payload),
                             g_game_time, g_collision_dmg, false,
                             game_slot, g_map_name,

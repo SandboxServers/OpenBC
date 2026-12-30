@@ -125,6 +125,11 @@ void bc_keep_empty_server_open(void);
 void bc_round_for_first_person(u32 ip);
 void bc_note_person_left(u32 ip);
 void bc_hold_round_clock(f32 step);
+
+/* The numbers a seat's ships have had, so that no captain repeats one: a game that has
+ * had a number may not take it again. Never forgotten while the server runs. */
+void bc_note_ship_number(int seat, i32 object_id, bool captain);
+i32  bc_next_ship_number(int seat);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds

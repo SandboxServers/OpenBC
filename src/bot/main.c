@@ -47,7 +47,7 @@
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
-#define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
+#define RESPAWN_ID_STEP   BC_SHIP_NUMBER_STEP
 
 typedef struct {
     bot_client_t net;
@@ -424,7 +424,9 @@ static void spawn(bot_t *b, u32 now)
     /* A stock client ignores an object id it has seen before. */
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
-        id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
+        /* A captain goes on where the server says its seat's numbers ended. */
+        id = (b->net.first_id ? b->net.first_id : bc_make_ship_id(b->net.slot)) +
+             b->ids++ * RESPAWN_ID_STEP;
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
@@ -777,6 +779,7 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     memset(&b->world, 0, sizeof(b->world));
     b->flying = b->spawn_due = b->round_over = false;
     b->spawns = 0;
+    b->ids = 0;                       /* the server says where to go on */
     b->closed_ms = 0;
     b->shown_state = BOT_CONNECTING;
     return bot_client_open(&b->net, host);
