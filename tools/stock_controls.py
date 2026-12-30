@@ -15,6 +15,8 @@ in docs/validation/scenes.json, see scenes.py. LAB is described in stock_lab.py;
 second client is a third copy of the game in it, client2.
 """
 
+import stat
+import atexit
 import argparse
 import contextlib
 import glob
@@ -598,6 +600,25 @@ def run(a):
             print(f"picture {name}-{who}.png")
         else:
             print(f"no picture {name}-{who}")
+
+    def leave_old_copy(copy, kind):
+        """A file of the server's name already in a game's folder, "old" or "readonly"
+        (which the game cannot write over): setup "old_copy" says whose."""
+        where = os.path.join(a.lab, copy, "scripts", "Multiplayer", "OpenBCTorpedoFix.py")
+        with open(where, "w", encoding="ascii", newline="\n") as out:
+            out.write("# an older copy\n")
+
+        def take_away():
+            for name in (where, where + "c"):
+                if os.path.exists(name):
+                    os.chmod(name, stat.S_IWRITE | stat.S_IREAD)
+                    os.remove(name)
+        atexit.register(take_away)
+        if kind == "readonly":
+            os.chmod(where, stat.S_IREAD)
+
+    for who, kind in setup.get("old_copy", {}).items():
+        leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
 
     def join_alpha():
         if setup.get("refuses") == "Alpha":

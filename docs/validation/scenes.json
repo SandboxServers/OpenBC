@@ -18651,5 +18651,51 @@
    }
   ]
  }
+],
+ "torpedofixold": [
+ {
+  "version": 1,
+  "menus": true,
+  "about": "A file of the server's name is already there: an older one, which is to be offered anew and take over in the same join, and one the game cannot write over, whose player is to get in all the same.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 60 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "limits": {},
+   "torpedo_fix": true,
+   "old_copy": {
+    "Alpha": "old",
+    "Beta": "readonly"
+   }
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is compared: the logs are read.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 25,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
 ]
 }
