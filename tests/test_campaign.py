@@ -630,7 +630,7 @@ def shots_shown_are_counted_a_client():
             f.write(line(1, "message", "25") + line(2, "message", "26") +
                     line(3, "message", "26") + line(4, "message", "7") + line(5, "message", "2"))
         return campaign_session.shots(out) == {
-            "watcher.log": {"torpedoes": 1, "torpedoes by name": 1, "beams": 2}}
+            "watcher.log": {"torpedoes": 1, "torpedoes as objects": 1, "beams": 2}}
 
 
 def main():

@@ -9,10 +9,12 @@ stock client looking on, on our server or the original's.
 A session is three hours (--hours for a shorter one, to fill a gap). The server follows
 from host and session number: of nine sessions a host flies six on ours and three on the
 original, and hosts start the cycle at different places. In half of those on ours, some of
-the captains are the server's own (--captains), and in half of those on ours, drawn apart,
-a client that has been in 2000 shots is sent others' torpedoes and bolts by name
-(--named-shots-after). session.json says which of these a session had, and what each client
-that looked on was sent of torpedoes and beams ("shots shown"). --plan prints that as one line of JSON and flies nothing.
+the captains are the server's own (--captains). In half of those on ours, drawn apart, shots
+are sent by name (--named-shots-after 2000): others' single torpedoes and the later bolts of a
+salvo from the start, and once a client has had 2000 shots that count (its own included),
+only those aimed at it or fired close by keep their sound. session.json says which of these
+a session had, and what each client that looked on was sent of torpedoes and beams ("shots
+shown"). --plan prints that as one line of JSON and flies nothing.
 
 PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
 watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
@@ -123,13 +125,14 @@ def seen(out):
 
 def shots(out):
     """The torpedoes and beams each client that looked on was sent (the game's messages 25
-    and 26, and 2: a torpedo or bolt by name), so that a lost one can be held against its
-    count."""
+    and 26, and 2: a torpedo or bolt sent as an object, with a name or, to one who joins in
+    a battle, without; the pilot's log does not tell which), so that a lost game can be held
+    against its count."""
     got = {}
     for pattern in ("watcher*.log", "second*.log"):
         for name in sorted(glob.glob(os.path.join(out, pattern))):
-            count = {"torpedoes": 0, "torpedoes by name": 0, "beams": 0}
-            kinds = {"25": "torpedoes", "2": "torpedoes by name", "26": "beams"}
+            count = {"torpedoes": 0, "torpedoes as objects": 0, "beams": 0}
+            kinds = {"25": "torpedoes", "2": "torpedoes as objects", "26": "beams"}
             with open(name, encoding="latin-1") as f:
                 for line in f:
                     field = line.rstrip("\n").split("\t")
@@ -211,7 +214,9 @@ def main(argv=None):
     facts["first joins"] = "at once" if rush else "apart"
     own = SERVER_CAPTAINS if server == "ours" and coin("captains", a.host, a.session) else 0
     facts["server captains"] = own
-    if own:     # they join as the server starts and take the lowest seats, before any
+    if own:     # the server starts them without --finish: "captains finish" is the others'
+        facts["server captains finish"] = False
+        # They join as the server starts and take the lowest seats, before any
         facts["seating"] = "server captains first" + (", one captain quiet" if quiet else "")
     named = server == "ours" and coin("named", a.host, a.session)
     facts["named shots after"] = NAMED_AFTER if named else None
