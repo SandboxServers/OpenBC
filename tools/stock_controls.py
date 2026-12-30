@@ -1361,24 +1361,44 @@ def order_later(game, seconds, what):
     return timer, due, errors, (game, what, given)
 
 
-def pilots_answer(lines, number, what):
-    """What the pilot said of order NUMBER, None if it never read it or said nothing. The
-    pilot reads its orders once a second, so a following order may have replaced this one
-    unread: only its own "orders" line shows that it was read, and the answer follows."""
+def answer_to(number, what):
+    """A reader of a pilot's lines, one after another: gives what it said of order NUMBER
+    at the line that says it, else None. The pilot reads its orders once a second, so a
+    following order may have replaced this one unread: only its own "orders" line shows
+    that it was read, and the answer follows."""
     read = False
-    for f in lines:
+
+    def see(f):
+        nonlocal read
         if f[2] == "orders" and f"'act': '{number} {what}'" in f[3]:
             read = True
         elif read and f[2] == "act" and f[3] == what:
             return f[4]
-    return None
+        return None
+
+    return see
 
 
 def answered(game, number, what, seconds=8):
-    """The pilot's answer to an order, waited for a while."""
-    if pilots_answer(game.lines, number, what) is None:
-        game.wait(lambda f: pilots_answer(game.lines, number, what) is not None, seconds)
-    return pilots_answer(game.lines, number, what)
+    """The pilot's answer to an order, waited for a while; None if it never read it or said
+    nothing. Every line is read once."""
+    see, said, had = answer_to(number, what), [], len(game.lines)
+
+    def heard(f):
+        said.append(see(f))
+        return said[-1] is not None
+
+    if not any(heard(f) for f in game.lines[:had]):
+        passed = [had]              # wait() begins at the first line again
+
+        def new(f):
+            if passed[0]:
+                passed[0] -= 1
+                return False
+            return heard(f)
+
+        game.wait(new, seconds)
+    return said[-1] if said else None
 
 
 def settle_later(pending):

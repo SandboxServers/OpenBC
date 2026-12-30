@@ -298,6 +298,9 @@ def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit,
                 matched[r["case_id"]][alike].add(field(r, "pair"))
         if r["status"] == "Different":
             differed[r["case_id"]].add(alike)
+    twice = collections.Counter((r["case_id"], r["run_id"], field(r, "variant")) for r in runs)
+    out += [f"run {run} of {case}: is in runs.csv {n} times (a join of two forms of the table?)"
+            for (case, run, _), n in twice.items() if n > 1]
     for c in checks:
         if c["status"] not in STATUSES:
             out.append(f"{c['id']}: unknown status {c['status']!r}")

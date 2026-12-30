@@ -284,6 +284,8 @@ def main():
                     bool(validation.proven_undrawn()) and all(
                         " " not in n for n in validation.proven_undrawn()), ""))
     results += screen_cases()
+    found = validation.problems([check("In progress")], [run("s1"), run("s1")])
+    results.append(("a run that is there twice", any("2 times" in f for f in found), found))
     one = {"id": "X-01", "way": "test", "proof": "tests/test_validation.py"}
     for name, status, lines, want in (
             ("proven by a test that is there", "Proven", [one], True),
