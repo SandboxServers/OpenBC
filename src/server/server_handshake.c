@@ -339,6 +339,16 @@ void bc_announce_release(int to)
     }
 }
 
+/* Messages to this seat were given up unanswered. An announcement is sent as soon as its
+ * introduction is acknowledged, so one that still waits and has none under way any more
+ * will never have one: it isn't sent, as it could crash the game. */
+void bc_announce_give_up(int to)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_waiting[to][i].order && !introduction_unacknowledged(to, i))
+            g_waiting[to][i].order = 0;
+}
+
 /* A seat is given up: nothing waits for it or about it any more. */
 static void forget_announcements(int slot)
 {

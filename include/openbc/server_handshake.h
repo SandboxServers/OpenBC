@@ -71,6 +71,7 @@ void bc_learn_identity(int slot, const u8 *body, int len);
 void bc_announce_player(int to, int about, const u8 *msg, int len);
 /* `to` has acknowledged something of the transport's own: send what waited for it. */
 void bc_announce_release(int to);
+void bc_announce_give_up(int to);
 
 /* Tell the others that a player has left, or was not heard from any more, and lose
  * the ship as in any death. Then give up the seat. */

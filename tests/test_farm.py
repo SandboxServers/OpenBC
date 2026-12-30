@@ -1538,6 +1538,10 @@ def test_no_seat_by_caps_or_pause_is_told():
         r.farm.machines["kitchen"]["info"] = {"paused": "cannot fly: no game"}
         assert "paused" in r.farm.stuck(record)
         r.farm.machines["kitchen"]["info"] = {}
+        r.farm.order_pause("kitchen", True, "quiet", only=record["owner"])
+        assert "paused" in r.farm.stuck(record), "it lets only jobs through that name it"
+        assert not r.farm.stuck({**record, "pin": "kitchen"})
+        r.farm.order_pause("kitchen", False)
         wire.write_json(os.path.join(r.state, "caps.json"), {"kitchen": {"undrawn": 0}})
         assert "caps.json" in r.farm.stuck(record)
 

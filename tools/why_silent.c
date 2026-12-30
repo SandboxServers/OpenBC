@@ -138,7 +138,10 @@ int main(int argc, char **argv)
             if (on ? !bc_parse_start_firing(msg, n, &ev) : !bc_parse_stop_firing(msg, n, &ev)) continue;
             if (!bc_combat_is_phaser_group(&me, cls, ev.weapon_id)) continue;
             if (on) {
-                f32 s = cls->radius * ((f32)ev.aim.distance / 255.0f) / 127.0f;
+                const rc_ship_t *aimed = seen(ev.target_id);
+                const bc_ship_class_t *its =
+                    aimed ? bc_registry_find_ship(&reg, aimed->species) : NULL;
+                f32 s = (its ? its : cls)->radius * ((f32)ev.aim.distance / 255.0f) / 127.0f;
                 me.phaser_aim = (bc_vec3_t){ ev.aim.dir_x * s, ev.aim.dir_y * s, ev.aim.dir_z * s };
                 target = ev.target_id;
                 if (!held) { held = true; began = t; firing = charge = aim = nothing = 0; }

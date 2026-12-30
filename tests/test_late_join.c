@@ -114,6 +114,14 @@ TEST(a_player_is_announced_only_after_the_introduction)
     bc_handle_peer_disconnect(3, false);                /* gone meanwhile */
     acknowledge_introductions(1);
     ASSERT_EQ(announcements(1, number), 0);
+
+    number = newcomer_in_seat_3(false);                 /* never acknowledged, given up */
+    ASSERT(g_peers.peers[1].system_out.first != NULL);
+    bc_resend_overdue(1, g_peers.peers[1].system_out.first->first_ms +
+                         BC_RELIABLE_GIVE_UP_MS + 1000);
+    ASSERT(g_peers.peers[1].system_out.first == NULL);
+    bc_announce_release(1);                             /* 1 answers something else */
+    ASSERT_EQ(announcements(1, number), 0);
 }
 
 /* How many messages of this kind the joiner is sent; of holes, also the forward place

@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/server_handshake.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
 #include "openbc/reliable.h"
@@ -101,6 +102,7 @@ void bc_resend_overdue(int peer_slot, u32 now_ms)
         LOG_WARN("send", "slot=%d never acknowledged %d messages, given up",
                  peer_slot, lost);
     if (lost > 0) TEL("msg.giveup", peer_slot, TEL_N("count", lost));
+    if (lost > 0) bc_announce_give_up(peer_slot);
     if (!bc_reliable_due(&peer->system_out, NULL, now_ms) &&
         !bc_reliable_due(&peer->reliable_out, NULL, now_ms)) return;
 
