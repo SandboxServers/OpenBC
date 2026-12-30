@@ -29,6 +29,28 @@ static bool map_exists(int system)
            (g_system_table[system].key || g_data_dir[0]);
 }
 
+void bc_rotation_name_map(int system, const char *region)
+{
+    static char names[SYSTEM_TABLE_SIZE][BC_MAP_NAME];      /* one for each map */
+    bc_system_entry_t *map = &g_system_table[system];
+    if (map->key && strcmp(map->key, region) == 0) return;
+    /* "Albirea3" is the original's Albirea; players are told the menu's name. */
+    const bool ours = map->key && strncmp(region, map->key, strlen(map->key)) == 0;
+    snprintf(names[system], sizeof(names[system]), "%s", region);
+    if (!ours) map->name = names[system];
+    map->key = names[system];
+}
+
+/* The names of a map's data, so that it is told right before it is first played. */
+static bool read_name(int system)
+{
+    static bc_world_t world;
+    bool damaged = false;
+    if (g_data_dir[0] && bc_world_load(&world, g_data_dir, system, &damaged))
+        bc_rotation_name_map(system, world.name);
+    return !damaged && g_system_table[system].key;
+}
+
 bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size)
 {
     g_count = g_next = g_left_count_maps = g_queued = g_drawn = 0;
@@ -49,6 +71,11 @@ bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size
             g_count = 0;
             return false;
         }
+        if (!read_name((int)n)) {
+            snprintf(why, why_size, "map %ld has no data, or damaged data", n);
+            g_count = 0;
+            return false;
+        }
         g_listed[g_count++] = (int)n;
         if (!*end) return true;
         at = end + 1;
@@ -62,7 +89,7 @@ void bc_rotation_data(const char *data_dir)
 
 bool bc_rotation_queue(int system)
 {
-    if (!map_exists(system)) return false;
+    if (!map_exists(system) || !read_name(system)) return false;
     g_queued = system;
     return true;
 }
@@ -101,8 +128,7 @@ static bool play(int system)
     bool damaged = false;
     if (g_data_dir[0] && bc_world_load(&world, g_data_dir, system, &damaged)) {
         g_world = world;
-        if (!map->key || strcmp(map->key, g_world.name) != 0)
-            map->key = map->name = g_world.name;
+        bc_rotation_name_map(system, g_world.name);
     } else if (damaged || !map->key) {
         LOG_ERROR("game", "Map %d cannot be played: its data is missing or damaged", system);
         return false;

@@ -1293,11 +1293,11 @@ static int send_mission_init(int peer_slot)
 }
 
 /* Take every ship away and send the players back to the choice of ships. */
-static void start_new_round(void)
+static void start_new_round(bool may_change_map)
 {
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
-    if (bc_rotation_advance()) {
+    if (may_change_map && bc_rotation_advance()) {
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -1327,7 +1327,7 @@ static void start_new_round(void)
 void bc_restart_round(const char *why)
 {
     end_or_say_again(BC_END_REASON_OVER, why);
-    start_new_round();
+    start_new_round(true);
 }
 
 /* The first person finds a whole round, not what the captains have used up of one;
@@ -1339,7 +1339,9 @@ void bc_round_for_first_person(u32 ip)
      * in it before. */
     if (g_game_ended || g_base_lost ||
         ((g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip)))
-        start_new_round();
+        /* A server nobody is at does not move on with each one who comes: only a round
+         * that was over makes way for the next map. */
+        start_new_round(g_game_ended);
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time
@@ -1355,7 +1357,7 @@ void bc_next_round_tick(f32 dt)
     if (waited < (f32)g_restart_after) return;
     waited = 0.0f;
     LOG_INFO("game", "Next round, %d seconds after the last", g_restart_after);
-    start_new_round();
+    start_new_round(true);
 }
 
 /* The player who may start a new round: the one here in the lowest slot. */
@@ -3420,7 +3422,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         LOG_INFO("game", "slot=%d requested restart", peer_slot);
 
-        start_new_round();
+        start_new_round(true);
         break;
     }
 

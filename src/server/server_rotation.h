@@ -12,6 +12,10 @@
  * once before any comes again. NULL or "" turns the rotation off. */
 bool bc_rotation_set(const char *list, bool shuffled, char *why, size_t why_size);
 
+/* Take over what a map's data names its region: ships are told in it, and the clients
+ * know it by that. A name of its own (a mod's) is what players are told as well. */
+void bc_rotation_name_map(int system, const char *region);
+
 /* Where the maps' data is, "" when there is none. */
 void bc_rotation_data(const char *data_dir);
 

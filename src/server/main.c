@@ -1133,9 +1133,7 @@ int main(int argc, char **argv)
         {
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
-            bc_system_entry_t *map = &g_system_table[g_system_index];
-            if (!map->key || strcmp(map->key, g_world.name) != 0)
-                map->key = map->name = g_world.name;
+            bc_rotation_name_map(g_system_index, g_world.name);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "

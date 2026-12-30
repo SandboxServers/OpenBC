@@ -18,17 +18,17 @@ In team modes each player chooses a team. In Defenders vs Attackers there's a st
 
 ## Star systems
 
-| Number | System |
-|---|---|
-| `1` | `Multi1` |
-| `2` | `Multi2` |
-| `3` | `Multi3` |
-| `4` | `Multi4` |
-| `5` | `Multi5` |
-| `6` | `Multi6` |
-| `7` | `Multi7` |
-| `8` | `Albirea` |
-| `9` | `Poseidon` |
+| Number | System | The game's map menu calls it |
+|---|---|---|
+| `1` | `Multi1` | Asteroids |
+| `2` | `Multi2` | Planetorama |
+| `3` | `Multi3` | Space |
+| `4` | `Multi4` | Sunny |
+| `5` | `Multi5` | Cloudy |
+| `6` | `Multi6` | Showers |
+| `7` | `Multi7` | Star System |
+| `8` | `Albirea` | Albirea |
+| `9` | `Poseidon` | Poseidon |
 
 These nine are the stock ones. A mod counts its maps its own way, up to 99: the server takes the name from the map's
 data ([`--system`](command-line-options.md)).

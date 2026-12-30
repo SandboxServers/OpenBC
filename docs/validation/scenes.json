@@ -20749,5 +20749,121 @@
     }
    ]
   }
+ ],
+ "maprotationcaptains": [
+  {
+   "version": 1,
+   "about": "Eight captains of the server's own and two clients over all nine maps, from our server only: after each change both clients see every captain, on the new map.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "maps": "2,3,4,5,6,7,8,9,1",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8
+    },
+    "Beta": {
+     "apart": 10,
+     "ship": 5
+    },
+    "limits": {},
+    "captains": 8
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 45,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 45,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
  ]
 }
