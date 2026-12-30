@@ -157,7 +157,7 @@ function closeness() {
 }
 // What of all this holds today, in three plain sentences. What is not known is left out.
 function solid() {
-  const r = S.records, t = outline(), c = S.scoreboard?.clients, facts = [];
+  const r = S.records, t = outline(), c = null, facts = [];     // how long a game lasts comes back once it is counted from real starts and ends
   if (t?.held) {
     const closed = t.cells.filter(x => CLOSED.includes(x[2])), still = closed.filter(x => ['Final', 'Prefinal'].includes(x[8])).length;
     facts.push([still, `of the ${closed.length} answers still count, as of ${esc(t.held.date)}. The others have to be shown again, mostly because code under them has changed.`]);
