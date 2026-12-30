@@ -440,15 +440,10 @@ static int side_for(const bot_t *b)
 
 static void spawn(bot_t *b, u32 now)
 {
-    static const char *const systems[] = {
-        "Multi1", "Multi1", "Multi2", "Multi3", "Multi4",
-        "Multi5", "Multi6", "Multi7", "Albirea", "Poseidon",
-    };
     if (g_deck) deal(b);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, b->class_index);
     u8 msg[512];
-    int sys = b->net.system_index;
-    if (sys < 1 || sys > 9) sys = 1;
+    const int sys = b->net.system_index;
     find_start(b, cls, sys);
 
     rc_ship_t *old = own_ship(b);
@@ -492,7 +487,7 @@ static void spawn(bot_t *b, u32 now)
     bot_mind_new_ship(&b->mind);
     b->cloak_told = false;
 
-    int n = bot_build_spawn(&b->ship, b->net.name, systems[sys], msg, sizeof(msg));
+    int n = bot_build_spawn(&b->ship, b->net.name, bot_region(&g_map, sys), msg, sizeof(msg));
     if (n < 0 || !bot_client_send(&b->net, msg, n, true)) {
         LOG_ERROR("bot", "%s: could not send the ship", b->net.name);
         b->spawn_at_ms = now + 1000;

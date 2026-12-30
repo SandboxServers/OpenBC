@@ -243,7 +243,56 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+typedef struct { const char *region; int ships, there; } where_t;
+
+static void hear_where(void *ctx, const u8 *msg, int len)
+{
+    where_t *w = ctx;
+    const int n = (int)strlen(w->region);
+    if (len < 11 || msg[0] != BC_OP_OBJ_CREATE_TEAM) return;
+    w->ships++;
+    for (int i = 11; i + 1 + n <= len; i++)      /* a name comes after its length */
+        if (msg[i] == n && memcmp(msg + i + 1, w->region, (size_t)n) == 0) { w->there++; break; }
+}
+
+/* A game shows a ship only in a region it has, and the region of map 8 has not the name the
+ * map has in the menu. Players did not see the captains there. */
+TEST(captains_are_in_the_region_of_the_map)
+{
+    static bc_test_client_t a;
+    static where_t where = { .region = "Albirea3" };
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false, a_ok = false;
+    int fail = 0;
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--system";
+    g_test_server_args[1] = "8";
+    g_test_server_args[2] = "--captains";
+    g_test_server_args[3] = "3";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(names_within(3, 30000));
+    Sleep(3000);                             /* they make their ships */
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_where, &where));
+    a_ok = true;
+    test_client_drain(&a, 2000);
+    printf("(%d of %d ships) ", where.there, where.ships);
+    CHECK(where.ships >= 3 && where.there == where.ships);
+
+cleanup:
+    if (a_ok) test_client_disconnect(&a);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
     RUN(captains_take_both_sides_of_a_team_mission);
+    RUN(captains_are_in_the_region_of_the_map);
 TEST_MAIN_END()
