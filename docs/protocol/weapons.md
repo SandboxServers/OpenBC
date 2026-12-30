@@ -52,7 +52,7 @@ it; the direction in the message counts only without one.
 - It drops a shot whose weapon isn't a torpedo tube or pulse cannon of the sender's ship (or the ship before it).
 - It writes the sender's player number into the message.
 - It relays the message to the others before any rate check.
-- It skips the damage, not the drawing, for shots faster than one torpedo per 0.3 s on average, or one pulse per 0.25 s
+- It skips the damage, not the drawing, for shots faster than one torpedo per 0.3 s on average (faster for a ship whose tubes load faster), or one pulse per 0.25 s (less for a cannon that is ready again in under 0.2 s, as some mods' are)
   per cannon; up to eight may arrive together.
 - It flies its own torpedo or bolt and applies the damage when that hits. A pulse does half its script's damage.
 

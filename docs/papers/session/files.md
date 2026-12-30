@@ -8,7 +8,7 @@ fine.*
 
 ## Claim and scope
 
-The file checks at join and the later test of ship figures, in OpenBC at `b1a00877`. A plain account is in
+The file checks at join and the later test of ship figures, in OpenBC at `3d4c0b7f`. A plain account is in
 [how the server checks files](../../how-it-works/file-checks-and-data.md).
 
 ## Vocabulary and state
@@ -60,8 +60,10 @@ Passing the files says nothing about what the game loads later. Two more tests e
 
 There's no number to compute. The limits are which folders are asked for and that each comparison is of fingerprints.
 
-The `openbc-hash` tool ([`tools/manifest.c`](../../../tools/manifest.c)) writes rounds 0 to 3 only. With a manifest
-made by it, `Scripts/Multiplayer` isn't compared. The shipped manifest does list that folder.
+The `openbc-hash` tool ([`tools/manifest.c`](../../../tools/manifest.c)) writes all five folders, and refuses to write a
+list if one is missing or holds no compiled scripts. A manifest without `Scripts/Multiplayer`, as older versions of the
+tool made, is loaded with a warning and that folder isn't compared. A manifest and an answer hold up to 512 files a
+folder, 64 subfolders and 512 files a subfolder, for large mods.
 
 ## Why
 

@@ -6,7 +6,7 @@ the server flies a starbase.
 In short for players: deathmatch is everyone for themselves, two modes have two teams, and in Defenders vs Attackers
 one team defends a starbase that the server flies.
 
-**Scope:** openbc-server on the main branch, stock data, read at commit `b1a00877`. Experimental mods are not covered
+**Scope:** openbc-server on the main branch, stock data, read at commit `3d4c0b7f`. Experimental mods are not covered
 (see [modding](../../modding/README.md)).
 
 ## State and who decides
@@ -14,14 +14,15 @@ one team defends a starbase that the server flies.
 | Item | Where it comes from | Who writes it |
 |---|---|---|
 | Mission name | `-m` or `map` in `server.toml` | the host, at start |
-| Team game or not | a game mode file, else the mission name | the server, at start |
+| Teams and starbase | the data's mission file, else built in for the stock missions | the server, at start |
 | Player's team | the player's team message | the server, on the player's request |
 | Scores, kills, deaths | server-side damage records | the server |
 
-The server takes team mode from the four files in `data/vanilla-1.1/gamemodes`
-([`mode_is_team`](../../../src/server/main.c)). The paths are relative to the working folder and don't follow
-`--data`. If no file names the mission, a name containing `Mission2`, `Mission3` or `Mission5` is a team game. From
-those files the server reads `script` and `teams`. Other entries, such as default limits, have no effect.
+The server looks for `gamemodes/<mission>.json` in the data folder
+([`bc_mode_load`](../../../src/server/server_mode.c), [mission files](../../reference/ship-data.md#mission-files)).
+Without one, the stock missions are built in: `Mission2`, `Mission3` and `Mission5` are team games and `Mission5` has a
+starbase. The files shipped in `data/vanilla-1.1/gamemodes` have other names and aren't read. For any other mission with
+no file, or a data set that isn't the stock one, the server doesn't start.
 
 ## Mission to policy
 
@@ -32,8 +33,8 @@ those files the server reads `script` and `teams`. Other entries, such as defaul
 | Mission3, faction deathmatch | yes | a team | a team | no |
 | Mission5, defenders vs attackers | yes | none | defenders only | yes |
 
-The shared path is [`check_limit_after_kill`](../../../src/server/server_dispatch.c). Mission5 is the exception, chosen
-by the mission name: a score limit is turned into a kill limit with a warning in the log
+The shared path is [`check_limit_after_kill`](../../../src/server/server_dispatch.c). A mission with a starbase, in the
+stock game Mission5, is the exception: a score limit is turned into a kill limit with a warning in the log
 ([`bc_mission_limit_rules`](../../../src/server/server_dispatch.c)), an attacker lost to nobody counts for the
 defenders, and the starbase's loss ends the round.
 
@@ -67,4 +68,4 @@ ship. The log's `EndGame` line names the reason. Without the game, the tests in
 ## Maintenance
 
 Update [game modes and scoring](../../reference/game-modes-and-scoring.md) with this page. Reopen on a change to
-`mode_is_team`, `check_limit_after_kill`, the game mode files, or a new mission.
+`bc_mode_load`, `check_limit_after_kill`, the mission files, or a new mission.

@@ -18,7 +18,7 @@ A server that [starts](README.md). On Windows, edit the file with Notepad.
 
    [game]
    map        = "Multiplayer.Episode.Mission2.Mission2"   # team deathmatch
-   system     = 3                 # which star system, 1 to 9
+   system     = 3                 # which star system, 1 to 9 in the stock game
    time_limit = 20                # minutes, -1 for none
    ```
 

@@ -3,7 +3,7 @@
 You can join an OpenBC server with an unchanged Bridge Commander 1.1; mods are experimental and nothing about them is
 promised.
 
-This page is about the server on the main branch, read at commit `b1a00877` on 2026-12-29. There are no releases, so
+This page is about the server on the main branch, read at commit `3d4c0b7f` on 2026-12-29. There are no releases, so
 another commit may behave differently. For the server's platforms and builds, see the
 [version and platform matrix](../reference/compatibility.md).
 
@@ -58,8 +58,9 @@ These are separate things, and they don't stand at the same point.
 
 ## Mods
 
-Mods are experimental. The main branch has no mod support, and we have no recorded test of a modded game on it. Read
-from the code, this is what the standard setup does:
+Mods are experimental. A host can make the server's data and file list from a modded game
+([which modded games can I host?](../modding/README.md)), and we have no record in the repository of a modded game on
+the main branch. Read from the code, this is what the standard setup does:
 
 | Your change | Result |
 |---|---|
@@ -67,12 +68,12 @@ from the code, this is what the standard setup does:
 | You removed a ship hardpoint file | You're refused. |
 | You added extra files | You're let in. |
 | You changed files the server doesn't check, such as other scripts | The file check lets you in. |
-| Your ship's figures differ from the server's | You're removed when you fly. |
+| Your ship's figures differ from the server's | You're removed when you fly, if the server's data has a check figure for that ship. |
 | Your ship has a system the server's copy of that ship doesn't | The server refuses the ship. You stay connected, but nobody else sees you. |
 | A mod sends messages of its own | The server doesn't pass on messages it doesn't know. |
 
 A host can give the server its own manifest and ship data. That setup is experimental too, and game rules added by a
-mod don't run on the server. A host who turns the file check off lets any files in, which doesn't make a mod work.
+mod don't run on the server: special weapons do their plain damage, and no computer ships appear. A host who turns the file check off lets any files in, which doesn't make a mod work.
 
 ## How this is checked
 

@@ -54,7 +54,7 @@ happens to a missing file, is in [Profile metadata and schema](profile-format.md
 
 | Path | Contents |
 |---|---|
-| `manifest.json` | `ships` and `projectiles`: which folders and files to load. |
+| `manifest.json` | `ships` and `projectiles`: which folders and files to load. `version` and the optional `timings`, [below](#timings). |
 | `ships/<ship>/ship.json` | The ship's figures. |
 | `ships/<ship>/subsystems.json` | Each system and weapon on the ship. |
 | `ships/<ship>/serialization.json` | The order in which systems are sent to players. |
@@ -62,7 +62,7 @@ happens to a missing file, is in [Profile metadata and schema](profile-format.md
 | `ships/<ship>/hull.json` | Shape of the hull. A ship without it is hit as a ball. |
 | `projectiles/<type>.json` | One kind of torpedo or pulse shot. |
 | `maps/system-<n>.json` | What's in star system `<n>`. |
-| `gamemodes/<mode>.json` | The server reads only `script` and `teams`. |
+| `gamemodes/<mission>.json` | What the server knows of a mission, [below](#mission-files). |
 
 ## ship.json
 
@@ -91,7 +91,7 @@ Each entry has a `type`: `hull`, `shield`, `sensor`, `power`, `impulse_engine`, 
 | `max_condition`, `disabled_pct`, `repair_complexity` | Damage and repair. |
 | `is_critical`, `is_targetable` | Whether losing it destroys the ship, and whether it can be aimed at. |
 | `normal_power` | Power it draws. |
-| `max_damage`, `max_charge`, `min_firing_charge`, `recharge_rate`, `discharge_rate`, `max_damage_distance`, `damage_radius_factor` | Beam weapons. |
+| `max_damage`, `max_charge`, `min_firing_charge`, `recharge_rate`, `discharge_rate`, `max_damage_distance`, `damage_radius_factor` | Beam weapons. The server drains every phaser bank by 1 a second and doesn't use `discharge_rate` for it. |
 | `weapon_id`, `projectile`, `cooldown_time` | Which weapon it is, what it shoots and how often. |
 | `forward`, `up`, `right`, `direction`, `arc_width`, `arc_height`, `length`, `width` | Where a weapon points and what it can reach. |
 | `reload_delay`, `max_ready`, `immediate_delay` | Torpedo tubes. |
@@ -107,6 +107,7 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | `name`, `format`, `children` | The system, how its state is sent (`base`, `powered` or `power`) and its parts. |
 | `max_condition`, `normal_power`, `power_mode` | Strength, power draw and which battery it draws from. |
 | `part` | The number the game gives the system within its ship. |
+| `weapons` | For a weapon group with no weapons in it, what it is for. |
 | `position` | Where an engine pod or nacelle is. |
 
 ## power.json
@@ -140,7 +141,21 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 |---|---|
 | `name` | The system's name. |
 | `bodies` | Suns, planets and asteroids, each with `kind`, `name`, `position`, `radius`, `extent`, `atmosphere`, `shield_damage` and `hull_damage`. |
-| `nebulae` | Each with `spheres`, `shield_damage` and `hull_damage`. |
+| `nebulae` | Each with `spheres`, `shield_damage`, `hull_damage` and `sensors`, the part (0 to 1) of their range sensors keep on a ship inside; 1 if absent. |
+
+## Mission files
+
+The server looks for `gamemodes/<mission>.json`, the last part of the mission's script name in lower case. The keys are
+`script` (the whole mission name), `teams`, `starbase` (a species number, or none), `spectators`, `short_name` (for the
+server list) and `unsupported` (a reason; the server then refuses to start it). The four stock missions are known without
+a file, unless the data's `version` isn't `vanilla...`. The files in `data/vanilla-1.1/gamemodes` have other names, so
+the server doesn't read them.
+
+## Timings
+
+`timings` in `manifest.json` changes times for every ship: `cloak_seconds`, `shields_after_cloak_seconds`,
+`wreck_burns_seconds` and `wreck_burns_longer_seconds`, each from 0 to 60. A key left out keeps the stock value.
+[`mod_data.py`](../modding/README.md#make-the-data-from-your-install) writes it.
 
 ## Single-file data
 

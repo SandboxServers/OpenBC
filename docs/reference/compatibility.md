@@ -3,7 +3,7 @@
 The server is built for Windows, Linux and macOS from one commit, but only Windows and Linux have been run by hand.
 
 There are no releases and no version number that tells builds apart: every build prints `OpenBC Server v0.1.0`. A row
-here holds for main at `b1a00877`, as of 2026-12-29. For what players can do, see
+here holds for main at `3d4c0b7f`, as of 2026-12-29. For what players can do, see
 [Compatibility](../play/compatibility.md).
 
 ## What the words mean
@@ -29,7 +29,7 @@ here holds for main at `b1a00877`, as of 2026-12-29. For what players can do, se
 | Game version | Bridge Commander 1.1 | The only one the manifest and data are made for. Others are not tried ([JOIN-19](../validation/pages/checks/JOIN-19.md)). |
 | Data set | `data/vanilla-1.1/` | For the unchanged game. |
 | Manifest | `manifests/vanilla-1.1.json` | For the unchanged game. |
-| Mods | none | Experimental. See [Compatibility](../play/compatibility.md#mods). |
+| Mods | none shipped; made from your install with `tools/mod_data.py` | Experimental. See [Compatibility](../play/compatibility.md#mods). |
 
 ## Keep a matching set
 

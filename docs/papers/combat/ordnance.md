@@ -17,7 +17,7 @@ A projectile type (`data/vanilla-1.1/projectiles/`) has damage, launch speed, gu
 | Choose ammunition | The player; the server rejects a type the ship does not carry. |
 | Fire | The player's game. The server relays every shot to the others. |
 | Tube readiness, reload, ammunition count | The player's game only. The server keeps its own reload figure but does not use it to refuse a shot. |
-| Rate limit | The server: torpedoes 0.3 s apart on average, with 8 allowed at once; pulse shots 0.25 s per cannon. A shot over the limit is still shown to others, but does no damage. |
+| Rate limit | The server: torpedoes 0.3 s apart on average, with 8 allowed at once; pulse shots 0.25 s per cannon. These hold for stock ships; a class whose tubes load more or faster, or a cannon ready again in under 0.2 s, is allowed its own figures. A shot over the limit is still shown to others, but does no damage. |
 | Damage | The server, from its copy in flight ([`server_dispatch.c`](../../../src/server/server_dispatch.c), `bc_torpedo_hit`). |
 
 A pulse shot also needs a living pulse weapon on the server's copy. The same test is not applied to torpedo tubes.

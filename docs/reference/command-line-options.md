@@ -34,8 +34,8 @@ openbc-server --no-master
 | `-n <name>` | `OpenBC Server` | Name shown in server browsers. |
 | `--password <text>` | none | Asks players for this password. Capital and small letters count as the same. Write `--password=<text>` when the password looks like an option. |
 | `--banlist <path>` | `banlist.txt` | Who may not join. The server won't start if a file you name can't be read. See [the ban list](files-and-folders.md#ban-list). |
-| `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). |
-| `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9. |
+| `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). The server doesn't start for a mission it knows nothing about: the stock four are built in, others come from the data. |
+| `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number with no map is refused. |
 | `--max <n>` | `9` | Seats, 1 to 9. One seat is the server's own. With 1 there's still room for one player. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts while anyone stays. |

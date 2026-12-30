@@ -33,7 +33,7 @@
 | Key | Default | Values | What it does | Option |
 |---|---|---|---|---|
 | `map` | `"Multiplayer.Episode.Mission1.Mission1"` | mission name | [Game mode](game-modes-and-scoring.md). | `-m` |
-| `system` | `1` | 1 to 9 | [Star system](game-modes-and-scoring.md#star-systems). | `--system` |
+| `system` | `1` | 1 to 99 (stock: 1 to 9) | [Star system](game-modes-and-scoring.md#star-systems). | `--system` |
 | `time_limit` | `-1` | 1 to 254, or -1 | Minutes in a round. -1 means none. | `--time-limit` |
 | `restart_after` | `30` | 0 to 86400 | Seconds from the end of a round to the next. 0 means no new round while anyone stays. | `--restart-after` |
 | `frag_limit` | `-1` | 1 to 254, or -1 | Ends the round at this many times 10,000 points. -1 means none. | `--frag-limit` |

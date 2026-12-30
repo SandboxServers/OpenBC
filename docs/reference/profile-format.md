@@ -3,7 +3,7 @@
 The server has no profile ID: which game it's set up for is decided only by the ship data folder and the manifest you
 give it.
 
-This page is what the loaders read at main `b1a00877`:
+This page is what the loaders read at main `3d4c0b7f`:
 [`ship_data.c`](../../src/shared/game/ship_data.c) (`bc_registry_load_dir`) and
 [`manifest.c`](../../src/shared/checksum/manifest.c) (`bc_manifest_load`). A single named profile is an idea, not
 something the server has.
@@ -12,7 +12,7 @@ something the server has.
 
 | Part | Chosen with | Says about itself | Used by the server |
 |---|---|---|---|
-| Ship data folder | `--data`, `[data] registry` | `version` in its `manifest.json` | The lists `ships` and `projectiles`. `version` isn't read. |
+| Ship data folder | `--data`, `[data] registry` | `version` in its `manifest.json` | The lists `ships` and `projectiles`, the optional `timings`, `maps/` and `gamemodes/`. `version` only says whether the stock missions are known without a file. |
 | File manifest | `--manifest`, `[data] manifest` | `meta` with a name and the tool that made it, and `version_string` | `version_string`, its hash and the `directories` list. `meta` isn't read. |
 
 For the stock game, the folder is `data/vanilla-1.1/` and the manifest is `manifests/vanilla-1.1.json`. Nothing checks
@@ -37,6 +37,9 @@ The fields of each file are listed in [Ship data](ship-data.md).
 | A listed projectile file that's missing | Left out, without a message. |
 | No ships loaded | The server doesn't start. |
 | More than 255 ships or projectiles | The server doesn't start. |
+| A `timings` value that isn't a number from 0 to 60 | The server doesn't start. |
+| A damaged map file for the chosen system | The server doesn't start. |
+| Nothing usable about the chosen mission | The server doesn't start ([mission files](ship-data.md#mission-files)). |
 | A ship without `hull.json` | It is hit as a ball. |
 | A `hull.json` that isn't a hull shape | The server says so and the ship is hit as a ball. |
 
@@ -47,7 +50,7 @@ you expect.
 
 - No profile ID, loader version or schema version that the server checks.
 - No date or build of the game the data was taken from.
-- No list of what a set leaves out, such as a mod's rules.
+- No list of what a set leaves out, such as a mod's rules. `mod_data.py` writes `report.txt`, which the server doesn't read.
 
 ## Related
 

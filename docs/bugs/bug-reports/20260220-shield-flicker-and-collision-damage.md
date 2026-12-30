@@ -127,7 +127,7 @@ Same structure, force = `89 C4 F2 43` → ~485.5.
 
 After each collision, the server:
 1. ✅ ACKs the reliable message (seq=7, seq=8)
-2. ✅ Logs `Collision: Cady2 took 0.5 damage (source=environment)`
+2. ✅ Logs `Collision: the player took 0.5 damage (source=environment)`
 3. ✅ Sends a flag 0x20 StateUpdate (round-robin health data) in the same flush
 4. ❌ Does **NOT** send any PythonEvent (0x06) messages
 5. ❌ Does **NOT** send Explosion (0x29) messages

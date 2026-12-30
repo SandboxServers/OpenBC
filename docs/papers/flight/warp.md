@@ -2,8 +2,7 @@
 
 The server passes a warp notice on to the other players and does nothing else with it.
 
-*For a player: the standard multiplayer missions give the warp button nowhere to go, so this hasn't been seen in any
-recorded game.*
+*For a player: others see your warp on our server. The server still keeps no warp state of its own.*
 
 ## Claim and scope
 
@@ -52,9 +51,11 @@ model is recorded.
 | Never appeared in any recording of either server | [TX-0x10](../../validation/pages/checks/TX-0x10.md), [RX-START_WARP](../../validation/pages/checks/RX-START_WARP.md), In progress |
 | Arrival report after warp | [RX-VERIFY_EXITED_WARP](../../validation/pages/checks/RX-VERIFY_EXITED_WARP.md), In progress, never recorded |
 | Whether in-system warp is reachable, cancelled by damage or tow | [MOTION-08](../../validation/pages/checks/MOTION-08.md), Open |
-| Changing system while somebody joins | [MOTION-09](../../validation/pages/checks/MOTION-09.md), Open |
+| Warp within the map, a late join during it, fire on the warping ship | [MOTION-09](../../validation/pages/checks/MOTION-09.md), In progress: lab runs, not yet judged pairs |
 
-Nothing confirms that a warp fails or succeeds on either server.
+MOTION-09 records warps set up through Set Course in multiplayer games: others saw them on both servers, and a player
+joining during one saw the ship out of place on the original and not on ours. Whether message `0x10` was sent in those
+runs isn't recorded there.
 
 ## Interactions
 

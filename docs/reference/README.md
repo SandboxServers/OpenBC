@@ -5,7 +5,7 @@ Find the thing by what you'd call it. Each page gives the exact name, the values
 | Looking for | Also called, or measured in | Page |
 |---|---|---|
 | server name, port, password, seats | `name`, UDP port, `max_players`; one seat is the server's own | [server.toml](server-toml.md#server) |
-| game mode, star system | `map`, mission name; system 1 to 9 | [Game modes and scoring](game-modes-and-scoring.md) |
+| game mode, star system | `map`, mission name; system 1 to 9, more with a mod's data | [Game modes and scoring](game-modes-and-scoring.md) |
 | time limit | minutes | [server.toml](server-toml.md#game) |
 | score limit, frag limit | ten thousands of points, or kills | [When a round ends](game-modes-and-scoring.md#when-a-round-ends) |
 | time between rounds | `restart_after`, seconds | [The next round](game-modes-and-scoring.md#the-next-round) |

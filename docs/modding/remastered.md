@@ -1,7 +1,8 @@
 # BC Remastered compatibility
 
-**Experimental.** In lab trials a BC Remastered game joined an experimental OpenBC build and got its ship. Main cannot
-do this out of the box, and no full match has been proven.
+**Experimental.** In lab trials a BC Remastered game joined an experimental OpenBC build and got its ship. Main now has
+the [tool that makes the mod's data](README.md#make-the-data-from-your-install), but the trials below were not repeated
+with a main build, and no full match has been proven.
 
 **Version tried:** BC Remastered 1.2.3. **Date:** 29 December 2026. The run records are in the lab, not in the
 repository.
@@ -21,7 +22,7 @@ repository.
 
 ## Not covered
 
-- The mod's own missions with computer ships.
+- The mod's own missions with computer ships, which the server doesn't bring.
 - Maps the mod adds, beyond loading the data.
 - Special weapons and other rules run by scripts.
 - Two people playing a whole match.

@@ -22,6 +22,9 @@ Read at commit `b1a00877`. Read, not run.
 | Packet | 512 bytes | [transport.h](../../../include/openbc/transport.h) |
 | Waiting reliable messages per player | 4096 entries and 512 KiB; more are dropped and reported | [reliable.h](../../../include/openbc/reliable.h) |
 | Messages held to restore order, per player | 512 | [inbox.h](../../../include/openbc/inbox.h) |
+| Message put together from parts | 32 parts, 16 KiB | `inbox.h` |
+| Manifest: files per folder, subfolders, files per subfolder | 512, 64, 512 | [manifest.h](../../../include/openbc/manifest.h) |
+| Map numbers | 1 to 99 | `OBC_SYSTEM_MAX` |
 | Silence before a player is dropped | 45 s | `BC_SILENCE_LIMIT_MS` |
 | Reliable message given up | 6 minutes | [server_send.c](../../../src/server/server_send.c) |
 | Settings file | 1 MiB | [config.c](../../../src/server/config.c) |

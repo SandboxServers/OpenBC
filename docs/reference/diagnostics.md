@@ -2,7 +2,7 @@
 
 Find the message `openbc-server` printed, and see what it means and what to do.
 
-The messages are copied from the source at main `b1a00877`; `...` stands for the part that changes. A log line shows
+The messages are copied from the source at main `3d4c0b7f`; `...` stands for the part that changes. A log line shows
 the time, the level, an area in brackets and the message. A line without them was printed before the log was open. The
 game's own screen messages are in [Why was I refused?](../play/why-was-i-refused.md).
 
@@ -38,10 +38,17 @@ log.
 |---|---|---|---|
 | `manifests in manifests/: choose one with --manifest` | init | Several manifests. | Name one, or keep one. |
 | `Failed to load manifest: ...` | init | The manifest can't be read. | Check the path and the file. |
+| `... does not list scripts/Multiplayer: ...` | init | The manifest was made by an older tool, so those scripts aren't checked. The server still starts. | Make it again with `openbc-hash generate`. |
 | `No manifest loaded, running in permissive mode` | init | Players' files aren't checked. The server still starts. | Start from the OpenBC folder, or use `--manifest`. |
 | `Several sets of ship data in data/` | init | More than one data set. | Name one with `--data`. |
 | `Failed to load ship registry: ...` | init | The ship data can't be loaded. | Check the folder. See [Profile metadata](profile-format.md). |
 | `No data for map` | init | The star system's map is missing. Ships and shots pass through what's on it. | Use a data folder with `maps/`. |
+| `The data of map ... is damaged or more than the server takes: ...` | init | The map's file can't be used, and the server doesn't start. | Choose another map with `--system`, or make the data again. |
+| `There is no map ...` | init | No stock system has that number and the data has no map for it. | Correct `--system`. |
+| `Cannot play ...: ...` | init | The server knows nothing usable about the mission; the text gives the reason. | Choose another mission with `-m`, or data that has it; see `report.txt` of `tools/mod_data.py`. |
+| `This mission has no score limit: ...` | init | A starbase mission counts the defenders' kills, not points. | Nothing. |
+| `No starbase in this mission: the data has no ship ...` | game | The mission names a starbase that the data lacks. | Use data that has it. |
+| `... in the timings is not a number` | (none) | A `timings` entry of the data is wrong, and the data is refused. | Correct the file. |
 | `Cannot write track file: ...` | init | The `--track` file can't be opened. | Choose another path. |
 | `Cannot write recording: ...` | init | The `--record` file can't be opened. | Choose another path. |
 | `Failed to initialize networking` | init | The system's networking didn't start. | Restart the PC and report it if it stays. |

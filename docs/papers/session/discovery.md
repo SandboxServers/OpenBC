@@ -77,9 +77,9 @@ anyway.
 |---|---|
 | Local search and address both find both servers | [HOST-03](../../validation/pages/checks/HOST-03.md), In progress. The internet list isn't tried with the original. |
 | Heartbeat every 5 minutes, ours also retries and says goodbye | [HOST-04](../../validation/pages/checks/HOST-04.md), In progress |
-| Lobby queries answered alike | [HOST-05](../../validation/pages/checks/HOST-05.md), In progress. Not tried while readying, at the results or during a reset. |
-| Players, names and order | [HOST-06](../../validation/pages/checks/HOST-06.md), In progress |
-| Map, mission, time limit, password state | [HOST-07](../../validation/pages/checks/HOST-07.md), In progress |
+| Queries answered alike in the lobby, at the results and after a reset | [HOST-05](../../validation/pages/checks/HOST-05.md), In progress. While a player chooses a ship only one question was asked. |
+| Players, names and order | [HOST-06](../../validation/pages/checks/HOST-06.md), Matched |
+| Map, mission, time limit, password state | [HOST-07](../../validation/pages/checks/HOST-07.md), In progress. Joining a passworded server from the list is untried. |
 | Unusual queries | [HOST-13](../../validation/pages/checks/HOST-13.md), In progress. Very long answers are covered only by our test. |
 | Ours | [`tests/test_gamespy.c`](../../../tests/test_gamespy.c), [`tests/test_server_door.c`](../../../tests/test_server_door.c). Read, not run for this paper. |
 
@@ -91,7 +91,8 @@ A master's reply means it answered us. It doesn't show that a player's browser l
   ([HOST-02](../../validation/pages/checks/HOST-02.md)).
 - Two servers on one machine: the second can't have the query port. Use `--no-lan`, or `--lan-port` for tests.
 - The list after a round: see [END-17](../../validation/pages/checks/END-17.md) and
-  [HOST-09](../../validation/pages/checks/HOST-09.md).
+  [HOST-09](../../validation/pages/checks/HOST-09.md) (Different: at the results a full server of ours says `Too many players`
+  where the original says nothing).
 
 ## Reproduction and limits
 

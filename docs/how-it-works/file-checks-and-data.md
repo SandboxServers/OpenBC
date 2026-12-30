@@ -38,8 +38,8 @@ The server uses the manifest it finds in `manifests/`, or the one you name with 
 you have to name one. `--no-checksum` lets every game in.
 
 > [!IMPORTANT]
-> The `openbc-hash` tool can make a manifest, but it doesn't yet include the multiplayer scripts. With a manifest
-> made that way, the server doesn't check them.
+> A manifest made by an older `openbc-hash` lacks the multiplayer scripts, and the server then doesn't check them. It
+> warns at start; make the manifest again.
 
 ## Ship, projectile and map data
 
@@ -50,7 +50,7 @@ you have to name one. `--no-checksum` lets every game in.
 | `ships/` | For each ship: hull, shields, speed, weapons, systems, power and the shape of its hull |
 | `projectiles/` | Torpedoes and pulse shots: speed, damage, guidance |
 | `maps/` | Planets, suns, asteroids and nebulae |
-| `gamemodes/` | The missions; the server reads from them which are played in teams |
+| `gamemodes/` | The missions of a data set: teams, a starbase, the server list name |
 
 Scripts in `tools/` read most figures from an installed game's scripts. Some figures aren't in any script, such as a
 ship's size and hull shape, so they were measured on the running original.
@@ -58,8 +58,8 @@ ship's size and hull shape, so they were measured on the running original.
 The rules of play, such as damage and scoring, are in the server's C code, not in these files. Changing a ship's
 figures changes what the server does, but players whose games hold other figures for that ship are thrown out.
 
-Use `--data <folder>` to name another data folder. Support for mods is planned: the `mod_packs` setting is read but
-does nothing yet.
+Use `--data <folder>` to name another data folder. `tools/mod_data.py` makes one from a modded game
+([experimental](../modding/README.md)). The `mod_packs` setting is read but does nothing yet.
 
 ## Passed the check, still invisible
 

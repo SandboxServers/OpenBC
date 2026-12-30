@@ -16,7 +16,7 @@ Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../sr
 | 4 | The log is opened. | |
 | 5 | Console and telemetry start. | Warns. |
 | 6 | The manifest is found and loaded. | Stops if it's named or found and can't load, or there are several. |
-| 7 | Ship data and the map are loaded. | Stops on bad data or several sets. Warns on a missing map. |
+| 7 | Ship data and the map are loaded. | Stops on bad data, several sets, a damaged map, a map number with no map or an unknown mission. Warns on a missing map file. |
 | 8 | Track and record files are opened. | Stops. |
 | 9 | Networking starts and the ban list is read. | Stops if a named ban list can't be read. |
 | 10 | The game port is bound, then the local search port. | Stops for the game port. Warns for the search port. |

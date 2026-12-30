@@ -26,7 +26,7 @@ against main at `b1a00877`; each check page names the builds its runs used.
 | You rejoin within seconds | You can be kept waiting about 15 seconds, or the return fails and your game crashes. | You're let in, except within 2 seconds of leaving. | DIFF-10, [JOIN-12](../validation/pages/checks/JOIN-12.md) |
 | Everyone leaves after a round | The server stays locked until it's restarted. | The server stays open. | DIFF-09, [END-09](../validation/pages/checks/END-09.md) |
 | The clock of the first round | Runs from the server's start. | Starts when players arrive. | [END-15](../validation/pages/checks/END-15.md), recorded as wanted |
-| Torpedoes fired faster than the server counts | No limit is known. | Damage is counted for one torpedo per 0.3 seconds on average, in bursts of up to 8. Every shot is still shown. | DIFF-11 |
+| Torpedoes fired faster than the server counts | No limit is known. | Damage is counted for one torpedo per 0.3 seconds on average, in bursts of up to 8, or as a mod's tubes load. Every shot is still shown. | DIFF-11 |
 | Collisions between ships far apart | Not checked, as far as recorded. | Ignored. | DIFF-12 |
 
 ## Gaps we haven't closed

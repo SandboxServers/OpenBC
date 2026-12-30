@@ -34,10 +34,8 @@ who joins gets the server's copy ([join](../join.md)).
 
 ## One file is read from a fixed place
 
-Whether a mission is a team game is read from the game mode files under `data/vanilla-1.1/gamemodes`, relative to the
-start folder, with the usual mission names as a fallback
-([server_dispatch.c](../../../src/server/server_dispatch.c), `mode_is_team`). It does not follow `--data`. That is a
-reading of the code; it has not been tried with another data folder.
+What a mission is (teams, starbase) is read at start from `gamemodes/<mission>.json` in the data folder, with the
+stock missions built in ([server_mode.c](../../../src/server/server_mode.c), `bc_mode_load`).
 
 ## Evidence
 

@@ -4,13 +4,14 @@ In Defenders vs Attackers the server flies the starbase itself. The round ends w
 
 In short for players: the starbase shoots at attackers only, and destroying it wins for the attackers.
 
-**Scope:** main branch, stock data, mission names containing `Mission5`, read at commit `b1a00877`.
+**Scope:** main branch, stock data, `Mission5`, read at commit `3d4c0b7f`. With a mod's data, any mission whose file
+names a `starbase` is run the same way (experimental).
 
 ## Vocabulary and ownership
 
 The starbase is a ship the server owns: no player, no seat of the eight, player number 0, on the defenders' team
-(team 1). It needs ship data with the starbase (species 30). Without it the log says
-`Mission5 without a starbase: the data has none`. Code:
+(team 1). It needs ship data with the starbase (species 30 in the stock game). Without it the log says
+`No starbase in this mission: the data has no ship 30`. Code:
 [`server_ships.c`](../../../src/server/server_ships.c).
 
 ## Order

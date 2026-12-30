@@ -16,7 +16,7 @@ A number out of the range given below, something else where a number belongs, or
 file that cannot be parsed stops the server: it says the file, the key and what is
 allowed. The command line's numbers are held to the same ranges. **A file that used to
 work may now be refused:** such values were once skipped or pulled into range.
-`port` is 1-65535, `system` 1-9, `difficulty` 0-2, `respawn_time` 0-3600 and
+`port` is 1-65535, `system` 1-99, `difficulty` 0-2, `respawn_time` 0-3600 and
 `heartbeat_interval` 10-3600. `0` does not mean "no limit": use `-1`.
 
 ```toml
@@ -30,7 +30,7 @@ log_file = ""               # Optional log file path (empty = stdout only)
 
 [game]
 map = "Multiplayer.Episode.Mission1.Mission1"   # Map mission string
-system = 1                  # Star system index (1-9)
+system = 1                  # Map number: 1-9 are the stock systems, up to 99 with a mod's data
 time_limit = -1             # Minutes, 1-254 (-1 = none)
 restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = never)
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
@@ -211,7 +211,7 @@ priority = 50
 |-------|------|----------|-------------|
 | `name` | string | Yes | Mission display name |
 | `mode` | string | Yes | Game mode filename (without .toml) |
-| `system` | int | No | Star system index (1-9) |
+| `system` | int | No | Star system index (1-99; the stock game has 1-9) |
 | `map` | string | No | Override map string |
 
 ## Mod Manifest

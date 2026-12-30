@@ -12,7 +12,8 @@ where on the target you aimed. The server doesn't count your torpedoes or wait f
 
 It drops the message if the weapon isn't yours. Otherwise it passes the shot to the other players straight away, so
 their games draw it. Damage comes only from the server's own copy, and only if the shots aren't coming too fast: one
-every 0.3 seconds on average, with up to eight at once allowed for messages that arrive in a bunch. An over-fast shot
+every 0.3 seconds on average, with up to eight at once allowed for messages that arrive in a bunch (a mod's ship that
+loads faster is allowed its own rate). An over-fast shot
 is still shown to the others but does no damage.
 
 ## 3. The server flies it

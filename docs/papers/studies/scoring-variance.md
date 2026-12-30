@@ -52,5 +52,6 @@ build.
 
 ## Maintenance
 
-Reopen when a newer experimental build is flown, or when the fix reaches main. Affects
+The fix has reached main (`bc_combat_count_hit` in [`combat.c`](../../../src/shared/game/combat.c)); the trials above
+were not repeated with a main build. Reopen when a newer build is flown. Affects
 [Remastered compatibility](../../modding/remastered.md).

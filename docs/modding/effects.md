@@ -8,14 +8,15 @@ On a modded game, what a mod's weapons and missions do by script on the host doe
 |---|---|
 | Looks: effects, explosions, models, sounds, menus | the player's own game does these |
 | Extra damage or drains a weapon applies by script on the host | not run |
-| Mission rules of the mod, waves and computer ships | not run; the server flies only the stock [starbase](../papers/matches/station.md) |
+| Mission rules of the mod, waves and computer ships | not run; the server flies only a [starbase](../papers/matches/station.md), where the mission's data names one |
 | Messages a mod invents | not passed on to other players |
-| Cloak timings | the stock values, fixed |
+| Cloak and wreck-burning times | from the data's `timings` if `mod_data.py` could read them, else the stock ones |
 
 ## When something is missing
 
-The server does not report that a mod's rule is absent. You see it only as a difference: a special weapon that does
-ordinary damage, or a mode that has no enemies. Compare against the original server with the same mod before you rely
+The server does not report that a mod's rule is absent. `mod_data.py` names in its report some of what it left out,
+such as ships the computer flies, but not every rule. Otherwise you see it only as a difference: a special weapon that
+does ordinary damage, or a mode that has no enemies. Compare against the original server with the same mod before you rely
 on a mode.
 
 ## What has been observed
@@ -28,4 +29,4 @@ established. The record is in the lab, not in the repository.
 
 Fly each special weapon by itself on both servers and record shields, hull and power on two screens.
 
-*Applies to the main branch at `b1a00877`; the observation is from an experimental build of 29 December 2026.*
+*Applies to the main branch at `3d4c0b7f`; the observation is from an experimental build of 29 December 2026.*

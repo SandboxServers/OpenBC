@@ -25,7 +25,7 @@ per era:
 | Does ship numbering change between missions? | the server reads the player's ship by number |
 | Do names and classes match what others see? | a wrong class shows a ship only to its pilot |
 | Do the projectiles match? | damage and speed come from the server's data |
-| Do the maps load? | main accepts star systems 1 to 9 only |
+| Do the maps load? | main accepts map numbers 1 to 99, and refuses a map whose data is damaged |
 
 ## Launch check
 

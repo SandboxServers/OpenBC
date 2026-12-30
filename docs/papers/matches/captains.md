@@ -5,7 +5,7 @@ A captain is `openbc-bot` flying by itself. It joins like a player and only send
 In short for players: captains pick weak and near targets, fly attack runs and sweeps, and sometimes break off, cloak
 or ram.
 
-**Scope:** `openbc-bot --mind`, main branch, read at commit `b1a00877`. Captains are not part of the server. The only
+**Scope:** `openbc-bot --mind`, main branch, read at commit `3d4c0b7f`. Captains are not part of the server. The only
 ship the server flies is the [starbase](station.md).
 
 ## State and control
@@ -19,7 +19,7 @@ and decides damage and score.
 The program steps about every 10 ms. Each step
 [`bot_mind_tick`](../../../src/bot/bot_mind.c):
 
-1. identifies ships within half its sensor range;
+1. identifies ships within half its sensor range, less for a ship in a nebula;
 2. picks a target;
 3. plans a move and sets the cloak;
 4. flies;
@@ -32,7 +32,8 @@ For each enemy it can see it computes, and takes the lowest:
 
 `(distance + 120) × (0.05 + hull³) × (0.2 + shields²)`
 
-with hull and shields from 0 to 1. Example (derived): a whole ship at 40 units scores about 202. A ship at half hull
+with hull and shields from 0 to 1, times 1.35 for each other ship within 57 units (10 km) of it. Example (derived, ships
+alone): a whole ship at 40 units scores about 202. A ship at half hull
 and half shields at 100 units scores about 17, so the captain goes for the hurt one. One time in four it takes any
 visible enemy instead. It keeps a target for 20 to 40 seconds. With `--finish` it stays until the target is down,
 unless that one has long been out of reach or a nearly destroyed ship is close.
@@ -45,10 +46,16 @@ unless that one has long been out of reach or a nearly destroyed ship is close.
 | break off | low hull, not for the most reckless; at most every 90 s |
 | evade | torpedoes coming, more often for the careful |
 | turn a shield away | after a hard hit, or when the face to the enemy is weak |
+| open out | nearer than 0.6 of the range it wants: away, to come in from another side |
 | attack run, pass, sweep, hold, ambush | otherwise, by distance and chance |
 
-In an attack run it leads the target by its velocity times the torpedo's flight time. It opens phasers within 120 units
-and torpedoes within 140, two at a time. Now and then it aims at one subsystem, changes power, phaser level or torpedo
+**Range.** For each move it draws a distance from those people fired at in one recorded game of two (30 to 260 units),
+nearer more often for a ship with cannons or a quick turn, and scaled by how far its beams carry. With two or more other
+ships within 57 units it also steers out of the crowd.
+
+In an attack run it leads the target by its velocity times the torpedo's flight time. It opens phasers within twice the
+banks' full-damage distance, at most 240 units, and torpedoes within what the torpedo can steer (100 to 260 units), two
+at a time. Now and then it aims at one subsystem, changes power, phaser level or torpedo
 type, sets a repair priority, uses the tractor or drops shields briefly.
 
 ## Why

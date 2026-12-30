@@ -4,7 +4,8 @@ This page says which game modes the server runs, how players score and when a ro
 
 ## Game modes
 
-Set the mode with `-m` or `map` in [server.toml](server-toml.md#game). Give the whole mission name.
+Set the mode with `-m` or `map` in [server.toml](server-toml.md#game). Give the whole mission name. These four are the
+stock ones; a mod's missions come from its [data](ship-data.md#folder-layout) and are experimental.
 
 | Mission name | Mode | In the server browser | Teams |
 |---|---|---|---|
@@ -28,6 +29,9 @@ In team modes each player chooses a team. In Defenders vs Attackers there's a st
 | `7` | `Multi7` |
 | `8` | `Albirea` |
 | `9` | `Poseidon` |
+
+These nine are the stock ones. A mod counts its maps its own way, up to 99: the server takes the name from the map's
+data ([`--system`](command-line-options.md)).
 
 ## Points, kills and deaths
 

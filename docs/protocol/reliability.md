@@ -55,7 +55,8 @@ it again.
 
 ## Resending
 
-An unacknowledged message is sent again after 1, 2, 3, 4 and 5 seconds, then after 1 again, and so on. It is given up
+An unacknowledged message is sent again after 1, 2, 3, 4 and 5 seconds, then after 1 again, and so on, counted from
+when a packet carrying it left, not from when it was queued. It is given up
 after 6 minutes. Nobody is dropped for not acknowledging, only for 45 seconds of silence
 ([`reliable.h`](../../include/openbc/reliable.h)). Each tick (33 ms) a player gets at most one packet of resends,
 oldest first. A player's queue holds at most 4096 messages or parts and 512 KiB; past that a message is refused and
@@ -67,9 +68,9 @@ Tests: `reliable_retransmit_spacing`, `reliable_queue_outlasts_a_silent_player`,
 ## Receiving
 
 - Game messages are handled in number order. A later number waits for the missing one.
-- The server holds up to 512 messages and parts, 16 of them kept free for the one due next. What it can't hold it
+- The server holds up to 512 messages and parts, 32 of them kept free for the one due next. What it can't hold it
   doesn't acknowledge, so it comes again.
-- A message up to 8192 bytes and 16 parts is put together; anything bigger is passed over.
+- A message up to 16384 bytes and 32 parts is put together; anything bigger is passed over.
 - Transport messages (below `0x32`) from a client are acknowledged but not put in order.
 - Unreliable messages are handled as they arrive.
 

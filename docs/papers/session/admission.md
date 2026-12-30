@@ -89,7 +89,7 @@ code.
 | Passwords are refused and accepted alike | [HOST-11](../../validation/pages/checks/HOST-11.md), Matched, to renew. The server list's password box is untried. |
 | Ban list behaves as the original's, plus the second address | [JOIN-13](../../validation/pages/checks/JOIN-13.md), a deliberate difference. Not tried from outside a router. |
 | Full server with two seats refuses with the same text | [JOIN-01](../../validation/pages/checks/JOIN-01.md), In progress. Larger servers not compared. |
-| Race for the last seat | [JOIN-02](../../validation/pages/checks/JOIN-02.md), In progress |
+| Race for the last seat, a join given up halfway | [JOIN-02](../../validation/pages/checks/JOIN-02.md), Matched |
 | Same address and port again | [JOIN-03](../../validation/pages/checks/JOIN-03.md), In progress. Separate addresses and two behind one address are untried. |
 | Same names | [JOIN-04](../../validation/pages/checks/JOIN-04.md), In progress |
 | Refusal reasons | [JOIN-15](../../validation/pages/checks/JOIN-15.md), In progress |
