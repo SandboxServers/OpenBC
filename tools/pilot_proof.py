@@ -107,7 +107,7 @@ def never_shown(old, new, tolerance):
 
 
 def certain(old, new):
-    """[line] of what cannot be chance: missing or other than in every old run."""
+    """[line] of what cannot be chance: missing, or a value no old run has."""
     lines = []
     for name in dict.fromkeys(k for run in old for k in run):
         if not all(name in run for run in old):
@@ -123,12 +123,16 @@ def certain(old, new):
         if gone and not event and grader.SURE.search(name):
             lines.append(f"{name}: in every old run, missing from {gone} new")
             continue
-        if len(usual) != 1:
+        # The old runs may differ among themselves: a value none of them has is new all
+        # the same. An event counts only where every old run had it.
+        if event and usual != {"True"}:
             continue
         other = sum(name in run and run[name][1] not in usual for run in new)
         said = name[:-len(" happened")] + " did not happen on ours" if event else name
-        if other and grader.SURE.search(said) and (not event or usual == {"True"}):
-            lines.append(f"{name}: {next(iter(usual))} in every old run, not in {other} new")
+        if other and grader.SURE.search(said):
+            had = (f"{next(iter(usual))} in every old run, not in {other} new" if len(usual) == 1
+                   else f"a value no old run has in {other} new")
+            lines.append(f"{name}: {had}")
     return lines
 
 
@@ -162,8 +166,12 @@ def judge(old, new):
                 continue
             why = problem or (None if about else "no run.json") or (None if steps else "no record")
             if not why:
-                marks.add(about.get("scene"))
-                scene = scenes.find(about["scene"])
+                try:
+                    scene = scenes.find(about["scene"])
+                except (KeyError, AttributeError, ValueError) as error:
+                    why = f"its scene is not known: {error}"
+            if not why:
+                marks.add(about["scene"])
                 bad = grader.invalid(steps, scene, about.get("other") == "bot") or ""
                 if number and ("pilot failed" in bad or "wrote nothing" in bad):
                     broke.append(f"{bad}: {folder}")
@@ -223,6 +231,8 @@ def values(folder, steps, about, scene):
 def decide(before, after, tolerance, alpha=ALPHA):
     """(word, lines) of the good runs' values, the old pilot's and the new one's, of one
     machine. alpha: this machine's part of ALPHA."""
+    # Systems' health is the hull's kind of number, as stock_controls.grade() takes it.
+    tolerance = {"system": tolerance.get("hull", 0), **tolerance}
     lines = certain(before, after)
     counts = f"{len(after)} new runs against {len(before)}"
     if lines:
