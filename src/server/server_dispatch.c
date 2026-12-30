@@ -443,19 +443,17 @@ static bool left_this_round(u32 ip)
 }
 
 #define SEATS_NUMBERED 16
-/* Late torpedoes are numbered from here up in a seat's range. */
-#define SHIP_NUMBERS_END 0x30000
 static i32 g_seat_next[SEATS_NUMBERED];                    /* offset in the seat's range */
 
 void bc_note_ship_number(int seat, i32 object_id, bool captain)
 {
     if (seat < 0 || seat >= SEATS_NUMBERED) return;
     const i32 at = object_id - bc_make_ship_id(seat);
-    if (at < 0 || at >= SHIP_NUMBERS_END) return;
+    if (at < 0 || at >= BC_SHIP_NUMBERS_END) return;
     i32 next = at + (captain ? BC_SHIP_NUMBER_STEP : BC_PERSON_NUMBER_ROOM);
     /* The furthest there has been: a game that comes back counts from the start again,
      * and that says nothing of what its seat had before. At the range's end, round. */
-    if (next >= SHIP_NUMBERS_END) g_seat_next[seat] = BC_SHIP_NUMBER_STEP;
+    if (next >= BC_SHIP_NUMBERS_END) g_seat_next[seat] = BC_SHIP_NUMBER_STEP;
     else if (next > g_seat_next[seat]) g_seat_next[seat] = next;
 }
 
@@ -1260,8 +1258,10 @@ static void start_new_round(void)
 void bc_round_for_first_person(u32 ip)
 {
     if (!bc_captains_alone()) return;
-    /* A round without its starbase is over for a person, whoever was in it before. */
-    if (g_base_lost || ((g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip)))
+    /* A round that has ended, or lost its starbase, is over for a person, whoever was
+     * in it before. */
+    if (g_game_ended || g_base_lost ||
+        ((g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip)))
         start_new_round();
 }
 

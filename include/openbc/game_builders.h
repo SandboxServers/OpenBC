@@ -24,6 +24,14 @@
 i32 bc_make_object_id(int player_slot, int sub_index);
 i32 bc_make_ship_id(int player_slot);
 
+/* A seat's ship numbers end here, counted from its first: late torpedoes are numbered
+ * from here up. */
+#define BC_SHIP_NUMBERS_END 0x30000
+
+/* The number of a seat's ship so many lives after the one numbered first (0: the
+ * seat's first), each step apart; at the end of the seat's numbers, round again. */
+i32 bc_ship_number(int seat, i32 first, int lives, i32 step);
+
 /* The numbers of the torpedoes a newcomer is given: those of the last of a client's 16
  * seats, where nobody sits on a server of up to 15 players. In a player's own range
  * they could meet that player's ships, or the starbase, and a client numbers its next

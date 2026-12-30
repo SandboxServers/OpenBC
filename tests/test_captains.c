@@ -157,6 +157,8 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     b_ok = false;
 
 #ifdef __linux__
+    test_client_drain(&a, 6000);             /* the ships of the new round are in */
+    const int before = first.made;
     {
         char command[64];
         snprintf(command, sizeof(command), "pkill -KILL -P %d openbc-bot", (int)srv.pid);
@@ -166,7 +168,7 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(names_within(CAPTAINS + 1, 40000));
     CHECK(g_people == 1);
     test_client_drain(&a, 6000);             /* the new ones make their ships */
-    CHECK(first.made >= 2 * CAPTAINS);
+    CHECK(first.made >= before + CAPTAINS);
     CHECK(first.repeated == 0);
 #endif
 
