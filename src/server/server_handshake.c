@@ -219,20 +219,29 @@ static bool introduction_unacknowledged(int to, int about)
  * until MissionInit, and what went before it, is acknowledged. */
 #define LEFT 1
 static struct { u8 how, seat; } g_held[BC_MAX_PLAYERS][BC_LAST_PLAYER_ID + 1];
-static struct { bool pending; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+/* lost: MissionInit was given up unanswered, so the game never had it. */
+static struct { bool pending, lost; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
 
 void bc_mission_init_queued(int to)
 {
     g_mission_init[to].pending = true;
+    g_mission_init[to].lost = false;
     g_mission_init[to].seq = (u16)(g_peers.peers[to].reliable_out.next_seq - 1);
+}
+
+/* Whether MissionInit or anything queued before it still waits to be acknowledged. */
+static bool mission_init_waits(int to)
+{
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
+        if ((i16)(u16)(e->seq - g_mission_init[to].seq) <= 0) return true;
+    return false;
 }
 
 static bool loading(int to)
 {
     if (g_peers.peers[to].state < PEER_IN_GAME) return true;
     if (!g_mission_init[to].pending) return false;
-    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
-        if ((i16)(u16)(e->seq - g_mission_init[to].seq) <= 0) return true;
+    if (g_mission_init[to].lost || mission_init_waits(to)) return true;
     g_mission_init[to].pending = false;
     return false;
 }
@@ -275,14 +284,12 @@ void bc_tell_thrown_out(int to, int about, u8 reason)
 }
 
 /* A number somebody has yet to be told has left goes to nobody else meanwhile. */
-static void rest_held_numbers(u32 now_ms)
+static void mark_held_numbers(void)
 {
+    memset(g_player_ids.held, 0, sizeof(g_player_ids.held));
     for (int to = 1; to < BC_MAX_PLAYERS; to++)
         for (int id = 1; id <= BC_LAST_PLAYER_ID; id++)
-            if (g_held[to][id].how) {
-                g_player_ids.resting[id] = true;
-                g_player_ids.left_ms[id] = now_ms;
-            }
+            if (g_held[to][id].how) g_player_ids.held[id] = true;
 }
 
 static void forget_announcements(int slot);
@@ -302,7 +309,6 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
     len = end + 2;
 
     LOG_DEBUG("handshake", "slot=%d introducing slot %d", to, about);
-    send_held_leaver(to, body[0]);      /* before its number names somebody else */
     bc_queue_system(to, BC_TRANSPORT_KEEPALIVE, body, len);
     if (g_intro[to][about] != INTRO_KNOWN && introduction_unacknowledged(to, about))
         g_intro[to][about] = INTRO_SENT;
@@ -440,6 +446,8 @@ void bc_announce_release(int to)
  * will never have one: it isn't sent, as it could crash the game. */
 void bc_announce_give_up(int to)
 {
+    /* Given up, not acknowledged: the next acknowledgement must not open the gate. */
+    if (g_mission_init[to].pending && !mission_init_waits(to)) g_mission_init[to].lost = true;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (introduction_unacknowledged(to, i)) continue;
         if (g_intro[to][i] == INTRO_SENT) g_intro[to][i] = INTRO_GIVEN_UP;
@@ -1117,7 +1125,9 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
     if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person(from->ip);
-    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers + g_one_over)
+    mark_held_numbers();
+    slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers + g_one_over) ||
+           !bc_player_id_any_free(&g_player_ids)
          ? -1
          : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains + g_one_over,
                                bc_ms_now(), burning);
@@ -1150,7 +1160,6 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     bc_forget_seat_wrecks(slot);
     g_seat_held &= ~(1u << slot);
     clear_slot_score_state(slot);
-    rest_held_numbers(bc_ms_now());
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
     for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;

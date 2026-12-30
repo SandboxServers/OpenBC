@@ -3270,7 +3270,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (mi_len > 0) {
             LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
                       peer_slot, g_system_index, total_slots);
-            if (bc_queue_reliable(peer_slot, mi, mi_len) && first_join)
+            if (bc_queue_reliable(peer_slot, mi, mi_len))
                 bc_mission_init_queued(peer_slot);
         }
 
