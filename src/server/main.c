@@ -163,7 +163,9 @@ static void usage(const char *prog)
         "  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9, at most\n"
         "                     17). With 1 there is still room for one player. Past 9\n"
-        "                     is more than the original's menu offers\n"
+        "                     is more than the original's menu offers\n",
+        prog);
+    fprintf(stderr,
         "  --captains <n>     Computer captains beside the players, run by the server\n"
         "                     (openbc-bot next to it). They take no player's seat;\n"
         "                     players and captains together are at most 16\n"
@@ -214,8 +216,7 @@ static void usage(const char *prog)
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
         "  --version          Say which build this is\n"
-        "  -h, --help         Show this help\n",
-        prog);
+        "  -h, --help         Show this help\n");
 }
 
 /* Every option, and whether a value follows it. A word that is not one of these, or one
