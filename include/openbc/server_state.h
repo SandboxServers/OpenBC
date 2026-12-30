@@ -96,6 +96,8 @@ extern bool        g_friendly_fire;
 extern int         g_named_shots_after;   /* see bc_shot_fired(); -1: not given, -2: off */
 extern const char *g_map_name;
 extern int         g_system_index;
+#define BC_STOCK_MAPS 9
+extern bool        g_all_maps;        /* every stock map at once, to warp between */
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;

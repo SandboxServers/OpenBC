@@ -749,6 +749,7 @@ def run(a):
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
+                        *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),

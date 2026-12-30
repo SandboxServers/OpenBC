@@ -10,6 +10,7 @@
 #include "bot/bot_ship.h"
 #include "bot/bot_mind.h"
 #include "bot/bot_orders.h"
+#include "bot/bot_warp.h"
 #include "openbc/hull.h"
 #include "openbc/combat.h"
 #include "openbc/opcodes.h"
@@ -2898,7 +2899,81 @@ TEST(a_hung_capture_holds_up_no_bot)
            strstr(sink.got, " Recorded { ") != NULL);
 }
 
+/* A captain's warp is the message a player's game sends, and read as one. */
+TEST(a_captains_warp_reads_as_a_players)
+{
+    static rc_world_t w;
+    static const struct { const char *region, *script; } SAME[] = {
+        { "Multi3", "Systems.Multi3.Multi3" }, { "Albirea1", "Systems.Albirea.Albirea1" },
+        { "Poseidon2", "Systems.Poseidon.Poseidon2" } };
+    for (int i = 0; i < 3; i++) {
+        u8 msg[128];
+        const int n = bot_build_warp(0x4003FFFF, SAME[i].region, (bc_vec3_t){ 1, 2, 3 }, msg,
+                                     sizeof(msg));
+        const int name = (int)strlen(SAME[i].script);
+        const u8 head[17] = { 0x10, 0x2a, 0x81, 0, 0, 0xed, 0, 0x80, 0, 0, 0, 0, 0,
+                              0xff, 0xff, 0x03, 0x40 };
+        f32 end[4];
+        ASSERT_EQ_INT(34 + name, n);
+        ASSERT(memcmp(msg, head, 17) == 0 && msg[17] == name);
+        ASSERT(memcmp(msg + 18, SAME[i].script, (size_t)name) == 0);
+        memcpy(end, msg + 18 + name, 16);
+        ASSERT(end[0] == 1.0f && end[1] == 2.0f && end[2] == 3.0f && end[3] == 5.0f);
+
+        memset(&w, 0, sizeof(w));
+        w.ships[0].present = true;
+        w.ships[0].id = 0x4003FFFF;
+        rc_on_message(&w, msg, n);
+        ASSERT(strcmp(w.ships[0].region, "warp") == 0);
+        ASSERT(strcmp(w.ships[0].bound, SAME[i].region) == 0);
+        ASSERT(w.ships[0].arrives[2] == 3.0f);
+        rc_on_message(&w, msg, n - 8);              /* cut short: bound for nowhere */
+        ASSERT(w.ships[0].bound[0] == '\0' && !w.malformed);
+    }
+}
+
+/* The captains spread over the places people are in, by how many are there. */
+TEST(captains_spread_over_the_places_with_people)
+{
+    bot_crowd_t c = { .people = { 0, 1, 2, 0, 1 }, .captains = { 3 } };
+    int roll = 0;
+    ASSERT_EQ_INT(-1, bot_warp_choose(&(bot_crowd_t){ .captains = { 3 } }, 5, 7));
+    for (int n = 0; n < 8; n++) {
+        const int to = bot_warp_choose(&c, 5, roll += 7919);
+        ASSERT(to > 0 && c.people[to] > 0);
+        c.captains[to]++;
+    }
+    ASSERT(c.captains[1] == 2 && c.captains[2] == 4 && c.captains[4] == 2);
+}
+
+/* When one of them leaves a place without people. */
+TEST(a_captain_leaves_a_place_without_people_after_a_while)
+{
+    bot_stay_t s = { 0 };
+    ASSERT(!bot_warp_time_to_go(&s, true, 0, 1000));
+    ASSERT(!bot_warp_time_to_go(&s, false, 5000, 2000));        /* 20 s of patience */
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 21000));
+    ASSERT(bot_warp_time_to_go(&s, false, 0, 22000));
+    s.hurt_ms = 21000;                                          /* not under fire, */
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 22000));
+    s.hurt_ms = 81999;                                          /* but not for ever */
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 81999));
+    ASSERT(bot_warp_time_to_go(&s, false, 0, 82000));
+    ASSERT(!bot_warp_time_to_go(&s, true, 0, 82000));           /* somebody is back */
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 82100));
+
+    /* Come after somebody who goes on at once, it stays a minute all the same. */
+    memset(&s, 0, sizeof(s));
+    s.came_ms = 100000;
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 100100));
+    ASSERT(!bot_warp_time_to_go(&s, false, 0, 159900));
+    ASSERT(bot_warp_time_to_go(&s, false, 0, 160000));
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_captains_warp_reads_as_a_players);
+    RUN(captains_spread_over_the_places_with_people);
+    RUN(a_captain_leaves_a_place_without_people_after_a_while);
     RUN(a_hung_capture_holds_up_no_bot);
     RUN(no_manoeuvre_flips_from_tick_to_tick);
     RUN(every_manoeuvre_begun_is_told_once);

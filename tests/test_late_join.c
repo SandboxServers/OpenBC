@@ -250,6 +250,30 @@ static int ends(int to)
     return n;
 }
 
+/* One of the server's own captains in warp has no game that could stop: the round goes
+ * on at once, and is over at once for the people. */
+TEST(a_captain_in_warp_holds_up_no_round)
+{
+    one_ship();
+    mission1();
+    warper(1, 0);
+    warper(3, BC_PLACE_WARPING);
+    g_peers.peers[3].captain = true;
+    warper(4, BC_PLACE_WARPING);
+    g_peers.peers[4].captain = true;
+    seconds(1);
+    ASSERT(!bc_restart_round("test"));          /* does not wait */
+    ASSERT(!g_game_ended);
+    warper(1, 0);
+    warper(3, BC_PLACE_WARPING);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_end_round(BC_END_REASON_OVER, "test");
+    ASSERT_EQ_INT(1, ends(1));
+    ASSERT(!bc_restart_round("test"));
+    ASSERT(!g_game_ended);
+    for (int i = 3; i <= 4; i++) memset(&g_peers.peers[i], 0, sizeof(g_peers.peers[i]));
+}
+
 TEST(who_is_in_warp_hears_of_the_end_afterwards)
 {
     one_ship();
@@ -4013,8 +4037,71 @@ TEST(a_limit_that_was_past_stays_one_when_the_clock_starts_over)
     g_round_end_time = was;
 }
 
+static void seat(int slot, const char *name, bool captain)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    p->state = PEER_IN_GAME;
+    p->captain = captain;
+    snprintf(p->name, sizeof(p->name), "%s", name);
+    g_peers.count++;
+    bc_player_id_take(&g_player_ids, slot, 0);
+}
+
+static void unseat(int slot)
+{
+    memset(&g_peers.peers[slot], 0, sizeof(g_peers.peers[slot]));
+    g_peers.count--;
+    bc_player_id_leave(&g_player_ids, slot, 0);
+}
+
+TEST(a_browser_is_told_of_people_only_numbered_from_nought)
+{
+    one_ship();
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(&g_info, 0, sizeof(g_info));
+    g_peers.count = 1;                                  /* the server's own seat */
+    g_dedi_listed = true;
+    for (int i = 1; i <= 8; i++) seat(i, "Captain", true);
+
+    bc_refresh_query_info();                            /* as an empty server */
+    ASSERT_EQ_INT(0, g_info.numplayers);
+    ASSERT_EQ_INT(1, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Dedicated Server") == 0);
+
+    g_dedi_listed = false;                              /* the first person got in */
+    seat(9, "Alpha", false);
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(1, g_info.numplayers);
+    ASSERT_EQ_INT(1, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Alpha") == 0);
+
+    seat(10, "Bravo", false);
+    seat(11, "Charlie", false);
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(3, g_info.numplayers);
+    ASSERT_EQ_INT(3, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[2], "Charlie") == 0);
+
+    unseat(10);                                         /* one from the middle */
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(2, g_info.numplayers);
+    ASSERT_EQ_INT(2, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Alpha") == 0);
+    ASSERT(strcmp(g_info.player_names[1], "Charlie") == 0);
+
+    unseat(9);
+    unseat(11);
+    bc_refresh_query_info();                            /* and as the original then: */
+    ASSERT_EQ_INT(0, g_info.numplayers);                /* nobody, not itself again */
+    ASSERT_EQ_INT(0, g_info.player_count);
+    memset(&g_peers, 0, sizeof(g_peers));
+    g_dedi_listed = true;
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
+    RUN(a_captain_in_warp_holds_up_no_round);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
     RUN(who_warps_on_after_being_asked_not_to_is_removed);
     RUN(only_who_was_asked_can_be_removed);
@@ -4131,6 +4218,7 @@ TEST_MAIN_BEGIN()
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
+    RUN(a_browser_is_told_of_people_only_numbered_from_nought);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
 TEST_MAIN_END()

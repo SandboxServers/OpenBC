@@ -123,7 +123,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_ship_sees', 'tractor ai'),
     # server_dispatch.c, which does everything
     (r'bc_handle_payload|bc_handle_packet|handle_game_message|peer_name|object_owner_name|find_peer_by_object', SHARED),
-    (r'send_answer|bc_handle_gamespy', 'browser'),
+    (r'send_answer|bc_handle_gamespy|bc_refresh_query_info', 'browser'),
     (r'may_join|name_taken|make_name_unique|bc_mission_init_total_slots|host_slot', 'join'),
     (r'.*cloak.*', 'cloak'),
     (r'.*tractor.*', 'tractor'),
@@ -133,7 +133,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open|in_the_game|somebody_warping|warp_settled|nobody_in_warp|watch_warps|tick_waiting_round|ask_not_to_warp|end_held_back|send_owed_end|send_end_game_to|owes_end', 'round'),
-    (r'send_mission_init', 'round join'),        # every player who joins gets one
+    (r'send_(one_)?mission_init', 'round join'),        # every player who joins gets one
     (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
     (r'bc_captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
@@ -150,7 +150,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'note_warp|tell_arrival', 'movement'),
+    (r'note_warp|place_of_create|tell_arrival', 'movement'),
     (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),

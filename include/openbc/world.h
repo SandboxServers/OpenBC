@@ -9,11 +9,11 @@
  * makes them for itself and only the server lets them hurt ships, so nothing about
  * them is ever sent. They come from data/.../maps, written by tools/scrape_maps.py. */
 
-#define BC_MAX_BODIES           128
+#define BC_MAX_BODIES           256
 #define BC_MAX_NEBULAE          16
 #define BC_MAX_NEBULA_SPHERES   16
 #define BC_MAP_NAME             64      /* with its end; a longer one is refused */
-#define BC_MAX_PLACES           4       /* a map has this many at most; stock three */
+#define BC_MAX_PLACES           16      /* stock maps have three at most, all together twelve */
 #define BC_MAX_ELSEWHERE        16      /* regions of other maps, kept by name */
 
 typedef enum { BC_BODY_PLANET, BC_BODY_SUN, BC_BODY_ASTEROID } bc_body_kind_t;
@@ -64,6 +64,11 @@ typedef struct {
  * *damaged is set. */
 bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged);
 
+/* The same, beside what the world holds already: its places come after the others, so
+ * that ships can warp between the maps. If the data is damaged or more than fits, the
+ * world is left empty. */
+bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged);
+
 /* The planet or sun a ship touches, or NULL. That is the end of the ship. */
 const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,
                                   const bc_ship_class_t *cls);
@@ -104,6 +109,6 @@ const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t fro
                                 bc_vec3_t to, bool rocks_only, bc_vec3_t *point);
 
 /* Would the game put a new ship of this size here, in the place players start in? */
-bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+bool bc_world_is_free(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius);
 
 #endif /* OPENBC_WORLD_H */

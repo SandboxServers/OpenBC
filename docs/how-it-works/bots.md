@@ -52,6 +52,11 @@ at most 16, so lower `--max` or `--captains` if the server refuses to start.
   people on one side and two on the other stay that uneven.
 - While no person is in, no time or point limit ends the captains' round. The first person to arrive gets a new round
   if it has a limit, unless they were in this one before.
+- With `--all-maps`, where people warp between nine maps, the captains go where people are. A captain's next ship starts
+  near one of them, in the place with the fewest captains for its people. A captain who has had no person around for 15
+  to 45 seconds warps there like a player: never from inside a nebula, with a broken warp drive or cloaked, and not
+  again for a minute. A quarter of the captains stay where everybody starts, so that who begins again finds somebody.
+  On a server with one map at a time, no captain warps.
 
 ## The starbase
 

@@ -258,7 +258,9 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
             const int now = place < g_world.place_count
                 ? (int)strlen(g_world.places[place]) : 0;
             const int after = systems + 1 + old;
-            if (place != 0 && now > 0 && after <= len &&
+            const bool moved = place != 0 ||        /* or back in the first */
+                (after <= len && bc_world_place(&g_world, (const char *)msg + systems + 1, old) > 0);
+            if (moved && now > 0 && after <= len &&
                 len - old + now <= (int)sizeof(msg)) {
                 memmove(msg + systems + 1 + now, msg + after, (size_t)(len - after));
                 memcpy(msg + systems + 1, g_world.places[place], (size_t)now);

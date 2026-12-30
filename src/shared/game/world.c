@@ -122,10 +122,16 @@ static bool load_place(bc_world_t *world, const json_value_t *root, u8 place)
 bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged)
 {
     memset(world, 0, sizeof(*world));
+    return bc_world_add(world, data_dir, system, damaged);
+}
+
+bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged)
+{
+    const int before = world->place_count;
     *damaged = false;
 
     /* system-N.json is where players start, system-N-K.json each place besides. */
-    for (int place = 0; place <= BC_MAX_PLACES; place++) {
+    for (int place = 0; before + place <= BC_MAX_PLACES; place++) {
         char path[512];
         if (place)
             snprintf(path, sizeof(path), "%s/maps/system-%d-%d.json", data_dir, system, place);
@@ -135,7 +141,8 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
         json_value_t *root = read_json(path, &broken);
         if (!root && !broken) break;
         /* One file more than a map can have places is refused, not left out. */
-        bool ok = root && place < BC_MAX_PLACES && load_place(world, root, (u8)place);
+        bool ok = root && before + place < BC_MAX_PLACES &&
+                   load_place(world, root, (u8)(before + place));
         json_free(root);
         if (!ok) {
             memset(world, 0, sizeof(*world));
@@ -144,9 +151,9 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
                     path);
             return false;
         }
-        world->place_count = place + 1;
+        world->place_count = before + place + 1;
     }
-    if (!world->place_count) return false;
+    if (world->place_count == before) return false;
     memcpy(world->name, world->places[0], sizeof(world->name));
     return true;
 }
@@ -381,11 +388,11 @@ const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t fro
 
 /* --- Places --- */
 
-bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+bool bc_world_is_free(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
-        if (b->place == 0 && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
+        if (b->place == place && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
     }
     return true;
 }

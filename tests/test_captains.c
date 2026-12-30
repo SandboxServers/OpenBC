@@ -8,6 +8,7 @@
 #include "test_harness.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
+#include "ship_systems.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,13 +90,37 @@ static bool ask_list(void)
 /* A player who is not read for long takes late re-sends for news: read while waiting. */
 static bc_test_client_t *g_reading;
 
-/* Until the list names so many, and no longer than this. */
-static bool names_within(int names, int ms)
+/* How many are in the game, captains among them: the server list names only people, so
+ * this goes by the server's log. */
+static int in_game(void)
+{
+    char path[256], line[512];
+    u32 there = 0;
+    snprintf(path, sizeof(path), "server_test_%u%s.log", PORT, test_part_tag());
+    FILE *in = fopen(path, "r");
+    if (!in) return 0;
+    while (fgets(line, sizeof(line), in)) {
+        const char *at;
+        int slot;
+        if (strstr(line, "sent NewPlayerInGame") && (at = strstr(line, "slot=")) != NULL &&
+            sscanf(at, "slot=%d", &slot) == 1 && slot > 0 && slot < 32)
+            there |= 1u << slot;
+        else if (strstr(line, "Player removed") && (at = strstr(line, "(slot ")) != NULL &&
+                 sscanf(at, "(slot %d", &slot) == 1 && slot > 0 && slot < 32)
+            there &= ~(1u << slot);
+    }
+    fclose(in);
+    return ones(there);
+}
+
+/* Until so many are in the game, and no longer than this. */
+static bool in_game_within(int players, int ms)
 {
     for (int waited = 0; waited < ms; waited += 500) {
-        if (ask_list() && g_names == names) return true;
+        if (in_game() == players) return true;
         if (g_reading) test_client_drain(g_reading, 200);
         else Sleep(200);
+        Sleep(300);
     }
     return false;
 }
@@ -117,8 +142,10 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
 
-    CHECK(names_within(CAPTAINS, 30000));
+    CHECK(in_game_within(CAPTAINS, 30000));
+    CHECK(ask_list());
     CHECK(g_people == 0 && g_of == 2);
+    CHECK(g_names == 1);                     /* the server itself, and no captain */
     Sleep(3000);                             /* they make their ships */
 
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear, &first));
@@ -143,7 +170,7 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     b_ok = true;
     test_client_drain(&b, 500);
     CHECK(ask_list());
-    CHECK(g_people == 2 && g_of == 2 && g_names == 16);
+    CHECK(g_people == 2 && g_of == 2 && g_names == 2);
     CHECK(!test_client_connect(&c, PORT, "Cat", 16, GAME_DIR));      /* people are full */
 
     /* A captain is not who may begin the next round: the first person is. */
@@ -170,9 +197,10 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
         snprintf(command, sizeof(command), "pkill -KILL -P %d openbc-bot", (int)srv.pid);
         CHECK(system(command) == 0);
     }
-    CHECK(names_within(1, 3000));            /* Ann alone, without waiting for silence */
-    CHECK(names_within(CAPTAINS + 1, 40000));
-    CHECK(g_people == 1);
+    CHECK(in_game_within(1, 3000));            /* Ann alone, without waiting for silence */
+    CHECK(in_game_within(CAPTAINS + 1, 40000));
+    CHECK(ask_list());
+    CHECK(g_people == 1 && g_names == 1);
     g_reading = NULL;
     test_client_drain(&a, 6000);             /* the new ones make their ships */
     CHECK(first.made >= before + CAPTAINS);
@@ -233,7 +261,7 @@ static int team_mission(int mission, int captains, sides_t *out, int on[2])
     g_test_server_args[3] = count;
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(captains, 30000));
+    CHECK(in_game_within(captains, 30000));
     Sleep(3000);
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, out));
     a_ok = true;
@@ -310,7 +338,7 @@ TEST(captains_are_in_the_region_of_the_map)
     g_test_server_args[3] = "3";
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(3, 30000));
+    CHECK(in_game_within(3, 30000));
     Sleep(3000);                             /* they make their ships */
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_where, &where));
     a_ok = true;
@@ -327,9 +355,77 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* With every map at once the captains start where people are, near them, and who joins
+ * later is told of them there. */
+TEST(captains_start_where_people_are)
+{
+    static bc_test_client_t a, b;
+    static where_t early = { .region = "Multi2" }, late = { .region = "Multi2" };
+    bc_test_server_t srv;
+    bool srv_ok = false, net_ok = false, a_ok = false, b_ok = false;
+    int fail = 0;
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    g_test_server_args[0] = "--system";
+    g_test_server_args[1] = "3";
+    g_test_server_args[2] = "--all-maps";
+    g_test_server_args[3] = "--captains";
+    g_test_server_args[4] = "3";
+    CHECK(test_server_start(&srv, PORT, MANIFEST));
+    srv_ok = true;
+    CHECK(in_game_within(3, 30000));
+    Sleep(3000);
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_where, &early));
+    a_ok = true;
+    test_client_drain(&a, 1500);
+    CHECK(early.ships >= 3 && early.there == 0);          /* nobody is anywhere: at the start */
+
+    /* A new round, and Ann is in another place before the captains have ships. */
+    const u8 restart[1] = { BC_MSG_RESTART };
+    CHECK(test_client_send_reliable(&a, restart, 1));
+    test_client_drain(&a, 500);
+    early.ships = early.there = 0;
+    {
+        u8 blob[256], body[256], msg[320];
+        const i32 cls = 0x00008008, id = bc_make_ship_id(a.slot);
+        memset(blob, 0, sizeof(blob));
+        memcpy(blob, &cls, 4);
+        memcpy(blob + 4, &id, 4);
+        blob[8] = 3;
+        const int len = test_ship_systems(blob, (int)sizeof(blob));
+        CHECK(len > 46 && len + 6 <= (int)sizeof(body));
+        memcpy(body, blob, 45);
+        body[45] = 6;
+        memcpy(body + 46, "Multi2", 6);
+        memcpy(body + 52, blob + 46, (size_t)(len - 46));
+        const int n = bc_build_object_create_team(msg, sizeof(msg), a.slot, 0, body, len + 6);
+        CHECK(n > 0 && test_client_send_reliable(&a, msg, n));
+    }
+    test_client_drain(&a, 5000);
+    printf("(%d of %d ships) ", early.there, early.ships);
+    CHECK(early.ships == 3 && early.there == 3);
+
+    CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear_where, &late));
+    b_ok = true;
+    test_client_drain(&b, 2000);
+    CHECK(late.ships >= 4 && late.there >= 4);          /* the three, and Ann */
+
+cleanup:
+    if (b_ok) test_client_disconnect(&b);
+    if (a_ok) test_client_disconnect(&a);
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    Sleep(100);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
     RUN(captains_take_both_sides_of_a_team_mission);
     RUN(captains_are_in_the_region_of_the_map);
+    RUN(captains_start_where_people_are);
     RUN(captains_fly_their_side_of_mission3);
 TEST_MAIN_END()
