@@ -1543,7 +1543,7 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
     return true;
 }
 
-static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                          i32 *out_id, bc_vec3_t *out_point);
 
 /* A point in the ship's own frame */
@@ -1569,7 +1569,12 @@ static int beam_meets(int shooter_slot, int target_slot, bc_vec3_t from, bc_vec3
     bc_vec3_t point = to, rock;
     i32 id;
     int slot = target_slot;
-    if (nearest_ship(shooter_slot, from, to, &id, &point))
+    const bc_ship_state_t *shooter = &g_peers.peers[shooter_slot].ship;
+    if (!bc_same_place(shooter, &g_peers.peers[target_slot].ship)) {
+        g_beam_missed = "in another place";
+        return -1;
+    }
+    if (nearest_ship(shooter_slot, shooter->place, from, to, &id, &point))
         slot = find_hit_ship(id);
     g_beam_missed = "reached";
     if (bc_world_stops(&g_world, from, point, true, &rock)) {
@@ -1663,6 +1668,7 @@ static void note_tractor_start(int peer_slot, const bc_ship_class_t *cls,
     bc_ship_state_t *ship = &g_peers.peers[peer_slot].ship;
     int target_slot = find_peer_by_object(ev->target_id);
     if (target_slot < 0 || target_slot == peer_slot) return;
+    if (!bc_same_place(ship, &g_peers.peers[target_slot].ship)) return;
     const bc_ship_class_t *target_cls =
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     bool known = ship->tractor_target_id == ev->target_id;
@@ -1697,7 +1703,8 @@ static bool tractor_blocked(bc_vec3_t from, bc_vec3_t to, void *user_data)
     const tractor_line_t *line = user_data;
     i32 met = 0;
     bc_vec3_t point;
-    bool other = bc_torpedo_meet(line->holder_slot, from, to, &met, &point, NULL) &&
+    bool other = bc_torpedo_meet(line->holder_slot, g_peers.peers[line->holder_slot].ship.place,
+                                 from, to, &met, &point, NULL) &&
                  met != line->target_id;
     if (!other) met = 0;
     if (in_the_way[line->holder_slot] != met) {
@@ -1733,8 +1740,10 @@ void bc_tractor_hold_step(int slot, f32 dt)
     const bc_ship_class_t *target_cls =
         target ? bc_registry_get_ship(&g_registry, target->class_index) : NULL;
     /* A target that cloaks is forgotten: the beam does not come back with it. */
+    /* One that warps away is forgotten the same way. */
     if (!target_cls || !target->ship.alive ||
-        target->ship.object_id != line.target_id || !bc_cloak_can_fire(&target->ship)) {
+        target->ship.object_id != line.target_id || !bc_cloak_can_fire(&target->ship) ||
+        !bc_same_place(ship, &target->ship)) {
         note_tractor_stop(slot);
         return;
     }
@@ -1846,8 +1855,8 @@ void bc_phaser_hold_step(int shooter_slot, f32 dt)
         bc_combat_phaser_release(&shooter->ship, NULL, NULL, NULL);
         return;
     }
-    /* A beam cannot follow a ship that cloaks. */
-    if (!bc_cloak_can_fire(target)) {
+    /* A beam cannot follow a ship that cloaks, or one in another place. */
+    if (!bc_cloak_can_fire(target) || !bc_same_place(&shooter->ship, target)) {
         release_phasers(shooter_slot);
         return;
     }
@@ -1918,16 +1927,16 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
     out->vel = ship->vel;
     out->accel = ship->accel;
     out->cloaked = ship->cloak_state == BC_CLOAK_CLOAKED;
-    out->place = 0;                 /* until ships have a place */
+    out->place = ship->place;
     return true;
 }
 
 /* A planet, a sun or a rock uses a torpedo up: it hits no ship then (id -1). */
-bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+bool bc_torpedo_meet(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                      i32 *out_id, bc_vec3_t *out_point, void *user_data)
 {
     (void)user_data;
-    bool met = nearest_ship(shooter_slot, from, to, out_id, out_point);
+    bool met = nearest_ship(shooter_slot, place, from, to, out_id, out_point);
     if (!bc_world_stops(&g_world, from, met ? *out_point : to, false, out_point))
         return met;
     *out_id = -1;
@@ -1936,7 +1945,7 @@ bool bc_torpedo_meet(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
 
 /* The first ship on the way of a shot. It meets a ship at its shields, or at its hull
  * where they are down. A ship whose shape is not in the data is met as a ball. */
-static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
+static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                          i32 *out_id, bc_vec3_t *out_point)
 {
     bc_vec3_t step = bc_vec3_sub(to, from);
@@ -1948,6 +1957,7 @@ static bool nearest_ship(int shooter_slot, bc_vec3_t from, bc_vec3_t to,
     for (int i = 1; i < BC_SHIP_SLOTS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == shooter_slot || (!is_wreck(p) && (!p->has_ship || !p->ship.alive))) continue;
+        if (!bc_places_meet(place, p->ship.place)) continue;
         const bc_ship_class_t *cls =
             bc_registry_get_ship(&g_registry, p->class_index);
         if (!cls) continue;
@@ -2133,6 +2143,10 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
     const bc_ship_class_t *cls =
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     if (!cls) return "ignored: unknown ship";
+
+    /* Nothing rams across places, or on the way between them. */
+    if (!bc_same_place(ship, source_slot >= 0 ? &g_peers.peers[source_slot].ship : ship))
+        return "ignored: in another place";
 
     if (source_slot >= 0) {
         const bc_peer_t *source = &g_peers.peers[source_slot];

@@ -643,10 +643,10 @@ static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *u
 }
 
 /* A ship of radius 3 */
-static bool meet(int slot, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                  void *user)
 {
-    (void)slot; (void)from;
+    (void)slot; (void)place; (void)from;
     *id = 2;
     *point = to;
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;

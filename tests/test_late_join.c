@@ -1075,6 +1075,99 @@ TEST(held_phasers_wait_for_the_sensors)
     one_ship();
 }
 
+/* Two Galaxys 40 apart, the second dead ahead of the first. */
+static const bc_ship_class_t *two_galaxys(void)
+{
+    one_ship();
+    if (!bc_registry_load_dir(&g_registry, "data/vanilla-1.1")) return NULL;
+    g_registry_loaded = true;
+    int species = bc_registry_find_ship_index(&g_registry, 5);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, species);
+    for (int slot = 1; slot <= 2; slot++) {
+        bc_peer_t *p = &g_peers.peers[slot];
+        p->class_index = species;
+        bc_ship_init(&p->ship, cls, species, 0x3fffffff + (slot - 1) * 0x40000, (u8)slot, 0);
+        bc_ship_assign_subsystem_ids(&p->ship, cls);
+        p->state = PEER_IN_GAME;
+        p->has_ship = true;
+        bc_ship_place(&p->ship, 0.0f, slot == 1 ? 0.0f : 40.0f, 0.0f);
+        p->ship.told.pos = p->ship.pos;
+    }
+    return cls;
+}
+
+/* Where a ship has warped to another place of the map, or is on the way, its beams and
+ * those on it are forgotten, as the original forgets a target that left its set. */
+TEST(no_beam_reaches_into_another_place)
+{
+    const u8 places[][2] = { { 0, 1 }, { 1, 0 }, { 0, BC_PLACE_WARPING },
+                             { BC_PLACE_WARPING, BC_PLACE_WARPING } };
+    for (int way = 0; way < 4; way++) {
+        ASSERT(two_galaxys() != NULL);
+        bc_ship_state_t *s = &g_peers.peers[1].ship, *t = &g_peers.peers[2].ship;
+        s->phaser_target_id = s->tractor_target_id = t->object_id;
+        ASSERT(phasers_do(30) > 0.0f);
+        s->place = places[way][0];
+        t->place = places[way][1];
+        ASSERT(phasers_do(30) == 0.0f);
+        ASSERT_EQ_INT(s->phaser_target_id, -1);
+        bc_tractor_hold_step(1, 0.1f);
+        ASSERT_EQ_INT(s->tractor_target_id, -1);
+    }
+    /* Both in the same place elsewhere, it is as at the start. */
+    ASSERT(two_galaxys() != NULL);
+    g_peers.peers[1].ship.place = g_peers.peers[2].ship.place = 2;
+    g_peers.peers[1].ship.phaser_target_id = g_peers.peers[2].ship.object_id;
+    ASSERT(phasers_do(30) > 0.0f);
+    one_ship();
+}
+
+/* A torpedo flies in the place it was fired in, and meets only what is there. */
+TEST(no_torpedo_meets_a_ship_in_another_place)
+{
+    ASSERT(two_galaxys() != NULL);
+    bc_vec3_t from = { 0.0f, 0.0f, 0.0f }, to = { 0.0f, 80.0f, 0.0f }, point;
+    i32 id = 0;
+    ASSERT(bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
+    g_peers.peers[2].ship.place = 1;
+    ASSERT(!bc_torpedo_meet(1, 0, from, to, &id, &point, NULL));
+    ASSERT(bc_torpedo_meet(1, 1, from, to, &id, &point, NULL));   /* fired there */
+    ASSERT(!bc_torpedo_meet(1, BC_PLACE_WARPING, from, to, &id, &point, NULL));
+
+    /* It keeps the place when its shooter has gone on. */
+    g_peers.peers[1].ship.place = 1;
+    bc_projectile_def_t kind = { .damage = 500.0f, .lifetime = 30.0f };
+    int i = bc_torpedo_spawn(&g_torpedoes, &kind, 1, -1, from, NULL, from,
+                             (bc_vec3_t){ 0.0f, 1.0f, 0.0f }, 10.0f);
+    bc_torpedo_launched(i, 1);
+    g_peers.peers[1].ship.place = 0;
+    ASSERT_EQ_INT(g_torpedoes.torpedoes[i].place, 1);
+    one_ship();
+}
+
+/* A client that reports ramming a ship which is elsewhere hurts nobody. */
+TEST(no_collision_reaches_into_another_place)
+{
+    ASSERT(two_galaxys() != NULL);
+    bc_ship_state_t *own = &g_peers.peers[1].ship, *other = &g_peers.peers[2].ship;
+    bc_ship_place(other, 0.0f, 5.0f, 0.0f);
+    other->told.pos = other->pos;
+    u8 hit[22] = { BC_OP_COLLISION_EFFECT };
+    f32 force = 1000.0f;
+    memcpy(hit + 9, &other->object_id, 4);
+    memcpy(hit + 13, &own->object_id, 4);
+    memcpy(hit + 18, &force, 4);
+    const f32 whole = own->shield_hp[0] + own->hull_hp;
+    other->place = 1;
+    bc_handle_payload(1, hit, sizeof(hit));
+    f32 now = own->hull_hp;
+    ASSERT(own->shield_hp[0] + now == whole);
+    other->place = 0;
+    bc_handle_payload(1, hit, sizeof(hit));
+    ASSERT(own->shield_hp[0] + own->hull_hp < whole);
+    one_ship();
+}
+
 /* A game that ignores being put out must not go on hurting others until it is gone. */
 TEST(a_player_put_out_holds_no_beams)
 {
@@ -3418,6 +3511,9 @@ TEST_MAIN_BEGIN()
     RUN(killing_the_starbase_scores);
     RUN(held_phasers_wait_for_the_sensors);
     RUN(a_player_put_out_holds_no_beams);
+    RUN(no_beam_reaches_into_another_place);
+    RUN(no_torpedo_meets_a_ship_in_another_place);
+    RUN(no_collision_reaches_into_another_place);
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);
