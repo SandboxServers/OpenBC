@@ -26,6 +26,7 @@ import json
 import locale
 import math
 import os
+import secrets
 import signal
 import random
 import re
@@ -733,6 +734,12 @@ def run(a):
             if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
+            # "admin ..." steps go the owner's way in, over loopback, with a secret of the run's
+            rcon = []
+            if any(rule["do"].startswith("admin ") for rule in scene["steps"]):
+                with open(path("rcon.secret"), "w", encoding="utf-8") as f:
+                    f.write(secrets.token_hex(24))
+                rcon = ["--rcon", str(a.port + 700), "--rcon-secret-file", path("rcon.secret")]
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
                         "--bind", "127.0.0.1", "--data", data,
@@ -742,6 +749,7 @@ def run(a):
                         "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
                         "--record", path(f"sent{again}.tsv"), "--system", str(system),
                         *(["--lab-orders", path("host.orders")] if host_orders else []),
+                        *rcon,
                         "-m", f"Multiplayer.Episode.{mission}.{mission}",
                         # player seats; --max counts the server's own too
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
@@ -966,6 +974,17 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
+            elif words[0] == "admin":       # admin COMMAND: as the server's owner gives it
+                if a.server == "ours":
+                    said = subprocess.run(
+                        [sys.executable, os.path.join(ROOT, "tools", "rcon.py"), "--port",
+                         str(a.port + 700), "--secret-file", path("rcon.secret"), *words[1:]],
+                        capture_output=True, text=True, timeout=30)
+                    step["reply"] = (said.stdout + said.stderr).strip()
+                    print(f"admin {words[1]}: {step['reply']}")
+                    answer = "ordered" if said.returncode == 0 else "failed"
+                else:
+                    answer = "not ours"
             elif words == ["end", "captains"]:    # the server's own, from outside
                 answer = end_captains(host.process.pid) if a.server == "ours" else "not ours"
             elif words[0] == "captains":    # captains COUNT SECONDS
