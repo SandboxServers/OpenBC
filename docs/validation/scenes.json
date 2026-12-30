@@ -18457,7 +18457,7 @@
    {
     "do": "team Alpha 1",
     "watch": 2,
-    "answer": "done",
+    "answer": "ordered",
     "look": "",
     "events": []
    },
@@ -18530,7 +18530,7 @@
    {
     "do": "team Alpha 1",
     "watch": 2,
-    "answer": "done",
+    "answer": "ordered",
     "look": "",
     "events": []
    },
@@ -18603,7 +18603,7 @@
    {
     "do": "team Alpha 1",
     "watch": 2,
-    "answer": "done",
+    "answer": "ordered",
     "look": "",
     "events": []
    },
@@ -18869,6 +18869,412 @@
     "watch": 1,
     "answer": "ordered",
     "look": "",
+    "events": []
+   }
+  ]
+ }
+],
+ "latejoin2": [
+ {
+  "version": 1,
+  "about": "Mission2: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission2",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
+    "events": []
+   }
+  ]
+ }
+],
+ "latejoin3": [
+ {
+  "version": 1,
+  "about": "Mission3: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission3",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
+    "events": []
+   }
+  ]
+ }
+],
+ "latejoin5": [
+ {
+  "version": 1,
+  "about": "Mission5: one joins a round that is running (after the other has died in it), is killed, leaves and comes back.",
+  "setup": {
+   "mission": "Mission5",
+   "map": 3,
+   "Alpha": {
+    "apart": 10,
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0
+   },
+   "Beta": {
+    "apart": 10,
+    "ship": 6,
+    "at": "0 15 0",
+    "team": 1
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {
+   "hull": 2.0,
+   "shield": 4.0,
+   "points": 35
+  },
+  "tolerance_from": "Hull and shields: how far three runs of the original were apart in the middle of a burst (sh4 to sh6: 94.90 to 96.86 and 87.8 to 91.8). Points: how far kills that ended alike were apart on the original (k1 to k3: 1585 to 1615, 1600 to 1610, 1428 to 1461, 1692 to 1701).",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 5,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "selfdestruct",
+    "watch": 30,
+    "answer": "done",
+    "look": "scores",
+    "events": [
+     "Alpha deaths +1"
+    ]
+   },
+   {
+    "do": "host hull Starbase 60",
+    "watch": 2,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players gear",
+    "events": [
+     "Beta here"
+    ]
+   },
+   {
+    "do": "teamchat for our side",
+    "watch": 2,
+    "answer": "sent",
+    "look": "messages",
+    "events": [
+     "Alpha hears 45",
+     "Beta misses 45"
+    ]
+   },
+   {
+    "do": "target Beta",
+    "watch": 1,
+    "answer": "done",
+    "look": "gear",
+    "events": [
+     "Alpha target=Beta"
+    ]
+   },
+   {
+    "do": "do attack until Beta",
+    "groups": [
+     "points"
+    ],
+    "watch": 20,
+    "answer": "lost",
+    "look": "scores lost messages",
+    "events": [
+     "Alpha kills +1",
+     "Beta deaths +1",
+     "Alpha points rise",
+     "Beta new ship"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 1,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 30,
+    "answer": "left",
+    "look": "scores players",
+    "events": [
+     "Beta gone"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 10,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 15,
+    "answer": "joined",
+    "look": "scores players",
+    "events": [
+     "Beta here",
+     "Beta alive"
+    ]
+   },
+   {
+    "do": "do hold",
+    "watch": 3,
+    "answer": "ordered",
+    "look": "scores players",
     "events": []
    }
   ]
