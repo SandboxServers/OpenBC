@@ -429,6 +429,30 @@ TEST(captains_take_only_what_the_menu_offers_their_side)
     ASSERT_EQ_INT(15, bot_menu_ships(&g_reg, "", 1, all));      /* no rule of sides */
 }
 
+/* A mod's menu offers more than warships: nobody wants a captain in an escape pod. */
+TEST(captains_take_only_ships_that_fly_and_shoot)
+{
+    bc_ship_class_t ships[6];
+    memset(ships, 0, sizeof(ships));
+    for (int i = 0; i < 6; i++) ships[i].max_speed = 5.0f;
+    ships[0].torpedo_tubes = 1;
+    ships[2].phaser_banks = 1;
+    ships[3].pulse_weapons = 1;
+    ships[4].phaser_banks = 4;          /* a station */
+    ships[4].max_speed = 0.0f;
+    ships[5].phaser_banks = 1;
+    ships[5].off_menu = true;           /* and ship 1 is a freighter */
+    bc_game_registry_t reg;
+    memset(&reg, 0, sizeof(reg));
+    reg.ships = ships;
+    reg.ship_count = 6;
+    int all[6];
+    ASSERT_EQ_INT(3, bot_menu_ships(&reg, "", -1, all));
+    ASSERT_EQ_INT(0, all[0]);
+    ASSERT_EQ_INT(2, all[1]);
+    ASSERT_EQ_INT(3, all[2]);
+}
+
 /* Eight captains are four and four whatever the people do; only an odd one out goes by
  * them. */
 TEST(captains_divide_evenly_among_themselves)
@@ -2885,6 +2909,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(captains_take_only_what_the_menu_offers_their_side);
+    RUN(captains_take_only_ships_that_fly_and_shoot);
     RUN(captains_divide_evenly_among_themselves);
     RUN(captains_go_for_the_other_side_only);
     RUN(captains_have_names_and_answer_to_them);

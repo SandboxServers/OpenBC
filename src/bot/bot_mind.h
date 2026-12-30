@@ -89,7 +89,7 @@ int bot_mind_roll(bot_mind_t *m, int n);
  * is passed over and stays for later; when all that are left are, a free one is flown
  * out of turn, and when none is free, the next card. */
 /* The ships a captain may take, by class index into all: those the original's menu
- * offers, and where side 0 has a faction of its own (side0, else NULL or empty), only
+ * offers and that can fly and shoot, and where side 0 has a faction of its own (side0, else NULL or empty), only
  * that side's. side: 0 or 1, -1 for none. Returns how many. */
 int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all);
 

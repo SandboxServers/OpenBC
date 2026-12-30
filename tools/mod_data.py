@@ -89,9 +89,30 @@ class Counted:
             reader.ask(*module, call=name)
         self.ships, self.ship_rule, names = self.table(reader, "SpeciesToShip", 0)
         self.most_flown = names.get("MAX_FLYABLE_SHIPS")
+        self.kept_off = self.exclusions(reader)
         self.projectiles, self.projectile_rule, self.kinds = self.table(
             reader, "SpeciesToTorp", 1)
         self.maps, self.map_rule, _ = self.table(reader, "SpeciesToSystem", 1)
+
+    def exclusions(self, reader):
+        """The ships the mod's own menu passes over, by name; None if it has a list of them
+        that cannot be read."""
+        script = ("Custom", "Bedrock", "MultiplayerExclusions")
+        if not self.files.script(*script):
+            return set()
+        try:
+            names = reader.ask(*script).names.get("ExcludedShips")
+        except Unreadable:
+            return None
+        if not isinstance(names, (list, tuple)) or not all(isinstance(n, str) for n in names):
+            return None
+        return {n.lower() for n in names}
+
+    def on_menu(self, number, name):
+        """The menu goes up to the number before MAX_FLYABLE_SHIPS, as the original's."""
+        most = self.most_flown
+        return ((not isinstance(most, int) or number < most)
+                and name.lower() not in (self.kept_off or ()))
 
     def table(self, reader, script, at):
         """kSpeciesTuple as {number: entry}, how it is made, and the script's names. `at`
@@ -521,7 +542,8 @@ def read_ships(folder, counted, projectiles, jobs, tell):
         most = counted.most_flown
         ship = scrape_bc.ship_entry(
             name, number, row[2] if len(row) > 2 and isinstance(row[2], str) else "", data,
-            flyable=not isinstance(most, int) or number <= most)
+            flyable=not isinstance(most, int) or number <= most,
+            in_menu=counted.on_menu(number, name))
         slots = [numbers.get(ammunition.get(slot, "").lower())
                  for slot in range(max(ammunition, default=-1) + 1)]
         ship.pop("torpedo_scripts")
@@ -867,6 +889,9 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         if again.plain() != counted.plain():
             tell.odd("the lists", "source and compiled files differ; the source was taken")
 
+    if counted.kept_off is None:
+        tell.odd("the menu", "its list of ships that are not offered cannot be read: the "
+                 "computer's captains may take one of them")
     projectiles = read_projectiles(files, counted, tell)
     ships = read_ships(folder, counted, projectiles, jobs, tell)
     modes = {m.lower(): mode_data(files, m, teams, counted.ships, tell)

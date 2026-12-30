@@ -519,6 +519,27 @@ def test_a_list_from_folders():
     assert found["manifest.json"]["ships"] == ["heron"]
 
 
+def test_what_the_menu_offers():
+    def menu(files):
+        report, found = made(files)
+        return report, {n: found[f"ships/{n}/ship.json"].get("in_menu", True)
+                        for n in found["manifest.json"]["ships"]}
+
+    # The menu ends before the highest number, as the original's: Tower is 4.
+    for most, offered in ((4, False), (5, True)):
+        script = WRITTEN["Multiplayer/SpeciesToShip.py"].replace("SHIPS = 3", f"SHIPS = {most}")
+        files = {**WRITTEN, "Multiplayer/SpeciesToShip.py": script}
+        assert menu(files)[1] == {"heron": True, "tower": offered}
+    script = "Custom/Bedrock/MultiplayerExclusions.py"
+    assert menu(FOLDERS)[1] == {"tower": True, "heron": True}
+    report, offered = menu({**FOLDERS, script: 'ExcludedShips = ["Decoy", "Tower"]\n'})
+    assert offered == {"tower": False, "heron": True} and "not offered" not in report
+    for unreadable in ("ExcludedShips = 3\n", "import App\nExcludedShips = App.Ask()\n", "x = 1\n"):
+        report, offered = menu({**FOLDERS, script: unreadable})
+        assert offered == {"tower": True, "heron": True}
+        assert "list of ships that are not offered cannot be read" in report
+
+
 def test_it_stops_where_it_does_not_know_how_the_mod_counts():
     other = {**WRITTEN, "Multiplayer/SpeciesToShip.py":
              "import App\nkSpeciesTuple = App.AskSomebody()\n"}
