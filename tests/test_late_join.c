@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "event_message.h"
+#include "openbc/tick.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
 #include "openbc/log.h"
@@ -2145,6 +2146,31 @@ TEST(a_newcomer_waits_for_the_seats_wreck)
     ASSERT_EQ_INT(kept, PEER_LOBBY);
 }
 
+/* An empty server starts its clock over after an hour; a wreck burning then must hold
+ * its seat for what is left of its burning, not for another hour. */
+TEST(a_wreck_burning_as_the_clock_starts_over_still_burns_out)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    const f32 now = g_game_time;
+    bc_match_clock_t clock = { BC_MATCH_CLOCK_MAX_IDLE_MS - 1000u };
+    g_game_time = bc_match_clock_advance(&clock, 0);
+    lose_seat_one(0x3fffffff);
+    g_game_time = bc_match_clock_advance(&clock, 2000);
+    const f32 before = bc_seat_wreck_seconds(1);
+    const f32 dropped = bc_match_clock_restart_if_idle(&clock, 0);
+    bc_game_clock_restarted(dropped);
+    g_game_time = bc_match_clock_advance(&clock, 0);
+    const f32 after = bc_seat_wreck_seconds(1);
+    g_game_time = bc_match_clock_advance(&clock, 60000);
+    const f32 later = bc_seat_wreck_seconds(1);
+    g_game_time = now;
+    wreck_done(q);
+    ASSERT(dropped > 3600.0f);
+    ASSERT(before > 0.0f);
+    ASSERT(after > before - 0.01f && after < before + 0.01f);
+    ASSERT(later == 0.0f);
+}
+
 /* One who leaves while waiting is not started afterwards. */
 TEST(a_newcomer_who_leaves_while_waiting_is_forgotten)
 {
@@ -2382,9 +2408,9 @@ TEST(a_leavers_torpedo_is_the_leavers_and_not_the_servers)
     ASSERT_EQ_INT(g_player_scores[0], 0);
 }
 
-/* A round restart: each who was given a ship of the round is told to delete it, after the
- * restart itself and once; one who joined later, or is still loading, is told nothing. */
-TEST(a_restart_removes_what_each_was_given)
+/* A round restart deletes no player's ship, as the original's server does not: a stock
+ * client can crash on that. */
+TEST(a_restart_removes_no_ship)
 {
     bc_reliable_queue_t *q = wreck_setup();
     mission1();
@@ -2397,34 +2423,44 @@ TEST(a_restart_removes_what_each_was_given)
     bc_reliable_clear(q);
     bc_reliable_clear(&g_peers.peers[1].reliable_out);
     bc_handle_payload(1, &restart, 1);
-    const int given = removals_queued(q);
-    /* the captain too: their own old ship can stay on their own screen */
+    bc_wrecks_tick();
+    const int watcher = removals_queued(q);
     const int own = removals_queued(&g_peers.peers[1].reliable_out);
-    int before = 0;                                     /* deletes ahead of the restart */
-    for (const bc_reliable_entry_t *e = q->first; e && e->data[5] != BC_MSG_RESTART; e = e->next)
-        before += e->data[5] == BC_OP_DESTROY_OBJ;
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int again = removals_queued(q);
-
-    seat_one_flies(bc_make_ship_id(0) + 0x100);
-    bc_forget_seat_wrecks(2);                           /* seat 2 has a new player */
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int newcomer = removals_queued(q);
-
-    seat_one_flies(bc_make_ship_id(0) + 0x180);
-    g_peers.peers[2].state = PEER_LOBBY;                /* still loading */
-    bc_reliable_clear(q);
-    bc_handle_payload(1, &restart, 1);
-    const int loading = removals_queued(q);
+    int restarts = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+        restarts += e->data[5] == BC_MSG_RESTART;
     wreck_done(q);
-    ASSERT_EQ_INT(given, 2);
-    ASSERT_EQ_INT(own, 2);
-    ASSERT_EQ_INT(before, 0);
-    ASSERT_EQ_INT(again, 0);
-    ASSERT_EQ_INT(newcomer, 0);
-    ASSERT_EQ_INT(loading, 0);
+    ASSERT_EQ_INT(restarts, 1);
+    ASSERT_EQ_INT(watcher, 0);
+    ASSERT_EQ_INT(own, 0);
+}
+
+/* In the round after a restart a wreck still goes before a new ship appears in its place,
+ * and a newcomer's seat is still cleared of the ships flown from it. */
+TEST(wrecks_are_still_cleared_after_a_restart)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    seat_one_flies(bc_make_ship_id(0));
+    u8 restart = BC_MSG_RESTART;
+    g_peers.peers[2].state = PEER_IN_GAME;
+    bc_handle_payload(1, &restart, 1);
+    seat_one_flies(bc_make_ship_id(0) + 0x80);
+    bc_lose_leaving_ship(1);                            /* lost where it appeared */
+    bc_reliable_clear(q);
+    seat_one_flies(bc_make_ship_id(0) + 0x100);
+    const int respawn = removals_queued(q);
+
+    bc_forget_seat_wrecks(1);                           /* seat 1 has a new player */
+    bc_reliable_clear(q);
+    bc_clear_seat_wreck(1);
+    bc_wrecks_tick();
+    const int newcomer = removals_queued(q);
+    wreck_done(q);
+    ASSERT_EQ_INT(respawn, 1);
+    ASSERT(newcomer > 0);
 }
 
 /* After more lives than are kept, the number a new connection starts with still is; and
@@ -3424,8 +3460,10 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_that_appears_while_a_player_loads_reaches_them_once);
     RUN(a_ship_replaced_while_a_player_loads_is_not_told);
     RUN(a_ship_that_comes_and_goes_while_a_player_loads_leaves_nothing);
-    RUN(a_restart_removes_what_each_was_given);
+    RUN(a_restart_removes_no_ship);
+    RUN(wrecks_are_still_cleared_after_a_restart);
     RUN(a_newcomer_waits_for_the_seats_wreck);
+    RUN(a_wreck_burning_as_the_clock_starts_over_still_burns_out);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);

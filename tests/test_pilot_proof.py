@@ -205,7 +205,9 @@ def test_a_value_outside_every_old_one_differs():
     old = runs([99.22] * 12, messages=["a", "b"] * 6)
     word, lines = decide(old, runs([99.22] * 12, messages=["a", "b"] * 5 + ["a", "c"]))
     assert word == pilot_proof.DIFFERENT and "no old run has in 1 new" in lines[0], lines
-    assert decide(old, runs([99.22] * 12, messages=["b"] * 12))[0] != pilot_proof.UNDECIDED
+    # a share of values both sides know: the shares find it, no certainty
+    word, lines = decide(old, runs([99.22] * 12, messages=["b"] * 12))
+    assert word == pilot_proof.DIFFERENT, lines
     assert not pilot_proof.certain(old, runs([99.22] * 12, messages=["b"] * 12))
 
 

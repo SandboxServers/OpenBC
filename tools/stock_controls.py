@@ -750,7 +750,8 @@ def run(a):
                         *server_rounds(scene),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         # for flights with and without the early removal of wrecks
-                        *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
+                        *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
+                      or setup.get("keep wrecks") else []),
                         *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                         *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                           else []),
@@ -1882,13 +1883,12 @@ def past_ghosts(steps, scene, about, folder):
     """The known difference "restart ghost". At a round's restart an original's game
     passes over ships while it removes them (original-defects.md), so a player's old ship
     can stay on a screen under the player's name, with the new one beside it as NAME1.
-    Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
-    ship is read as the player's, and at the place it would have had with the ghost's
-    free: the pilot sets it back from a taken one. Nothing is changed in a run on ours: a ghost there is
-    a difference. Gives the steps, changed in place, and what was read otherwise."""
+    Neither server takes it away then (DIFF-13). So the new ship is read as the player's,
+    and at the place it would have had with the ghost's free: the pilot sets it back from a
+    taken one. Gives the steps, changed in place, and what was read otherwise."""
     at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
     found = []
-    if at is None or at == 0 or len(steps) <= at or about.get("server") != "stock":
+    if at is None or at == 0 or len(steps) <= at or about.get("server") not in ("stock", "ours"):
         return steps, found
     for side in SCREENS:
         path = os.path.join(folder, side + ".log")

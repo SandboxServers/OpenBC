@@ -1,10 +1,14 @@
-/* ports: 22101-22102 */
+/* ports: 29993 */
 /* The launcher for the stock client (tools/steady_clock): a program started by it
  * sees clocks that begin near zero and run at the right speed, and with
  * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's
  * part itself, started with "--as-game" and the like. */
 #include "test_util.h"
 #include "../tools/steady_clock/game_start.h"
+
+/* The one real port this opens: the game's 22101 is turned into it. Not one of 22101 to
+ * 22201, where servers live and may be running while the tests do. */
+#define OTHER_PORT 29993
 
 TEST(a_start_is_taken_only_within_its_bounds)
 {
@@ -338,12 +342,16 @@ TEST(game_options_and_exit_code_pass_through)
 
 TEST(the_game_can_have_another_port)
 {
-    SetEnvironmentVariableA("OPENBC_GAME_PORT", "22102");
+    char other[8];
+    snprintf(other, sizeof(other), "%d", OTHER_PORT);
+    SetEnvironmentVariableA("OPENBC_GAME_PORT", other);
     SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", "127.0.0.2");
     int port = launch("", "--as-server");
     SetEnvironmentVariableA("OPENBC_GAME_PORT", NULL);
     SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", NULL);
-    ASSERT_EQ_INT(port, 22102);
+    if (port == 2 || port == 10)        /* as_server could not bind it */
+        printf("port %d taken by another program: ", OTHER_PORT);
+    ASSERT_EQ_INT(port, OTHER_PORT);
 }
 
 TEST(game_time_can_run_faster_than_real_time)
