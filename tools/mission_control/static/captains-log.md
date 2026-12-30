@@ -860,3 +860,24 @@ Now the small print, in large letters. This is experimental. With the new hulls 
 > Nothing of any mod is in our project, not a model and not a number. The shapes are worked out on your computer, from your files, and they stay there.
 
 > The original's own ships already had their hulls. For them, nothing changes.
+
+## pr 254 | open | 2026-12-30T05:46Z | A name for every torpedo
+= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it.
+
+You're two hours into the best fight of your life. No warning, no message, and then you're looking at your desktop.
+
+If that has happened to you, it may not have been your computer. The original game carries a fault that has been waiting since 2002, and we've finally caught it in the act.
+
+It goes like this. Whenever a torpedo or a pulse bolt appears, two of your bridge officers, Helm and Science, politely ask it for its name. Torpedoes don't have names. The game handles that awkward silence badly and loses a tiny bit of something it needs, every single time. After about 4,000 to 5,000 shots there's nothing left to lose, and the game is gone. Everybody's shots count, yours and theirs. Phasers don't. Nobody asks a phaser its name.
+
+We saw it on the original server too, so it isn't something OpenBC brought along. In a monster battle with 32 computer captains it took about 20 minutes. In long games with five or six captains, eleven of our watching games closed after 80 to 150 minutes, and it looks like the same fault.
+
+So what can a server do about it? Give the torpedoes names. If you run a server and start it with `--named-shots-after 2000`, then once a player has been through 2,000 shots, the other ships' shots reach that player with a name on them. The officers ask, the torpedo answers, and nothing is lost.
+
+We've flown it once so far, side by side in the same battle. The game without it closed after 22 and a half minutes. The one with it was still going at 49.
+
+It has a price. That player no longer hears other ships' pulse cannons fire, or torpedoes launched in a group. And your own shots still use up a little each time, so it buys time, it isn't a cure. Nobody has judged yet how it looks and sounds, which is why it's off for now. More test flights are under way.
+
+> Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning.
+
+> We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.

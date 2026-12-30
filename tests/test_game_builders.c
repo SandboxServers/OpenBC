@@ -422,6 +422,29 @@ TEST(torpedo_object_as_the_original)
     ASSERT(fabsf(got - speed) < 0.001f);
 }
 
+TEST(a_torpedo_object_carries_its_name_and_no_longer_one_than_fits)
+{
+    char name[257];
+    memset(name, 'n', sizeof(name));
+    bc_torpedo_object_t t = { .id = 0x4000003d, .kind = 6,
+                              .system = (const u8 *)"Multi3", .system_len = 6 };
+    u8 plain[512], named[512];
+    const int without = bc_build_torpedo_object(plain, sizeof(plain), &t);
+
+    t.name = "~1f";
+    ASSERT_EQ_INT(bc_build_torpedo_object(named, sizeof(named), &t), without + 3);
+    ASSERT_EQ_INT(named[46], 3);
+    ASSERT(memcmp(named + 47, "~1f", 3) == 0);
+    ASSERT(memcmp(named + 50, plain + 47, (size_t)(without - 47)) == 0);
+
+    name[255] = '\0';
+    t.name = name;
+    ASSERT_EQ_INT(bc_build_torpedo_object(named, sizeof(named), &t), without + 255);
+    name[255] = 'n';
+    name[256] = '\0';
+    ASSERT_EQ_INT(bc_build_torpedo_object(named, sizeof(named), &t), -1);
+}
+
 /* === StateUpdate === */
 
 TEST(state_update_with_fields)
@@ -568,6 +591,7 @@ TEST_MAIN_BEGIN()
     RUN(team_score_update);
     RUN(restart_game_message);
     RUN(torpedo_object_as_the_original);
+    RUN(a_torpedo_object_carries_its_name_and_no_longer_one_than_fits);
 
     /* StateUpdate */
     RUN(state_update_with_fields);

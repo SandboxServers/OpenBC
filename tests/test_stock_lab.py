@@ -7,6 +7,8 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import stock_lab                                                  # noqa: E402
@@ -345,6 +347,38 @@ def one_of_each(folder):
             and stock_lab.server_words(ours, []) == ours)
 
 
+def two_at_once(folder):
+    """A scene's "later" orders from a timer while the foreground orders too: every
+    action gets its own number, and the file is never taken from under either."""
+    game = StockGame.__new__(StockGame)
+    game.folder, game.orders, game.acts = folder, {}, 0
+    real, failed, numbers = os.replace, [], []
+
+    def slow(source, target):
+        time.sleep(0.002)               # long enough for the other to come in between
+        real(source, target)
+        with open(target, encoding="latin-1") as f:
+            numbers.append(int(f.read().split("act=")[1].split()[0]))
+
+    def many(what):
+        try:
+            for _ in range(25):
+                game.give(what)
+        except OSError as e:
+            failed.append(e)
+
+    os.replace = slow
+    try:
+        both = [threading.Thread(target=many, args=(w,)) for w in ("quit", "hold")]
+        for one in both:
+            one.start()
+        for one in both:
+            one.join()
+    finally:
+        os.replace = real
+    return not failed and numbers == list(range(1, 51))
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
@@ -359,6 +393,7 @@ def main():
              ("a game's clock start is drawn and repeated", clock_starts),
              ("the start recorded is the one applied", clock_starts_as_applied)]
     cases.append(("a command line names no option twice", one_of_each))
+    cases.append(("two order at once", two_at_once))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

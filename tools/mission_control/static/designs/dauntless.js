@@ -155,6 +155,20 @@ function closeness() {
     ${det('lc:closed', 'fold', '<span>What counts as answered?</span>', '<p>Each question is one check of the game, such as “does the password keep strangers out?”. It is answered when the original and OpenBC agreed in repeated tests, when it was proven another way, when we decided to differ on purpose, or when it turned out to be outside the project.</p><p>This is not a percentage of the work. Some questions take one test, others dozens.</p>')}
     ${more('#progress', 'Explore progress')}`);
 }
+// What of all this holds today, in three plain sentences. What is not known is left out.
+function solid() {
+  const r = S.records, t = outline(), c = S.scoreboard?.clients, facts = [];
+  if (t?.held) {
+    const closed = t.cells.filter(x => CLOSED.includes(x[2])), still = closed.filter(x => ['Final', 'Prefinal'].includes(x[8])).length;
+    facts.push([still, `of the ${closed.length} answers still count, as of ${esc(t.held.date)}. The others have to be shown again, mostly because code under them has changed.`]);
+  }
+  if (r) { const n = r.differences.filter(d => d.stage === 'fixed' && !CLOSED.includes(d.status)).length; facts.push([n, `${n === 1 ? 'question is' : 'questions are'} fixed and waiting for a last look beside the original.`]); }
+  if (c) {
+    const h = x => (x / 3600).toFixed(1).replace(/\.0$/, ''), top = c.longest >= c.planned - 60;
+    facts.push([`${h(c.longest)} h`, `is the longest an original game has lasted on our server${top ? '. We don’t fly longer matches than that' : ''}. On the newest build tried: ${h(c.seconds)} hours on board, ${c.lost ? `${plural(c.lost, 'game')} lost to a crash, a freeze or a dropped connection` : 'no game lost'}.`]);
+  }
+  return facts.length ? panel('lc-solid', 'What holds today', null, `<dl class="lc-facts">${facts.map(([n, text]) => `<div><dt class="num">${n}</dt><dd>${text}</dd></div>`).join('')}</dl>`) : '';
+}
 function story() {
   const c = feature(); if (!c) return '';
   const [q, why] = ASK[c.id];
@@ -166,10 +180,10 @@ function news() {
 }
 function home() {
   const wait = me.public && !S.heard ? '<p class="lc-note">Waiting for the first report from the test lab. The guide and the battles already work.</p>' : '';
-  const front = `<div class="lc-split"><div class="stack">${tactical()}</div><div class="stack">${closeness()}${story()}</div></div>`;
+  const front = `<div class="lc-split"><div class="stack">${tactical()}</div><div class="stack">${closeness()}${me.public ? solid() : ''}${story()}</div></div>`;
   if (me.public) return wait + front + news();
   // At home the page is a tool first: what waits and what broke, then the lab, then what a visitor sees.
-  return `<div class="lc-ops"><div class="stack">${needPanel()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
+  return `<div class="lc-ops"><div class="stack">${needPanel()}${solid()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
 }
 function battleList() {
   const all = battleRuns(), live = liveRuns(), old = all.filter(r => !live.includes(r));

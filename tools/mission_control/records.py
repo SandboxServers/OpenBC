@@ -3,6 +3,7 @@ one stands, how the closed checks grew over time, and the decisions waiting."""
 import csv
 import io
 import os
+import re
 import subprocess
 import time
 
@@ -20,10 +21,24 @@ def parse(text):
     return list(csv.DictReader(io.StringIO(text)))
 
 
+def number_of(ref):
+    """The N of a work/pr-N, 0 for any other branch."""
+    m = re.search(r'(?:^|/)work/pr-(\d+)$', ref)
+    return int(m[1]) if m else 0
+
+
 def newest_ref(config):
-    refs = run(['git', 'for-each-ref', '--sort=-committerdate', '--count=1', '--format=%(refname:short)']
+    """The branch the next version comes from: the highest work/pr-N, whichever was written to last."""
+    refs = run(['git', 'for-each-ref', '--sort=-committerdate', '--format=%(refname:short)']
                + ['refs/remotes/' + r for r in config.records_refs], config.repo).split()
-    return refs[0] if refs else 'origin/main'
+    return max(refs, key=number_of, default='origin/main')      # of equals the first, the newest
+
+
+def not_uploaded(config, ref):
+    """A work/pr-N on this PC that is newer than the one shown and was not pushed yet."""
+    refs = run(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/work/'], config.repo).split()
+    best = max(refs, key=number_of, default='')
+    return best if number_of(best) > number_of(ref) else ''
 
 
 def count(rows):
@@ -81,7 +96,7 @@ def look(config, evidence=None):
     main_rows = parse(run(['git', 'show', f'origin/main:{PATH}'], config.repo))
     milestones = count(rows)
     differences = [d for d in (stage(r, main) for r in rows) if d]
-    out = {'ref': ref, 'at': time.time(),
+    out = {'ref': ref, 'next': not_uploaded(config, ref), 'at': time.time(),
            'closed': sum(m['closed'] for m in milestones.values()), 'checks': len(rows),
            'closed_main': sum(r['status'] in CLOSED for r in main_rows),
            'milestones': [dict(m, id=k, title=TITLES.get(k, k)) for k, m in sorted(milestones.items())],
