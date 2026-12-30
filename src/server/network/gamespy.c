@@ -108,6 +108,19 @@ bool bc_gamespy_is_secure(const u8 *data, int len)
     return value_of(data, len, "secure", &vlen) != NULL;
 }
 
+/* True if the query asks for any part of the large server report. A bare secure challenge
+ * (the master handshake) asks for none of these; only that tiny reply may skip the reply
+ * rate limit. Keys mirror the ones bc_gamespy_answer builds a report from. */
+bool bc_gamespy_asks_report(const u8 *data, int len)
+{
+    static const char *const keys[] = { "basic", "info", "rules", "players",
+                                        "status", "packets", "echo" };
+    int vlen = 0;
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+        if (value_of(data, len, keys[i], &vlen) != NULL) return true;
+    return false;
+}
+
 int bc_gamespy_extract_secure(const u8 *data, int len,
                                char *out, int out_size)
 {

@@ -44,4 +44,4 @@ logs/packet_trace.log
 
 books/*
 
-.claude/worktrees/*
+.claude/worktrees/*build-sec/

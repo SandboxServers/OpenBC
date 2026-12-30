@@ -59,6 +59,10 @@ bool bc_gamespy_is_query(const u8 *data, int len);
 /* Check if a packet holds a \secure\ challenge from a master server. */
 bool bc_gamespy_is_secure(const u8 *data, int len);
 
+/* True if the query asks for any part of the large server report (basic/info/rules/
+ * players/status/packets/echo); a bare secure challenge does not. */
+bool bc_gamespy_asks_report(const u8 *data, int len);
+
 /* Extract the challenge string from a \secure\ packet.
  * Returns length of challenge written to 'out', or 0 on failure. */
 int bc_gamespy_extract_secure(const u8 *data, int len,
