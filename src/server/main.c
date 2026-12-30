@@ -1398,6 +1398,13 @@ int main(int argc, char **argv)
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
+                    } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
+                        /* Alive (still sending keepalives) but never finishing its
+                         * checksum rounds -- a stuck or deliberate join holding a seat.
+                         * The lobby and between-rounds waits are left alone. */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: join did not complete in time", i);
+                        bc_handle_peer_disconnect(i, true);
                     }
                 }
 
