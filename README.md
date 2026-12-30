@@ -94,26 +94,34 @@ Options:
   --password <text>  Ask players for this password (default: none)
   --banlist <path>   Who may not join (default: banlist.txt), see below
   --console          Take commands typed into the server: players, kick NAME
-  --system <n>       Star system index 1-9 (default: 1)
+  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)
   --max <n>          Seats, one of them the server's own (default: 9)
+  --captains <n>     Computer captains the server runs itself (default: 0), beside
+                     the players: they take no player's seat, the server list counts
+                     players only, and together they are at most 16
   --time-limit <n>   Time limit in minutes
   --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)
   --frag-limit <n>   Points that end the round, in ten thousands (as stock)
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
+  --no-fresh-music   Do not have stock clients start their combat music afresh at each new
+                     ship. As the original, and players freeze in a busy game
   --keep-wrecks      Never remove a wreck early or delay a newcomer, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
+  --named-shots-after <n>  See below (default: never)
   --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating
-  --no-lan           Leave the LAN query port 6500 alone
+  --no-lan           Leave the LAN query port 6500 alone (the game port still answers)
   --log-level <lvl>  quiet|error|warn|info|debug|trace (default: info)
   --log-file <path>  Also write log to file
   -q / -v / -vv      Shorthand for quiet / debug / trace
 ```
+
+A stock client crashes after it has been in some 5,200 torpedo and pulse shots without being restarted: each one uses up a little of a count the game never refills. With `--named-shots-after <n>`, a game that has been in `n` shots is sent the other ships' torpedoes and bolts in a form that uses up nothing (`0`: from the start). Flight and damage are the same; that player no longer hears other ships' pulse cannons, nor torpedoes fired as a group. The player's own shots still count. The server counts from a player's first join, by address, and does not know what a game used up at another address or before the server was started.
 
 The ban list holds an address or a host name to a line, a 255 standing for any value of its part (`203.0.113.255`). Lines starting with `#` are comments. Addresses are read at every connect, so they can be changed while the server runs; host names are looked up at the start and after the list has changed while nobody is in, since a slow lookup would stop the game for everyone. The original bans by the address a client states of itself, which behind a router is its address on its own network; OpenBC bans by that one and by the address its packets come from, so a player behind a router can be banned by either. A ban list that cannot be read, or has been deleted, stays as it last was (the original then bans nobody); empty the file to let everybody in.
 
@@ -262,6 +270,7 @@ The base game data -- 16 ships and 15 projectile types -- ships in `data/vanilla
 - [PythonEvent Wire Format](docs/wire-formats/pythonevent-wire-format/) -- Factory IDs, event types, subsystem and explosion events
 
 **Modding** (mostly planned, each page says what works today):
+- [Modded games](tools/README.md) -- `tools/mod_data.py` makes the server's data from an installed modded game; not there yet: what a mod's special weapons do beyond their plain damage, and missions with ships the computer flies
 - [Getting Started](docs/modding/getting-started.md) -- Overview: TOML config, Lua scripting, C DLL development
 - [DLL Module Guide](docs/modding/dll-module-guide.md) -- Writing C module DLLs, building, replacing stock systems
 - [Lua Scripting Guide](docs/modding/lua-scripting-guide.md) -- Sandbox API reference, examples, resource limits

@@ -33,7 +33,10 @@
 #  include <unistd.h>
 #endif
 
-#define MAX_BOTS          8
+#define MAX_BOTS          16      /* a full server */
+/* Between the start places of more captains than a row takes: past the 10 km they
+ * keep from each other. */
+#define GRID_SPACING      70.0f
 #define TICK_MS           10
 #define CAPTURE_QUEUE (1u << 23)     /* bytes of capture that may wait for the disk */
 #define UPDATE_MS         125      /* a stock client sends 8 a second */
@@ -44,7 +47,7 @@
 /* The push between ships in contact goes by the length of a frame, and hurts
  * when frames are long. A bot that is held up must not hit harder for it. */
 #define WRECK_GONE_MS     500      /* a wreck is gone this long after it burned out */
-#define RESPAWN_ID_STEP   0x80     /* leaves room for the ship's parts */
+#define RESPAWN_ID_STEP   BC_SHIP_NUMBER_STEP
 
 typedef struct {
     bot_client_t net;
@@ -71,6 +74,8 @@ typedef struct {
     int  power;               /* all power sliders, percent; 0 = as they are */
     int  shown_hull;          /* last hull percentage printed */
     bot_state_t shown_state;
+    u32  closed_ms;           /* since when out of the game, as a captain; 0 = not */
+    int  tries;               /* to get back in, without success */
     bot_mind_t mind;          /* with --mind */
     int  deck[BC_MAX_SHIPS];  /* with --deck: the ships, shuffled */
     int  dealt;               /* of them */
@@ -79,6 +84,7 @@ typedef struct {
     u64  died_trace;            /* of the packet that showed its ship lost */
     u32  died_conn;
     u32  told_view[RC_MAX_SHIPS];   /* telemetry: the view of each as last told */
+    int          team;           /* -1: none, or not picked yet */
 } bot_t;
 
 static bc_game_registry_t g_reg;
@@ -88,6 +94,7 @@ static int                g_bot_count = 1;
 static const char        *g_data = "data/vanilla-1.1";
 static int                g_spacing = 20;       /* between bots without a place */
 static int                g_team = -1;
+static bool               g_teams;          /* a team mission: each picks its side */
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
@@ -100,6 +107,11 @@ static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
 static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
+static bool               g_captain = false;    /* the server's own, which comes back */
+/* A captain that falls out tries again after this long, and the program ends when one
+ * has tried so often without getting in: the server is gone, or wants a new one. */
+#define REJOIN_MS      10000u
+#define REJOIN_TRIES   6
 static int                g_seed = 1;
 static f32                g_rate = 1.0f;
 
@@ -211,7 +223,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
         }
         /* s->team is the create message's byte, the player's number. */
         if (s->team == b->follow_id) return s;
-        bool mate = g_team >= 0 ? b->world.team_of[s->team] == g_team + 1
+        bool mate = b->team >= 0 ? b->world.team_of[s->team] == b->team + 1
                                 : s->team == b->ship.st.team_id;
         if (b->ship.behavior == BOT_ATTACK ? mate : is_our_slot(s->owner)) continue;
         f32 d = bc_vec3_dist(b->ship.st.pos,
@@ -374,31 +386,44 @@ static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
     static int loaded;
     if (loaded != system) {
         loaded = system;
-        if (!bc_world_load(&g_map, g_data, system)) memset(&g_map, 0, sizeof(g_map));
+        bool damaged;                   /* it is empty then, as without data */
+        bc_world_load(&g_map, g_data, system, &damaged);
     }
     if (b->placed) return;
     for (int i = 0; i < 100 && !bc_world_is_free(&g_map, b->start, cls->radius); i++)
         b->start.x -= (f32)(g_bot_count * g_spacing);
 }
 
-/* The next ship of the captain's deck; when all have been flown it is shuffled. */
+/* The next ship of the captain's deck, not one another of this program's is flying. */
 static void deal(bot_t *b)
 {
-    int n = 0;
+    int all[BC_MAX_SHIPS], n = 0;
+    bool taken[BC_MAX_SHIPS] = { false };
     for (int i = 0; i < g_reg.ship_count; i++)
-        if (!g_reg.ships[i].server_only) n++;
+        if (!g_reg.ships[i].server_only) all[n++] = i;
     if (n == 0) return;
-    if (b->dealt % n == 0) {
-        int at = 0;
-        for (int i = 0; i < g_reg.ship_count; i++)
-            if (!g_reg.ships[i].server_only) b->deck[at++] = i;
-        for (int i = n - 1; i > 0; i--) {
-            int j = bot_mind_roll(&b->mind, i + 1), t = b->deck[i];
-            b->deck[i] = b->deck[j];
-            b->deck[j] = t;
-        }
+    for (int i = 0; i < g_bot_count; i++)
+        if (&g_bots[i] != b && g_bots[i].flying) taken[g_bots[i].class_index] = true;
+    b->class_index = bot_deal(&b->mind, b->deck, all, n, &b->dealt, taken);
+}
+
+/* The side with fewer: the other captains flown here count, and the people this one has
+ * been told of. One already on a side stays unless that leaves it the larger. */
+static int side_for(const bot_t *b)
+{
+    int on[2] = { 0, 0 };
+    for (int i = 0; i < g_bot_count; i++)
+        if (&g_bots[i] != b && g_bots[i].team >= 0) on[g_bots[i].team]++;
+    for (int n = 0; n < 256; n++) {
+        if (!b->world.team_of[n]) continue;
+        bool ours = false;
+        for (int i = 0; i < g_bot_count; i++)
+            ours = ours || (g_bots[i].net.state == BOT_IN_GAME &&
+                            g_bots[i].net.wire_slot == n);
+        if (!ours) on[b->world.team_of[n] - 1]++;
     }
-    b->class_index = b->deck[b->dealt++ % n];
+    if (b->team >= 0) return on[b->team] > on[!b->team] ? !b->team : b->team;
+    return on[1] < on[0];
 }
 
 static void spawn(bot_t *b, u32 now)
@@ -420,7 +445,8 @@ static void spawn(bot_t *b, u32 now)
     /* A stock client ignores an object id it has seen before. */
     i32 id;
     do {        /* until it is nobody's: the starbase has one of the first player's */
-        id = bc_make_ship_id(b->net.slot) + b->ids++ * RESPAWN_ID_STEP;
+        /* A captain goes on where the server says its seat's numbers ended. */
+        id = bc_ship_number(b->net.slot, b->net.first_id, b->ids++, RESPAWN_ID_STEP);
     } while (rc_find_ship(&b->world, id));
     /* A place given or found may be where a station is, which in a new round is not
      * where it was. */
@@ -433,8 +459,9 @@ static void spawn(bot_t *b, u32 now)
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
                   start);
-    if (g_team >= 0) {
-        int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)g_team);
+    b->team = g_teams ? side_for(b) : g_team;
+    if (b->team >= 0) {
+        int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)b->team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
     }
     for (u8 kind = 0; kind < BC_MAX_AMMO_TYPES; kind++)
@@ -554,7 +581,10 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.up = at.up;
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
-        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.radius) ||
+        /* The class's radius, as the server has it, not the reach of the hull. */
+        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
+                        bc_vec3_dist(b->ship.st.pos, at.pos);
+        c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
         f32 its_hull, sum = 0.0f;
@@ -562,7 +592,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->hull = its_hull >= 0.0f ? its_hull / 100.0f : 1.0f;
         for (int f = 0; f < 6; f++) sum += (f32)s->shields[f];
         c->shields = s->shields_seen ? sum / (6.0f * 255.0f) : 1.0f;
-        c->enemy = g_team < 0 || b->world.team_of[s->team] != g_team + 1;
+        c->enemy = b->team < 0 || b->world.team_of[s->team] != b->team + 1;
     }
     health_table(me, b->ship.cls, &hull);
     self.hull = hull >= 0.0f ? hull / 100.0f : -1.0f;
@@ -752,6 +782,31 @@ static void fly(bot_t *b, u32 now, f32 dt)
 
 static void tell_view(bot_t *b);
 
+/* The server's captain, out of the game: in again as a new player. */
+static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
+{
+    if (!b->closed_ms) b->closed_ms = now ? now : 1;
+    if (now - b->closed_ms < REJOIN_MS) return true;
+    if (++b->tries > REJOIN_TRIES) return false;
+    bot_client_t was = b->net;
+    memset(&b->net, 0, sizeof(b->net));
+    snprintf(b->net.name, sizeof(b->net.name), "%s", was.name);
+    b->net.answers = was.answers;
+    b->net.game_dir = was.game_dir;
+    b->net.from_ip = was.from_ip;
+    b->net.password = was.password;
+    b->net.capture = was.capture;
+    b->net.on_message = was.on_message;
+    b->net.ctx = was.ctx;
+    memset(&b->world, 0, sizeof(b->world));
+    b->flying = b->spawn_due = b->round_over = false;
+    b->spawns = 0;
+    b->ids = 0;                       /* the server says where to go on */
+    b->closed_ms = 0;
+    b->shown_state = BOT_CONNECTING;
+    return bot_client_open(&b->net, host);
+}
+
 static void bot_tick(bot_t *b, u32 now, f32 dt)
 {
     if (b->net.state == BOT_CLOSED && b->shown_state == BOT_CLOSED) return;
@@ -835,6 +890,7 @@ static void usage(void)
         "  --ship LIST          Ship, or several separated by commas\n"
         "                       (default galaxy)\n"
         "  --team N             0 or 1 in team games (default: free for all)\n"
+        "  --teams              A team game: each takes the side with fewer\n"
         "  --behavior LIST      idle, circle, ram, come or attack; one for all, or\n"
         "                       one for each bot (default idle)\n"
         "  --target LIST        Whose ship to go for, by player name\n"
@@ -855,6 +911,9 @@ static void usage(void)
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
+        "  --captain            As a server runs its captains: comes back after\n"
+        "                       falling out, with the server's secret\n"
+        "  --log-file FILE      Write the log to this file as well\n"
         "  --data DIR           Ship data (default data/vanilla-1.1)\n"
         "  --answers FILE       What to answer when the host checks our files\n"
         "                       (default manifests/vanilla-1.1-answers.txt)\n"
@@ -912,19 +971,20 @@ static void stop_telemetry(void)
 
 /* Every option: a word that is not one of these ends the bot. */
 static const char *const OPTIONS[] = {
-    "-h", "--help", "-v", "--deck", "--finish", "--telemetry-personal", "--join",
+    "-h", "--help", "-v", "--deck", "--captain", "--log-file", "--finish",
+    "--telemetry-personal", "--join",
     "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
-    "--spacing", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+    "--spacing", "--teams", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
 int main(int argc, char **argv)
 {
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
-    const char *track = NULL, *capture = NULL, *game_dir = NULL;
+    const char *track = NULL, *capture = NULL, *game_dir = NULL, *log_file = NULL;
     const char *answers = "manifests/vanilla-1.1-answers.txt";
     const char *behaviors = "idle", *targets = "", *weapons = "all", *powers = "0";
     bc_vec3_t places[MAX_BOTS] = { { 30.0f, 0.0f, 0.0f } };
@@ -949,6 +1009,8 @@ int main(int argc, char **argv)
         }
         if (strcmp(opt, "-v") == 0) { level = LOG_DEBUG; continue; }
         if (strcmp(opt, "--deck") == 0) { g_deck = true; continue; }
+        if (strcmp(opt, "--captain") == 0) { g_captain = true; continue; }
+        if (strcmp(opt, "--teams") == 0) { g_teams = true; continue; }
         if (strcmp(opt, "--finish") == 0) { g_finish = true; continue; }
         if (strcmp(opt, "--telemetry-personal") == 0) { tel.personal = true; continue; }
         size_t known = 0;
@@ -1006,6 +1068,7 @@ int main(int argc, char **argv)
             g_rate = strtof(val, &end);
             ok = end != val && *end == '\0' && g_rate >= 0.0f && g_rate <= 100.0f;
         }
+        else if (strcmp(opt, "--log-file") == 0) log_file = val;
         else if (strcmp(opt, "--duration") == 0) ok = parse_int(val, 1, 86400, &duration);
         else if (strcmp(opt, "--pos") == 0) {
             for (const char *p = val; ok && p && placed < MAX_BOTS; ) {
@@ -1028,14 +1091,14 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    bc_log_init(level, NULL);
+    bc_log_init(level, log_file);
     if (bc_tel_start(&tel)) LOG_INFO("bot", "Telemetry goes to %s", tel.sink);
     atexit(stop_telemetry);             /* also on the exits of a failed start */
     if (!bc_registry_load_dir(&g_reg, g_data)) {
         fprintf(stderr, "openbc-bot: cannot load ship data from %s\n", g_data);
         return 1;
     }
-    if (!game_dir && !bot_answers_load(&g_answers, answers)) {
+    if (!game_dir && !g_captain && !bot_answers_load(&g_answers, answers)) {
         fprintf(stderr, "openbc-bot: cannot load %s\n", answers);
         return 1;
     }
@@ -1062,6 +1125,8 @@ int main(int argc, char **argv)
         if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
         else snprintf(b->net.name, sizeof(b->net.name), "%.24s%d", name, i + 1);
         b->net.answers = &g_answers;
+        b->team = -1;
+        if (g_captain) b->net.password = getenv("OPENBC_CAPTAIN_SECRET");
         b->net.game_dir = game_dir ? dir : NULL;
         b->net.on_message = on_message;
         b->net.ctx = b;
@@ -1095,9 +1160,16 @@ int main(int argc, char **argv)
             bot_mind_init(&b->mind, (u32)i + 1u, 0.0f);
         }
         b->placed = i < placed;
-        if (placed == 0) placed = 1;
-        b->start = places[i < placed ? i : placed - 1];
-        if (i >= placed) b->start.x += (f32)((i - placed + 1) * g_spacing);
+        if (placed == 0 && g_bot_count > 8) {
+            /* A square about the usual place: a row of so many would be crowded. */
+            b->start = places[0];
+            b->start.x += ((f32)(i % 4) - 1.5f) * GRID_SPACING;
+            b->start.z += ((f32)(i / 4) - 1.5f) * GRID_SPACING;
+        } else {
+            const int given = placed ? placed : 1;
+            b->start = places[i < given ? i : given - 1];
+            if (i >= given) b->start.x += (f32)((i - given + 1) * g_spacing);
+        }
         b->shown_state = BOT_CONNECTING;
     }
 
@@ -1162,8 +1234,15 @@ int main(int argc, char **argv)
 
         int open = 0;
         for (int i = 0; i < opened; i++) {
-            bot_tick(&g_bots[i], now, dt);
-            open += g_bots[i].net.state != BOT_CLOSED ? 1 : 0;
+            bot_t *b = &g_bots[i];
+            bot_tick(b, now, dt);
+            if (b->net.state == BOT_IN_GAME) b->tries = 0;
+            if (g_captain && b->net.state == BOT_CLOSED) {
+                if (!rejoin(b, &host, now)) goto done;
+                open++;
+                continue;
+            }
+            open += b->net.state != BOT_CLOSED ? 1 : 0;
         }
         if (open == 0 && opened == g_bot_count) goto done;
 

@@ -42,8 +42,10 @@ bc_world_t         g_world;
  * Keys come from Multiplayer/SpeciesToSystem.py.
  * Display names come from the BC multiplayer system selector (observable).
  * Multi1 = Asteroids confirmed.  Other mappings are alphabetical best-guess
- * and may need correction from live testing. */
-const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
+ * and may need correction from live testing.
+ * A mod has others, and counts them its own way: the name in the data of the map that is
+ * played replaces what is here. */
+bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
     [0] = { NULL,       NULL },            /* unused (1-based indexing) */
     [1] = { "Multi1",   "Asteroids" },     /* confirmed */
     [2] = { "Multi2",   "Cloudy" },
@@ -59,11 +61,15 @@ const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
 /* Game settings */
 bool        g_collision_dmg = true;
 bool        g_clear_wrecks = true;
+bool        g_fresh_music = true;
 bool        g_friendly_fire = false;
+int         g_named_shots_after = -1;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";
 int         g_system_index = 1;   /* Star system 1-9 (SpeciesToSystem) */
-int         g_max_players = BC_MAX_PLAYERS;  /* Total slots incl. dedi */
+u32         g_bound_ip;
+int         g_max_players = BC_DEFAULT_SEATS;  /* Total slots incl. dedi */
 int         g_time_limit = -1;    /* Minutes, -1 = no limit */
+u32         g_ship_losses[BC_SHIP_SLOTS];
 int         g_restart_after = 30; /* Seconds from a round to the next, 0 = never */
 int         g_frag_limit = -1;    /* Tens of thousands of points, -1 = no limit */
 bool        g_use_score_limit = true;   /* as every stock mission; false: kills */
@@ -104,7 +110,7 @@ f32 g_gone_damage[BC_SHIP_SLOTS][BC_LAST_PLAYER_ID + 1];
 /* Manifest / checksum validation */
 bc_manifest_t g_manifest;
 bool          g_manifest_loaded = false;
-bool          g_no_checksum = false;  /* auto-set when no manifest */
+bool          g_no_checksum = false;  /* --no-checksum */
 const char   *g_password = "";
 const char   *g_banlist_path = BC_BANLIST_DEFAULT;   /* as the original's, where it runs */
 

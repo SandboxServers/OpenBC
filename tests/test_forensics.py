@@ -117,6 +117,14 @@ class Originals(unittest.TestCase):
         for name, entry in index.items():
             entry["folder"] = name
         self.assertEqual(runs.originals_for(index["ours"], index), ["older", "good"])
+        # runs that drew their own clock starts stand beside one another, not beside fixed ones
+        drawn = {name: run(server, began=began) for name, server, began in
+                 (("ours", "ours", 1.0), ("fixed", "stock", 2.0), ("drawn", "stock", 3.0))}
+        for name, entry in drawn.items():
+            entry["folder"] = name
+            if name != "fixed":
+                entry["about"]["game start ms"] = {"Host": [90000 + len(name)]}
+        self.assertEqual(runs.originals_for(drawn["ours"], drawn), ["drawn"])
 
     def test_runs_elsewhere_are_found_and_named_without_the_disk(self):
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as other:

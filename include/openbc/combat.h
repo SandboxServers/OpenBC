@@ -24,6 +24,12 @@
 void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt);
+/* As a server charges them, after the hold or idle tick of the same frame: a phaser bank
+ * is charged by the clock that discharges it, so its first step comes a whole one after its
+ * beam ends. The cannons get cannons_dt, which may be 0. */
+void bc_combat_charge_step(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 cannons_dt);
 /* The same for the ship a client flies itself, as the bot does: no quarter. */
 void bc_combat_charge_own_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
@@ -86,7 +92,7 @@ bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t 
  * and starts again once it has min_firing_charge. Most ships fire one bank at a
  * time, the next one when it is spent; the others fire all of them. Damage per second is
  * max_damage by the health of the bank and its group, by half (a quarter at the
- * low setting, which discharges at 0.35 of the rate), and less in proportion
+ * low setting, which discharges 0.35 a second and not 1), and less in proportion
  * beyond max_damage_distance.
  * Each bank's beam is a hit of its own: hits, if given, has room for
  * BC_MAX_PHASER_BANKS and gets the damage of each. */
@@ -186,16 +192,23 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
  * 60% it lets part of the damage through, 60% of it falling to none. What gets
  * through does its full damage to the hull and to each system within
  * damage_radius. */
-void bc_combat_apply_weapon(bc_ship_state_t *target,
+f32 bc_combat_apply_weapon(bc_ship_state_t *target,
                             const bc_ship_class_t *cls,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit);
 
 /* The same for a torpedo, whose blast shrinks with the damage it has left. */
-void bc_combat_apply_torpedo(bc_ship_state_t *target,
+f32 bc_combat_apply_torpedo(bc_ship_state_t *target,
                              const bc_ship_class_t *cls,
                              f32 damage, f32 damage_radius,
                              bc_vec3_t from_dir, bc_vec3_t local_hit);
+
+/* Where a shot from `from` (world space) at the point `aim` of a ship without a hull shape
+ * hits it, in the ship's own frame: where it comes into the box around the middles of the
+ * ship's systems, half as far off for the stock ships as one with their radii would be.
+ * The point aimed at itself is inside the ship, and every shot would hit the same system. */
+bc_vec3_t bc_combat_rough_hit(const bc_ship_state_t *target, const bc_ship_class_t *cls,
+                              bc_vec3_t from, bc_vec3_t aim);
 
 /* What a shot on its way from one point to another, in world space, meets of a ship
  * whose hull shape is known. A facing below 10% stops nothing. */
@@ -225,6 +238,12 @@ typedef struct {
 } bc_shot_t;
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
                           const bc_shot_t *shot, bc_hits_t *hits);
+
+/* What a hit on a ship without a hull shape counts for, from what it did: the shields lost
+ * by it, whether anything behind them was hurt, and what hit again there, which is what
+ * bc_combat_apply_weapon() and bc_combat_apply_torpedo() return. As for one with a shape,
+ * in full. */
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt, f32 again);
 
 /* Which banks' last damage, on letting go, goes past the shields: a bit for each bank
  * that has a target but the first, even if it owes nothing just then. In the original the target holds which facing the line

@@ -12,6 +12,7 @@
 #define BC_MAX_BODIES           128
 #define BC_MAX_NEBULAE          16
 #define BC_MAX_NEBULA_SPHERES   16
+#define BC_MAP_NAME             64      /* with its end; a longer one is refused */
 
 typedef enum { BC_BODY_PLANET, BC_BODY_SUN, BC_BODY_ASTEROID } bc_body_kind_t;
 
@@ -32,10 +33,11 @@ typedef struct {
     f32       radius[BC_MAX_NEBULA_SPHERES];
     f32       shield_damage;    /* a second */
     f32       hull_damage;
+    f32       sensors;          /* what a way through it counts to sensors: 1 is as it is */
 } bc_nebula_t;
 
 typedef struct {
-    char        name[32];
+    char        name[BC_MAP_NAME];      /* of the region, as the clients know it */
     bc_body_t   bodies[BC_MAX_BODIES];
     int         body_count;
     bc_nebula_t nebulae[BC_MAX_NEBULAE];
@@ -43,8 +45,9 @@ typedef struct {
 } bc_world_t;
 
 /* Load the map with this number. Without data for it the map has nothing in it, and
- * this says false. */
-bool bc_world_load(bc_world_t *world, const char *data_dir, int system);
+ * this says false. So it does if the data is damaged or more than fits, and then
+ * *damaged is set. */
+bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged);
 
 /* The planet or sun a ship touches, or NULL. That is the end of the ship. */
 const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,
@@ -60,6 +63,11 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
 
 /* Does a ship of this radius at pos reach into a nebula? */
 bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+
+/* How far one point is from another to sensors: the true distance, and for each nebula
+ * (sensors - 1) times what it counts of the way. It can be more or less than the true
+ * one, and below zero; a sensor range is held against it. */
+f32 bc_world_seen_distance(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);
 
 /* Is a planet or a sun in the way of a phaser? A bank does not fire then. */
 bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);

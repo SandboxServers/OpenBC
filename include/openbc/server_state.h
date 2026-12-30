@@ -48,7 +48,7 @@ typedef struct {
     const char *name;   /* Display name: "Asteroids", etc. */
 } bc_system_entry_t;
 
-#define SYSTEM_TABLE_SIZE 10
+#define SYSTEM_TABLE_SIZE 100
 
 /* --- Server globals --- */
 
@@ -84,15 +84,19 @@ extern bc_holes_t          g_holes[BC_SHIP_SLOTS];
 void bc_holes_add(int slot, bc_vec3_t at, f32 radius, f32 strength);
 extern bc_world_t          g_world;
 
-extern const bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
+extern bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE];
 
 extern bool        g_collision_dmg;
 extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
+extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern bool        g_friendly_fire;
+extern int         g_named_shots_after;   /* see bc_shot_fired(); -1: never */
 extern const char *g_map_name;
 extern int         g_system_index;
 extern int         g_max_players;
+extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
+extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, ever */
 extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;
@@ -117,6 +121,20 @@ extern bc_friendly_fire_t g_ff;
 /* Reset FF accumulator/latch to a fresh round (keeps configured thresholds). */
 void bc_ff_reset_round(void);
 void bc_keep_empty_server_open(void);
+
+/* Before the first person among captains takes a seat: a new round, if it has a limit
+ * and they were not in this one. Then what tells that they were, and the clock, which
+ * stands still while the captains are alone. */
+void bc_round_for_first_person(u32 ip);
+/* Captains with no person among them, or nobody at all on a server with captains. */
+bool bc_captains_alone(void);
+void bc_note_person_left(u32 ip);
+void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
+
+/* The numbers a seat's ships have had, so that no captain repeats one: a game that has
+ * had a number may not take it again. Never forgotten while the server runs. */
+void bc_note_ship_number(int seat, i32 object_id, bool captain);
+i32  bc_next_ship_number(int seat);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds

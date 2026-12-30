@@ -1,0 +1,30 @@
+# FIRE-02: Letting weapon groups go one by one and changing targets sends the same shots. Not yet read one weapon at a time.
+
+[All checks](../README.md) > [Shared weapon controls](../categories/shared-weapon-controls.md) > FIRE-02
+
+> [!WARNING]
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+
+**How it is known:** Measured in paired games, not complete.
+
+## What is checked
+
+**Do:** Stop one target versus all while multiple weapons and targets active
+
+**It passes when:** Preserve unaffected attempts, stop correct effects and match viewer events
+
+## Proof
+
+Phasers, torpedoes and cannons pressed and let go one by one, then a target change (scene stopone 2, three pairs, next2 322a169): what is fired and stopped agrees. Readings during and after fire differ by timing; in one pair our second quantum torpedo missed the hole the first had made in Beta's shield and hull (DAMAGE-05). To do: a scene that reads each weapon with nothing else flying 29 December, scene stopone 3 without a drawn screen, 6 runs a side on one machine (ours 8b51156): the set MATCHED. The scene is not proven the same undrawn, so this closes nothing; a drawn pair of it waits for the lab PC's restart.
+
+**Test or tool:** tests/test_held_weapons.c
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-mp2"></a>mp2<br><a id="run-mp3"></a>mp3 | 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Inconclusive | INCONCLUSIVE: 16 steps, 3 runs of the original |
+| <a id="run-mp1"></a>mp1 | 2026-12-28 | stopone 3 | stopone 3 0c6d3185 | original 1.1 dedicated server 81d884e1922c | next2 322a169 (bin18), 322a169 (bin18) e82a8aa936ee | Different | DIFFERENT: 16 steps, the first that differs is 'wait', 3 runs of the original |
+| <a id="run-mi3"></a>mi3 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 0', 3 runs of the original |
+| <a id="run-mi2"></a>mi2 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire primary 1', 3 runs of the original |
+| <a id="run-mi1"></a>mi1 | 2026-12-28 | stopone 1 | stopone 1 cf3d1844 | original 1.1 dedicated server 81d884e1922c | work/combat-damage, 33fbb87 (bin16) e3e55c1670f7 | Different | DIFFERENT: 14 steps, the first that differs is 'fire secondary 1', 3 runs of the original |

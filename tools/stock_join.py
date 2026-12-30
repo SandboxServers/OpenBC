@@ -103,6 +103,12 @@ def reached(lines):
     return done, games
 
 
+def rejoin_limit(step, seconds, wait):
+    """How long a step after leaving may take: the game starts only once it has waited at
+    the menu as long as it was asked to, so that is not the step's own time."""
+    return seconds + (wait if step == "start" else 0)
+
+
 def run(a):
     os.makedirs(a.out)
     path = lambda name: os.path.join(a.out, name)
@@ -125,12 +131,13 @@ def run(a):
             with open(path("openbc-server.exe.out"), "w", encoding="utf-8") as out:
                 programs.append(subprocess.Popen(
                     [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
-                     "-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
-                     "--data", os.path.abspath(data), "--log-file", path("server.log"),
-                     "-n", "Cold join", "-m",
-                     f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}",
-                     "-v"] + a.ours, cwd=ROOT, stdout=out,
-                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
+                     *stock_lab.server_words(
+                         ["-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
+                          "--data", os.path.abspath(data), "--log-file", path("server.log"),
+                          "-n", "Cold join", "-m",
+                          f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v"],
+                         a.ours)],
+                    cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,
@@ -151,7 +158,8 @@ def run(a):
             for step, kind, what in (("start", "join", "start"), ("in", "join", "in"),
                                      ("flying", "state", "flying")):
                 again = bool(player.wait(lambda f: f[2] == kind and f[3] == what
-                                         and f in player.lines[mark:], a.seconds))
+                                         and f in player.lines[mark:],
+                                         rejoin_limit(step, a.seconds, a.again_wait)))
                 after[step] = round(time.time() - left, 1) if again else None
             again = None not in after.values()      # a step not seen is not passed over
             flew = again

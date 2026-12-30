@@ -101,6 +101,36 @@ def word_of(verdicts, differs, open_):
 
 
 def judge(originals, ours, one_run=12, first=()):
+    """among(), and a DIFFERENT over more than one machine judged machine by machine
+    (stock_controls.on_same_machine)."""
+    result = among(originals, ours, one_run, first)
+    if result[0] != DIFFERENT:
+        return result
+    about = [(f, grader.load(f)[1]) for f in ours]
+    if any(a.get("server") == "ours" and a.get("server stopped") for _, a in about):
+        return result       # no original is needed to say that this differs
+
+    def again(theirs, mine):
+        if min(len(theirs), len(mine)) < LEAST:
+            return None
+        judged = among(theirs, mine, one_run, first)
+        return None if judged[0] == NO_COMPARISON else judged
+
+    results = grader.on_same_machine([(f, grader.load(f)[1]) for f in originals], about, again)
+    if results is None:
+        return result
+    word, rests, lacking = grader.by_machine(results, lambda r: r[0])
+    said = [(f"on {m}: {'too few' if r is None else r[0]}",
+             sum(grader.flown_on(a) == m for _, a in about)) for m, r in results]
+    said += [(f"on {m}: {line}", n) for m, r in rests for line, n in r[2]]
+    differs = [f"on {m}: {line}" for m, r in rests for line in r[3]]
+    open_ = [f"on {m}: {line}" for m, r in rests for line in r[4]]
+    if word == grader.ELSEWHERE:
+        open_.append(f"{word}: {', '.join(lacking)}")
+    return word, result[1], said, differs, open_
+
+
+def among(originals, ours, one_run=12, first=()):
     """(word, runs' verdicts, readings of the runs that did not match, lines differing by
     share, lines undecided by share) of good runs' folders. One run is held against
     at most one_run originals; how often is counted over all of them."""

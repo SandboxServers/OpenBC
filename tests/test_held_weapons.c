@@ -472,6 +472,68 @@ TEST(banks_fire_until_their_charge_is_gone)
     ASSERT(fire(1.0f) > 0.0f);
 }
 
+/* The original lets every bank discharge alike, whatever its property says. Stock's all say
+ * 1; mods write 150 or 200, and their beams last as long as any. */
+TEST(the_discharge_rate_of_a_ship_changes_no_beam)
+{
+    static bc_ship_class_t modded;
+    const bc_ship_class_t *galaxy = g_galaxy;
+    face_off(0, 30, 0);
+    f32 stock = fire(3.0f);
+
+    modded = *galaxy;
+    for (int i = 0; i < modded.subsystem_count; i++)
+        if (strcmp(modded.subsystems[i].type, "phaser") == 0)
+            modded.subsystems[i].discharge_rate = 200.0f;
+    face_off(0, 30, 0);
+    g_galaxy = &modded;
+    f32 with200 = fire(3.0f);
+    g_galaxy = galaxy;
+    ASSERT(stock > 0.0f);
+    ASSERT(near(with200, stock, 0.001f));
+}
+
+/* A bank that recharges fast and bears alone, as a mod's ship may have one. Its fifth step of
+ * charge fills it, and is due as it looks for the fifth time whether it can fire. It looks
+ * first, so if both fall into one frame it waits a step more: about every other time. Charged
+ * by another clock it hardly ever did, and got in a volley more in 18 s. */
+TEST(a_bank_recharges_by_the_clock_that_drained_it)
+{
+    static bc_ship_class_t quick;
+    const bc_ship_class_t *galaxy = g_galaxy;
+    quick = *galaxy;
+    int phasers = 0;
+    for (int i = 0; i < quick.subsystem_count; i++) {
+        bc_subsystem_def_t *ss = &quick.subsystems[i];
+        if (strcmp(ss->type, "phaser") != 0) continue;
+        ss->max_charge = ss->min_firing_charge = 1.0f;
+        ss->recharge_rate = phasers++ ? 0.0f : 0.5f;    /* the others fire once */
+    }
+    quick.phasers_single = false;
+    face_off(0, 30, 0);
+    int bank = 0;
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) g_shooter.phaser_charge[i] = i == bank;
+
+    const f32 dt = 1.0f / 64.0f;
+    int ended = -1, whole = 0, waited = 0;
+    bool was = false;
+    for (int frame = 0; frame < 64 * 350; frame++) {
+        bc_combat_phaser_hold_tick(&g_shooter, &quick, &g_target, dt, NULL);
+        bc_combat_charge_step(&g_shooter, &quick, 1.0f, 0.0f);
+        bool fires = g_shooter.phaser_firing[bank];
+        if (was && !fires) ended = frame;
+        if (!was && fires && ended >= 0) {
+            f32 rest = (f32)(frame - ended) * dt;
+            ASSERT(rest >= 5 * BC_BEAM_STEP_SEC - dt && rest <= 6 * BC_BEAM_STEP_SEC + 2 * dt);
+            whole++;
+            if (rest > 5.5f * BC_BEAM_STEP_SEC) waited++;
+        }
+        was = fires;
+    }
+    ASSERT(whole >= 96 && whole <= 106);
+    ASSERT(waited > whole / 4 && waited < whole * 3 / 4);
+}
+
 TEST(firing_banks_do_not_recharge)
 {
     face_off(0, 30, 0);
@@ -687,6 +749,8 @@ TEST_MAIN_BEGIN()
     RUN(a_beam_is_no_longer_than_the_maximum_range);
     RUN(a_power_plant_all_but_gone_feeds_no_beam);
     RUN(banks_fire_until_their_charge_is_gone);
+    RUN(the_discharge_rate_of_a_ship_changes_no_beam);
+    RUN(a_bank_recharges_by_the_clock_that_drained_it);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
     RUN(torpedo_with_damage_left_flies_on);

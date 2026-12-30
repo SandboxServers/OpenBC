@@ -22,7 +22,8 @@ work may now be refused:** such values were once skipped or pulled into range.
 ```toml
 [server]
 port = 22101                # UDP listen port
-max_players = 9             # Seats, one of them the server's own (1-9)
+max_players = 9             # Seats, one of them the server's own (1-17). Past 9 is more than the original's menu offers
+captains = 0                # Computer captains beside the players; together at most 16
 name = "OpenBC Server"      # Server name shown in browser
 password = ""               # Ask players for this password ("" = none)
 log_level = "info"          # quiet|error|warn|info|debug|trace
@@ -36,6 +37,7 @@ restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = nev
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
+fresh_music = true          # See --no-fresh-music
 friendly_fire = true        # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
@@ -51,11 +53,16 @@ mode_file = ""              # Optional game mode TOML file
 [data]
 registry = "data/vanilla-1.1/"    # Base ship data directory
 manifest = "manifests/vanilla-1.1.json"   # Checksum manifest
+scripts = ""                # Folder of a modded game: the scripts of its weapons are
+                            # checked at the start; none of them is run yet
+allow_unknown_scripts = false   # true: also take scripts that are not on the list of
+                            # known ones, manifests/known-scripts.txt
 mod_packs = []              # Additional data pack directories
 
 [gamespy]
 enabled = true              # false: as --no-master --no-lan
 lan_discovery = true        # false: as --no-lan
+public = true               # false: as --no-master (the home network still finds it)
 master = []                 # Master server addresses (host:port)
 
 [master]

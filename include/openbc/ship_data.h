@@ -42,7 +42,7 @@ typedef struct {
     f32     max_charge;
     f32     min_firing_charge;
     f32     recharge_rate;
-    f32     discharge_rate;
+    f32     discharge_rate;         /* of cannons; every phaser discharges 1 a second */
     f32     max_damage_distance;
     f32     damage_radius_factor;   /* size of a phaser's hit; other weapons have
                                      * their projectile's */
@@ -99,6 +99,7 @@ typedef struct {
     u8  power_mode;                           /* BC_POWER_MODE_* (0=main-first default) */
     u8  part;                                 /* object ID minus the ship's; 0 = not known */
     u8  child_part[BC_SS_MAX_CHILDREN];
+    char weapons[16];                         /* what a group without weapons is for, else "" */
 } bc_ss_entry_t;
 
 /* Complete serialization list for a ship class. Determines wire format order
@@ -193,6 +194,15 @@ typedef struct {
     f32     backup_battery_limit;
     f32     main_conduit_capacity;
     f32     backup_conduit_capacity;
+
+    /* How fast its owner may fire: a torpedo every so many ms on average, and so many
+     * at once. Never less than the server always allowed. */
+    u32     torpedo_ms;
+    int     torpedo_burst;
+
+    /* From the data's timings; 0: as in the stock game. */
+    f32     cloak_time;
+    f32     cloak_shield_delay;
 } bc_ship_class_t;
 
 typedef struct {
@@ -212,11 +222,16 @@ typedef struct {
     f32     damage_radius_factor;
 } bc_projectile_def_t;
 
+#define BC_BURN_LEAST 5.0f              /* the stock game's explosion script */
+#define BC_BURN_MORE  10.0f
+
 typedef struct {
     bc_ship_class_t    *ships;          /* ship_count of them, allocated */
     int                 ship_count;
     bc_projectile_def_t *projectiles;
     int                 projectile_count;
+    f32                 burn_least;     /* seconds a wreck burns: from this up to */
+    f32                 burn_more;      /* this much longer */
     bool                loaded;
 } bc_game_registry_t;
 

@@ -77,6 +77,8 @@ typedef struct {
     bool       cloak_waiting;    /* asked to cloak with a disabled device */
     bool       cloak_began;      /* the cloak last asked for has started */
     f32        cloak_timer;
+    f32        cloak_time;             /* its class's; 0 = as in the stock game */
+    f32        cloak_shield_delay;
     bool       cloak_pending;    /* switched on, until the device's next tick acts on it */
     f32        cloak_clock;      /* seconds the device has gathered toward that tick */
 
@@ -109,6 +111,8 @@ typedef struct {
                                                    * has not been done yet */
     f32        phaser_look[BC_MAX_PHASER_BANKS];  /* since it looked for a target last */
     f32        phaser_drain[BC_MAX_PHASER_BANKS]; /* since it was last discharged */
+    f32        phaser_rested[BC_MAX_PHASER_BANKS]; /* steps of that clock it did not fire
+                                                    * in and has not been charged for */
 
     /* The ship the tractor beam is held on, see tractor.h */
     i32        tractor_target_id; /* -1 = none */

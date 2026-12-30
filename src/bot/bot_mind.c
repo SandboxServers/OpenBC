@@ -26,8 +26,10 @@
  * quarter over 130. */
 /* A player keeps the trigger down a while after the last bank stops bearing. */
 #define TRIGGER_SEC      7.0f
-#define PHASER_RANGE     120.0f
-#define TORPEDO_REACH    140.0f
+#define PHASER_RANGE_MOST 240.0f
+#define TORPEDO_REACH_LEAST 100.0f
+#define TORPEDO_REACH_MOST  260.0f
+#define CROWD_RANGE      57.0f   /* 10 km */
 #define HARD_HIT         0.3f    /* of one shield's worth, lost at once */
 
 static u32 next(bot_mind_t *m)
@@ -70,6 +72,8 @@ void bot_mind_new_ship(bot_mind_t *m)
     m->target_id = 0;
     m->look_sec = 0.0f;
     m->range = 70.0f;
+    m->close = some(m, 0.0f, 1.0f);
+    m->away = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
     m->powered = false;
     m->pace = 0.5f;
     m->shields_were = 6.0f;
@@ -96,9 +100,9 @@ const char *bot_move_name(bot_move_t move)
 {
     static const char *const names[] = {
         "attack run", "pass", "sweep", "evade", "shield away", "break off", "ambush",
-        "ram", "hold",
+        "ram", "hold", "open out",
     };
-    return move <= MOVE_HOLD ? names[move] : "?";
+    return move <= MOVE_OPEN ? names[move] : "?";
 }
 
 /* --- Systems --- */
@@ -320,6 +324,61 @@ static void begin(bot_mind_t *m, bot_move_t move, f32 sec)
     m->move_count++;
 }
 
+/* --- Range --- */
+
+/* The mean distance its banks or cannons of a type keep their full strength to,
+ * or 0 with none. */
+static f32 rated(const bc_ship_class_t *cls, const char *type)
+{
+    f32 sum = 0.0f;
+    int n = 0;
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        if (strcmp(cls->subsystems[i].type, type) != 0) continue;
+        sum += cls->subsystems[i].max_damage_distance;
+        n++;
+    }
+    return n ? sum / (f32)n : 0.0f;
+}
+
+/* A beam has half its strength at twice the distance it is rated for. */
+static f32 phaser_reach(const bc_ship_class_t *cls)
+{
+    return fminf(2.0f * rated(cls, "phaser"), PHASER_RANGE_MOST);
+}
+
+/* A torpedo steers for so long and flies straight after that. */
+static f32 torpedo_reach(const bot_ship_t *s)
+{
+    f32 steered = s->torpedo
+                ? 1.6f * s->torpedo->launch_speed * s->torpedo->guidance_lifetime : 0.0f;
+    return fminf(fmaxf(steered, TORPEDO_REACH_LEAST), TORPEDO_REACH_MOST);
+}
+
+/* A ship with cannons, or one that turns fast, is a dogfighter more often. */
+static bool brawls(const bot_mind_t *m, const bc_ship_class_t *cls)
+{
+    f32 chance = rated(cls, "pulse_weapon") > 0.0f ? 0.6f
+               : cls->max_angular_velocity >= 0.36f ? 0.5f : 0.2f;
+    return m->close < chance;
+}
+
+/* The distance for one move: a draw from the ones people fired at (a game of two:
+ * half beyond 17 km, a quarter beyond 31, a tenth beyond 46), a dogfighter's from
+ * the near half of them, scaled by how far this ship's beams carry. */
+static f32 draw_range(bot_mind_t *m, const bc_ship_class_t *cls)
+{
+    static const f32 people[9] = {
+        30.0f, 45.0f, 60.0f, 80.0f, 100.0f, 135.0f, 180.0f, 220.0f, 260.0f };
+    f32 pick = some(m, 0.0f, 1.0f);
+    pick = brawls(m, cls) ? 0.45f * pick : 0.2f + 0.8f * pick;
+    f32 at = fminf(pick, 0.999f) * 8.0f;
+    int k = (int)at;
+    f32 range = people[k] + (people[k + 1] - people[k]) * (at - (f32)k);
+    f32 beams = rated(cls, "phaser");
+    f32 scale = beams > 0.0f ? fminf(fmaxf(beams / 70.0f, 0.8f), 1.25f) : 0.9f;
+    return range * scale;
+}
+
 /* Which move now: what presses first, else one of the ways of attacking. */
 static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
                  const bot_contact_t *target)
@@ -372,15 +431,18 @@ static void plan(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         (s->in_volley || !loaded)) over = true;                 /* fire first */
     /* A loaded volley brings the nose round. */
     if ((m->move == MOVE_SWEEP || m->move == MOVE_PASS) && under_way &&
-        dist < TORPEDO_REACH &&
+        dist < torpedo_reach(s) &&
         !s->in_volley && loaded)
         begin(m, MOVE_RUN, some(m, 6.0f, 12.0f));
     if (!over) return;
 
-    m->range = some(m, 35.0f, 130.0f);
+    m->range = draw_range(m, s->cls);
     m->pace = some(m, 0.0f, 1.0f);
-    if (m->move == MOVE_RUN && dist < 35.0f) {
+    bool dogfight = brawls(m, s->cls);
+    if (dogfight && m->move == MOVE_RUN && dist < 35.0f) {
         begin(m, MOVE_PASS, some(m, 3.0f, 6.0f));
+    } else if (m->move != MOVE_OPEN && dist < 0.6f * m->range) {
+        begin(m, MOVE_OPEN, some(m, 8.0f, 20.0f));      /* out, and in from elsewhere */
     } else if (s->cls->can_cloak && dist > 40.0f && bot_mind_roll(m, 6) == 0) {
         begin(m, MOVE_AMBUSH, some(m, 8.0f, 20.0f));
     } else if (bot_mind_roll(m, 100) < (m->style ? 24 : 18)) {
@@ -438,8 +500,16 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
                 ? dist / s->torpedo->launch_speed : 2.0f;
         head = bc_vec3_add(way, bc_vec3_scale(target->ship.vel,
                                               dist > 1.0f ? sec / dist : 0.0f));
+        /* From well out, not straight down the line it left by. */
+        if (dist > 1.5f * m->range)
+            head = bc_vec3_add(head, bc_vec3_add(bc_vec3_scale(m->side, 0.35f), m->away));
         break;
     }
+    case MOVE_OPEN:
+        head = bc_vec3_add(bc_vec3_add(bc_vec3_scale(way, -1.0f),
+                                       bc_vec3_scale(m->side, 0.6f)), m->away);
+        if (dist >= m->range) m->move_sec = 0.0f;
+        break;
     case MOVE_HOLD:
         wanted = 0.0f;
         break;
@@ -448,7 +518,7 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         s->dodging = false;
         break;
     case MOVE_PASS:
-        head = bc_vec3_add(bc_vec3_scale(way, -0.4f), m->side);
+        head = bc_vec3_add(bc_vec3_add(bc_vec3_scale(way, -0.4f), m->side), m->away);
         break;
     case MOVE_SWEEP: {
         /* Round the target, and in or out to keep the distance. */
@@ -456,7 +526,8 @@ static void fly(bot_mind_t *m, bot_ship_t *s, const bot_self_t *self,
         off = fminf(fmaxf(off, -1.0f), 1.0f);
         bc_vec3_t round = bc_vec3_sub(m->side,
                                       bc_vec3_scale(way, bc_vec3_dot(m->side, way)));
-        head = bc_vec3_add(bc_vec3_normalize(round), bc_vec3_scale(way, off));
+        head = bc_vec3_add(bc_vec3_add(bc_vec3_normalize(round), bc_vec3_scale(way, off)),
+                           m->away);
         /* One captain banks over and under the target, the other stays flat. */
         if (m->style) {
             up = way;
@@ -527,7 +598,7 @@ static void identify(bot_mind_t *m, const bot_ship_t *s, const bot_contact_t *ot
     for (int i = 0; i < count; i++) {
         const bot_contact_t *c = &others[i];
         if (c->ship.cloaked || entry_of(m, c->ship.object_id) >= 0) continue;
-        if (bc_vec3_dist(s->st.pos, c->ship.pos) > near) continue;
+        if (bc_vec3_dist(s->st.pos, c->ship.pos) + c->nebula_far > near) continue;
         m->known[m->known_next].id = c->ship.object_id;
         m->known[m->known_next].sec = 0.0f;
         m->known_next = (m->known_next + 1) % BOT_KNOWN;
@@ -539,7 +610,9 @@ static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t 
     bc_ship_state_t it = { 0 };
     it.pos = c->ship.pos;
     it.cloak_state = c->ship.cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
-    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula)) return true;
+    if (bc_ship_sees_target(&s->st, s->cls, &it, c->in_nebula,
+                            bc_vec3_dist(s->st.pos, it.pos) + c->nebula_far))
+        return true;
     if (c->ship.cloaked || c->in_nebula || !bc_ship_sees(&s->st, s->cls)) return false;
     int k = entry_of(m, c->ship.object_id);
     return k >= 0 && m->known[k].sec >= IDENTIFY_SEC;
@@ -547,7 +620,7 @@ static bool shows(const bot_mind_t *m, const bot_ship_t *s, const bot_contact_t 
 
 /* What makes a captain who finishes a target leave it all the same: it keeps out of
  * reach while another is close, or another is nearly down and close. */
-#define FINISH_REACH     150.0f
+#define FINISH_REACH     300.0f
 #define FINISH_FAR_SEC   15.0f
 #define FINISH_NEAR      70.0f
 #define FINISH_DYING     0.25f
@@ -566,6 +639,25 @@ static const bot_contact_t *better_prey(const bot_mind_t *m, const bot_ship_t *s
         if (c->hull < FINISH_DYING && now->hull > FINISH_WHOLE) return c;
     }
     return NULL;
+}
+
+/* The way out of a crowd: from the middle of the ships close by, when there are
+ * two or more besides the one gone for. */
+static bc_vec3_t out_of_crowd(const bot_ship_t *s, const bot_contact_t *target,
+                              const bot_contact_t *others, int count)
+{
+    bc_vec3_t middle = { 0.0f, 0.0f, 0.0f };
+    int n = 0;
+    for (int i = 0; i < count; i++) {
+        if (&others[i] == target ||
+            bc_vec3_dist(others[i].ship.pos, s->st.pos) > CROWD_RANGE) continue;
+        middle = bc_vec3_add(middle, others[i].ship.pos);
+        n++;
+    }
+    if (n < 2) return (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    bc_vec3_t out = bc_vec3_sub(s->st.pos, bc_vec3_scale(middle, 1.0f / (f32)n));
+    if (bc_vec3_len(out) < 0.01f) return (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    return bc_vec3_scale(bc_vec3_normalize(out), 0.6f);
 }
 
 /* The one gone for before; else most often the easiest prey, near and already
@@ -588,6 +680,9 @@ static const bot_contact_t *pick(bot_mind_t *m, const bot_ship_t *s,
         /* Weakness counts for more than distance, so that captains gang up. */
         f32 d = (bc_vec3_dist(s->st.pos, c->ship.pos) + 120.0f) *
                 (0.05f + c->hull * c->hull * c->hull) * (0.2f + c->shields * c->shields);
+        for (int k = 0; k < count; k++)
+            if (k != i && bc_vec3_dist(others[k].ship.pos, c->ship.pos) < CROWD_RANGE)
+                d *= 1.35f;
         if (!nearest || d < best) { nearest = c; best = d; }
         if (n < 64) seen[n++] = c;
     }
@@ -627,6 +722,7 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
         s->cloak_on = false;    /* also where the power ran out: all are to see it */
 
     if (target) {
+        m->away = out_of_crowd(s, target, others, count);
         plan(m, s, self, target);
         /* Cloaked only to get there or to get away. */
         bool hide = m->move == MOVE_AMBUSH || m->move == MOVE_BREAK_OFF;
@@ -643,11 +739,42 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
         m->choice_sec = some(m, 0.3f * CHOICE_SEC, 1.7f * CHOICE_SEC);
         choose(m, s, target, emit, ctx);
     }
-    s->phaser_range = PHASER_RANGE;
+    s->phaser_range = phaser_reach(s->cls);
     s->trigger_sec = TRIGGER_SEC;
-    s->torpedo_range = TORPEDO_REACH;
+    s->torpedo_range = torpedo_reach(s);
     s->volley = 2;        /* the players fired two as often as four */
     s->pilot_gate = true;
     bot_ship_fire(s, target && !s->cloak_on ? &target->ship : NULL, dt, emit, ctx);
     return target;
+}
+
+int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
+             const bool *taken)
+{
+    const int at = *dealt % n;
+    if (at == 0) {
+        for (int i = 0; i < n; i++) deck[i] = all[i];
+        for (int i = n - 1; i > 0; i--) {
+            int j = bot_mind_roll(m, i + 1), t = deck[i];
+            deck[i] = deck[j];
+            deck[j] = t;
+        }
+    }
+    for (int i = at; i < n; i++) {
+        if (taken[deck[i]]) continue;
+        const int card = deck[i];
+        deck[i] = deck[at];
+        deck[at] = card;
+        ++*dealt;
+        return card;
+    }
+    int free_ones = 0;
+    for (int i = 0; i < n; i++) free_ones += !taken[all[i]];
+    if (free_ones > 0) {
+        int pick = bot_mind_roll(m, free_ones);
+        for (int i = 0; i < n; i++)
+            if (!taken[all[i]] && pick-- == 0) return all[i];
+    }
+    ++*dealt;
+    return deck[at];
 }

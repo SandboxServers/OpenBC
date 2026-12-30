@@ -3,6 +3,7 @@
 the pilot's gives, and that closing ends the game whatever goes wrong."""
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,39 @@ def cut_line(folder):
     g.log.close()
     g.track.close()
     return ok
+
+
+def port_refused(folder):
+    """A taken port stops a run before anything of it starts, at whatever address it is
+    held; so does a port of its own without the launcher that would tell the games."""
+    def refused(*how):
+        try:
+            stock_lab.refuse_port(*how)
+        except SystemExit as error:
+            return str(error)
+        return ""
+    good = True
+    for address in ("127.0.0.1", "0.0.0.0"):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+            other.bind((address, 0))
+            port = other.getsockname()[1]
+            good = good and "taken" in refused(port, "launcher.exe")
+    good = good and not refused(port, "launcher.exe")       # free again
+    good = good and "--launcher" in refused(port, None)
+    old = os.environ.get("OPENBC_GAME_PORT")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+        other.bind(("127.0.0.1", 0))
+        os.environ["OPENBC_GAME_PORT"] = str(other.getsockname()[1])
+        try:
+            stock_lab.dedi(folder, os.path.join(folder, "host.log"), "launcher.exe")
+            good = False
+        except SystemExit:
+            good = good and not os.path.exists(os.path.join(folder, "host.log"))
+        finally:
+            os.environ.pop("OPENBC_GAME_PORT")
+            if old is not None:
+                os.environ["OPENBC_GAME_PORT"] = old
+    return good
 
 
 def closes(folder):
@@ -304,10 +338,18 @@ def clock_starts_as_applied(folder):
                 os.environ[name] = value
 
 
+def one_of_each(folder):
+    ours = ["-p", "1", "--no-master", "--max", "8", "--data", "d", "-v"]
+    return (stock_lab.server_words(ours, ["--max", "3", "--no-master", "-v"])
+            == ["-p", "1", "--no-master", "--data", "d", "-v", "--max", "3", "--no-master", "-v"]
+            and stock_lab.server_words(ours, []) == ours)
+
+
 def main():
     cases = [("a line cut off", cut_line), ("closing after an error", closes),
              ("the display setting", keeps_device), ("the state at once", state_now),
              ("one game to a folder", one_game_to_a_folder),
+             ("a taken port stops a run", port_refused),
              ("a failed start frees the folder", failed_start_frees_the_folder),
              ("lost settings free the folder", lost_settings_free_the_folder),
              ("failed starts leave no handle", failed_starts_leave_no_handle),
@@ -316,6 +358,7 @@ def main():
              ("a killed runner takes its game along", ends_with_its_runner),
              ("a game's clock start is drawn and repeated", clock_starts),
              ("the start recorded is the one applied", clock_starts_as_applied)]
+    cases.append(("a command line names no option twice", one_of_each))
     good = 0
     for name, case in cases:
         with tempfile.TemporaryDirectory() as folder:

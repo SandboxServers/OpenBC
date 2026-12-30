@@ -29,6 +29,7 @@ import random
 import re
 import socket
 import subprocess
+import threading
 import sys
 import time
 
@@ -563,12 +564,17 @@ def run(a):
                     pass
             process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
+                    # a mod's data brings the list of its files (tools/mod_data.py)
+                    *(["--manifest", os.path.join(data, "hashes.json")]
+                      if os.path.isfile(os.path.join(data, "hashes.json")) else []),
                     "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
                     "--record", path("sent.tsv"), "--system", str(system),
                     *(["--lab-orders", path("host.orders")] if host_orders else []),
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                    # the server's own, as its owner would run them
+                    *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *server_rounds(scene),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
@@ -750,6 +756,14 @@ def run(a):
                         float(f[1]) > after)
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
+            elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
+                def order_then(word=" ".join(words[2:]), game=alpha):
+                    game.acts += 1
+                    game.order(act=f"{game.acts} {word}")
+                timer = threading.Timer(float(words[1]) / game_clock.SPEED, order_then)
+                timer.daemon = True
+                timer.start()
+                answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
             elif words[0] == "beta":
@@ -854,6 +868,50 @@ def run(a):
 MATCHED, DIFFERENT = "MATCHED", "DIFFERENT"
 INCONCLUSIVE, NO_COMPARISON = "INCONCLUSIVE", "NO COMPARISON"
 TO_CONFIRM = "TO BE CONFIRMED"
+# Not settled, and no pass: a difference counts only against originals flown on the same
+# machine, since the original itself comes out otherwise on some (a shield refill of 82 on
+# one, 70 on others, 29 Dec).
+ELSEWHERE = "NEEDS AN ORIGINAL FROM THE SAME MACHINE"
+
+
+def flown_on(about):
+    """The machine a run was flown on. Runs from before the farm name none: they were
+    flown on this PC."""
+    return about.get("machine") or "this-pc"
+
+
+def on_same_machine(pool, judged, again, used=None):
+    """What all the judges do with a difference: each machine's runs against its own
+    originals. Sets that only name the same machines are not enough, as their mix alone
+    then reads as a difference. pool: [(original, its run.json)] of every original there
+    is; used: those of them the difference was found against, all of pool if not said;
+    judged: [(run, its run.json)] of the runs that differed. again(originals, runs) judges
+    one machine's and returns its result, None where they are too few to say. Returns None
+    if the difference stands as found (one machine flew them all), else
+    [(machine, again's result)] for every machine that flew a judged run."""
+    machines = sorted({flown_on(a) for _, a in judged})
+    if len(machines) == 1 and all(flown_on(a) == machines[0]
+                                  for _, a in (pool if used is None else used)):
+        return None
+    return [(m, again([x for x, a in pool if flown_on(a) == m],
+                      [x for x, a in judged if flown_on(a) == m])) for m in machines]
+
+
+def by_machine(results, verdict_of, differs=None, matches=None):
+    """(verdict, [(machine, result)] it rests on, machines with too few) of
+    on_same_machine()'s list. One machine that differs is enough; else one with too few
+    leaves it unsettled, so that splitting the runs never passes them."""
+    differs, matches = differs or DIFFERENT, matches or MATCHED
+    found = [(m, r) for m, r in results if r is not None and verdict_of(r) == differs]
+    if found:
+        return differs, found, []
+    lacking = [m for m, r in results if r is None]
+    if lacking:
+        return ELSEWHERE, [], lacking
+    other = [(m, r) for m, r in results if verdict_of(r) != matches]
+    if other:
+        return verdict_of(other[0][1]), other, []
+    return matches, results, []
 SCORES = ("kills", "deaths", "points", "teams", "team kills", "team points")
 def map_name(number):
     """What a game calls the map of that number: the last two are the campaign's."""
@@ -874,11 +932,23 @@ AGES = 2            # 3: the clients' scripts too, and nothing of NEEDED may be 
 # does not matter here; the original's random seed is not known at all. "game start ms": whether
 # the games' clocks began at values drawn apart or all at the helper's one: with them apart
 # a shield just switched off stops nothing, on the original too (29 Dec, repairs 5).
+# "tractor announced": a game may keep its tractor beam to itself (original-defects.md),
+# and then nobody else's copy tows, on either server.
 ALIKE_RUNS = ("scene", "pilot", "helper", "client_scripts", "other", "reference_build",
-              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms")
+              "client_build", "link", "speed", "menus", "capture", "mod", "game start ms",
+              "tractor announced")
 NEEDED = ("scene", "pilot", "helper", "client_scripts", "reference_build", "client_build")
 MAY_DIFFER = ("locale", "minimized")
 FIELDS = ("gear", "hull", "shields", "at", "id", "dead")
+
+
+def starts_drawn(about):
+    """Whether any game of the run began its clock elsewhere than at the helper's own
+    60000 (stock_lab.clock_start). 60000 named on purpose is that value all the same."""
+    at = about.get("game start ms") or []
+    if isinstance(at, dict):
+        at = [value for each in at.values() for value in each]
+    return any(value != 60000 for value in at)
 
 
 def said(run, key):
@@ -886,7 +956,7 @@ def said(run, key):
     A link that only taps the packets, [0, 0], adds what no link adds."""
     value = run.get(key)
     if key == "game start ms":      # each run draws its own values
-        return "drawn apart" if value else "None"
+        return "drawn apart" if starts_drawn(run) else "None"
     return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
 # How far the same ship may be from where an original had it: at rest, and under way
@@ -1051,7 +1121,7 @@ def needed(event, side):
     return [(name, "at", True) if what == "moves" else (name, "gear", False)]
 
 
-SHIP_LOOKS = ("gear", "hurt", "lost", "place")     # what of a look is read off a ship
+SHIP_LOOKS = ("gear", "hurt", "lost", "place", "beam")  # what of a look is read off a ship
 
 
 def round_over(runs, i, side):
@@ -1067,7 +1137,8 @@ def missing(rules, there, runs, i):
         if round_over(runs, i, side):
             continue
         want = [(name, field, False) for name in there[i] for field, needs in
-                (("at", True), ("gear", "gear" in look), ("hull", "hurt" in look),
+                (("at", True), ("gear", "gear" in look or "beam" in look),
+                 ("hull", "hurt" in look),
                  ("shields", "hurt" in look), ("dead", "lost" in look)) if needs]
         want += [w for event in rules[i]["events"] for w in needed(event, side)
                  if w[0] in there[i]]
@@ -1212,6 +1283,11 @@ def seen(step, side, look, before=None):
                     value = ",".join(p if i == ANNOUNCED.get(name) or p == "-" else
                                      p.lstrip("-") for i, p in enumerate(value.split(",")))
                 out[f"{name}'s {key}"] = value
+    if "beam" in look:          # the tractor beam alone, without the rest of the gear
+        for name, ship in s["ships"].items():
+            for word in (ship["gear"] or "").split():
+                if word.startswith("tractor="):
+                    out[f"{name}'s tractor"] = word[len("tractor="):]
     if "scores" in look:
         for name, values in tally(s).items():
             # Who is on the list. What the points are is measured.
@@ -1301,6 +1377,26 @@ def invalid(steps, scene, bot=False):
     return None
 
 
+def tractor_announced(folder):
+    """For each ship that held a tractor beam on its own screen, whether any other copy
+    of the game showed it too: "Alpha no, Beta yes". None if no beam was held, or if the
+    run has no other copy's log to say so."""
+    held, told, copies = set(), set(), set()
+    for log in glob.glob(os.path.join(glob.escape(folder), "*.log")):
+        who = os.path.splitext(os.path.basename(log))[0]
+        with open(log, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                row = line.rstrip("\n").split("\t")
+                if len(row) < 5 or row[2] != "gear":
+                    continue
+                copies.add(who)
+                if any(w.startswith("tractor=") and w.endswith("/1") for w in row[4].split()):
+                    (held if row[3].lower() == who else told).add(row[3])
+    if not held or len(copies) < 2:
+        return None
+    return ", ".join(f"{s} {'yes' if s in told else 'no'}" for s in sorted(held))
+
+
 def load(folder):
     """The steps of a run, and what else is known about it."""
     out = []
@@ -1310,6 +1406,10 @@ def load(folder):
             with open(path, encoding="utf-8") as f:
                 text = f.read()
         out.append(json.loads(text) if text.strip() else nothing)
+    if out[1]:              # read from the logs, so that older runs say it as well
+        announced = tractor_announced(folder)
+        if announced is not None:
+            out[1]["tractor announced"] = announced
     return out
 
 
@@ -1889,7 +1989,7 @@ def silent_at_alert_0(about):
     starts drawn apart it told in 24 of 24 runs there, against 23 of 328 (29 Dec); every
     other Windows sometimes does. Scenes with an alert order are compared within one kind."""
     return str((about.get("machine info") or {}).get("system")).startswith("Windows-10-") \
-        and not about.get("game start ms")
+        and not starts_drawn(about)
 
 
 # One run of ours that differs may differ by chance: an original held against the other
@@ -2122,6 +2222,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None)
             print(f"known difference 'returner's score' (JOIN-22): {note}")
     there = list(present(scene))
     rules, kind = scene["steps"], KINDS.get((name or about[0]["scene"]).split()[0])
+    # A tractor scene is about its beam, whatever its steps ask to be looked at.
+    if (name or about[0]["scene"]).startswith("tow"):
+        rules = [{**rule, "look": f"{rule['look']} beam".strip()} for rule in rules]
     if kind and any(rule["do"] == kind["do"] for rule in scene["steps"]):
         told = [announced(steps, kind) for steps in runs]
         if told[-1] is None:
@@ -2337,6 +2440,10 @@ def main():
         with open(helper, "rb") as f:
             if b"OPENBC_GAME_SPEED" not in f.read():
                 ap.error(f"{helper} is too old to run games faster")
+    # before anything is made or started: our server, the original's and a link in between
+    linked = a.link or a.lose or link_faults(a) or a.tap
+    for port in [a.port] + ([a.port + 500] if linked else []):
+        stock_lab.refuse_port(port, a.launcher)
     about = run(a)
     # 3: a run at speed that does not count and another flight might, for whoever
     # flies it to fly it again

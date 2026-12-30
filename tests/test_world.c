@@ -4,8 +4,14 @@
  * checked against where ships hit them in a recording of a stock server. */
 
 #define TEST_CAN_SPLIT
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#endif
 #include "test_util.h"
 #include "test_harness.h"
+#include "openbc/track.h"
 #include "openbc/buffer.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -19,6 +25,14 @@
 #include <math.h>
 #include <string.h>
 
+#ifdef _WIN32
+#  include <direct.h>
+#  define make_dir(path) _mkdir(path)
+#else
+#  include <sys/stat.h>
+#  define make_dir(path) mkdir(path, 0700)
+#endif
+
 #define DATA     "data/vanilla-1.1"
 #define PORT     test_part_port(29850)
 #define MANIFEST "tests/fixtures/manifest.json"
@@ -29,6 +43,7 @@ static bc_game_registry_t g_reg;
 static bc_world_t g_world, g_maps[MAPS + 1];
 static const bc_ship_class_t *g_galaxy;
 static bc_ship_state_t g_ship;
+static bool g_damaged;
 
 static bool close_to(f32 a, f32 b, f32 tolerance) { return fabsf(a - b) <= tolerance; }
 
@@ -55,7 +70,7 @@ static bool load_data(void)
     if (!bc_registry_load_dir(&g_reg, DATA)) return false;
     g_galaxy = bc_registry_find_ship(&g_reg, 3);
     for (int m = 1; m <= MAPS; m++)
-        if (!bc_world_load(&g_maps[m], DATA, m)) return false;
+        if (!bc_world_load(&g_maps[m], DATA, m, &g_damaged)) return false;
     loaded = g_galaxy != NULL;
     return loaded;
 }
@@ -71,15 +86,80 @@ TEST(data_loads)
     }
 }
 
+/* A map of one nebula with this figure for sensors. */
+static bool loads_with_sensors(const char *sensors)
+{
+    make_dir("test_map_data");
+    make_dir("test_map_data/maps");
+    FILE *f = fopen("test_map_data/maps/system-1.json", "w");
+    if (!f) return false;
+    fprintf(f, "{\"name\":\"t\",\"nebulae\":[{\"spheres\":[[0,0,0,10]]%s%s}]}",
+            sensors ? ",\"sensors\":" : "", sensors ? sensors : "");
+    fclose(f);
+    const bool ok = bc_world_load(&g_world, "test_map_data", 1, &g_damaged);
+    remove("test_map_data/maps/system-1.json");
+    return ok;
+}
+
+TEST(a_nebula_takes_any_figure_for_sensors_from_nothing_up)
+{
+    ASSERT(loads_with_sensors(NULL));
+    ASSERT(loads_with_sensors("0.5"));
+    ASSERT(loads_with_sensors("1"));
+    ASSERT(loads_with_sensors("0"));
+    ASSERT(loads_with_sensors("1.01"));
+    ASSERT(loads_with_sensors("400"));
+    ASSERT(!loads_with_sensors("-0.5"));
+    ASSERT(!loads_with_sensors("1e999"));
+    ASSERT(!loads_with_sensors("\"half\""));
+    ASSERT(!loads_with_sensors("null"));
+}
+
 TEST(a_map_without_data_is_empty)
 {
     one_sun();
-    ASSERT(!bc_world_load(&g_world, DATA, 77));
+    ASSERT(!bc_world_load(&g_world, DATA, 77, &g_damaged) && !g_damaged);
     ASSERT_EQ_INT(0, g_world.body_count);
     ASSERT_EQ_INT(0, bc_world_sources(&g_world));
     bc_vec3_t from = { -500, 0, 0 }, to = { 500, 0, 0 }, point;
     ASSERT(!bc_world_hides(&g_world, from, to));
     ASSERT(bc_world_stops(&g_world, from, to, false, &point) == NULL);
+}
+
+/* A region's name goes to the clients whole, or the map is not taken. */
+TEST(a_map_is_taken_whole_or_not_at_all)
+{
+#ifdef _WIN32
+    _mkdir("test_world_data");
+    _mkdir("test_world_data/maps");
+#else
+    mkdir("test_world_data", 0755);
+    mkdir("test_world_data/maps", 0755);
+#endif
+    static const struct { int name, bodies; bool good; } MAPS_[] = {
+        { 40, 1, true }, { BC_MAP_NAME - 1, BC_MAX_BODIES, true }, { BC_MAP_NAME, 1, false },
+        { 0, 1, false }, { 5, BC_MAX_BODIES + 1, false },
+    };
+    const char *path = "test_world_data/maps/system-1.json";
+    int right = 0, all = (int)(sizeof(MAPS_) / sizeof(MAPS_[0]));
+    for (int i = 0; i < all; i++) {
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"name\":\"%.*s\",\"bodies\":[", MAPS_[i].name,
+                "aaaaaaaaaabbbbbbbbbbccccccccccddddddddddeeeeeeeeeeffffffffffgggggggggg");
+        for (int k = 0; k < MAPS_[i].bodies; k++)
+            fprintf(f, "%s{\"kind\":\"planet\",\"name\":\"P\",\"position\":[1,2,3],\"radius\":5}",
+                    k ? "," : "");
+        fputs("],\"nebulae\":[]}", f);
+        fclose(f);
+        bool ok = bc_world_load(&g_world, "test_world_data", 1, &g_damaged);
+        if (ok == MAPS_[i].good && g_damaged == !ok &&
+            (int)strlen(g_world.name) == (ok ? MAPS_[i].name : 0) &&
+            g_world.body_count == (ok ? MAPS_[i].bodies : 0)) right++;
+        else printf("name %d, bodies %d: %d\n", MAPS_[i].name, MAPS_[i].bodies, ok);
+    }
+    remove(path);
+    ASSERT_EQ_INT(right, all);
 }
 
 /* Where three stock ships hit an asteroid, from what their clients reported. The hull
@@ -413,6 +493,30 @@ static f32 weakest_shield(const char *name)
     return least;
 }
 
+/* Of a ship's rows: the hull at its death, the hull of the first and the number of the rows
+ * of its wreck, and whether one of those came before the death. */
+static bool wreck_rows(const char *name, f32 *death, f32 *first, int *rows)
+{
+    static char line[8192];
+    bool early = false, died = false;
+    char track[64];
+    *death = *first = -1.0f;
+    *rows = 0;
+    snprintf(track, sizeof(track), "build/world_test%s.tsv", test_part_tag());
+    FILE *f = fopen(track, "r");
+    while (f && fgets(line, sizeof(line), f)) {
+        char kind[16], who[32], hull[16];
+        if (sscanf(line, "%*s %*s %15s %*s %31s %*s %*s %*s %*s %*s %15s",
+                   kind, who, hull) != 3 || strcmp(who, name) != 0) continue;
+        if (!strcmp(kind, "death")) { died = true; *death = strtof(hull, NULL); }
+        if (strcmp(kind, "ship") != 0 || !strstr(line, "\t" BC_TRACK_WRECK)) continue;
+        early = early || !died;
+        if ((*rows)++ == 0) *first = strtof(hull, NULL);
+    }
+    if (f) fclose(f);
+    return died && !early;
+}
+
 static int log_lines(int port, const char *text)
 {
     char path[64], line[1024];
@@ -438,6 +542,14 @@ TEST(a_planet_ends_a_ship_and_nobody_gets_points)
     /* The other player hears of the explosion and of a score, both without a killer. */
     ASSERT_EQ_INT(1, g_explosions);
     ASSERT_EQ_INT(1, g_scores);
+
+    /* The record goes on with the wreck, with the hull as it is. */
+    f32 death, first;
+    int rows;
+    ASSERT(wreck_rows("Ann", &death, &first, &rows));
+    ASSERT(rows > 3);
+    ASSERT(death < 100.0f && first <= death);
+    ASSERT(!wreck_rows("Ben", &death, &first, &rows) && rows == 0);
 }
 
 /* The same fight just above a planet and with its edge between the two */
@@ -494,7 +606,9 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
     RUN(data_loads);
+    RUN(a_nebula_takes_any_figure_for_sensors_from_nothing_up);
     RUN(a_map_without_data_is_empty);
+    RUN(a_map_is_taken_whole_or_not_at_all);
     RUN(asteroids_are_where_stock_ships_hit_them);
     RUN(two_asteroids_of_multi6_lie_close_to_others);
     RUN(touching_a_planet_or_sun_counts_from_hull_to_surface);

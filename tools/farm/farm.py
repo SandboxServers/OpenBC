@@ -739,7 +739,9 @@ def judge(runs, reference, speed=1):
                     "not the same" in x or "both servers" in x for x in said):
                 verdict = None      # not the machine's doing
             verdicts.append(verdict and verdict == group_judge.MATCHED)
-            if verdict == group_judge.DIFFERENT:
+            # A new machine has no originals of its own: that it differs from this PC's
+            # is what keeps it from being trusted.
+            if verdict in (group_judge.DIFFERENT, group_judge.ELSEWHERE):
                 verdicts.append(group_judge.DIFFERENT)
     if group_judge.DIFFERENT in verdicts:
         return lines, False
@@ -1023,6 +1025,7 @@ def main(argv=None):
             arg("--switch", action="append", default=[], choices=sorted(wire.SWITCHES)),
             arg("--paired", action="store_true", help="one n and scene on one machine"),
             arg("--drawn", action="store_true"),
+            arg("--why", default="", help="why they must be drawn, for a scene proven undrawn"),
             arg("--link", default="", help="as pool.py's LINK: \"40 90 --lose 3\""),
             arg("--new-pilot", action="store_true",
                 help="flown with another pilot than the references': not for the tables"),
@@ -1124,7 +1127,7 @@ def main(argv=None):
                             a.seed, a.machine, scene_lists(a.lists) if a.lists else None,
                             a.owner, a.priority, a.switch, a.minutes, a.paired, a.drawn,
                             link, tap,
-                            a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")))
+                            a.new_pilot or bool(os.environ.get("OPENBC_NEW_PILOT")), a.why)
         wish_system(records, a.system)
         if a.mod or a.game:
             mark_modded(a.state, records, a.mod, a.game)

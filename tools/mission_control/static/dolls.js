@@ -3,9 +3,10 @@
    goal > milestone > area > check > run > step (or a file) of its recording.
    The address holds the path, so "back", a reload and a link to one level all work. */
 const CLOSED = ['Matched', 'Proven', 'Excluded', 'Deviation'];
-const stands = c => c[3] === 'seen' || c[2] === 'Different' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? 'done' : c[2] === 'Open' ? 'open' : 'doing';
-const RANK = {seen: 0, fixed: 1, done: 2, doing: 3, open: 4};
-const KEY = [['done', 'closed'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
+// c[8]: what the check's own page says of it now, '' where that is not known
+const stands = c => c[3] === 'seen' || c[2] === 'Different' || c[8] === 'Different' ? 'seen' : c[3] === 'fixed' ? 'fixed' : CLOSED.includes(c[2]) ? c[8] === 'To renew' ? 'renew' : 'done' : c[2] === 'Open' ? 'open' : 'doing';
+const RANK = {seen: 0, fixed: 1, done: 2, renew: 3, doing: 4, open: 5};
+const KEY = [['done', 'closed'], ['renew', 'closed, to be shown again'], ['doing', 'under way'], ['fixed', 'fix not yet flown'], ['seen', 'differs, not fixed'], ['open', 'not started']];
 const RUNSQ = {Matched: 'done', Different: 'seen', Deviation: 'fixed', 'In progress': 'doing', Inconclusive: 'open'};
 // The milestones and some checks as a player would ask them. Only the question is written here: what came of it is always the records'.
 const MILE = {M0: ['Can we trust the tests?', 'Would the lab catch a server we deliberately broke?'], M1: ['Joining a server', 'Can the original game find and join OpenBC?'],
@@ -30,7 +31,7 @@ const ASK = {'REPAIR-02': ['Do the repair crews agree?', 'More parts are damaged
   'DAMAGE-01': ['Does a hit damage the same spot?', 'Shots at the middle, the edges and the engines of a ship.']};
 const PLAIN = {Open: 'Waiting to be tested', 'In progress': 'Testing under way', Matched: 'Agreed in the tests shown', Proven: 'The evidence met this check’s requirements', Excluded: 'Outside this project’s scope',
   Deviation: 'Deliberately different', Different: 'The results differed', Inconclusive: 'We need more evidence'};
-const MARK = {done: '✓', doing: '◷', fixed: '◷', seen: '≠', open: '◷'}, markOf = s => s === 'Deviation' ? '◇' : s === 'Excluded' ? '–' : MARK[stands(['', '', s, ''])];
+const MARK = {done: '✓', renew: '↻', doing: '◷', fixed: '◷', seen: '≠', open: '◷'}, markOf = s => s === 'Deviation' ? '◇' : s === 'Excluded' ? '–' : MARK[stands(['', '', s, ''])];
 const titleOf = id => ASK[id]?.[0] || '';
 const SERVER = {stock: 'original', ours: 'OpenBC'};
 
@@ -80,18 +81,24 @@ const repoUrl = () => (S.pulls?.pulls?.[0]?.url || '').replace(/\/pull\/\d+$/, '
 const out = (href, text) => /^https:\/\/github\.com\//.test(href) ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
 
 /* ---- what each level says when it is the innermost one that is open ---- */
+// How many of the closed ones still hold, and as of when.
+function holdWords(t, cells) {
+  const closed = cells.filter(c => CLOSED.includes(c[2])), n = s => closed.filter(c => c[8] === s).length, still = n('Final') + n('Prefinal');
+  if (!t.held || !closed.length) return '';
+  return `<p class="words"><b>${still} of the ${closed.length} closed checks still hold${still === 1 && closed.length === 1 ? 's' : ''}.</b>${n('To renew') ? ` The other ${n('To renew')} passed once, but have to be shown again: code they rest on has changed, or the proof can't be confirmed on it. That doesn't mean they are wrong.` : ''}${n('Different') ? ` In ${n('Different')} a later flight disagreed.` : ''}</p><p class="dim">Looked at on ${esc(t.held.date)}, for version ${out(`${repoUrl()}/commit/${t.held.commit}`, t.held.commit)}. Later changes are not in it.</p>`;
+}
 function goalCore(t) {
-  return legend() + S.records.milestones.map(m => group(to([m.id]), `${esc(MILE[m.id]?.[0] || m.title)}`, `${MILE[m.id]?.[1] || (t.done_when[m.id] || '') + '.'}`, t.cells.filter(c => c[1] === m.id))).join('');
+  return holdWords(t, t.cells) + legend() + S.records.milestones.map(m => group(to([m.id]), `${esc(MILE[m.id]?.[0] || m.title)}`, `${MILE[m.id]?.[1] || (t.done_when[m.id] || '') + '.'}`, t.cells.filter(c => c[1] === m.id))).join('');
 }
 function mileCore(t, id) {
   const cells = t.cells.filter(c => c[1] === id), areas = [...new Set(cells.map(c => c[5]))];
-  return legend()
+  return holdWords(t, cells) + legend()
     + areas.map(a => group(to([id, a]), esc(a), t.areas[a], cells.filter(c => c[5] === a))).join('');
 }
 function areaCore(t, id, area) {
   const cells = sorted(t.cells.filter(c => c[1] === id && c[5] === area));
   return cells.map(c =>
-    row(to([id, area, c[0]]), stands(c), `<b>${esc(titleOf(c[0]) || c[4])}</b> <span class="faint">${esc(c[0])}</span>`, `<span class="say ${stands(c)}">${markOf(c[2])} ${esc(PLAIN[c[2]] || c[2])}</span> · ${esc(c[6])}`, '')).join('');
+    row(to([id, area, c[0]]), stands(c), `<b>${esc(titleOf(c[0]) || c[4])}</b> <span class="faint">${esc(c[0])}</span>`, `<span class="say ${stands(c)}">${stands(c) === 'renew' ? '↻ To be shown again' : `${markOf(c[2])} ${esc(PLAIN[c[2]] || c[2])}`}</span> · ${esc(c[6])}`, '')).join('');
 }
 // What only some readers want stands behind one line that says what it is.
 const fold = (key, title, body) => body ? det('fold:' + location.hash + key, 'fold', `<span>${title}</span>`, body) : '';
@@ -102,6 +109,15 @@ function brief(key, text) {
   return `<div class="words"><p>${esc(end > 80 ? text.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…')}</p></div>${fold(key, 'Read all of it', words(text))}`;
 }
 const verdict = (sq, name, text, more) => `<div class="verdict ${sq}"><i class="sq ${sq}"></i><div><b>${markOf(name) ? markOf(name) + ' ' : ''}${esc(PLAIN[name] || name)}</b> <span class="tag">status: ${esc(name)}</span><p>${esc(text)}</p>${more ? `<p class="dim">${more}</p>` : ''}</div></div>`;
+// Whether a closed check still holds: one sentence, and what changed behind a fold.
+function heldWords(c) {
+  if (!CLOSED.includes(c.status) || !c.now) return '';
+  const h = c.held || {}, since = h.date ? ` <span class="dim">Looked at on ${esc(h.date)}, for version ${out(`${repoUrl()}/commit/${h.commit}`, h.commit.slice(0, 7))}.</span>` : '';
+  const why = {old: 'Code it rests on has changed since it was shown.', ground: 'Code that every game runs through has changed since it was shown.'}[h.state] || 'We can’t confirm it on the newer version.';
+  const say = {Final: '<b>Still holds.</b> Confirmed on a release.', Prefinal: '<b>Still holds.</b> It is ready for the next release.', Different: '<b>A later flight disagreed.</b>',
+    'To renew': `<b>To be shown again.</b> ${why} That doesn’t mean it is wrong.`}[c.now];
+  return say ? `<h3>Does it still hold?</h3><p class="words">${say}${since}</p>${c.now === 'To renew' && h.changes ? fold('since', 'What changed since', h.changes.split('; ').map(x => { const m = /^([0-9a-f]{7,8}) (.+)$/.exec(x); return `<p class="words">${m ? `${esc(m[2])} ${out(`${repoUrl()}/commit/${m[1]}`, m[1])}` : esc(x)}</p>`; }).join('')) : ''}` : '';
+}
 function checkCore(path) {
   const c = fetched({check: path[2]});
   if (waiting(c)) return waiting(c);
@@ -110,7 +126,8 @@ function checkCore(path) {
   const runRow = r => me.public ? fold('run' + r.key, `${markOf(r.status) || ''} ${esc(PLAIN[r.status] || r.status)} <span class="dim">${esc(r.key)}</span>`, `${r.actual ? `<p class="words">${esc(r.actual)}</p>` : ''}${r.first_difference ? `<p class="words"><b>First difference:</b> ${esc(r.first_difference)}</p>` : ''}<dl class="setup">${[['status', r.status], ['date', r.date], ['our build', r.openbc_build], ['scene', r.variant]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="dim">The summary is public. The recording stays in the lab.</p>`) : row(to([...path, r.key]), RUNSQ[r.status] || 'open', `<b>${esc(r.status)}</b> <span class="faint">${esc(r.key)}</span>`, `<span class="one" style="display:block">${esc(r.actual || r.first_difference)}</span>`, '');
   const tally = l => Object.entries(l.reduce((n, r) => ((n[r.status] = (n[r.status] || 0) + 1), n), {})).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
   const todo = /\b(?:To do|Not yet|Still to do|Left to do)\s*:\s*(.+?)(?:\. |\.?$)/.exec(c.known);
-  return verdict(stands(['', '', c.status, c.finding]), c.status, c.why, c.main && c.main !== c.status ? `main still says “${esc(c.main)}”.` : '')
+  return verdict(stands(['', '', c.status, c.finding, '', '', '', '', c.now]), c.status, c.why, c.main && c.main !== c.status ? `main still says “${esc(c.main)}”.` : '') + heldWords(c)
+    + (c.page ? `<p class="words">${out(`${repoUrl()}/blob/${c.commit}/${c.page}`, 'Its full page, with every run and the proof')}</p>` : '')
     + (todo ? `<h3>Still to do</h3><p class="words">${esc(todo[1][0].toUpperCase() + todo[1].slice(1))}</p>` : '')
     + `<h3>What we saw</h3>${c.summary ? `<p class="words">${esc(c.summary)}</p>${fold('known', 'The details', c.known && words(c.known))}` : c.known ? brief('known', c.known) : `<p class="quiet">Nobody has written a summary yet. The test: ${esc(c.do || 'not described')}.</p>`}`
     + `<h3>It passes when</h3><p class="words">${esc(c.expect)}</p>`

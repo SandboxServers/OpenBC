@@ -14,6 +14,10 @@
 #include "openbc/event_bus.h"
 #include "openbc/module_loader.h"
 #include "openbc/telemetry.h"
+#ifndef _WIN32
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #ifdef _WIN32
 #define SD_SERVER "build\\openbc-server.exe"
@@ -651,7 +655,7 @@ TEST(stopping_server_waits_only_for_its_players)
 
     /* One who does not answer yet, then does */
     CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
-    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Nova", 0, SD_GAME_DIR));
     open = true;
     test_client_drain(&c, 300);
     kill(srv.pid, SIGTERM);
@@ -664,7 +668,7 @@ TEST(stopping_server_waits_only_for_its_players)
 
     /* One who never does: a second signal ends it */
     CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
-    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Nova", 0, SD_GAME_DIR));
     open = true;
     kill(srv.pid, SIGTERM);
     CHECK(wait_for_end(&srv, 2500) < 0);
@@ -821,8 +825,11 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
     static const struct { const char *args, *says; } wrong[] = {
         { "-p x", "-p wants" },               { "-p 0", "-p wants" },
         { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
-        { "--max 10", "--max wants" },        { "--max 8x", "--max wants" },
-        { "--system 0", "--system wants" },   { "--system 10", "--system wants" },
+        { "--max 18", "--max wants" },        { "--max 8x", "--max wants" },
+        { "--captains 17", "--captains wants" },
+        { "--max 9 --captains 9", "8 players and 9 captains are 17" },
+        { "--system 0", "--system wants" },   { "--system 100", "--system wants" },
+        { "--system 10", "There is no map 10" },        /* only a mod's data has */
         { "--time-limit 0", "--time-limit wants" },
         { "--time-limit 255", "--time-limit wants" },
         { "--frag-limit ten", "--frag-limit wants" },
@@ -831,7 +838,8 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
     };
     for (size_t i = 0; i < sizeof(wrong) / sizeof(wrong[0]); i++) {
         char args[128];
-        snprintf(args, sizeof(args), "-p 29989 %s", wrong[i].args);
+        snprintf(args, sizeof(args), "%s%s",
+                 strncmp(wrong[i].args, "-p ", 3) ? "-p 29989 " : "", wrong[i].args);
         ASSERT(refuses(args, wrong[i].says));
     }
 }
@@ -846,6 +854,15 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
     ASSERT(refuses("-p 29989 --password", "--password wants a value"));
     ASSERT(refuses("--log-file -p 29989", "--log-file wants a value"));
     ASSERT(refuses("-p 29989 --password --no-mastre", "--password wants a value"));
+    /* One of two values would be lost unsaid; the same one twice loses nothing. */
+    ASSERT(refuses("-p 29989 -p 29988", "-p is given twice, with two values"));
+    ASSERT(refuses("-p 29989 --password one --password=two",
+                   "--password is given twice, with two values"));
+    ASSERT(refuses("-p 29989 -p 29989 --no-lan --no-lan --manifest none.json",
+                   "Failed to load manifest"));
+    /* Tags and master servers add up. */
+    ASSERT(refuses("-p 29989 --telemetry-tag a=1 --telemetry-tag b=2 --manifest none.json",
+                   "Failed to load manifest"));
     ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
     /* Taken as the password, not as the option: the run ends at the bad port after it. */
     ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));
@@ -924,6 +941,116 @@ TEST(gamespy_switched_off_in_the_file_is_off)
     }
 }
 
+/* Off the public lists by the file, shown by a lab's order file being taken, which only
+ * a server on no list does. Either way the run ends before a socket is opened: at the
+ * order file's check if the setting is not followed, at the file list that is none. */
+TEST(a_server_can_be_kept_off_the_public_lists_by_the_file)
+{
+    FILE *f = fopen("test_door_private.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[gamespy]\npublic = false\n", f);
+    fclose(f);
+    char line[512];
+    bool refused_as_listed = false, went_on = false;
+    FILE *p = popen(SD_SERVER " --bind 127.0.0.1 --no-log-file --config test_door_private.toml"
+                    " --lab-orders none.txt --manifest none.json 2>&1", "r");
+    ASSERT(p != NULL);
+    while (fgets(line, sizeof(line), p)) {
+        if (strstr(line, "needs --no-master")) refused_as_listed = true;
+        if (strstr(line, "Failed to load manifest")) went_on = true;
+    }
+    pclose(p);
+    remove("test_door_private.toml");
+    ASSERT(!refused_as_listed);
+    ASSERT(went_on);
+}
+
+/* What a new host meets. */
+TEST(help_and_version_need_no_readable_server_toml)
+{
+    FILE *f = fopen("test_door_broken.toml", "w");
+    ASSERT(f != NULL);
+    fputs("[server\n", f);
+    fclose(f);
+    static const char *const ask[][2] = { { "--help", "--no-master" },
+                                          { "--version", "OpenBC Server 0.1.0 (" } };
+    bool answered = true;
+    for (int i = 0; i < 2; i++) {
+        char command[256], line[512];
+        bool said = false;
+        snprintf(command, sizeof(command),
+                 SD_SERVER " --no-master --config test_door_broken.toml %s 2>&1",
+                 ask[i][0]);
+        FILE *p = popen(command, "r");
+        if (!p) { answered = false; break; }
+        while (fgets(line, sizeof(line), p))
+            if (strstr(line, ask[i][1])) said = true;
+        if (pclose(p) != 0 || !said) answered = false;
+    }
+    remove("test_door_broken.toml");
+    ASSERT(answered);
+}
+
+TEST(without_ship_data_or_file_list_the_server_does_not_start)
+{
+    ASSERT(refuses("-p 29989 --manifest none.json", "Failed to load manifest"));
+    /* From an empty folder, as a server copied there alone would be. */
+#ifdef _WIN32
+    CreateDirectoryA("test_door_empty", NULL);
+#define IN_EMPTY "cd test_door_empty && ..\\build\\openbc-server.exe"
+#else
+    mkdir("test_door_empty", 0755);
+#define IN_EMPTY "cd test_door_empty && ../build/openbc-server"
+#endif
+    static const struct { const char *args, *says; } start[] = {
+        { "", "No ship data: looked for data/<version>/manifest.json in " },
+        { "", "No file list: looked for manifests/*.json in " },
+        { "--no-checksum", "Start the server from the folder" },
+    };
+    int good = 0;
+    for (int i = 0; i < 3; i++) {
+        char command[256], line[700];
+        bool said = false;
+        snprintf(command, sizeof(command),
+                 IN_EMPTY " --no-master --bind 127.0.0.1 --no-log-file -p 29989 %s 2>&1",
+                 start[i].args);
+        FILE *p = popen(command, "r");
+        if (!p) break;
+        while (fgets(line, sizeof(line), p))
+            if (strstr(line, start[i].says)) said = true;
+        if (pclose(p) != 0 && said) good++;
+    }
+#ifdef _WIN32
+    RemoveDirectoryA("test_door_empty");
+#else
+    rmdir("test_door_empty");
+#endif
+    ASSERT_EQ_INT(3, good);
+}
+
+TEST(a_named_log_file_keeps_what_it_held)
+{
+    FILE *f = fopen("test_door_kept.log", "w");
+    ASSERT(f != NULL);
+    fputs("from the run before\n", f);
+    fclose(f);
+    /* This run ends after the log is open. */
+    bool ended = refuses("--no-lan -p 6500 --log-file test_door_kept.log", "takes it");
+    char line[512];
+    bool old = false, marked = false;
+    f = fopen("test_door_kept.log", "r");
+    while (f && fgets(line, sizeof(line), f)) {
+        if (strstr(line, "from the run before")) old = true;
+        if (strncmp(line, "==== ", 5) == 0 && strstr(line, "OpenBC Server 0.1.0 ("))
+            marked = true;
+    }
+    if (f) fclose(f);
+    remove("test_door_kept.log");
+    ASSERT(ended);
+    ASSERT(old);
+    ASSERT(marked);
+}
+
 TEST(no_log_file_holds_against_a_file_named_in_server_toml)
 {
     FILE *f = fopen("test_door_log.toml", "w");
@@ -992,10 +1119,10 @@ TEST(a_wrong_number_in_the_file_is_refused)
 {
     FILE *f = fopen("test_door_bad.toml", "w");
     ASSERT(f != NULL);
-    fputs("[game]\nsystem = 12\n", f);
+    fputs("[game]\nsystem = 112\n", f);
     fclose(f);
     bool refused = refuses("-p 29989 --config test_door_bad.toml",
-                           "test_door_bad.toml: [game].system = 12");
+                           "test_door_bad.toml: [game].system = 112");
     remove("test_door_bad.toml");
     ASSERT(refused);
 }
@@ -1039,6 +1166,10 @@ TEST_MAIN_BEGIN()
     RUN(a_warning_names_the_right_line_of_several_that_look_alike);
     RUN(gamespy_switched_off_in_the_file_is_off);
     RUN(no_log_file_holds_against_a_file_named_in_server_toml);
+    RUN(a_server_can_be_kept_off_the_public_lists_by_the_file);
+    RUN(help_and_version_need_no_readable_server_toml);
+    RUN(without_ship_data_or_file_list_the_server_does_not_start);
+    RUN(a_named_log_file_keeps_what_it_held);
     RUN(a_module_hears_of_a_connection_with_the_engines_table);
 #ifndef _WIN32
     RUN(stopping_server_waits_only_for_its_players);

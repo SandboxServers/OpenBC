@@ -66,6 +66,7 @@ class Board:
             ('clashes', 'the changes that meet', 120, self.read_clashes, 600),
             ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
+            ('games', 'the public games', 30, scoreboard.Games(config.public_games).look, 200),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),
             ('findings', 'the findings', 20, lambda: handover.findings(os.path.join(config.shared, 'findings')), 120),
             ('main', 'the builds of main', 180, lambda: builds.main_branch(config), 900),

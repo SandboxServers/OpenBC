@@ -88,6 +88,8 @@ static void process_server_section(toml_table_t *root, obc_server_cfg_t *cfg)
     cfg->port = (uint16_t)port;
     take_int(cfg, server, "server", "max_players", 1, OBC_SEATS_MAX, false,
              &cfg->max_players);
+    take_int(cfg, server, "server", "captains", 0, OBC_SEATS_MAX - 1, false,
+             &cfg->captains);
 
     toml_value_t value;
     value = toml_table_string(server, "name");
@@ -139,6 +141,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
     value = toml_table_bool(game, "clear_wrecks");
     if (value.ok) cfg->clear_wrecks = value.u.b;
+    value = toml_table_bool(game, "fresh_music");
+    if (value.ok) cfg->fresh_music = value.u.b;
 
     value = toml_table_bool(game, "friendly_fire");
     if (value.ok) cfg->friendly_fire = value.u.b;
@@ -185,6 +189,15 @@ static void process_data_section(toml_table_t *root, obc_server_cfg_t *cfg)
         free(value.u.s);
     }
 
+    value = toml_table_string(data, "scripts");
+    if (value.ok) {
+        str_copy(cfg->scripts, sizeof(cfg->scripts), value.u.s);
+        free(value.u.s);
+    }
+
+    value = toml_table_bool(data, "allow_unknown_scripts");
+    if (value.ok) cfg->allow_unknown_scripts = value.u.b;
+
     toml_array_t *packs = toml_table_array(data, "mod_packs");
     if (!packs) return;
 
@@ -213,6 +226,9 @@ static void process_gamespy_section(toml_table_t *root, obc_server_cfg_t *cfg)
 
     value = toml_table_bool(gamespy, "lan_discovery");
     if (value.ok) cfg->lan_discovery = value.u.b;
+
+    value = toml_table_bool(gamespy, "public");
+    if (value.ok) cfg->gamespy_public = value.u.b;
 
     toml_array_t *master_array = toml_table_array(gamespy, "master");
     if (!master_array) return;
@@ -368,20 +384,23 @@ typedef enum { KEY_NUMBER, KEY_TEXT, KEY_BOOL, KEY_DECIMAL, KEY_LIST, KEY_TABLE 
 typedef struct { const char *section, *name; key_type_t type; } known_key_t;
 static const known_key_t KEYS[] = {
     { "server", "port", KEY_NUMBER }, { "server", "max_players", KEY_NUMBER },
+    { "server", "captains", KEY_NUMBER },
     { "server", "name", KEY_TEXT }, { "server", "password", KEY_TEXT },
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
-    { "game", "clear_wrecks", KEY_BOOL }, { "game", "friendly_fire", KEY_BOOL },
+    { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "friendly_fire", KEY_BOOL },
     { "game", "friendly_fire_mode", KEY_TEXT },
     { "game", "friendly_fire_tolerance", KEY_DECIMAL },
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
     { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
     { "game", "mode_file", KEY_TEXT },
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
+    { "data", "scripts", KEY_TEXT }, { "data", "allow_unknown_scripts", KEY_BOOL },
     { "data", "mod_packs", KEY_LIST },
     { "gamespy", "enabled", KEY_BOOL }, { "gamespy", "lan_discovery", KEY_BOOL },
+    { "gamespy", "public", KEY_BOOL },
     { "gamespy", "master", KEY_LIST },
     { "master", "heartbeat_interval", KEY_NUMBER },
     { "telemetry", "address", KEY_TEXT }, { "telemetry", "user", KEY_TEXT },
@@ -603,7 +622,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
 
     /* [server] */
     cfg->port        = 22101;
-    cfg->max_players = 9;    /* the server's own seat and eight, as the original */
+    cfg->max_players = BC_DEFAULT_SEATS;   /* its own and eight, as the original */
     str_copy(cfg->name,      sizeof(cfg->name),      "OpenBC Server");
     str_copy(cfg->log_level, sizeof(cfg->log_level), "info");
     /* log_file: empty = auto-generate timestamped name */
@@ -617,6 +636,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->frag_limit       = -1;
     cfg->collision_damage = true;
     cfg->clear_wrecks     = true;
+    cfg->fresh_music      = true;
     cfg->friendly_fire    = false;
     str_copy(cfg->friendly_fire_mode, sizeof(cfg->friendly_fire_mode),
              "permissive");
@@ -630,6 +650,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     /* [gamespy] */
     cfg->gamespy_enabled = true;
     cfg->lan_discovery   = true;
+    cfg->gamespy_public  = true;
 
     /* [master] */
     cfg->heartbeat_interval = 60;

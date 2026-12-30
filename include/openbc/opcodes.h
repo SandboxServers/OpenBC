@@ -150,12 +150,26 @@
 /* === Connection Constants === */
 #define BC_DEFAULT_PORT            0x5655  /* 22101 decimal */
 #define BC_GAMESPY_PORT            0x5656  /* 22102 decimal */
-/* Peer array size: slot 0 = dedicated server, slots 1-8 = up to 8 human players. */
-#define BC_MAX_PLAYERS             9
+/* Peer array size: slot 0 = dedicated server, slots 1-16 = players. The original's
+ * game holds 16 places and a client indexes them with the seat byte unchecked, so
+ * there is never a 17th. Its menu stops at 8, which is our default; more is the
+ * choice of whoever hosts. */
+/* Between the server and its own captains only, never sent to a game: the first number
+ * the captain's ships may have, [0x7E][id i32]. */
+#define BC_MSG_CAPTAIN_NUMBERS     0x7E
+
+/* A seat's ships are numbered this far apart, which leaves room for a ship's parts. A
+ * game numbers its torpedoes on from there too. */
+#define BC_SHIP_NUMBER_STEP        0x80
+#define BC_PERSON_NUMBER_ROOM      0x4000      /* past a person's ship, for those */
+
+#define BC_MAX_PLAYERS             17
+#define BC_DEFAULT_SEATS           9       /* the server's own and eight */
 /* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
 #define BC_BASE_SLOT               BC_MAX_PLAYERS
 #define BC_SHIP_SLOTS              (BC_MAX_PLAYERS + 1)
-/* Stock MissionInit (0x35) reports playerLimit as max human players (0x08). */
+/* MissionInit (0x35) tells the clients the player limit: 8, the original's menu
+ * default, or the server's own where it takes more. */
 #define BC_MISSION_INIT_PLAYER_LIMIT 8
 
 /* Opcode name lookup (returns static string, NULL for unknown) */

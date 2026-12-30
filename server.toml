@@ -5,10 +5,12 @@
 
 [server]
 port        = 22101                # UDP listen port
-max_players = 9                    # Seats, one of them the server's own (1-9)
+max_players = 9                    # Seats, one of them the server's own (1-17; the original's menu stops at 9)
+captains = 0                       # Computer captains beside the players; together at most 16
 name        = "OpenBC Server"      # Server name shown in GameSpy browser
+password    = ""                   # Ask players for this password ("" = none)
 log_level   = "info"               # quiet|error|warn|info|debug|trace
-log_file    = ""                   # Log file path; empty = auto-generate timestamped name
+log_file    = ""                   # Log file, appended to; empty = a new one named after the time
 
 [game]
 map               = "Multiplayer.Episode.Mission1.Mission1"  # Mission script string
@@ -17,24 +19,44 @@ time_limit        = -1             # Time limit in minutes (-1 = no limit)
 restart_after     = 30             # Seconds from a round to the next (0 = never)
 frag_limit        = -1             # Points that end the round, in ten thousands (-1 = no limit)
 collision_damage  = true           # Enable collision damage
+clear_wrecks      = true           # Take a destroyed ship off the map
+fresh_music       = true           # Keep players' games from freezing in a busy fight
 # Teammates can always be hurt, as in the original: there is no switch for it.
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
-difficulty        = 1              # 0=Easy, 1=Normal, 2=Hard
-respawn_time      = 10             # Seconds before dead player respawns
-mode_file         = ""             # Optional game-mode TOML file path
+# friendly_fire_tolerance      = 1000.0
+# friendly_fire_warning_points = 100.0
+# Not used yet: difficulty (0-2), respawn_time (seconds), mode_file
+# difficulty   = 1
+# respawn_time = 10
+# mode_file    = ""
 
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/
 manifest  = ""                     # Hash manifest JSON; empty = auto-detect from manifests/
-mod_packs = []                     # Additional data pack directories
+scripts   = ""                     # Folder of a modded game: its weapons' scripts are checked, none is run yet
+allow_unknown_scripts = false      # true: also scripts not in manifests/known-scripts.txt
+# mod_packs = []                   # Not used yet
 
 [gamespy]
 enabled       = true               # Enable GameSpy LAN/master protocol
-lan_discovery = true               # Respond to LAN browser queries (port 6500)
+lan_discovery = true               # Also answer LAN searches on port 6500 (the game port always does)
+public        = true               # false: on the home network only, on no public list
 master        = []                 # Master server addresses (host:port); empty = use defaults
 
 [master]
-heartbeat_interval = 60            # Not used: masters get the original timing (5 minutes)
+# heartbeat_interval = 60          # Not used: masters get the original timing
+
+# Sends what happens to a telemetry store, see docs/telemetry/README.md. Off without it.
+# [telemetry]
+# address  = ""
+# user     = ""
+# password = ""
+# key      = ""
+# run      = ""
+# machine  = ""
+# scene    = ""
+# build    = ""
+# personal = false
 
 # Module definitions:
 # [[modules]]

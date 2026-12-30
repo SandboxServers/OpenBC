@@ -167,10 +167,16 @@ def test_a_try_in_a_finally_ends_where_it_ends():
 
 
 def test_what_was_caught_has_its_name():
-    for store, name in ((POP, ""), (TO_B, ", b"), (op(92, 2) + TO_B + TO_C, ", (b, c)")):
+    for store, name in ((POP, ""), (TO_B, ", b"), (op(92, 2) + TO_B + TO_C, ", (b, c)"),
+                        (op(92, 1) + TO_B, ", (b,)")):
         said([(TRY, "caught"), GO, LEAVE, (SKIP, "end"), "caught", op(4), A, CAUGHT,
               (IF_NOT, "other"), POP, POP, store, POP, GO, (SKIP, "end"), "other", POP, END_TRY,
               "end", GO], f"try:\n\tGo()\nexcept a{name}:\n\tGo()\nGo()\n")
+
+
+def test_a_name_is_given_after_an_exec():
+    run = A + B + C + op(85)
+    said([run, TWO, TO_X, run, GO], "exec a in b, c\nx = 2\nexec a in b, c\nGo()\n")
 
 
 def test_a_loop_keeps_its_else():
@@ -185,6 +191,44 @@ def test_a_loop_keeps_its_else():
           (LOOP, "in end"), "in again", B, (IF_NOT, "in out"), POP, GO, (BACK, "in again"),
           "in out", POP, LEAVE, "in end", (BACK, "again"), "out", LEAVE, GO, "end"],
          "for x in a:\n\twhile b:\n\t\tGo()\nelse:\n\tGo()\n")
+
+
+def test_a_value_with_several_names_is_made_once():
+    make = op(101, 4) + op(131, 0)                              # Go()
+    a, b, c, dup = op(90, 0), op(90, 1), op(90, 2), op(4)
+    said([make, dup, a, b, GO], "a = b = Go()\nGo()\n")
+    said([make, dup, a, dup, op(101, 1), op(95, 2), c], "a = b.c = c = Go()\n")
+    said([make, dup, op(101, 0), op(100, 1), op(60), b], "a[2] = b = Go()\n")
+    said([op(104, 0), dup, a, b], "a = b = {}\n")
+    said([make, op(92, 2), a, b, GO], "a, b = Go()\nGo()\n")
+    said([make, op(92, 1), a], "a, = Go()\n")
+    said([make, op(93, 2), a, b], "[a, b] = Go()\n")
+    said([make, op(92, 2), a, op(92, 2), b, c], "a, (b, c) = Go()\n")
+    said([make, op(92, 2), op(92, 2), a, op(92, 2), b, c, a], "(a, (b, c)), a = Go()\n")
+    said([make, dup, op(92, 2), a, b, c], "a, b = c = Go()\n")
+
+
+def test_a_small_file_does_not_become_endless_text():
+    """Each is a few hundred bytes, and doubles what it has again and again."""
+    import time
+    twice = [op(4), op(102, 2)]
+    dicts = [op(104, 0)] * 30
+    for i in range(29):         # {0: d, 1: d} of the next, the innermost first empty
+        dicts += [op(4), op(3), op(4), op(3)]
+    for ops in ([op(101, 0)] + twice * 60 + [op(90, 1)],
+                [op(101, 0)] + [op(4), op(23)] * 60 + [op(1)],
+                [op(101, 0)] + [op(4), op(104, 0), op(4), op(3), op(3), op(100, 0), op(60)] * 60
+                + [op(90, 1)],
+                [op(101, 0)] + [op(4), op(131, 1)] * 60 + [op(1)],
+                [op(101, 0)] + [op(92, 65535), op(103, 65535)] * 9 + [op(90, 1)],
+                [op(101, 0)] + [op(143, 30000), op(102, 65535)] + [op(90, 1)]):
+        began = time.monotonic()
+        try:
+            text = read(pyc(ops, ("k", None), ("x" * 50, "a")))
+        except (ValueError, RecursionError):
+            text = ""
+        assert len(text) <= pyc15.MOST_WRITTEN, len(text)
+        assert time.monotonic() - began < 20
 
 
 def test_names_out_of_a_module():

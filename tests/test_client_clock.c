@@ -277,6 +277,27 @@ static int launch(const char *options, const char *game_options)
     return (int)code;
 }
 
+/* This program run by itself, with no helper in front: what the machine really says */
+static int launch_bare(const char *game_options)
+{
+    static char self[MAX_PATH], command[2 * MAX_PATH];
+    GetModuleFileNameA(NULL, self, sizeof(self));
+    snprintf(command, sizeof(command), "\"%s\" %s", self, game_options);
+
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (!CreateProcessA(NULL, command, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+        return -1;
+    DWORD code = 98;
+    WaitForSingleObject(pi.hProcess, 30000);
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)code;
+}
+
 TEST(clocks_start_near_zero_and_keep_time)
 {
     ASSERT_EQ_INT(launch("", "--as-game"), TICK | TIME | COUNTER);
@@ -350,7 +371,8 @@ TEST(the_game_can_be_told_it_is_on_a_modem)
     int on = launch("", "--as-dialling-game");
     SetEnvironmentVariableA("OPENBC_GAME_MODEM", NULL);
     ASSERT_EQ_INT(on, 0);
-    ASSERT(launch("", "--as-dialling-game") != 0);     /* this PC has no modem */
+    /* unset, the game is told what the machine has: a VPN or dial-up line may be up */
+    ASSERT_EQ_INT(launch("", "--as-dialling-game"), launch_bare("--as-dialling-game"));
 }
 
 int main(int argc, char **argv)

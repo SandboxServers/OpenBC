@@ -128,6 +128,24 @@ class GroupJudge(unittest.TestCase):
                     verdict, lines = group_judge.judge(folders[:36], folders[36:])
                 self.assertEqual(verdict, expect, (more, lines))
 
+    def test_runs_that_drew_their_own_starts_compare(self):
+        name = next(iter(group_judge.scenes.SCENES))
+        about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]), "began": 0}
+        began = iter(range(0, 10 ** 9, 7200))
+        with tempfile.TemporaryDirectory() as top:
+            folders = [os.path.join(top, str(i)) for i in range(48)]
+            for folder in folders:
+                os.mkdir(folder)
+            load = lambda f: ([False], dict(about, began=next(began),
+                                            server="ours" if folders.index(f) >= 36 else "stock",
+                                            **{"game start ms": {"Host": [90000 + folders.index(f)]}}))
+            with mock.patch.object(group_judge.grader, "load", load), \
+                    mock.patch.object(group_judge.grader, "invalid", lambda steps, *a: None), \
+                    mock.patch.object(group_judge, "values_of", lambda *a: {"the run is valid": ("", "yes")}), \
+                    mock.patch.object(group_judge, "recording", lambda f: f):
+                verdict, lines = group_judge.judge(folders[:36], folders[36:])
+            self.assertEqual(verdict, group_judge.MATCHED, lines)
+
     def test_what_stops_is_counted_though_the_run_is_left_out(self):
         name = next(iter(group_judge.scenes.SCENES))
         about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0]),
@@ -157,6 +175,50 @@ class GroupJudge(unittest.TestCase):
                         mock.patch.object(group_judge, "recording", lambda f: f):
                     verdict, lines = group_judge.judge(folders[:36], folders[36:])
                 self.assertEqual(verdict, expect, (bad, key, lines))
+
+    def test_each_machine_is_held_against_its_own_originals(self):
+        name = next(iter(group_judge.scenes.SCENES))
+        about = {"scene": group_judge.scenes.name_of(name, group_judge.scenes.SCENES[name][0])}
+
+        def judged(originals, ours):
+            """originals, ours: [(machine, value, how many)]."""
+            flown = [(server, machine, value)
+                     for server, groups in (("stock", originals), ("ours", ours))
+                     for machine, value, n in groups for _ in range(n)]
+            judged_n = sum(n for _, _, n in ours)
+            with tempfile.TemporaryDirectory() as top:
+                folders = [os.path.join(top, str(i)) for i in range(len(flown))]
+                for folder in folders:
+                    os.mkdir(folder)
+
+                def load(f):
+                    i = folders.index(f)
+                    server, machine, value = flown[i]
+                    return [value], dict(about, server=server, machine=machine,
+                                         began=i * group_judge.APART)
+                values = lambda steps, *a: {"the run is valid": ("", "yes"),
+                                            "refill": ("", steps[0])}
+                with mock.patch.object(group_judge.grader, "load", load), \
+                        mock.patch.object(group_judge.grader, "invalid", lambda *a: None), \
+                        mock.patch.object(group_judge, "values_of", values), \
+                        mock.patch.object(group_judge, "recording", lambda f: f):
+                    return group_judge.judge(folders[:-judged_n], folders[-judged_n:])
+
+        elsewhere = group_judge.ELSEWHERE
+        for originals, ours, expect in (
+                # the mix alone: both agree on each machine
+                ([("A", "a", 90), ("B", "b", 10)], [("A", "a", 10), ("B", "b", 90)], elsewhere),
+                ([("A", "a", 90), ("B", "b", 30)], [("A", "a", 12), ("B", "b", 90)],
+                 group_judge.MATCHED),
+                # a real difference on one of two machines, also beside a third with too few
+                ([("A", "a", 36), ("B", "a", 36)], [("A", "a", 12), ("B", "b", 12)],
+                 group_judge.DIFFERENT),
+                ([("A", "a", 36), ("B", "a", 36)],
+                 [("A", "a", 12), ("B", "b", 12), ("C", "a", 2)], group_judge.DIFFERENT),
+                ([("A", "a", 36)], [("B", "b", 12)], elsewhere),
+                ([("A", "a", 36)], [("A", "a", 12)], group_judge.MATCHED)):
+            verdict, lines = judged(originals, ours)
+            self.assertEqual(verdict, expect, (originals, ours, lines))
 
     def test_empty_folders_are_not_one_recording(self):
         with tempfile.TemporaryDirectory() as top:

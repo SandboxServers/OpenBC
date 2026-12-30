@@ -1,0 +1,935 @@
+#!/usr/bin/env python3
+"""Make everything the server needs for a modded game out of the game's own folder.
+
+  python tools/mod_data.py GAMEFOLDER -o OUT [--mode Mission1]
+  openbc-server --data OUT --manifest OUT/hashes.json ...
+
+GAMEFOLDER is the installed game with the mod in it, the folder that has scripts/ in it.
+OUT is a new folder. It gets the ships and projectiles with the numbers the mod counts
+them by, the shape of each ship's hull out of its model, the maps, the game modes, the file hashes players are checked against, and
+report.txt: what was read, what was left out and why.
+
+--mode says for which mission: a mod may count its ships differently in each. A name
+(Mission21), its number, or the script as the server's -m has it
+(Multiplayer.Episode.Mission21.Mission21). The report names the missions one OUT serves.
+
+The mod's scripts are read and never run (see script_reader.py). What cannot be read is
+left out by name and never guessed. The mod's files stay where they are: OUT is made from
+them, so it is for your own server and not for passing on.
+"""
+import argparse
+import ast
+import collections
+import concurrent.futures
+import contextlib
+import io
+import json
+import math
+import os
+import re
+import sys
+
+import scrape_bc
+import scrape_maps
+from scrape_maps import Anything
+import mission_script
+import nif
+from mission_script import dotted
+from script_reader import Files, Reader, Unreadable
+
+MOST_NUMBER = 255           # a ship's number is one byte on the wire
+MOST_BODIES = 1000          # in one map
+MOST_PARTS = 1000           # in one ship file
+
+# In a ship file, but no system of the ship: they get no number.
+NO_SYSTEM = {"ShipProperty", "PositionOrientationProperty", "ObjectEmitterProperty",
+             "BlinkingLightProperty"}
+# Settings a ship file gives once for each of several places.
+BY_PLACE = {"SetMaxShields", "SetShieldChargePerSecond", "SetMaxTorpedoes",
+            "SetTorpedoScript"}
+# Settings whose values are directions, and what scrape_bc.py calls those.
+DIRECTIONS = {"SetOrientation": ("Forward", "Up", "Right"), "SetDirection": ("Direction",),
+              "SetRight": ("Right",)}
+# What stands in the order a ship's systems are told in, and so not among its parts, or is
+# no system at all; and what a group of weapons is for.
+NO_PART = {"weapon_system", "torpedo_system", "engine", "emitter", "ship"}
+WEAPONS = {"PHASER": "phaser", "PULSE": "pulse_weapon", "TRACTOR": "tractor_beam",
+           "TORPEDO": "torpedo_tube"}
+GETTERS = ("GetDamage", "GetLaunchSpeed", "GetPowerCost", "GetGuidanceLifetime",
+           "GetMaxAngularAccel", "GetLifetime")
+HASHED = (("scripts", "App.pyc", False), ("scripts", "Autoexec.pyc", False),
+          ("scripts/ships", "*.pyc", True), ("scripts/mainmenu", "*.pyc", False),
+          ("scripts/Multiplayer", "*.pyc", True))
+
+
+MOST_CARRIED = 1_000_000        # torpedoes of one kind
+
+
+def server_room(header, name):
+    """How many of something the server of this repository takes, or None."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "include",
+                        "openbc", header)
+    with contextlib.suppress(OSError):
+        with open(path, encoding="utf-8") as f:
+            found = re.search(rf"^#define {name}\s+(\d+)", f.read(), re.M)
+        return int(found[1]) if found else None
+    return None
+
+
+# --- how the mod counts ---
+
+class Counted:
+    """The mod's own tables for one mission: ships, projectiles and maps by number."""
+    def __init__(self, files, mission):
+        self.files = files
+        reader = Reader(files, {"App": Anything()}, ("Custom", "Multiplayer"))
+        for *module, name in list_calls(files, mission):
+            reader.ask(*module)
+            files.listed.clear()                # what it makes unasked is replaced
+            reader.ask(*module, call=name)
+        self.ships, self.ship_rule, names = self.table(reader, "SpeciesToShip", 0)
+        self.most_flown = names.get("MAX_FLYABLE_SHIPS")
+        self.projectiles, self.projectile_rule, self.kinds = self.table(
+            reader, "SpeciesToTorp", 1)
+        self.maps, self.map_rule, _ = self.table(reader, "SpeciesToSystem", 1)
+
+    def table(self, reader, script, at):
+        """kSpeciesTuple as {number: entry}, how it is made, and the script's names. `at`
+        is where in an entry the script stands."""
+        before = len(self.files.listed)
+        tree = self.files.tree("Multiplayer", script)
+        names = reader.ask("Multiplayer", script).names
+        rows = names.get("kSpeciesTuple")
+        written = any(isinstance(n, ast.Assign) and dotted(n.targets[0]) == ["kSpeciesTuple"]
+                      and isinstance(n.value, ast.Tuple) for n in tree.body)
+        folders = list(dict.fromkeys(self.files.listed if script == "SpeciesToShip"
+                                     else self.files.listed[before:]))
+        if not written and not folders:
+            raise Unreadable(f"{script} neither writes its list out nor makes it from the "
+                             "files in a folder")
+        if not isinstance(rows, (tuple, list)) or not all(
+                isinstance(r, tuple) and len(r) > at and isinstance(r[at], (str, type(None)))
+                for r in rows):
+            raise Unreadable(f"{script} has a list of another kind")
+        top = os.path.commonprefix([f + "/" for f in folders]).rpartition("/")[0]
+        rule = "written out in the script" if written else (
+            f"counted from the files in {top}" + (
+                f": {', '.join(f[len(top) + 1:] for f in folders)}" if folders[1:] else ""))
+        return {n: r for n, r in enumerate(rows) if r[at]}, rule, {
+            k: v for k, v in names.items() if isinstance(v, int)}
+
+
+    def plain(self):
+        """The tables without what the scripts take from the game itself."""
+        return [{n: [None if isinstance(x, Anything) else x for x in row]
+                 for n, row in rows.items()}
+                for rows in (self.ships, self.projectiles, self.maps)]
+
+
+def list_calls(files, mission):
+    """What a mission's script calls before its first function, to choose its ships."""
+    calls = []
+    for node in files.tree("Multiplayer", "Episode", mission, mission).body:
+        if isinstance(node, ast.FunctionDef):
+            break
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            name = dotted(node.value.func)
+            if len(name) > 2 and name[0] == "Custom" and not node.value.args and (
+                    files.script(*name[:-1])):
+                calls.append(name)
+    return calls
+
+
+def missions(files):
+    """Every mission: which list of ships it calls for and whether it has teams."""
+    found = {}
+    for entry in sorted(files.entries(files.path("Multiplayer", "Episode") or "").values()):
+        with contextlib.suppress(Unreadable):
+            tree = files.tree("Multiplayer", "Episode", entry, entry)
+            teams = any(isinstance(n, ast.Assign) and dotted(n.targets[0]) ==
+                        ["g_kTeamDictionary"] for n in tree.body)
+            found[entry] = (list_calls(files, entry), teams)
+    return found
+
+
+def mission_name(asked, known):
+    """The mission meant by a name, a number or a script's path."""
+    name = re.split(r"[./\\]", re.sub(r"\.pyc?$", "", asked))[-1]
+    name = f"mission{name}" if name.isdigit() else name.lower()
+    return next((m for m in known if m.lower() == name), None)
+
+
+def plain_number(node):
+    """The number written there, or None."""
+    try:
+        value = ast.literal_eval(node)
+        return value if isinstance(value, (int, float)) and math.isfinite(value) else None
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        return None
+
+
+def mode_data(files, mission, teams, ships, tell):
+    """What the server needs to know of a mission. `ships` are the mod's by number. With
+    "unsupported" in it the server refuses to start the mission and gives that reason."""
+    mode = {"id": mission.lower(), "name": mission,
+            "script": f"Multiplayer.Episode.{mission}.{mission}"}
+
+    def left_out(why):
+        tell.left_out("mission", mission, why)
+        return {**mode, "unsupported": why}
+    tree = files.tree("Multiplayer", "Episode", mission, mission)
+    layout = mission_script.start_message(files, tree)
+    if layout not in (mission_script.ORIGINAL, mission_script.SPECTATORS):
+        return left_out("it starts with a message the server does not know yet")
+    mode["teams"] = teams
+    if layout == mission_script.SPECTATORS:
+        mode["spectators"] = True
+    try:
+        base = mission_script.starbase(files, tree)
+        if base:
+            number = next((n for n, row in ships.items() if row[0].lower() == base.lower()), None)
+            if number is None:
+                raise Unreadable(f"its starbase {base} is not in the list of ships")
+            mode["starbase"] = number
+    except Unreadable as e:
+        return left_out(str(e))
+    if mission_script.makers_of_ships(tree):
+        tell.odd(mission, "it has ships the computer flies; the server does not bring them yet")
+    return mode
+
+
+def timings(files, tell):
+    """What the mod changed for every ship; what cannot be read stays the original's."""
+    found = {}
+    for read in (mission_script.cloak_timings, mission_script.wreck_timings):
+        try:
+            found.update(read(files))
+        except Unreadable as e:
+            tell.odd("timings", f"{e}; the original's are used")
+    return found
+
+
+# --- ships ---
+
+class ShipFile:
+    """A hardpoint file taken apart: what it makes, how it is set, and what the ship
+    takes of it. Anything but plain settings makes it Unreadable."""
+    def __init__(self, tree):
+        self.made, self.now, self.points, self.loads = [], {}, {}, []
+        self.elsewhere = set()          # names for what other scripts hold
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef):
+                if node.name == "LoadPropertySet":
+                    self.load(node)
+            elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+                self.assign(node.targets[0].id, node.value, node)
+            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                self.setting(node.value, node)
+            elif not isinstance(node, ast.Import) and not self.is_remark(node):
+                self.unknown(node)
+        if not self.loads:
+            raise Unreadable("it loads no systems")
+        if len(self.made) + len(self.loads) > 2 * MOST_PARTS:
+            raise Unreadable("it has more parts than any ship should")
+
+    @staticmethod
+    def is_remark(node):
+        return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+
+    @staticmethod
+    def unknown(node):
+        if "ParentModule" in ast.unparse(node):
+            raise Unreadable("it builds on another ship's file")
+        raise Unreadable(f"line {node.lineno} is no plain setting")
+
+    def number(self, node):
+        value = plain_number(node)
+        return self.unknown(node) if value is None else value
+
+    def assign(self, name, value, node):
+        called = dotted(value.func) if isinstance(value, ast.Call) else []
+        self.now.pop(name, None)
+        self.points.pop(name, None)
+        if len(called) == 2 and called[0] == "App" and called[1].endswith("_Create"):
+            title = value.args[0].value if value.args and isinstance(
+                value.args[0], ast.Constant) else None
+            if not isinstance(title, str) or not re.fullmatch(r'[^"\\\n]+', title):
+                self.unknown(node)
+            self.now[name] = {"kind": called[1][:-len("_Create")], "name": title, "set": {}}
+            self.made.append(self.now[name])
+        elif len(called) == 2 and called[0] == "App":
+            self.points[name] = None            # a direction or a colour, given next
+        elif called == ["__import__"] or isinstance(value, ast.Attribute):
+            self.elsewhere.add(name)
+        elif not isinstance(value, ast.Constant):
+            self.unknown(node)
+
+    def setting(self, call, node):
+        owner, method = dotted(call.func)[:-1], dotted(call.func)[-1:]
+        if owner == ["App", "g_kModelPropertyManager"]:
+            return
+        if len(owner) != 1 or call.keywords:
+            self.unknown(node)
+        name, method = owner[0], method[0]
+        if name in self.points:
+            if method == "SetXYZ" and len(call.args) == 3:
+                self.points[name] = [self.number(a) for a in call.args]
+            return
+        if name not in self.now:
+            self.unknown(node)
+        if method == "SetSpecies":              # the list has it, and holds
+            return
+        values = []
+        for a in call.args:
+            if isinstance(a, ast.Name) and a.id in self.points:
+                values.append(self.points[a.id])
+            elif isinstance(a, ast.Attribute) and len(dotted(a)) == 2:
+                values.append("." + a.attr)
+            elif isinstance(a, ast.Constant) and isinstance(a.value, str):
+                values.append(json.dumps(a.value))
+            else:
+                values.append(self.number(a))
+        key = (method, values[0]) if method in BY_PLACE and values else method
+        self.now[name]["set"][key] = (method, values)       # the last one holds
+
+    def load(self, node):
+        for step in node.body:
+            if self.is_remark(step):
+                continue
+            if isinstance(step, ast.Assign) and isinstance(step.value, ast.Call) and (
+                    dotted(step.value.func)[-1:] == ["FindByName"]):
+                title = step.value.args[0]
+                if not isinstance(title, ast.Constant) or not isinstance(title.value, str):
+                    self.unknown(step)
+                self.loads.append(title.value)
+            elif isinstance(step, ast.If) and isinstance(step.test, ast.Compare) and all(
+                    isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and
+                    dotted(s.value.func)[-1:] == ["AddToSet"] for s in step.body):
+                pass
+            else:
+                self.unknown(step)
+
+    def text(self):
+        """The file written plainly, for scrape_bc.read_hardpoint()."""
+        out = [""]
+        for i, thing in enumerate(self.made):
+            var = f"P{i}_"
+            out.append(f'{var} = App.{thing["kind"]}_Create("{thing["name"]}")')
+            for method, values in thing["set"].values():
+                if method in DIRECTIONS:
+                    for suffix, point in zip(DIRECTIONS[method], values):
+                        if isinstance(point, list):
+                            out += [f"{var}{suffix} = App.TGPoint3()", f"{var}{suffix}.SetXYZ("
+                                    + ", ".join(map(repr, point)) + ")"]
+                elif None not in values:
+                    flat = [x for v in values for x in (v if isinstance(v, list) else [v])]
+                    out.append(f"{var}.{method}(" + ", ".join(
+                        var + v if str(v).startswith(".") else str(v) for v in flat) + ")")
+        out.append("def LoadPropertySet(pObj):")
+        out += [f'\tprop = App.g_kModelPropertyManager.FindByName("{name}", '
+                "App.TGModelPropertyManager.LOCAL_TEMPLATES)" for name in self.loads]
+        return "\n".join(out) + "\n"
+
+    def parts(self):
+        """The systems' numbers within the ship: in the order they are loaded, without
+        what is no system."""
+        kinds = {thing["name"]: thing["kind"] for thing in self.made}
+        names = [n for n in self.loads if kinds.get(n) and kinds[n] not in NO_SYSTEM]
+        return {name: number for number, name in reversed(list(enumerate(names, 1)))}
+
+    def check_counts(self):
+        """Lists are made as long as these say, so they are looked at first."""
+        slots = server_room("ship_data.h", "BC_MAX_AMMO_TYPES") or 4
+        for thing in self.made:
+            for method, values in thing["set"].values():
+                if method in ("SetTorpedoScript", "SetMaxTorpedoes") and values and not (
+                        isinstance(values[0], int) and 0 <= values[0] < slots):
+                    raise Unreadable(f"it has torpedoes in slot {values[0]}, and there are slots "
+                                     f"0 to {slots - 1}")
+                if method in ("SetMaxTorpedoes", "SetMaxReady") and values and not (
+                        isinstance(values[-1], int) and 0 <= values[-1] <= MOST_CARRIED):
+                    raise Unreadable(f"{thing['name']} holds {values[-1]} torpedoes")
+
+    def ammunition(self):
+        """Slot -> projectile script."""
+        return {values[0]: json.loads(values[1]).split(".")[-1]
+                for thing in self.made for method, values in thing["set"].values()
+                if method == "SetTorpedoScript" and len(values) == 2
+                and str(values[1]).startswith('"')}
+
+
+def settle_groups(data):
+    """Everything in one place, as in the data the server is shipped with. A group that has
+    no weapons says what it is for: the game tells of it all the same."""
+    kinds = {}
+    for part in data["subsystems"]:
+        if part["type"] == "torpedo_system":
+            kinds[part["name"]] = "torpedo_tube"
+        elif part["type"] == "weapon_system":
+            kinds[part["name"]] = next((weapon for word, weapon in WEAPONS.items()
+                                        if word in part.get("wst_type", "")), "")
+    for entry in data["serialization_list"]:
+        if not entry.get("children") and kinds.get(entry["name"]):
+            entry["weapons"] = kinds[entry["name"]]
+    data["subsystems"] = [p for p in data["subsystems"] if p["type"] not in NO_PART]
+
+
+def ship_figures(files, script):
+    """What a ship's two files say: its data, its ammunition, and what is odd in them."""
+    named = set(re.findall(r"""["']HardpointFile["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+                           files.text("ships", script)))
+    if len(named) != 1:
+        raise Unreadable("its script names no hardpoint file" if not named else
+                         "its script names several hardpoint files")
+    ship = ShipFile(files.tree("ships", "Hardpoints", named.pop()))
+    ship.check_counts()
+    warned = io.StringIO()
+    with contextlib.redirect_stderr(warned):
+        data = scrape_bc.read_hardpoint(ship.text())
+    parts = ship.parts()
+    scrape_bc.number_parts(data["subsystems"], parts)
+    scrape_bc.number_parts(data["serialization_list"], parts)
+    settle_groups(data)
+    odd = [f"{name!r} belongs to no system of its kind"
+           for name in re.findall(r"no parent for child '(.*)' \(", warned.getvalue())]
+    odd += [f"{name!r} is loaded {count} times"
+            for name, count in collections.Counter(ship.loads).items() if count > 1]
+    if not data["hull_hp"]:
+        odd.append("no part is called Hull, so the server has no strength for its hull")
+    return data, ship.ammunition(), odd
+
+
+def figures_of(job):
+    """One ship, in a process of its own: (data, ammunition, odd) or why not."""
+    folder, script = job
+    files = Files(folder)
+    try:
+        found = ship_figures(files, script)
+    except Unreadable as e:
+        return str(e)
+    except Exception as e:          # pylint: disable=broad-except
+        return f"{type(e).__name__} {e}"[:200]      # one odd file stops no other
+    if files.both:
+        try:
+            other = ship_figures(Files(folder, "pyc"), script)
+        except Exception as e:      # pylint: disable=broad-except
+            other = e
+        if other != found:
+            found[2].append("its source and its compiled file differ; the source was taken")
+    return found
+
+
+def model_of(folder, script):
+    """The model a ship's script names. Only what is in a listing of the game's folder is
+    found, so nothing outside of it."""
+    named = set(re.findall(r"""["']FilenameHigh["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
+                           Files(folder).text("ships", script)))
+    if len(named) != 1:
+        raise Unreadable("its script names no model" if not named else
+                         "its script names several models")
+    name = named.pop()
+    path = Files(os.path.dirname(os.path.abspath(folder))).path(*re.split(r"[/\\]+", name))
+    if not path or not os.path.isfile(path):
+        raise Unreadable(f"{name} is not there")
+    return path
+
+
+def outdated(folder, out):
+    """The ships in an earlier OUT whose shape is not that of their model today."""
+    found, ships = [], os.path.join(out, "ships")
+    for name in sorted(os.listdir(ships)) if os.path.isdir(ships) else []:
+        try:
+            with open(os.path.join(ships, name, "ship.json"), encoding="utf-8") as f:
+                ship = json.load(f)["name"]
+            with open(os.path.join(ships, name, "hull.json"), encoding="utf-8") as f:
+                was = json.load(f)["model_sha256"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue                    # no shape, or none of this tool's
+        try:
+            now = nif.digest(model_of(folder, ship))
+        except (OSError, Unreadable):
+            now = None
+        if now != was:
+            found.append(str(ship))
+    return found
+
+
+def shape_of(job):
+    """The hull of one ship from its model, in a process of its own, or why there is none."""
+    folder, script = job
+    try:
+        return nif.hull(model_of(folder, script))
+    except (Unreadable, nif.NotAModel) as e:
+        return f"its model was not read: {e}"
+    except Exception as e:          # pylint: disable=broad-except
+        return f"its model was not read: {type(e).__name__} {e}"[:200]
+
+
+def read_shapes(folder, ships, jobs, tell):
+    """{a ship's folder: its hull}. A ship gets its size from it too: half the diagonal of
+    the box around it, which for the stock ships is at most 14 % off what the game says."""
+    work = [(folder, ship["name"]) for ship in ships]
+    if jobs == 1:
+        found = [shape_of(job) for job in work]
+    else:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            found = list(pool.map(shape_of, work))
+    shapes = {}
+    for ship, shape in zip(ships, found):
+        if isinstance(shape, str):
+            tell.odd(f"{ship['species_id']} {ship['name']}", f"{shape}; the server takes a box "
+                     "around its systems for its hull")
+            continue
+        shapes[ship["folder"]] = shape
+        ship["radius"] = round(math.dist(shape["low"], shape["high"]) / 2, 4)
+    return shapes
+
+
+def own_folder(name, number, taken):
+    """A folder no other ship has, whatever is left of its name on a disk."""
+    base = re.sub(r"[^a-z0-9_-]", "", name.lower()) or "ship"
+    folder, again = base, 1
+    while folder in taken:
+        folder = f"{base}-{number}" + (f"-{again}" if again > 1 else "")
+        again += 1
+    taken.add(folder)
+    return folder
+
+
+def read_ships(folder, counted, projectiles, jobs, tell):
+    """Every ship of the list that can be read."""
+    numbers = {p["script"].lower(): p for p in projectiles}
+    wanted = []
+    for number, row in counted.ships.items():
+        if number > MOST_NUMBER:
+            tell.left_out("ship", f"{number} {row[0]}", "a ship's number goes up to 255")
+        else:
+            wanted.append((number, row))
+    work = [(folder, row[0]) for _, row in wanted]
+    if jobs == 1:
+        found = [figures_of(job) for job in work]
+    else:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            found = list(pool.map(figures_of, work, chunksize=4))
+    ships, folders = [], set()
+    for (number, row), figures in zip(wanted, found):
+        name = row[0]
+        if isinstance(figures, str):
+            tell.left_out("ship", f"{number} {name}", figures)
+            continue
+        data, ammunition, odd = figures
+        most = counted.most_flown
+        ship = scrape_bc.ship_entry(
+            name, number, row[2] if len(row) > 2 and isinstance(row[2], str) else "", data,
+            flyable=not isinstance(most, int) or number <= most)
+        slots = [numbers.get(ammunition.get(slot, "").lower())
+                 for slot in range(max(ammunition, default=-1) + 1)]
+        ship.pop("torpedo_scripts")
+        ship["torpedo_types"] = [kind["net_type_id"] if kind else 0 for kind in slots]
+        for slot, kind in enumerate(slots):
+            if not kind:
+                odd.append(f"torpedo slot {slot} has {ammunition.get(slot, 'nothing')!r}, "
+                           "which was not read: the server takes projectile 2 for it")
+        for system in data["subsystems"]:
+            if "projectile" in system:
+                kind = numbers.get(system["projectile"].lower())
+                if kind:
+                    system["projectile"] = kind["script"]
+                else:
+                    odd.append(f"{system['name']!r} fires {system['projectile']!r}, which was "
+                               "not read: it does no damage")
+        ship["folder"] = own_folder(name, number, folders)
+        for text in odd:
+            tell.odd(f"{number} {name}", text)
+        ships.append(ship)
+    return ships
+
+
+# --- projectiles ---
+
+def projectile_figures(files, script, kinds):
+    tree = files.tree("Tactical", "Projectiles", script)
+    given, there = {}, set(GETTERS) - {"GetLifetime"}       # that one may be left out
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in GETTERS:
+            there.add(node.name)
+            body = [n for n in node.body if not isinstance(n, ast.Expr)]
+            if len(body) == 1 and isinstance(body[0], ast.Return):
+                value = plain_number(body[0].value) if body[0].value else None
+                if value is not None:
+                    given[node.name] = value
+    missing = [name for name in GETTERS if name in there and name not in given]
+    if missing:
+        raise Unreadable(f"{', '.join(missing)} gives no plain number")
+    # Written plainly once more, for scrape_bc.
+    lines = [f"def {name}():\n\treturn {value!r}\n" for name, value in given.items()]
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and dotted(node.func)[-1:] == ["SetNetType"] and (
+                node.args):
+            lines.append(f"\tpTorp.SetNetType({ast.unparse(node.args[0])})\n")
+        if isinstance(node, ast.Call) and dotted(node.func)[-1:] == ["SetDamageRadiusFactor"]:
+            value = plain_number(node.args[0]) if node.args else None
+            if value is None:
+                raise Unreadable("SetDamageRadiusFactor is given no plain number")
+            lines.append(f"\tpTorp.SetDamageRadiusFactor({value!r})\n")
+    return scrape_bc.read_projectile("".join(lines), script, kinds)
+
+
+def read_projectiles(files, counted, tell):
+    found, seen = [], {}
+    for number, row in counted.projectiles.items():
+        script = row[1]
+        title = f"{number} {script}"
+        if number > MOST_NUMBER or script.lower() in seen:
+            tell.left_out("projectile", title, "a number goes up to 255" if number >
+                          MOST_NUMBER else f"the same script as {seen[script.lower()]}")
+            continue
+        seen[script.lower()] = number
+        try:
+            data = projectile_figures(files, script, counted.kinds)
+        except Unreadable as e:
+            tell.left_out("projectile", title, str(e))
+            continue
+        with contextlib.suppress(Unreadable):
+            other = Files(files.folder, "pyc")
+            if projectile_figures(other, script, counted.kinds) != data and other.both:
+                tell.odd(title, "its source and its compiled file differ; the source was taken")
+        if not data["wire_kind"]:
+            tell.odd(title, "it names no kind of its own for the network")
+        found.append({**data, "net_type_id": number, "script": script})
+    return found
+
+
+# --- maps ---
+
+class Numbers(scrape_maps.Generator, Anything):
+    """The game's random numbers; notes when they are used before a start was set."""
+    seeded, chance = False, False
+
+    def SetRandomSeed(self, seed):
+        self.seeded = True
+        super().SetRandomSeed(int(seed) & 0xFFFFFFFF)
+
+    def GetRandomNumber(self, limit):
+        self.chance = self.chance or not self.seeded
+        return super().GetRandomNumber(limit)
+
+    def skip(self, count):
+        super().skip(min(count, scrape_maps.SUN_NUMBERS))
+
+
+class Map(scrape_maps.Map):
+    def AddObjectToSet(self, thing, name):
+        if len(self.objects) >= MOST_BODIES:
+            raise Unreadable("it places more than any map should")
+        super().AddObjectToSet(thing, name)
+
+    def IsLocationEmptyTG(self, point, radius, ignore_nebulae=1):
+        self._reader.work(len(self.objects))
+        return super().IsLocationEmptyTG(point, radius, ignore_nebulae)
+
+
+class Hosting(Anything):
+    """The game asks who it is: a host in a multiplayer game."""
+    def IsMultiplayer(self):
+        return 1
+
+    def IsHost(self):
+        return 1
+
+
+class Game(scrape_maps.Game):
+    """The module App of a map script, and what else it asks for."""
+    def __init__(self, asteroid):
+        super().__init__(asteroid)
+        self.generator = self.g_kSystemWrapper = Numbers()
+        self.g_kUtopiaModule = Hosting()
+        self.ships, self._reader = [], None
+
+    def SetClass_Create(self):
+        new = Map()
+        new.__dict__["_reader"] = self._reader
+        return new
+
+    def CreateShip(self, kind="?", *_):
+        self.ships.append(str(kind))
+        return Anything()
+
+    def CreateSystemMenu(self, name, start, *_):
+        return start
+
+
+def sound(value):
+    """Only texts and numbers a JSON file can hold."""
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and sound(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(sound(v) for v in value)
+    return isinstance(value, str) or isinstance(value, (int, float)) and math.isfinite(value)
+
+
+def read_map(files, script, asteroid):
+    """(name, map, what the game would add) for the region the players start in."""
+    game = Game(asteroid)
+    reader = Reader(files, {"App": game, "loadspacehelper": game, "Systems.Utils": game},
+                    ("Systems",))
+    game._reader = reader
+    start = reader.ask("Systems", script, script, call="CreateMenus")
+    if not isinstance(start, str):
+        raise Unreadable("its menu names no region to start in")
+    region = start.split(".")
+    reader.ask(*region, call="Initialize")
+    name = reader.ask(*region, call="GetSetName")
+    found = game.maps.get(name) if isinstance(name, str) else None
+    if found is None:
+        raise Unreadable("it makes no map of the name it gives")
+    # Every player's game is sent the name as it is.
+    if not re.fullmatch(f"[ -~]{{1,{(server_room('world.h', 'BC_MAP_NAME') or 64) - 1}}}", name):
+        raise Unreadable("its name is too long, or has more than plain letters in it")
+    nebulae = [o.data() for o in found.objects if o.kind == "nebula"]
+    for what, count, most in (
+            ("planets, suns and asteroids", len(found.objects) - len(nebulae), "BC_MAX_BODIES"),
+            ("nebulae", len(nebulae), "BC_MAX_NEBULAE"),
+            ("parts in a nebula", max((len(n["spheres"]) for n in nebulae), default=0),
+             "BC_MAX_NEBULA_SPHERES")):
+        room = server_room("world.h", most)
+        if room and count > room:
+            raise Unreadable(f"it has {count} {what}, and the server takes {room}")
+    # The numbers a map file holds may come from anywhere in the script.
+    if not all(sound(o.data()) for o in found.objects):
+        raise Unreadable("it places something at no number")
+    more = [f"{count} {kind}" for kind, count in collections.Counter(game.ships).items()]
+    return name, found, sorted(more), list(game.fields), game.generator.chance
+
+
+def contents(found):
+    return [o.data() for o in found.objects]
+
+
+def read_maps(files, counted, game_dir, out, tell):
+    try:
+        asteroid = scrape_maps.asteroid_size(game_dir)
+    except (OSError, ValueError, IndexError, scrape_maps.struct.error):
+        asteroid = None             # a map with one is then left out
+    done = []
+    os.makedirs(os.path.join(out, "maps"), exist_ok=True)
+    for number, row in counted.maps.items():
+        title = f"{number} {row[1]}"
+        try:
+            name, found, ships, fields, chance = read_map(files, row[1], asteroid)
+        except Unreadable as e:
+            tell.left_out("map", title, str(e))
+            continue
+        except Exception as e:      # pylint: disable=broad-except
+            tell.left_out("map", title, f"{type(e).__name__} {e}"[:200])
+            continue
+        with contextlib.suppress(Exception):
+            other = Files(files.folder, "pyc")
+            if contents(read_map(other, row[1], asteroid)[1]) != contents(found):
+                tell.odd(title, "its source and its compiled file differ; the source was taken")
+        if ships:
+            tell.odd(title, f"left out what the host puts there as ships: {', '.join(ships)}")
+        for field in fields:
+            tell.odd(title, f"left out {field}: the game fills it, not the script")
+        if chance:
+            tell.odd(title, "places things at random, so it may be another on each machine")
+        scrape_maps.write_map(os.path.join(out, "maps", f"system-{number}.json"), name, found)
+        done.append(number)
+    return done
+
+
+# --- hashes ---
+
+def hashes(game_dir):
+    """The file hashes as `openbc-hash generate` writes them, scripts/Multiplayer too."""
+    files = Files(game_dir)
+
+    def folder(path, wanted, deeper):
+        names = sorted(files.entries(path).values(), key=str.upper)
+        found = {"files": [], "subdirs": []}
+        for name in names:
+            full = os.path.join(path, name)
+            if os.path.isdir(full):
+                if deeper and name[0] != ".":
+                    found["subdirs"].append({"name": name, "name_hash": shown(name),
+                                             **folder(full, wanted, True)})
+            elif name.lower() == wanted.lower() or wanted[0] == "*" and name.lower(
+                    ).endswith(wanted[1:]):
+                with open(full, "rb") as f:
+                    content = scrape_bc.file_hash(f.read())
+                found["files"].append({"filename": name, "name_hash": shown(name),
+                                       "content_hash": f"0x{content:08X}"})
+        return found
+
+    def shown(text):
+        return f"0x{scrape_bc.string_hash(text):08X}"
+
+    return {"meta": {"name": "A modded game", "generator": "tools/mod_data.py"},
+            "version_string": "60", "version_string_hash": shown("60"),
+            "directories": [
+                {"index": i, "path": path, "filter": wanted, "recursive": deeper,
+                 # The game asks for this one with a capital, and its hash minds that.
+                 "dir_name_hash": shown(path.replace("scripts/M", "Scripts/M")),
+                 **folder(files.path(*path.split("/")) or "", wanted, deeper)}
+                for i, (path, wanted, deeper) in enumerate(HASHED)]}
+
+
+def never_started(checked):
+    """The folder or file of the game's list that has nothing compiled in it, or None.
+    The game compiles its scripts as it starts, and nothing else can be checked."""
+    def anything(folder):
+        return bool(folder["files"]) or any(map(anything, folder["subdirs"]))
+    for d in checked["directories"]:
+        if not anything(d):
+            return d["path"] + ("" if d["filter"][0] == "*" else f"/{d['filter']}")
+    return None
+
+
+def uncompiled(game_dir):
+    """The scripts in those folders that are there only as source."""
+    files, found = Files(game_dir), []
+    for path, wanted, deeper in HASHED:
+        top = files.path(*path.split("/")) if wanted[0] == "*" else None
+        for folder, below, names in os.walk(top or ""):
+            if not deeper:
+                below.clear()
+            there = {name.lower() for name in names}
+            found += [os.path.relpath(os.path.join(folder, name), game_dir).replace(os.sep, "/")
+                      for name in sorted(names)
+                      if name.lower().endswith(".py") and f"{name.lower()}c" not in there]
+    return found
+
+
+def most_files(checked):
+    """The most files in one folder that is asked for, and in one inside such a folder."""
+    def inside(folder):
+        return max([max(len(s["files"]), inside(s)) for s in folder["subdirs"]], default=0)
+    return (max(len(d["files"]) for d in checked["directories"]),
+            max(inside(d) for d in checked["directories"]))
+
+
+# --- all of it ---
+
+class Report:
+    """Collects what is to be told, and tells it once at the end."""
+    def __init__(self):
+        self.out, self.oddities, self.lines = [], [], []
+
+    def left_out(self, what, name, why):
+        self.out.append((what, name, why))
+
+    def odd(self, name, text):
+        self.oddities.append((name, text))
+
+    def say(self, line=""):
+        self.lines.append(line)
+
+    def finish(self):
+        self.say()
+        self.say(f"Left out: {len(self.out) or 'nothing'}")
+        self.lines += [f"  {what} {name}: {why}" for what, name, why in self.out]
+        self.say()
+        self.say(f"Read, but look at: {len(self.oddities) or 'nothing'}")
+        self.lines += [f"  {name}: {text}" for name, text in self.oddities]
+        text = "\n".join(self.lines) + "\n"
+        return "".join(c if c.isprintable() or c == "\n" else "?" for c in text)
+
+
+def make(game_dir, out, mode="Mission1", jobs=1):
+    """Read the game and write OUT. Gives the report as text."""
+    folder = Files(game_dir).path("scripts")
+    if not folder:
+        sys.exit(f"{game_dir} has no scripts folder: give the folder the game is in")
+    if os.path.isdir(out) and os.listdir(out):
+        old = outdated(folder, out)
+        sys.exit(f"{out} has something in it already: give a new folder" + (
+            f". It is out of date: the mod has other models by now for {', '.join(old)}"
+            if old else ""))
+    checked = hashes(game_dir)
+    empty = never_started(checked)
+    if empty:
+        sys.exit(f"{empty} is not there as the game compiles it, so nobody's files could be "
+                 "checked: start the game once with the mod, up to its main menu, then try "
+                 "again")
+    files, tell = Files(folder), Report()
+    known = missions(files)
+    mission = mission_name(mode, known)
+    if not mission:
+        sys.exit(f"This game has no mission {mode}. It has: {', '.join(known) or 'none'}")
+    try:
+        counted = Counted(files, mission)
+    except Unreadable as e:
+        sys.exit("This mod counts its ships, projectiles or maps in a way this tool does not "
+                 f"know, so nothing was written: {e}")
+    with contextlib.suppress(Unreadable):
+        other = Files(folder, "pyc")
+        again = Counted(other, mission)
+        if again.plain() != counted.plain():
+            tell.odd("the lists", "source and compiled files differ; the source was taken")
+
+    projectiles = read_projectiles(files, counted, tell)
+    ships = read_ships(folder, counted, projectiles, jobs, tell)
+    modes = {m.lower(): mode_data(files, m, teams, counted.ships, tell)
+             if calls == known[mission][0] else
+             {"id": m.lower(), "name": m, "script": f"Multiplayer.Episode.{m}.{m}",
+              "unsupported": f"it has other ships than {mission}; it needs data of its own, made "
+                             f"with --mode {m}"}
+             for m, (calls, teams) in known.items()}
+    good = [m["name"] for m in modes.values() if "unsupported" not in m]
+    seconds = timings(files, tell)
+    os.makedirs(out, exist_ok=True)
+    maps = read_maps(files, counted, game_dir, out, tell)
+    shapes = read_shapes(folder, ships, jobs, tell)
+    scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
+    for name, shape in shapes.items():
+        scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)
+    listing = os.path.join(out, "manifest.json")
+    with open(listing, encoding="utf-8") as f:
+        scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
+    scrape_bc.write_json(os.path.join(out, "hashes.json"), checked)
+
+    tell.say(f"Ships: {len(ships)} of {len(counted.ships)}, projectiles: {len(projectiles)} "
+             f"of {len(counted.projectiles)}, maps: {len(maps)} of {len(counted.maps)}.")
+    tell.say(f"Mode settings read: {', '.join(good) or 'of no mission'}. That is no promise "
+             "that they play as they should.")
+    tell.say(f"Ship numbers: {counted.ship_rule}.")
+    tell.say(f"Projectile numbers: {counted.projectile_rule}.")
+    tell.say(f"Map numbers: {counted.map_rule}.")
+    room = server_room("config.h", "OBC_SYSTEM_MAX")
+    if room and max(maps, default=0) > room:
+        tell.say(f"The server takes only maps 1 to {room} today: "
+                 f"{sum(n > room for n in maps)} of these cannot be played yet.")
+    source = uncompiled(game_dir)
+    if source:
+        tell.say(f"Not in hashes.json, as the game has not compiled them yet: {len(source)} "
+                 f"scripts, {', '.join(source[:3])}{' and others' if source[3:] else ''}. A "
+                 "player who has others is let in.")
+    most, inside = most_files(checked)
+    if most > (server_room("manifest.h", "BC_MANIFEST_MAX_FILES") or most) or (
+            inside > (server_room("manifest.h", "BC_MANIFEST_MAX_SUB_FILES") or inside)):
+        tell.say(f"The server refuses hashes.json today: it has {max(most, inside)} files in "
+                 "one folder. Without --manifest it starts, and checks nobody's files.")
+    tell.say(f"Ships with the shape of their hull, from their models: {len(shapes)} of "
+             f"{len(ships)}. Their size is taken from it and can be off by some percent.")
+    tell.say("The shapes belong to the models they were read from. After an update of the mod "
+             "make all of this again, in a new folder.")
+    text = tell.finish()
+    with open(os.path.join(out, "report.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("game", metavar="GAMEFOLDER")
+    parser.add_argument("-o", "--output", required=True, metavar="OUT")
+    parser.add_argument("--mode", default="Mission1")
+    parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1),
+                        help="ships read at the same time")
+    args = parser.parse_args()
+    print(make(args.game, args.output, args.mode, args.jobs), end="")
+
+
+if __name__ == "__main__":
+    main()

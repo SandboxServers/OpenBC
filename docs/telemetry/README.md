@@ -35,8 +35,11 @@ machine flying (`url`, `user`, `password`).
 
 Tag every program of a modded flight `mod=<name version>` (`--telemetry-tag "mod=..."`, or
 in `OPENBC_TELEMETRY_TAGS`; no commas). Its rows then hold the mod's name and version and
-the numbers, not the mod's texts: ship, weapon, system and map names and refusal texts are
+the numbers, not the mod's texts: weapon, system and map names and refusal texts are
 left out, and names and message bytes are told hashed even with `--telemetry-personal`.
+The one text of a mod that is told is a ship's class name, as the server read it from its
+data, beside the ship's species number (`ship.state`, `ship.lost`): the same number is
+another ship in every mod.
 For the original's flights, `"mod": "<name version>"` in the flight's `run.json` does the
 same when its logs are loaded.
 

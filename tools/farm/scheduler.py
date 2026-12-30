@@ -65,6 +65,9 @@ DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 # A drawn run surely counts with at most this many beside it (stock_controls.QUIET_BESIDE).
 QUIET_BESIDE = 2
 EVIDENCE_OWNERS = ("renew", "evidence")     # their jobs are evidence, marked so or not
+# Drawn evidence that has waited this long goes first, whatever its priority: the machine
+# then starts nothing else until it is quiet enough for it.
+STARVED = 900
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
 
@@ -570,7 +573,10 @@ class Farm(lane.SchedulerLane):
         for order, (ident, record) in enumerate(self.queue.items()):
             try:
                 if suits(ident, record):
-                    key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
+                    starved = record["job"].get("draw") and self.evidence(record) \
+                        and now - record.get("submitted", now) > STARVED
+                    key = (not starved, -record.get("priority", 0),
+                           flying.get(record.get("owner"), 0), order)
                     wanted.append((key, ident, record))
             except Exception as error:     # one odd job must not stop the others
                 self.skip(ident, error)
@@ -602,6 +608,20 @@ class Farm(lane.SchedulerLane):
         return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
             + bool(record.get("third"))
 
+    def quiet_most(self, worker, job, leased, evidence=False):
+        """The most that may fly beside: what each quiet rule in force says, none if none is."""
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker) or {}
+        flying = [r["job"] for r in leased]
+        scenes = limits.get("scenes", {})
+        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
+        if "drawn" in limits and any(j.get("draw") for j in [job, *flying]):
+            most.append(limits["drawn"])
+        # Drawn evidence flies quiet, from start to end: it takes no more beside it either.
+        if (evidence and job.get("draw")) or any(r["job"].get("draw") and self.evidence(r)
+                                                 for r in leased):
+            most.append(QUIET_BESIDE)
+        return most
+
     def room(self, worker, job, third=False, pinned=False, evidence=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
         {machine: {"drawn": N, "scenes": {scene: N}, "games": N}}, the most fights that may
@@ -622,21 +642,18 @@ class Farm(lane.SchedulerLane):
         games = self.drawn_games({"job": job, "third": third})
         if "games" in limits and games and games + sum(map(self.drawn_games, leased)) \
                 > limits["games"]:
-            return False, False     # a smaller one may still fit
+            # A smaller one may still fit, but not in place of evidence that waits for room.
+            # Evidence too big for the limit by itself waits for no room: it holds nothing.
+            return False, bool(evidence and job["draw"] and games <= limits["games"])
         scenes = limits.get("scenes", {})
-        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
-        if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
-            most.append(limits["drawn"])
-        # Drawn evidence flies quiet, from start to end: it takes no more beside it either.
-        if (evidence and job["draw"]) or any(r["job"].get("draw") and self.evidence(r)
-                                             for r in leased):
-            most.append(QUIET_BESIDE)
+        most = self.quiet_most(worker, job, leased, evidence)
         # An undrawn fight is evidence only beside as many as the machine was judged with,
         # at its speed.
         # A pinned one is how more gets shown, so it goes as it was asked.
         sped = []
         if not pinned:
-            for j in [job, *flying]:
+            # not a campaign session's: it takes none of the places the number counts
+            for j in [job, *(r["job"] for r in leased if not lane.is_campaign(r))]:
                 said = not j.get("draw") and self.trusts(worker, j)
                 if said and said.get("at once"):
                     sped.append(said["at once"] - 1)

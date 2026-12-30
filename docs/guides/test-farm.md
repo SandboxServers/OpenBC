@@ -79,7 +79,8 @@ scheduler a job a rule fails on is passed over, said once, and raises the alarm.
 
 A drawn job marked as evidence (`"evidence"` in its record; renewals mark theirs) starts
 with at most two beside it and takes no more while it flies. An unpinned undrawn job stays
-within the number its machine was judged with at its speed.
+within the number its machine was judged with at its speed. Drawn evidence that has waited
+15 minutes goes first whatever its priority, so the machine drains for it.
 
 `beside.json` in the scheduler's folder, `{"NAME": {"games": 9}}`, holds a machine to so
 many drawn games at once, counted game by game (a flight draws up to four).
@@ -366,7 +367,7 @@ of one scene and server are held together against all runs of the original in `R
 (folders `*-controls-stock-*` and so on, same programs and runner, flown on this PC at
 speed 1; give `--reference` more than once for several folders), as
 `tools/group_judge.py` does. It needs 30 such runs of each scene, from 3 sittings, not counting any that
-halted past its scene's limit. Nothing is flown again. `DIFFERENT`, or fewer than twelve runs
+halted past its scene's limit. Nothing is flown again. `DIFFERENT` (printed as `NEEDS AN ORIGINAL FROM THE SAME MACHINE`, as this PC's originals are all there are), or fewer than twelve runs
 that can be judged, is not trusted.
 
 Trust is per machine and per speed: `--speed 4` qualifies it for jobs at speed 4 and says

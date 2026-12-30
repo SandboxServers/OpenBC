@@ -17,6 +17,15 @@ i32 bc_make_ship_id(int player_slot)
     return bc_make_object_id(player_slot, 0);
 }
 
+i32 bc_ship_number(int seat, i32 first, int lives, i32 step)
+{
+    const i32 base = bc_make_ship_id(seat);
+    i32 at = (first ? first - base : 0) + lives * step;
+    /* Not to the very first again: the seat's ship of that number may still be there. */
+    if (at >= BC_SHIP_NUMBERS_END) at = step + (at - step) % (BC_SHIP_NUMBERS_END - step);
+    return base + at;
+}
+
 int bc_build_object_create_team(u8 *buf, int buf_size,
                                  u8 owner_slot, u8 team_id,
                                  const u8 *ship_data, int ship_data_len)
@@ -381,7 +390,8 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
            && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_f32(&b, 0.0f)
            && bc_buf_write_cv3(&b, t->velocity.x, t->velocity.y, t->velocity.z)
            && bc_buf_write_f32(&b, length_of(t->velocity))
-           && bc_buf_write_u8(&b, 0)                /* it has no name */
+           && bc_buf_write_u8(&b, t->name ? (u8)strlen(t->name) : 0)
+           && (!t->name || bc_buf_write_bytes(&b, (const u8 *)t->name, strlen(t->name)))
            && bc_buf_write_u8(&b, (u8)t->system_len)
            && bc_buf_write_bytes(&b, t->system, (size_t)t->system_len)
            && bc_buf_write_i32(&b, t->shooter_ship)

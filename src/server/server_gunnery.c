@@ -53,7 +53,8 @@ static bool shows(int slot, i32 target_id)
         const bc_ship_class_t *other = bc_registry_get_ship(&g_registry, t->class_index);
         bool nebula = bc_world_in_nebula(&g_world, p->ship.pos, cls->radius) ||
             (other && bc_world_in_nebula(&g_world, t->ship.pos, other->radius));
-        return bc_ship_sees_target(&p->ship, cls, &t->ship, nebula);
+        return bc_ship_sees_target(&p->ship, cls, &t->ship, nebula,
+            bc_world_seen_distance(&g_world, p->ship.pos, t->ship.pos));
     }
     return false;
 }

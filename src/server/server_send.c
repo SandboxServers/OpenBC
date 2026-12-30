@@ -4,6 +4,7 @@
 #include "openbc/cipher.h"
 #include "openbc/reliable.h"
 #include "openbc/log.h"
+#include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
 #include "openbc/movement.h"
 #include "server_tel.h"
@@ -41,10 +42,34 @@ static bool queue_tracked(int peer_slot, bc_reliable_queue_t *q, u8 type,
     return true;
 }
 
+/* A stock client's combat music doubles its count of handlers with every ship that is
+ * created, until the game stands still. "Mission started" makes it begin again with one:
+ * in a multiplayer mission nothing else listens for it. */
+static void start_music_afresh(int peer_slot)
+{
+    u8 msg[32];
+    int len = bc_build_python_subsystem_event(msg, sizeof(msg), BC_EVENT_MISSION_START, 0, 0);
+    if (len > 0)
+        queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
+                      BC_TRANSPORT_RELIABLE, msg, len);
+}
+
+/* 0x03 is always a ship; 0x02 [seat][class:4] is a ship of no player's, or a torpedo. */
+static bool creates_ship(const u8 *payload, int len)
+{
+    if (len < 1) return false;
+    if (payload[0] == BC_OP_OBJ_CREATE_TEAM) return true;
+    return payload[0] == BC_OP_OBJ_CREATE && len >= 6 && payload[2] == 0x08 &&
+           payload[3] == 0x80 && !payload[4] && !payload[5];
+}
+
 bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
-    return queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
-                  BC_TRANSPORT_RELIABLE, payload, payload_len);
+    bool queued = queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
+                                BC_TRANSPORT_RELIABLE, payload, payload_len);
+    if (queued && g_fresh_music && creates_ship(payload, payload_len))
+        start_music_afresh(peer_slot);
+    return queued;
 }
 
 void bc_queue_system(int peer_slot, u8 type, const u8 *body, int len)
@@ -147,14 +172,16 @@ void bc_flush_peer(int slot)
         if (bc_transport_parse(pkt, len, &trace))
             bc_log_packet_trace(&trace, slot, "SEND");
         static u8 plain[BC_MAX_PACKET_SIZE];
-        if (bc_tel_on) memcpy(plain, pkt, (size_t)len);
+        memcpy(plain, pkt, (size_t)len);
         alby_cipher_encrypt(pkt, (size_t)len);
         u64 send_began = bc_tel_on ? bc_us_now() : 0;
         int sent = bc_socket_send(&g_socket, &peer->addr, pkt, len);
         u32 send_us = bc_tel_on ? (u32)(bc_us_now() - send_began) : 0;
         g_sent_at[slot] = bc_ms_now();
-        bc_reliable_on_wire(&peer->system_out, g_sent_at[slot]);
-        bc_reliable_on_wire(&peer->reliable_out, g_sent_at[slot]);
+        if (sent == len) {          /* not after an error or a full send buffer */
+            bc_reliable_on_wire(&peer->system_out, plain, len, g_sent_at[slot]);
+            bc_reliable_on_wire(&peer->reliable_out, plain, len, g_sent_at[slot]);
+        }
         LOG_TRACE("flush", "slot=%d sent %d/%d bytes", slot, sent, len);
         bc_stel_packet_out(slot, plain, len, sent, send_us);
     }

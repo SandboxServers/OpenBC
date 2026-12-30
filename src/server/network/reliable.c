@@ -1,5 +1,6 @@
 #include "openbc/reliable.h"
 #include "openbc/opcodes.h"
+#include "openbc/transport.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -140,10 +141,31 @@ bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq, int part)
     return false;
 }
 
-void bc_reliable_on_wire(bc_reliable_queue_t *q, u32 now_ms)
+/* One of the packet's messages is this one, header with its number and part included.
+ * Only where a message begins: what another one holds is its own affair. */
+static bool carries(const bc_packet_t *pkt, const u8 *end, const bc_reliable_entry_t *e)
 {
+    for (int i = 0; i < pkt->msg_count; i++) {
+        const bc_transport_msg_t *m = &pkt->msgs[i];
+        if (m->type != e->data[0] || !m->payload) continue;
+        const int header = m->type != BC_TRANSPORT_RELIABLE ? 2
+                         : m->flags & 0x80 ? HEADER_SIZE : 3;
+        const u8 *start = m->payload - header;
+        if (end - start >= e->len && memcmp(start, e->data, (size_t)e->len) == 0)
+            return true;
+    }
+    return false;
+}
+
+void bc_reliable_on_wire(bc_reliable_queue_t *q, const u8 *packet, int len, u32 now_ms)
+{
+    static bc_packet_t pkt;               /* too large for the stack; one thread */
+    bool read = false;
     for (bc_reliable_entry_t *e = q->first; e; e = e->next) {
         if (!e->unsent) continue;
+        if (!read && !bc_transport_parse(packet, len, &pkt)) return;
+        read = true;
+        if (!carries(&pkt, packet + len, e)) continue;
         e->unsent = false;
         e->first_ms = e->sent_ms = now_ms;
     }

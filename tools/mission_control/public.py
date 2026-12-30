@@ -51,7 +51,7 @@ def clean(value):
     return value
 
 
-def outside(snap, events):
+def outside(snap, events, games=False):
     """What everybody may see: what is shown at home without a sign-in, but for the systems the
     machines run and the numbers of processes and sessions."""
     out = web.public(snap)
@@ -59,6 +59,9 @@ def outside(snap, events):
         m['system'] = ''
     (out.get('farm') or {}).pop('queued_by', None)          # by whoever handed work in, under any name; no page shows it
     (out.get('farm') or {}).pop('stuck', None)              # names whose work it is
+    if not games:                                           # shown to everybody only once that is switched on
+        out.pop('games', None)
+        out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k != 'games'}
     for s in out.get('sessions') or []:
         s['id'] = s.get('stream') or s.get('short')
     for p in (out.get('flights') or {}).get('loose', []):
@@ -79,12 +82,13 @@ class Sender(threading.Thread):
 
     def __init__(self, board, options):
         super().__init__(daemon=True)
+        self.games = bool(options.get('games'))             # whether the public games' scoreboard goes along
         self.board, self.command, self.every = board, options['command'], float(options.get('every', 10))
         self.error, self.sent = None, 0
 
     def frames(self, state):
         """What there is to send now; `state` remembers what the other side has."""
-        yield {'kind': 'state', 'body': outside(self.board.snapshot(), self.board.history.events(300))}
+        yield {'kind': 'state', 'body': outside(self.board.snapshot(), self.board.history.events(300), self.games)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
             yield {'kind': 'evidence', 'body': drill(self.board.evidence)}
@@ -312,12 +316,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         number = lambda s: int(s) if s.isascii() and s.isdigit() and len(s) < 12 else None
         try:
             if path == '/api/seen':
-                by = number(query.get('by', ''))
-                body = of.once((path, run, by), 15, lambda: clean(web.scrub(of.seen.get(run, by))))
+                by, part = number(query.get('by', '')), web.part_of(query.get('part', ''))
+                body = of.once((path, run, by, part), 15, lambda: clean(web.scrub(of.seen.get(run, by, part))))
             else:
                 since = number(query.get('since', '-1').split('.')[0])          # whole seconds, so that all who watch share one answer
                 since = -1.0 if since is None else float(since)
-                body = of.once((path, run, since), 3, lambda: self.battle(of.battles.get(run, since)))
+                part = web.part_of(query.get('part', ''))
+                body = of.once((path, run, since, part), 3, lambda: self.battle(of.battles.get(run, since, part)))
         except (RuntimeError, TimeoutError, ValueError):
             return self.say(503, {'error': 'busy just now, try again in a moment'})
         return self.send(200, body, packed=True) if body else self.say(404, {'error': 'this flight told of no ships'})

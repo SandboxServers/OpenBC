@@ -12,7 +12,7 @@
  * none there. */
 #define OBC_PORT_MAX        65535
 #define OBC_SEATS_MAX       BC_MAX_PLAYERS      /* one of them the server's own */
-#define OBC_SYSTEM_MAX      9
+#define OBC_SYSTEM_MAX      99      /* the original has 9, a mod may have more */
 #define OBC_ROUND_LIMIT_MAX 254
 #define OBC_RESTART_MAX     86400
 
@@ -57,6 +57,7 @@ typedef struct {
     /* [server] */
     uint16_t port;
     int      max_players;
+    int      captains;        /* computer captains the server runs, 0 = none */
     char     name[64];        /* Capped at GameSpy hostname field size */
     char     password[512];   /* "" = anybody may join; longer than a game can send */
     char     log_level[16];   /* quiet|error|warn|info|debug|trace */
@@ -70,6 +71,7 @@ typedef struct {
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
     bool collision_damage;
     bool clear_wrecks;          /* see --keep-wrecks */
+    bool fresh_music;           /* see --no-fresh-music */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /
@@ -84,6 +86,8 @@ typedef struct {
     /* [data] */
     char registry[256];       /* Ship data directory; empty = auto-detect */
     char manifest_path[256];  /* Hash manifest JSON; empty = auto-detect */
+    char scripts[256];        /* Folder of a modded game: its scripts are checked, none is run yet */
+    bool allow_unknown_scripts;     /* also those not in manifests/known-scripts.txt */
     char mod_packs[OBC_CFG_MOD_PACKS_MAX][256];
     int  mod_pack_count;
 
@@ -101,6 +105,7 @@ typedef struct {
     /* [gamespy] */
     bool gamespy_enabled;
     bool lan_discovery;
+    bool gamespy_public;        /* false: no master server is told of this one */
     char masters[OBC_CFG_MASTERS_MAX][256];  /* host:port strings */
     int  master_count;
 
