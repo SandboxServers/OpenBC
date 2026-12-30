@@ -327,6 +327,34 @@ TEST(a_cloaked_ship_does_not_pay_for_its_shields)
     ASSERT(fabsf(kept - off) < 1.0f);
 }
 
+/* What a ship with every facing full is left with after 20 s at green alert's shields. */
+static f32 kept_in_batteries(const bc_ship_class_t *cls, bool lowered, bool own)
+{
+    static bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 1, 0);
+    for (int i = 0; i < cls->ser_list.count; i++)
+        if (cls->ser_list.entries[i].format == BC_SS_FORMAT_SHIELD && lowered)
+            ship.subsys_enabled[i] = false;
+    ship.main_battery = ship.backup_battery = 1000.0f;
+    for (int i = 0; i < 640; i++)
+        if (own) bc_ship_power_own_tick(&ship, cls, 1.0f / 32.0f);
+        else bc_ship_power_tick(&ship, cls, 1.0f / 32.0f);
+    return ship.main_battery + ship.backup_battery;
+}
+
+TEST(lowered_shields_still_cost_the_host_their_power)
+{
+    static bc_game_registry_t reg;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    const bc_ship_class_t *vorcha = bc_registry_find_ship(&reg, 7);
+    ASSERT(vorcha != NULL);
+    f32 raised = kept_in_batteries(vorcha, false, false);
+    ASSERT(fabsf(kept_in_batteries(vorcha, true, false) - raised) < 1.0f);
+    /* The player's game, which the bots play, asks for nothing for them. */
+    ASSERT(kept_in_batteries(vorcha, true, true) >
+           kept_in_batteries(vorcha, false, true) + 1000.0f);
+}
+
 static void shields_switched(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool on)
 {
     for (int i = 0; i < cls->ser_list.count; i++)
@@ -411,6 +439,7 @@ TEST_MAIN_BEGIN()
     RUN(whole_cycle_round_trips);
     RUN(power_sliders_of_a_stock_client);
     RUN(a_cloaked_ship_does_not_pay_for_its_shields);
+    RUN(lowered_shields_still_cost_the_host_their_power);
     RUN(shields_are_down_while_cloaked_and_back_after);
     RUN(shields_hold_until_their_next_charge);
 TEST_MAIN_END()
