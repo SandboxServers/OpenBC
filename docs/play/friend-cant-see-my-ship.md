@@ -29,8 +29,8 @@ A player who was refused during the file check never gets this far; see [Why was
 ## The ship was accepted
 
 - **It happened right after someone left or a ship was lost:** a game that still holds the old wreck can miss the new
-  ship. The original has this fault too. OpenBC avoids it in most cases, not when every seat is taken. See
-  [Is this expected in multiplayer?](unusual-behaviour.md). A new round clears it.
+  ship. The original has this fault. OpenBC removes the old wreck before the new player gets a ship, also when every
+  seat is taken, so [report it](../host/report-a-bug.md) if you see it. A new round clears it.
 - **The host runs with `--keep-wrecks`:** this brings that fault back.
 - **Anything else:** [report it](../host/report-a-bug.md) with both players' times and the log.
 

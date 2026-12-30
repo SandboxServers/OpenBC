@@ -1,6 +1,6 @@
 # Quickstart: host a game on Windows
 
-In these steps you download a program and its files, start the server and get a friend into the game. You don't need
+In these steps you download the server with its files, start it and get a friend into the game. You don't need
 Git or any programming tools. Your server stays off the public server lists.
 
 ## Prerequisites
@@ -12,23 +12,15 @@ Git or any programming tools. Your server stays off the public server lists.
 
 ## Steps
 
-The program and the files around it have to come from the same commit (one saved version of the source). So you choose
-the build first.
+One download holds the program and the files it needs, from the same commit (one saved version of the source).
 
 1. Open [the OpenBC build page](https://dev.azure.com/SandboxServers/abc3817e-92a1-4130-8fc9-df7d40653ecc/_build?definitionId=11).
    Open the newest run of the `main` branch in which the **Windows job** succeeded. A run can show as failed because
    another system failed, and still have a good Windows job. Write down the run's number and the commit it was built
    from. Download its `openbc-windows` artifact.
-2. Download the files for that commit. In your browser's address bar, type this, with the commit from step 1 in place
-   of `<commit>`:
-
-   ```text
-   https://github.com/SandboxServers/OpenBC/archive/<commit>.zip
-   ```
-
-3. Right-click each ZIP file and choose **Extract All**. In the files from step 2, open the folders until you see
-   `server.toml`. This is your **server folder**. Copy `openbc-server.exe` into it from the artifact.
-4. In the server folder, make a text file with these three lines and save it as `start.bat`. In Notepad's **Save as**
+2. Right-click the ZIP file and choose **Extract All**. In the extracted files, open the folders until you see
+   `openbc-server.exe`. This is your **server folder**.
+3. In the server folder, make a text file with these three lines and save it as `start.bat`. In Notepad's **Save as**
    box, set **Save as type** to **All files**, or you get `start.bat.txt`.
 
    ```bat
@@ -41,14 +33,17 @@ the build first.
 
    ```text
    <server folder>\
-   ├── openbc-server.exe    the program, from the artifact
-   ├── start.bat            you made it; it starts the program in this folder
+   ├── openbc-server.exe    the server
+   ├── openbc-bot.exe       computer players; the server starts it for --captains
+   ├── start.bat            you made it; it starts the server in this folder
    ├── server.toml          your settings
    ├── manifests\           what a player's game files must match
    └── data\                ship data, which the server needs to work out damage
    ```
 
-5. Double-click `start.bat`. A black window opens and stays open while the server runs.
+   If your download holds no `data` folder, it's from an older build. Take a newer one.
+
+4. Double-click `start.bat`. A black window opens and stays open while the server runs.
 
 > [!NOTE]
 > Windows may warn you that the program comes from an unknown publisher, because it isn't signed. It may also ask
@@ -111,22 +106,11 @@ Seeing your own ship isn't enough. If one of you can't see the other, see
 
 To stop the server, press Ctrl+C in its window once. If Windows asks whether to end the batch job, type `Y`.
 
-Your server folder should look like this:
-
-```text
-OpenBC-main\             your server folder
-  start.bat              you make it; it starts the server here
-  openbc-server.exe      from the build page
-  server.toml            your settings
-  manifests\             for the file checks
-  data\                  ships and maps
-```
-
 ## Next steps
 
 - [Configure your server](configure.md)
 - [Router, ports and firewall](router-ports-firewall.md)
 - [Troubleshooting](troubleshooting.md)
 
-*Applies to the main branch (there are no releases yet), on Windows. The server was started this way from a fresh
-download of commit `b1a0087`, listening on this PC only. No game joined it in that try.*
+*Applies to the main branch (there are no releases yet), on Windows. What the download holds is read from
+`azure-pipelines.yml`. These steps haven't been tried with a download of that layout.*

@@ -11,7 +11,7 @@ Take the server program and the files around it from the same commit, and keep t
 | `manifests/vanilla-1.1.json` | fingerprints of the game files a player must have |
 | `server.toml` | your settings; keys can change between commits |
 
-There are no releases yet, so there's no single download that holds all of these. The commit tells two builds apart:
+There are no releases yet. A Windows build's download holds all of these. The commit tells two builds apart:
 `openbc-server --version` prints `OpenBC Server 0.1.0 (<commit> <date>)`. Older builds print only `v0.1.0`.
 
 ## Linux and macOS
@@ -35,9 +35,9 @@ Choose the build first, then get the files for that build. Don't take the newest
 1. Open [the OpenBC build page](https://dev.azure.com/SandboxServers/abc3817e-92a1-4130-8fc9-df7d40653ecc/_build?definitionId=11).
 2. Open the newest run of the `main` branch in which the Windows job succeeded. Note the run's number and the commit it
    was built from.
-3. Download the `openbc-windows` artifact from that run.
-4. Download `https://github.com/SandboxServers/OpenBC/archive/<commit>.zip`, where `<commit>` is the commit from step 2.
-5. Extract both. Copy `openbc-server.exe` into the source folder, next to `server.toml`.
+3. Download the `openbc-windows` artifact from that run and extract it. It holds the programs, `openbc-bot.exe`
+   included, `data`, `manifests`, `server.toml` and the licences. If there's no `data` folder, it's an older build: take
+   a newer one.
 
 We haven't checked that the build page offers downloads to somebody who isn't signed in. If there's nothing to download,
 [build the program yourself](../host/build-from-source.md#windows).
