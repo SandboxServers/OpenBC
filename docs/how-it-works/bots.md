@@ -27,8 +27,10 @@ A captain knows what a player's game would be told. It answers the file check fr
 `manifests/vanilla-1.1-answers.txt`, so it needs no game files. That is also a reminder that the file check can't stop
 a program that reports the right fingerprints.
 
+On Linux or macOS, after `make bot`:
+
 ```bash
-openbc-bot --join 127.0.0.1 --count 2 --mind 1
+./build/openbc-bot --join 127.0.0.1 --count 2 --mind 1
 ```
 
 Bots also run against a game hosted by the original.
