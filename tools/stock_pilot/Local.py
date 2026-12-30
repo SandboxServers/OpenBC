@@ -502,12 +502,39 @@ def MissionMenus():
     return sys.modules[sName]
 
 
+# For the order "nones": how many references None has, and whether the server's torpedo
+# fix (client_fix.h) has wrapped the bridge's handlers. Every 100th call.
+g_iNones = 0
+
+
+def Nones():
+    global g_iNones
+    if Order("nones", "0") != "1":
+        return
+    g_iNones = g_iNones + 1
+    if g_iNones % 100 != 0:
+        return
+    import sys
+    iWrapped = 0
+    for sName, sFunction in (("Bridge.HelmMenuHandlers", "HailableChange"),
+                             ("Bridge.HelmMenuHandlers", "ShipIdentified"),
+                             ("Bridge.ScienceMenuHandlers", "PropertyChange"),
+                             ("Bridge.ScienceMenuHandlers", "ShipIdentified")):
+        if sys.modules.has_key(sName):
+            d = sys.modules[sName].__dict__
+            if d.has_key(sFunction) and d[sFunction] is d.get("OpenBC_new_" + sFunction):
+                iWrapped = iWrapped + 1
+    Log("nones", sys.getrefcount(None), iWrapped,
+        sys.modules.has_key("Multiplayer.OpenBCTorpedoFix"))
+
+
 def Pilot():
     global g_bPlaced, g_fImpulse
     try:
         Link()
         Told()
         Dialog()
+        Nones()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()

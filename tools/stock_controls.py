@@ -669,6 +669,7 @@ def run(a):
                     # the server's own, as its owner would run them
                     *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *server_rounds(scene),
+                    *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),

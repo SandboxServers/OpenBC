@@ -18281,5 +18281,112 @@
     {"do": "join Gamma", "watch": 20, "answer": "not let in", "look": "players", "events": []},
     {"do": "do hold", "watch": 8, "answer": "ordered", "look": "players", "events": []}
    ]
-  }]
+  }],
+ "torpedofix": [
+ {
+  "version": 1,
+  "about": "Smoke of the server's own script against the long-game crash (--torpedo-fix)",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 60 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "limits": {},
+   "torpedo_fix": true
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is compared: None's count is read from each client's log.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 150,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+],
+ "torpedofixoff": [
+ {
+  "version": 1,
+  "about": "The same without it, to hold the count of None against",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "nones": "1"
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 60 0",
+    "team": 0,
+    "nones": "1"
+   },
+   "limits": {}
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is compared: None's count is read from each client's log.",
+  "steps": [
+   {
+    "do": "target Beta",
+    "watch": 5,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 1",
+    "watch": 150,
+    "answer": "done",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "fire secondary 0",
+    "watch": 30,
+    "answer": "done",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+]
 }
