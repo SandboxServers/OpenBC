@@ -1,4 +1,31 @@
 {
+  "targetkeys": [{
+    "version": 1,
+    "about": "SENSE-04: a team game, an enemy (Beta) 300 ahead and a friend (Gamma) 600 ahead, nobody moving. Alpha goes round its targets with the target keys, clears, names them, and switches with the phasers held. Read: Alpha's target after each key, and how often its game is told of each ship, which by the source is 10 a second for the target, 2 at 300 and 1 at 600 otherwise.",
+    "setup": {"mission": "Mission2", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 300 0", "team": 1}, "Gamma": {"ship": 5, "at": "0 600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Targets read from Alpha's game; rates counted from the packets it received.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "join Gamma", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle prev", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle prev", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle nearest", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "target Gamma", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "cycle next", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 0", "watch": 6, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 6, "answer": "done", "look": "", "events": []}
+    ]
+  }],
   "controls": [{
     "version": 1,
     "about": "Everything a player can set. Not tried: the tractor beam (its mode is 1 already, and the tertiary weapons of a Vor'cha are its cannons). Flying comes last, since a target is lost when it is far away.",
