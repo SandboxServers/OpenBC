@@ -4,7 +4,7 @@
 
 bool bc_log_flood_take(bc_log_flood_t *table, unsigned slots, unsigned probe,
                        i32 burst, i32 refill_per_sec, const void *key,
-                       u32 now, u32 *dropped)
+                       u64 now, u32 *dropped)
 {
     *dropped = 0;
     if (!key || slots == 0) return true;
@@ -17,7 +17,7 @@ bool bc_log_flood_take(bc_log_flood_t *table, unsigned slots, unsigned probe,
         bc_log_flood_t *c = &table[(base + k) & mask];
         if (c->key == key) { slot = c; break; }      /* this call site's own slot */
         if (c->key == NULL) { slot = c; break; }     /* a free slot */
-        if (!stalest || (i32)(c->last - stalest->last) < 0) stalest = c;  /* the oldest */
+        if (!stalest || (i64)(c->last - stalest->last) < 0) stalest = c;  /* the oldest */
     }
     if (!slot) slot = stalest;                       /* whole run taken: evict the stalest */
 
@@ -28,13 +28,13 @@ bool bc_log_flood_take(bc_log_flood_t *table, unsigned slots, unsigned probe,
         slot->held   = 0;
         slot->over   = false;
     } else {
-        const i32 elapsed = (i32)(now - slot->last);  /* signed: stamp may be newer */
+        const i64 elapsed = (i64)(now - slot->last);  /* signed: stamp may be newer */
         if (elapsed > 0 && refill_per_sec > 0) {
-            const i64 add = (i64)elapsed * refill_per_sec / 1000;
+            const i64 add = elapsed * refill_per_sec / 1000;
             if (add > 0) {
                 const i64 t = (i64)slot->tokens + add;
                 slot->tokens = (i32)(t > burst ? burst : t);
-                slot->last  += (u32)(add * 1000 / refill_per_sec);  /* keep the remainder */
+                slot->last  += (u64)(add * 1000 / refill_per_sec);  /* keep the remainder */
             }
         }
     }
