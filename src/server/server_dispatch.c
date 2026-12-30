@@ -1166,8 +1166,30 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     note_late_repairs(slot, cls, seconds);
 }
 
+/* What stands in the score list of a round that is over, before it is emptied: the last
+ * word, kills after the end included. tools/scoreboard_check.py holds the players' lists
+ * against it. */
+static void log_scoreboard(void)
+{
+    const unsigned long long at = (unsigned long long)bc_wall_ms();
+    for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+        const int slot = bc_player_slot_of(&g_player_ids, id);
+        const bc_gone_score_t *gone = &g_gone_scores[id];
+        const bool here = slot > 0 && g_peers.peers[slot].state >= PEER_LOBBY;
+        if (!here && !gone->listed) continue;
+        LOG_INFO("score", "at=%llu player=%d kills=%d deaths=%d points=%d", at, (int)id,
+                 (int)(here ? g_player_kills[slot] : gone->kills),
+                 (int)(here ? g_player_deaths[slot] : gone->deaths),
+                 (int)(here ? g_player_scores[slot] : gone->score));
+    }
+    for (int team = 0; g_team_mode && team < 2; team++)
+        LOG_INFO("score", "at=%llu team=%d kills=%d points=%d", at, team,
+                 (int)g_team_kills[team], (int)g_team_scores[team]);
+}
+
 static void reset_round_for_restart(void)
 {
+    if (g_game_ended) log_scoreboard();
     memset(g_player_scores, 0, sizeof(g_player_scores));
     memset(g_player_kills, 0, sizeof(g_player_kills));
     memset(g_player_deaths, 0, sizeof(g_player_deaths));
