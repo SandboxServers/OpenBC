@@ -2319,10 +2319,34 @@ QUIET_BESIDE = 2    # fights beside it on a quiet PC: one drawn and one undrawn
 DRAWN_HALT_MS = 1000    # in the scene's steps, on a quiet PC; 500 to this is named
 
 
-def step_halts(folder):
+# A game that joins while the scene runs loads inside it, and stalls there. Agreed on 30 Dec
+# after such stalls were seen and before any result of those runs was read: one stall in a
+# "join" step is left out of the halts, in runs flown from then on.
+JOIN_LOAD_SINCE = 1798662100
+JOIN_LOAD_MS = 2000     # the longest that is left out
+
+
+def join_load(steps, spans, n, game):
+    """Whether this line of frames is a joining game's load: wholly inside a "join" step,
+    no longer than JOIN_LOAD_MS, and the picture steady again before the next step."""
+    start, end, line = spans[n]
+    if not DRAWN_HALT_MS < line[6] <= JOIN_LOAD_MS:
+        return False
+    for i, step in enumerate(steps):
+        if str(step.get("what", "")).startswith("join ") \
+                and step["began"] <= start and end <= step["ended"]:
+            following = steps[i + 1]["began"] if i + 1 < len(steps) else step["ended"]
+            return any(a >= end and b <= following and x[6] <= DRAWN_HALT_MS
+                       and (game == "server" or x[1] * 1000 / x[0] >= PICTURES)
+                       for a, b, x in spans[n + 1:] if len(x) > 6)
+    return False
+
+
+def step_halts(folder, loads=None):
     """The longest halt of each game from the scene's first step to its last, from the
     .frames files; None if they cannot tell. A game's first log line is written as its
-    first line of frames ends."""
+    first line of frames ends. loads: a dict to take the joining games' loads, {game: ms},
+    which are then left out of what is returned."""
     steps, _ = load(folder)
     if not steps or not steps[0].get("began") or not steps[-1].get("ended"):
         return None
@@ -2347,12 +2371,17 @@ def step_halts(folder):
                         until = min(until, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
-        worst, last = None, at
-        for i, line in enumerate(lines):
-            end = at + line[0] / 1000
-            if i >= LOADING and len(line) > 6 and end > began and at < ended:
-                worst = line[6] if worst is None else max(worst, line[6])
-            at = last = end
+        worst, spans = None, []
+        for line in lines:
+            spans.append((at, at + line[0] / 1000, line))
+            at += line[0] / 1000
+        last = at
+        for i, (start, end, line) in enumerate(spans):
+            if i >= LOADING and len(line) > 6 and end > began and start < ended:
+                halt = line[6]
+                if loads is not None and game not in loads and join_load(steps, spans, i, game):
+                    loads[game], halt = halt, 0
+                worst = halt if worst is None else max(worst, halt)
         # A log that stops before the scene does says nothing of the rest of it.
         if worst is None or last < until - 1.0:
             return None
@@ -2431,19 +2460,22 @@ def drawn_baseline(about, folder=None, machine="this-pc"):
     reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
     scene = str(about.get("scene", "")).split(" ")[0]
     whole = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    loads = {} if about.get("began", 0) >= JOIN_LOAD_SINCE else None
     beside = about.get("fights beside")
     quiet = isinstance(beside, int) and beside <= QUIET_BESIDE
     if quiet:
         halts, where = whole, "the whole flight"
         if folder and not joining_measured(scene):
-            inside = step_halts(folder) or {}
+            inside = step_halts(folder, loads) or {}
             timed = {g for g, h in (about.get("halt ms") or {}).items() if h is not None}
             if not inside or not timed <= set(inside):
                 return None         # a game's steps cannot be told of
             halts, where = list(inside.values()), "the scene's steps"
         if halts and max(halts) <= DRAWN_HALT_MS:
             named = ", over 500: name it with the proof" if max(halts) > HALT_MS else ""
-            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}"
+            left = "".join(f", join load left out: {game} {ms} ms"
+                           for game, ms in sorted((loads or {}).items()))
+            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}{left}"
         if halts:
             return None
     with open(LIMITS, encoding="utf-8") as f:
@@ -2634,6 +2666,11 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     for run, x in zip(names, about):
         if x and (why := untrusted(x, run, paired=True)):
             return refuse(f"{why} in {run}")
+    for run, x in zip(names, about):    # a longer load on one server is a finding
+        why = x and x.get("machine trusted") is False \
+            and drawn_baseline(x, run, x.get("machine"))
+        if why and "join load" in why:
+            print(f"note: {run} ({x.get('server')}): {why[why.index('join load'):]}")
     lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
     if lone and len({x.get("machine") for x in about if x}) > 1:
         return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
