@@ -12,11 +12,11 @@ const END = {crashed: '▲ crashed', refused: 'said Cancel and went back', left:
 const shot = x => x == null ? 'not known' : `${n0(x.torpedo)} and ${n0(x.pulse)}`;
 const short = r => r.id.replace(/-(ours|original)-client/, '');
 const flew = r => r.games.filter(g => g.line.length > 1);
-const here = () => { const id = decodeURIComponent(location.hash.split('/')[1] || ''); return R.d.runs.find(r => r.id === id) || R.d.runs[0]; };
+const here = () => { const id = decodeURIComponent(location.hash.split('/')[1] || ''); return R.all.find(r => r.id === id) || R.d.runs[0]; };
 
 async function load() {
   R.at = Date.now();
-  try { R.d = await api('api/realgames'); R.error = ''; } catch (e) { R.error = e.message; }
+  try { const d = await api('api/realgames'); R.all = d.runs; d.runs = d.runs.filter(r => flew(r).length); R.d = d; R.error = ''; } catch (e) { R.error = e.message; }
   draw();
 }
 // One sentence a game: what became of its count.
@@ -68,7 +68,7 @@ function html() {
   return panel('', 'The original games in a fight', null, `<p>The original game has a fault: every torpedo and every pulse shot uses up a little of a reserve that never comes back, and when it’s gone, the game crashes. This is how far each game got.</p>
       <p>${games.map(sentence).join('<br>') || 'No game of this test got as far as a fight.'}</p>${games.some(g => g.ships_left) ? '<p class="faint">Why a lost ship costs something: when the new ship comes in, the game uses up about one for every shot in the air just then. Shown in two test flights: with nobody firing it cost nothing, with 60 captains firing about 80 to 110 each time. The fix doesn’t cause it; without it a new ship cost more.</p>' : ''}${games.length ? chart(r) : ''}`)
     + panel('', 'Game by game', null, table(r) + `<p class="faint" style="margin-bottom:1.5em">Test ${esc(short(r))}, ${esc(new Date(r.began * 1000).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}))}, on ${r.server === 'ours' ? 'our server' : 'the original server'}${r.build ? `, build ${esc(r.build)}` : ''}, ${r.drawn ? 'drawn' : 'without a picture'}. The reserve is measured inside each game, once a second. One test is one test: it takes several to call the fix proven.</p>`)
-    + panel('', 'Other tests', null, `${more}${list(runs.slice(0, 6), r)}${runs.length > 6 ? det('rg:more', 'fold', plural(runs.length - 6, 'older one'), list(runs.slice(6), r)) : ''}`);
+    + panel('', 'Other tests', null, `${more}${list(runs.slice(0, 6), r)}${runs.length > 6 ? det('rg:more', 'fold', plural(runs.length - 6, 'older one'), list(runs.slice(6), r)) : ''}${R.all.length > runs.length ? det('rg:none', 'fold', `${plural(R.all.length - runs.length, 'attempt')} in which no game got in`, list(R.all.filter(o => !runs.includes(o)), r)) : ''}`);
 }
 const list = (runs, r) => `<div class="scroll"><table><tbody>${runs.map(o => `<tr${o === r ? ' aria-current="true"' : ''}><td><a href="#realgames/${encodeURIComponent(o.id)}" data-f="rg:${esc(o.id)}">${esc(short(o))}</a></td><td>${esc(new Date(o.began * 1000).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}))}</td><td>${plural(flew(o).length, 'game')}</td><td>${(n => n ? `▲ ${n} crashed` : 'none crashed')(o.games.filter(g => g.why === 'crashed').length)}</td></tr>`).join('')}</tbody></table></div>`;
 function after() {
