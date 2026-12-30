@@ -90,7 +90,7 @@ TGPlayerList, required for scoreboard display.
 player to that client. Wire format: 18 bytes (factory 0x0866, event 0x008000F1, src=0,
 tgt=ship_obj_id, wire_peer_id).
 
-See [delete-player-ui-wire-format.md](../wire-formats/delete-player-ui-wire-format.md).
+See [delete-player-ui-wire-format.md](../../wire-formats/delete-player-ui-wire-format.md).
 
 ---
 
