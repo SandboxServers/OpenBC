@@ -475,9 +475,9 @@ static u8 where_people_are(bot_t *b, const bc_ship_class_t *cls, bc_vec3_t *star
         const bc_vec3_t way = {
             (f32)(bot_mind_roll(&b->mind, 201) - 100), (f32)(bot_mind_roll(&b->mind, 201) - 100),
             (f32)(bot_mind_roll(&b->mind, 61) - 30) + 0.5f };
-        const f32 far = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
+        const f32 away = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
         const bc_vec3_t spot = bc_vec3_add((bc_vec3_t){ at[0], at[1], at[2] },
-                                           bc_vec3_scale(bc_vec3_normalize(way), far));
+                                           bc_vec3_scale(bc_vec3_normalize(way), away));
         if (!bc_world_is_free(&g_map, (u8)place, spot, cls->radius)) continue;
         *start = spot;
         return (u8)place;
