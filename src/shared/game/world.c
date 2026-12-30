@@ -389,11 +389,11 @@ const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t fro
 
 /* --- Places --- */
 
-bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+bool bc_world_is_free(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
-        if (b->place == 0 && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
+        if (b->place == place && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
     }
     return true;
 }

@@ -2383,6 +2383,17 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
 }
 
+/* The place a new ship starts in. Players' are all in the first; captains start where
+ * people are, which with every map at once can be another. */
+static u8 place_of_create(const u8 *payload, int len)
+{
+    int at = 47;                                    /* the ship's name, then the region */
+    if (at < len) at += 1 + payload[at];
+    if (at >= len || at + 1 + payload[at] > len) return 0;
+    const int place = bc_world_place(&g_world, (const char *)payload + at + 1, payload[at]);
+    return place > 0 ? (u8)place : 0;
+}
+
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
                                     const u8 *payload, int payload_len)
 {
@@ -3443,6 +3454,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                              (u8)peer_slot, team_id);
                 bc_ship_shuffle_clocks(&peer->ship);
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
+                peer->ship.place = place_of_create(payload, payload_len);
                 peer->class_index = cidx;
                 peer->has_ship = true;
                 peer->data_checksum_seen = 0;

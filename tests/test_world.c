@@ -345,7 +345,7 @@ TEST(no_ship_dies_where_it_starts)
                 g_ship.pos = (bc_vec3_t){ (f32)(n % 21 * 10 - 100),
                                           (f32)(n / 21 % 21 * 10 - 100),
                                           (f32)(n / 441 * 10 - 100) };
-                if (!bc_world_is_free(&g_maps[m], g_ship.pos, cls->radius)) continue;
+                if (!bc_world_is_free(&g_maps[m], 0, g_ship.pos, cls->radius)) continue;
                 starts++;
                 ASSERT(bc_world_touched(&g_maps[m], &g_ship, cls) == NULL);
                 f32 shields, hull;

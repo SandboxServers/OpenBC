@@ -42,6 +42,9 @@
 #define UPDATE_MS         125      /* a stock client sends 8 a second */
 #define FULL_UPDATE_MS    1000
 #define FIRST_SPAWN_MS    1500     /* after the mission starts */
+#define TOGETHER_MS       1000u    /* between two maps that are there at once, at most */
+#define NEAR_LEAST        60    /* a captain that starts where somebody is, from them */
+#define NEAR_MOST         110
 #define RESTART_SPAWN_MS  2000
 #define REPORT_MS         125      /* a stock client scraping another ship */
 /* The push between ships in contact goes by the length of a frame, and hurts
@@ -81,6 +84,9 @@ typedef struct {
     int  deck[BC_MAX_SHIPS];  /* with --deck: the ships, shuffled */
     int  dealt;               /* of them */
     int  deck_side;           /* the side the deck was made for */
+    int  systems[BC_MAX_PLACES];    /* the maps it was told together, its own last: */
+    int  system_count;              /* more than one with the server's --all-maps */
+    u32  system_ms;
     bool cloak_told;          /* the cloak as the last full update had it */
     int  shown_move;
     u64  died_trace;            /* of the packet that showed its ship lost */
@@ -220,6 +226,12 @@ static bot_obstacle_t as_obstacle(const bot_t *b, const rc_ship_t *s, u32 now)
 
 static bc_world_t g_map;         /* of the system being played; empty without data */
 
+/* The region this bot's ship is in, "" without data. */
+static const char *here(const bot_t *b)
+{
+    return bc_world_place_name(&g_map, b->ship.st.place);
+}
+
 /* The ship it was told to go for. Otherwise that of whoever gave the order, else
  * the nearest one not ours; a bot that attacks goes for any enemy, ours too. */
 static const rc_ship_t *pick_target(const bot_t *b)
@@ -229,7 +241,7 @@ static const rc_ship_t *pick_target(const bot_t *b)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         if (!s->present || s->exploding || s->id == b->ship.st.object_id) continue;
-        if (rc_elsewhere(s, g_map.name)) continue;      /* not followed through a warp */
+        if (rc_elsewhere(s, here(b))) continue;      /* not followed through a warp */
         if (b->target[0]) {
             if (bot_same_word(s->name, b->target)) return s;
             continue;
@@ -259,6 +271,19 @@ static void on_torpedo(bot_t *b, const u8 *payload, int len)
         if (s->present && ev.shooter_id > s->id && ev.shooter_id - s->id < RESPAWN_ID_STEP)
             bot_mind_threat(&b->mind, (bc_vec3_t){ s->pos[0], s->pos[1], s->pos[2] });
     }
+}
+
+/* A map it was told. Those that come at once are all there together; one that comes
+ * later is that of a new round, and the only one. */
+static void note_system(bot_t *b, int system, u32 now)
+{
+    if (b->system_count && now - b->system_ms > TOGETHER_MS) b->system_count = 0;
+    b->system_ms = now;
+    int n = 0;
+    for (int i = 0; i < b->system_count; i++)
+        if (b->systems[i] != system) b->systems[n++] = b->systems[i];
+    if (n < BC_MAX_PLACES) b->systems[n++] = system;
+    b->system_count = n;
 }
 
 static void take_message(void *ctx, const u8 *payload, int len)
@@ -295,6 +320,7 @@ static void take_message(void *ctx, const u8 *payload, int len)
         b->spawn_due = false;
         return;
     }
+    if (payload[0] == BC_MSG_MISSION_INIT && len >= 3) note_system(b, payload[2], now);
     if (payload[0] == BC_MSG_MISSION_INIT && b->spawns == 0) {
         b->spawn_due = true;
         b->spawn_at_ms = now + FIRST_SPAWN_MS;
@@ -398,20 +424,65 @@ static void track_world(void)
 
 /* --- One bot --- */
 
+/* The map to play, its own places first; with every map at once the others' after it. */
+static void load_maps(const bot_t *b, int system)
+{
+    static int loaded, others;
+    const int more = b->system_count > 1 ? b->system_count - 1 : 0;
+    if (loaded == system && others == more) return;
+    loaded = system;
+    others = more;
+    bool damaged;                       /* it is empty then, as without data */
+    if (!bc_world_load(&g_map, g_data, system, &damaged)) return;
+    for (int i = 0; i < b->system_count; i++)
+        if (b->systems[i] != system && !bc_world_add(&g_map, g_data, b->systems[i], &damaged) &&
+            damaged) {
+            bc_world_load(&g_map, g_data, system, &damaged);    /* then only its own */
+            return;
+        }
+}
+
 /* Move a bot that nobody gave a place out of a planet, a sun or a rock. The whole row
  * is the step, so that no two bots end up in one place. */
-
-static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
+static void find_start(bot_t *b, const bc_ship_class_t *cls)
 {
-    static int loaded;
-    if (loaded != system) {
-        loaded = system;
-        bool damaged;                   /* it is empty then, as without data */
-        bc_world_load(&g_map, g_data, system, &damaged);
-    }
     if (b->placed) return;
-    for (int i = 0; i < 100 && !bc_world_is_free(&g_map, b->start, cls->radius); i++)
+    for (int i = 0; i < 100 && !bc_world_is_free(&g_map, 0, b->start, cls->radius); i++)
         b->start.x -= (f32)(g_bot_count * g_spacing);
+}
+
+/* With every map at once a captain starts where people are, each of them as likely as
+ * the next: the place, and in *start a free spot near that person. 0 is where everybody
+ * starts, and *start is left alone. */
+static u8 where_people_are(bot_t *b, const bc_ship_class_t *cls, bc_vec3_t *start)
+{
+    if (!g_mind || b->placed || b->system_count < 2) return 0;
+    const rc_ship_t *people[RC_MAX_SHIPS];
+    int count = 0;
+    for (int i = 0; i < RC_MAX_SHIPS; i++) {
+        const rc_ship_t *s = &b->world.ships[i];
+        if (s->present && !s->exploding && s->team != 0xFF && !is_our_slot(s->owner))
+            people[count++] = s;
+    }
+    if (!count) return 0;
+    const rc_ship_t *who = people[bot_mind_roll(&b->mind, count)];
+    const bool warping = strcmp(who->region, "warp") == 0;
+    const char *region = warping ? who->bound : who->region;
+    const f32 *at = warping ? who->arrives : who->pos;
+    const int place = bc_world_place(&g_map, region, (int)strlen(region));
+    if (place <= 0) return 0;
+    for (int i = 0; i < 100; i++) {
+        const bc_vec3_t way = {
+            (f32)(bot_mind_roll(&b->mind, 201) - 100), (f32)(bot_mind_roll(&b->mind, 201) - 100),
+            (f32)(bot_mind_roll(&b->mind, 61) - 30) + 0.5f };
+        const f32 far = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
+        const bc_vec3_t spot = bc_vec3_add((bc_vec3_t){ at[0], at[1], at[2] },
+                                           bc_vec3_scale(bc_vec3_normalize(way), far));
+        if (!bc_world_is_free(&g_map, (u8)place, spot, cls->radius)) continue;
+        *start = spot;
+        return (u8)place;
+    }
+    return 0;
 }
 
 /* The next ship of the captain's deck, not one another of this program's is flying. */
@@ -451,7 +522,11 @@ static void spawn(bot_t *b, u32 now)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, b->class_index);
     u8 msg[512];
     const int sys = b->net.system_index;
-    find_start(b, cls, sys);
+    load_maps(b, sys);
+    find_start(b, cls);
+    bc_vec3_t wanted = b->start;
+    const u8 place = where_people_are(b, cls, &wanted);
+    const char *region = bc_world_place_name(&g_map, place);
 
     rc_ship_t *old = own_ship(b);
     if (old) old->present = false;
@@ -467,12 +542,13 @@ static void spawn(bot_t *b, u32 now)
     bot_obstacle_t there[RC_MAX_SHIPS];
     int ships = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++)
-        if (b->world.ships[i].present && !rc_elsewhere(&b->world.ships[i], g_map.name))
+        if (b->world.ships[i].present && !rc_elsewhere(&b->world.ships[i], region))
             there[ships++] = as_obstacle(b, &b->world.ships[i], now);
-    bc_vec3_t start = bot_start_clear(b->start, bot_hull_reach(cls), there, ships);
+    bc_vec3_t start = bot_start_clear(wanted, bot_hull_reach(cls), there, ships);
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
                   start);
+    b->ship.st.place = place;
     if (b->team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)b->team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
@@ -493,7 +569,8 @@ static void spawn(bot_t *b, u32 now)
     bot_mind_new_ship(&b->mind);
     b->cloak_told = false;
 
-    int n = bot_build_spawn(&b->ship, b->net.name, bot_region(&g_map, sys), msg, sizeof(msg));
+    int n = bot_build_spawn(&b->ship, b->net.name, region[0] ? region : bot_region(&g_map, sys),
+                            msg, sizeof(msg));
     if (n < 0 || !bot_client_send(&b->net, msg, n, true)) {
         LOG_ERROR("bot", "%s: could not send the ship", b->net.name);
         b->spawn_at_ms = now + 1000;
@@ -513,9 +590,10 @@ static void spawn(bot_t *b, u32 now)
     b->update_ms = now - UPDATE_MS;
     b->full_ms = now - FULL_UPDATE_MS;
     b->shown_hull = 100;
-    LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f), player %d",
+    LOG_INFO("bot", "%s: %s 0x%08X at (%.0f, %.0f, %.0f)%s%s, player %d",
              b->net.name, cls->name, (unsigned)id, (double)start.x,
-             (double)start.y, (double)start.z, b->net.slot);
+             (double)start.y, (double)start.z, place ? " in " : "", place ? region : "",
+             b->net.slot);
 }
 
 static void emit(void *ctx, const u8 *msg, int len)
@@ -583,7 +661,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     f32 hull;
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present || s == me || s->exploding || rc_elsewhere(s, g_map.name)) continue;
+        if (!s->present || s == me || s->exploding || rc_elsewhere(s, here(b))) continue;
         bot_obstacle_t at = as_obstacle(b, s, now);
         bot_contact_t *c = &others[count++];
         c->ship.object_id = s->id;
@@ -634,7 +712,7 @@ static int seen_ships(bot_t *b, u32 now, bot_seen_t *seen)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         if (!s->present || s->exploding || s->id == b->ship.st.object_id ||
-            rc_elsewhere(s, g_map.name)) continue;
+            rc_elsewhere(s, here(b))) continue;
         bot_obstacle_t at = as_obstacle(b, s, now);
         bot_seen_t *x = &seen[count++];
         x->name = s->name;
@@ -727,7 +805,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
     int count = 0;
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
-        if (!s->present || s == me || rc_elsewhere(s, g_map.name) ||
+        if (!s->present || s == me || rc_elsewhere(s, here(b)) ||
             (s->exploding && now - b->died_ms[i] > s->burn_ms)) continue;
         around[count++] = as_obstacle(b, s, now);
     }
@@ -747,7 +825,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
     for (int i = 0; i < RC_MAX_SHIPS; i++) {
         const rc_ship_t *s = &b->world.ships[i];
         bool wreck_gone = s->exploding && now - b->died_ms[i] > s->burn_ms;
-        if (!s->present || wreck_gone || s == me || rc_elsewhere(s, g_map.name)) {
+        if (!s->present || wreck_gone || s == me || rc_elsewhere(s, here(b))) {
             b->touching[i] = false;
             continue;
         }

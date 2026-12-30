@@ -109,6 +109,6 @@ const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t fro
                                 bc_vec3_t to, bool rocks_only, bc_vec3_t *point);
 
 /* Would the game put a new ship of this size here, in the place players start in? */
-bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+bool bc_world_is_free(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius);
 
 #endif /* OPENBC_WORLD_H */
