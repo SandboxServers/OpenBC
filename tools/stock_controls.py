@@ -714,7 +714,7 @@ def run(a):
                     output=f"openbc-server{again}.exe.out")
 
             if "warn_at" in setup:          # the warnings early, for pictures
-                os.environ["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
+                env["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
             process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
@@ -816,6 +816,10 @@ def run(a):
                 if words[1] == "kill":      # a kill's line beside it
                     game_clock.sleep(1)
                     sides["beta"].act("selfdestruct", 3)
+                for game in sides.values():     # a minimized window has no picture
+                    game.window.bring_up()
+                    game.window.minimize = False
+                game_clock.sleep(3)
                 for n in range(8):
                     game_clock.sleep(1.5)
                     for who, game in sides.items():
