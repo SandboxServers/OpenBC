@@ -16,7 +16,7 @@ originals fall into two clear groups (Fisher's exact test, both counts written o
 Under ALPHA the set is DIFFERENT, to be confirmed by a second set: with many scenes and
 many readings a few fall under it by chance. A second
 set is new runs of ours: with --first naming the first set's runs, both sides, one whose ours holds any of
-its ours is NO COMPARISON. The originals may be the same ones; how many are is said, since
+its ours is NO COMPARISON (with --pilot-proof, ours are the new pilot's runs). The originals may be the same ones; how many are is said, since
 an odd one among them weighs in both sets. Else, where the original itself does both
 and either side has fewer than LEAST runs, the set is UNDECIDED and not MATCHED.
 
@@ -298,9 +298,16 @@ def main():
         if not first:
             sys.exit(__doc__)
     if pilot_proof:     # every run goes in, a failed one of the new side tells too
+        why = repeated(first, rest)     # a second set of the new pilot's, as of ours
+        if why:
+            print(f"{grader.NO_COMPARISON}: {why}")
+            return
         word, lines = __import__("pilot_proof").judge(args[:cut], rest)
         print(*lines, sep="\n")
-        print(f"{word}: pilot proof by shares")
+        before = set().union(*map(identities, first))
+        print(f"{word}: pilot proof by shares"
+              + (f"; {sum(bool(identities(f) & before) for f in args[:cut])} of the {cut} old "
+                 "runs were in the first set too" if first else ""))
         return
     originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:

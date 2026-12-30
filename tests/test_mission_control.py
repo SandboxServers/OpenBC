@@ -766,12 +766,28 @@ class Door(unittest.TestCase):
             self.assertRegex(ask(address), 'answered: .* 200 ')
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
-        for size in ('9999', '99999999999', '-5', 'x'):
-            with socket.create_connection(self.server.server_address, timeout=8) as c:
-                began = time.monotonic()
-                c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
-                self.assertIn(b' 403 ', c.recv(100))
-                self.assertLess(time.monotonic() - began, 5)
+        """The server would wait ten minutes for it here, so an answer within two shows that it does not. How
+        long it does wait is the next test's: a busy build machine took more than 5 s for its 2."""
+        with unittest.mock.patch.object(web.Handler, 'timeout', 600):
+            for size in ('9999', '99999999999', '-5', 'x'):
+                with self.subTest(size=size), socket.create_connection(self.server.server_address, timeout=120) as c:
+                    c.sendall(f'POST /api/act HTTP/1.0\r\nHost: evil.example\r\nContent-Length: {size}\r\n\r\nabc'.encode())
+                    self.assertIn(b' 403 ', c.recv(100))
+
+    def test_how_long_a_body_is_waited_for(self):
+        for each, reads in ((0.5, 4), (0, 1 << 20)):                    # a trickle: 2 s of it; a flood: a megabyte
+            clock, waits, got = [100.0], [], []
+
+            def read1(most):
+                clock[0] += each
+                got.append(1)
+                return b'a'
+            asker = unittest.mock.Mock(unread=99999999999, timeout=600)
+            asker.connection.settimeout, asker.rfile.read1 = waits.append, read1
+            with unittest.mock.patch.object(web.time, 'monotonic', lambda: clock[0]):
+                web.Handler.drain(asker)
+            self.assertEqual((len(got), asker.unread, waits[-1]), (reads, 0, 600))
+            self.assertLessEqual(max(waits[:-1]), 2)
 
     def test_no_path_of_this_pc_without_sign_in(self):
         data = self.ask('GET', '/api/state')[1]
