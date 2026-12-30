@@ -1907,10 +1907,31 @@ def Came(sWhat, pObject, pEvent):
 g_iProfiled = 0
 
 
+# The calls are kept and only their sum is logged: the log holds too little for each.
+g_lStack = []
+g_dSpans = {}
+g_iLast = 0
+
+
 def Profiler(pFrame, sEvent, pArg):
     import sys
+    global g_iLast
+    iCount = sys.getrefcount(None)
     pCode = pFrame.f_code
-    Log("profile", sEvent, pCode.co_filename, pCode.co_name, sys.getrefcount(None))
+    if sEvent == "call":
+        if not g_lStack:
+            Span("(no script running)", iCount - g_iLast)
+        g_lStack.append((string.split(pCode.co_filename, "\\")[-1] + ":" + pCode.co_name, iCount))
+    elif sEvent == "return" and g_lStack:
+        sName, iStart = g_lStack.pop()
+        if not g_lStack:
+            Span(sName, iCount - iStart)
+            g_iLast = iCount
+
+
+def Span(sName, iChange):
+    lSum = g_dSpans.get(sName, [0, 0])
+    g_dSpans[sName] = [lSum[0] + 1, lSum[1] + iChange]
 
 
 def Made(pObject, pEvent):
@@ -1920,7 +1941,9 @@ def Made(pObject, pEvent):
     if g_iProfiled < string.atoi(Order("profile", "0")) and pThing.IsTypeOf(App.CT_TORPEDO):
         g_iProfiled = g_iProfiled + 1
         import sys
-        Log("profile", "on", "", "", sys.getrefcount(None))
+        global g_iLast
+        del g_lStack[:]
+        g_iLast = sys.getrefcount(None)
         sys.setprofile(Profiler)
 
 
@@ -1944,6 +1967,11 @@ def TorpedoIn(pObject, pEvent):
     if Order("profile", ""):
         import sys
         sys.setprofile(None)
+        if g_dSpans:
+            Span("(no script running)", sys.getrefcount(None) - g_iLast)
+            for sName in g_dSpans.keys():
+                Log("profile", sName, g_dSpans[sName][0], g_dSpans[sName][1])
+            g_dSpans.clear()
     Came("torpedo in", pObject, pEvent)
 
 
