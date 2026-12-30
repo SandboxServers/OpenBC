@@ -180,6 +180,7 @@ class StockGame:
         self.options = options
         self.launcher = os.path.abspath(launcher) if launcher else None
         self.orders = orders
+        self.bare = False           # set before it starts: none of our scripts in it
         self.settings = settings or {}  # lines of options.cfg for as long as it runs
         self.were = {}
         self.log = open(log, "w", encoding="utf-8")
@@ -253,9 +254,15 @@ class StockGame:
             write_whole(path, named)
         if self.settings:
             self.were = set_options(path, self.settings)
-        shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
-        shutil.copy(os.path.join(os.path.dirname(PILOT), "CountNones.py"),
-                    os.path.join(self.folder, "scripts"))
+        if self.bare:       # as a player has it: no script of ours, the copy's own gone
+            for name in ("Local.py", "Local.pyc", "CountNones.py", "CountNones.pyc"):
+                path = os.path.join(self.folder, "scripts", name)
+                if os.path.exists(path):
+                    os.remove(path)
+        else:
+            shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+            shutil.copy(os.path.join(os.path.dirname(PILOT), "CountNones.py"),
+                        os.path.join(self.folder, "scripts"))
         if capturing(self.launcher):
             self.orders.update(trace=1, often=1)
         self.order()

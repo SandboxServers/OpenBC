@@ -614,7 +614,30 @@ def run(a):
             for each in [game, *(x for x in games if x.role == "dedi")]:
                 each.window.put_away()
 
+    def bare_join():
+        """The game with nothing of ours in it but its command line, looked at from
+        outside: whether it goes on working. The run ends with that."""
+        stock_lab.MINIMIZE = True
+        alpha = stock_lab.client(a.lab, log_of("Alpha"), None, copy=a.copy, name="Alpha")
+        alpha.bare = True
+        start(alpha)
+        with open(path("bare.txt"), "w", encoding="ascii") as out:
+            out.write("seconds\tprocessor s\tworking set MB\n")
+            began = time.monotonic()
+            while time.monotonic() - began < 90:
+                time.sleep(3)
+                alpha.window.update()
+                used = use_of(alpha.process.pid)
+                if used is None:
+                    out.write("%.0f\tgone\n" % (time.monotonic() - began))
+                    break
+                out.write("%.0f\t%.2f\t%d\n" % (time.monotonic() - began, used[1], used[0] >> 20))
+                out.flush()
+        raise SystemExit("looked at a bare join")
+
     def join_alpha():
+        if setup.get("bare"):
+            bare_join()
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         flying = alpha.state("flying", patience)
         if setup.get("hang dump"):      # a look inside, stuck or not

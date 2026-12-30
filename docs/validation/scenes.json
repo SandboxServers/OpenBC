@@ -59698,5 +59698,57 @@
      }
     ]
    }
+  ],
+  "crowd120bare": [
+   {
+    "version": 1,
+    "about": "120 captains: a game with nothing of ours in it joins, drawn and minimized; looked at from outside. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 120,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "why": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "patience": 90,
+     "bare": 1
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
