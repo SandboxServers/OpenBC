@@ -153,6 +153,8 @@ function capPanel() {
   if (S.campaign?.held) body += `<p class="note warn">‖ The pairs campaign is held, so it queues nothing here. ${btn('release', 'pairs_campaign', {on: true})}</p>`;
   const mods = [[all.filter(j => j.state === 'run' && j.modded).length, 'flying'], [queued.filter(j => j.modded).length, 'waiting'], [f.hour_modded, 'ended, last hour']].filter(x => x[0]);
   if (mods.length) body += `<p class="note"><span class="warn">With a mod:</span> ${mods.map(([n, w]) => `${n} ${w}`).join(' · ')}. Counted above, but never as proof about the stock game.</p>`;
+  const room = S.farm?.room;
+  if (room?.state) body += `<p class="${room.state === 'stop' ? 'bad' : 'note'}">Drive ${esc(room.drive)} has ${esc(room['free gb'])} GB free: ${room.state === 'stop' ? 'no recording is taken and no fight starts' : 'below 15 GB no recording is taken and no fight starts'}</p>`;
   body += stuckLines(S.farm?.stuck || []);
   if (idle.length) body += `<p class="dim note">Empty seats on ${idle.length === 1 ? esc(idle[0]) : idle.length + ' machines'}: nothing is queued for them.</p>`;
   body += '<p class="faint note">Drawn: the game shows its picture. Headless: no picture, normal speed. Accelerated: no picture, faster than normal.</p>';

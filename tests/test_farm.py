@@ -5,6 +5,7 @@ import argparse
 import glob
 import json
 import os
+import pathlib
 import shutil
 import socket
 import subprocess
@@ -806,6 +807,94 @@ def test_two_uploads_two_folders():
             os.path.join(out, "t0-r2", "run.json")), said
 
 
+def test_a_large_recording_comes_in_parts():
+    was = worker.PART
+    worker.PART = 1000
+    try:
+        with Round() as r:
+            out = r.submit({})
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+            packed = pathlib.Path(r.tmp, "run.zip")
+            with zipfile.ZipFile(packed, "w") as z:
+                z.writestr("run.json", "{}")
+                z.writestr("big.bin", os.urandom(4500))
+            # half of it is there already, as after a connection that broke
+            half = pathlib.Path(r.tmp, "half")
+            half.write_bytes(packed.read_bytes()[:1000])
+            total = packed.stat().st_size
+            w.scheduler.ask("POST", f"/v1/part/t-0/1/0-{total}", half)
+            w.send("t-0", 1, packed)
+            with open(os.path.join(out, "t0", "big.bin"), "rb") as f:
+                with zipfile.ZipFile(packed) as z:
+                    assert f.read() == z.read("big.bin")
+            assert not [n for n in os.listdir(r.farm.path("tmp")) if n.startswith("part-")]
+    finally:
+        worker.PART = was
+
+
+def test_large_server_telemetry_stays_on_the_machine():
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            out = os.path.join(folder, "results", "t-0", "try1")
+            os.makedirs(out)
+            for name, size in (("telemetry-server-0.jsonl.zst", 101), ("server.log", 500)):
+                with open(os.path.join(out, name), "wb") as f:
+                    f.write(b"x" * size)
+            assert w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+            assert sorted(os.listdir(out)) == ["TELEMETRY-HELD.txt", "server.log"]
+            kept = os.path.join(folder, "held", "t-0", "try1-telemetry-server-0.jsonl.zst")
+            assert os.path.getsize(kept) == 101
+    finally:
+        worker.HELD = was
+
+
+def test_a_large_upload_hears_that_it_is_not_wanted():
+    with Round() as r:
+        r.submit({})
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+        packed = pathlib.Path(r.tmp, "run.zip")
+        packed.write_bytes(os.urandom(20 << 20))
+        r.farm.queue["t-0"]["note"] = "cancelled"
+        try:
+            w.scheduler.ask("POST", "/v1/result/t-0/1", packed)
+            raise AssertionError("taken")
+        except urllib.error.HTTPError as error:
+            assert error.code == 404, error.code
+
+
+def test_a_kept_recording_does_not_stop_the_machine():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        for name in ("t-0", "t-1"):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(b"x" * 2_000_000)
+        assert w.waiting_mb() == 4
+        open(os.path.join(folder, "results", "t-0", "refused.json"), "w").close()
+        assert w.waiting_mb() == 2
+
+
+def test_a_recording_not_taken_is_said_once():
+    with Round() as r:
+        r.submit({})
+        r.farm.take_in()
+        said = []
+        r.farm.log = said.append
+        r.farm.turn_down("t-0", "too large")
+        r.farm.turn_down("t-0", "too large")
+        assert len(said) == 1 and said[0].startswith("ALARM"), said
+        assert any("too large" in s["why"] for s in r.farm.status()["stuck"])
+
+
 def test_unsigned_errors_say_nothing():
     """An error anybody could have sent does not make a worker drop a recording."""
     with Round() as r:
@@ -1555,16 +1644,16 @@ def test_pause_for_one_owner():
         r.submit({}, {"scene": "arcs"}, tag="a")
         r.farm.take_in()
         first, second = r.farm.queue.values()
-        assert r.farm.held_back("kitchen", first)           # names nobody
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # names nobody
         first["pin"] = second["pin"] = "kitchen"
         first["owner"], second["owner"] = "x", "h"
-        assert r.farm.held_back("kitchen", first)           # another's
-        assert not r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # another's
+        assert not r.farm.held_back("kitchen", second, r.farm.paused())
         first.update(state="leased", worker="kitchen")
-        assert r.farm.held_back("kitchen", second)          # one at a time
+        assert r.farm.held_back("kitchen", second, r.farm.paused())          # one at a time
         r.farm.order_pause("kitchen", True, "all")
         first.update(state="done")
-        assert r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", second, r.farm.paused())
 
 
 def test_the_record_says_whether_the_server_told():
@@ -1585,6 +1674,44 @@ def test_the_record_says_whether_the_server_told():
             said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
         # also where the runner wrote no run.json
         assert said == ["no", "asked", "file"], said
+
+
+def test_the_pauses_are_read_once_however_many_jobs():
+    with Round() as r:
+        r.join()
+        r.farm.order_pause("kitchen", True, "crowd", "h")
+        for tag in "abcdefgh":
+            r.submit({}, {"scene": "arcs"}, tag=tag)
+        r.farm.take_in()
+        for record in r.farm.queue.values():
+            record.update(pin="kitchen", owner="x")
+        reads, was = [], r.farm.paused
+        r.farm.paused = lambda: reads.append(1) or was()
+        assert r.farm.next_for("kitchen") is None and len(reads) == 1, reads
+        reads.clear()
+        r.farm.status()
+        assert len(reads) == 1, reads
+
+
+def test_a_full_drive_is_told_and_takes_nothing():
+    was = scheduler.shutil.disk_usage
+    free = [100e9]
+    try:
+        scheduler.shutil.disk_usage = lambda _: argparse.Namespace(free=free[0])
+        with Round() as r:
+            r.join()
+            r.submit({}, {"scene": "arcs"})
+            r.farm.take_in()
+            record = next(iter(r.farm.queue.values()))
+            assert r.farm.drive_room()["state"] == "" and r.farm.fits(record, 4e9)
+            assert r.farm.status()["room"]["state"] == ""
+            free[0] = 39e9
+            assert r.farm.drive_room()["state"] == "warn" and r.farm.fits(record, 4e9)
+            assert not r.farm.fits(record, 13e9), "it would not leave 15 GB"
+            free[0] = 14e9
+            assert r.farm.status()["room"]["state"] == "stop" and not r.farm.fits(record, 0)
+    finally:
+        scheduler.shutil.disk_usage = was
 
 
 def test_no_undrawn_seat_is_told():

@@ -811,6 +811,8 @@ We had filed that under "not ours to mend". It sits in the game on your computer
 
 We flew it six times. Three games with the message saw 32 to 39 new ships come in and never stopped for more than about a quarter of a second. Three games without it all froze.
 
+Since then we've flown three more with the message, three hours each. The longest anybody's game stood still was 2.1 seconds.
+
 It's switched on from the start. We haven't tried it in every mission yet, or with somebody joining halfway through. If you run a server and want the original's way, freeze and all, `--no-fresh-music` turns it off, or `fresh_music = false` in the settings file.
 
 The full house itself is official, too. A server takes up to 16 players if its owner says so. Eight stays the default, as in the original's menu. We flew full games with original clients, and the scores came out the same on every screen.
@@ -909,7 +911,7 @@ It came aboard in three parts, and the last one brought a new front page, every 
 
 > Nobody has run a server on macOS by hand yet either.
 
-## pr 259 | open | 2026-12-30T09:04Z | Good manners
+## pr 259 | merged | 2026-12-30T09:51Z | Good manners
 = Joining should no longer freeze your game, or crash the game of somebody already aboard. Lowered shields cost power as they should, and the right person gets to restart a round.
 
 Good manners matter on a starship, and the first rule is to let people get through the door.
@@ -917,6 +919,8 @@ Good manners matter on a starship, and the first rule is to let people get throu
 If somebody else's ship appeared at just the wrong moment while you were loading, your game tripped over it. Full screen, it picked itself up and went on. In a window it stopped at its error console and waited there for good. It didn't take a crowd: one ship was enough. We went through our recorded joins. Of 25 where a ship turned up at that moment, about half froze. Of nearly 18,000 where none did, not one.
 
 From what we read in the original's code, it sends those ships too. Ours now lets you get in first, and then tells you about all the ships at once.
+
+Then we tried the door again. Twelve joins into a game with 14 computer captains who kept coming back, and three into one with 120. All 15 got in. In 11 of them ships appeared while the player was still loading, the very thing that used to freeze about every second game. And everybody ended up seeing exactly the ships the server had.
 
 The next rule is about introductions. When a new officer steps onto the bridge, you hear who they are first and that they've joined second. The original doesn't always manage that order. Now and then the notice overtakes the introduction, your game looks up somebody it has never heard of, and it crashes. Our server now holds the notice back until your game has the introduction in hand.
 
@@ -928,8 +932,23 @@ And who may restart a round? The player who has been there longest, and never a 
 
 If you run a server, the log now names a player who has left as the one who fired their torpedoes, instead of blaming the server, and it writes down the final score before a new round wipes the board.
 
-> The joins that are to prove the first repair are being flown as we write this. We haven't looked for the same fault in missions that come with mods.
+> We haven't looked for the same fault in missions that come with mods.
 
 > We haven't checked the shield changes in games that drew their picture on a screen, and we haven't tried lowering them from the engineering panel. The original game shows its Restart button only to the host, so on a dedicated server you won't see one.
 
 > In mission control, battles whose server sent us no telemetry can be watched too. Ships are dots there, not arrows, because nobody wrote down which way they were facing.
+
+## pr 260 | open | 2026-12-30T09:54Z | Two steps back
+= Nothing changes in the game. We've got stricter about our own proof, so fewer checks count as passed than yesterday, and the manual got its first corrections.
+
+Every captain knows the report that says all systems green because nobody looked at the lamp.
+
+Most of our test flights happen in the dark: the original game runs, but it doesn't draw a picture. That's faster, and we can fly far more of them. But a game that draws has more to do, and now and then something comes out differently. So each flight in our records now says whether anybody could have seen it. A flight in the dark only counts as proof where we've shown that the picture makes no difference.
+
+Seven checks that we'd called passed didn't survive that rule and are open again. That leaves 73 of 347 closed. Before, it was 79 of 344. We could have kept quiet about it, but then why keep a log?
+
+It isn't all backwards. 167 flights joined the records, 1,123 in all: shields, tractor beams, what a newcomer sees, and what happens when a torpedo hits after the one who fired it has left.
+
+The manual got its first round of red ink, too: 28 corrections, some of them commands that didn't work the way we'd written them. If you tried one and doubted yourself, it was us.
+
+> An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
