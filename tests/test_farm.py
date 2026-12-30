@@ -1192,6 +1192,36 @@ def test_modded_jobs_stay_apart():
         assert w.lab_folder(40, "bcr-1.2.3") != w.lab_folder(40)
 
 
+def test_telemetry_whoever_submits():
+    """The worker switches telemetry on for a flight's programs: in a folder of their own,
+    so that the same programs still fly untold where that is asked for."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        scene = {"runner": "scene", "mod": ""}
+
+        def told(files, **job):
+            mark = w.store.add(files)
+            job = dict(scene, programs=mark, **job)
+            plain = os.path.join(folder, "programs", mark[:16])
+            wire.place(w.store, wire.manifest(open(w.store.bundle_path(mark), "rb").read(),
+                                              mark), plain)
+            w.fetch = lambda m: wire.manifest(open(w.store.bundle_path(m), "rb").read(), m)
+            got = w.telling(job, plain)
+            assert not os.path.exists(os.path.join(plain, "data", "telemetry.on")) \
+                or "data/telemetry.on" in files
+            return got != plain, os.path.exists(os.path.join(got, "data", "telemetry.on"))
+
+        can = {"openbc-server.exe": b"... --telemetry-tag ..."}
+        assert told(can) == (True, True)
+        assert told(can) == (True, True), "once more"
+        assert told(can, mod="bcr-1.2.3") == (False, False)
+        assert told(can, runner="check") == (False, False)
+        assert told({**can, "data/telemetry.off": b""}) == (False, False)
+        assert told({**can, "data/telemetry.on": b""}) == (False, True)
+        assert told({"openbc-server.exe": b"older"}) == (False, False)
+
+
 def test_one_port_check_beside_an_ordinary_fight():
     """A join or host check is weighed against what flies, fights without a mark too."""
     with Round() as r:
