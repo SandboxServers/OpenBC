@@ -529,7 +529,7 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
-    def captains(count, seconds):
+    def captains(count, seconds, respawn=None):
         """Captains in one program, as on a public game: they fight by themselves, and
         write down what each was sent and where it saw every ship."""
         crowds.append(None)
@@ -538,6 +538,7 @@ def run(a):
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
                 "--finish", "--deck", "--duration", str(seconds),
+                *(["--respawn", str(respawn)] if respawn else []),
                 "--capture", path("captains.txt"), "--track", path("captains.tsv"),
                 output="openbc-bot-captains.out")
 
@@ -573,6 +574,7 @@ def run(a):
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                     *server_rounds(scene),
+                    *(["--tick-report"] if "tick report" in setup else []),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
@@ -621,7 +623,7 @@ def run(a):
                 if words[0] == "fight":
                     over = fight(alpha, ended, began + 1200)
                 else:
-                    over = alpha.wait(ended, 90)
+                    over = alpha.wait(ended, rule.get("within", 90))
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
             elif words[0] == "host" and words[1] == "boot":     # host boot NAME
@@ -703,8 +705,8 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
-            elif words[0] == "captains":    # captains COUNT SECONDS
-                captains(int(words[1]), int(words[2]))
+            elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN]
+                captains(*(int(x) for x in words[1:]))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
@@ -1365,8 +1367,9 @@ def server_rounds(scene):
     """How our server is to start the next round: never by itself in a scene, as the
     original's host does not. Where the pilot restarts, a second restart put every ship
     back on the pilot's other place; where it does not, a round that ended began again
-    under ours only."""
-    return ["--restart-after", "0"]
+    under ours only. A scene of our server alone may say after how many seconds it
+    begins again by itself, as a public one does."""
+    return ["--restart-after", str(scene["setup"].get("restart after", 0))]
 
 
 def past_ghosts(steps, scene, about, folder):

@@ -116,6 +116,10 @@ holding runs made normal, minimized or many at once against each other (LAB-11).
 `stock_join.py LAB --launcher openbc-play.exe --out DIR` starts the client at the main menu
 and joins through the game's own LAN browser, on this PC only, and notes what the list showed.
 
+`stock_controls.py ... --scene sixteen --server ours --other client` flies a full game: two original
+clients and fourteen captains on our server, over the end of a round. `full_game.py RUN` says what
+each client had at once, what it complained of, and what became of the last seat.
+
 `modded_install.py LAB/dedi Remastered.zip OUT [--orion Orion.zip]` makes a lab with a mod
 (BC Remastered, or Orion Delta on top of it) from a lab seat that runs and the mod's own
 archives. The archives and what is made from them stay on this machine.
