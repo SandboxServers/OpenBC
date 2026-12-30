@@ -26,6 +26,7 @@
 #   survey=5      when hosting: write down every hit, and who draws how much power
 #   survey=6      when hosting: write down where lines meet the hulls, from "ship" on
 #   survey=7      when hosting: write down what each phaser bank can hit
+#   survey=8      when hosting: write down where the lines of GIVEN meet the hulls
 #   sound=1       let the game be heard; without it, it is silent
 #   often=1       write down shields and hulls at every tick, not once a second
 #   banks=1       write down what every phaser bank is doing, at every tick
@@ -583,6 +584,8 @@ def Pilot():
             Lines()
         elif Order("survey", "0") == "7":
             Arcs()
+        elif Order("survey", "0") == "8":
+            Given()
         elif Order("survey", "0") == "5":
             Account(pGame)
         return
@@ -1103,6 +1106,62 @@ EACH = 400                  # lines for a ship
 g_lLines = None
 
 
+def Meet(pShip, lFrom, lGoal):
+    if not Hits(pShip, lFrom, lGoal):
+        return "-"
+    fNear, fFar = 0.0, 1.0
+    for j in range(15):
+        fHalf = (fNear + fFar) / 2
+        lTo = [0.0, 0.0, 0.0]
+        for i in range(3):
+            lTo[i] = lFrom[i] + fHalf * (lGoal[i] - lFrom[i])
+        if Hits(pShip, lFrom, lTo):
+            fFar = fHalf
+        else:
+            fNear = fHalf
+    return "%.5f" % fFar
+
+
+# survey=8: the same answers for lines picked elsewhere (tools/hull_graze.c), one
+# "species fx fy fz tx ty tz" a line, in the order of the species. A list is put in
+# here for the flight that asks it.
+GIVEN = """"""
+
+
+def Given():
+    global g_lGiven, g_vFrom, g_vTo
+    import Multiplayer.SpeciesToShip
+    if g_lGiven is None:
+        g_vFrom, g_vTo = App.TGPoint3(), App.TGPoint3()
+        g_lGiven = [string.split(GIVEN, "\n"), 0, 0, None]
+    lAll, iAt, iShip, pShip = g_lGiven
+    fEnd, iMost = time.time() + SLICE, 40
+    while time.time() < fEnd and iMost > 0 and iAt < len(lAll):
+        lWords = string.split(lAll[iAt])
+        iAt = iAt + 1
+        if len(lWords) != 7:
+            continue
+        if string.atoi(lWords[0]) != iShip:
+            if pShip is not None:
+                pShip.SetDeleteMe(1)
+            iShip = string.atoi(lWords[0])
+            pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
+            pShip.SetTranslateXYZ(0.0, 0.0, 0.0)
+            pShip.UpdateNodeOnly()
+        lAt = map(string.atof, lWords[1:])
+        Log("line", iShip, "%.4f %.4f %.4f" % tuple(lAt[:3]), "%.4f %.4f %.4f" % tuple(lAt[3:]),
+            Meet(pShip, lAt[:3], lAt[3:]))
+        iMost = iMost - 1
+    g_lGiven = [lAll, iAt, iShip, pShip]
+    if iAt == len(lAll) and pShip is not None:
+        Log("lines", "done")
+        pShip.SetDeleteMe(1)
+        g_lGiven[3] = None
+
+
+g_lGiven = None
+
+
 def Lines():
     global g_lLines, g_vFrom, g_vTo
     import math
@@ -1139,21 +1198,8 @@ def Lines():
         fFlat, fTurn = math.sqrt(1.0 - fUp * fUp), iLine * 2.3999632
         lFrom = [lGoal[0] + 15.0 * fFlat * math.cos(fTurn),
                  lGoal[1] + 15.0 * fFlat * math.sin(fTurn), lGoal[2] + 15.0 * fUp]
-        sMet = "-"
-        if Hits(pShip, lFrom, lGoal):
-            fNear, fFar = 0.0, 1.0
-            for j in range(15):
-                fHalf = (fNear + fFar) / 2
-                lTo = [0.0, 0.0, 0.0]
-                for i in range(3):
-                    lTo[i] = lFrom[i] + fHalf * (lGoal[i] - lFrom[i])
-                if Hits(pShip, lFrom, lTo):
-                    fFar = fHalf
-                else:
-                    fNear = fHalf
-            sMet = "%.5f" % fFar
         Log("line", iShip, "%.4f %.4f %.4f" % tuple(lFrom), "%.4f %.4f %.4f" % tuple(lGoal),
-            sMet)
+            Meet(pShip, lFrom, lGoal))
         g_lLines[2] = iLine + 1
         if g_lLines[2] == EACH:
             pShip.SetDeleteMe(1)
