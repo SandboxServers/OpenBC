@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 344 checks are closed.** 921 runs are on record.
+**79 of 344 checks are closed.** 923 runs are on record.
 
 ## By milestone
 
@@ -369,8 +369,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| m23-nebula7 | SENSE-03 | 2026-12-29 | none | In progress | exactly reversed: the outer ship identifies the inner one, which sees nothing |
-| vm1-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
 | vm1-view3five | VIEW-03 | 2026-12-29 | e2d19788 modem f14b919438a5 | Inconclusive | 10.0 updates a second to both |
 | vn1-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: 10.0 updates a second to the modem player and the wired one |
 | vo2-view3four | VIEW-03 | 2026-12-29 | e2d19788 modem b f14b919438a5 | Matched | on both: 10.0 updates a second to the modem player and the wired one |
@@ -388,4 +386,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | vp2-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | vp3-view3three | VIEW-03 | 2026-12-29 | e2d19788 modem 2 and 3 f14b919438a5 | Matched | on both: 10.0 updates a second to and from the modem player and the wired one |
 | towhurt3-20261229 | TRACT-08 | 2026-12-29 | 26cce1b6 | Matched | Six runs each, all matched: the beam ends when the emitter holding the ship is destroyed, and a repaired emitter does not start it again. |
-| handoff-20261229 | BEAM-04 | 2026-12-29 | 26cce1b6 | Matched | Three runs each, all matched. One bank fires at a time, the next takes over when it runs dry, and a dry bank starts again by itself at a charge of 3.0 while the button is held. |
+| TS1-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
+| TS2-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
+| TS3-handoff | BEAM-04 | 2026-12-29 | 26cce1b6 (handoff2) 8b9912698ff4 | Matched | Matched: one bank at a time, the next takes over, a dry bank starts again at a charge of 3.0. |
