@@ -14,6 +14,7 @@
 #define BC_MAX_NEBULA_SPHERES   16
 #define BC_MAP_NAME             64      /* with its end; a longer one is refused */
 #define BC_MAX_PLACES           4       /* a map has this many at most; stock three */
+#define BC_MAX_ELSEWHERE        16      /* regions of other maps, kept by name */
 
 typedef enum { BC_BODY_PLANET, BC_BODY_SUN, BC_BODY_ASTEROID } bc_body_kind_t;
 
@@ -47,6 +48,11 @@ typedef struct {
     char        name[BC_MAP_NAME];      /* of the region, as the clients know it */
     char        places[BC_MAX_PLACES][BC_MAP_NAME]; /* the regions' names, [0] = name */
     int         place_count;
+    /* Regions ships have warped to that are not of this map: a game's Set Course menu
+     * keeps the maps of earlier rounds. Their places are numbered from BC_MAX_PLACES and
+     * have nothing in them. */
+    char        elsewhere[BC_MAX_ELSEWHERE][BC_MAP_NAME];
+    int         elsewhere_count;
     bc_body_t   bodies[BC_MAX_BODIES];
     int         body_count;
     bc_nebula_t nebulae[BC_MAX_NEBULAE];
@@ -72,6 +78,13 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
 
 /* The number of the place a region of this name is, or -1. */
 int bc_world_place(const bc_world_t *world, const char *name, int len);
+
+/* The place a ship warping to this region goes to: one of the map's, else one of its
+ * own for the name, so that two who go there meet. -1 without a map or a name. */
+int bc_world_visit(bc_world_t *world, const char *name, int len);
+
+/* The region's name of a place, "" for one that has none. */
+const char *bc_world_place_name(const bc_world_t *world, u8 place);
 
 /* Does a ship of this radius at pos in this place reach into a nebula? */
 bool bc_world_in_nebula(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius);

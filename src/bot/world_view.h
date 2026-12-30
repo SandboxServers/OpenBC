@@ -35,6 +35,7 @@ typedef struct {
     u8   team;                    /* 0xFF when created by 0x02 (no team byte) */
     u8   species;
     char name[34];                /* player name from the spawn message */
+    char region[24];              /* where on the map: the spawn's, later 0x1F's */
     f32  pos[3];
     f32  base[3];                 /* last absolute position; 0x02 offsets from it */
     f32  max_x;                   /* furthest +X ever shown, to catch overshoot */
@@ -219,6 +220,15 @@ RC_FN void rc_create(rc_world_t *w, rc_rd_t *r, bool has_team)
     if (r->bad) {
         r->bad = false;
     } else {
+        int region_len = rc_u8(r);
+        for (int i = 0; i < region_len && !r->bad; i++) {
+            char ch = (char)rc_u8(r);
+            if (i < (int)sizeof(s.region) - 1) s.region[i] = ch;
+        }
+        if (r->bad) {
+            memset(s.region, 0, sizeof(s.region));
+            r->bad = false;
+        }
         /* Ship axes: forward +Y, up +Z */
         s.fwd[0] = 2.0f * (q[1] * q[2] - q[0] * q[3]);
         s.fwd[1] = 1.0f - 2.0f * (q[1] * q[1] + q[3] * q[3]);
@@ -339,6 +349,36 @@ RC_FN void rc_object_event(rc_world_t *w, rc_rd_t *r)
     }
 }
 
+/* A ship of a map with several places (Albirea, Poseidon): 0x10 says it has gone to warp,
+ * [10][class][event][source][ship]..., and 0x1F where it came out,
+ * [1f][ship][length][region, its end counted]. */
+RC_FN void rc_warp(rc_world_t *w, rc_rd_t *r)
+{
+    for (int i = 0; i < 3; i++) (void)rc_u32(r);
+    rc_ship_t *s = rc_find_ship(w, (i32)rc_u32(r));
+    if (!r->bad && s) memcpy(s->region, "warp", sizeof("warp"));
+}
+
+RC_FN void rc_arrival(rc_world_t *w, rc_rd_t *r)
+{
+    rc_ship_t *s = rc_find_ship(w, (i32)rc_u32(r));
+    u32 n = rc_u32(r);
+    char region[sizeof(((rc_ship_t *)0)->region)] = { 0 };
+    for (u32 i = 0; i < n && !r->bad; i++) {
+        char ch = (char)rc_u8(r);
+        if (i < sizeof(region) - 1) region[i] = ch;
+    }
+    if (!r->bad && s) memcpy(s->region, region, sizeof(region));
+}
+
+/* Whether a ship is in another place than the one with this name, where the viewer is.
+ * Without either name it is taken to be here. */
+RC_FN bool rc_elsewhere(const rc_ship_t *s, const char *here)
+{
+    return here && here[0] && s->region[0] &&
+           strncmp(s->region, here, sizeof(s->region) - 1) != 0;
+}
+
 RC_FN void rc_on_message(void *ctx, const u8 *payload, int len)
 {
     rc_world_t *w = (rc_world_t *)ctx;
@@ -348,6 +388,8 @@ RC_FN void rc_on_message(void *ctx, const u8 *payload, int len)
     case 0x02: rc_create(w, &r, false); break;
     case 0x03: rc_create(w, &r, true); break;
     case 0x06: rc_object_event(w, &r); break;
+    case 0x10: rc_warp(w, &r); break;
+    case 0x1F: rc_arrival(w, &r); break;
     case 0x14: {
         rc_ship_t *s = rc_find_ship(w, (i32)rc_u32(&r));
         if (!r.bad && s) s->present = false;

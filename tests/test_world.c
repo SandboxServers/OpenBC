@@ -60,7 +60,7 @@ static void one_sun(void)
 {
     memset(&g_world, 0, sizeof(g_world));
     g_world.body_count = 1;
-    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25 };
+    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25, 0 };
 }
 
 /* The registry and every map. main() calls it, so that each case stands by itself. */
@@ -640,8 +640,27 @@ TEST(a_map_of_several_places_loads_them_all)
     ASSERT_EQ_INT(1, g_world.place_count);
 }
 
+/* A warp to a region of another map: a place of its own, the same for the same name. */
+TEST(a_region_of_another_map_is_a_place_of_its_own)
+{
+    ASSERT(bc_world_load(&g_world, DATA, 9, &g_damaged));
+    ASSERT_EQ_INT(1, bc_world_visit(&g_world, "Poseidon1", 9));
+    const int old = bc_world_visit(&g_world, "Albirea3", 8);
+    ASSERT_EQ_INT(BC_MAX_PLACES, old);
+    ASSERT_EQ_INT(old, bc_world_visit(&g_world, "Albirea3", 8));
+    ASSERT_EQ_INT(old + 1, bc_world_visit(&g_world, "Multi1", 6));
+    ASSERT(strcmp(bc_world_place_name(&g_world, (u8)old), "Albirea3") == 0);
+    ASSERT(strcmp(bc_world_place_name(&g_world, 0), "Poseidon2") == 0);
+    ASSERT(strcmp(bc_world_place_name(&g_world, BC_PLACE_WARPING), "") == 0);
+    ASSERT(!bc_places_meet((u8)old, 0) && bc_places_meet((u8)old, (u8)old));
+
+    memset(&g_world, 0, sizeof(g_world));               /* a server without the data */
+    ASSERT_EQ_INT(-1, bc_world_visit(&g_world, "Albirea3", 8));
+}
+
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
+    RUN(a_region_of_another_map_is_a_place_of_its_own);
     RUN(a_map_of_several_places_loads_them_all);
     RUN(data_loads);
     RUN(a_nebula_takes_any_figure_for_sensors_from_nothing_up);

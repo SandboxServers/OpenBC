@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_admin.h"
 #include "server_captains.h"
 #include "server_rotation.h"
 #include "openbc/server_send.h"
@@ -488,6 +489,28 @@ void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
 {
     if (bc_captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
         g_round_end_time += now - before + dropped;     /* the time that went by */
+}
+
+f32 bc_tick_game_clock(bc_match_clock_t *clock, u32 elapsed_ms)
+{
+    const f32 dropped = bc_match_clock_restart_if_idle(clock, bc_people_present());
+    bc_game_clock_restarted(dropped);
+    const f32 before = g_game_time;
+    g_game_time = bc_match_clock_advance(clock, elapsed_ms);
+    bc_hold_round_clock(before, g_game_time, dropped);
+    return dropped;
+}
+
+/* Only once the clock reads anew: leaving, a captain's ship becomes a wreck with a
+ * time to burn out by. */
+void bc_restart_captains(void)
+{
+    const int seats = bc_captains_seats();
+    if (seats <= 0) return;
+    bc_captains_change(seats);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+            bc_handle_peer_disconnect(i, false);
 }
 
 void bc_check_time_limit(void)
@@ -1272,6 +1295,29 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
+/* A player's game whose map is changed while their ship is between two places stops for
+ * good a few seconds later (seen on Albirea and Poseidon, 3 of 3; a plain restart there
+ * is harmless). So a change of map waits until nobody has been in warp for a while, and
+ * where that does not come, the round starts on the same map and the next one changes. */
+/* After the last has come out: its game still runs the end of its warp script. A change
+ * 3.2 s after arriving froze it, 3.4 s did not (undrawn games, 8 flights). */
+#define WARP_SETTLED_SEC 10.0f
+#define WARP_HOLD_SEC    30.0f      /* the longest a change waits */
+
+static bool g_round_waits;                      /* a new round is waiting */
+static f32  g_round_waited;
+static f32  g_round_no_warp = WARP_SETTLED_SEC;
+
+static bool somebody_warping(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i != BC_BASE_SLOT && p->state >= PEER_IN_GAME && !p->captain && p->has_ship &&
+            p->ship.alive && p->ship.place == BC_PLACE_WARPING) return true;
+    }
+    return false;
+}
+
 /* With nobody there, a round that is over makes way for a new one, and the clock of
  * the next waits for its first player. The original does neither: once its time is
  * up nobody can join until its operator starts another round. */
@@ -1279,6 +1325,7 @@ void bc_keep_empty_server_open(void)
 {
     if (g_game_ended) {
         LOG_INFO("game", "Everybody has left: ready for a new round");
+        g_round_waits = false;
         bc_rotation_advance();
         reset_round_for_restart();
     } else if (g_time_limit > 0 && bc_captains_seats() <= 0) {
@@ -1308,6 +1355,18 @@ static int send_mission_init(int peer_slot)
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(bool may_change_map)
 {
+    if (may_change_map && bc_rotation_next() != g_system_index &&
+        (somebody_warping() || g_round_no_warp < WARP_SETTLED_SEC)) {
+        if (!g_round_waits) {
+            g_round_waits = true;
+            g_round_waited = 0.0f;
+            LOG_INFO("game", "A player is in warp: the new round waits");
+            bc_server_say(0, "New map when nobody is in warp.");
+        }
+        return;
+    }
+    g_round_waits = false;
+
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
     if (may_change_map && bc_rotation_advance()) {
@@ -1366,6 +1425,19 @@ void bc_round_for_first_person(u32 ip)
 void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
+    g_round_no_warp = somebody_warping() ? 0.0f : g_round_no_warp + dt;
+    if (g_round_waits) {
+        waited = 0.0f;
+        g_round_waited += dt;
+        if (g_round_no_warp >= WARP_SETTLED_SEC) {
+            start_new_round(true);
+        } else if (g_round_waited >= WARP_HOLD_SEC) {
+            LOG_INFO("game", "Still in warp after %.0f s: the new round is on this map",
+                     (double)WARP_HOLD_SEC);
+            start_new_round(false);
+        }
+        return;
+    }
     if (!g_game_ended || g_restart_after <= 0) {
         waited = 0.0f;
         return;
@@ -2177,8 +2249,9 @@ bool bc_world_step(int slot, f32 dt)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
     if (bc_ship_warp_tick(ship, dt)) {
-        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
-        tell_arrival(ship->object_id, g_world.places[ship->place]);
+        const char *region = bc_world_place_name(&g_world, ship->place);
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
+        tell_arrival(ship->object_id, region);
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -2293,12 +2366,12 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     const char *name = (const char *)payload + 18;
     int from = payload[17];
     while (from > 0 && name[from - 1] != '.') from--;
-    const int to = bc_world_place(&g_world, name + from, payload[17] - from);
+    const int to = bc_world_visit(&g_world, name + from, payload[17] - from);
     if (to < 0) return;
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
-    LOG_DEBUG("game", "slot=%d warps to %s", slot, g_world.places[to]);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,

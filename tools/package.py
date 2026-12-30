@@ -44,9 +44,9 @@ Add --no-master to stay off the public server lists, and --captains 2 for two co
 captains. Settings are in server.toml.
 
 Remote administration (to message or throw out players from a script): take the # off
-[rcon], port and secret_file in server.toml, put a secret of at least 16 characters in
-the file rcon.secret (on Linux and macOS: chmod 600 rcon.secret), start the server, then
-with Python 3:
+[rcon], port and secret_file in server.toml, put a secret of 16 to 256 characters in
+the file rcon.secret (on Linux and macOS: chmod 600 rcon.secret) and start the server. It
+keeps that window for itself, so open a second terminal in this folder; there, with Python 3:
 
     python3 tools/rcon.py --port 22200 --secret-file rcon.secret status     (Linux, macOS)
     python tools/rcon.py --port 22200 --secret-file rcon.secret status      (Windows)

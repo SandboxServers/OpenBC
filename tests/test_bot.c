@@ -469,6 +469,34 @@ TEST(captains_go_for_the_other_side_only)
     ASSERT(bot_is_enemy(&w, &base, station, -1));
 }
 
+/* A ship that warps to another place of the map is elsewhere from the moment its warp
+ * is told until it comes back. */
+TEST(captains_see_who_is_in_their_place)
+{
+    static rc_world_t w;
+    memset(&w, 0, sizeof(w));
+    w.ships[0].present = true;
+    w.ships[0].id = 0x3fffffff;
+    ASSERT(!rc_elsewhere(&w.ships[0], "Albirea3"));         /* a name not known */
+
+    u8 warp[34] = { 0x10, 0x2a, 0x81, 0, 0, 0xed, 0, 0x80, 0, 0, 0, 0, 0,
+                    0xff, 0xff, 0xff, 0x3f };
+    rc_on_message(&w, warp, (int)sizeof(warp));
+    ASSERT(rc_elsewhere(&w.ships[0], "Albirea3"));
+
+    static const u8 there[] = { 0x1f, 0xff, 0xff, 0xff, 0x3f, 9, 0, 0, 0,
+                                'A', 'l', 'b', 'i', 'r', 'e', 'a', '1', 0 };
+    rc_on_message(&w, there, (int)sizeof(there));
+    ASSERT(rc_elsewhere(&w.ships[0], "Albirea3"));
+    ASSERT(!rc_elsewhere(&w.ships[0], "Albirea1"));
+    ASSERT(!rc_elsewhere(&w.ships[0], ""));                 /* no data of the map */
+
+    static const u8 back[] = { 0x1f, 0xff, 0xff, 0xff, 0x3f, 9, 0, 0, 0,
+                               'A', 'l', 'b', 'i', 'r', 'e', 'a', '3', 0 };
+    rc_on_message(&w, back, (int)sizeof(back));
+    ASSERT(!rc_elsewhere(&w.ships[0], "Albirea3"));
+}
+
 /* Each captain has a name of its own, short enough for a scoreboard, and is ordered by
  * it in chat, spaces and all. */
 TEST(captains_have_names_and_answer_to_them)
@@ -2889,6 +2917,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_take_only_what_the_menu_offers_their_side);
     RUN(captains_divide_evenly_among_themselves);
     RUN(captains_go_for_the_other_side_only);
+    RUN(captains_see_who_is_in_their_place);
     RUN(captains_have_names_and_answer_to_them);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
