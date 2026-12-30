@@ -1571,9 +1571,37 @@ class NoMenu:
 #                      multiplayer, which this goes past: for mods and the lab)
 #   course [SET]       Set Course: the map's system and then the set in it, as clicks;
 #                      SET one of the system's places ("Albirea1"), else the own one
-#   warpbutton         the helm's Warp button; "disabled" while it is greyed out
+#   warpbutton         the helm's Warp button; "disabled" while it is greyed out. This
+#                      and course say "not possible: why" when no player could click
+# Why a player could not click in the helm menu now, or None. The warp sequence takes
+# mouse and keyboard away until some seconds after the arrival, and the menu with them;
+# an event sent to a button gets past both, and no player's click would.
+def NotByHand():
+    if not App.TopWindow_GetTopWindow().IsMouseInputAllowed():
+        return "the controls are off"
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = App.TacticalControlWindow_GetTacticalControlWindow().FindMenu(pNames.GetString("Helm"))
+    App.g_kLocalizationManager.Unload(pNames)
+    if pHelm is None or not pHelm.IsEnabled():
+        return "the helm menu is off"
+    return None
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "controls":             # what a player could use: input, then each menu
+        pTop = App.TopWindow_GetTopWindow()
+        sOut = "mouse %d keys %d" % (pTop.IsMouseInputAllowed(), pTop.IsKeyboardInputAllowed())
+        pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+        pWindow = App.TacticalControlWindow_GetTacticalControlWindow()
+        for sName in ("Helm", "Tactical", "Commander", "Science", "Engineer"):
+            pMenu = pWindow.FindMenu(pNames.GetString(sName))
+            if pMenu is None:
+                sOut = sOut + " " + sName + " none"
+            else:
+                sOut = sOut + " %s %d" % (sName, pMenu.IsEnabled())
+        App.g_kLocalizationManager.Unload(pNames)
+        return sOut
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
@@ -1723,6 +1751,9 @@ def Act(pShip, sWhat, lArgs):
         Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
     elif sWhat == "course" or sWhat == "warpbutton":
         pButton = App.SortedRegionMenu_GetWarpButton()
+        sWhy = NotByHand()
+        if sWhy:
+            return "not possible: " + sWhy
         if sWhat == "course":
             pControls = App.TacticalControlWindow_GetTacticalControlWindow()
             pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
@@ -1735,6 +1766,20 @@ def Act(pShip, sWhat, lArgs):
             sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
             if sSystem[:5] == "Multi":
                 sSystem = "MRegion" + sModule[-1]
+            if lArgs:                                   # a set of an earlier map
+                for sOther in ("Albirea", "Poseidon"):
+                    if lArgs[0][:len(sOther)] == sOther:
+                        sSystem = sOther
+            sHeld = ""
+            for sOther in ("Albirea", "Poseidon"):
+                pOther = App.TGString()
+                pOther.SetString(sOther)
+                if pNames.HasString(sOther):
+                    pOther = pNames.GetString(sOther)
+                pEntry = pCourse.GetSubmenuW(pOther)
+                if pEntry is not None and not App.IsNull(pEntry):
+                    sHeld = sHeld + sOther + " "
+            Log("course systems", sHeld)
             if pNames.HasString(sSystem):
                 pName = pNames.GetString(sSystem)
             else:
