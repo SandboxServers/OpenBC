@@ -45,6 +45,7 @@ at most 16, so lower `--max` or `--captains` if the server refuses to start.
   Linux and macOS, `make bot` builds it into `build/`. Its log is `openbc-captains.log`.
 - If it ends, the server starts it again after 5 seconds. After five ends in a row, each within 10 seconds, the server
   goes on without captains and says so in its log.
+- Captains are called Captain Arden, Captain Brisco and so on, sixteen names in all.
 - A captain flies another ship each life, from those the original's ship menu offers: never the freighter or the
   starbase. In Mission3 the first side flies the Federation's ships and the second all others, as that menu has it.
 - In a team game, the captains divide evenly among themselves, four and four of eight, however the people stand: six

@@ -146,7 +146,7 @@ that isn't an option, or a bad value, stops the program.
 |---|---|---|
 | `--join <host:port>` | required | Game to join. The port is 22101 if you leave it out. |
 | `--count <n>` | `1` | Number of bots, 1 to 16. |
-| `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
+| `--name <name>` | `Bot` | Player name. Bots after the first get a number. A server's own captains have names of their own instead, from Captain Arden to Captain Pryce. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
 | `--teams` | off | A team game: the bots divide evenly over the two sides among themselves, whatever the people do. An odd one out takes the side with fewer people. |

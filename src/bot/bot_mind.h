@@ -98,6 +98,10 @@ int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, i
  * one out goes to the side with fewer people. */
 int bot_side(int index, int count, const int people[2]);
 
+/* What the server's captain at index (0 to 15) is called. Made-up names, after a
+ * "Captain " that tells everybody, mission control too, that it is a computer. */
+const char *bot_captain_name(int index);
+
 /* Whether a captain of this side (0 or 1, -1: it is no team mission) goes for that
  * ship. In a team mission only for one known to be on the other side: not one whose
  * player has not said yet. A ship nobody's player, as the starbase is, comes with no

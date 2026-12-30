@@ -1000,6 +1000,7 @@ static const char *const OPTIONS[] = {
 
 int main(int argc, char **argv)
 {
+    bool named = false;                 /* --name was given */
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
     const char *track = NULL, *capture = NULL, *game_dir = NULL, *log_file = NULL;
     const char *answers = "manifests/vanilla-1.1-answers.txt";
@@ -1059,7 +1060,7 @@ int main(int argc, char **argv)
             bc_tel_add_tag(tel_tags, sizeof(tel_tags), val);
             tel.tags = tel_tags;
         }
-        else if (strcmp(opt, "--name") == 0) name = val;
+        else if (strcmp(opt, "--name") == 0) { name = val; named = true; }
         else if (strcmp(opt, "--side0-faction") == 0) g_side0 = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
@@ -1140,7 +1141,9 @@ int main(int argc, char **argv)
             fprintf(stderr, "\n");
             return 2;
         }
-        if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
+        if (!named && g_captain)
+            snprintf(b->net.name, sizeof(b->net.name), "%s", bot_captain_name(i));
+        else if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
         else snprintf(b->net.name, sizeof(b->net.name), "%.24s%d", name, i + 1);
         b->net.answers = &g_answers;
         b->team = b->deck_side = -1;

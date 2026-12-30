@@ -97,7 +97,7 @@ static bool run(void)
 #ifdef _WIN32
     char command[1400];
     int n = snprintf(command, sizeof(command),
-                     "\"%s\" --captain --join %s --count %s --mind %s --deck --name Captain "
+                     "\"%s\" --captain --join %s --count %s --mind %s --deck "
                      "--log-file " LOG_FILE "%s", g_exe, g_join, g_count, g_seed,
                      g_teams ? " --teams" : "");
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
@@ -120,9 +120,8 @@ static bool run(void)
     return true;
 #else
     const char *args[20] = { g_exe, "--captain", "--join", g_join, "--count", g_count,
-                             "--mind", g_seed, "--deck", "--name", "Captain",
-                             "--log-file", LOG_FILE };
-    int n = 13;
+                             "--mind", g_seed, "--deck", "--log-file", LOG_FILE };
+    int n = 11;
     if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
     if (g_side0[0]) { args[n++] = "--side0-faction"; args[n++] = g_side0; }

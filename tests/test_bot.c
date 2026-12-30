@@ -447,6 +447,24 @@ TEST(captains_go_for_the_other_side_only)
     ASSERT(bot_is_enemy(&w, &base, station, -1));
 }
 
+/* Each captain has a name of its own, short enough for a scoreboard, and is ordered by
+ * it in chat, spaces and all. */
+TEST(captains_have_names_and_answer_to_them)
+{
+    for (int i = 0; i < 16; i++) {
+        ASSERT(strlen(bot_captain_name(i)) <= 16);
+        for (int k = 0; k < i; k++)
+            ASSERT(strcmp(bot_captain_name(i), bot_captain_name(k)) != 0);
+    }
+    bot_behavior_t behavior;
+    char whom[34];
+    ASSERT(bot_parse_order("captain arden attack Ann Lee", "Captain Arden",
+                           &behavior, whom));
+    ASSERT(strcmp(whom, "Ann Lee") == 0);
+    ASSERT(!bot_parse_order("captain brisco attack", "Captain Arden", &behavior, whom));
+    ASSERT(bot_parse_order("attack", "Captain Arden", &behavior, whom));
+}
+
 TEST(a_team_goes_with_its_player)
 {
     static rc_world_t w;
@@ -2848,6 +2866,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_take_only_what_the_menu_offers_their_side);
     RUN(captains_divide_evenly_among_themselves);
     RUN(captains_go_for_the_other_side_only);
+    RUN(captains_have_names_and_answer_to_them);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);

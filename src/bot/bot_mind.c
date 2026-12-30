@@ -772,6 +772,17 @@ bool bot_is_enemy(const rc_world_t *w, const rc_ship_t *ship, const bc_ship_clas
     return its >= 0 && its != side;
 }
 
+const char *bot_captain_name(int index)
+{
+    static const char *const names[] = {
+        "Captain Arden",  "Captain Brisco",  "Captain Calloway", "Captain Dray",
+        "Captain Ellery", "Captain Farrow",  "Captain Garnet",   "Captain Hollis",
+        "Captain Ives",   "Captain Juno",    "Captain Kestrel",  "Captain Larkin",
+        "Captain Marlow", "Captain Noor",    "Captain Okafor",   "Captain Pryce",
+    };
+    return names[(unsigned)index % (sizeof(names) / sizeof(names[0]))];
+}
+
 int bot_side(int index, int count, const int people[2])
 {
     if (index == count - 1 && count % 2) return people[1] < people[0];
