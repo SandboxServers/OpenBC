@@ -156,10 +156,12 @@ def add(a):
                  "is not known:\n  " + "\n  ".join(sorted(unused)))
     if not found:
         sys.exit("nothing found")
+    whole = hashlib.sha256()                # in pieces: a mod is several gigabytes
     with open(a.archive, "rb") as f:
-        whole = hashlib.sha256(f.read()).hexdigest()        # older Pythons have no file_digest
+        while piece := f.read(1 << 20):
+            whole.update(piece)
     mods = read_list(a.list)
-    mods[a.add] = [f"mod\t{a.add}", f"archive\t{whole}\t{os.path.basename(a.archive)}"] + [
+    mods[a.add] = [f"mod\t{a.add}", f"archive\t{whole.hexdigest()}"] + [
         f"file\t{digest(p, data)}\t{len(data)}\t{p}" +
         ("" if where == "archive" else f"\nfrom\t{where}")
         for p, (data, where) in sorted(found.items())]

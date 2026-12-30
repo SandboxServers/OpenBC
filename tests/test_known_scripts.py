@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """tools/known_scripts.py on an archive and a game folder made up here."""
 import contextlib
+import hashlib
 import io
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -162,6 +164,20 @@ def test_the_mod_that_is_all_there_is_named():
         result, said = place.run("--check", place.game)
         assert result == 0 and said.startswith("Pebbles 1.0: "), said
     in_place(go)
+
+
+def test_the_list_that_is_shipped_is_whole_and_holds_checksums_only():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manifests",
+                        "known-scripts.txt")
+    with open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    body, _, last = text.rpartition("end\t")
+    assert last == hashlib.sha256(body.encode()).hexdigest() + "\n", "changed by hand"
+    mods = known_scripts.read_list(path)
+    assert set(mods) == {"BC Remastered 1.2.3", "BC Remastered 1.2.3 with Orion Delta RC4.1"}
+    for line in body.split("hashed\t")[1].splitlines()[1:]:
+        assert re.fullmatch(r"mod\t[\w. ]+|archive\t[0-9a-f]{64}|from\t[\w ]+|"
+                            r"file\t[0-9a-f]{64}\t\d+\t[\w./ -]+\.pyc?", line, re.A), line
 
 
 def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
