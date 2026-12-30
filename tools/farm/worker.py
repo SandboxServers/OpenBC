@@ -879,6 +879,8 @@ class Worker(lane.WorkerLane):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
         if not job["draw"]:
             env["OPENBC_NO_DRAW"] = "64"
+        elif job["runner"] == "check" and not self.config["show"]:
+            env["OPENBC_MINIMIZE"] = "1"    # a fight is told so by --minimize
         if job.get("mod"):
             env["OPENBC_MOD"] = job["mod"]
         if job["speed"] != 1:
@@ -1417,7 +1419,7 @@ class Worker(lane.WorkerLane):
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
-                "checks": True, "mods": self.config.get("mods") or [],
+                "checks": True, "drawn checks": True, "mods": self.config.get("mods") or [],
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "stages": {i: self.stages.get(i) or {"stage": "waiting"}
                            for i in [*self.running, *waiting]

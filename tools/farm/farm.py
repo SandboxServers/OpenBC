@@ -548,7 +548,7 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
 
 
 def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours"),
-                    pin=None, owner=None, priority=0):
+                    pin=None, owner=None, priority=0, draw=False):
     """Records for the client checks: each of words ("seats race"), runs times a server,
     the two of a run on one machine. host ports asks Windows, so it flies on this PC."""
     records = []
@@ -559,7 +559,7 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
             for server in servers:
                 job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
                        "server": server, "other": "client", "speed": 1, "seed": 0,
-                       "minutes": 30, "switches": [], "draw": False, "tap": False,
+                       "minutes": 30, "switches": [], "draw": draw, "tap": False,
                        "link": {}, "session": 0, "mod": "", "mark": word,
                        "build": build.replace("/", "-"), **marks}
                 wire.check_job(job)
@@ -592,7 +592,7 @@ def client_checks(a):
             raise ValueError(f"{a.tools} has no {', '.join(missing)}")
         marks["tools"] = wire.Store(os.path.join(a.state, "store")).add(files)
     records = make_check_jobs(a.tag, a.words, a.runs, a.out, marks, a.build,
-                              a.servers.split(","), a.machine, a.owner, a.priority)
+                              a.servers.split(","), a.machine, a.owner, a.priority, a.drawn)
     hand_in(a.state, records)
     print(f"{len(records)} checks handed in")
     if a.wait:
@@ -1053,6 +1053,7 @@ def main(argv=None):
             arg("--servers", default="stock,ours"),
             arg("--tools", help="a tree whose tools/ have the checks"),
             arg("--owner"), arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--drawn", action="store_true", help="with pictures; else they draw nothing"),
             arg("--wait", action="store_true"))
     command("bots", state, *flown, arg("tag"),
             arg("--seeds", required=True, help="as 1-12: a fight each"),

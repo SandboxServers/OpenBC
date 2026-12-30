@@ -3177,6 +3177,34 @@ def test_drawing_rule():
                    if k[0] == "u" and v["state"] == "queued")
 
 
+def test_drawn_client_checks():
+    """A client check draws nothing unless asked. Drawn ones go only to a worker whose
+    code flies them, their windows minimized where nothing is to be shown."""
+    with tempfile.TemporaryDirectory() as t:
+        marks = {"programs": "a" * 64, "tools": "b" * 64, "game": "c" * 64}
+        def made(**how):
+            return farm.make_check_jobs("p", ["seats race"], 1, t, marks, "one", **how)
+        def env(job, show=0):
+            return worker.Worker.environment(mock.Mock(config={"show": show}), job)
+        plain, drawn = made()[0]["job"], made(draw=True)[0]["job"]
+        assert plain["draw"] is False and drawn["draw"] is True
+        wire.check_job(drawn)
+        with mock.patch.dict(os.environ, {"OPENBC_MINIMIZE": "1", "OPENBC_NO_DRAW": "64"}):
+            assert env(plain).get("OPENBC_NO_DRAW") == "64"
+            assert "OPENBC_MINIMIZE" not in env(plain)
+            assert "OPENBC_NO_DRAW" not in env(drawn) and env(drawn)["OPENBC_MINIMIZE"] == "1"
+            assert "OPENBC_MINIMIZE" not in env(drawn, show=1)
+            assert "OPENBC_MINIMIZE" not in env({**drawn, "runner": "scene"})
+        s = scheduler.Farm(os.path.join(t, "s"))
+        record = made(draw=True)[0]
+        s.queue["0"] = {**record, "state": "queued", "priority": 0, "worker": None,
+                        "job": {**record["job"], "id": "0"}}
+        s.machines["a"] = {"third": True, "checks": True}
+        assert s.next_for("a", (True,)) is None, "older code would refuse the job"
+        s.machines["a"]["drawn checks"] = True
+        assert s.next_for("a", (True,))["job"]["draw"]
+
+
 def test_client_checks():
     """A client check is data: a tool and its words from a list, flown undrawn by a
     worker that knows them, with a second lab for the third client."""
@@ -3189,7 +3217,7 @@ def test_client_checks():
         assert records[0]["group"] == records[1]["group"] and records[0]["third"]
         assert records[-1]["pin"] == "this-pc" and records[0]["pin"] is None
         job = records[0]["job"]
-        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"draw": True},
+        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"tap": True},
                       {"scene": "seats"}, {"mark": "roster names x y"}):
             assert raises(wire.check_job, {**job, **wrong}), wrong
         assert wire.check_words("roster names x y z") == ("stock_roster.py",
