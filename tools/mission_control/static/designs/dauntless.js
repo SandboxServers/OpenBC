@@ -88,7 +88,7 @@ const counts = r => [r.ships != null && plural(r.ships, 'ship'), r.hits != null 
 // The battle of the front page: one that is on, or the newest that can be seen again. It stays while it can.
 function battleOf() {
   const runs = battleRuns(), was = runs.find(r => r.run === seen.run), live = liveRuns();
-  const r = was && (was.live || !live.length) ? was : live[0] || runs.find(x => x.hits) || runs.find(x => x.ships) || null;
+  const r = was && (was.live || !live.length) ? was : live[0] || runs.find(x => x.hits) || runs.find(x => x.ships) || runs[0] || null;
   seen.run = r?.run ?? null; return r;
 }
 // A question the records can answer now. No answer, no story.

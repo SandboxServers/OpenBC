@@ -22,9 +22,12 @@ SILENT = 6 * 3600         # a flight that never said it ended, and told nothing 
 PART, PARTED = 600, 1200  # a flight longer than the second is shown in parts of the first, in seconds
 MOST = 20000            # rows of one kind for one flight
 
+# Only flights whose server told of ships, and of each server its own newest: neither what cannot be
+# shown nor many flights on one server push the other's off the list.
 RUNS = ('SELECT p.run AS run, any(p.server) AS server, any(p.scene) AS scene, any(p.machine) AS machine, '
         'any(p.build) AS build, toUnixTimestamp(min(p.started)) AS started FROM openbc.producers AS p '
-        'GROUP BY p.run ORDER BY started DESC LIMIT 60 FORMAT JSON')
+        "WHERE p.run IN (SELECT run FROM openbc.event_minute WHERE event = 'ship.state' AND source = 'server') "
+        'GROUP BY p.run ORDER BY started DESC LIMIT 40 BY server FORMAT JSON')
 KINDS = ('hit', 'kill', 'shot.launch', 'ship.state', 'player.connect')
 TOLD = ('SELECT run, event, sum(rows) AS n, uniqIf(slot, slot >= 0) AS slots FROM openbc.event_minute WHERE event IN %s '
         "AND source = 'server' AND run IN (%s) GROUP BY run, event FORMAT JSON")
