@@ -39965,15 +39965,15 @@
     ]
    }
   ],
-  "crowd121try": [
+  "crowd120try": [
    {
     "version": 1,
-    "about": "121 captains and two Birds of Prey who fight all the time, five minutes; the first sent the others' shots by hearing from the 2000th. Not graded.",
+    "about": "120 captains and two Birds of Prey who fight all the time, five minutes; the first sent the others' shots by hearing from the 2000th. Not graded.",
     "setup": {
      "mission": "Mission1",
      "map": 3,
      "seats": 2,
-     "captains": 121,
+     "captains": 120,
      "crowd": true,
      "tick report": true,
      "memory": true,
@@ -40041,15 +40041,15 @@
     ]
    }
   ],
-  "crowd121": [
+  "crowd120": [
    {
     "version": 1,
-    "about": "121 captains and two Birds of Prey who fight all the time, an hour; the first sent the others' shots by hearing from the 2000th. Not graded.",
+    "about": "120 captains and two Birds of Prey who fight all the time, an hour; the first sent the others' shots by hearing from the 2000th. Not graded.",
     "setup": {
      "mission": "Mission1",
      "map": 3,
      "seats": 2,
-     "captains": 121,
+     "captains": 120,
      "crowd": true,
      "tick report": true,
      "memory": true,
