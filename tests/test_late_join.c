@@ -2577,6 +2577,7 @@ TEST(a_leavers_points_count_for_one_team)
 }
 
 /* The name of the torpedo object queued to a seat; NULL if what it got is none. */
+static i32 named_id;    /* and the number it went by */
 static const char *named_object_to(int slot)
 {
     static char name[256];
@@ -2588,6 +2589,7 @@ static const char *named_object_to(int slot)
         if (!n || at + 47 + n > e->len) return NULL;
         memcpy(name, m + 47, (size_t)n);
         name[n] = '\0';
+        memcpy(&named_id, m + 6, 4);
         return name;
     }
     return NULL;
@@ -2637,6 +2639,10 @@ static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
     const char *name = named_object_to(2);
     ASSERT(name != NULL);
     ASSERT(name[0] == '~' && name[1] != '\0');
+    /* Numbered above a newcomer's torpedoes, in the seat's late range. */
+    const i32 first = bc_late_torpedo_ids(
+        1, g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
+    ASSERT(named_id >= first + 0x1000 && named_id < first + 0x9000);
     for (int i = 3; i <= 4; i++) {
         const bc_reliable_entry_t *e = g_peers.peers[i].reliable_out.last;
         ASSERT(e->len >= (int)sizeof(fire));

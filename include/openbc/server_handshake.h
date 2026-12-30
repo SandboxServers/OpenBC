@@ -31,7 +31,8 @@ void bc_torpedo_launched(int index, int shooter_slot);
  * torpedo without a name for its name, and crashes when it runs out, after some 5,200
  * shots. So once a player's game has been in --named-shots-after shots, its own ones
  * included, others' shots reach it as torpedo objects with a name instead of the fire
- * message.
+ * message. That uses up less, not nothing: its own shots still count, so the game can
+ * still run out, much later.
  * For each fire message: bc_shot_fired() passes it on to those who get it as it is, the
  * launch tracked by bc_torpedo_launched() goes to the rest by name, and bc_shot_over()
  * sends the message to any of the rest that no launch reached. */
