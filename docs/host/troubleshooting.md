@@ -93,6 +93,10 @@ join later. A new round sets everything up again. If it happens again, [report i
 Start with `--tick-report` and look at the server's lines; see [Sizing and performance](sizing-and-performance.md#measure-your-own).
 `Long tick` means the server fell behind. If only one player stutters, look at their PC and line.
 
+If a player's game stands still for longer and longer, in a long match with many respawns, it is likely
+[a fault of the game itself](../play/unusual-behaviour.md#the-original-does-this-too). A new ship of their own clears
+it.
+
 ## The server stopped by itself
 
 A server that was stopped on purpose ends its log with `Server stopped.`. If that line is missing, it ended some other

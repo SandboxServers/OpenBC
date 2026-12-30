@@ -22,7 +22,7 @@ Recorded on the original server. OpenBC doesn't try to fix what happens inside y
 | A new ship flies off at great speed. | It appeared on a leftover wreck. OpenBC clears the wreck first. | [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
 | Another player's ship explodes beside you and you take no damage. | Player ships' explosions hurt nobody. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | A system you switched doesn't take effect: your tractor beam shows but tows nothing, or your shields are still up for the server. | A new ship's game can keep the first switch of a system to itself, until the host switches that system. It happens more on some PCs. | [original defects](../validation/original-defects.md) |
-| In the starbase mode your game stands still for up to a minute, or crashes. | Seen after flying one ship for a few minutes while others die and come back. The cause is partly inferred. | [original defects](../validation/original-defects.md) |
+| Your game stands still, for seconds and then for about a minute, or crashes. | Comes after many new ships have appeared while you flew the same one: others dying and coming back. Seen in the starbase mode and in a busy free-for-all, on the original's server and on ours. Getting a new ship of your own clears it. No server setting is known to stop it. The cause is partly inferred. | [original defects](../validation/original-defects.md) |
 
 ## Our gaps
 
