@@ -698,6 +698,30 @@ def run(a):
                 stock_door.freeze(sides[words[1].lower()], float(words[2]), watch)
                 step["woke"] = game_clock.now()     # the watch is after it
                 answer = "stalled"
+            elif words[0] == "kill":        # kill NAME: its game ends without a word
+                gone = sides.pop(words[1].lower())
+                gone.__exit__()
+                left.append(gone.crashes())
+                games.remove(gone)
+                answer = "killed"
+            elif words[0] == "return":      # return Beta: in again, and what it was told
+                again = start(client(a.lab, log_of("Beta"), copy="client2", **pilot("Beta")),
+                              "127.0.0.2")
+                since = game_clock.now()
+                got = bool(again.state("flying", patience))
+                if got:
+                    step["in after"] = round(game_clock.now() - since, 1)
+                    in_now(again)
+                    beta = sides["beta"] = again
+                    marks["beta"] = 0
+                step["heard"] = [f[2:4] for f in again.lines
+                                 if f[2] in ("told", "network", "state")]
+                print(f"Beta {'got in' if got else 'was not let in'}: {step['heard'][-4:]}")
+                if not got:
+                    again.__exit__()
+                    left.append(again.crashes())
+                    games.remove(again)
+                answer = "got in" if got else "not let in"
             elif words[0] in ("drop", "close"):
                 # drop: gone without a word, as on a dead line. close: its window is closed.
                 gone = sides.pop(words[1].lower())

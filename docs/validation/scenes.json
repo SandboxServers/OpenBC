@@ -18051,5 +18051,44 @@
      "events": []
     }
    ]
+  }],
+  "killback": [{
+   "version": 1,
+   "menus": true,
+   "about": "A full server: Beta's game is killed and started again at once, joining through the menus, so from the same address with a new port and connect key, while their old seat is still taken.",
+   "setup": {"mission": "Mission1", "map": 1, "seats": 2, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but whether they get in and what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "kill Beta",
+     "watch": 2,
+     "answer": "killed",
+     "look": "players",
+     "events": []
+    },
+    {
+     "do": "return Beta",
+     "watch": 20,
+     "answer": "got in",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 50,
+     "answer": "ordered",
+     "look": "players",
+     "events": []
+    }
+   ]
   }]
 }
