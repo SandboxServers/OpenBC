@@ -18,7 +18,7 @@ The file checks at join and the later test of ship figures, in OpenBC at `3d4c0b
 | Manifest | Names and fingerprints of the files a player must have. No file contents. |
 | Round | One request for one folder and file pattern: 0 to 3, then a final one numbered `0xFF` |
 | Data checksum | A per-class figure in the server's ship data, compared with what the game sends about its ship |
-| Permissive | No manifest loaded, or `--no-checksum`: every answer is accepted |
+| Permissive | No manifest loaded, or `--no-checksum`: hashes aren't compared; a final answer that can't be read is still refused |
 
 | Round | Folder | Files | Subfolders |
 |---|---|---|---|

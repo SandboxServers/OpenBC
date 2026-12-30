@@ -72,7 +72,8 @@ The team-chat audience for players without a ship is stated from the code. No re
 ## Interactions
 
 - Late joiners in a team mission get each player's team with the scores.
-- A team choice with a team above 1 is forwarded but not recorded.
+- A team choice with a team above 1, or of any length but six bytes, is dropped and not forwarded
+  ([`bc_message_is_whole`](../../../src/shared/protocol/game_events.c)).
 - A banned or refused player receives nothing.
 
 ## Reproduction and limits

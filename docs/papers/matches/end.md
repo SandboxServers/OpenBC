@@ -38,9 +38,9 @@ While the starbase burns, the clock cannot end the round and no other loss is sc
 
 The server picks no winner. The end message carries a reason only. A time tie compared alike on both servers, with no
 winner shown ([END-08](../../validation/pages/checks/END-08.md)). Two ships destroying each other are handled one after
-the other. The original can count both when the first already reaches the limit; ours counts the first only. This is
-read from the original's scripts and has never been produced in a flight
-([who scores what](../../validation/score-cases.md)).
+the other. The second still counts when the first has reached the limit (step 4;
+[`process_ship_kill`](../../../src/server/server_dispatch.c)). That both happen at once has never been produced in a
+flight on the original.
 
 ## Empty server and restart
 

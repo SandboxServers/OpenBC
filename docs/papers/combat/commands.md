@@ -30,7 +30,8 @@ The player requests. The server refuses messages that name another player's ship
 | New target | Yes, then the new target is held. |
 | Phaser group switched off | Yes. |
 | Target cloaks | Yes, then release. |
-| Target dies or leaves, or the shooter is fully cloaked | No. |
+| Target is destroyed and its wreck still burns | Yes: a burning wreck is still held. |
+| Target is gone (left, or replaced by a new ship), or the shooter is fully cloaked | No. |
 
 A new aim at the same ship only moves the aim point. StopFiringAt is relayed to the others but changes nothing in the server's held phasers (read from the code; we have not checked whether stock games send it without StopFiring).
 

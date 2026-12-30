@@ -26,7 +26,7 @@ A pulse shot also needs a living pulse weapon on the server's copy. The same tes
 
 1. A torpedo starts at its tube, with launch speed plus the ship's own speed.
 2. A guided one turns toward a lead point. An unguided one is aimed at launch.
-3. A cloaked target is chased to where it was last seen. A target that dies or is replaced is no longer steered to.
+3. A cloaked target is chased to where it was last seen. A destroyed target is still steered to while its wreck burns; one that's gone, or replaced by a new ship, is not.
 4. Each step, the first thing on the path wins: a ship (not the shooter), or a planet, sun or rock, which uses it up.
 5. It ends on a hit, or when its lifetime is over (60 s if the data gives none).
 6. A torpedo that gets through a shield but misses the hull flies on with what is left of its damage and a smaller blast.
@@ -47,7 +47,8 @@ Trusting the client for tube state follows from a stock host accepting every sho
 
 - Tests: `guided_torpedo_turns_to_its_target`, `guided_torpedo_flies_on_after_its_guidance_ends`, `torpedoes_lead_a_moving_target`, `torpedoes_lead_a_target_that_speeds_up`, `torpedoes_do_not_fly_for_ever`, `torpedoes_leave_from_their_tube`, `torpedo_with_damage_left_flies_on` in [`test_held_weapons.c`](../../../tests/test_held_weapons.c); `pulse_fire_weapons_destroyed_skips_damage` in [`test_subsystem_anticheat.c`](../../../tests/test_subsystem_anticheat.c).
 - Checks: [ORD-01](../../validation/pages/checks/ORD-01.md), [ORD-05](../../validation/pages/checks/ORD-05.md), [ORD-06](../../validation/pages/checks/ORD-06.md) are In progress; [ORD-02](../../validation/pages/checks/ORD-02.md) to [ORD-04](../../validation/pages/checks/ORD-04.md) and [ORD-07](../../validation/pages/checks/ORD-07.md) to [ORD-10](../../validation/pages/checks/ORD-10.md) are open.
-- Recorded in ORD-06, read from the code only: our torpedoes stop homing when the target dies and the original's do not.
+- ORD-06 records, from reading the code, that our torpedoes stopped homing when the target died. The code has changed
+  since: they now home on a burning wreck. That comparison needs renewing.
 - The per-weapon checks named `SHOT-…` say speed, steering and lifetime are not yet compared one by one.
 
 ## Limits and maintenance

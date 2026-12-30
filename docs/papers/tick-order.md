@@ -42,8 +42,8 @@ The main loop is in [main.c](../../src/server/main.c).
 3. If a tick is due, then:
    1. Clock, round restart, and every 30th tick the waiting players, timeouts and master servers.
    2. Console commands, then burning wrecks.
-   3. Each seat in turn, from 1 up: power, movement, world, shields, weapon charge, held phasers, cloak, repair,
-      tractor.
+   3. Each seat in turn, from 1 up: power, movement, world, shields, torpedo reload, held phasers, weapon charge,
+      cloak, repair, tractor.
    4. Lab orders, the server's own ships, wreck timers, ships bouncing off each other.
    5. Torpedoes.
    6. Updates for each player.

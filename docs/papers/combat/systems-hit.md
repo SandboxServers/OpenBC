@@ -39,6 +39,8 @@ The double count of leftover damage follows the original (compatibility need). T
 
 ## Interactions, limits and maintenance
 
-Disabled systems stop firing, powering and repairing as described in [engineering](../engineering/README.md). Ramming uses the same function ([collisions](collisions.md)). Open in DAMAGE-08: after one ramming a rear tractor ends worse on ours, cause unknown.
+Disabled systems stop firing and powering as described in [engineering](../engineering/README.md). Repair is different:
+a repair system below its disabled threshold still works while it's switched on, has some health and the ship is alive
+([`bc_repair_working`](../../../src/shared/game/combat.c)). Ramming uses the same function ([collisions](collisions.md)). Open in DAMAGE-08: after one ramming a rear tractor ends worse on ours, cause unknown.
 
 A radius multiplier and an area flag for spreading shield damage over all facings exist for modules; no module behaviour is covered here. Reopen on changes to `hurt_ship`, the loss rule or system positions.

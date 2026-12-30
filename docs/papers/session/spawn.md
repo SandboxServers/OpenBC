@@ -27,7 +27,7 @@ data the server relays the message and keeps no ship.
 | Accept or drop | [`do_game_message`](../../../src/server/server_dispatch.c), create case |
 | Fill the copy | [`bc_ship_init`, `bc_ship_place`](../../../src/shared/game/ship_state.c) |
 | Forward | Others in game, others still loading |
-| Name to all | A verify message (`0x1F`) to every player in game, the owner included |
+| Name to all | A verify message (`0x1D`) to every player in game, the owner included |
 
 ## Order and mechanism
 
