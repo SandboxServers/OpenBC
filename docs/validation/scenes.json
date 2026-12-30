@@ -25905,5 +25905,8599 @@
      }
     ]
    }
+  ],
+  "refill200": [
+   {
+    "version": 1,
+    "about": "Twenty minutes, the first player changing its target every few seconds and firing, the second 40 units off; 200 SetPlayer messages a minute. Halts, and what is held. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 660 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 200 4000",
+      "SETPLAYER_17_for_20_minutes 17 0c010000 0e008000 {MINE} 00000000 {MINE}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "helmmenu",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "refill0": [
+   {
+    "version": 1,
+    "about": "Twenty minutes, the first player changing its target every few seconds and firing, the second 40 units off; no messages. Halts, and what is held. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 660 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "helmmenu",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "holdfire",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "cycle clear",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "whichmessage": [
+   {
+    "version": 1,
+    "about": "Message checks' which.txt: which message gives None back. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 60 50",
+      "MISSION_START 06 01010000 15008000 00000000 00000000",
+      "SETPLAYER_17_full 17 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "SETPLAYER_06_no_game_handler 06 0c010000 0e008000 {MINE} 00000000 {MINE}",
+      "SETPLAYER_17_null_then_own 17 0c010000 0e008000 {MINE} 00000000 00000000",
+      "@ 60 1",
+      "SETPLAYER_back_to_own 17 0c010000 0e008000 00000000 00000000 {MINE}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "target Beta",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta target Alpha",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "fly 10",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "helmmenu",
+      "watch": 1,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 290,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }

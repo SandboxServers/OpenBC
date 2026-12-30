@@ -1928,7 +1928,7 @@ def View():
         if pTarget is not None and not App.IsNull(pTarget):
             sTarget = pTarget.GetName()
         sMode = "-"
-        pCamera = App.Game_GetPlayerCamera()
+        pCamera = pGame.GetPlayerCamera()
         if pCamera is not None and not App.IsNull(pCamera):
             pMode = pCamera.GetCurrentCameraMode()
             if pMode is not None and not App.IsNull(pMode):
