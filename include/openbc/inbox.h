@@ -19,9 +19,12 @@
  */
 
 #define BC_INBOX_HELD      512    /* messages and parts waiting */
-#define BC_INBOX_RESERVED  16     /* of those, only for the message due next */
 #define BC_INBOX_MAX_PARTS 32     /* a large mod's list of files takes many */
+#define BC_INBOX_RESERVED  32     /* of those, only for the message due next */
 #define BC_INBOX_WHOLE     16384  /* longest message put together from parts */
+
+/* Or a long message due next never fits beside what waits behind it, for good. */
+_Static_assert(BC_INBOX_RESERVED >= BC_INBOX_MAX_PARTS, "all parts of one message fit");
 
 typedef struct {
     u16  seq;

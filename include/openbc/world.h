@@ -33,6 +33,7 @@ typedef struct {
     f32       radius[BC_MAX_NEBULA_SPHERES];
     f32       shield_damage;    /* a second */
     f32       hull_damage;
+    f32       sensors;          /* the part of their range sensors keep in it */
 } bc_nebula_t;
 
 typedef struct {
@@ -62,6 +63,10 @@ bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *s
 
 /* Does a ship of this radius at pos reach into a nebula? */
 bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius);
+
+/* The part of their range sensors keep for a ship there: the least of the nebulae it
+ * reaches into, 1 outside any. */
+f32 bc_world_nebula_sensors(const bc_world_t *world, bc_vec3_t pos, f32 radius);
 
 /* Is a planet or a sun in the way of a phaser? A bank does not fire then. */
 bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to);
