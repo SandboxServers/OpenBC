@@ -552,6 +552,41 @@ f32 bc_hull_nearest(const bc_hull_pose_t *ship, bc_vec3_t from, bc_vec3_t *point
     return best > 0.0f ? sqrtf(best) : 0.0f;
 }
 
+/* Whether b has anything solid as near as that to a point of its frame. False only if
+ * no point within reach of it is solid; true too where looking would take more than
+ * limit cubes, for the caller then does as well to search. */
+static bool solid_near(const bc_hull_shape_t *h, bc_vec3_t at, f32 reach, int limit)
+{
+    int from[3], to[3], n = 1;
+    for (int i = 0; i < 3; i++) {
+        const f32 low = (axis(at, i) - reach - axis(h->solid_low, i)) / h->solid_cube;
+        const f32 high = (axis(at, i) + reach - axis(h->solid_low, i)) / h->solid_cube;
+        if (!(high >= 0.0f) || !(low < (f32)h->solid_cells[i])) return false;
+        from[i] = low > 0.0f ? (int)low : 0;
+        to[i] = high < (f32)h->solid_cells[i] ? (int)high : h->solid_cells[i] - 1;
+        const int span = to[i] - from[i] + 1;
+        if (span > limit / n) return true;
+        n *= span;
+    }
+    for (int z = from[2]; z <= to[2]; z++)
+        for (int y = from[1]; y <= to[1]; y++)
+            for (int x = from[0]; x <= to[0]; x++)
+                if (bit(h->solid, (z * h->solid_cells[1] + y) * h->solid_cells[0] + x))
+                    return true;
+    return false;
+}
+
+/* How far from a ship's middle the middle of a cell of its shape can be */
+static f32 reach_of(const bc_hull_shape_t *h)
+{
+    const bc_vec3_t size = cell_size(h);
+    bc_vec3_t far = { 0.0f, 0.0f, 0.0f };
+    far.x = fmaxf(fabsf(h->low.x), fabsf(h->low.x + size.x * (f32)h->cells[0]));
+    far.y = fmaxf(fabsf(h->low.y), fabsf(h->low.y + size.y * (f32)h->cells[1]));
+    far.z = fmaxf(fabsf(h->low.z), fabsf(h->low.z + size.z * (f32)h->cells[2]));
+    return bc_vec3_len(far) * 1.001f + 0.001f;      /* and a little for the rounding */
+}
+
 /* The corners of one hull in the solid of the other: how many, and the sum of their
  * places, seen from the other. */
 static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec3_t *sum)
@@ -561,6 +596,9 @@ static int cells_within(const bc_hull_pose_t *a, const bc_hull_pose_t *b, bc_vec
     bc_vec3_t fwd = seen_from(b, a->fwd), up = seen_from(b, a->up);
     bc_vec3_t origin = seen_from(b, bc_vec3_sub(a->pos, b->pos));
     int count = h->cells[0] * h->cells[1] * h->cells[2], found = 0;
+    /* Near the starbase is mostly far from it: a ship inside the ball round it, its
+     * cells by the tens of thousands, and nothing of it there. */
+    if (!solid_near(in, origin, reach_of(h), count)) return 0;
     for (int cell = 0; cell < count; cell++) {
         if (h->filled[cell / 8] == 0) {
             cell |= 7;
