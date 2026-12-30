@@ -59845,5 +59845,173 @@
      }
     ]
    }
-  ]
+  ],
+ "crowd64six": [
+  {
+   "version": 1,
+   "about": "crowd64 for five minutes: short enough for the server's telemetry, with the ticks' parts, to come back. Not graded.",
+   "setup": {
+    "patience": 120,
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 64,
+    "crowd": true,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 6,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000",
+     "--named-shots-player",
+     "Alpha"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 40,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "crowd64quarter": [
+  {
+   "version": 1,
+   "about": "crowd64 for a quarter of an hour, to fly with and without telemetry on one machine. Not graded.",
+   "setup": {
+    "patience": 120,
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 64,
+    "crowd": true,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 6,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000",
+     "--named-shots-player",
+     "Alpha"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 40,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Beta attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
