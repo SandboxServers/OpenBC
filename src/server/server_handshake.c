@@ -358,6 +358,8 @@ void bc_shots_leave(int slot)
 /* Whether the next shot a game is in is to have a name; with count, it is in it. */
 static bool next_shot_named(int slot, bool others)
 {
+    /* The captains and our bots are no game: they get shots as they are, for ever. */
+    if (g_peers.peers[slot].captain || g_peers.peers[slot].not_the_game) return false;
     const bool named = others && g_named_shots_after >= 0 &&
                        g_shots[slot] >= (u32)g_named_shots_after;
     if (named && !g_shot_named[slot]) {
@@ -383,7 +385,7 @@ void bc_shot_fired(int shooter_slot, const u8 *payload, int len)
 {
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         const bc_peer_t *p = &g_peers.peers[i];
-        g_shot_owed[i] = p->state >= PEER_IN_GAME && !p->captain &&
+        g_shot_owed[i] = p->state >= PEER_IN_GAME &&
                          next_shot_named(i, i != shooter_slot);
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++)

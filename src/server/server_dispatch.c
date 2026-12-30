@@ -3208,6 +3208,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         }
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
+        peer->not_the_game = payload_len > 2 && payload[2] == 'B';
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         g_dedi_listed = false;
