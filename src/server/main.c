@@ -182,7 +182,9 @@ static void usage(const char *prog)
         "  --no-friendly-fire No effect\n"
         "  --named-shots-after <n>  Send stock clients others' shots as named objects,\n"
         "                     which make no launch sound, so that a long battle\n"
-        "                     crashes them much later (default: never). From the\n"
+        "                     crashes them much later (default: never; 2000 with\n"
+        "                     --torpedo-fix, for players without the fix only;\n"
+        "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
         "                     shots aimed at it or fired within 60 units are heard.\n"
@@ -634,8 +636,13 @@ int main(int argc, char **argv)
             g_torpedo_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
-            if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
-            g_named_shots_after = (int)n;
+            if (strcmp(argv[i + 1], "off") == 0) {
+                i++;
+                g_named_shots_after = -2;       /* not even beside --torpedo-fix */
+            } else {
+                if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
+                g_named_shots_after = (int)n;
+            }
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {

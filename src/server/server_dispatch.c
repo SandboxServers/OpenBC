@@ -782,6 +782,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
                                       extra, extra_count < SCORE_CHANGE_ENTRIES
                                                  ? extra_count : SCORE_CHANGE_ENTRIES);
     if (slen > 0) bc_send_to_all(sc, slen, true);
+    bc_note_kill();
     for (int i = SCORE_CHANGE_ENTRIES; i < extra_count; i++)
         tell_score(extra[i].player_id);
 

@@ -136,6 +136,9 @@ TEST(offered_once)
     ASSERT(next(&p, "Ann", 3000));
     ASSERT(p.len == 1 && p.msg[0] == BC_OP_UNKNOWN_28);
     ASSERT(next(&p, "Ann", 3000));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));    /* did the game keep it? */
+    answer(&p, true, file_hash(text, (size_t)text_len));
+    ASSERT(next(&p, "Ann", 3000));
     ASSERT(asks_round(&p, 0));
     leave_server(&p);
 

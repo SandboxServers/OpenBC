@@ -67,13 +67,17 @@ its own warning about receiving a file, with **OK** and **Cancel**.
   the count. It changes no file of the game or of a mod, and it stays active wherever you play, until you remove it.
 - **Cancel** takes you back out of the server. Join again and you're let in without it.
 - **To remove it**, delete `OpenBCTorpedoFix.py` and `OpenBCTorpedoFix.pyc` from the game's folder `scripts/Multiplayer`.
+- **Without the file** (you said Cancel, or your game couldn't write it), the other ships' shots lose their sound after
+  your game has had 2,000, [as described below](#putting-the-crash-off-instead), and a line appears on your screen at
+  2,000 and at 2,600: your game may close soon (said three times over). Restart it then, unless you have since you last played there. The server
+  can't tell a restarted game from one that rejoined.
 
 It hasn't yet been proven with stock games.
 
 ### Putting the crash off instead
 
 The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't cure it. It's off unless the
-host gives it. Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
+host gives it, or turns on `--torpedo-fix` (then for players without the file only, from 2,000). Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
 
 | When | What you hear of them |
 |---|---|

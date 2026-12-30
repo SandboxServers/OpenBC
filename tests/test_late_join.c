@@ -3217,6 +3217,38 @@ static bool heard_by_seat_2(bool bolt, bool sounds, i32 cannon, i32 target)
     return heard;
 }
 
+/* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
+ * times over, five seconds apart, and none of it while a kill's line is up. */
+TEST(warned_before_the_game_may_close)
+{
+    one_ship();
+    g_torpedo_fix = true;
+    g_peers.peers[2].addr.ip = 0x0500007f;
+    g_peers.peers[2].has_ship = true;
+    bc_shots_join(2);
+    const u8 fire[] = { BC_OP_TORPEDO_FIRE, 1, 2, 3 };
+    for (int i = 0; i < 2000; i++) {
+        heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
+        bc_shot_over(fire, sizeof(fire));
+    }
+    const int shots = g_peers.peers[2].reliable_out.count;
+    ASSERT_EQ(shots, 2000);
+
+    const u32 now = bc_ms_now() + 6000;
+    bc_client_fix_tick(now);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_client_fix_tick(now + 1000);                     /* not yet */
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_note_kill();
+    bc_client_fix_tick(bc_ms_now() + 100);              /* a kill's line is up */
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
+    bc_client_fix_tick(now + 5000);
+    bc_client_fix_tick(now + 10000);
+    bc_client_fix_tick(now + 15000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 3);
+    g_torpedo_fix = false;
+}
+
 TEST(named_shots_are_the_ones_nobody_would_hear)
 {
     one_ship();
@@ -3398,6 +3430,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
+    RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
