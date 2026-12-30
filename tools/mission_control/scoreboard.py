@@ -206,28 +206,68 @@ def games_end(info):
             'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
 
 
-LOST_AT = re.compile(r'^watcher lost at \d+, after (\d+) s', re.M)
+GAME_LOG = re.compile(r'(watcher|second)\d*\.log')
+SILENT = 60         # seconds without a word from the server after which a game is no longer in the match
+ENOUGH = 10         # hours on board from which on a build says something
 
 
-def lives(info, console):
-    """How long each game that watched a session lasted: [(seconds, lost)]; the last one was still there
-    at the end. None where the record does not tell: no count, another count, or not at true speed."""
-    counts, end = info.get('counts') or {}, info.get('flown seconds')
-    lost = [int(x) for x in LOST_AT.findall(console)]
-    if counts.get('watcher lost') != len(lost) or not end or info.get('speed', 1) != 1:
+def aboard(rows):
+    """(from, until, last line) of one original game, from its own log: from the first ship it had to the last
+    word it got from the server. A game the server has dropped flies on by itself, so its last line is
+    no sign of life. None for what never came."""
+    first = until = end = None
+    for row in rows:
+        cells = row.split('\t', 3)
+        try:
+            at, what = float(cells[1]), cells[2]
+        except (IndexError, ValueError):            # cut off where the game died
+            continue
+        end = at
+        if what == 'parts' and first is None:
+            first = at
+        elif what == 'message':
+            until = at
+    return first, until, end
+
+
+def lives(info, logs):
+    """What became of the original games in a session: the seconds each was on board, how many were lost, and how
+    many never got a ship. One watches to the end, another comes and goes. None where the records do not tell."""
+    counts, over = info.get('counts') or {}, (info.get('began') or 0) + (info.get('flown seconds') or 0)
+    names = [n for n in logs.names if GAME_LOG.fullmatch(os.path.basename(n))]
+    if not names or not info.get('began') or not info.get('flown seconds') or info.get('speed', 1) != 1:
         return None
-    return [(b - a, True) for a, b in zip([0] + lost, lost)] + [(max(0, end - (lost or [0])[-1]), False)]
+    out, lost, silent, never = [], 0, 0, 0
+    for name in names:
+        with logs.open(name) as f:
+            first, until, end = aboard(f)
+        if first is None or until is None or until <= first:
+            never += 1
+            continue
+        out.append(until - first)
+        if os.path.basename(name).startswith('watcher'):
+            lost += over - until > SILENT           # it is there to stay
+        else:
+            silent += end - until > SILENT
+    # The other one leaves on purpose too: only the session itself knows when its game ended by itself.
+    return {'aboard': out, 'lost': lost + max(silent, int(counts.get('second lost') or 0)), 'never': never}
 
 
 def clients(sessions):
-    """How long an original game lasts on our server: the longest ever, and all on the newest build flown."""
-    told = [s for s in sessions if s['server'] == 'ours' and s.get('lives')]
-    if not told:
+    """How long an original game lasts on our server: the longest ever, and all on the newest build that has flown enough."""
+    ours = [s for s in sessions if s['server'] == 'ours' and not s['up']]
+    told, builds = [s for s in ours if s.get('lives')], {}
+    for s in told:
+        builds.setdefault(s['build'], []).append(s)
+    hours = {b: sum(sum(s['lives']['aboard']) for s in of) / 3600 for b, of in builds.items()}
+    enough = [b for b in builds if hours[b] >= ENOUGH]
+    if not enough:
         return None
-    build = max(told, key=lambda s: s['started'])['build']
-    of = [x for s in told if s['build'] == build for x in s['lives']]
-    return {'longest': max(t for s in told for t, _ in s['lives']), 'planned': max(s['hours'] or 0 for s in told) * 3600, 'build': build,
-            'last': max(s['started'] for s in told), 'seconds': sum(t for t, _ in of), 'lost': sum(gone for _, gone in of)}
+    build = max(enough, key=lambda b: max(s['started'] for s in builds[b]))
+    of = builds[build]
+    return {'longest': max(t for s in told for t in s['lives']['aboard']), 'build': build, 'last': max(s['started'] for s in of),
+            'seconds': 3600 * hours[build], 'lost': sum(s['lives']['lost'] for s in of), 'never': sum(s['lives']['never'] for s in of),
+            'unknown': sum(s['build'] == build for s in ours) - len(of)}
 
 
 class Games:
@@ -296,13 +336,13 @@ class Scoreboard:
         return self.seen[ident][1]
 
     def lived(self, home, info):
-        if home not in self.lives:
+        logs = Logs(home, '*.log')
+        if self.lives.get(home, (None,))[0] != logs.mark:
             try:
-                with open(home + '/console.txt', encoding='utf-8', errors='replace') as f:
-                    self.lives[home] = lives(info, f.read())
-            except OSError:
+                self.lives[home] = (logs.mark, lives(info, logs))
+            except (OSError, zipfile.BadZipFile):   # being packed at this moment
                 return None
-        return self.lives[home]
+        return self.lives[home][1]
 
     def sessions(self):
         with open(os.path.join(self.config.farm, 'queue.json'), encoding='utf-8') as f:
