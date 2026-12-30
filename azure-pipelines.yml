@@ -60,16 +60,31 @@ jobs:
     condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
     displayName: 'Test (Windows)'
 
-  # Stage binaries for publishing
+  # Stage what a download needs to run: the programs (the server starts openbc-bot
+  # from its own folder for --captains), and beside them the ship data, the file
+  # lists, the settings and the licences.
   - task: CopyFiles@2
     inputs:
       sourceFolder: $(Build.SourcesDirectory)/build
       contents: |
         openbc-server*
+        openbc-bot*
         openbc-hash*
         openbc-client*
       targetFolder: $(Build.ArtifactStagingDirectory)
-    displayName: 'Stage artifacts'
+    displayName: 'Stage programs'
+
+  - task: CopyFiles@2
+    inputs:
+      sourceFolder: $(Build.SourcesDirectory)
+      contents: |
+        data/**
+        manifests/**
+        server.toml
+        LICENSE
+        LICENSE-THIRD-PARTY
+      targetFolder: $(Build.ArtifactStagingDirectory)
+    displayName: 'Stage what the server reads'
 
   - publish: $(Build.ArtifactStagingDirectory)
     artifact: $(artifactName)
