@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**78 of 344 checks are closed.** 857 runs are on record.
+**78 of 344 checks are closed.** 860 runs are on record.
 
 ## By milestone
 
@@ -368,9 +368,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| jr2-join2 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as TDM 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
-| jr2-join3 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as UVN 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
-| jr2-join5 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as DEF 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
 | jr3-join2 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as TDM 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
 | jr3-join3 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as UVN 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
 | jr3-join5 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as DEF 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |

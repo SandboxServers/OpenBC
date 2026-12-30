@@ -19,6 +19,7 @@
 
 #include "openbc/access.h"
 #include "openbc/log.h"
+#include "openbc/telemetry.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -130,6 +131,12 @@ static bool run(void)
 #endif
 }
 
+static void tell_start(bool again)
+{
+    TEL("captains.start", -1, TEL_N("count", g_seats), TEL_N("again", again),
+        TEL_N("ok", g_running));
+}
+
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data)
 {
     if (g_seats <= 0) return true;
@@ -166,6 +173,7 @@ bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data
     snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
     g_wanted = true;
     g_running = run();
+    tell_start(false);
     if (!g_running) {
         LOG_ERROR("captains", "Cannot start %s", g_exe);
         return false;
@@ -192,12 +200,14 @@ bool bc_captains_tick(u32 now_ms)
 #endif
         g_running = false;
         g_ended_ms = now_ms;
+        TEL("captains.end", -1, TEL_N("code", code), TEL_N("stopped", 0));
         LOG_WARN("captains", "The captains' program ended (%d), starting it again in %u s",
                  code, AGAIN_MS / 1000u);
         return true;
     }
     if (now_ms - g_ended_ms < AGAIN_MS) return false;
     g_running = run();
+    tell_start(true);
     if (!g_running) g_ended_ms = now_ms;
     return false;
 }
@@ -207,6 +217,7 @@ void bc_captains_stop(void)
     if (!g_wanted) return;
     g_wanted = false;
     if (!g_running) return;
+    TEL("captains.end", -1, TEL_N("stopped", 1));    /* by the server, which is closing */
 #ifdef _WIN32
     TerminateProcess(g_process, 0);
     WaitForSingleObject(g_process, 2000);
