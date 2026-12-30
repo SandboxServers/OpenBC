@@ -722,10 +722,11 @@ TEST(a_script_ends_at_its_limits)
     const u32 all = 200000;
     ASSERT(stops("while 1: pass\n", "too long", all));
     ASSERT(stops("while 1:\n\ttry:\n\t\twhile 1: pass\n\texcept: pass\n", "too long", all));
-    ASSERT(stops("l = []\nwhile 1: l = [l, 'x' * 100000]\n", "too much memory", all));
+    ASSERT(stops("l = []\nwhile 1: l = [l, 'x' * 3000]\n", "too much memory", all));
+    ASSERT(stops("l = []\nwhile 1: l = [l, 'x' * 100000]\n", "stopped", all));   /* big blocks cost more */
     ASSERT(stops("s = 'x' * 1000\nwhile 1: s = s + s\n", "stopped", all));
     ASSERT(stops("r = 'x' * 2000000000\n", "MemoryError", all));
-    ASSERT(stops("r = [0] * 1000000\n", "too much memory", all));
+    ASSERT(stops("r = [0] * 1000000\n", "stopped", all));
     ASSERT(stops("r = range(9000000)\n", "stopped", all));
     ASSERT(stops("r = '%999999d' % 1\n", "ValueError", all));
     ASSERT(stops("r = '%*d' % (2000000000, 1)\n", "ValueError", all));
@@ -899,6 +900,41 @@ TEST(memory_is_given_back)
 }
 
 /* The host's side: a thing with functions, and a value of its own kept. */
+/* What was there when all was loaded is not looked into again. What it holds that can
+ * change is, or something new put into it would be given back while it is still held. */
+TEST(what_is_there_for_good_still_holds_what_is_new)
+{
+    g_file_count = 0;
+    has("main.py", "inner = []\npair = ('a', (1, inner), {'k': 'v'})\ndeep = ()\n"
+                   "for i in range(50): deep = (deep, `i`)\n"
+                   "class C:\n\tshared = [('x',)]\nc = C()\n"
+                   "def more(n):\n\tinner.append(('new', `n` * 3, [n]))\n\tpair[2][`n`] = {'n': `n` * 2}\n"
+                   "\tc.last = (`n`, C())\n\tC.shared.append('more' + `n`)\n"
+                   "\tdel inner[:-20], C.shared[:-20]\n\tif n > 20: del pair[2][`n - 20`]\n"
+                   "def all():\n\td = deep\n\tn = 0\n\twhile d: d, last = d; n = n + 1\n"
+                   "\treturn n, last, pair[0], pair[1][1][-1], pair[2]['k'], pair[2]['300'], c.last[0], C.shared[-1]\n");
+    py_vm *vm = fresh(0, 0);
+    py_val m, f, r;
+    ASSERT(py_import(vm, "main", &m));
+    py_settle(vm);
+    ASSERT(vm->lasting && vm->all);
+    size_t early = 0;
+    for (int i = 1; i <= 300; i++) {
+        vm->collect_at = 0;                     /* tidied up after each call */
+        const py_val n = py_int(i);
+        ASSERT(py_import(vm, "main", &m) && py_get(vm, m, "more", &f) && py_call(vm, f, &n, 1, &r));
+        if (i == 100) early = py_memory(vm);
+    }
+    ASSERT(py_memory(vm) < early + early / 10);
+    ASSERT(py_get(vm, m, "all", &f) && py_call(vm, f, NULL, 0, &r));
+    py_keep(vm, "r", r);
+    ASSERT(py_call(vm, pyi_named(vm, vm->builtins, "repr"), &r, 1, &r));
+    ASSERT(!strcmp(py_text(r), "(50, '0', 'a', ('new', '300300300', [300]), 'v', {'n': '300300'}, '300', 'more300')"));
+    py_settle(vm);                              /* again is no harm */
+    ASSERT(py_get(vm, m, "all", &f) && py_call(vm, f, NULL, 0, &r));
+    py_free(vm);
+}
+
 static py_val double_it(py_vm *vm, py_val self, const py_val *arg, int n)
 {
     if (n != 1) return py_raise(vm, "TypeError", "one argument");
@@ -1194,6 +1230,11 @@ static void one_broken_file(const raw *good, int seeds)
     else if (py_steps(vm) > 20 && strstr(py_error(vm), "main.py")) g_failed++;
     else if (strstr(py_error(vm), " <- f:")) g_failed++;
     else g_refused++;
+    if (any(2)) {
+        py_settle(vm);
+        vm->collect_at = 0;
+        py_import(vm, "main", &m);
+    }
     if (kind == 1) {
         u8 code[40];
         u32 n = 1 + any(sizeof(code));
@@ -1267,6 +1308,10 @@ TEST(made_up_scripts_do_no_harm)
         ASSERT(!strstr(py_error(vm), "SyntaxError"));
         ASSERT(py_steps(vm) <= 100000);
         if (took > worst) { worst = took; worst_seed = first + (u32)i; }
+        if (i % 2) {
+            py_settle(vm);
+            vm->collect_at = 0;
+        }
         /* whatever it did, the next one runs, unless it took the names from it */
         if (py_import(vm, "fine", &m) && py_get(vm, m, "r", &r))
             ASSERT(!strcmp(py_text(r), "[1, {'A': (2.5,)}]"));
@@ -1306,6 +1351,7 @@ TEST_MAIN_BEGIN()
     RUN(the_check_of_a_compiled_file_is_paid_for);
     RUN(no_step_does_much_for_nothing);
     RUN(memory_is_given_back);
+    RUN(what_is_there_for_good_still_holds_what_is_new);
     RUN(things_of_the_host);
     RUN(broken_files_do_no_harm);
     RUN(made_up_scripts_do_no_harm);

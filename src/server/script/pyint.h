@@ -41,7 +41,7 @@ enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
 
 struct py_vm {
     py_host host;
-    py_obj *all;
+    py_obj *all, *lasting;
     py_obj **grey;                              /* to be looked at while marking */
     int greys, grey_cap;
     size_t bytes, collect_at;
