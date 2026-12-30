@@ -239,7 +239,7 @@ def track_rows(folder, species):
     where every ship was and how it stood, five times a second."""
     path, log = os.path.join(folder, "server.tsv"), os.path.join(folder, "server.log")
     if not os.path.isfile(path) or glob.glob(os.path.join(glob.escape(folder),
-                                                          "telemetry-server-*")):
+                                                          "telemetry-server*")):
         return
     if os.path.isfile(log) and next(lines(log), None):
         return          # a pilot wrote it: the original was the server
@@ -294,8 +294,8 @@ def track_rows(folder, species):
             if field["kind"] == "ship":
                 n["dead"] = int(field["detail"] == "wreck")
                 yield row(wall, "ship.state", n, about_ship)
-                if parts and stood.get(number) != parts:        # only when it changes
-                    stood[number] = parts
+                if parts and stood.get((number, field["name"])) != parts:        # only when it changes
+                    stood[number, field["name"]] = parts
                     names = names_of.get(field["class"], [])
                     if len(names) != len(parts):
                         names = ["system%d" % i for i in range(len(parts))]
