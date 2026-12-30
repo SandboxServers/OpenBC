@@ -435,7 +435,7 @@ def run(a):
     if not os.path.isdir(data):
         data = os.path.join(ROOT, "data", "vanilla-1.1")
     data = os.path.abspath(data)
-    done = []
+    done, pending = [], []      # pending: the orders of "later" steps, see order_later
     server = "ORIGINAL" if a.server == "stock" else "OPENBC"
     about = facts(a, data)
     if scenes.SCENES[a.scene][-1].get("menus"):
@@ -757,11 +757,8 @@ def run(a):
                     answer = "lost" if alpha.wait(lost, 150) else "never lost"
                     alpha.order(do="hold", target="Beta")   # the next ship is left alone
             elif words[0] == "later":       # later SECONDS WHAT: Alpha's, during a later step
-                def order_then(word=" ".join(words[2:]), game=alpha):
-                    game.give(word)
-                timer = threading.Timer(float(words[1]) / game_clock.SPEED, order_then)
-                timer.daemon = True
-                timer.start()
+                pending.append((step, order_later(
+                    alpha, float(words[1]) / game_clock.SPEED, " ".join(words[2:]))))
                 answer = "scheduled"
             elif words[0] == "gamma":
                 answer = sides["gamma"].act(" ".join(words[1:]))
@@ -818,6 +815,7 @@ def run(a):
                     step[n]["heard"] = heard(g)
             done.append(step)
             print(f"{what}: {answer}")
+        settle_later(pending)
         crashes = sum(left) + sum(g.crashes() for g in games)
         print(f"{crashes} crash reports")
     finally:
@@ -1335,6 +1333,37 @@ def near(value, original, untouched, tolerance):
     """Whether a measured value is the original's. The tolerance never takes in half of what
     happened, so a hit that is missing always shows."""
     return abs(value - original) <= min(tolerance, abs(original - untouched) / 2)
+
+
+def order_later(game, seconds, what):
+    """Order an action after so many seconds, beside the steps that follow. The timer and
+    the list its failure lands in, for settle_later()."""
+    errors, due = [], threading.Event()
+
+    def give():
+        due.set()
+        try:
+            game.give(what)
+        except Exception as e:          # it would end the timer's thread and no more
+            errors.append(str(e) or type(e).__name__)
+
+    timer = threading.Timer(seconds, give)
+    timer.daemon = True
+    timer.start()
+    return timer, due, errors
+
+
+def settle_later(pending):
+    """At the end of a scene: a step whose delayed order failed, or was not yet due, says
+    so instead of "scheduled", which makes the run one that cannot be graded."""
+    for step, (timer, due, errors) in pending:
+        if not due.is_set():
+            timer.cancel()
+            errors.append("the scene ended before it was due")
+        timer.join()
+        if errors:
+            step["answer"] = f"failed: {errors[0]}"
+            print(f"{step['what']}: {step['answer']}")
 
 
 def invalid(steps, scene, bot=False):
