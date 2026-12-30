@@ -83,6 +83,13 @@ void bot_mind_threat(bot_mind_t *m, bc_vec3_t from);
 /* A number from 0 to n-1 by the captain's dice. */
 int bot_mind_roll(bot_mind_t *m, int n);
 
+/* The next ship of a captain's deck of all n there are, by class index: deck[*dealt % n]
+ * on, shuffled anew when all have been flown. A class another captain is flying (taken)
+ * is passed over and stays for later; when all that are left are, a free one is flown
+ * out of turn, and when none is free, the next card. */
+int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
+             const bool *taken);
+
 const char *bot_move_name(bot_move_t move);
 
 /* Tells telemetry of a manoeuvre begun since the count was `before`. */
