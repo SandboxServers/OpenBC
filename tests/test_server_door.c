@@ -612,6 +612,69 @@ done:
     close_server();
 }
 
+/* The bytes that have arrived, one packet's: -1 for none. */
+static int bytes_heard(guest_t *g)
+{
+    u8 buf[2048];
+    bc_addr_t from;
+    Sleep(5);
+    int len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf));
+    return len > 0 ? len : -1;
+}
+
+/* The answer to an unknown sender is no help to anyone who forges an address: shorter
+ * than the question, one a packet, and no faster than twice a second. */
+TEST(goodbye_answers_to_strangers_are_small_and_limited)
+{
+    static got_t got;
+    guest_t a;
+    const u8 two[] = { 0x05, 5, 0xC0, 1, 0,   0x05, 5, 0xC0, 2, 0 };
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    a.dir = 3;
+    say(&a, two, 5, 1);              /* the shortest there is: 7 bytes */
+    take_packets();
+    CHECK(bytes_heard(&a) == 6);
+    Sleep(600);
+    say(&a, two, (int)sizeof(two), 2);
+    take_packets();
+    hear(&a, &got);
+    CHECK(got.packets == 1 && got.count == 1);
+    say(&a, two, 5, 1);              /* at once again: nothing */
+    take_packets();
+    CHECK(bytes_heard(&a) == -1);
+    Sleep(600);
+    say(&a, two, 5, 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == 6);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
+/* Nothing but a goodbye gets a stranger an answer. */
+TEST(a_stranger_is_answered_nothing_else)
+{
+    guest_t a;
+    const u8 reliable[] = { 0x32, 6, 0x80, 0, 1, 0x1D };
+    const u8 system[]   = { 0x04, 5, 0xC0, 1, 0 };
+    const u8 ack[]      = { 0x01, 1, 0, 0x02 };
+    const u8 nothing[]  = { 0x00, 3, 0 };
+    ASSERT(open_server(4));
+    ASSERT(open_guest(&a));
+    a.dir = 3;
+    say(&a, reliable, (int)sizeof(reliable), 1);
+    say(&a, system, (int)sizeof(system), 1);
+    say(&a, ack, (int)sizeof(ack), 1);
+    say(&a, nothing, (int)sizeof(nothing), 1);
+    take_packets();
+    CHECK(bytes_heard(&a) == -1);
+    CHECK(g_peers.count == 1);
+done:
+    bc_socket_close(&a.sock);
+    close_server();
+}
+
 /* --- The real program --- */
 
 TEST(silent_player_is_dropped_after_45_seconds)
@@ -1176,6 +1239,8 @@ TEST_MAIN_BEGIN()
     RUN(silent_player_costs_the_others_nothing);
     RUN(goodbye_is_repeated_until_answered);
     RUN(a_goodbye_from_somebody_dropped_is_answered);
+    RUN(goodbye_answers_to_strangers_are_small_and_limited);
+    RUN(a_stranger_is_answered_nothing_else);
     RUN(silent_player_is_dropped_after_45_seconds);
     RUN(no_lan_leaves_the_query_port_alone);
     RUN(a_lan_port_that_is_none_is_refused);

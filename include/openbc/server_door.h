@@ -44,7 +44,8 @@ bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt);
 /* A goodbye from an address the server no longer knows, or never did: it is
  * acknowledged, as the original does, and nothing else is done. A player who was
  * dropped for silence and wakes says goodbye at once, and its game stands still
- * until that is answered, 15 seconds at the most. True if the packet held one. */
+ * until that is answered, 15 seconds at the most. One acknowledgement a packet, and an
+ * address is answered twice a second at most. True if the packet held a goodbye. */
 bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt);
 
 /* Every tick: repeat refusals not acknowledged, forget who is gone. */

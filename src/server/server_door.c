@@ -160,19 +160,42 @@ bool bc_door_packet(const bc_addr_t *from, const bc_packet_t *pkt)
     return true;
 }
 
+/* Unknown senders are answered no faster than this, an address at a time: a
+ * client asks once a second until it is answered. */
+#define GOODBYE_GAP_MS    500
+#define GOODBYE_ADDRESSES 32
+
+static struct { u32 ip, at_ms; } g_goodbyes[GOODBYE_ADDRESSES];
+static int g_next_goodbye;
+
+/* True, and remembered, if this address may be answered now. */
+static bool may_answer(u32 ip, u32 now_ms)
+{
+    for (int i = 0; i < GOODBYE_ADDRESSES; i++)
+        if (g_goodbyes[i].ip == ip && now_ms - g_goodbyes[i].at_ms < GOODBYE_GAP_MS)
+            return false;
+    g_goodbyes[g_next_goodbye].ip = ip;
+    g_goodbyes[g_next_goodbye].at_ms = now_ms;
+    g_next_goodbye = (g_next_goodbye + 1) % GOODBYE_ADDRESSES;
+    return true;
+}
+
 bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt)
 {
-    bc_outbox_t reply;
-    bool said = false;
-    bc_outbox_init(&reply);
     for (int i = 0; i < pkt->msg_count; i++) {
         const bc_transport_msg_t *m = &pkt->msgs[i];
         if (!is_goodbye(m) || !is_reliable_system(m)) continue;
-        bc_outbox_add_ack(&reply, (u16)(m->payload[1] | (m->payload[2] << 8)), 0x02);
-        said = true;
+        if (may_answer(from->ip, bc_ms_now())) {
+            /* One acknowledgement, whatever else the packet holds: 6 bytes, and no
+             * goodbye comes in fewer than 7. */
+            bc_outbox_t reply;
+            bc_outbox_init(&reply);
+            bc_outbox_add_ack(&reply, (u16)(m->payload[1] | (m->payload[2] << 8)), 0x02);
+            bc_outbox_flush(&reply, &g_socket, from);
+        }
+        return true;
     }
-    if (said) bc_outbox_flush(&reply, &g_socket, from);
-    return said;
+    return false;
 }
 
 void bc_door_tick(u32 now_ms)
