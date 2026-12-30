@@ -24,6 +24,14 @@
 #include <math.h>
 #include <string.h>
 
+#ifdef _WIN32
+#  include <direct.h>
+#  define make_dir(path) _mkdir(path)
+#else
+#  include <sys/stat.h>
+#  define make_dir(path) mkdir(path, 0700)
+#endif
+
 #define DATA     "data/vanilla-1.1"
 #define PORT     test_part_port(29850)
 #define MANIFEST "tests/fixtures/manifest.json"
@@ -75,6 +83,32 @@ TEST(data_loads)
         ASSERT_EQ_INT(bodies[m], g_maps[m].body_count);
         ASSERT_EQ_INT(nebulae[m], g_maps[m].nebula_count);
     }
+}
+
+/* A map of one nebula that leaves sensors this much. */
+static bool loads_with_sensors(const char *sensors)
+{
+    make_dir("test_map_data");
+    make_dir("test_map_data/maps");
+    FILE *f = fopen("test_map_data/maps/system-1.json", "w");
+    if (!f) return false;
+    fprintf(f, "{\"name\":\"t\",\"nebulae\":[{\"spheres\":[[0,0,0,10]]%s%s}]}",
+            sensors ? ",\"sensors\":" : "", sensors ? sensors : "");
+    fclose(f);
+    const bool ok = bc_world_load(&g_world, "test_map_data", 1, &g_damaged);
+    remove("test_map_data/maps/system-1.json");
+    return ok;
+}
+
+TEST(a_nebula_that_would_hide_everything_is_no_map)
+{
+    ASSERT(loads_with_sensors(NULL));
+    ASSERT(loads_with_sensors("0.5"));
+    ASSERT(loads_with_sensors("1"));
+    ASSERT(!loads_with_sensors("-0.5"));
+    ASSERT(!loads_with_sensors("2"));
+    ASSERT(!loads_with_sensors("\"half\""));
+    ASSERT(!loads_with_sensors("null"));
 }
 
 TEST(a_map_without_data_is_empty)
@@ -536,6 +570,7 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
     RUN(data_loads);
+    RUN(a_nebula_that_would_hide_everything_is_no_map);
     RUN(a_map_without_data_is_empty);
     RUN(a_map_is_taken_whole_or_not_at_all);
     RUN(asteroids_are_where_stock_ships_hit_them);

@@ -128,8 +128,10 @@ def references(recorded, current, speed, takes=gradable, drawn=True):
         # ours are flown against a client and on no slowed link: only such originals compare
         if run['server'] == 'stock' and run['scene'] == current and (run['speed'] or 1) == speed \
                 and run.get('other') in (None, 'client') and run.get('link') in (None, [0, 0]) \
-                and (run.get('game start ms') or not switches(current)) and takes(recorded.path(name)):
-            groups[tuple(str(run.get(k)) for k in ALIKE + ALSO)].append(name)
+                and (stock_controls.starts_drawn(run) or not switches(current)) and takes(recorded.path(name)):
+            # the grader holds drawn game-clock starts apart from fixed ones in every scene
+            groups[tuple(str(run.get(k)) for k in ALIKE + ALSO)
+                   + (stock_controls.said(run, 'game start ms'),)].append(name)
     if not groups:
         return [], {}
     plain = [g for g in groups.items() if g[0][ALIKE.index('capture')] == 'None' and len(g[1]) >= PAIRS]
@@ -166,15 +168,17 @@ def plan(judge, renew, shared):
             speed, drawn = how_to_fly(name, shared)
             found, same = references(judge.recorded, current, speed, drawn=drawn)
             # an alert order: on Windows 10 the client told every time with drawn starts
-            # (24 of 24), on the others there is next to nothing to say yet
-            system = 'Windows-10-' if alerts(current) else None
+            # (24 of 24), on the others there is next to nothing to say yet. Not where the
+            # screen is drawn: no machine on that Windows is judged for such flights
+            system = 'Windows-10-' if alerts(current) and not drawn else None
             job = jobs[name] = {'scene': name, 'version': current, 'speed': speed, 'drawn': drawn,
                                 'ours': PAIRS, 'originals': max(0, PAIRS - len(found)),
                                 'references': found[:MOST], 'fly with': same, 'checks': [], 'ships': set(),
                                 'also needs': set(), 'on disk': 0}
             if system:
                 job['system'] = system
-            if switches(current):
+            # ours is flown as its references started their clocks
+            if switches(current) or (found and stock_controls.starts_drawn(judge.recorded.runs[found[0]])):
                 job['starts'] = True
         job['on disk'] = max(job['on disk'], entry.get('on disk', 0))
         job['checks'] += [c for c in entry['checks'] if c not in job['checks']]

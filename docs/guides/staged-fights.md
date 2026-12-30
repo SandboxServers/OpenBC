@@ -21,6 +21,13 @@ It fires torpedoes where the game's own pilot would: only with the point aimed a
 on for the torpedo's flight, within 10 degrees of a tube. Its attack run turns to where the
 torpedo would meet the target. Pulse weapons lead the target as the original does.
 
+It keeps a distance. For each manoeuvre it draws one from those people fired at in a
+recorded game of two (half beyond 17 km, a quarter beyond 31), farther for long beams, from
+the near half more often for a ship with cannons or a quick turn. Nearer than that, it opens
+out and comes in from another side, and it leaves a crowd. How far it fires follows the
+ship's banks and the torpedo's flight. In bot fights ships stay about half again as far
+apart; against a replayed game of five players torpedo hits fell by more than half.
+
 Against captains before this, in bot fights: about as many torpedo hits a minute, a larger
 share of those fired, and captains harder to kill. A bot with `--orders` or a behaviour of its
 own is not changed.

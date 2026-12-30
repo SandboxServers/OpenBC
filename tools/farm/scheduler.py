@@ -65,6 +65,9 @@ DRAWN = 3           # drawn flights a server, of a scene not proven undrawn
 # A drawn run surely counts with at most this many beside it (stock_controls.QUIET_BESIDE).
 QUIET_BESIDE = 2
 EVIDENCE_OWNERS = ("renew", "evidence")     # their jobs are evidence, marked so or not
+# Drawn evidence that has waited this long goes first, whatever its priority: the machine
+# then starts nothing else until it is quiet enough for it.
+STARVED = 900
 PICTURES = 55       # a drawn game below this in its middle second did not keep up:
                     # good originals show 59 and more, runs that failed mostly under 40
 
@@ -570,7 +573,10 @@ class Farm(lane.SchedulerLane):
         for order, (ident, record) in enumerate(self.queue.items()):
             try:
                 if suits(ident, record):
-                    key = (-record.get("priority", 0), flying.get(record.get("owner"), 0), order)
+                    starved = record["job"].get("draw") and self.evidence(record) \
+                        and now - record.get("submitted", now) > STARVED
+                    key = (not starved, -record.get("priority", 0),
+                           flying.get(record.get("owner"), 0), order)
                     wanted.append((key, ident, record))
             except Exception as error:     # one odd job must not stop the others
                 self.skip(ident, error)
@@ -636,7 +642,8 @@ class Farm(lane.SchedulerLane):
         # A pinned one is how more gets shown, so it goes as it was asked.
         sped = []
         if not pinned:
-            for j in [job, *flying]:
+            # not a campaign session's: it takes none of the places the number counts
+            for j in [job, *(r["job"] for r in leased if not lane.is_campaign(r))]:
                 said = not j.get("draw") and self.trusts(worker, j)
                 if said and said.get("at once"):
                     sped.append(said["at once"] - 1)
