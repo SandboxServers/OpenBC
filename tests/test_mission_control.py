@@ -48,7 +48,7 @@ def quiet():
         'decisions': {'open': [], 'off': [], 'answered': []},
         'sessions': [session],
         'farm': {'written': NOW - 3, 'machines': [machine]},
-        'flights': {'queues': [{'jobs': [{'name': 'a1-ram-ours', 'state': 'run', 'elapsed': 100, 'typical': 120}]}],
+        'flights': {'queues': [{'jobs': [{'name': 'a1-ram-ours', 'state': 'run', 'elapsed': 100, 'typical': 120, 'limit': 600, 'asked': 0}]}],
                     'recent': [{'name': 'a0', 'end': NOW - 60, 'bad': False}], 'loose': []},
         'host': {'memory_free_gb': 40, 'disks': [{'name': 'B:', 'free_gb': 300}]},
         'pulls': {'pulls': [{'number': 9, 'state': 'open', 'draft': False, 'failed': []}]},
@@ -112,6 +112,16 @@ class Alarms(unittest.TestCase):
             self.assertNotIn('nothing-ends', keys(snap))
             snap['flights']['recent'][0]['end'] = NOW - 1500
             self.assertEqual('nothing-ends' in keys(snap), found, (where, old))
+
+    def test_a_flight_planned_for_longer_is_not_too_long_before_that(self):
+        for usual, minutes, elapsed, found in ((None, 60, 3500, False), (None, 60, 3700, True), (60, 60, 3500, False),
+                                               (60, 30, 700, True), (60, None, 700, True), (400, 30, 1100, False), (None, 'x', 500, False)):
+            snap = quiet()
+            snap['flights']['recent'][0]['end'] = NOW - 1500
+            snap['flights']['queues'][0]['jobs'][0].update(flights.bounds(usual, minutes), elapsed=elapsed)
+            snap['flights']['queues'][0]['jobs'][0]['typical'] = usual or 60
+            self.assertEqual('stuck:a1-ram-ours' in keys(snap), found, (usual, minutes, elapsed))
+            self.assertEqual('nothing-ends' in keys(snap), minutes == 60 and found, (usual, minutes, elapsed))
 
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))
@@ -257,6 +267,28 @@ class Folders(unittest.TestCase):
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
+
+    def test_how_long_an_original_game_lasted(self):
+        two = 'x\nwatcher lost at 1700, after 700 s\nwatcher lost at 2500, after 1500 s\n'
+        info = {'counts': {'watcher lost': 2}, 'flown seconds': 3600}
+        self.assertEqual(scoreboard.lives(info, two), [(700, True), (800, True), (2100, False)])
+        self.assertEqual(scoreboard.lives({'counts': {'watcher lost': 0}, 'flown seconds': 3600}, ''), [(3600, False)])
+        for more in ({'counts': {'watcher lost': 1}}, {'counts': None}, {'speed': 4}, {'flown seconds': None}):
+            self.assertIsNone(scoreboard.lives({**info, **more}, two), more)
+        s = lambda started, build, lives, server='ours': {'started': started, 'build': build, 'lives': lives, 'server': server, 'hours': 3}
+        got = scoreboard.clients([s(1, 'old', [(9000, False)]), s(3, 'new', [(700, True), (100, False)]), s(2, 'new', [(200, False)]),
+                                  s(9, 'new', None), s(8, 'other', [(99999, False)], 'original')])
+        self.assertEqual(got, {'longest': 9000, 'planned': 10800, 'build': 'new', 'last': 3, 'seconds': 1000, 'lost': 1})
+        self.assertIsNone(scoreboard.clients([s(1, 'a', None)]))
+
+    def test_the_records_come_from_the_highest_branch(self):
+        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\n'}
+        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: next(v for k, v in said.items() if cmd[-1].startswith(k))):
+            self.assertEqual(records.newest_ref(self.config), 'origin/work/pr-14')
+            self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-14'), 'work/pr-15')
+            self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-15'), '')
+            said['refs/remotes/'] = ''
+            self.assertEqual(records.newest_ref(self.config), 'origin/main')
 
     def test_a_server_that_lasted_is_told_apart_from_a_lost_game(self):
         for why, end in (('the hours are up', 'lasted'), ('the server ended with 1; no captain ever flew', 'ended'),

@@ -206,6 +206,30 @@ def games_end(info):
             'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
 
 
+LOST_AT = re.compile(r'^watcher lost at \d+, after (\d+) s', re.M)
+
+
+def lives(info, console):
+    """How long each game that watched a session lasted: [(seconds, lost)]; the last one was still there
+    at the end. None where the record does not tell: no count, another count, or not at true speed."""
+    counts, end = info.get('counts') or {}, info.get('flown seconds')
+    lost = [int(x) for x in LOST_AT.findall(console)]
+    if counts.get('watcher lost') != len(lost) or not end or info.get('speed', 1) != 1:
+        return None
+    return [(b - a, True) for a, b in zip([0] + lost, lost)] + [(max(0, end - (lost or [0])[-1]), False)]
+
+
+def clients(sessions):
+    """How long an original game lasts on our server: the longest ever, and all on the newest build flown."""
+    told = [s for s in sessions if s['server'] == 'ours' and s.get('lives')]
+    if not told:
+        return None
+    build = max(told, key=lambda s: s['started'])['build']
+    of = [x for s in told if s['build'] == build for x in s['lives']]
+    return {'longest': max(t for s in told for t, _ in s['lives']), 'planned': max(s['hours'] or 0 for s in told) * 3600, 'build': build,
+            'last': max(s['started'] for s in told), 'seconds': sum(t for t, _ in of), 'lost': sum(gone for _, gone in of)}
+
+
 class Games:
     """The public games: NAME.log of the server and NAME-bots.log of the captains, in a folder
     that holds nothing else. Which names are captains is said by their own log alone."""
@@ -243,6 +267,7 @@ class Scoreboard:
         self.config = config
         self.got = {}                   # when each flying session's logs were last fetched
         self.seen = {}
+        self.lives = {}                 # what a finished session's folder told of its games
 
     def fetch(self, host, ident):
         """Where a flying session's logs can be read now."""
@@ -269,6 +294,15 @@ class Scoreboard:
         if self.seen.get(ident, (None,))[0] != logs.mark:
             self.seen[ident] = (logs.mark, (by_server_log if server == 'ours' else by_captains)(logs))
         return self.seen[ident][1]
+
+    def lived(self, home, info):
+        if home not in self.lives:
+            try:
+                with open(home + '/console.txt', encoding='utf-8', errors='replace') as f:
+                    self.lives[home] = lives(info, f.read())
+            except OSError:
+                return None
+        return self.lives[home]
 
     def sessions(self):
         with open(os.path.join(self.config.farm, 'queue.json'), encoding='utf-8') as f:
@@ -316,6 +350,10 @@ class Scoreboard:
                         'hours': number_of(info.get('hours') or said.get('hours')), 'up': up, 'started': r['started'], 'ended': r.get('ended'),
                         'flown': (now - r['started']) if up else info.get('flown seconds') or max(0, (r.get('ended') or 0) - r['started']),
                         'server_end': None if up else server_end(info), 'games': None if up else games_end(info),
+                        'build': r['job'].get('build') or '', 'lives': None if up or not info else self.lived(home, info),
                         'rc': r.get('rc'), 'note': r.get('note') or '', 'findings': len(info.get('findings') or []) or number_of(said.get('findings')) or 0, 'count': c,
                         'age': None if not up else 0 if not self.config.campaign_hosts[r['worker']][0] else max(0.0, now - self.got[ident]) if ident in self.got else -1})
-        return {'now': now, 'sessions': sorted(out, key=lambda s: -s['started'])}
+        told = clients(out)
+        for s in out:
+            s.pop('lives')
+        return {'now': now, 'clients': told, 'sessions': sorted(out, key=lambda s: -s['started'])}
