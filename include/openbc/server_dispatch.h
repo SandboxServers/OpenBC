@@ -78,6 +78,7 @@ void bc_forget_ship_numbers(void);
  * and with --keep-wrecks. A newcomer is not started in the seat meanwhile: the new ship
  * would have the wreck's number and its parts' numbers. */
 f32 bc_seat_wreck_seconds(int slot);
+void bc_game_clock_restarted(f32 dropped);
 /* Once a tick: whoever had no room for a wreck's removal is sent it now. */
 void bc_wrecks_tick(void);
 

@@ -94,7 +94,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_handle_connect|bc_handle_peer_disconnect|connect_rate_limited|tell_of_leaver', 'join transport'),
     (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
-     r'start_new_round', 'wrecks round ships updates'),
+     r'start_new_round|bc_game_clock_restarted', 'wrecks round ships updates'),
     (r'bc_seat_wait_tick', 'join ships updates'),
     (r'bc_send_ship_as_it_is', 'join transport ships updates'),
     (r'bc_server_ships_tell_all', 'ai ships updates'),

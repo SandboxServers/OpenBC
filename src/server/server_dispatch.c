@@ -1013,6 +1013,16 @@ f32 bc_seat_wreck_seconds(int slot)
     return left > 0.0f ? left : 0.0f;
 }
 
+/* An empty server's clock starts over (bc_match_clock_restart_if_idle): the times
+ * kept on it go back with it, or a wreck still burning holds its seat for an hour. */
+void bc_game_clock_restarted(f32 dropped)
+{
+    if (dropped <= 0.0f) return;
+    if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+    for (int s = 0; s < BC_SHIP_SLOTS; s++)
+        if (g_wrecks[s].object_id) g_wrecks[s].gone -= dropped;
+}
+
 void bc_clear_seat_wreck(int slot)
 {
     /* Due if it burns now, or did when the seat was given out: a screen that lags may

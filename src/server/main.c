@@ -1480,7 +1480,7 @@ int main(int argc, char **argv)
 
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
-            if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+            bc_game_clock_restarted(dropped);
             const f32 before = g_game_time;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
             bc_hold_round_clock(before, g_game_time, dropped);

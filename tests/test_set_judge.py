@@ -95,6 +95,35 @@ def test_unlike():
         assert "not known" in set_judge.shared([a], [x])
 
 
+def test_pilot_proof_second_set():
+    """--first holds for a pilot proof too: its second set repeats nothing of the first."""
+    import contextlib
+    import io
+    import pilot_proof
+    with tempfile.TemporaryDirectory() as top:
+        def run(name):
+            folder = os.path.join(top, name)
+            os.mkdir(folder)
+            with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"server": "stock", "name": name}, f)
+            return folder
+        old, new, first_new, again = run("old"), run("new"), run("first"), run("spare")
+        shutil.rmtree(again)
+        shutil.copytree(first_new, again)       # a copy under another name
+        def said(*arguments):
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["set_judge.py", *arguments, "--pilot-proof"]), \
+                    mock.patch.object(pilot_proof, "judge", return_value=("MATCHED", [])), \
+                    contextlib.redirect_stdout(out):
+                set_judge.main()
+            return out.getvalue()
+        for repeat in (first_new, again):
+            text = said(old, "--against", new, repeat, "--first", old, first_new)
+            assert "NO COMPARISON: not a second set" in text and "MATCHED" not in text, text
+        text = said(old, "--against", new, "--first", old, first_new)
+        assert "MATCHED" in text and "1 of the 1 old runs were in the first set too" in text, text
+
+
 def test_pilot_proof():
     """Two pilots on the original: allowed only when asked for, and nothing else with it."""
     with tempfile.TemporaryDirectory() as top:
@@ -186,7 +215,7 @@ def test_same_machine():
 
 if __name__ == "__main__":
     TESTS = (test_fisher, test_killphaser, test_often, test_two_groups, test_machines,
-             test_unlike, test_pilot_proof, test_returner,
+             test_unlike, test_pilot_proof_second_set, test_pilot_proof, test_returner,
              test_same_machine)
     for test in TESTS:
         test()
