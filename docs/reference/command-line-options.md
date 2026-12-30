@@ -214,6 +214,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
 | `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
 | `OPENBC_LAB_WARN_AT` | For the project's test lab: the shot counts of the two torpedo warnings, as `4,8`. Read only with `--no-master`. |
+| `OPENBC_LAB_ALL_MAPS` | For the project's test lab: `1` gives the players every stock map at once, to warp between. Read only with `--no-master`. |
 
 For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
 
