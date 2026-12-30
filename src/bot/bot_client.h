@@ -58,6 +58,7 @@ typedef struct {
     const char *game_dir;             /* folder to hash instead, or NULL */
     u32 from_ip;                      /* own address to use, 0 = any */
     u32 say_key;                      /* for connect_key, 0 = one of its own */
+    const char *password;             /* said with the connect, or NULL; ASCII */
     bc_writer_t *capture;             /* log of every message, or NULL */
     bot_message_fn on_message;
     bool        came_reliably;        /* how the message now with on_message came */
@@ -69,6 +70,7 @@ typedef struct {
     bot_state_t state;
     char reason[96];                  /* why it is BOT_CLOSED */
     u8   slot;                        /* player slot given by the host */
+    i32  first_id;                    /* a server's captain: its ships' from here up */
     int  system_index;                /* star system, 1-9 */
     f32  host_time;                   /* game time in the settings message */
     u32  host_time_ms;                /* bc_ms_now() when that arrived */

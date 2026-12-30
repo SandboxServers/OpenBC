@@ -6,6 +6,7 @@
 [server]
 port        = 22101                # UDP listen port
 max_players = 9                    # Seats, one of them the server's own (1-17; the original's menu stops at 9)
+captains = 0                       # Computer captains beside the players; together at most 16
 name        = "OpenBC Server"      # Server name shown in GameSpy browser
 password    = ""                   # Ask players for this password ("" = none)
 log_level   = "info"               # quiet|error|warn|info|debug|trace
@@ -32,6 +33,8 @@ fresh_music       = true           # Keep players' games from freezing in a busy
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/
 manifest  = ""                     # Hash manifest JSON; empty = auto-detect from manifests/
+scripts   = ""                     # Folder of a modded game: its weapons' scripts are checked, none is run yet
+allow_unknown_scripts = false      # true: also scripts not in manifests/known-scripts.txt
 # mod_packs = []                   # Not used yet
 
 [gamespy]

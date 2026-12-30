@@ -123,6 +123,7 @@ void bc_track_all_peers(void)
 {
     static i32 flying[BC_SHIP_SLOTS];       /* object id, 0 = no ship */
     static bool burning[BC_SHIP_SLOTS];
+    static u32 lost[BC_SHIP_SLOTS];         /* g_ship_losses at the last look */
     if (!bc_track_active()) return;
 
     /* The starbase of Mission5 too, in the slot past the players: the original's
@@ -131,16 +132,22 @@ void bc_track_all_peers(void)
         const bc_peer_t *p = &g_peers.peers[i];
         i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
                ? p->ship.object_id : 0;
-        /* The old ship's numbers are still there unless it was replaced or
-         * its player left. */
-        if (flying[i] != 0 && id == 0 && p->ship.object_id == flying[i])
+        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
+        /* One death a wreck. A loss since the last look is a new wreck, also of a ship that
+         * came and went in between, while the one before it flew or still burned. Else the
+         * old ship's numbers are still there unless it was replaced or its player left. */
+        bool wreck = burns && g_ship_losses[i] != lost[i];
+        lost[i] = g_ship_losses[i];
+        if (id == 0 && (wreck || (!burns && flying[i] != 0 && p->ship.object_id == flying[i])))
             bc_track_peer(i, "death", NULL);
         if (id != 0 && id != flying[i]) bc_track_peer(i, "spawn", NULL);
         if (id != 0) bc_track_peer(i, "ship", NULL);
         flying[i] = id;
 
-        /* From here on this player is told nothing, until there is a new ship. */
-        bool burns = p->state != PEER_EMPTY && !p->has_ship && p->ship.dying_time > 0.0f;
+        /* A wreck has its rows as long as it burns, as the original's record has them,
+         * marked for those who count only the living. From "gone" on this player is told
+         * nothing, until there is a new ship. */
+        if (burns && id == 0) bc_track_peer(i, "ship", BC_TRACK_WRECK);
         if (burning[i] && !burns && id == 0) bc_track_peer(i, "gone", NULL);
         burning[i] = burns;
     }

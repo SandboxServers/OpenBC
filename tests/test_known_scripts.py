@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""tools/known_scripts.py on an archive and a game folder made up here."""
+import contextlib
+import io
+import os
+import struct
+import sys
+import tempfile
+import zipfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import known_scripts                                            # noqa: E402
+from test_pyc15 import op, pyc                                  # noqa: E402
+
+WHEN = 1000000000
+
+
+def script(*imports, when=0):
+    """A compiled script that imports these and does nothing else."""
+    ops = [part for i in range(len(imports)) for part in (op(107, i), op(1))]
+    data = pyc(ops + [op(100, 0), op(83)], (None,), imports)
+    return data[:4] + struct.pack("<I", when) + data[8:]
+
+
+def write(path, data, when=WHEN):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    os.utime(path, (when, when))
+
+
+class Place:
+    """An archive, the game folder it was put in, and a list."""
+
+    def __init__(self, folder, files):
+        self.list, self.zip = (os.path.join(folder, n) for n in ("list.txt", "mod.zip"))
+        self.game = os.path.join(folder, "game")
+        with zipfile.ZipFile(self.zip, "w") as z:
+            for path, data in files.items():
+                z.writestr("scripts/" + path, data)
+                self.put(path, data)
+
+    def put(self, path, data):
+        write(os.path.join(self.game, "scripts", *path.split("/")), data)
+
+    def run(self, *words):
+        """(what it returns or says as it gives up, what it prints)"""
+        said, before = io.StringIO(), sys.argv
+        sys.argv = ["known_scripts.py", self.list, *words]
+        try:
+            with contextlib.redirect_stdout(said):
+                result = known_scripts.main() or 0
+        except SystemExit as e:
+            result = e.code
+        finally:
+            sys.argv = before
+        return result, said.getvalue()
+
+    def add(self, name="Pebbles 1.0"):
+        return self.run("--add", name, "--archive", self.zip, "--game", self.game,
+                        "--start", "Weapons")
+
+    def paths(self):
+        with open(self.list, encoding="utf-8") as f:
+            return [line.rstrip("\n").split("\t")[3] for line in f if line.startswith("file\t")]
+
+
+FILES = {"Weapons/__init__.pyc": script(), "Weapons/Pebble.pyc": script("Sparks", "App"),
+         "Sparks.pyc": script(), "Menu.pyc": script(), "App.pyc": script()}
+
+
+def in_place(test):
+    with tempfile.TemporaryDirectory() as folder:
+        test(folder)
+
+
+def test_a_script_and_what_it_imports_are_listed():
+    def go(folder):
+        place = Place(folder, FILES)
+        assert place.add()[0] == 0
+        assert place.paths() == ["Sparks.pyc", "Weapons/Pebble.pyc", "Weapons/__init__.pyc"]
+        assert place.run("--check", place.game)[0] == 0
+    in_place(go)
+
+
+def test_a_changed_script_is_named_and_another_time_stamp_is_not():
+    def go(folder):
+        place = Place(folder, FILES)
+        place.add()
+        place.put("Sparks.pyc", script(when=77))
+        assert place.run("--check", place.game)[0] == 0
+        place.put("Sparks.pyc", script("Menu"))
+        result, said = place.run("--check", place.game)
+        assert result == 1 and "Sparks.pyc is another" in said, said
+        os.remove(os.path.join(place.game, "scripts", "Sparks.pyc"))
+        assert "Sparks.pyc is not there" in place.run("--check", place.game)[1]
+    in_place(go)
+
+
+def test_a_source_counts_as_the_game_compiled_it():
+    def go(folder):
+        place = Place(folder, {**FILES, "Sparks.py": b"pass\n"})
+        result, _ = place.add()
+        assert "Sparks.py" in str(result) and "not used" in str(result), result
+        assert not os.path.exists(place.list)
+        place.put("Sparks.pyc", script("Menu", when=WHEN))      # now the game has used it
+        assert place.add()[0] == 0
+        assert {"Sparks.py", "Sparks.pyc", "Menu.pyc"} < set(place.paths())
+        with open(place.list, encoding="utf-8") as f:
+            assert f.read().count("from\twritten by the original game") == 1
+    in_place(go)
+
+
+def test_a_source_that_is_not_the_archives_is_refused():
+    def go(folder):
+        place = Place(folder, {**FILES, "Sparks.py": b"pass\n"})
+        place.put("Sparks.py", b"import Menu\n")
+        place.put("Sparks.pyc", script("Menu", when=WHEN))
+        result, _ = place.add()
+        assert "Sparks.py" in str(result) and "not the archive's" in str(result), result
+        assert not os.path.exists(place.list)
+    in_place(go)
+
+
+def test_a_weapon_that_comes_as_source_only_is_not_left_out():
+    def go(folder):
+        place = Place(folder, {**FILES, "Weapons/Stone.py": b"import Menu\n"})
+        result, _ = place.add()
+        assert "Weapons/Stone.py" in str(result) and "not used" in str(result), result
+        place.put("Weapons/Stone.pyc", script("Menu", when=WHEN))
+        assert place.add()[0] == 0
+        assert {"Weapons/Stone.py", "Weapons/Stone.pyc", "Menu.pyc"} < set(place.paths())
+    in_place(go)
+
+
+def test_the_case_of_a_name_is_nothing():
+    def go(folder):
+        files = {("sparks.pyc" if p == "Sparks.pyc" else p.replace("Weapons/P", "weapons/p").replace("W", "w")): d
+                 for p, d in FILES.items()}
+        place = Place(folder, files)
+        assert place.add()[0] == 0
+        assert place.paths() == ["sparks.pyc", "weapons/__init__.pyc", "weapons/pebble.pyc"]
+        assert place.run("--check", place.game)[0] == 0
+        os.rename(os.path.join(place.game, "scripts", "sparks.pyc"),
+                  os.path.join(place.game, "scripts", "SPARKS.pyc"))
+        assert place.run("--check", place.game)[0] == 0
+    in_place(go)
+
+
+def test_the_mod_that_is_all_there_is_named():
+    def go(folder):
+        more = {**FILES, "Weapons/Stone.pyc": script()}
+        place = Place(folder, more)
+        assert place.add("Above 1.0")[0] == 0           # the same and one more
+        os.remove(os.path.join(place.game, "scripts", "Weapons", "Stone.pyc"))
+        assert place.run("--check", place.game)[0] == 1
+        with zipfile.ZipFile(place.zip, "w") as z:
+            for path, data in FILES.items():
+                z.writestr("scripts/" + path, data)
+        assert place.add()[0] == 0
+        result, said = place.run("--check", place.game)
+        assert result == 0 and said.startswith("Pebbles 1.0: "), said
+    in_place(go)
+
+
+def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
+    def go(folder):
+        place = Place(folder, FILES)
+        place.add()
+        assert place.add("Stones 2")[0] == 0
+        with open(place.list, encoding="utf-8") as f:
+            text = f.read()
+        assert text.count("mod\t") == 2 and len(place.paths()) == 6
+        with open(place.list, "w", encoding="utf-8") as f:
+            f.write(text.replace("Stones", "Sticks"))
+        assert "is damaged" in str(place.run("--check", place.game)[0])
+        assert "is damaged" in str(place.add("Pebbles 1.1")[0])
+    in_place(go)
+
+
+def main():
+    tests = [f for name, f in sorted(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+    print(f"{len(tests)}/{len(tests)} passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

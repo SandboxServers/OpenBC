@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "openbc/server_state.h"
+#include "server_captains.h"
 #include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
@@ -20,6 +21,7 @@
 #include "openbc/cipher.h"
 #include "openbc/gamespy.h"
 #include "openbc/manifest.h"
+#include "openbc/server_scripts.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "build_export.h"
@@ -162,7 +164,12 @@ static void usage(const char *prog)
         "  --system <n>       Star system index 1-9, or as a mod counts them (default: 1)\n"
         "  --max <n>          Seats, one of them the server's own (default: 9, at most\n"
         "                     17). With 1 there is still room for one player. Past 9\n"
-        "                     is more than the original's menu offers\n"
+        "                     is more than the original's menu offers\n",
+        prog);
+    fprintf(stderr,
+        "  --captains <n>     Computer captains beside the players, run by the server\n"
+        "                     (openbc-bot next to it). They take no player's seat;\n"
+        "                     players and captains together are at most 16\n"
         "  --time-limit <n>   Time limit in minutes (default: none)\n"
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
@@ -185,6 +192,9 @@ static void usage(const char *prog)
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
+        "  --scripts <path>   Folder of a modded game: check its weapons' scripts. None\n"
+        "                     of them is run yet\n"
+        "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --no-master        Disable all master server heartbeating\n"
         "  --no-lan           Leave the LAN query port 6500 alone. Searches on the game port\n"
@@ -210,8 +220,7 @@ static void usage(const char *prog)
         "  -v                 Shorthand for --log-level debug\n"
         "  -vv                Shorthand for --log-level trace\n"
         "  --version          Say which build this is\n"
-        "  -h, --help         Show this help\n",
-        prog);
+        "  -h, --help         Show this help\n");
 }
 
 /* Every option, and whether a value follows it. A word that is not one of these, or one
@@ -225,6 +234,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--console", false },
     { "--banlist", true },
     { "--max", true },
+    { "--captains", true },
     { "--system", true },
     { "--time-limit", true },
     { "--tick-report", false },
@@ -242,6 +252,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--kill-limit", false },
     { "--data", true },
     { "--manifest", true },
+    { "--scripts", true },
+    { "--allow-unknown-scripts", false },
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
@@ -304,7 +316,10 @@ static bool options_known(int argc, char **argv)
             return false;
         }
         const char *value = joined ? argv[i] + 11 : argv[++i];
-        if (had[o] && strcmp(had[o], value) != 0 && strcmp(names[o], "--master") != 0) {
+        /* These two add up: each one given counts. */
+        const bool adds = strcmp(names[o], "--master") == 0 ||
+                          strcmp(names[o], "--telemetry-tag") == 0;
+        if (had[o] && strcmp(had[o], value) != 0 && !adds) {
             fprintf(stderr, "openbc-server: %s is given twice, with two values\n", names[o]);
             return false;
         }
@@ -397,7 +412,9 @@ int main(int argc, char **argv)
     const char *name = "OpenBC Server";
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
     int max_players = BC_DEFAULT_SEATS;
+    int captains = 0;
     const char *manifest_path = NULL;
+    const char *scripts_path = NULL;
     const char *data_path = NULL;
     const char *user_masters[BC_MAX_MASTERS];
     int user_master_count = 0;
@@ -465,6 +482,7 @@ int main(int argc, char **argv)
     /* Apply TOML values (CLI args parsed below will override these). */
     port        = (u16)g_server_cfg.port;
     max_players = g_server_cfg.max_players;
+    captains    = g_server_cfg.captains;
     name        = g_server_cfg.name;
     g_password  = g_server_cfg.password;
     map         = g_server_cfg.map;
@@ -481,6 +499,9 @@ int main(int argc, char **argv)
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
+    if (g_server_cfg.scripts[0])
+        scripts_path = g_server_cfg.scripts;
+    bool unknown_scripts = g_server_cfg.allow_unknown_scripts;
     if (g_server_cfg.registry[0])
         data_path = g_server_cfg.registry;
 
@@ -533,6 +554,10 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--max", argv[++i], 1, OBC_SEATS_MAX, &n)) return 1;
             max_players = (int)n;
+        } else if (strcmp(argv[i], "--captains") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--captains", argv[++i], 0, OBC_SEATS_MAX - 1, &n)) return 1;
+            captains = (int)n;
         } else if (strcmp(argv[i], "--system") == 0 && i + 1 < argc) {
             long n;
             if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
@@ -572,6 +597,10 @@ int main(int argc, char **argv)
             data_path = argv[++i];
         } else if (strcmp(argv[i], "--manifest") == 0 && i + 1 < argc) {
             manifest_path = argv[++i];
+        } else if (strcmp(argv[i], "--scripts") == 0 && i + 1 < argc) {
+            scripts_path = argv[++i];
+        } else if (strcmp(argv[i], "--allow-unknown-scripts") == 0) {
+            unknown_scripts = true;
         } else if (strcmp(argv[i], "--collision") == 0) {
             g_collision_dmg = true;
         } else if (strcmp(argv[i], "--no-collision") == 0) {
@@ -654,6 +683,20 @@ int main(int argc, char **argv)
     /* Apply parsed settings to globals */
     g_map_name = map;
     g_max_players = max_players;
+    g_bound_ip = bind_ip;
+    {
+        const int people = max_players > 1 ? max_players - 1 : 1;
+        if (people + captains > BC_CLIENT_SEATS) {
+            fprintf(stderr, "%d players and %d captains are %d, and the game holds %d: "
+                    "lower --max or --captains\n", people, captains, people + captains,
+                    BC_CLIENT_SEATS);
+            return 1;
+        }
+        if (!bc_captains_prepare(captains)) {
+            fprintf(stderr, "Cannot make the captains' secret\n");
+            return 1;
+        }
+    }
     g_accept_new_players = true;
     g_game_ended = false;
     g_game_time = 0.0f;
@@ -947,6 +990,10 @@ int main(int argc, char **argv)
             g_registry_loaded = true;
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
+            for (int i = 0; i < g_registry.ship_count; i++)
+                if (!g_registry.ships[i].hull.known && !g_registry.ships[i].server_only)
+                    LOG_INFO("init", "The shape of the ship %s is not in the data: shots hit a "
+                             "box around its systems", g_registry.ships[i].name);
         } else {
             LOG_ERROR("init", "Failed to load ship registry: %s", data_path);
             bc_log_shutdown();
@@ -971,6 +1018,17 @@ int main(int argc, char **argv)
             LOG_WARN("init", "No data for map %d: ships and shots pass through "
                      "whatever is on it", g_system_index);
     }
+
+    if (scripts_path) {
+        char why[700];
+        if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
+                             sizeof(why))) {
+            LOG_ERROR("init", "Cannot use the scripts of that game: %s", why);
+            bc_log_shutdown();
+            return 1;
+        }
+    } else if (unknown_scripts)
+        LOG_WARN("init", "--allow-unknown-scripts does nothing without --scripts");
 
     if (!g_system_table[g_system_index].key) {
         LOG_ERROR("init", "There is no map %d", g_system_index);
@@ -1182,7 +1240,6 @@ int main(int argc, char **argv)
     fflush(stdout);     /* only bc_log() does it by itself */
 
     bc_server_ships_start();
-
     /* Initialize event bus and load modules */
     obc_event_bus_init();
     if (g_server_cfg.module_count > 0) {
@@ -1199,6 +1256,11 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+
+    /* After all that may still end the start: nothing is left running behind it. */
+    if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
+                           bc_mode()->teams))
+        LOG_WARN("captains", "The server goes on without them");
 
     /* Diagnostic: check for ghost peers created during startup/probe.
      * Only slot 0 (dedi) should be non-empty at this point. */
@@ -1279,7 +1341,9 @@ int main(int argc, char **argv)
             /* Advance game clock */
             f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
             if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+            const f32 before = g_game_time;
             g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
+            bc_hold_round_clock(before, g_game_time, dropped);
             tick_counter++;
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
             if (players_present() == 0) bc_keep_empty_server_open();
@@ -1519,6 +1583,10 @@ int main(int argc, char **argv)
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
+            if (bc_captains_tick(now))
+                for (int i = 1; i < BC_MAX_PLAYERS; i++)
+                    if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+                        bc_handle_peer_disconnect(i, false);
             bc_stel_part("us.flush");
 
             if (now - last_track >= BC_TRACK_INTERVAL_MS) {
@@ -1610,6 +1678,7 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_peers_remove(&g_peers, i);
+    bc_captains_stop();
 #ifdef _WIN32
     timeEndPeriod(1);
 #endif
@@ -1649,6 +1718,7 @@ int main(int argc, char **argv)
     if (bc_tel_dropped())
         LOG_WARN("telemetry", "%llu events were lost: the sink was full or unreachable",
                  (unsigned long long)bc_tel_dropped());
+    bc_scripts_close();
     bc_log_shutdown();
 
 #ifdef _WIN32

@@ -57,6 +57,7 @@ typedef struct {
     /* [server] */
     uint16_t port;
     int      max_players;
+    int      captains;        /* computer captains the server runs, 0 = none */
     char     name[64];        /* Capped at GameSpy hostname field size */
     char     password[512];   /* "" = anybody may join; longer than a game can send */
     char     log_level[16];   /* quiet|error|warn|info|debug|trace */
@@ -85,6 +86,8 @@ typedef struct {
     /* [data] */
     char registry[256];       /* Ship data directory; empty = auto-detect */
     char manifest_path[256];  /* Hash manifest JSON; empty = auto-detect */
+    char scripts[256];        /* Folder of a modded game: its scripts are checked, none is run yet */
+    bool allow_unknown_scripts;     /* also those not in manifests/known-scripts.txt */
     char mod_packs[OBC_CFG_MOD_PACKS_MAX][256];
     int  mod_pack_count;
 

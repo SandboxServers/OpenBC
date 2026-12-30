@@ -1212,6 +1212,49 @@ def case(at):
     return compare(scene, original, ours, *more)
 
 
+def test_tractor_announced():
+    """A beam only its holder's screen shows was told to nobody."""
+    def check(name, got, want):
+        assert got == want, f"{name}: {got!r}, not {want!r}"
+
+    def gear(ship, mode):
+        return f"1\t2.0\tgear\t{ship}\ttractor={mode} alert=2\n"
+    with tempfile.TemporaryDirectory() as folder:
+        def write(name, *rows):
+            with open(os.path.join(folder, name + ".log"), "w", encoding="utf-8") as f:
+                f.write("".join(rows))
+
+        def said():
+            return stock_controls.tractor_announced(folder)
+        write("alpha", gear("Alpha", "1/1"))
+        check("no other copy to say", said(), None)
+        write("beta", gear("Alpha", "1/0"), gear("Beta", "1/0"))
+        check("only its holder shows it", said(), "Alpha no")
+        write("beta", gear("Alpha", "0/1"), gear("Beta", "1/1"))
+        write("server", gear("Beta", "1/1"))
+        check("two beams, both told", said(), "Alpha yes, Beta yes")
+        write("alpha", gear("Alpha", "1/0"))
+        write("beta", gear("Beta", "1/0"))
+        write("server")
+        check("no beam at all", said(), None)
+
+    step = {"alpha": {"ships": {"Alpha": {"gear": "tractor=1/1 alert=2"},
+                                "Beta": {"gear": None}}}}
+    check("the beam alone is compared", stock_controls.seen(step, "alpha", "beam"),
+          {"Alpha's tractor": "1/1"})
+
+
+def test_orders_name_one_system():
+    """A system's name is one word in an order, with _ for its spaces: a name in two words
+    damages nothing, which towhurt 2 was flown with."""
+    for name, versions in stock_controls.scenes.SCENES.items():
+        for step in versions[-1]["steps"]:
+            words = step["do"].split()
+            words = words[1:] if words[0] in ("host", "beta", "gamma") else words
+            if words[0] == "condition":
+                assert len(words) == 4, f"{name}: {step['do']}"
+
+
 def main():
     # A hundred scenes and the cases take minutes in a row
     with ProcessPoolExecutor(4) as together:
@@ -1457,6 +1500,8 @@ def checks(verdicts, by_scene):
     test_systems()
     test_bot_seat()
     test_known_differences()
+    test_tractor_announced()
+    test_orders_name_one_system()
     results.append(True)
 
     test_ineligible_repeats()

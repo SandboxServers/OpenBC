@@ -50,6 +50,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `log` | server | any log line down to debug | level, tag, format, text |
 | `log.slow` | server, bot | writing a log line took over 5 ms | tag, took_us |
 | `master.heartbeat` | server | a heartbeat left for a master | master |
+| `captains.end` | server | the captains' program ended, or the server ends it | exit code (-1: by a signal), stopped by the server |
+| `captains.start` | server | the server started the captains' program, or tried to | how many captains, again after an end, whether it started |
 | `msg.ack` | server | a player acknowledged a message | seq, rtt_ms, resent, waiting |
 | `msg.dropped` | server | a message could not be queued | why |
 | `msg.giveup` | server | messages were never acknowledged | count |
@@ -74,6 +76,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `round.end` | server | a round ended | reason |
 | `round.start` | server | the next round began | |
 | `score.part` | server | a player's share of a kill | damage done, score |
+| `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |

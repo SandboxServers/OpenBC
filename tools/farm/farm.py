@@ -739,7 +739,9 @@ def judge(runs, reference, speed=1):
                     "not the same" in x or "both servers" in x for x in said):
                 verdict = None      # not the machine's doing
             verdicts.append(verdict and verdict == group_judge.MATCHED)
-            if verdict == group_judge.DIFFERENT:
+            # A new machine has no originals of its own: that it differs from this PC's
+            # is what keeps it from being trusted.
+            if verdict in (group_judge.DIFFERENT, group_judge.ELSEWHERE):
                 verdicts.append(group_judge.DIFFERENT)
     if group_judge.DIFFERENT in verdicts:
         return lines, False

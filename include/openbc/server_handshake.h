@@ -7,6 +7,8 @@
 
 /* Handle a new connection request from a client. key: see bc_connect_key(). */
 void bc_handle_connect(const bc_addr_t *from, u32 key);
+/* The same; captain: one of the server's own, known by its secret. */
+void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain);
 
 /* Begin to ask a connected client about its files. */
 void bc_start_checksums(int slot);

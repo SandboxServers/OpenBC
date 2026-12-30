@@ -11,6 +11,7 @@
 #endif
 #include "test_util.h"
 #include "test_harness.h"
+#include "openbc/track.h"
 #include "openbc/buffer.h"
 #include "openbc/combat.h"
 #include "openbc/game_builders.h"
@@ -492,6 +493,30 @@ static f32 weakest_shield(const char *name)
     return least;
 }
 
+/* Of a ship's rows: the hull at its death, the hull of the first and the number of the rows
+ * of its wreck, and whether one of those came before the death. */
+static bool wreck_rows(const char *name, f32 *death, f32 *first, int *rows)
+{
+    static char line[8192];
+    bool early = false, died = false;
+    char track[64];
+    *death = *first = -1.0f;
+    *rows = 0;
+    snprintf(track, sizeof(track), "build/world_test%s.tsv", test_part_tag());
+    FILE *f = fopen(track, "r");
+    while (f && fgets(line, sizeof(line), f)) {
+        char kind[16], who[32], hull[16];
+        if (sscanf(line, "%*s %*s %15s %*s %31s %*s %*s %*s %*s %*s %15s",
+                   kind, who, hull) != 3 || strcmp(who, name) != 0) continue;
+        if (!strcmp(kind, "death")) { died = true; *death = strtof(hull, NULL); }
+        if (strcmp(kind, "ship") != 0 || !strstr(line, "\t" BC_TRACK_WRECK)) continue;
+        early = early || !died;
+        if ((*rows)++ == 0) *first = strtof(hull, NULL);
+    }
+    if (f) fclose(f);
+    return died && !early;
+}
+
 static int log_lines(int port, const char *text)
 {
     char path[64], line[1024];
@@ -517,6 +542,14 @@ TEST(a_planet_ends_a_ship_and_nobody_gets_points)
     /* The other player hears of the explosion and of a score, both without a killer. */
     ASSERT_EQ_INT(1, g_explosions);
     ASSERT_EQ_INT(1, g_scores);
+
+    /* The record goes on with the wreck, with the hull as it is. */
+    f32 death, first;
+    int rows;
+    ASSERT(wreck_rows("Ann", &death, &first, &rows));
+    ASSERT(rows > 3);
+    ASSERT(death < 100.0f && first <= death);
+    ASSERT(!wreck_rows("Ben", &death, &first, &rows) && rows == 0);
 }
 
 /* The same fight just above a planet and with its edge between the two */

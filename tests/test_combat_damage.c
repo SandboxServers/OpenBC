@@ -845,6 +845,55 @@ TEST(a_lost_system_passes_the_rest_on_without_a_hull_shape_too)
     }
 }
 
+/* A ship whose shape nobody has read is hit where a shot comes into the box around its
+ * systems, not at the point aimed at: that is inside, and always beside the same system.
+ * Held against the shapes the stock ships do have. */
+TEST(a_ship_without_a_shape_is_hit_from_outside)
+{
+    static const bc_vec3_t WAYS[] = { { 0, 60, 0 }, { 0, -60, 0 }, { 60, 0, 0 }, { -60, 0, 0 },
+                                      { 0, 0, 60 }, { 0, 0, -60 }, { 40, 40, 10 } };
+    f32 rough = 0.0f, inside = 0.0f;
+    int shots = 0;
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        if (!cls->hull.known || cls->server_only) continue;
+        bc_ship_state_t ship;
+        bare_galaxy(&ship, cls);
+        ship.pos = (bc_vec3_t){ 5.0f, -3.0f, 2.0f };
+        for (size_t w = 0; w < sizeof(WAYS) / sizeof(WAYS[0]); w++) {
+            const bc_vec3_t middle = { 0.0f, 0.0f, 0.0f };
+            bc_vec3_t from = bc_vec3_add(ship.pos, WAYS[w]), real;
+            int facing;
+            if (bc_combat_strike(&ship, cls, from, bc_vec3_sub(ship.pos, WAYS[w]), &facing,
+                                 &real) != BC_STRIKE_HULL) continue;
+            bc_vec3_t hit = bc_combat_rough_hit(&ship, cls, from, middle);
+            rough += bc_vec3_dist(hit, real) / cls->radius;
+            inside += bc_vec3_dist(middle, real) / cls->radius;
+            shots++;
+        }
+    }
+    printf("(%d shots, off by %.2f of the radius, aimed at %.2f) ", shots,
+           (double)(rough / (f32)shots), (double)(inside / (f32)shots));
+    ASSERT(shots > 50 && rough < inside * 0.6f);
+}
+
+/* A shot that passes the box, or a ship without systems, leaves the point aimed at. */
+TEST(a_rough_hit_has_a_place_whatever_the_ship)
+{
+    static bc_ship_class_t bare;
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 1);
+    bc_ship_state_t ship;
+    ASSERT(cls != NULL);
+    bare_galaxy(&ship, cls);
+    const bc_vec3_t aim = { 0.1f, 0.2f, 0.3f }, far_off = { 90.0f, 90.0f, 90.0f };
+    bc_vec3_t hit = bc_combat_rough_hit(&ship, &bare, (bc_vec3_t){ 0, 50, 0 }, aim);
+    ASSERT(hit.x == aim.x && hit.y == aim.y && hit.z == aim.z);
+    hit = bc_combat_rough_hit(&ship, cls, (bc_vec3_t){ 90, 0, 90 }, far_off);
+    ASSERT(hit.x == far_off.x && hit.y == far_off.y && hit.z == far_off.z);
+    hit = bc_combat_rough_hit(&ship, cls, aim, aim);        /* fired from inside */
+    ASSERT(hit.x == aim.x && hit.y == aim.y && hit.z == aim.z);
+}
+
 TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(hull_and_subsystem_each_take_the_whole_hit);
@@ -876,4 +925,6 @@ TEST_MAIN_BEGIN()
     RUN(a_coarse_shape_has_no_gaps);
     RUN(a_hit_without_a_hull_shape_counts_in_full);
     RUN(a_lost_system_passes_the_rest_on_without_a_hull_shape_too);
+    RUN(a_ship_without_a_shape_is_hit_from_outside);
+    RUN(a_rough_hit_has_a_place_whatever_the_ship);
 TEST_MAIN_END()

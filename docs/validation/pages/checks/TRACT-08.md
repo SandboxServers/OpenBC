@@ -1,11 +1,11 @@
-# TRACT-08: Switch mode, disable power, break emitter, cloak or kill either party while attached
+# TRACT-08: Losing the emitters while towing, and the death of the ship a towing beam holds, go as on the original.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-08
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Not looked at.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,6 +15,20 @@
 
 ## Proof
 
-None yet.
+towhurt 3: with the ship astern, destroying the forward emitter leaves the beam on; destroying the aft one too ends it; repairing the forward one does not start it again; matched in 6 of 6. Not tested: a new start in reach after repair (ordered from 82 to 84 units, further than the beam was seen to fire). Versions 1 and 2 damaged nothing (the order named no system) and count for nothing. towwreck: the ship held destroys itself, the holder flies off; same positions on both. To do: mode switch, power, cloak, late join. Beam told to the others (a fault of the original, original-defects.md; only runs alike in it are compared): towhurt and towwreck 6 of 6 on each
+
+**Finding:** checked
 
 **Test or tool:** tools/stock_controls.py
+
+**Issue:** 213
+
+**Fixed or seen in:** de7846dd
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-towwreck-20261229"></a>towwreck-20261229 | 2026-12-29 |  | towwreck 2 c14aefa7 | original 1.1 dedicated server | de7846dd | Matched | 6 runs each, same distances; the wreck stays put |
+| <a id="run-towhurt3-20261229"></a>towhurt3-20261229 | 2026-12-29 |  | towhurt 3 50467739 | original 1.1 dedicated server | 26cce1b6 | Matched | Six runs each, all matched: the beam ends when the emitter holding the ship is destroyed, and a repaired emitter does not start it again. |
+| <a id="run-towhurt-20261229"></a>towhurt-20261229 | 2026-12-29 |  | towhurt 2 f67e20d3 | original 1.1 dedicated server | de7846dd | Inconclusive | The order that damages the emitters named no system, on both games: nothing was damaged. |

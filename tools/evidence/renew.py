@@ -25,6 +25,17 @@ TOOLS = os.path.join(HERE, '..')
 PAIRS = 3
 MOST = 30       # originals named for a job: a command line holds no endless list
 TABLE = ['time', 'build', 'scene', 'verdict', 'stock', 'ours', 'note']
+# The judges' one rule for a difference across machines is stock_controls.on_same_machine.
+ELSEWHERE = stock_controls.ELSEWHERE
+SUPERSEDED = 'superseded'       # how the note of a row begins that a later judging replaces
+# shared/proven-scenes names the scenes whose undrawn results count in full.
+UNPROVEN = 'undrawn, not proven the same as drawn'
+# The proof is of undrawn against drawn: undrawn flights of an unproven scene wait for it.
+# Drawn ones are the baseline and close a check by themselves; they wait only for this PC,
+# until a file shared/drawn-flies says it has been restarted.
+WAITS = "waits for the scene's proof"
+LATER = 'drawn, after the restart'
+LIFT = 'drawn-flies'
 MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 # Of what the grader wants alike (stock_controls.ALIKE_RUNS): what a job names for the farm to
 # fly with, and what else parts the originals on disk into sets.
@@ -46,6 +57,33 @@ def about_of(folder):
             return json.load(f)
     except (OSError, ValueError):
         return None
+
+
+def superseded(row):
+    return str(row.get('note') or '').startswith(SUPERSEDED)
+
+
+def proven_scenes(shared):
+    """The scenes of shared/proven-scenes; None where there is no such list."""
+    try:
+        with open(os.path.join(shared, 'proven-scenes'), encoding='utf-8') as f:
+            return {line.split()[0] for line in f if line.split() and not line.startswith('#')}
+    except OSError:
+        return None
+
+
+def unproven(row, proven):
+    """Whether a row's result was seen undrawn on a scene that is not proven: it is
+    recorded, but closes no check."""
+    if proven is None or row['scene'].partition(' ')[0] in proven:
+        return False
+    return any((about_of(row[k]) or {}).get('no_draw') is not None for k in ('stock', 'ours') if row.get(k))
+
+
+def counting(rows, shared):
+    """The rows that may close a check."""
+    proven = proven_scenes(shared)
+    return [r for r in rows if not unproven(r, proven)]
 
 
 def kind_of(about, version):
@@ -189,6 +227,22 @@ def plan(judge, renew, shared):
             for j in sorted(jobs.values(), key=lambda j: (-len(j['checks']), j['scene']))]
 
 
+def waiting(jobs, shared):
+    """Marks the planned jobs that are not flown now. One asked for by name (extra) is
+    flown all the same."""
+    proven = proven_scenes(shared)
+    drawn_flies = os.path.exists(os.path.join(shared, LIFT))
+    for job in jobs:
+        if proven is None:
+            continue
+        if job['drawn']:
+            if not drawn_flies:
+                job['waits'] = LATER
+        elif job['scene'] not in proven:
+            job['waits'] = WAITS
+    return jobs
+
+
 def extra(judge, jobs, words, shared):
     """Adds scenes asked for by name to the jobs: NAME[:OURS[:ORIGINALS]]. With ORIGINALS
     that many are flown anew and none on disk is relied on."""
@@ -202,6 +256,7 @@ def extra(judge, jobs, words, shared):
             job = plan(judge, [{'scene': scenes.name_of(name, scenes.SCENES[name][-1]), 'checks': []}], shared)[0]
             jobs.append(job)
             by[name] = job
+        job.pop('waits', None)
         job['ours'] = max(job['ours'], int(ours or 0))
         if fresh:
             job.update(originals=int(fresh), references=[], **{'fly with': {}})
@@ -223,7 +278,8 @@ def standing(rows):
         about = about_of(folder)
         return bool(about) and bool(stock_controls.untrusted(about, folder)
                                     or getattr(stock_controls, 'modded', lambda a: None)(about))
-    return [r for r in rows if not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
+    return [r for r in rows if not superseded(r)
+            and not any(r.get(k) and refused(r[k]) for k in ('stock', 'ours'))]
 
 
 def canon(path):
@@ -238,7 +294,8 @@ def verdict_of(text):
 
 def compare(stock, ours, scatter, again=()):
     done = subprocess.run([sys.executable, '-B', os.path.join(TOOLS, 'stock_controls.py'), '--compare', stock, ours,
-                           '--scatter', *scatter, *(['--again', *again] if again else [])],
+                           *(['--scatter', *scatter] if scatter else []),     # none: an empty list is no option
+                           *(['--again', *again] if again else [])],
                           capture_output=True, text=True, errors='replace', check=False,
                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     with open(os.path.join(ours, 'compared-renewal.txt'), 'w', encoding='utf-8') as f:
@@ -353,7 +410,8 @@ def said_of(row):
                  for k in TABLE if k != 'time')
 
 
-def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place):
+def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable, built=build_of, placed=place,
+               proven=None):
     """Judges the runs of ours in folder against the job file's references. A run of ours
     is one whose run.json says ours and the job's scene. Returns the lines written."""
     with open(job_file, encoding='utf-8') as f:
@@ -361,7 +419,8 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
     # a run that could not be judged is looked at again: more originals may have been flown since.
     # Its old line stays; only MATCHED and DIFFERENT count.
     had = read_table(table)
-    done = {canon(row['ours']) for row in had if row['verdict'] in ('MATCHED', 'DIFFERENT')}
+    done = {canon(row['ours']) for row in had
+            if row['verdict'] in ('MATCHED', 'DIFFERENT') and not superseded(row)}
     runs, flown = collections.defaultdict(list), collections.defaultdict(list)
     ours = collections.defaultdict(list)    # (scene, build) -> every run of ours, judged or not
     labels, marks, machines = {}, {}, {}
@@ -411,6 +470,22 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             # only one of them in three runs, and ours with the other then reads as different
             verdict = compared(first, path, [s for s in kin if s != first],
                                [p for p in again if p != path]) if first else none
+            mine = about_of(path) or {}
+            # our server stopping needs no original to be a difference (stock_controls.broke)
+            if verdict == 'DIFFERENT' and not mine.get('server stopped'):
+                def beside(here, _):
+                    if not here:
+                        return None
+                    one = here[i % len(here)]
+                    return one, compared(one, path, [s for s in here if s != one],
+                                         [p for p in again if p != path])
+                settled = stock_controls.on_same_machine([(s, about_of(s) or {}) for s in kin], [(path, mine)], beside)
+                if settled:
+                    machine, judged = settled[0]
+                    first, verdict = judged if judged else (first, ELSEWHERE)
+                    if not judged:      # the run's own file must not go on saying DIFFERENT
+                        with open(os.path.join(path, 'compared-renewal.txt'), 'a', encoding='utf-8') as f:
+                            f.write(f'{ELSEWHERE}: {machine}\n')
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
             group = sort_of(path, job['version'])
@@ -422,6 +497,9 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             note = placed(among[group], mine, job['version'])
             for line in some:
                 line['note'] = note
+    for line in lines:
+        if unproven(line, proven):
+            line['note'] = f"{UNPROVEN}; {line['note']}".rstrip('; ')
     if lines:
         new = not os.path.exists(table)
         if not new:     # a table from before the notes: its heading gets the new column
@@ -435,7 +513,7 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             if new:
                 out.writeheader()
             # a run nothing new can be said of gets no second line saying the same
-            said = {said_of(row) for row in had}
+            said = {said_of(row) for row in had if not superseded(row)}
             out.writerows(line for line in lines if said_of(line) not in said)
     return lines
 

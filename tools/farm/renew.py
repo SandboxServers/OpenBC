@@ -52,6 +52,8 @@ def wanted(plan, starts=()):
     out = []
     starts = marked(plan, starts)
     for job in plan["jobs"]:
+        if job.get("waits"):        # not flown now: see tools/evidence/renew.py
+            continue
         with_ = job.get("fly with") or {}
         originals = job["originals"]
         if job["scene"] in starts:

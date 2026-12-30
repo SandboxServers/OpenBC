@@ -878,6 +878,39 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
     hurt_ship(target, cls, through, damage_radius, local_impact, search_radius);
 }
 
+bc_vec3_t bc_combat_rough_hit(const bc_ship_state_t *target, const bc_ship_class_t *cls,
+                              bc_vec3_t from, bc_vec3_t aim)
+{
+    bc_vec3_t start = world_to_ship(target, bc_vec3_sub(from, target->pos));
+    const f32 a[3] = { start.x, start.y, start.z }, b[3] = { aim.x, aim.y, aim.z };
+    f32 low[3] = {0}, high[3] = {0}, in = 0.0f, out = 1.0f;
+    bool any = false;
+    for (int i = 0; i < cls->subsystem_count; i++) {
+        const bc_subsystem_def_t *ss = &cls->subsystems[i];
+        if (!(ss->radius > 0.0f)) continue;
+        const f32 at[3] = { ss->position.x, ss->position.y, ss->position.z };
+        for (int n = 0; n < 3; n++) {
+            if (!any || at[n] < low[n]) low[n] = at[n];
+            if (!any || at[n] > high[n]) high[n] = at[n];
+        }
+        any = true;
+    }
+    if (!any) return aim;
+    for (int n = 0; n < 3; n++) {
+        f32 way = b[n] - a[n];
+        if (fabsf(way) < 1e-6f) {
+            if (a[n] < low[n] || a[n] > high[n]) return aim;    /* past the box */
+            continue;
+        }
+        f32 t1 = (low[n] - a[n]) / way, t2 = (high[n] - a[n]) / way;
+        in = fmaxf(in, fminf(t1, t2));
+        out = fminf(out, fmaxf(t1, t2));
+    }
+    if (in > out) return aim;
+    return (bc_vec3_t){ a[0] + (b[0] - a[0]) * in, a[1] + (b[1] - a[1]) * in,
+                        a[2] + (b[2] - a[2]) * in };
+}
+
 /* What got through to a ship without a hull shape. As with one, a hit no shield was in the
  * way of is spent on lost systems only once: what they had no health for hits again. */
 static f32 hurt_shapeless(bc_ship_state_t *target, const bc_ship_class_t *cls, f32 damage,

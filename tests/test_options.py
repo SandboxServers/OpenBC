@@ -53,8 +53,9 @@ class Server(unittest.TestCase):
         self.assertEqual(server_table(), server_reads())
 
     def test_help_names_every_option_and_no_other(self):
+        # In pieces, as a compiler takes only so long a string
         usage = strings(between(read("src", "server", "main.c"),
-                                "static void usage(", "prog);"))
+                                "static void usage(", "\n}"))
         self.assertEqual(named(usage), set(server_table()))
 
     def test_readme_names_no_option_that_is_not_read(self):
