@@ -401,7 +401,7 @@ static bool cmd_restart(const to_t *to, char *args)
     (void)args;
     if (bc_restart_round("the owner"))
         say(to, "the new round waits: a ship is in warp. It starts when nobody is; "
-                "after 90 s whoever warps again and again is removed");
+                "after 90 s whoever warps on when asked not to is removed");
     else
         say(to, "new round");
     return true;

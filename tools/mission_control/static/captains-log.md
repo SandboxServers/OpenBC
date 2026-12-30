@@ -1074,3 +1074,24 @@ If you run a server, you can now send messages, remove or ban somebody, start a 
 > All the flights with a change of map ran without a picture. So did a longer one, with eight original games and eight computer captains: three rounds of Deathmatch, 20 minutes each, and nobody lost. That was one run, on a slightly older version, before the new maps and the captains' new manners.
 
 > Grazing shots: ours counts some hits that the original misses. We've measured it and written it down. It isn't mended yet.
+
+## pr 268 | merged | 2026-12-30T21:55Z | There and back again
+= You can warp between the places of Albirea and Poseidon, fight there and come home alive. And if a round ends or begins while you're in warp, your game no longer freezes.
+
+Albirea has three places to be, Poseidon has two, and your helm has always known the way. On our server the trip out was fine. It was the trip home that killed you: the server still had you flying past the planets of the place you'd left, and one of them got in the way. Three times out of three. Now you come home in one piece.
+
+While you're away, you're away. A torpedo that was after you misses, and a phaser held on you stops counting. Everybody is told when you arrive. Somebody who joins meanwhile sees you where you really are. On the original they see you where you started, and can't hit you.
+
+The computer captains had to learn it too. They used to hang on to a target that had long since left. Now they let go, and when you come back, so do they.
+
+Then we found something older. If a new round starts while you're between two places, the original loses its footing, and about ten seconds later your game stops for good. We tried it three times on an original server, and it stopped three times. It did on ours, too. The same happens when the time runs out while you're in warp. So now a new round waits until nobody is in warp, and if the round ends while you are, you hear of it ten seconds after you arrive. We flew both again, three times each, and every game kept going.
+
+One small thing for long battles. An owner can have the server send some distant shots without their sound, so that the original's crash comes much later. If they do, your game now tells you so, once. You aren't going deaf.
+
+If you run a server: big ships crowded together cost it about half the time they did. With computer captains aboard, the match clock starts over when the last person leaves, so nobody arrives in a match that has been running for days. And the readme in the download now says how to tell that the server is ready, which port to forward and how to stop it.
+
+> Yes, somebody could keep a round waiting by warping back and forth forever. After a minute and a half they're told, and then they're removed. They can come straight back in.
+
+> Almost all of these warps were flown without a picture. We haven't yet compared one with the original on a drawn screen.
+
+> We also played whole team matches to a winner, three on each server in two of the team modes. The same side won, with the same messages. The points differ a little from one match to the next on the original as well, so we haven't judged those.
