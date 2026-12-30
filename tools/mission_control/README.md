@@ -164,7 +164,8 @@ developers' note. What it claims has to be true; only the scenery is made up. No
 
     > A developers' note, where there is something to say.
 
-A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. For a pull request that
+A milestone begins with `## milestone short-name | time | title`. The time is when it was merged, in UTC. One entry may tell of several
+pull requests: `## pr 9 7 8 | ...`; the first is the one whose state counts. For a pull request that
 is still open GitHub's word counts, so `open` may stay until the entry is touched again. Merged ones without an entry are listed on the page.
 
 ## Long and full battles
