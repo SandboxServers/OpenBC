@@ -49,6 +49,7 @@ struct py_vm {
     py_dict *modules, *builtins, *kept;
     py_val *stack;
     int top, depth, nesting;
+    py_dict *globals;                           /* of the code that is running, or NULL */
     py_val exc, exc_value;                      /* PY_NULL: none */
     py_val caught, caught_value;                /* what a bare raise raises again */
     char trace[512];                            /* where the exception came through */

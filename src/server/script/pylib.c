@@ -490,6 +490,11 @@ FN(b_getattr)
     vm->exc = vm->exc_value = NUL;
     return arg[2];
 }
+FN(b_globals)
+{
+    ARGS(0, 0);
+    return vm->globals ? OBJ(PY_DICT, vm->globals) : py_raise(vm, "SystemError", "no script is running");
+}
 FN(b_hasattr)
 {
     ARGS(2, 2);
@@ -1047,7 +1052,7 @@ void pyi_builtins(py_vm *vm)
         { "abs", b_abs }, { "apply", b_apply }, { "callable", b_callable }, { "chr", b_chr },
         { "cmp", b_cmp }, { "delattr", b_delattr }, { "dir", b_dir }, { "divmod", b_divmod },
         { "filter", b_filter }, { "float", b_float }, { "getattr", b_getattr },
-        { "hasattr", b_hasattr }, { "hex", b_hex }, { "int", b_int },
+        { "globals", b_globals }, { "hasattr", b_hasattr }, { "hex", b_hex }, { "int", b_int },
         { "isinstance", b_isinstance }, { "issubclass", b_issubclass }, { "len", b_len },
         { "list", b_list }, { "long", b_int }, { "map", b_map }, { "max", b_max },
         { "min", b_min }, { "oct", b_oct }, { "ord", b_ord }, { "pow", b_pow },

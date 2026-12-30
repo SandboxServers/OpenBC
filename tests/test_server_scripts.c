@@ -132,67 +132,93 @@ TEST(a_folder_that_is_no_game_is_named)
     ASSERT(strstr(g_why, "test_server_scripts_nowhere/scripts") != NULL);
 }
 
-/* The same script, but that it names a folder: what lies there may be imported. */
-static size_t names_folder(u8 *out, const char *folder)
+/* What a script asks for while the server starts, by names it makes up. */
+static script_files *g_open;
+static py_host g_host;
+
+static bool reopen(bool any)
 {
-    const u8 *none = SCRIPT + 31;               /* its only constant */
-    size_t before = (size_t)(none - SCRIPT), n = strlen(folder);
-    memcpy(out, SCRIPT, before);
-    out[before] = 's';
-    out[before + 1] = (u8)n;
-    memset(out + before + 2, 0, 3);
-    memcpy(out + before + 5, folder, n);
-    memcpy(out + before + 5 + n, none + 1, sizeof(SCRIPT) - before - 1);
-    return sizeof(SCRIPT) + 4 + n;
+    static const char *const START[] = { "Effects" };
+    script_files_close(g_open);
+    g_open = script_files_open(GAME "/scripts", LIST, START, 1, any, g_why, sizeof(g_why));
+    if (g_open) script_files_host(g_open, &g_host);
+    return g_open != NULL;
+}
+static bool gives(const char *path)
+{
+    size_t len;
+    u32 when;
+    char *text = g_host.read(g_host.ctx, path, &len, &when);
+    free(text);
+    return text != NULL;
+}
+static bool lists(const char *path, const char *want)
+{
+    char *there = g_host.list(g_host.ctx, path);
+    bool same = there ? want && !strcmp(there, want) : !want;
+    free(there);
+    return same;
+}
+static bool wrong_with(const char *what)
+{
+    const char *why = script_files_fix(g_open);
+    return why ? what && strstr(why, what) : !what;
 }
 
-TEST(a_folder_a_script_names_is_read_and_checked_too)
+TEST(what_a_script_asks_for_as_it_starts_is_checked_too)
 {
-    static const char *const WHERE[] = { GAME, GAME "/More", GAME "/More/Extra" };
-    static const char *const MADE[] = { GAME "/Effects.pyc", GAME "/More/Extra/b16.pyc",
-                                        GAME "/More/Extra/A15.pyc", GAME "/More/Extra/note.txt" };
-    static const char *const START[] = { "Effects" };
-    u8 looks[200];
-    char hash[65], hash2[65], text[1024];
-    const size_t n = names_folder(looks, "scripts\\more/Extra/");
-    for (int i = 0; i < 3; i++) MAKE_DIR(WHERE[i]);
-    ASSERT(put(MADE[0], looks, n, '\0'));
-    for (int i = 1; i < 4; i++) ASSERT(put(MADE[i], SCRIPT, sizeof(SCRIPT), '\0'));
+    static const char *const WHERE[] = { GAME, GAME "/scripts", GAME "/scripts/More",
+                                         GAME "/scripts/More/Extra" };
+    static const char *const MADE[] = {
+        GAME "/scripts/Effects.pyc", GAME "/scripts/More/Extra/b16.pyc", GAME "/scripts/More/Extra/A15.pyc",
+        GAME "/scripts/More/Extra/note.txt", GAME "/scripts/Bare.py", GAME "/scripts/late.pyc" };
+    char hash[65], names[65], end[65], text[1024];
+    for (int i = 0; i < COUNT(WHERE); i++) MAKE_DIR(WHERE[i]);
+    for (int i = 0; i < COUNT(MADE); i++) ASSERT(put(MADE[i], SCRIPT, sizeof(SCRIPT), '\0'));
+    script_sha256("a15.pyc\nb16.pyc\nnote.txt\n", 25, names);
+    script_sha256(SCRIPT, sizeof(SCRIPT), hash);
+    int k = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n"
+                     "file\t%s\t%d\tEffects.pyc\nfile\t%s\t%d\tMore/Extra/A15.pyc\nfile\t%s\t%d\tBare.py\n"
+                     "folder\t%s\tmore/extra\n", hash, (int)sizeof(SCRIPT), hash, (int)sizeof(SCRIPT),
+                     hash, (int)sizeof(SCRIPT), names);
+    script_sha256(text, (size_t)k, end);
+    k += snprintf(text + k, sizeof(text) - (size_t)k, "end\t%s\n", end);
+    ASSERT(put(LIST, text, (size_t)k, '\0'));
 
-    script_sha256(looks, n, hash);
-    script_sha256(SCRIPT, sizeof(SCRIPT), hash2);
-    for (int all = 0; all < 2; all++) {
-        int k = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n"
-                         "file\t%s\t%d\tEffects.pyc\nfile\t%s\t%d\tMore/Extra/A15.pyc\n",
-                         hash, (int)n, hash2, (int)sizeof(SCRIPT));
-        if (all) k += snprintf(text + k, sizeof(text) - (size_t)k, "file\t%s\t%d\tMore/Extra/b16.pyc\n",
-                               hash2, (int)sizeof(SCRIPT));
-        char end[65];
-        script_sha256(text, (size_t)k, end);
-        k += snprintf(text + k, sizeof(text) - (size_t)k, "end\t%s\n", end);
-        ASSERT(put(LIST, text, (size_t)k, '\0'));
-        script_files *f = script_files_open(GAME, LIST, START, 1, false, g_why, sizeof(g_why));
-        ASSERT(!f == !all);
-        if (!f) {
-            ASSERT(strstr(g_why, "b16.pyc") != NULL);
-            continue;
-        }
-        py_host host = { 0 };
-        script_files_host(f, &host);
-        char *names = host.list(host.ctx, "scripts/More/extra");
-        ASSERT(names && !strcmp(names, "A15.pyc\nb16.pyc\n"));     /* and not the note */
-        free(names);
-        ASSERT(!host.list(host.ctx, "scripts/../" GAME) && !host.list(host.ctx, "scripts/Nowhere"));
-        ASSERT(!host.list(host.ctx, "scripts/") && !host.list(host.ctx, "data"));
-        script_files_close(f);
-    }
+    /* As it should be. Nothing outside the scripts, and once started nothing new. */
+    ASSERT(reopen(false));
+    ASSERT(lists("scripts/More/extra", "A15.pyc\nb16.pyc\nnote.txt\n"));
+    ASSERT(gives("More/Extra/A15.pyc") && !gives("More/Nowhere.pyc") && !gives("More/Nowhere.py"));
+    ASSERT(lists("scripts/../" GAME, NULL) && lists("scripts/", NULL) && lists("data", NULL));
+    ASSERT(lists("scripts/Nowhere", NULL));
+    ASSERT(wrong_with(NULL));
+    ASSERT(put(GAME "/scripts/More/Extra/new.txt", "", 0, '\0'));
+    ASSERT(lists("scripts\\more/Extra/", "A15.pyc\nb16.pyc\nnote.txt\n"));
+    ASSERT(!gives("late.pyc") && !gives("More/Extra/b16.pyc") && gives("More/Extra/A15.pyc"));
+    ASSERT(lists("scripts/More", NULL) && wrong_with(NULL));
+
+    /* One file more in the folder now, one not known, and one never compiled */
+    ASSERT(reopen(false) && lists("scripts/More/Extra", NULL) && wrong_with("More/Extra"));
+    ASSERT(reopen(false) && !gives("More/Extra/b16.pyc") && wrong_with("b16.pyc"));
+    ASSERT(reopen(false) && !gives("late.pyc") && !gives("More/Extra/A15.pyc") && wrong_with("late.pyc"));
+    ASSERT(reopen(false) && gives("Bare.py") && wrong_with("Bare.py has no compiled file"));
+
+    /* Asked to take unknown ones: all that, and they are counted */
+    ASSERT(reopen(true) && gives("late.pyc") && gives("More/Extra/b16.pyc"));
+    ASSERT(lists("scripts/More/Extra", "A15.pyc\nb16.pyc\nnew.txt\nnote.txt\n") && wrong_with(NULL));
+    ASSERT_EQ(script_files_unknown(g_open), 2);
+    ASSERT(!strcmp(script_unknown(g_open, 1), "More/Extra/b16.pyc"));
+
+    script_files_close(g_open);
+    g_open = NULL;
     remove(LIST);
-    for (int i = 0; i < 4; i++) remove(MADE[i]);
-    for (int i = 3; i-- > 0;) DROP_DIR(WHERE[i]);
+    remove(GAME "/scripts/More/Extra/new.txt");
+    for (int i = 0; i < COUNT(MADE); i++) remove(MADE[i]);
+    for (int i = COUNT(WHERE); i-- > 0;) DROP_DIR(WHERE[i]);
 }
 
 TEST_MAIN_BEGIN()
-    RUN(a_folder_a_script_names_is_read_and_checked_too);
+    RUN(what_a_script_asks_for_as_it_starts_is_checked_too);
     RUN(a_game_whose_scripts_are_known_starts);
     RUN(one_changed_script_stops_the_start_and_is_named);
     RUN(unknown_scripts_are_taken_only_when_asked_for);

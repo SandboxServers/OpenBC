@@ -15,7 +15,11 @@
 #  include <direct.h>
 #  define MAKE_DIR(p) _mkdir(p)
 #  define DROP_DIR(p) _rmdir(p)
+#  include <sys/utime.h>
+#  define SET_TIME(p) _utime(p, &(struct _utimbuf){ WHEN, WHEN })
 #else
+#  include <utime.h>
+#  define SET_TIME(p) utime(p, &(struct utimbuf){ WHEN, WHEN })
 #  include <sys/stat.h>
 #  include <unistd.h>
 #  define MAKE_DIR(p) mkdir(p, 0755)
@@ -246,6 +250,9 @@ TEST(classes)
 
 TEST(the_rest_of_the_library)
 {
+    ASSERT(same("globals()['a'] = 3\ndef f():\n\tb = 1\n\treturn a, globals().has_key('b'), globals()['r']\nr = 7\nr = f()\n",
+                "(3, 0, 7)"));
+    ASSERT(same("x = 1\nglobals().clear()\nr = len('ab')\n", "2"));
     ASSERT(same("l = [1, 2, 2, 3]\nr = l.index(3), l.pop(), l.pop(0), l.count(2), l\nl.extend([7, 8])\n", "(3, 3, 1, 2, [2, 2, 7, 8])"));
     ASSERT(starts("[1].index(2)\n", "ValueError"));
     ASSERT(starts("[].pop()\n", "IndexError"));
@@ -307,8 +314,8 @@ TEST(modules)
     g_file_count = 0;
     has("pack/__init__.py", "here = 'pack'\n");
     has("pack/one.py", "import two\nimport nt\nv = two.w + 1\nfiles = nt.listdir('scripts/pack')\n");
-    has("pack/two.py", "w = 41\n");
-    has("main.py", "import pack.one\nfrom pack.two import w\nfrom pack import *\nleaf = __import__('pack.one')\n"
+    has("pack/two.py", "w = 41\ndef mine(): return globals()['w']\n");
+    has("main.py", "w = 5\nfrom pack.two import mine\nif mine() != 41 or globals()['w'] != 5: raise ValueError\nimport pack.one\nfrom pack.two import w\nfrom pack import *\nleaf = __import__('pack.one')\n"
                    "import pack.two\nr = pack.one.v, w, here, leaf.v, pack.one.files\nprint 'hi', 3\n");
     py_vm *vm = fresh(0, 0);
     py_val m, r, two;
@@ -441,6 +448,7 @@ TEST(the_server_takes_no_source)
 
 #define GAME "test_script_game"
 #define LIST "test_script_known.txt"
+#define WHEN 1000000000u                        /* the sources are of this time */
 
 typedef struct { const char *path; char text[2048]; size_t len; bool there, listed; } on_disk;
 static on_disk g_disk[8];
@@ -460,6 +468,7 @@ static void write_out(const char *path, const char *text, size_t len)
     snprintf(full, sizeof(full), "%s%s%s", strcmp(path, LIST) ? GAME : "", strcmp(path, LIST) ? "/" : "", path);
     FILE *f = fopen(full, "wb");
     if (f) { fwrite(text, 1, len, f); fclose(f); }
+    if (!strstr(path, ".pyc") && SET_TIME(full) != 0) printf("cannot set the time of %s\n", full);
 }
 
 /* main imports pack.one, that one its neighbour two, and main has its source beside it. */
@@ -473,7 +482,7 @@ static void a_game(void)
     memset(g_disk, 0, sizeof(g_disk));
     for (int i = 0; i < 5; i++) {
         on_disk *d = disk(PARTS[i].path);
-        d->len = compiled(PARTS[i].text, 7, d->text, sizeof(d->text));
+        d->len = compiled(PARTS[i].text, WHEN, d->text, sizeof(d->text));
         d->listed = true;
     }
     on_disk *d = disk("main.py");
@@ -509,6 +518,23 @@ static int go(bool any, int *unknown)
     for (int i = 0; i < 8; i++)
         if (g_disk[i].path && g_disk[i].there) write_out(g_disk[i].path, g_disk[i].text, g_disk[i].len);
     script_files *f = script_files_open(GAME, LIST, START, starts, any, g_why, sizeof(g_why));
+    const char *wrong = NULL;
+    py_host h = { 0 };
+    py_vm *vm = NULL;
+    py_val m, g = NUL, r = NUL;
+    int gave = 0;
+    if (f) {                                    /* what the server does as it starts */
+        script_files_host(f, &h);
+        vm = py_new(&h);
+        py_module(vm, "App", NULL);
+        if (py_import(vm, "main", &m) && py_get(vm, m, "go", &g)) {
+            py_keep(vm, "go", g);
+            py_call(vm, g, NULL, 0, &r);
+        }
+        wrong = script_files_fix(f);
+        if (wrong) snprintf(g_why, sizeof(g_why), "%s", wrong);
+        if (unknown) *unknown = script_files_unknown(f);
+    }
     for (int i = 0; i < 8; i++) {               /* gone, or changed, once the server runs */
         char full[200];
         if (!g_disk[i].path) continue;
@@ -519,15 +545,11 @@ static int go(bool any, int *unknown)
     DROP_DIR(GAME "/PACK");
     DROP_DIR(GAME);
     if (!f) return 0;
-    if (unknown) *unknown = script_files_unknown(f);
-    py_host h = { 0 };
-    script_files_host(f, &h);
-    py_vm *vm = py_new(&h);
-    py_module(vm, "App", NULL);
-    py_val m, g, r = NUL;
-    int gave = -1;
-    if (py_import(vm, "main", &m) && py_get(vm, m, "go", &g) && py_call(vm, g, NULL, 0, &r)) gave = (int)r.u.i;
-    else snprintf(g_why, sizeof(g_why), "%s", py_error(vm));
+    if (!wrong) {
+        gave = -1;
+        if (g.kind && py_call(vm, g, NULL, 0, &r)) gave = (int)r.u.i;
+        else snprintf(g_why, sizeof(g_why), "%s", py_error(vm));
+    }
     py_free(vm);
     script_files_close(f);
     return gave;
@@ -573,8 +595,6 @@ TEST(known_files_are_run_and_no_others)
             ASSERT(gave || (strstr(g_why, g_disk[i].path) && strstr(g_why, "is changed") && strstr(g_why, "Pebbles 1.0")));
         }
     }
-    /* A changed file is not even read for what it imports */
-    ASSERT_EQ_INT(g_disk[0].text[8], 'c');
     g_disk[0].text[g_disk[0].len - 1] ^= 1;
     ASSERT_EQ_INT(go(false, NULL), 0);
     ASSERT(strstr(g_why, "main.pyc is changed (1 of 2 files"));
@@ -587,7 +607,7 @@ TEST(a_file_put_beside_the_known_ones_is_not_run)
 {
     start_over();                               /* found before late.pyc, by who is in pack */
     on_disk *d = disk("pack/App.pyc");
-    d->len = compiled("v = 1\n", 7, d->text, sizeof(d->text));
+    d->len = compiled("v = 1\n", WHEN, d->text, sizeof(d->text));
     ASSERT_EQ_INT(go(false, NULL), 42);         /* nobody asks for it: it is not even read */
     d->path = "pack/two.py";
     d->len = (size_t)snprintf(d->text, sizeof(d->text), "v = 1\n");
@@ -625,10 +645,10 @@ TEST(a_script_can_have_a_space_in_its_name)
     a_game();
     on_disk *d = disk("pack/Pebble 1.pyc");
     ASSERT(d == &g_disk[6]);
-    d->len = compiled("v = 60\n", 7, d->text, sizeof(d->text));
+    d->len = compiled("v = 60\n", WHEN, d->text, sizeof(d->text));
     d->listed = true;
     d = disk("main.pyc");
-    d->len = compiled("def go():\n\tm = __import__('pack.Pebble 1')\n\treturn m.v\n", 7, d->text, sizeof(d->text));
+    d->len = compiled("def go():\n\tm = __import__('pack.Pebble 1')\n\treturn m.v\n", WHEN, d->text, sizeof(d->text));
     a_list(list, sizeof(list));
     write_out(LIST, list, strlen(list));
     ASSERT_EQ_INT(go(false, NULL), 60);
@@ -639,7 +659,7 @@ TEST(unknown_files_are_run_only_when_asked_for)
     int unknown = -1;
     start_over();
     on_disk *d = disk("late.pyc");
-    d->len = compiled("v = 3\n", 7, d->text, sizeof(d->text));
+    d->len = compiled("v = 3\n", WHEN, d->text, sizeof(d->text));
     ASSERT_EQ_INT(go(false, NULL), 0);
     ASSERT_EQ_INT(go(true, &unknown), 43);
     ASSERT_EQ_INT(unknown, 1);
@@ -651,6 +671,12 @@ TEST(a_source_without_its_compiled_file_is_not_run)
     disk("main.pyc")->there = false;
     ASSERT_EQ_INT(go(false, NULL), 0);
     ASSERT(strstr(g_why, "main.py has no compiled file yet"));
+    start_over();                               /* one from before the mod: not "changed" */
+    disk("main.pyc")->len = compiled("v = 9\n", WHEN + 9, disk("main.pyc")->text, sizeof(g_disk[0].text));
+    ASSERT_EQ_INT(go(false, NULL), 0);
+    ASSERT(strstr(g_why, "main.pyc has no compiled file yet") && strstr(g_why, "Play once"));
+    start_over();
+    disk("main.pyc")->there = false;
     ASSERT_EQ_INT(go(true, NULL), 0);
 }
 

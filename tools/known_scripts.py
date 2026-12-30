@@ -7,9 +7,10 @@
 
 A server started with --scripts runs only files that are on this list (docs/modding). It
 holds checksums, never anything of the mod's. --add takes the scripts named, or all in a
-folder named, and whatever they import, from the archive as it was downloaded. A folder of
-scripts that one of those named with --start has in a text counts as imported by it: it may
-look what lies there.
+folder named, and whatever they import, from the archive as it was downloaded. A script
+that makes up the names it imports, from what lies in a folder, wants that folder named too.
+Of every folder of scripts that one of them names, the list has a checksum of the names in it
+(in capitals' order, small, a line each; no compiled file that has its source beside it).
 
 Where a script comes as source too, the game runs that and writes the compiled file itself.
 Then the one the game wrote in INSTALL is taken, a game folder made from this archive in
@@ -84,6 +85,24 @@ def folders(code):
     return found
 
 
+def names_digest(names):
+    """One checksum of the names in a folder, as the server makes it (known_names)."""
+    small = {n.lower() for n in names}
+    kept = sorted((n for n in small if not (n.endswith(".pyc") and n[:-1] in small)), key=str.upper)
+    return hashlib.sha256("".join(n + "\n" for n in kept).encode("latin-1")).hexdigest()
+
+
+def folders_in(path):
+    """{folder below scripts in small letters: the names in it} of an archive"""
+    found = {}
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            parts = name.lower().rstrip("/").split("/")
+            for n in range(2, len(parts) if parts[0] == "scripts" else 0):
+                found.setdefault("/".join(parts[1:n]), set()).add(parts[n])
+    return found
+
+
 def in_archive(path):
     """{path below scripts in small letters: (as it is written, bytes)} of the scripts in
     an archive. The game does not mind the case, and of two the later is unpacked last."""
@@ -107,14 +126,15 @@ def used(game, path, wanted):
 
 
 def reached(files, game, start):
-    """{path: (bytes, where from)} of the scripts named and all they import."""
-    found, todo, seen, unused = {}, [], set(), []
+    """{path: (bytes, where from)} of the scripts named and all they import, the folders
+    they name, and the sources the game has not used yet: of those named, and of the rest."""
+    found, todo, seen, unused, named = {}, [], set(), [], set()
     game = Files(os.path.join(game, "scripts"))
     for name in start:                              # a folder: its sources as well
         inside = {p.rpartition(".")[0] for p in files
                   if p.startswith(name.lower().replace(".", "/") + "/")}
         todo += [p.replace("/", ".") for p in sorted(inside)] or [name]
-    called = {name.lower().rsplit(".", n)[0] for name in todo for n in range(name.count(".") + 1)}
+    wanted, late = {name.lower() for name in todo}, []
     while todo:
         name = todo.pop()
         if name.lower() in seen or name.split(".")[0] in OURS or not re.fullmatch(
@@ -132,7 +152,8 @@ def reached(files, game, start):
                 found[path] = (source, "archive")
                 wrote = used(game, path, source)
                 if not wrote:
-                    unused.append(path)
+                    del found[path]
+                    (unused if name.lower() in wanted else late).append(path)
                     continue
                 if not made or digest(path + "c", wrote) != digest(path + "c", made):
                     where = "written by the original game from the source above"
@@ -142,10 +163,8 @@ def reached(files, game, start):
                 package = compiled.rpartition("/")[0].replace("/", ".")
                 code = code_of(made)
                 todo += imports(code, package)
-                looked = folders(code) if name.lower() in called else ()
-                todo += sorted({p.rpartition(".")[0].replace("/", ".") for p in files
-                                if p.rpartition("/")[0] in looked})
-    return found, unused
+                named |= folders(code)
+    return found, named, unused, late
 
 
 def read_list(path):
@@ -172,12 +191,15 @@ def write_list(path, mods):
 
 def add(a):
     files = in_archive(a.archive)
-    found, unused = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
+    found, named, unused, late = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
     if unused:
         sys.exit("The game has not used these in " + a.game + " yet, so what it makes of them "
                  "is not known:\n  " + "\n  ".join(sorted(unused)))
     if not found:
         sys.exit("nothing found")
+    if late:
+        print("Left out, as the game has not used them there; a server that needs one says so:\n  "
+              + "\n  ".join(sorted(late)))
     whole = hashlib.sha256()                # in pieces: a mod is several gigabytes
     with open(a.archive, "rb") as f:
         while piece := f.read(1 << 20):
@@ -187,6 +209,8 @@ def add(a):
         f"file\t{digest(p, data)}\t{len(data)}\t{p}" +
         ("" if where == "archive" else f"\nfrom\t{where}")
         for p, (data, where) in sorted(found.items())]
+    inside = folders_in(a.archive)
+    mods[a.add] += [f"folder\t{names_digest(inside[n])}\t{n}" for n in sorted(named) if n in inside]
     write_list(a.list, mods)
     print(f"{a.add}: {len(found)} files, {sum(w != 'archive' for _, w in found.values())} of them "
           "written by the game")
@@ -196,10 +220,14 @@ def check(a):
     """Hold an installed game against the list."""
     results, game = {}, Files(os.path.join(a.check, "scripts"))
     for mod, lines in read_list(a.list).items():
-        same, other = 0, []
+        same, other, late = 0, [], 0
         for line in lines:
             for part in line.split("\n"):
                 f = part.split("\t")
+                if f[0] == "folder":
+                    path = game.path(*f[2].split("/"))
+                    if path and names_digest(os.listdir(path)) != f[1]:
+                        other.append(f[2] + " has other files in it")
                 if f[0] != "file":
                     continue
                 path = game.path(*f[3].split("/"))
@@ -207,19 +235,24 @@ def check(a):
                 if path and os.path.isfile(path):
                     with open(path, "rb") as h:
                         data = h.read()
+                source = game.path(*f[3][:-1].split("/")) if f[3].endswith(".pyc") else None
+                stamp = struct.unpack("<I", data[4:8])[0] if len(data) > 8 else None
                 if digest(f[3], data) == f[1]:
                     same += 1
+                elif source and stamp != int(os.path.getmtime(source)):
+                    late += 1               # the game makes it when it uses the script
                 else:
                     other.append(f[3] + (" is another" if data else " is not there"))
-        results[mod] = (same, other)
+        results[mod] = (same, other, late)
     # One that is all there before one that has as many and more that are not
     mod = max(results, key=lambda m: (bool(results[m][0]) and not results[m][1], results[m][0]),
               default=None)
     if not mod or not results[mod][0]:
         print("none of the known mods")
         return 1
-    same, other = results[mod]
-    print(f"{mod}: {same} files as known, {len(other)} not")
+    same, other, late = results[mod]
+    print(f"{mod}: {same} files as known, {len(other)} things not" + (
+        f"; the game has not used {late} scripts yet" if late else ""))
     print("".join(f"  {o}\n" for o in other), end="")
     return 1 if other else 0
 
