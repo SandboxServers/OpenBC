@@ -18,18 +18,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CALL_STEPS  200000u                     /* one call may take */
-#define TICK_STEPS  500000u                     /* and all of one tick, under 10 ms */
+/* What one call may take, and all calls of one tick together: 200,000 steps are 1 to 5 ms of
+ * a tick's 33, whatever the script does. A mod's special torpedo takes 1,500 to 2,700. */
+#define CALL_STEPS  100000u
+#define TICK_STEPS  200000u
 #define START_STEPS 40000000u                   /* loading them, once */
 #define MOST_KINDS  256
-#define SHIELDS_OF_THE_TRIAL 10000.0f
 
 enum { SHIELD_HIT, HULL_HIT, HOOKS };
 static const char *const HOOK[HOOKS] = { "TorpedoShieldHit", "TorpedoHullHit" };
 
 /* A kind of hit whose script does more to the ship than a picture and a sound. The game's
  * scripts know a projectile by nothing but its damage. */
-typedef struct { f32 damage; int hook; bool off, said; } special;
+typedef struct { f32 damage; int hook; bool off, said; u32 dearest; } special;
 
 static struct {
     py_vm *vm;
@@ -40,11 +41,13 @@ static struct {
     i32 ship;
     f32 damage, radius;
     bool asked;                                 /* it went for the ship itself */
-    f32 trial[BC_MAX_SHIELD_FACINGS];
+    f32 trial[BC_MAX_SHIELD_FACINGS], trial_most, trial_radius;
     f32 tick;                                   /* game time of the last call */
     u32 tick_steps;
     bool tick_said;
     u32 dice;
+    u32 dearest;                                /* steps of the trial's longest call */
+    int loaded;                                 /* the trial's dice: 1 all lowest, 2 all highest */
 } g_run;
 
 /* --- things that only look or sound --- */
@@ -109,7 +112,7 @@ static py_val get_max_shields(py_vm *vm, py_val self, const py_val *arg, int n)
     bc_ship_state_t *ship;
     const bc_ship_class_t *cls;
     if (!facing_of(vm, arg, n, 1, &i) || !ship_is_there(vm, self, &ship, &cls)) return nothing();
-    return py_float(cls ? cls->shield_hp[i] : SHIELDS_OF_THE_TRIAL);
+    return py_float(cls ? cls->shield_hp[i] : g_run.trial_most);
 }
 /* As ShieldClass::SetCurShields: from nothing to all there can be. How full a side counts as
  * when it is hit is still that of the last charge, so what is taken is written down as a
@@ -121,7 +124,7 @@ static py_val set_cur_shields(py_vm *vm, py_val self, const py_val *arg, int n)
     const bc_ship_class_t *cls;
     if (!facing_of(vm, arg, n, 2, &i) || !ship_is_there(vm, self, &ship, &cls)) return nothing();
     if (arg[1].kind != PY_INT && arg[1].kind != PY_FLOAT) return py_raise(vm, "TypeError", "not a number");
-    const f32 most = cls ? cls->shield_hp[i] : SHIELDS_OF_THE_TRIAL;
+    const f32 most = cls ? cls->shield_hp[i] : g_run.trial_most;
     const double want = py_number(arg[1], 0.0);
     const f32 now = !(want > 0.0) ? 0.0f : want > (double)most ? most : (f32)want;
     if (!ship) {
@@ -166,15 +169,15 @@ static py_val get_radius(py_vm *vm, py_val self, const py_val *arg, int n)
     const bc_ship_class_t *cls;
     (void)arg; (void)n;
     if (!ship_is_there(vm, self, &ship, &cls)) return nothing();
-    return py_float(cls ? cls->radius : 1.0f);
+    return py_float(cls ? cls->radius : g_run.trial_radius);
 }
 static py_val ship_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LOOKS[] = {
         { "GetContainingSet", a_thing }, { "GetNode", a_thing }, { "GetRandomPointOnModel", a_thing },
-        { "GetRadius", get_radius }, { "CallNextHandler", no_answer },
+        { "CallNextHandler", no_answer },
     };
-    static const entry SHIP[] = { { "GetShields", get_shields } };
+    static const entry SHIP[] = { { "GetShields", get_shields }, { "GetRadius", get_radius } };
     py_val v = FIND(LOOKS, name, self);
     if (v.kind || name[0] == '_') return v;
     g_run.asked = true;
@@ -216,6 +219,7 @@ static py_val get_random_number(py_vm *vm, py_val self, const py_val *arg, int n
 {
     (void)self;
     if (n < 1 || arg[0].kind != PY_INT || arg[0].u.i <= 0) return py_raise(vm, "ValueError", "a number above 0");
+    if (g_run.loaded) return py_int(g_run.loaded == 1 ? 0 : arg[0].u.i - 1);
     g_run.dice = g_run.dice * 1103515245u + 12345u;
     return py_int((i32)((g_run.dice >> 8) % (u32)arg[0].u.i));
 }
@@ -305,31 +309,59 @@ static bool call(int hook, u32 steps)
     return ok;
 }
 
-/* Which kinds of hit are to call a script at all is found out before anybody plays: every
- * projectile hits a ship that is not there, once on the shields and once on the hull. */
+/* One kind of hit on ships that are not there: with shields from none to more than any ship
+ * has, small and large, with a small and a large blast, and with the lowest, the highest and
+ * other dice. All of them each time: a script that did nothing to the first ship may be one
+ * that waits for another. True: the script never failed.
+ * asked: it wanted to know or change something of the ship, on any of them. */
+static bool try_hit(int hook, f32 damage, bool *asked)
+{
+    static const f32 MOST[] = { 1.0f, 100.0f, 500.0f, 1000.0f, 3000.0f, 10000.0f, 200000.0f };
+    static const f32 FULL[] = { 1.0f, 0.5f, 0.05f, 0.0f };
+    bool good = true;
+    *asked = false;
+    g_run.dearest = 0;
+    for (int m = 0; m < 7 && good; m++)
+        for (int part = 0; part < 4 && good; part++) {
+            g_run.trial_most = MOST[m];
+            g_run.trial_radius = m % 2 ? 0.2f : 20.0f;
+            for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) g_run.trial[i] = MOST[m] * FULL[part];
+            g_run.slot = g_run.ship = 0;
+            g_run.damage = damage;
+            g_run.radius = part % 2 ? 0.01f : 5.0f;
+            g_run.loaded = (m + part) % 4;
+            if (g_run.loaded == 3) g_run.loaded = 0;
+            g_run.asked = false;
+            good = call(hook, CALL_STEPS);
+            *asked |= g_run.asked;
+            if (py_steps(g_run.vm) > g_run.dearest) g_run.dearest = py_steps(g_run.vm);
+        }
+    g_run.loaded = 0;
+    return good;
+}
+
+/* Which kinds of hit are to call a script at all is found out before anybody plays, on the
+ * shields and on the hull. One that fails in play after all is named then. */
 static void try_kind(const char *name, f32 damage, int *told)
 {
     for (int i = 0; i < g_run.kinds; i++) if (g_run.kind[i].damage == damage) return;
     bool special_one = false, lacking = false;
     for (int hook = 0; hook < HOOKS; hook++) {
-        for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) g_run.trial[i] = SHIELDS_OF_THE_TRIAL;
-        g_run.slot = g_run.ship = 0;
-        g_run.damage = damage;
-        g_run.radius = 1.0f;
-        g_run.asked = false;
-        const bool ok = call(hook, CALL_STEPS);
-        if (ok && !g_run.asked) continue;
+        bool asked;
+        const bool ok = try_hit(hook, damage, &asked);
+        if (ok && !asked) continue;
         if (!ok) {
             LOG_DEBUG("init", "%s for %s: %s", HOOK[hook], name, py_error(g_run.vm));
             lacking = true;
             continue;
         }
         if (g_run.kinds == MOST_KINDS) return;
-        g_run.kind[g_run.kinds++] = (special){ .damage = damage, .hook = hook };
+        g_run.kind[g_run.kinds++] = (special){ .damage = damage, .hook = hook, .dearest = g_run.dearest };
         special_one = true;
     }
     if (lacking) LOG_WARN("init", "  %s (damage %g): not all its script does to a ship is possible here yet, "
-                          "so its hits do plain damage only", name, (double)damage);
+                          "so its hits %s", name, (double)damage, special_one ?
+                          "on the shields or on the hull do plain damage only" : "do plain damage only");
     if (!special_one) return;
     LOG_INFO("init", "  %s (damage %g): its script changes the ship that is hit", name, (double)damage);
     (*told)++;
@@ -374,6 +406,7 @@ bool bc_script_game_start(const py_host *host, char *why, size_t room)
             break;
         }
     }
+    py_settle(g_run.vm);
     LOG_INFO("init", "Scripts: %d of %d projectiles do more than plain damage", told, g_registry.projectile_count);
     return true;
 }
@@ -382,6 +415,13 @@ void bc_script_game_stop(void)
 {
     py_free(g_run.vm);
     memset(&g_run, 0, sizeof(g_run));
+}
+
+static void tick_is_full(void)
+{
+    if (!g_run.tick_said) LOG_WARN("script", "The scripts have used up their time in this tick: the hits "
+                                   "left in it are plain ones (said once)");
+    g_run.tick_said = true;
 }
 
 void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
@@ -397,25 +437,31 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
         g_run.tick = g_game_time;
         g_run.tick_steps = 0;
     }
-    if (g_run.tick_steps >= TICK_STEPS) {
-        if (!g_run.tick_said) LOG_WARN("script", "The scripts have used up their time in this tick: the hits "
-                                       "left in it are plain ones (said once)");
-        g_run.tick_said = true;
+    const u32 left = TICK_STEPS - g_run.tick_steps;
+    if (left < k->dearest) {
+        tick_is_full();
         return;
     }
     g_run.slot = slot;
     g_run.ship = g_peers.peers[slot].ship.object_id;
     g_run.damage = damage;
     g_run.radius = radius;
-    const bool ok = call(k->hook, CALL_STEPS);
+    const u64 began = bc_us_now();
+    const bool ok = call(k->hook, left < CALL_STEPS ? left : CALL_STEPS);
+    const u32 took = py_steps(g_run.vm);
     g_run.slot = g_run.ship = 0;
-    g_run.tick_steps += py_steps(g_run.vm);
+    g_run.tick_steps += took < left ? took : left;
+    if (took > k->dearest) k->dearest = took;
     if (ok) {
-        LOG_DEBUG("script", "%s, damage %g, on slot %d: %u steps", HOOK[k->hook], (double)damage, slot,
-                  (unsigned)py_steps(g_run.vm));
+        LOG_DEBUG("script", "%s, damage %g, on slot %d: %u steps, %u us", HOOK[k->hook], (double)damage, slot,
+                  (unsigned)took, (unsigned)(bc_us_now() - began));
         return;
     }
     const char *why = why_not();
+    if (left < CALL_STEPS && !strcmp(why, "steps")) {   /* the tick's end, not its own */
+        tick_is_full();
+        return;
+    }
     k->off = !strcmp(why, "steps") || !strcmp(why, "memory") || !strcmp(why, "depth");
     if (!k->said) LOG_WARN("script", "%s, damage %g, failed%s: %s", HOOK[k->hook], (double)damage,
                            k->off ? " and is not called again" : "; its hits stay plain ones",

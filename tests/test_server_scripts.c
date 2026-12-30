@@ -1,6 +1,7 @@
 /* --scripts: the server reads the scripts of a modded game's weapons at the start, and does
  * not start with one that is not on the list. The files here are made up. */
 #include "test_util.h"
+#include "openbc/log.h"
 #include "openbc/server_scripts.h"
 #include "openbc/server_state.h"
 #include "script/script_files.h"
@@ -104,9 +105,28 @@ TEST(one_changed_script_stops_the_start_and_is_named)
     ASSERT(strstr(g_why, "Effects.pyc") != NULL);
 }
 
+static char g_said[2000];
+static void heard(bc_log_level_t level, const char *tag, const char *fmt, va_list args)
+{
+    size_t had = strlen(g_said);
+    (void)level; (void)tag;
+    vsnprintf(g_said + had, sizeof(g_said) - had, fmt, args);
+}
+
+/* And whoever starts the server reads each time that it is so, and which. */
 TEST(unknown_scripts_are_taken_only_when_asked_for)
 {
-    ASSERT(starts("Tactical/Projectiles/Pebble.pyc", true, true));
+    bc_log_set_hook(heard, LOG_WARN);
+    bool ok = starts("Tactical/Projectiles/Pebble.pyc", true, true);
+    bc_log_set_hook(NULL, LOG_WARN);
+    ASSERT(ok);
+    ASSERT(strstr(g_said, "--allow-unknown-scripts asks: 1") != NULL);
+    ASSERT(strstr(g_said, "Tactical/Projectiles/Pebble.pyc") != NULL);
+    g_said[0] = '\0';
+    bc_log_set_hook(heard, LOG_WARN);
+    ok = starts(NULL, true, true);
+    bc_log_set_hook(NULL, LOG_WARN);
+    ASSERT(ok && !strstr(g_said, "asks"));      /* all known: nothing to say */
 }
 
 TEST(without_the_list_nothing_starts)

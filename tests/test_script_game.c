@@ -40,12 +40,20 @@ static const char HEAD[] =
     "\t\tkept.append(ship)\n"
     "\t\tkept[0].GetShields().SetCurShields(1, 5000)\n"
     "\telif d == 50.0:\n"
-    "\t\tif ship.GetShields().GetCurShields(2) < 9999:\n"
+    "\t\tif ship.GetRadius() == 2.0:\n"               /* as none of the trial's ships */
     "\t\t\twhile 1: pass\n"
     "\telif d == 60.0:\n"
-    "\t\tif ship.GetShields().GetCurShields(2) < 9999:\n"
-    "\t\t\tfor i in range(20000): pass\n"
+    "\t\tif ship.GetRadius() == 2.0:\n"
+    "\t\t\tfor i in range(3000): pass\n"
     "\t\tship.GetShields().SetCurShields(2, 7)\n"
+    "\telif d == 70.0:\n"                              /* these act on some hits only */
+    "\t\tif App.g_kSystemWrapper.GetRandomNumber(1000) == 999: ship.GetShields().SetCurShields(2, 7)\n"
+    "\telif d == 80.0:\n"
+    "\t\tif event.GetRadius() < 0.1: ship.GetHull()\n"
+    "\telif d == 90.0:\n"
+    "\t\tif ship.GetShields().GetCurShields(4) == 0: ship.GetHull()\n"
+    "\telif d == 95.0:\n"
+    "\t\tif ship.GetShipProperty().GetSpecies() == 105: ship.GetHull()\n"
     "def TorpedoHullHit(it, event):\n"
     "\tif event.GetDamage() == 15.0: drain(App.ShipClass_Cast(it), 200.0)\n";
 static const char *g_text;
@@ -63,25 +71,26 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 }
 
 static bc_ship_class_t g_class;
-static bc_projectile_def_t g_shots[7];
+enum { SHOTS = 11 };
+static bc_projectile_def_t g_shots[SHOTS];
 
 static bool begin(const char *text)
 {
-    static const f32 DAMAGE[7] = { 15, 25, 30, 40, 50, 60, 500 };
+    static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95 };
     static char why[600];
     memset(&g_class, 0, sizeof(g_class));
     memset(g_shots, 0, sizeof(g_shots));
     g_class.radius = 2.0f;
     g_class.hull_hp = 4000.0f;
     for (int i = 0; i < 6; i++) g_class.shield_hp[i] = 1000.0f;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < SHOTS; i++) {
         g_shots[i].damage = DAMAGE[i];
         snprintf(g_shots[i].script, sizeof(g_shots[i].script), "Pebble%d", i);
     }
     g_registry.ships = &g_class;
     g_registry.ship_count = 1;
     g_registry.projectiles = g_shots;
-    g_registry.projectile_count = 7;
+    g_registry.projectile_count = SHOTS;
     for (int s = 1; s < 4; s++) {
         bc_peer_t *p = &g_peers.peers[s];
         memset(&p->ship, 0, sizeof(p->ship));
@@ -153,11 +162,31 @@ TEST(a_torpedo_that_hits_does_its_damage_and_calls_the_script)
 TEST(a_plain_projectile_calls_nothing)
 {
     ASSERT(begin(HEAD));
-    ASSERT(g_run.kinds == 6);                   /* 15 twice, 30, 40, 50, 60; not 25 and 500 */
+    ASSERT(g_run.kinds == 7);                   /* 15 twice, 30, 40, 50, 60, 70 */
     const u32 before = g_run.tick_steps;
     bc_scripts_torpedo_hit(1, 500.0f, 0.1f, false);
     bc_scripts_torpedo_hit(1, 14.0f, 0.1f, false);
     ASSERT(g_run.tick_steps == before && sides(1, 1000, 1000, 1000, 1000, 1000, 1000));
+    end();
+}
+
+static bool is_called(f32 damage)
+{
+    for (int i = 0; i < g_run.kinds; i++) if (g_run.kind[i].damage == damage) return true;
+    return false;
+}
+static bool is_off(f32 damage)
+{
+    for (int i = 0; i < g_run.kinds; i++) if (g_run.kind[i].damage == damage) return g_run.kind[i].off;
+    return false;
+}
+/* A script that lets most hits be is found out all the same: by the dice, by the blast, by
+ * shields that are down, by what kind of ship it is. */
+TEST(one_that_acts_on_some_hits_only_is_noticed_at_the_start)
+{
+    ASSERT(begin(HEAD));
+    ASSERT(is_called(70.0f));
+    ASSERT(!is_called(80.0f) && !is_called(90.0f) && !is_called(95.0f));
     end();
 }
 
@@ -196,7 +225,7 @@ TEST(one_that_never_ends_is_ended_once)
     ASSERT(g_run.tick_steps >= CALL_STEPS && g_run.tick_steps < CALL_STEPS + 1000);
     const u32 after = g_run.tick_steps;
     bc_scripts_torpedo_hit(1, 50.0f, 0.1f, false);      /* not called again */
-    ASSERT(g_run.tick_steps == after);
+    ASSERT(g_run.tick_steps == after && is_off(50.0f));
     bc_scripts_torpedo_hit(1, 15.0f, 0.1f, false);      /* the others are */
     ASSERT(sides(1, 700, 700, 700, 700, 700, 700));
     end();
@@ -206,13 +235,15 @@ TEST(a_tick_has_only_so_much_time_for_scripts)
 {
     ASSERT(begin(HEAD));
     int calls = 0;
-    for (; calls < 100 && g_run.tick_steps < TICK_STEPS; calls++) {
+    for (; calls < 100; calls++) {
         g_peers.peers[1].ship.shield_hp[2] = 1000.0f;
         bc_scripts_torpedo_hit(1, 60.0f, 0.1f, false);
+        if (g_run.tick_said) break;
         ASSERT(g_peers.peers[1].ship.shield_hp[2] == 7.0f);
     }
-    ASSERT(calls > 2 && calls < 100);
-    bc_scripts_torpedo_hit(3, 60.0f, 0.1f, false);
+    ASSERT(calls > 2 && calls < 100 && g_run.tick_steps <= TICK_STEPS);
+    for (int i = 0; i < 3; i++) bc_scripts_torpedo_hit(3, 60.0f, 0.1f, false);
+    ASSERT(g_run.tick_steps <= TICK_STEPS && !is_off(60.0f));   /* the tick is full, it is not at fault */
     ASSERT(sides(3, 1000, 1000, 1000, 1000, 1000, 1000));
     g_game_time += 0.033f;                              /* and the next tick again */
     bc_scripts_torpedo_hit(3, 60.0f, 0.1f, false);
@@ -236,6 +267,7 @@ TEST_MAIN_BEGIN()
     RUN(a_torpedo_that_hits_does_its_damage_and_calls_the_script);
     RUN(a_plain_projectile_calls_nothing);
     RUN(a_script_that_wants_what_there_is_not_leaves_the_hit_plain);
+    RUN(one_that_acts_on_some_hits_only_is_noticed_at_the_start);
     RUN(a_side_holds_from_nothing_to_all_it_can);
     RUN(a_ship_kept_from_an_earlier_hit_is_out_of_reach);
     RUN(one_that_never_ends_is_ended_once);
