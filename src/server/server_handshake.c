@@ -355,7 +355,6 @@ void bc_shots_leave(int slot)
     g_shots[slot] = 0;
 }
 
-/* Whether the next shot a game is in is to have a name; with count, it is in it. */
 /* Whether a game counts: it has a shot to sound or be silent. The captains and our
  * bots are no game and get shots as they are, for ever. */
 static bool counts_shots(int slot)
