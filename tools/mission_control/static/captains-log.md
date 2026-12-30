@@ -973,12 +973,12 @@ A phaser beam has a long way to go, and it gets weaker as it goes. That's as it 
 
 The original measures to where the beam meets something: your shield, or your hull. Ours measured to the point it was aimed at, somewhere inside the ship. That's further, so the beam arrived too weak. At 90 units, about 16 km, it was 6 percent on a Sovereign and 11 on a Warbird. At half that distance there was nothing to notice. It had been like that since February. If your long shots felt a little tired: they were.
 
-Then the door again. Your game crashes in a full server, you start it up as fast as you can, and there's somebody in your chair. It's you. The server kept your old seat for 45 seconds and turned you away until then. Now it lets you back in after about 17. Your score stays yours, and your old ship counts as lost. A seat whose player is still talking to the server is never touched.
+Then the door again. Your game crashes in a full server, you start it up as fast as you can, and there's somebody in your chair. It's you. The server kept your old seat for 45 seconds and turned you away until then. Now it lets you back in after about 17. Your score stays yours, and your old ship counts as lost. A seat whose player is still talking to the server is never touched. We tried it nine times, also with a stranger at the door and with two games on one computer, and everybody ended up where they belonged.
 
-And one more way to trip at the door. We mended the ships that appeared while you were loading. A player who leaves at that moment sets off the same fault. We first found it by reading the original's scripts, and then we saw it: one frozen game in 15 joins. With the repair it was none in 18. Now you hear about a leaver once you're in.
+And one more way to trip at the door. We mended the ships that appeared while you were loading. A player who leaves at that moment sets off the same fault. We first found it by reading the original's scripts. Then we had somebody leave at just the wrong moment, on purpose, again and again. Without the repair, 5 of 6 games froze. With it, none of 10. Now you hear about a leaver once you're in.
 
 If you run a server: a ship file that can't be read now stops the start, and the message says which one and why. Until now the server flew on without it, and that ship's shots reached nobody. And if you stop the server while it's still loading, it goes quietly.
 
-> One in 15 against none in 18 isn't proof yet. More flights are aiming at exactly that moment, and this isn't going in before they've been read.
+> All of these joins were flown without a picture. We haven't repeated them with games that draw.
 
 > Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
