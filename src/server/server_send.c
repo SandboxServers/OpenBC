@@ -54,6 +54,19 @@ static void start_music_afresh(int peer_slot)
                       BC_TRANSPORT_RELIABLE, msg, len);
 }
 
+/* Test only (--stress-music): whether the event itself does harm in the long run. */
+void bc_stress_music(u32 now_ms)
+{
+    static u32 last;
+    static u32 owed;                          /* thousandths of an event */
+    if (g_stress_music <= 0) return;
+    if (last) owed += (now_ms - last) * (u32)g_stress_music;
+    last = now_ms ? now_ms : 1;
+    for (; owed >= 1000u; owed -= 1000u)
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (g_peers.peers[i].state >= PEER_IN_GAME) start_music_afresh(i);
+}
+
 /* 0x03 is always a ship; 0x02 [seat][class:4] is a ship of no player's, or a torpedo. */
 static bool creates_ship(const u8 *payload, int len)
 {

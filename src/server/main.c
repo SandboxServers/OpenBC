@@ -247,6 +247,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--stress-music", true },
     { "--friendly-fire", false },
     { "--no-checksum", false },
     { "--no-friendly-fire", false },
@@ -580,6 +581,10 @@ int main(int argc, char **argv)
             g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
+        } else if (strcmp(argv[i], "--stress-music") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--stress-music", argv[++i], 0, 1000, &n)) return 1;
+            g_stress_music = (int)n;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
             g_fresh_music = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
@@ -1519,6 +1524,7 @@ int main(int argc, char **argv)
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
+            bc_stress_music(now);
             bc_stel_part("us.flush");
 
             if (now - last_track >= BC_TRACK_INTERVAL_MS) {
