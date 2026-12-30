@@ -780,6 +780,9 @@ def run(a):
                     over = alpha.wait(ended, rule.get("within", 90))
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "over" if over else "never over"
+            elif words[:2] == ["host", "cut"] and a.server == "ours":
+                # put out by the server, its game kept: it may come again
+                answer = host.act(f"boot {words[2]}")
             elif words[0] == "host" and words[1] == "boot":     # host boot NAME
                 since = game_clock.now()
                 asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
