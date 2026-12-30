@@ -31,13 +31,15 @@ you're let in without it.
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
 
-It may not cure the crash completely. In tests, games with the file still lost some of this memory each time their ship
-came back, and that is being looked into.
+The menus aren't the only place the game loses this memory. For the others, the file also puts a reserve by, which
+takes about 16 MB of your game's memory until you close the game. How long a battle the reserve lasts hasn't been
+tested, so the file may not cure the crash completely.
 
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
-have it and doesn't ask.
+have its version and doesn't ask. If you kept an older version, **OK** on a server with a newer one replaces it as you
+join.
 
 It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
 you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
