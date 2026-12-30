@@ -1285,9 +1285,12 @@ void bc_next_round_tick(f32 dt)
 /* The player who may start a new round: the one here in the lowest slot. */
 static int host_slot(void)
 {
+    int first = -1;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) return i;
-    return -1;
+        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain &&
+            (first < 0 || g_peers.peers[i].arrived < g_peers.peers[first].arrived))
+            first = i;
+    return first;
 }
 
 static void square_axes(bc_vec3_t *ahead, bc_vec3_t *above)
@@ -1339,6 +1342,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     bool steady = kind == WEAPON_PHASERS;
     bc_peer_t *shooter = &g_peers.peers[shooter_slot];
     bc_peer_t *target = &g_peers.peers[target_slot];
+    /* Who hit: a player who has left has no seat, and seat 0 is the server's own. */
+    const int hitter_slot = gone_number ? -1 : shooter_slot;
+    char hitter[sizeof(g_gone_scores[0].name)];
+    snprintf(hitter, sizeof(hitter), "%s",
+             gone_number ? g_gone_scores[gone_number].name : peer_name(shooter_slot));
     /* A burning ship is still hit, and only that: no points, events or second death. */
     bool wreck = is_wreck(target);
     if ((!wreck && (!target->has_ship || !target->ship.alive)) || damage <= 0.0f)
@@ -1391,7 +1399,7 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
                             target->ship.hull_hp < hull_before, again);
 
     if (bc_tel_on) {
-        TEL("hit", shooter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
+        TEL("hit", hitter_slot, TEL_OTHER(target_slot), TEL_DATA("weapon", weapon),
             TEL_N("damage", damage), TEL_N("radius", damage_radius),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("local_x", local_hit.x), TEL_N("local_y", local_hit.y),
@@ -1408,14 +1416,14 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++) {
             if (hp_snap[i] == target->ship.subsystem_hp[i]) continue;
             const bc_subsystem_def_t *part = bc_ship_own_part(target_cls, i);
-            TEL("damage.system", target_slot, TEL_OTHER(shooter_slot), TEL_N("index", i),
+            TEL("damage.system", target_slot, TEL_OTHER(hitter_slot), TEL_N("index", i),
                 TEL_DATA("system", part ? part->name : "group"), TEL_N("before", hp_snap[i]),
                 TEL_N("after", target->ship.subsystem_hp[i]));
         }
     }
 
     LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
-              peer_name(shooter_slot), peer_name(target_slot), hits.shields, hits.hull);
+              hitter, peer_name(target_slot), hits.shields, hits.hull);
     if (target_cls->hull.known)     /* as the original's pilot writes a hit down */
         LOG_DEBUG("combat", "%s at %.3f %.3f %.3f radius %.3f damage %.1f facing %d "
                   "through %.1f", weapon, hits.at.x, hits.at.y, hits.at.z, damage_radius,
@@ -1439,15 +1447,14 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
          * No server-generated Explosion: clients detect weapon hits themselves
          * and show their own. One from here would hurt the target twice. */
         LOG_INFO("combat", "%s hit: %s -> %s, %.1f dmg (hull=%.1f)", weapon,
-                 peer_name(shooter_slot), peer_name(target_slot),
+                 hitter, peer_name(target_slot),
                  damage, target->ship.hull_hp);
     }
 
     if (target->ship.alive) return hits.flies_on;
 
     LOG_INFO("combat", "%s destroyed by %s from %s",
-             peer_name(target_slot), weapon,
-             gone_number ? g_gone_scores[gone_number].name : peer_name(shooter_slot));
+             peer_name(target_slot), weapon, hitter);
 
     lose_ship(target_slot, target_cls, hp_snap, shooter_slot, gone_number, weapon);
     return hits.flies_on;
@@ -3314,9 +3321,10 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Restart game: server-authoritative reset + broadcast --- */
     case BC_MSG_RESTART: {
-        /* Only the host can restart: the first player still here.
-         * Stock BC gates this via host-only UI. Dedicated server must
-         * enforce sender authorization server-side. */
+        /* Only the host can restart: the earliest player still here, never a captain.
+         * The original's scripts enable the Restart button for the host alone
+         * (MissionMenusShared.py), so on a dedicated server no player's game offers
+         * it; what a client sends anyway is checked here. */
         if (peer_slot != host_slot()) {
             LOG_WARN("game", "slot=%d non-host restart rejected", peer_slot);
             break;
