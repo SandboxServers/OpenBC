@@ -60,7 +60,7 @@ from stock_controls import close_all                        # noqa: E402
 ENOUGH = 100e9
 HOPELESS = 20   # joins failed one after another before a run is given up
 CUT = 0.1       # of stays end with the line cut, with no goodbye
-DEAF = 90               # seconds without a message: the server has dropped a game
+DEAF = 60               # seconds without a message: the server has dropped a game
 HOLD = 1800             # how long a hung game is kept when hold-frozen asks for one
 SILENT = 60     # seconds the server may take to give such a player up
 
@@ -398,7 +398,8 @@ class Watcher:
         if link and link[3].startswith("status 4"):
             return True
         # The original's server can drop a player whose game never learns of it: it then
-        # flies on by itself, and only the messages stop. 28 s is the longest seen before.
+        # flies on by itself, and only the messages stop. Of 544 logs one was silent 58 s
+        # and went on; the next longest 28 s.
         message = self.game.last("message")
         if message and message[1] != self.heard:
             self.heard, self.since = message[1], time.time()
