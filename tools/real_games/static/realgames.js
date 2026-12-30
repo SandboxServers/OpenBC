@@ -30,7 +30,7 @@ function chart(r) {
   const games = flew(r), w = 1000, h = 260, to = Math.max(...games.map(g => g.ended)), top = Math.max(...games.flatMap(g => g.line.map(p => p[1]))) * 1.06;
   const x = t => (t / to * w).toFixed(1), y = v => (h - v / top * h).toFixed(1), step = [1, 2, 5, 10, 20, 30, 60].find(m => to / 60 / m <= 7) || 120, marks = [];
   for (let m = step; m * 60 < to * .95; m += step) marks.push(m);
-  const each = [2500, 5000, 7500, 10000].filter(v => v < top);
+  const ten = 10 ** Math.floor(Math.log10(top)), rung = [.1, .25, .5, 1, 2.5].map(k => k * ten).find(k => top / k <= 5), each = [1, 2, 3, 4, 5].map(k => k * rung).filter(v => v < top);
   R.scale = {to, games};
   return `<div id="rgchart" style="position:relative;touch-action:pan-y"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:260px;display:block" role="img" aria-label="What each game has left, over the test; the table below has the figures">
     ${each.map(v => `<line x1="0" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`).join('')}<line x1="0" x2="${w}" y1="${h}" y2="${h}" stroke="var(--ink2)" vector-effect="non-scaling-stroke"/>
