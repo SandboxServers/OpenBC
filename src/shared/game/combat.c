@@ -387,6 +387,12 @@ static bc_vec3_t beam_from(const bc_subsystem_def_t *ss, bc_vec3_t local)
                     bc_vec3_scale(right, sinf(width) * ss->width)));
 }
 
+/* What is left of a bank's damage this far out. */
+static f32 falloff(const bc_subsystem_def_t *ss, f32 dist)
+{
+    return dist > ss->max_damage_distance ? ss->max_damage_distance / dist : 1.0f;
+}
+
 /* Damage a bank does in seconds of fire at a point in the ship's frame. */
 static f32 beam_damage(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                        int ss_idx, bc_vec3_t local, f32 met_at, f32 seconds)
@@ -394,8 +400,7 @@ static f32 beam_damage(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
     const bc_subsystem_def_t *ss = &cls->subsystems[ss_idx];
     /* The original measures to the bubble or the hull the beam meets. */
     f32 dist = met_at > 0.0f ? met_at : bc_vec3_dist(local, beam_from(ss, local));
-    f32 reach = dist > ss->max_damage_distance
-              ? ss->max_damage_distance / dist : 1.0f;
+    f32 reach = falloff(ss, dist);
     f32 level = ship->phaser_level == 0 ? 0.25f : 0.5f;
     return ss->max_damage * weapon_condition(ship, cls, ss_idx) * reach *
            level * seconds;
@@ -1002,6 +1007,16 @@ void bc_combat_phaser_reaches(bc_ship_state_t *ship, const bc_ship_class_t *cls,
             ship->phaser_reach[bank] =
                 bc_vec3_dist(from, bc_combat_ship_to_world(target, local));
     }
+}
+
+f32 bc_combat_phaser_carried(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                             int bank, f32 damage, f32 aimed, f32 met)
+{
+    int ss = cls ? find_phaser_subsys(cls, bank) : -1;
+    if (ss < 0) return damage;
+    if (ship->phaser_reach[bank] > 0.0f) aimed = ship->phaser_reach[bank];
+    return damage * falloff(&cls->subsystems[ss], met) /
+           falloff(&cls->subsystems[ss], aimed);
 }
 
 bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
