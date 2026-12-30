@@ -44,6 +44,8 @@ class Config:
         self.scp = d.get('scp') or shutil.which('scp') or 'scp'
         # view.py files of work that is not merged yet; those under tools/ are found by themselves.
         self.views = list(d.get('views', []))
+        # Folders of recordings whose original games are shown one by one (tools/real_games).
+        self.real_games = list(d.get('real_games', []))
         # The file with the telemetry store's read-only account; none: the store is not watched.
         self.telemetry = d.get('telemetry')
         # The page for everybody (public.py): {"command": [...], "every": seconds}; none: nothing leaves.
