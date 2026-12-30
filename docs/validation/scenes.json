@@ -17328,5 +17328,68 @@
      "events": []
     }
    ]
+  }],
+  "emptied": [{
+   "version": 1,
+   "about": "Everybody leaves in the middle of a round: a three-minute limit, a death scored, both gone for 40 s, one comes back. What the one who comes back is shown of the scores, and when that round ends (the original: by its own clock; ours: a whole limit later).",
+   "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 7, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 5, "at": "0 15 0", "team": 0}, "limits": {"time": 3}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded: the difference is what it shows.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 12,
+     "answer": "done",
+     "look": "scores",
+     "events": []
+    },
+    {
+     "do": "leave Beta",
+     "watch": 10,
+     "answer": "left",
+     "look": "scores players",
+     "events": [
+      "Beta gone"
+     ]
+    },
+    {
+     "do": "leave Alpha",
+     "watch": 40,
+     "answer": "left",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Alpha",
+     "watch": 10,
+     "answer": "joined",
+     "look": "scores players round",
+     "events": [
+      "Alpha here"
+     ]
+    },
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "round scores",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "round scores",
+     "events": []
+    }
+   ]
   }]
 }
