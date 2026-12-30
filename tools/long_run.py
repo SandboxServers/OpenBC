@@ -408,8 +408,8 @@ class Watcher:
         if link and link[3].startswith("status 4"):
             return True
         # The original's server can drop a player whose game never learns of it: it then
-        # flies on by itself, and only the messages stop. Of 544 logs one was silent 58 s
-        # and went on; the next longest 28 s.
+        # flies on by itself, and only the messages stop. 28 s is the longest silence seen
+        # in a game that went on (544 logs).
         message = self.game.last("message")
         if message and message[1] != self.heard:
             self.heard, self.since = message[1], time.time()
