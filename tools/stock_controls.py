@@ -614,6 +614,26 @@ def run(a):
             for each in [game, *(x for x in games if x.role == "dedi")]:
                 each.window.put_away()
 
+    def console_of(game, name):
+        """A game that stops at its script-error console says why only there: keep the
+        text beside the logs. Behind a launcher the game is the launcher's child."""
+        if os.name != "nt" or getattr(game.process, "pid", None) is None:      # none in a test
+            return
+        pids = children(game.process.pid, "stbc.exe", lambda _, p: p) or [game.process.pid]
+        for pid in pids:
+            used = use_of(pid)
+            time.sleep(2)
+            again = use_of(pid)
+            found = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "tools",
+                                    "console_text.py"), str(pid)],
+                                   capture_output=True, check=False).stdout
+            busy = again[1] - used[1] if used and again else None
+            print("%s's game: %s processor s in 2 s, %d bytes in its console" % (
+                name, "gone" if busy is None else "%.2f" % busy, len(found)), flush=True)
+            if found:
+                with open(path(name + ".console"), "ab") as out:
+                    out.write(found + b"\n")
+
     def bare_join():
         """The game with nothing of ours in it but its command line, looked at from
         outside: whether it goes on working. The run ends with that."""
@@ -1039,6 +1059,12 @@ def run(a):
                 with open(path(name + ".rpt"), "w", encoding="latin-1") as f:
                     f.write(text[max(0, at - 2000):])
     finally:
+        for g in games:                 # while they are still there
+            if g.role != "dedi":
+                try:
+                    console_of(g, os.path.splitext(os.path.basename(g.frames))[0])
+                except (OSError, subprocess.SubprocessError) as error:
+                    print("no look at a console:", error)
         # Before anything is closed: what stopped by itself. A run in which no game ever
         # reached the server says nothing about it.
         if any(g.last("network") for g in games if g.role != "dedi"):
