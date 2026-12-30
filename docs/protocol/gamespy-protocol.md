@@ -74,6 +74,16 @@ The server responds with a single unfragmented UDP packet containing backslash-d
 | password | `0` or `1` | 0 = no password |
 | player_N | string | Player name (one entry per connected player) |
 
+### What list sites read
+
+The original's own list asks `\status\` and shows `hostname`, `mapname` (in the column headed Type),
+`numplayers`/`maxplayers` and the ping; its information panel reads `timelimit`, `fraglimit`, `system`
+and `missionscript`. So `mapname` carries the mode's short name (`DM`, `TDM`, `UVN`, `DEF`), not a map.
+
+List sites running 333networks' software ask `\info\` only, and show `gametype` and, as the map,
+`maptitle`, or `mapname` where there is none. OpenBC adds both to the `\info\` part (DIFF-29):
+`gametype` is the mode in words, `maptitle` the name of the star system being played.
+
 ### Response Termination
 
 - `\final\` marks the end of response data
@@ -86,8 +96,8 @@ The QR1 protocol supports 8 query types. BC clients typically send `\status\` wh
 
 | Query | Fields Returned |
 |-------|-----------------|
-| `\basic\` | hostname, missionscript, mapname, numplayers, maxplayers, gamemode |
-| `\info\` | gamename, gamever, location |
+| `\basic\` | gamename, gamever, location |
+| `\info\` | hostname, missionscript, mapname, numplayers, maxplayers, gamemode |
 | `\rules\` | timelimit, fraglimit, system, password |
 | `\players\` | player_0, player_1, ... |
 | `\status\` | All of the above |

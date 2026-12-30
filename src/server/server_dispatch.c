@@ -76,6 +76,11 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
 
+    /* The map of now, for list sites */
+    snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+             g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
+             g_system_table[g_system_index].name ? g_system_table[g_system_index].name : "");
+
     /* The players by number, which is the order they came in. The server's own
      * entry is listed only until the first of them has got in, as by the original. */
     g_info.player_count = 0;

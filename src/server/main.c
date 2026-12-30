@@ -1309,6 +1309,8 @@ int main(int argc, char **argv)
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
                  g_system_table[g_system_index].key);
+        snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+                 g_system_table[g_system_index].name);
     } else {
         snprintf(g_info.system, sizeof(g_info.system), "Multi1");
     }
