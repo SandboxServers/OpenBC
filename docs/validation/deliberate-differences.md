@@ -15,6 +15,7 @@ difference. Defects of the original that are not copied are in
 | DIFF-04 | Joining after a round has ended | Closed until the operator starts the host anew | Newcomers wait while the results are shown and come in with the next round | the owner, 2026-12-28 | A dedicated server should not have to be restarted to fill its seats | END-17, JOIN-09, original-defects.md |
 | DIFF-05 | Bans | The address the client states | Also the address its packets come from | the owner, 2026-12-28 | A client can state any address | JOIN-13 |
 | DIFF-15 | Settings (0x00), GameInit (0x01) and UISettings (0x16) sent by a player | The connected host seems to act on them (read in the source, not tried) | Dropped | OpenBC takeover (coordinating session), 2026-12-28 | Obeying would let any player change the game for all | messages-host-only-from-player; `tests/test_relay_shapes.c` (work/kind16-fixture 9d73192) |
+| DIFF-26 | A player who quits while warping to another place of the system | The dedicated server keeps the abandoned ship in the place it went to until the round restarts, and names the returning player's new ship `NAME1` | The ship goes with its player, and the next one keeps the name | OpenBC orchestrator (coordinating session), 2026-12-30 | A ship with no player left in the world helps nobody | MOTION-09; scene placesleave, 3 pairs, undrawn, two stock clients (fights-sweeps pf1 to pf3). A dropped connection removes the ship on both |
 
 ## Open
 
