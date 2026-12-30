@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**74 of 347 checks are closed.** 1138 runs are on record.
+**74 of 347 checks are closed.** 1190 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 36 |  | 20 | 7 |  | 3 |  |  | 6 |
 | M2 World consistency | 102 | 5 | 57 |  | 30 |  |  | 10 |  |
-| M3 Ship simulation | 38 | 4 | 31 | 2 |  |  |  | 1 |  |
+| M3 Ship simulation | 38 | 3 | 32 | 2 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 59 | 1 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 30 | 7 |  |  |  |  |  |  |
-| **All** | **347** | **59** | **209** | **11** | **42** | **4** | **1** | **13** | **8** |
+| **All** | **347** | **58** | **210** | **11** | **42** | **4** | **1** | **13** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -178,6 +178,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SENSE-02 | Damage, switch off, restore and boost sensors mid-identification | Scenes approach50, approach125 and approachoff 1, three pairs each, no teleports. 50 percent: near at 590; 125: in range at 2995, visible from 3300 (above 120 percent); off: nothing seen down to 862, seen and identified once back at 100. Alike on both. burnleave 1 did not hit. burnleave 2 (bm1 to bm3): range falls with each volley from 1600, original to 1148, 1148, 1060, ours to 1136 in all three; hull 57.65, 57.65, 49.41 against 56.47, 56.47, 56.86. No difference: on average ours took slightly less (hull left 56.6 against 54.9) and the two overlap volley by volley; the late spread is whether one more volley's tail lands (read by the combat stream too). The array is repaired on the way out, so where a damaged array loses a ship is not measured. To do: that; the sense2 readings came after 'beside' moves |  |
 | SENSE-03 | Check probe and scan controls if selectable, including inside a nebula | Source: SetClass::GetDistance adds (factor-1) x the part inside, per nebula; SphereDistanceModifier::ModifyDistance takes one length from the far end, so the part can be negative. Flown on the original, map 5 at 0.5: target in the nebula lost at 1167 (formula 1158), watcher inside kept a ship to 2887 (formula: never lost); scene nebula7 3 flights: from the middle a ship 5000 away is identified, the reverse sees nothing; at 2 (changed lab copy, mod neb2, 3 flights) the exact reverse, so a distance below zero is real. Server: bc_world_seen_distance, tests with computed numbers (work/nebula-rule). Probe button greyed. To do: a server-flown ship seen flying; scans |  |
 | SENSE-04 | Cycle nearest, next, previous, friendly, hostile, clear and switch while holding fire | Scene targetkeys 1, three pairs (fights-sweeps tk1 to tk3, build 22db5c8e, three clients, team game, enemy 300 and friend 600 ahead): next, previous, nearest, clear, naming a ship, switching with phasers held: Alpha's target the same after every key. Updates counted from Alpha's packets: 2.0 a second about the ship at 300, 1.1 about the one at 600, targeted or not, though IsUpdateDue reads as if the target got the full rate (inferred: the host is not told the target). Ours spaces the 2 a second updates less evenly (484 to 515 ms, one early at a target change); rate alike. Not tried: friendly and hostile keys, target loss, selected bank |  |
+| SENSE-05 | Aim hull, child system, damaged and destroyed part then switch hulls | 30 December, found by the ship sweeps (scene aimparts) and repeated with the original host's own hit log (scene aimcore, tags VQ, 3 pairs, flown undrawn): a Sovereign at 15 60 0 aims at sensors, port warp engine and warp core. The aim point sent is the same. Sensor and port warp volleys hurt the same systems (hits within 0.04). Core volleys land at 0.035 0.398 0.000 on the original and at 0.102 0.663 0.001 on ours, which hurts the forward torpedo tube instead of core, sensors and cloak; hull loss 25.5/25.0/25.5 percent against 23.9/24.7/24.3. Cause: the beam passes a thin ledge of the neck by less than a cell of our measured hull grid. Of 870 line traces of the original in tests/fixtures/hull_lines.txt, 6 are met by one side only and 9 of 804 hits are over 0.2 off. To do: after the player evening, the full line survey over all ships and a mend graded by it. |  |
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides Scenes alerts 1 and 2, three pairs each (build 9d74301): levels while idle, firing and cloaked read the same, except after a decloak and alert green. In this scene (Warbird) the original host sent no shield switch in 6 of 6 and others see the shields on for at least 65 s; ours always sends it, as the original does in other recordings (CLOAK-03, original-defects.md); deliberate, no code change. To do: manual overrides |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
@@ -374,23 +375,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| life-ss2-housemate | JOIN-23 | 2026-12-30 | 7e07c049 | Different | Original: newcomer timed out; the first player thrown out all the same. Ours: all three play and see each other |
-| life-ss3-housemate | JOIN-23 | 2026-12-30 | 7e07c049 | Different | Original: newcomer timed out; the first player unharmed. Ours: all three play and see each other |
-| life-st1-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| life-st2-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| life-st3-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| UJ1-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Original 92.16 [(0, '92.16'), (1, '0.00'), (26, '41.18'), (30, '81.96'), (31, '81.96')]; ours 91.76 [(0, '91.76'), (1, '0.00'), (26, '40.00'), (30, '81.57'), (31, '81.57')]. |
-| UJ2-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Victim's hull at the end: original 91.76, ours 91.76 percent; every other part alike. |
-| UJ3-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Original 91.76 [(0, '91.76'), (1, '0.00'), (26, '41.96'), (30, '82.35'), (31, '82.35')]; ours 91.76 [(0, '91.76'), (1, '0.00'), (26, '40.39'), (30, '81.96'), (31, '81.96')]. |
-| TX1-match | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Inconclusive | The grader could not place it. |
-| TX2-match | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Inconclusive | The grader could not place it. |
-| TX3-match | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Inconclusive | The grader could not place it. |
-| TX1-matchnoram | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Matched | Matched in every step. |
-| TX2-matchnoram | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Matched | Matched in every step. |
-| TX3-matchnoram | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Inconclusive | The grader could not place it. |
-| UP1-towblind | BEAM-08 | 2026-12-30 | 0bf80ace (towblind) 55508a5d4a9a | Matched | The beam lets go with the sensors off and takes hold again with them on, on both. |
-| UP2-towblind | BEAM-08 | 2026-12-30 | 0bf80ace (towblind) 55508a5d4a9a | Inconclusive | The beam lets go and takes hold again on both; ours also had the ships touch just as the sensors went off. |
-| UP3-towblind | BEAM-08 | 2026-12-30 | 0bf80ace (towblind) 55508a5d4a9a | Inconclusive | The beam lets go and takes hold again on both; ours also had the ships touch just as the sensors went off. |
-| tk1-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
-| tk2-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
-| tk3-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
+| VC3-generatordead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Shields fell to nothing and the hull took the beams alike. |
+| VB4-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
+| VB5-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
+| VB6-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
+| VF1-seamw1 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VF1-seamw2 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VF1-seamw3 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VF1-seamw4 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VF1-seamw5 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VF1-seamw6 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
+| VA1-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA2-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA3-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA4-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA5-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA6-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA7-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA8-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA9-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| VA10-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
