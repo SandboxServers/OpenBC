@@ -17960,5 +17960,42 @@
      "events": []
     }
    ]
+  }, {
+   "version": 3,
+   "about": "A client's game stands still for 60 s, longer than the 45 s either server waits, and goes on: what each side is told then and in the 90 s after, and whether a chat still gets through. A first look: no event is required. As 2, on map 1 (neither server takes 0). As 1, watched 200 s after waking, with the woken client telling each second when it last heard the host.",
+   "setup": {"mission": "Mission1", "map": 1, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but what both are told.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "stall Beta 60",
+     "watch": 200,
+     "answer": "stalled",
+     "look": "players messages",
+     "events": []
+    },
+    {
+     "do": "beta chat awake again",
+     "watch": 8,
+     "answer": "sent",
+     "look": "messages",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
   }]
 }
