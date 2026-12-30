@@ -144,6 +144,40 @@ def test_untrusted_is_refused():
         assert "not judged" in grader.unfit([{}], {"machine trusted": False}, {"steps": []})
 
 
+def test_paired_only():
+    """A drawn run of a machine that is judged against itself only."""
+    about = {"machine": "laptop-drawn", "machine trusted": False, "no_draw": None,
+             "speed": None, "scene": "nosuch 1 0", "pictures": {"alpha": 200.0},
+             "halt ms": {"alpha": 100}}
+    assert grader.paired_only(about)
+    assert grader.untrusted(about), "no other judge takes it"
+    assert grader.untrusted(about, paired=True) is None
+    for change in ({"machine": "attic"}, {"scene": "ram 1 0"}, {"no_draw": "64"},
+                   {"halt ms": {"alpha": grader.HALT_MS + 1}}, {"pictures": None}):
+        assert not grader.paired_only({**about, **change}), change
+        assert grader.untrusted({**about, **change}, paired=True), change
+    rules = [{"do": "fire", "events": ["Beta shield 1 falls", "Beta hull holds"]}, {"do": "go"}]
+    assert grader.without_shields(rules) == [{"do": "fire", "events": ["Beta hull holds"]},
+                                             {"do": "go"}]
+    steps = [{"alpha": {"ships": {"Beta": {"hull": "90", "shields": "1,2"}}}}]
+    seen = grader.health(grader.even_shields(steps)[0]["alpha"])
+    assert seen == {"Beta's hull": 90.0, "Beta's shield 0": 100.0, "Beta's shield 1": 100.0}
+    with tempfile.TemporaryDirectory() as root:
+        runs = []
+        for n, machine in enumerate(("this-pc", "laptop-drawn")):
+            runs.append(os.path.join(root, str(n)))
+            os.mkdir(runs[n])
+            with open(os.path.join(runs[n], "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]" + " " * n)
+            with open(os.path.join(runs[n], "run.json"), "w", encoding="utf-8") as f:
+                json.dump({**about, "machine": machine, "machine trusted": machine == "this-pc"},
+                          f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdict = grader.compare(runs[0], runs[1])
+        assert verdict == grader.NO_COMPARISON and "same machine" in out.getvalue()
+
+
 def test_old_version_is_left_out():
     why = proof_judge.not_of_the_scene([{}], {"scene": "late 999 0"})
     assert "was changed since" in why, why
@@ -340,6 +374,7 @@ def test_repeat():
 
 def main():
     tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
+             test_paired_only,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
              test_six, test_repeat,

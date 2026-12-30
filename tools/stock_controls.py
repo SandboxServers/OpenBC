@@ -2367,14 +2367,47 @@ def joining_measured(scene):
         or scene.startswith(("late", "takeover", "rejoin"))
 
 
-def drawn_baseline(about, folder=None):
+# Machines whose drawn runs count only in a comparison of their own runs with each other,
+# and the scenes of which not even then, each until it is known why (30 Dec: laptop-drawn
+# reads other shield values than the reference, and halts for over a second where ships ram).
+PAIRED_ONLY = {"laptop-drawn": ("ram", "matesram")}
+
+
+def paired_only(about, folder=None):
+    """Whether a run counts only against originals flown on the same machine: drawn, on
+    such a machine not judged for drawn fights, and keeping up as a drawn baseline must."""
+    machine = about.get("machine")
+    if about.get("machine trusted") is not False or machine not in PAIRED_ONLY \
+            or str(about.get("scene", "")).split(" ")[0] in PAIRED_ONLY[machine]:
+        return False
+    return drawn_baseline(about, folder, machine) is not None
+
+
+def without_shields(rules):
+    """A scene's steps, asking nothing about shields."""
+    return [{**rule, "events": [e for e in rule["events"] if "shield" not in e]}
+            if rule.get("events") else rule for rule in rules]
+
+
+def even_shields(steps):
+    """A run whose shields all read full, so that no run differs from another by them and
+    none lacks them."""
+    for step in steps:
+        for side in SCREENS:
+            for ship in ((step.get(side) or {}).get("ships") or {}).values():
+                if ship.get("shields"):
+                    ship["shields"] = ",".join("100" for _ in ship["shields"].split(","))
+    return steps
+
+
+def drawn_baseline(about, folder=None, machine="this-pc"):
     """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
     everything else is judged against: no machine stands above this one to judge it, so
     each run shows for itself that it kept up, by its frame rate and its halts. On a
     quiet PC no halt in the scene's steps (the whole flight where joining is measured)
     may be over DRAWN_HALT_MS; under more load, or where that cannot be told, no halt of
     the whole flight may be over the scene's limit or HALT_MS."""
-    if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
+    if about.get("machine") != machine or about.get("no_draw") is not None \
             or about.get("speed") or spoiled(about):
         return None
     pictures = [n for game, n in (about.get("pictures") or {}).items()
@@ -2406,9 +2439,11 @@ def drawn_baseline(about, folder=None):
     return reason + f", halts up to {max(whole)} of {limit} ms"
 
 
-def untrusted(about, folder=None):
-    """Why a run counts for nothing because of who flew it, None if it counts."""
-    if about.get("machine trusted") is False and not drawn_baseline(about, folder):
+def untrusted(about, folder=None, paired=False):
+    """Why a run counts for nothing because of who flew it, None if it counts. paired: the
+    comparison holds it against runs of its own machine only, and sees to the rest."""
+    if about.get("machine trusted") is False and not drawn_baseline(about, folder) \
+            and not (paired and paired_only(about, folder)):
         return "flown by a machine not judged for this many fights at once"
     return None
 
@@ -2542,7 +2577,7 @@ def other_maps(runs, scene):
     return maps if maps != {map_name(scene["setup"]["map"])} else set()
 
 
-def unfit(steps, about, scene, folder=None):
+def unfit(steps, about, scene, folder=None, paired=False):
     """Why a run cannot be held to the scene, None if it can: what compare() asks of
     every run it judges, asked of one that is to confirm."""
     if not about or not steps:
@@ -2553,7 +2588,7 @@ def unfit(steps, about, scene, folder=None):
             return "it does not say its " + ", ".join(lacking)
     if behind(about):
         return "it could not keep up with its speed, or nothing shows that it did"
-    why = untrusted(about, folder) or outside_limit(about) \
+    why = untrusted(about, folder, paired) or outside_limit(about) \
         or invalid(steps, scene, about.get("other") == "bot")
     if why:
         return why
@@ -2583,8 +2618,12 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if same:
         return refuse(f"a run is given twice: {same[0]} | {same[1]}")
     for run, x in zip(names, about):
-        if x and (why := untrusted(x, run)):
+        if x and (why := untrusted(x, run, paired=True)):
             return refuse(f"{why} in {run}")
+    lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
+    if lone and len({x.get("machine") for x in about}) > 1:
+        return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
+                      "same machine")
     for key in ALIKE_RUNS:
         values = {said(x, key) for x in (about[:-1] if key in apart else about)}
         if len(values) > 1:
@@ -2678,6 +2717,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    if lone:
+        rules = without_shields(rules)
+        runs = [even_shields(steps) for steps in runs]
     # What is known to differ is ours from the original: between two runs of the original
     # nothing is excused.
     differences = [] if calibrate else known_differences((name or about[0]["scene"]).split()[0])
@@ -2708,11 +2750,14 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
         unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
                        if said(x, k) != said(about[-1], k)] if about[0] else []
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
-               unfit(steps, x, scene, run) if about[0] else
+               unfit(steps, x, scene, run, paired=lone) if about[0] else
                invalid(steps, scene, x.get("other") == "bot"))
+        if not why and lone and x.get("machine") != about[-1].get("machine"):
+            why = "another machine's"
         if not why:
             steps, _ = past_ghosts(steps, scene, x, run)
             steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
+            steps = even_shields(steps) if lone else steps
             if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
                     and announced(steps, kind) != announced(runs[-1], kind):
                 why = "announced otherwise"
@@ -2770,6 +2815,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                            compared(scene, runs, True),
                                            about[0].get("other") == "bot",
                                            world_check.kinds_of(scene), left)
+    if lone:
+        unlike = [x for x in unlike if not x.startswith("shields")]
     if left:
         print(f"note: left out of the world check: {len(left)} of {len(names) - 1} runs of "
               "the original, whose records have a gap: " + "; ".join(why[0] for _, why in left))
@@ -2777,6 +2824,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if lone:
+        notes.append(f"{about[-1].get('machine')}, same machine; shield values not compared")
+        if verdict in (DIFFERENT, TO_CONFIRM):
+            notes.append("on this machine a difference is a lead: the check stays open")
     if open_ones:
         notes.append("known differences, still open: " + "; ".join(open_ones))
     if within:
