@@ -457,7 +457,7 @@ class Worker(lane.WorkerLane):
             self.gate = fightslots
         self.muter = None       # "mute": its games are not to be heard
         if self.config["mute"] and os.name == "nt":
-            self.muter = quiet.Muter(self.homes, self.log)
+            self.muter = quiet.Muter(self.homes, self.log, lambda: bool(self.running))
             self.muter.start()
             self.muter.looked.wait(10)
 
@@ -705,11 +705,15 @@ class Worker(lane.WorkerLane):
     def lab(self, number, mark, mod=""):
         """This worker's private copy of the game, for one fight at a time."""
         began = time.time()
+        def audible(files):
+            # Muted: what plays before the pilot turns the volume down is not put there.
+            if not self.setting("mute", False):
+                return files
+            return {rel: one for rel, one in files.items() if not startup_movie(rel)}
+
         files = self.fetched.get(mark) or self.fetch(mark)
         self.fetched[mark] = files
-        if self.setting("mute", False):
-            # What plays before the pilot turns the volume down: not there to be heard.
-            files = {rel: one for rel, one in files.items() if not startup_movie(rel)}
+        files = audible(files)
         folder = self.lab_folder(number, mod)
         note = os.path.join(folder, "game.id")
         store = self.lab_store(self.home(number), files)
@@ -733,7 +737,7 @@ class Worker(lane.WorkerLane):
                 made = None
                 wire.remove_tree(folder)
                 self.fetched.pop(mark, None)
-                files = self.fetch(mark)
+                files = audible(self.fetch(mark))
         if made is None:
             wire.remove_tree(folder)
             wire.place(store, files, folder, shared)

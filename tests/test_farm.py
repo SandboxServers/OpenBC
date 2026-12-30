@@ -2176,6 +2176,56 @@ def test_startup_movies_and_own_games():
         assert quiet.within(os.path.join(tmp, "labs", "stbc.exe"), [tmp])
         assert not quiet.within(tmp + "x" + os.sep + "stbc.exe", [tmp])
         assert not quiet.within("", [tmp])
+    top = os.path.abspath(os.sep)       # a lab root that is a drive: "B:\\"
+    assert quiet.within(os.path.join(top, "labs", "stbc.exe"), [top])
+    if os.name == "nt":
+        assert quiet.within("B:\\labs\\stbc.exe", ["B:\\"])
+        assert not quiet.within("C:\\labs\\stbc.exe", ["B:\\"])
+
+
+def test_unheard_games_are_told():
+    said, flying = [], [True]
+    muter = quiet.Muter(lambda: ["x"], said.append, lambda: flying[0])
+    muter.heard([], 100)
+    muter.heard([], 100 + quiet.UNHEARD)
+    assert not said
+    muter.heard([], 101 + quiet.UNHEARD)
+    muter.heard([], 200 + quiet.UNHEARD)
+    assert len(said) == 1 and "may be heard" in said[0]
+    muter.heard([(1, False)], 300)
+    flying[0] = False
+    muter.heard([], 1000)
+    assert len(said) == 1
+
+
+def test_a_lab_made_anew_stays_without_startup_videos():
+    files = {"client/data/Movies/BCLogo.bik": ["a", 1], "client/stbc.exe": ["b", 1]}
+    placed = []
+    was = wire.restore, wire.place, wire.snapshot
+
+    def cannot(*_):
+        raise OSError("held open")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(tmp, "lab")
+        wire.write_json(os.path.join(folder, "game.id"), "m")
+        wire.write_json(os.path.join(folder, "made.json"), {})
+        who = worker.Worker.__new__(worker.Worker)
+        who.fetched, who.log = {}, lambda _: None
+        who.fetch = lambda mark: dict(files)
+        who.setting = lambda name, other=None: name == "mute" or other
+        who.lab_folder = lambda *_: folder
+        who.home = lambda number: tmp
+        who.lab_store = lambda *_: None
+        try:
+            wire.restore = cannot
+            wire.place = lambda store, files, folder, shared: (
+                placed.append(set(files)), os.makedirs(folder, exist_ok=True))
+            wire.snapshot = lambda *_: {}
+            who.lab(40, "m")
+        finally:
+            wire.restore, wire.place, wire.snapshot = was
+    assert placed == [{"client/stbc.exe"}], placed
 
 
 def test_no_port_gives_seat_back():
