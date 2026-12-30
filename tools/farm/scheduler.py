@@ -1138,13 +1138,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def refuse(self, status, sign=None):
         """Say no without keeping what came. It is read off all the same, or the answer
-        is lost with the connection: of a signed request up to a whole upload, of anybody
+        is lost with the connection: of a signed request up to a whole recording, of anybody
         else's only a little."""
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = 0
-        if 0 < length <= (UPLOAD if sign else 1 << 20):
+        if 0 < length <= (WHOLE if sign else 1 << 20):     # an old worker sends it in one
             while length:
                 block = self.rfile.read(min(int(length), 1 << 20))
                 if not block:

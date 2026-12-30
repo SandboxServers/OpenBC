@@ -1112,7 +1112,11 @@ class Worker(lane.WorkerLane):
     def pending(self):
         """Jobs flown here whose recordings the scheduler does not have yet."""
         found = glob.glob(self.path("results", "*", "pending.json"))
-        return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
+        def size(note):     # the small ones first: none waits behind a large one
+            return sum(os.path.getsize(z) for z in
+                       glob.glob(os.path.join(os.path.dirname(note), "*.zip"))
+                       if os.path.exists(z)), note
+        return [os.path.basename(os.path.dirname(x)) for x in sorted(found, key=size)]
 
     def send(self, ident, attempt, packed):
         """One recording: in one piece, or a large one in parts, going on where the
