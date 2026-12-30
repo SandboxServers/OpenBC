@@ -11,7 +11,8 @@ setting() { v=$(sed -n "s/^$1=//p" .env); echo "${v:-$2}"; }
 upper() { echo "$1" | tr a-z A-Z; }
 game_port() {
     case $1 in dm) setting OPENBC_PORT_DM 22101 ;; tdm) setting OPENBC_PORT_TDM 22102 ;;
-               uvn) setting OPENBC_PORT_UVN 22103 ;; def) setting OPENBC_PORT_DEF 22104 ;; esac
+               uvn) setting OPENBC_PORT_UVN 22103 ;; def) setting OPENBC_PORT_DEF 22104 ;;
+               dmx) setting OPENBC_PORT_DMX 22105 ;; esac
 }
 # rcon <service> <command words>: the answer; fails, saying why on stderr, where the server
 # cannot be administered. The client runs inside the server's own container: the secret stays

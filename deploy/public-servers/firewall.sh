@@ -14,7 +14,7 @@
 #                     administration. A game port published on a loopback address is not
 #                     covered: publish the servers on another one.
 #   OPENBC_RCON_PORTS  the administration ports compose.yaml publishes on 127.0.0.1, as
-#                     first:last (22211:22214)
+#                     first:last (22211:22215)
 #
 # Never a moment without rules: a first DROP goes in before anything else, the full rules
 # then replace it in one step (iptables-restore), and whatever fails on the way leaves the
@@ -51,7 +51,7 @@ rules() {
         {
             echo "-A OPENBC-KEEP -d $from -m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
             # Those on loopback keep their address: Docker's own program carries them on.
-            echo "-A OPENBC-KEEP -p tcp -d 127.0.0.0/8 --dport ${OPENBC_RCON_PORTS:-22211:22214}" \
+            echo "-A OPENBC-KEEP -p tcp -d 127.0.0.0/8 --dport ${OPENBC_RCON_PORTS:-22211:22215}" \
                 "-m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
         }
     for chain in OPENBC-OUT OPENBC-HOST; do

@@ -9,6 +9,7 @@ computer captains each.
 | `tdm` | `OpenBC\|1.1\|Team Deathmatch` | Team Deathmatch | 22102 |
 | `uvn` | `OpenBC\|1.1\|UFPvNon` | Faction Deathmatch | 22103 |
 | `def` | `OpenBC\|1.1\|DefendTheStarbase` | Defenders vs Attackers | 22104 |
+| `dmx` | `OpenBC\|1.1\|Deathmatch All Maps` | Deathmatch, every map open at once (not yet: see below) | 22105 |
 
 The names are the owner's. The original's host menu takes 30 characters for a game's name,
 and the longest of these has 28.
@@ -60,6 +61,11 @@ a round's end with the players told; one server at a time, never during an updat
 who may use Docker:
 
     */10 * * * * sh /path/to/public-servers/restart.sh >> /path/to/public-servers/restart.log 2>&1
+
+**The fifth server,** `dmx`, starts only where `OPENBC_SERVERS` names it, and needs its own
+`secrets/dmx/rcon.secret` and UDP 22105 forwarded. It asks the server for `--all-maps`, which no
+released server has yet: without it the server is a plain Deathmatch on one map, whatever its name
+says, so do not open it before the image's `--help` lists that option.
 
 **To open one server only,** set `OPENBC_SERVERS=dm` in `.env` and start with `sh update.sh`, not
 with a bare `docker compose up -d`, which starts all four; with `OPENBC_PUBLIC=yes` all four
@@ -140,7 +146,7 @@ container, which needs no more than the right to use Docker:
 a restart, and a number of captains or a password set by command is lost with it. To stop a
 server use `docker compose stop dm`.
 
-Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22214
+Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22215
 (`OPENBC_RCON_PORT_DM` and so on). It is not encrypted: reach it through ssh. Without it,
 `update.sh` refuses while people are playing.
 

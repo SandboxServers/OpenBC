@@ -23,6 +23,10 @@ knows() {
 [ "${OPENBC_PUBLIC:-no}" = yes ] || set -- "$@" --no-master
 # The maps a round each, by number.
 if [ -n "${OPENBC_MAPS:-}" ] && knows --maps; then set -- "$@" --maps "$OPENBC_MAPS"; fi
+# Every map at once, in the players' warp menu.
+if [ "${OPENBC_ALL_MAPS:-no}" = yes ] && knows --all-maps; then
+    set -- "$@" --all-maps
+fi
 # From this count on, a stock game that has taken in that much gets distant shots silently,
 # so that a long battle ends it much later.
 if [ -n "${OPENBC_NAMED_SHOTS_AFTER:-}" ] && knows --named-shots-after; then

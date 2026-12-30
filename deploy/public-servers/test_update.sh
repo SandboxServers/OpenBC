@@ -88,4 +88,7 @@ reset; rm "$t/s"/img-*; echo 'OPENBC_SERVERS="dm"' >> "$t/.env"
 run new || fail "one server: $(cat "$t/s/out")"
 on dm new
 for n in tdm uvn def; do [ ! -e "$t/s/img-$n" ] || fail "$n was started though only dm is to run"; done
+reset; rm "$t/s"/img-*; echo 'OPENBC_SERVERS="dm dmx"' >> "$t/.env"; echo 0 > "$t/s/people-dmx"
+run new || fail "the fifth server: $(cat "$t/s/out")"
+on dm new; on dmx new
 echo "update: all passed"
