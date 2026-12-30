@@ -345,7 +345,7 @@ function prRow(p) {
 function codePanel() {
   const open = (S.pulls?.pulls || []).filter(p => p.state === 'open'), un = S.unshipped || [];
   const lanes = (S.lanes?.held || []).filter(h => h.who);
-  const body = open.map(prRow).join('') + `<div class="row"><span class="grow">${un.length} branches hold work that is in no pull request${un.some(b => b.unpushed) ? `, <span class="warn">${un.filter(b => b.unpushed).length} with commits not pushed</span>` : ''}</span><a href="#code">see</a></div>
+  const body = open.map(prRow).join('') + (S.unshipped ? `<div class="row"><span class="grow">${un.length} branches hold work that is in no pull request${un.some(b => b.unpushed) ? `, <span class="warn">${un.filter(b => b.unpushed).length} with commits not pushed</span>` : ''}</span><a href="#code">see</a></div>` : '') + `
     <div class="row"><span class="grow dim">Build lanes: ${lanes.map(h => `${esc(h.who)} (${ago(h.since)})`).join(', ') || 'both free'}${S.lanes?.waiting.length ? `, ${S.lanes.waiting.length} waiting` : ''}</span></div>`;
   return panel('p-code', 'Way to main', 'pulls', body);
 }
@@ -537,6 +537,7 @@ const VIEW = {
     const lanes = l.held.map((h, i) => `<div class="row"><span class="grow">lane ${i + 1}: ${h.who ? `<b>${esc(h.who)}</b>` : '<span class="dim">free</span>'}</span>${h.who ? age(h.since) : ''}</div>`).join('')
       + l.waiting.map(w => `<div class="row dim"><span class="grow">waits: ${esc(w.who)}</span>${age(w.since)}</div>`).join('')
       + `<div class="row dim"><span class="grow">${l.builds.length} turns in the last day, typically ${dur([...l.builds].map(b => b.end - b.start).sort((a, b) => a - b)[l.builds.length >> 1] || 0)}</span></div>`;
+    if (!me.signed_in) return `<div class="grid2">${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>${me.public ? '' : signText('the branches')}`;
     return `<div class="grid2"><div class="stack">${clashPanel()}${panel('', 'Pull requests', 'pulls', pulls)}${panel('', `Build lanes of ${HERE()}`, 'lanes', lanes)}</div>
       ${panel('', 'In no pull request and not in main (last 4 days)', 'unshipped', `<p class="note ${only.length ? 'warn' : 'dim'}">${only.length ? `${only.length} branches have commits that only ${HERE()} has` : 'Everything here is pushed'}</p><div class="scroll"><table><thead><tr><th>branch</th><th>commits</th><th></th><th>last</th></tr></thead><tbody>${un}</tbody></table></div>`)}</div>`;
   },

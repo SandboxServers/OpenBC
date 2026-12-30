@@ -1455,7 +1455,9 @@ class Build(unittest.TestCase):
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
     def test_the_way_to_main_is_not_shown_without_sign_in(self):
-        snap = {'alarms': [],
+        snap = {'alarms': [dict(kind='watch', key='clash:security/leak-fix:b', title='security/leak-fix and b change the same function', detail='bc_secret', since=0, view='code'),
+                           dict(kind='broken', key='lost:alpha', title='alpha is not heard from', detail='', since=0, view='fleet')],
+                'thought of later': ['security/leak-fix'], 'now': 5,
                 'repo': {'local': [{'name': 'security/leak-fix', 'commit': 'abc'}]},
                 'unshipped': [{'name': 'security/leak-fix', 'ahead': 3}],
                 'clashes': [{'branches': ['a', 'b'], 'function': 'bc_secret'}]}
@@ -1464,6 +1466,8 @@ class Build(unittest.TestCase):
         self.assertNotIn('unshipped', out)
         self.assertNotIn('clashes', out)
         self.assertNotIn('security', json.dumps(out))
+        self.assertNotIn('bc_secret', json.dumps(out))
+        self.assertEqual((set(out), [a['key'] for a in out['alarms']]), ({'alarms', 'now'}, ['lost:alpha']))      # only what is named goes out
 
 
 class Campaign(unittest.TestCase):
