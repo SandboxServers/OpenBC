@@ -63,7 +63,7 @@ for s in $overdue; do
     limit=$(($(setting OPENBC_WAIT_MINUTES 25) * 60))
     while [ $waited -lt $limit ]; do
         [ "$(people_on $s)" != 0 ] || restart $s "overdue, and the last person left"
-        if said=$(rcon $s status) && printf '%s\n' "$said" | grep -q '^round ended'; then
+        if said=$(rcon $s status 2>/dev/null) && printf '%s\n' "$said" | grep -q '^round ended'; then
             restart $s "overdue, at the round's end"
         fi
         sleep "$poll"

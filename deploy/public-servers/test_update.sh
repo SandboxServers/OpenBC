@@ -19,20 +19,21 @@ case "$1 $2" in
     "inspect -f") cat "$s/img-${4#id-}" ;;
     "compose exec")
         case "$5" in
-            cat) [ -f "$s/norcon" ] && exit 1; echo a-secret-of-sixteen-bytes ;;
+            python3)        # rcon.py in the container
+                [ -f "$s/norcon" ] && { echo "rcon: timed out" >&2; exit 2; }
+                n=$4; shift 10; exec "$(dirname "$0")/administration" $n "$@" ;;
             *) cat "$s/people-$4" ;;
         esac ;;
     "compose up") echo "openbc-server:$OPENBC_TAG" > "$s/img-$4"; echo "up $4" >> "$s/log" ;;
     *) echo "stand-in docker: $*" >&2; exit 9 ;;
 esac
 D
-cat > "$t/bin/python3" <<'P'
+cat > "$t/bin/administration" <<'P'
 #!/bin/sh
-# python3 rcon.py --port N command...
+# administration <service> <command words>
 s=$STATE
-port=$3
-shift 3
-case $port in 22211) n=dm ;; 22212) n=tdm ;; 22213) n=uvn ;; 22214) n=def ;; esac
+n=$1
+shift
 case "$1" in
     players) i=0; while [ $i -lt "$(cat "$s/people-$n")" ]; do echo "player P$i"; i=$((i+1)); done
              echo "captain Captain" ;;
@@ -41,8 +42,7 @@ case "$1" in
             if [ "$left" -le 1 ]; then echo "round ended"; else echo "round running, 60 s of 1200 left"; fi ;;
 esac
 P
-chmod +x "$t/bin/docker" "$t/bin/python3"
-touch "$t/rcon.py"
+chmod +x "$t/bin/docker" "$t/bin/administration"
 export STATE="$t/s" PATH="$t/bin:$PATH" OPENBC_POLL_SECONDS=1 OPENBC_LAST_WORD_SECONDS=0
 fail() { echo "FAIL: $*" >&2; cat "$t/s/log" >&2 || true; exit 1; }
 reset() {

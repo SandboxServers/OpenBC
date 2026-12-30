@@ -4,8 +4,8 @@
 #                                 or nobody is on it
 #   sh update.sh <tag> --anyway   all at once, after a last word to those playing
 # Undone with: sh rollback.sh
-# Telling players needs remote administration (secrets/<service>/rcon.secret, see README.md), python3
-# and rcon.py here. Without it an update is refused while people are playing.
+# Telling players needs remote administration (secrets/<service>/rcon.secret, see README.md).
+# Without it an update is refused while people are playing.
 # OPENBC_SERVERS in .env names those that are to run ("dm tdm uvn def"); the others are left
 # alone.
 # Settings: OPENBC_WAIT_MINUTES (25) for a round to end, OPENBC_POLL_SECONDS (5),
@@ -66,7 +66,7 @@ while :; do
     for s in $pending; do
         if [ -z "$(running_on $s)" ] || [ "$(people_on $s)" = 0 ]; then
             move $s
-        elif said=$(rcon $s status) && printf '%s\n' "$said" | grep -q '^round ended'; then
+        elif said=$(rcon $s status 2>/dev/null) && printf '%s\n' "$said" | grep -q '^round ended'; then
             move $s
         else
             left="$left $s"

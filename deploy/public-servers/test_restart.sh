@@ -22,19 +22,21 @@ case "$1 $2" in
         esac ;;
     "compose exec")
         case "$5" in
-            cat) [ -f "$s/norcon" ] && exit 1; echo a-secret-of-sixteen-bytes ;;
+            python3)        # rcon.py in the container
+                [ -f "$s/norcon" ] && { echo "rcon: timed out" >&2; exit 2; }
+                n=$4; shift 10; exec "$(dirname "$0")/administration" $n "$@" ;;
             *) cat "$s/people-$4" ;;
         esac ;;
     "compose restart") echo "restart $5" >> "$s/log"; echo 0 > "$s/up-$5" ;;
     *) echo "stand-in docker: $*" >&2; exit 9 ;;
 esac
 D
-cat > "$t/bin/python3" <<'P'
+cat > "$t/bin/administration" <<'P'
 #!/bin/sh
+# administration <service> <command words>
 s=$STATE
-port=$3
-shift 3
-case $port in 22211) n=dm ;; 22212) n=tdm ;; 22213) n=uvn ;; 22214) n=def ;; esac
+n=$1
+shift
 case "$1" in
     players) i=0; while [ $i -lt "$(cat "$s/people-$n")" ]; do echo "player P$i"; i=$((i+1)); done
              echo "captain Captain" ;;
@@ -43,8 +45,7 @@ case "$1" in
             if [ "$left" -le 1 ]; then echo "round ended"; else echo "round running, 60 s of 1200 left"; fi ;;
 esac
 P
-chmod +x "$t/bin/docker" "$t/bin/python3"
-touch "$t/rcon.py"
+chmod +x "$t/bin/docker" "$t/bin/administration"
 export STATE="$t/s" PATH="$t/bin:$PATH" OPENBC_POLL_SECONDS=1
 fail() { echo "FAIL: $*" >&2; cat "$t/s/log" "$t/s/out" >&2 || true; exit 1; }
 reset() {
@@ -65,7 +66,7 @@ reset; echo 121 > "$t/s/up-dm"; echo 2 > "$t/s/people-dm"; echo 3 > "$t/s/ends-d
 [ "$(restarted)" = "dm " ] && grep -q '^say dm .*back in about a minute' "$t/s/log" || fail "overdue: told, then restarted"
 [ "$(cat "$t/s/ends-dm")" = 0 ] || fail "did not wait for the round's end"
 reset; echo 121 > "$t/s/up-dm"; echo 2 > "$t/s/people-dm"; touch "$t/s/norcon"; run
-[ -z "$(restarted)" ] && grep -q 'cannot be told' "$t/s/out" || fail "restarted without a word"
+[ -z "$(restarted)" ] && grep -q 'cannot be told' "$t/s/out" && grep -q 'rcon: timed out' "$t/s/out" || fail "restarted without a word"
 reset; echo 121 > "$t/s/up-dm"; echo 2 > "$t/s/people-dm"; echo 100000 > "$t/s/ends-dm"
 echo OPENBC_WAIT_MINUTES=0 > "$t/.env"; run
 [ -z "$(restarted)" ] || fail "restarted although the round did not end"

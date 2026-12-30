@@ -122,15 +122,15 @@ and after.
 minutes, and waits for the round's end, up to `OPENBC_WAIT_MINUTES` (25). `--anyway` moves all at
 once. Run it again if it gave up: it takes only the servers still on another image.
 
-**Telling players needs remote administration**, which needs an image whose server has it,
-`python3` and `rcon.py` (from `tools/`) beside `update.sh`, and a secret:
+**Telling players needs remote administration**, which needs an image whose server has it, and a
+secret. The host needs no Python: the client is in the image.
 
     for s in dm tdm uvn def; do                    # one secret for each server, never shown
         mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
         sudo chown 10801 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
     done
 
-Only the server's user can read a secret. `update.sh` and `rcon.sh` read it through the running
+Only the server's user can read a secret. `update.sh`, `restart.sh` and `rcon.sh` run the client inside the running
 container, which needs no more than the right to use Docker:
 
     sh rcon.sh dm status
