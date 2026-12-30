@@ -907,12 +907,13 @@ TEST(what_is_there_for_good_still_holds_what_is_new)
     g_file_count = 0;
     has("main.py", "inner = []\npair = ('a', (1, inner), {'k': 'v'})\ndeep = ()\n"
                    "for i in range(50): deep = (deep, `i`)\n"
-                   "class C:\n\tshared = [('x',)]\nc = C()\n"
+                   "class C:\n\tshared = [('x',)]\n\tdef me(self): return self.n\nc = C()\n"
                    "def more(n):\n\tinner.append(('new', `n` * 3, [n]))\n\tpair[2][`n`] = {'n': `n` * 2}\n"
+                   "\tnew = C()\n\tnew.n = `n` * 2\n\tc.way = new.me\n"     /* held by its method only */
                    "\tc.last = (`n`, C())\n\tC.shared.append('more' + `n`)\n"
                    "\tdel inner[:-20], C.shared[:-20]\n\tif n > 20: del pair[2][`n - 20`]\n"
                    "def all():\n\td = deep\n\tn = 0\n\twhile d: d, last = d; n = n + 1\n"
-                   "\treturn n, last, pair[0], pair[1][1][-1], pair[2]['k'], pair[2]['300'], c.last[0], C.shared[-1]\n");
+                   "\treturn n, last, pair[0], pair[1][1][-1], pair[2]['k'], pair[2]['300'], c.last[0], C.shared[-1], c.way()\n");
     py_vm *vm = fresh(0, 0);
     py_val m, f, r;
     ASSERT(py_import(vm, "main", &m));
@@ -929,7 +930,7 @@ TEST(what_is_there_for_good_still_holds_what_is_new)
     ASSERT(py_get(vm, m, "all", &f) && py_call(vm, f, NULL, 0, &r));
     py_keep(vm, "r", r);
     ASSERT(py_call(vm, pyi_named(vm, vm->builtins, "repr"), &r, 1, &r));
-    ASSERT(!strcmp(py_text(r), "(50, '0', 'a', ('new', '300300300', [300]), 'v', {'n': '300300'}, '300', 'more300')"));
+    ASSERT(!strcmp(py_text(r), "(50, '0', 'a', ('new', '300300300', [300]), 'v', {'n': '300300'}, '300', 'more300', '300300')"));
     py_settle(vm);                              /* again is no harm */
     ASSERT(py_get(vm, m, "all", &f) && py_call(vm, f, NULL, 0, &r));
     py_free(vm);
