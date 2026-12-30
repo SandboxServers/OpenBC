@@ -1289,20 +1289,29 @@ void bc_keep_empty_server_open(void)
 
 /* What map is played and by what rules. A client that gets it again builds that map
  * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
-static int send_mission_init(int peer_slot)
+static int send_one_mission_init(int peer_slot, int system)
 {
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
     /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
     int time_limit = bc_rotation_on() ? -1 : g_time_limit;
-    int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
+    int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
     if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
     LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
-              peer_slot, g_system_index, total_slots);
+              peer_slot, system, total_slots);
     return bc_queue_reliable(peer_slot, mi, mi_len);
+}
+
+/* With every map at once, a client gets them all and keeps each in its warp menu; the
+ * last is where it starts. */
+static int send_mission_init(int peer_slot)
+{
+    for (int system = 1; g_lab_all_maps && system <= BC_STOCK_MAPS; system++)
+        if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
+    return send_one_mission_init(peer_slot, g_system_index);
 }
 
 /* Take every ship away and send the players back to the choice of ships. */

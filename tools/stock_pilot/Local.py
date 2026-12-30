@@ -1311,7 +1311,8 @@ def Ships(pShip):
 
 # On a map whose system has several places: every ship in every one of them, as this
 # game has it, and the ship it targets; the own ship's planets when it changes place.
-PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp")
+PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
+          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7")
 g_sPlace = ""
 
 
@@ -1598,7 +1599,8 @@ class NoMenu:
 #   probe              the science menu's Launch Probe button (greyed out in
 #                      multiplayer, which this goes past: for mods and the lab)
 #   course [SET]       Set Course: the map's system and then the set in it, as clicks;
-#                      SET one of the system's places ("Albirea1"), else the own one
+#                      SET one of the system's places ("Albirea1"), else the own one;
+#                      of another system by its script ("Systems.Multi1.Multi1")
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
@@ -1759,6 +1761,12 @@ def Act(pShip, sWhat, lArgs):
             App.g_kLocalizationManager.Unload(pNames)
             # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
             sModule = pShip.GetContainingSet().GetRegionModule()
+            sSet = pShip.GetContainingSet().GetName()
+            if lArgs:
+                sSet = lArgs[0]
+                if string.find(sSet, ".") >= 0:
+                    sModule = sSet
+                    sSet = string.split(sSet, ".")[-1]
             pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
             sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
             if sSystem[:5] == "Multi":
@@ -1778,9 +1786,6 @@ def Act(pShip, sWhat, lArgs):
             pSystem.SendActivationEvent()
             Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
             # An entry that opens a list is followed by a click on the set in it.
-            sSet = pShip.GetContainingSet().GetName()
-            if lArgs:
-                sSet = lArgs[0]
             pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(sSet))
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()

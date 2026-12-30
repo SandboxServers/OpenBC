@@ -874,6 +874,12 @@ int main(int argc, char **argv)
         LOG_INFO("lab", "torpedo warnings at %u and %u shots", first, second);
     }
 
+    const char *all_maps = getenv("OPENBC_LAB_ALL_MAPS");
+    if (all_maps && all_maps[0] == '1' && no_master) {
+        g_lab_all_maps = true;
+        LOG_INFO("lab", "every stock map at once, in the players' warp menu");
+    }
+
     /* A lab's server is never one that players are sent to. */
     if (lab_orders && !no_master) {
         fprintf(stderr, "openbc-server: --lab-orders needs --no-master\n");
