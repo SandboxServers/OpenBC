@@ -76,7 +76,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "why", "each", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
-         "shots", "senses", "alter", "music")
+         "shots", "senses", "alter", "music", "mute")
 g_dOrders = {}
 g_iLine = 0
 g_bEach = 0                 # set by the order each=1, until the pilot flies
@@ -103,6 +103,11 @@ g_sPlayers = ""
 
 def Log(*lWhat):
     global g_iLine, g_bNews
+    # The game never frees a setting's old text, so every line costs memory for good.
+    # "mute" leaves out the lines that come all the time.
+    if g_dOrders.has_key("mute") and lWhat[0] in ("ship", "parts", "message", "gear",
+                                                  "table", "radius", "shot"):
+        return
     lOut = [str(g_iLine), "%.3f" % time.time()]
     for kItem in lWhat:
         lOut.append(str(kItem))
