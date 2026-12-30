@@ -60951,5 +60951,628 @@
     }
    ]
   }
- ]
+ ],
+ "fix64a": [
+ {
+  "version": 1,
+  "about": "64 captains in Birds of Prey and three games that fight all the time, an hour, with the server's torpedo fix; Alpha says Cancel to it, leaves and comes back, the others say OK. Not graded.",
+  "setup": {
+   "patience": 120,
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 3,
+   "captains": 64,
+   "crowd": true,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 6,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1
+   },
+   "Beta": {
+    "ship": 6,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "limits": {},
+   "refuses": "Alpha",
+   "server args": [
+    "--torpedo-fix"
+   ],
+   "Gamma": {
+    "ship": 5,
+    "at": "300 0 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Gamma attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+],
+ "fix64b": [
+ {
+  "version": 1,
+  "about": "64 captains in Birds of Prey and three games that fight all the time, an hour, with the server's torpedo fix; Beta says Cancel to it, leaves and comes back, the others say OK. Not graded.",
+  "setup": {
+   "patience": 120,
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 3,
+   "captains": 64,
+   "crowd": true,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 6,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1
+   },
+   "limits": {},
+   "refuses": "Beta",
+   "server args": [
+    "--torpedo-fix"
+   ],
+   "Gamma": {
+    "ship": 6,
+    "at": "300 0 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Gamma attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+],
+ "fix64c": [
+ {
+  "version": 1,
+  "about": "64 captains in Birds of Prey and three games that fight all the time, an hour, with the server's torpedo fix; Gamma says Cancel to it, leaves and comes back, the others say OK. Not graded.",
+  "setup": {
+   "patience": 120,
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 3,
+   "captains": 64,
+   "crowd": true,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 6,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 5,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "limits": {},
+   "refuses": "Gamma",
+   "server args": [
+    "--torpedo-fix"
+   ],
+   "Gamma": {
+    "ship": 6,
+    "at": "300 0 0",
+    "team": 0,
+    "music": 1
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Gamma attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+],
+ "fix64try": [
+ {
+  "version": 1,
+  "about": "fix64a for five minutes: that Cancel, the return and three games work. Not graded.",
+  "setup": {
+   "patience": 120,
+   "mission": "Mission1",
+   "map": 3,
+   "seats": 3,
+   "captains": 64,
+   "crowd": true,
+   "tick report": true,
+   "memory": true,
+   "Alpha": {
+    "ship": 6,
+    "at": "0 700 0",
+    "team": 0,
+    "music": 1
+   },
+   "Beta": {
+    "ship": 6,
+    "at": "0 60 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   },
+   "limits": {},
+   "refuses": "Alpha",
+   "server args": [
+    "--torpedo-fix"
+   ],
+   "Gamma": {
+    "ship": 5,
+    "at": "300 0 0",
+    "team": 0,
+    "music": 1,
+    "dialog": "OK"
+   }
+  },
+  "players": [
+   "Alpha"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is graded.",
+  "steps": [
+   {
+    "do": "wait",
+    "watch": 30,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Gamma",
+    "watch": 40,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Beta attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Alpha attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "order Gamma attack nearest",
+    "watch": 2,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "wait",
+    "watch": 300,
+    "answer": "waited",
+    "look": "",
+    "events": []
+   }
+  ],
+  "menus": true
+ }
+]
 }

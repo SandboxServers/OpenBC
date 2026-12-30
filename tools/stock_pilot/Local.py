@@ -2021,7 +2021,19 @@ def Tubes():
 # How many references None has: once a second.
 def NoneRefs():
     import sys
-    Log("nonerefs", sys.getrefcount(None))
+    iRefs = sys.getrefcount(None)
+    # with the server's torpedo fix (client_fix.h): how many handlers of the bridge it
+    # has wrapped, and whether its module is loaded
+    iWrapped = 0
+    for sName, sFunction in (("Bridge.HelmMenuHandlers", "HailableChange"),
+                             ("Bridge.HelmMenuHandlers", "ShipIdentified"),
+                             ("Bridge.ScienceMenuHandlers", "PropertyChange"),
+                             ("Bridge.ScienceMenuHandlers", "ShipIdentified")):
+        if sys.modules.has_key(sName):
+            d = sys.modules[sName].__dict__
+            if d.has_key(sFunction) and d[sFunction] is d.get("OpenBC_new_" + sFunction):
+                iWrapped = iWrapped + 1
+    Log("nonerefs", iRefs, iWrapped, sys.modules.has_key("Multiplayer.OpenBCTorpedoFix"))
     if Order("tubes", "0") == "1":
         Tubes()
     if Order("view", "0") == "1":

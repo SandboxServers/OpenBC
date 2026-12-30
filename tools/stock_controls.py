@@ -655,9 +655,35 @@ def run(a):
                 out.flush()
         raise SystemExit("looked at a bare join")
 
+    def refuse_first(name, begin):
+        """A game that is offered the server's file, says Cancel, leaves and comes back:
+        setup "refuses" names whose. What was seen goes into the run's record."""
+        game = begin(dict(pilot(name), dialog="Cancel"))
+        pressed = bool(game.wait(lambda f: f[2] == "dialog" and f[3] == "pressed", patience))
+        flying = game.in_ship(name, 30)
+        about["refusal"] = {"who": name, "pressed Cancel": pressed,
+                            "had a ship after it": flying}
+        game.act("quit", 3)
+        try:
+            game.process.wait(20)
+        except subprocess.TimeoutExpired:
+            print(f"{name} did not quit by itself")
+        game.__exit__()
+        left.append(game.crashes())
+        games.remove(game)
+        game_clock.sleep(40)
+
+    def asked_again(name, game):
+        if setup.get("refuses") == name:
+            about["refusal"]["asked again"] = any(
+                f[2] == "dialog" and f[3] == "shown" for f in game.lines)
+
     def join_alpha():
         if setup.get("bare"):
             bare_join()
+        if setup.get("refuses") == "Alpha":
+            refuse_first("Alpha", lambda orders: start(
+                client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         flying = alpha.in_ship("Alpha", patience)
         if setup.get("hang dump"):      # a look inside, stuck or not
@@ -667,11 +693,15 @@ def run(a):
                                                       "in" if flying else "stuck"))
         if not flying:
             raise SystemExit("Alpha got no ship")
+        asked_again("Alpha", alpha)
         in_now(alpha)
         return alpha
 
     def join_beta(choosing=False):
         if a.other == "client":
+            if setup.get("refuses") == "Beta":
+                refuse_first("Beta", lambda orders: start(client(
+                    a.lab, log_of("Beta"), copy="client2", **orders), "127.0.0.2"))
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
@@ -682,6 +712,7 @@ def run(a):
             if not (beta.state("choosing", patience) if choosing
                     else beta.in_ship("Beta", patience)):
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
+            asked_again("Beta", beta)
             in_now(beta)
             return beta
         bots.append(None)
@@ -786,14 +817,34 @@ def run(a):
         # with --third, another lab's copy, so that Beta can stay
         third = getattr(a, "third", None)
         lab, copy = (third, "client") if third else (a.lab, "client2")
+        if setup.get("refuses") == "Gamma":
+            refuse_first("Gamma", lambda orders: start(client(
+                lab, log_of("Gamma"), copy=copy, **orders), "127.0.0.3"))
         gamma = start(client(lab, log_of("Gamma"), copy=copy, **pilot("Gamma")),
                       "127.0.0.1" if setup.get("own address") else "127.0.0.3")
         if not gamma.in_ship("Gamma", patience):
             raise SystemExit("Gamma got no ship")
+        asked_again("Gamma", gamma)
         in_now(gamma)
         return gamma
 
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
+
+    def fix_files():
+        """Which game folders hold the file of the server's torpedo fix, and from when."""
+        third = getattr(a, "third", None)
+        folders = {"Alpha": (a.lab, a.copy), "Beta": (a.lab, "client2"),
+                   "Gamma": (third, "client") if third else None}
+        found = {}
+        for name, where in folders.items():
+            if where and name in setup:
+                base = os.path.join(*where, "scripts", "Multiplayer", "OpenBCTorpedoFix.py")
+                found[name] = {x[-3:].lstrip("."): round(os.path.getmtime(x))
+                               for x in (base, base + "c") if os.path.exists(x)}
+        return found
+
+    if "refuses" in setup:
+        about["fix files before"], about["began joining"] = fix_files(), round(time.time())
     try:
         if a.server == "ours":
             # The scene's "host" steps: ours reads them from a file, as a bot seat does.
@@ -1130,6 +1181,8 @@ def run(a):
                 programs and a.server == "ours" and programs[0].poll() is not None
                 or any(g.role == "dedi" and g.process.poll() is not None for g in games))
             about["games crashed"] = sum(left) + sum(g.crashes() for g in games)
+        if "refuses" in setup:
+            about["fix files after"] = fix_files()
         stopped = close_all([g.__exit__ for g in reversed(games)]
                             + [lambda p=p: end(p) for p in programs]
                             + [link.__exit__ for link in links])
