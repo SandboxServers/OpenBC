@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifndef _WIN32
+#ifdef _WIN32
+#  include <windows.h>
+#else
 #  include <dirent.h>
 #endif
 
@@ -33,6 +35,7 @@ struct script_files {
     char folder[300], name[80];
     one *file;
     int count, unknown, looks;
+    int called;                                 /* the first so many: those the server calls */
     size_t bytes;
     char *list;                                 /* the text of it */
     const char *mod[MODS], *end[MODS];          /* where each mod's lines are in it */
@@ -239,8 +242,93 @@ static bool has_module(script_files *f, const char *name)
     return false;
 }
 
+/* Every script that lies in a folder itself. */
+static bool take_file_of(script_files *f, const char *package, const char *name)
+{
+    char module[NAME_ROOM];
+    size_t n = strlen(name), end = n > 3 && same_name(name + n - 3, ".py", 3) ? 3
+                                 : n > 4 && same_name(name + n - 4, ".pyc", 4) ? 4 : 0;
+    if (!end || n >= sizeof(module)) return true;
+    snprintf(module, sizeof(module), "%.*s", (int)(n - end), name);
+    return !!strchr(module, '.') || take_module(f, package, module);
+}
+
+/* full: the folder; at: where the part of it begins whose names may be written otherwise */
+static bool take_all_in(script_files *f, char *full, size_t at, const char *package)
+{
+    bool good = true;
+#ifdef _WIN32
+    char all[620];
+    WIN32_FIND_DATAA e;
+    (void)at;
+    snprintf(all, sizeof(all), "%s/*", full);
+    HANDLE folder = FindFirstFileA(all, &e);
+    if (folder == INVALID_HANDLE_VALUE) return true;
+    do good = take_file_of(f, package, e.cFileName);
+    while (good && FindNextFileA(folder, &e));
+    FindClose(folder);
+#else
+    const size_t n = strcspn(full + at, "/");
+    if (n) {                                            /* all folders of that name */
+        const char had = full[at - 1];
+        char part[NAME_ROOM];
+        if (n >= sizeof(part)) return true;
+        memcpy(part, full + at, n);
+        full[at - 1] = '\0';
+        DIR *folder = opendir(full);
+        full[at - 1] = had;
+        if (!folder) return true;
+        for (const struct dirent *e; good && (e = readdir(folder)) != NULL;) {
+            if (strlen(e->d_name) != n || !same_name(e->d_name, part, n)) continue;
+            memcpy(full + at, e->d_name, n);
+            good = take_all_in(f, full, at + n + (full[at + n] == '/'), package);
+        }
+        memcpy(full + at, part, n);
+        closedir(folder);
+        return good;
+    }
+    DIR *folder = opendir(full);
+    if (!folder) return true;
+    for (const struct dirent *e; good && (e = readdir(folder)) != NULL;)
+        good = take_file_of(f, package, e->d_name);
+    closedir(folder);
+#endif
+    return good;
+}
+
+/* The part of "scripts/Weapons/Extra" below the scripts' folder, as "Weapons/Extra", or "". */
+static const char *below_scripts(const char *path, char out[NAME_ROOM])
+{
+    size_t n = strlen(path);
+    out[0] = '\0';
+    if (n < 9 || n >= NAME_ROOM || !same_name(path, "scripts", 7) || !strchr("/\\", path[7])) return out;
+    memcpy(out, path + 8, n - 7);
+    n -= 8;
+    for (char *p = out; *p; p++) {
+        if (*p == '\\') *p = '/';
+        if (*p == '.' || *p == ':') out[0] = '\0';     /* no way out of it, and none has a dot */
+    }
+    while (n && out[n - 1] == '/') out[--n] = '\0';
+    if (out[0] == '/' || strstr(out, "//")) out[0] = '\0';
+    return out;
+}
+
+/* A script can also look into a folder and import what lies there, as Orion Delta does with
+ * the effects of its weapons. Where a script the server calls names a folder of scripts, all
+ * in it are taken. One that is only imported names many it does not look into by itself, the
+ * ships' and the menus': it finds no such folder. */
+static bool take_folder(script_files *f, const char *named)
+{
+    char path[NAME_ROOM], full[600];
+    if (!below_scripts(named, path)[0]) return true;
+    if (++f->looks > MOST_LOOKS) return stop(f, "The scripts ask for too many files, at %s", path);
+    snprintf(full, sizeof(full), "%s/%s", f->folder, path);
+    for (char *p = path; *p; p++) if (*p == '/') *p = '.';
+    return !pyi_is_name(path) || take_all_in(f, full, strlen(f->folder) + 1, path);
+}
+
 /* All that a piece of code can import by name. */
-static bool take_imports(script_files *f, const py_code *c, const char *package)
+static bool take_imports(script_files *f, const py_code *c, const char *package, bool called)
 {
     enum { WITH_ARG = 90, IMPORT_NAME = 107, IMPORT_FROM = 108 };
     const u8 *b = (const u8 *)c->code->s;
@@ -256,9 +344,11 @@ static bool take_imports(script_files *f, const py_code *c, const char *package)
                  b[i] == IMPORT_NAME ? "" : ".", name);
         if (!take_module(f, "", whole) || (package[0] && !take_module(f, package, whole))) return false;
     }
-    for (int i = 0; i < c->consts->n; i++)
-        if (c->consts->v[i].kind == PY_CODE &&
-            !take_imports(f, (const py_code *)c->consts->v[i].u.o, package)) return false;
+    for (int i = 0; i < c->consts->n; i++) {
+        const py_val v = c->consts->v[i];
+        if (v.kind == PY_CODE && !take_imports(f, (const py_code *)v.u.o, package, called)) return false;
+        if (called && v.kind == PY_STR && !take_folder(f, py_text(v))) return false;
+    }
     return true;
 }
 
@@ -287,7 +377,7 @@ static bool follow(script_files *f, int i)
         vm->inside = true;
         const py_code *c = pyi_unmarshal(vm, f->file[i].text, f->file[i].len);
         vm->inside = false;
-        if (c) good = take_imports(f, c, package);
+        if (c) good = take_imports(f, c, package, i < f->called);
     }
     py_free(vm);
     return good;
@@ -353,6 +443,7 @@ script_files *script_files_open(const char *folder, const char *list, const char
         good = take_module(f, "", modules[i]);
         if (good && !has_module(f, modules[i])) good = stop(f, "There is no script %s in %s", modules[i], folder);
     }
+    f->called = f->count;
     for (int i = 0; good && i < f->count; i++) good = follow(f, i);
     if (good && judge(f)) return f;
     script_files_close(f);
@@ -402,9 +493,40 @@ static char *give(void *ctx, const char *path, size_t *len, u32 *when)
     return text;
 }
 
+static int by_name(const void *a, const void *b)
+{
+    const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+    while (*x && tolower((unsigned char)*x) == tolower((unsigned char)*y)) x++, y++;
+    return tolower((unsigned char)*x) - tolower((unsigned char)*y);
+}
+
+/* The names in a folder, of the files read at the start; in the order a Windows disk has. */
+static char *names_in(void *ctx, const char *path)
+{
+    const script_files *f = ctx;
+    char folder[NAME_ROOM];
+    size_t n = strlen(below_scripts(path, folder)), room = 1;
+    if (!n) return NULL;
+    const char **name = calloc((size_t)f->count + 1, sizeof(*name));
+    int count = 0;
+    for (int i = 0; name && i < f->count; i++) {
+        const char *p = f->file[i].path;
+        if (strlen(p) <= n + 1 || !same_name(p, folder, n) || p[n] != '/' || strchr(p + n + 1, '/')) continue;
+        name[count++] = p + n + 1;
+        room += strlen(p + n + 1) + 1;
+    }
+    char *text = count ? malloc(room) : NULL, *to = text;
+    if (text) {
+        qsort(name, (size_t)count, sizeof(*name), by_name);
+        for (int i = 0; i < count; i++) to += snprintf(to, room - (size_t)(to - text), "%s\n", name[i]);
+    }
+    free(name);
+    return text;
+}
+
 void script_files_host(script_files *f, py_host *host)
 {
     host->read = give;
-    host->list = NULL;
+    host->list = names_in;
     host->ctx = f;
 }

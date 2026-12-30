@@ -7,7 +7,9 @@
 
 A server started with --scripts runs only files that are on this list (docs/modding). It
 holds checksums, never anything of the mod's. --add takes the scripts named, or all in a
-folder named, and whatever they import, from the archive as it was downloaded.
+folder named, and whatever they import, from the archive as it was downloaded. A folder of
+scripts that one of those named with --start has in a text counts as imported by it: it may
+look what lies there.
 
 Where a script comes as source too, the game runs that and writes the compiled file itself.
 Then the one the game wrote in INSTALL is taken, a game folder made from this archive in
@@ -67,6 +69,21 @@ def imports(code, package):
     return found
 
 
+def folders(code):
+    """The folders of scripts a piece of code names, as the server finds them: a script may
+    look into one and import what lies there."""
+    found = set()
+    for part in code.consts:
+        if isinstance(part, pyc15.Code):
+            found |= folders(part)
+        elif isinstance(part, (bytes, str)):
+            text = part.decode("latin-1") if isinstance(part, bytes) else part
+            named = re.fullmatch(r"scripts[/\\]([\w -]+([/\\][\w -]+)*)[/\\]*", text, re.I | re.A)
+            if named:
+                found.add(named[1].replace("\\", "/").lower())
+    return found
+
+
 def in_archive(path):
     """{path below scripts in small letters: (as it is written, bytes)} of the scripts in
     an archive. The game does not mind the case, and of two the later is unpacked last."""
@@ -97,6 +114,7 @@ def reached(files, game, start):
         inside = {p.rpartition(".")[0] for p in files
                   if p.startswith(name.lower().replace(".", "/") + "/")}
         todo += [p.replace("/", ".") for p in sorted(inside)] or [name]
+    called = {name.lower().rsplit(".", n)[0] for name in todo for n in range(name.count(".") + 1)}
     while todo:
         name = todo.pop()
         if name.lower() in seen or name.split(".")[0] in OURS or not re.fullmatch(
@@ -122,7 +140,11 @@ def reached(files, game, start):
             if made:
                 found[compiled] = (made, where)
                 package = compiled.rpartition("/")[0].replace("/", ".")
-                todo += imports(code_of(made), package)
+                code = code_of(made)
+                todo += imports(code, package)
+                looked = folders(code) if name.lower() in called else ()
+                todo += sorted({p.rpartition(".")[0].replace("/", ".") for p in files
+                                if p.rpartition("/")[0] in looked})
     return found, unused
 
 

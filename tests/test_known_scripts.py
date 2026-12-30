@@ -180,6 +180,24 @@ def test_the_list_that_is_shipped_is_whole_and_holds_checksums_only():
                             r"file\t[0-9a-f]{64}\t\d+\t[\w./ -]+\.pyc?", line, re.A), line
 
 
+def test_a_folder_a_script_looks_into_is_listed():
+    def go(folder):
+        ops = [op(100, 0), op(83)]
+        looks = pyc(ops, (None, b"scripts\\more/Extra/", b"scripts/../Menu"), ())
+        more = {**FILES, "Weapons/Pebble.pyc": looks, "More/Extra/15.pyc": script("Menu"),
+                "More/Extra/Deep/16.pyc": script(), "More/Other.pyc": script()}
+        place = Place(folder, more)
+        assert place.add()[0] == 0
+        assert place.paths() == ["Menu.pyc", "More/Extra/15.pyc", "Weapons/Pebble.pyc",
+                                 "Weapons/__init__.pyc"], place.paths()
+        # one that is only imported: its folders are not looked into
+        place = Place(folder, {**more, "Weapons/Pebble.pyc": script("Sparks"), "Sparks.pyc": looks})
+        os.remove(place.list)
+        assert place.add()[0] == 0
+        assert "More/Extra/15.pyc" not in place.paths(), place.paths()
+    in_place(go)
+
+
 def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
     def go(folder):
         place = Place(folder, FILES)

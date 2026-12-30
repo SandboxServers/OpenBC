@@ -76,6 +76,36 @@ from	written by the original game from the source above
 file	9e3ae4b9753b8d2c2873c526d7c79ac735edb2b7722960cae5570d84da6257c7	197	Custom/Bedrock/MultiplayerTypes.py
 file	21e2dc0a5c417adddf2def31679ae6a8b0690b7199a8e287aeee691250bd0b8e	391	Custom/Bedrock/MultiplayerTypes.pyc
 from	written by the original game from the source above
+file	1478af25cdcde0ac380d3ac26a7c0dee0c7d4752085ad9bbcba546b3fc2491b3	1527	Custom/Bedrock/ProjectileEffects/15.py
+file	639f68cc27ea20f98b49a762c0a59caf5c598150c08ac8d04b9c68d2ffca4f25	2290	Custom/Bedrock/ProjectileEffects/15.pyc
+from	written by the original game from the source above
+file	ebb66970722b6002aedd1f0269c309a9613ff1fabf54af084bc67d0dfd8c6968	2603	Custom/Bedrock/ProjectileEffects/1502.py
+file	936ffba7ce57e62461e21c994208b95e9f455edf550a175981a45e7a50576803	4038	Custom/Bedrock/ProjectileEffects/1502.pyc
+from	written by the original game from the source above
+file	ce792294bfda3dfdb9fa087f9b54b363af6a66f252e03d8777ea69aa6008289f	6059	Custom/Bedrock/ProjectileEffects/25.py
+file	43ec32b82a01b21549c5d0a795a70fbbbe5ca98e4717a0f02a368c6679a14da6	7578	Custom/Bedrock/ProjectileEffects/25.pyc
+from	written by the original game from the source above
+file	29f5f2d823a73720f1d6e05842526dd24bbecf2893b1895a22df32e7cf0c1d32	1093	Custom/Bedrock/ProjectileEffects/251.py
+file	9c0ba660ef09ccf2c92cde391652bb7459966adb4e27d1472a0ca4ca5f508985	1738	Custom/Bedrock/ProjectileEffects/251.pyc
+from	written by the original game from the source above
+file	82a57056fd0453999a81a19b1b121a1702d236faaa818506258e049034efd990	2719	Custom/Bedrock/ProjectileEffects/273.py
+file	703fdbc49d94c1e8184ed9fdf89ea81d8450595e4f0b2834d93bb79e9f23568c	3831	Custom/Bedrock/ProjectileEffects/273.pyc
+from	written by the original game from the source above
+file	032ae5a77f6a0f5a7b9b1a052295ae2b9492c0ae199064798df6d56663e39690	1933	Custom/Bedrock/ProjectileEffects/301.py
+file	ca2e7039dfec4158e6aebb844ae8938ae97bbebe6fafe9a0917bd1bfd610fe8c	2862	Custom/Bedrock/ProjectileEffects/301.pyc
+from	written by the original game from the source above
+file	ac01c6ee127e84eb3bfbb5fd09c667ae844010a0917cba8c688e6518d436f80e	667	Custom/Bedrock/ProjectileEffects/35.py
+file	cc425cc241463a834998480e24234a491e417965a3fee6989fec37354a41bdc2	1160	Custom/Bedrock/ProjectileEffects/35.pyc
+from	written by the original game from the source above
+file	baf82191414dcdc740e647a9d2885cbfe16ac65a0e51d858d334bad7571d88da	1935	Custom/Bedrock/ProjectileEffects/602.py
+file	1c3137ec55f1205f35dc1526b040633419ff7a9732bf1c7f2b616798f6ec7a50	2862	Custom/Bedrock/ProjectileEffects/602.pyc
+from	written by the original game from the source above
+file	3190c6a906211aaa7ef6945f9c52e9fc2b5ca41159d8d0876b51efd50dda2728	5161	Custom/Bedrock/ProjectileEffects/7.py
+file	8772567590e246a0a12344cf3a9c1e10ab8cf613f911dcb28dc7a4e65919401a	6803	Custom/Bedrock/ProjectileEffects/7.pyc
+from	written by the original game from the source above
+file	5f38f2e1d8fd173dbc4e04c4fd5a9caf43bd1ad54257f3136ee62953cadda71c	23	Custom/Bedrock/ProjectileEffects/__init__.py
+file	ce6125859f31bacdaba9cc41b7b762cda613492c1294f44d9394cfba49b8491e	117	Custom/Bedrock/ProjectileEffects/__init__.pyc
+from	written by the original game from the source above
 file	d0005cdf09a03b6af00006e58ac572991ccf383f81620c4f92df73f98e58013a	1040	Custom/Bedrock/Sounds/RandomSounds.py
 file	41c666940e8d93f5deff669716d8c0a17dbd26c11d7764f9e66e81742c766968	1258	Custom/Bedrock/Sounds/RandomSounds.pyc
 from	written by the original game from the source above
@@ -194,4 +224,4 @@ file	7a6974028b0992439a01c81824c23ce33b757245c54a5af95ab20caf5e676667	2519	Tacti
 file	69e7ca2cb7c9019369094bd1177a1ae03c26faa6b217bb139a558fb486829490	2122	Tactical/Projectiles/VerteronPulse.pyc
 file	c503096a008dda6f9a0f2c3b9bbb37a0a0840a46a7f982c343ebd0748ba26658	127	Tactical/Projectiles/__init__.pyc
 file	5a9d8123f03931baa50489705939c0544a6b1a3990fed8cf9dc7e190ecf0fe22	115	Tactical/__init__.pyc
-end	8bba092188cfca79416c8c2aac8f160a9535b800a8fa2b41c5ca129fd38d6927
+end	a1131ea8ccac4c16112ceab67705d9692c1f1540797d89ce50e30f935dca843b
