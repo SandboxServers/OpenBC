@@ -878,6 +878,6 @@ We've flown it once so far, side by side in the same battle. The game without it
 
 It has a price. That player no longer hears other ships' pulse cannons fire, or torpedoes launched in a group. And your own shots still use up a little each time, so it buys time, it isn't a cure. Nobody has judged yet how it looks and sounds, which is why it's off for now. More test flights are under way.
 
-> Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning.
+> Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 
 > We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.

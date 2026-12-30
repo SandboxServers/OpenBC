@@ -164,8 +164,8 @@ function solid() {
   }
   if (r) { const n = r.differences.filter(d => d.stage === 'fixed' && !CLOSED.includes(d.status)).length; facts.push([n, `${n === 1 ? 'question is' : 'questions are'} fixed and waiting for a last look beside the original.`]); }
   if (c) {
-    const h = x => (x / 3600).toFixed(1).replace(/\.0$/, ''), top = c.longest >= c.planned - 60;
-    facts.push([`${h(c.longest)} h`, `is the longest an original game has lasted on our server${top ? '. We don’t fly longer matches than that' : ''}. On the newest build tried: ${h(c.seconds)} hours on board, ${c.lost ? `${plural(c.lost, 'game')} lost to a crash, a freeze or a dropped connection` : 'no game lost'}.`]);
+    const h = x => (x / 3600).toFixed(1).replace(/\.0$/, '');
+    facts.push([`${h(c.longest)} h`, `is the longest an original game has lasted on our server in an automated match. On the newest build with enough hours: ${h(c.seconds)} hours on board, ${c.lost ? `${plural(c.lost, 'game')} lost to a crash, a freeze or a dropped connection` : 'no game lost'}.${c.never ? ` <span class="dim">Not counted: ${plural(c.never, 'game')} that never got a ship.</span>` : ''}${c.unknown ? ` <span class="dim">Left out: ${c.unknown === 1 ? '1 match' : c.unknown + ' matches'} whose records don’t tell.</span>` : ''}`]);
   }
   return facts.length ? panel('lc-solid', 'What holds today', null, `<dl class="lc-facts">${facts.map(([n, text]) => `<div><dt class="num">${n}</dt><dd>${text}</dd></div>`).join('')}</dl>`) : '';
 }
