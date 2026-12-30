@@ -11,6 +11,8 @@ Your game shows its own warning about receiving a file, with **OK** and **Cancel
 any file a host sends. It says that your mission files don't match the host's, that such files may be harmful, and that
 it **recommends Cancel**. It also says you can't join without them.
 
+![The game's warning box about files from the host, over a black screen, with an OK button and a Cancel button](images/long-battles-file-box.png)
+
 **You can join without this file.** Press **Cancel**, then join again: you're let in and aren't offered it.
 
 | You choose | What happens |
@@ -52,6 +54,8 @@ On a server with `--torpedo-fix`:
 - At 2,000 and again at 2,600 shots, a line with `WARNING:` appears on your screen, three times over: your game
   may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you have since you last played there. The server can't tell a
   restarted game from one that left and joined again.
+
+![A game in a fight, with a line across the screen that starts Unknown: WARNING: your game may close soon](images/long-battles-file-warning.png)
 
 The host can set another number than 2,000, or turn the quietening off.
 
