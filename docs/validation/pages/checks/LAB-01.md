@@ -21,7 +21,9 @@ The original against itself: controls 28 of 34 steps the same at first, 1749 to 
 
 **Test or tool:** tools/stock_controls.py
 
-## Paired runs
+## Runs of the original alone
+
+openbc-server was not in these. They show what the original does, not that ours does the same.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|

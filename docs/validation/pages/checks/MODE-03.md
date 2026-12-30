@@ -39,6 +39,13 @@ The kill given for a self-destruct and the team choice not sent back are fixed: 
 | <a id="run-g1-teams"></a>g1-teams<br><a id="run-g2-teams"></a>g2-teams<br><a id="run-g3-teams"></a>g3-teams<br><a id="run-g4-teams"></a>g4-teams<br><a id="run-g5-teams"></a>g5-teams<br><a id="run-g6-teams"></a>g6-teams | 2026-12-27 | teams | teams 2 b4effd66 | original 1.1 dedicated server 81d884e1922c | 96867fb (m0) 620b82e57ba1 | Inconclusive | Events and lists as on the original. Points in the original's groups, ours 4 low and 2 high; the original's high group came once in 9 runs, which settles nothing (END-13) |
 | <a id="run-g1-mates"></a>g1-mates<br><a id="run-g2-mates"></a>g2-mates<br><a id="run-g3-mates"></a>g3-mates<br><a id="run-g4-mates"></a>g4-mates<br><a id="run-g5-mates"></a>g5-mates<br><a id="run-g6-mates"></a>g6-mates | 2026-12-27 | mates | mates 2 58883d57 | original 1.1 dedicated server 81d884e1922c | 96867fb (m0) 620b82e57ba1 | Matched | All as on the original. Points of the kill of a mate in the original's two groups (-1698 to -1666 in 4 of 6 runs, -1440 to -1439 in 2); ours 5 low, 1 high |
 | <a id="run-g2-teams-2"></a>g2-teams | 2026-12-27 | teams scene |  | original 1.1 dedicated server | e4d2dc3 (bin16) | Different | 5 of 7 steps the same. The same two differences as in g-mates: a kill given for a self-destruct, and the team choice not sent back |
-| <a id="run-g-mates-stock"></a>g-mates-stock | 2026-12-27 | mates scene on the original only |  | original 1.1 dedicated server | not applicable | Inconclusive | Both joined, fought, died and got new ships; the host logged its script error once and went on |
 | <a id="run-g-mates"></a>g-mates | 2026-12-27 | mates scene |  | original 1.1 dedicated server | 9270a89 or earlier (bin15) | Different | 5 of 7 steps the same. After a self-destruct ours gave the other team a kill, the original nobody; the original sends the team choice back to its sender, ours did not |
 | <a id="run-f-teams"></a>f-teams | 2026-12-27 | two clients |  | original 1.1 dedicated server | before b143b03 | Inconclusive | No client got a ship on the original |
+
+## Runs of the original alone
+
+openbc-server was not in these. They show what the original does, not that ours does the same.
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-g-mates-stock"></a>g-mates-stock | 2026-12-27 | mates scene on the original only |  | original 1.1 dedicated server | not applicable | Inconclusive | Both joined, fought, died and got new ships; the host logged its script error once and went on |

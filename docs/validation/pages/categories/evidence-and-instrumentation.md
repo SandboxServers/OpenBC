@@ -17,5 +17,5 @@
 | [LAB-10](../checks/LAB-10.md) | Prefinal | By test | Tests leave no servers running behind, checked on Windows, Linux and macOS. |
 | [LAB-05](../checks/LAB-05.md) | To renew | Measured: counted over many runs | A difference in a recorded fight can be replayed from the start into both servers and compared. |
 | [LAB-11](../checks/LAB-11.md) | To renew | Measured: counted over many runs | Game windows can be minimised and several fights run at once without changing the results. |
-| [LAB-04](../checks/LAB-04.md) | In progress | Measured in paired games, not complete | The lab's helper is needed on a PC that has been on for days; a comparison with a person at the controls has not been done. |
+| [LAB-04](../checks/LAB-04.md) | In progress | Seen in the original alone | The lab's helper is needed on a PC that has been on for days; a comparison with a person at the controls has not been done. |
 | [LAB-06](../checks/LAB-06.md) | In progress | Recorded notes, no paired runs | Joining through the game's own menus works alike on both. The host's menus and the results screen have not been recorded. |

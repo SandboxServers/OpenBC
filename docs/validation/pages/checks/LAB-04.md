@@ -5,7 +5,7 @@
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games, not complete.
+**How it is known:** Seen in the original alone.
 
 ## What is checked
 
@@ -19,7 +19,9 @@ Clock: after 13.6 days up the original without the helper runs in steps of 1/8 s
 
 **Test or tool:** tools/stock_controls.py
 
-## Paired runs
+## Runs of the original alone
+
+openbc-server was not in these. They show what the original does, not that ours does the same.
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
