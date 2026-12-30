@@ -1,4 +1,4 @@
-# TRACT-06: Docking by tractor beam is not offered in multiplayer.
+# TRACT-06: Docking by tractor beam is not offered in multiplayer in the stock game.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-06
 
