@@ -731,32 +731,30 @@ def run(a):
 
     def churn(count):
         """Captains who come and go all the time, so that ships appear and vanish while
-        a player loads: two programs, all of one blowing itself up at a time. Returns
+        a player loads: one program each, blowing themselves up in turn. Returns
         what ends the blowing up; the captains stay, and come back."""
         import threading
         over = threading.Event()
-        files = [path("churn%d.orders" % i) for i in (1, 2)]
-        for i, orders in enumerate(files):
+        files = [path("churn%d.orders" % (i + 1)) for i in range(count)]
+        for i, orders in enumerate(files):      # a program each: only a lone bot takes orders
             with open(orders, "w", encoding="utf-8"):
                 pass
             program("openbc-bot.exe", "--join",
                     f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                     "--data", data,
                     "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                    "--from", "127.0.0.%d" % (4 + i), "--name", ("Kappa", "Lambda")[i],
-                    "--count", str(count // 2), "--ship", "galaxy", "--spacing", "30",
-                    "--pos", ("600,0,0", "-600,0,0")[i], "--behavior", "idle",
-                    "--weapons", "none", "--respawn", "1", "--duration", "900",
-                    "--orders", orders, "--track", path("churn%d.tsv" % (i + 1)),
-                    output="churn%d.out" % (i + 1))
+                    "--from", "127.0.0.%d" % (10 + i), "--name", "Kappa%d" % (i + 1),
+                    "--ship", "galaxy", "--pos", "%d,%d,0" % (600 + 40 * (i % 7), 40 * (i // 7)),
+                    "--behavior", "idle", "--weapons", "none", "--respawn", "1",
+                    "--duration", "900", "--orders", orders, output="churn%d.out" % (i + 1))
 
         def turn():
-            lines, at = [[], []], 0
-            while not over.wait(setup.get("churn every", 6)):
-                lines[at].append("%d selfdestruct" % (len(lines[at]) + 1))
+            done, at = [0] * count, 0
+            while not over.wait(setup.get("churn every", 0.5)):
+                done[at] += 1
                 with open(files[at], "a", encoding="utf-8", newline="\n") as f:
-                    f.write(lines[at][-1] + "\n")
-                at = 1 - at
+                    f.write("%d selfdestruct\n" % done[at])
+                at = (at + 1) % count
         threading.Thread(target=turn, daemon=True).start()
         return over.set
 
