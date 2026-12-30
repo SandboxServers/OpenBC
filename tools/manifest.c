@@ -3,6 +3,12 @@
 #include <string.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#  define bc_stricmp _stricmp
+#else
+#  include <strings.h>
+#  define bc_stricmp strcasecmp
+#endif
 #include "openbc/checksum.h"
 #include "openbc/json_parse.h"
 
@@ -139,17 +145,18 @@ static const checksum_dir_t CHECKSUM_DIRS[] = {
 };
 #define NUM_CHECKSUM_DIRS 5
 
-/* Check if a filename matches a filter pattern (simple: "*" or exact match) */
+/* Does a file's name match "*.pyc" or a whole name? The game asks Windows, which takes
+ * capitals and small letters as the same. */
 static bool match_filter(const char *filename, const char *filter)
 {
     if (strcmp(filter, "*.pyc") == 0) {
         size_t len = strlen(filename);
-        return len >= 4 && strcmp(filename + len - 4, ".pyc") == 0;
+        return len >= 4 && bc_stricmp(filename + len - 4, ".pyc") == 0;
     }
-    return strcmp(filename, filter) == 0;
+    return bc_stricmp(filename, filter) == 0;
 }
 
-/* Hash files in a directory, write JSON. How many there were, those further in not counted. */
+/* Hash files in a directory, write JSON. How many there were, those further in too. */
 static int hash_directory_files(json_writer_t *w, const char *dirpath,
                                   const char *filter, bool recursive)
 {
@@ -208,7 +215,7 @@ static int hash_directory_files(json_writer_t *w, const char *dirpath,
                 json_begin_arr_obj(w);
                 json_key_str(w, "name", ent->d_name);
                 json_key_hex(w, "name_hash", string_hash(ent->d_name));
-                hash_directory_files(w, fullpath, filter, true);
+                found += hash_directory_files(w, fullpath, filter, true);
                 json_end_obj(w);
                 has_subdirs = true;
             }
