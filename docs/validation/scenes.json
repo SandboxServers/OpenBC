@@ -21462,5 +21462,5 @@
   ]
  }
 ],
- "quietshots1900": [{"version": 1, "menus": true, "about": "Where the public servers' mark of 1,900 begins, by the server's records: one stock game among 16 computer captains.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}, "captains": 16, "named_after": 1900}, "players": ["Alpha"], "tolerance": {}, "tolerance_from": "Nothing is compared: the server's log is read.", "steps": [{"do": "do hold", "watch": 2400, "answer": "ordered", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 5, "answer": "taken", "look": "", "events": []}]}]
+ "quietshots1900": [{"version": 1, "menus": true, "about": "Where the public servers' mark of 1,900 begins, by the server's records: one stock game among 15 computer captains.", "setup": {"mission": "Mission1", "map": 3, "seats": 1, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}, "captains": 15, "named_after": 1900}, "players": ["Alpha"], "tolerance": {}, "tolerance_from": "Nothing is compared: the server's log is read.", "steps": [{"do": "do hold", "watch": 2400, "answer": "ordered", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 5, "answer": "taken", "look": "", "events": []}]}]
 }

@@ -1235,6 +1235,7 @@ int main(int argc, char **argv)
             }
             if (wrong) {
                 fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                bc_socket_close(&g_socket);
                 bc_net_shutdown();
                 bc_log_shutdown();
                 return 1;

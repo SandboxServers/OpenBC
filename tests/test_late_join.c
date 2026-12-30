@@ -3703,6 +3703,14 @@ TEST(the_quiet_line_is_said_with_the_mark_at_nought)
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, before + 1);
     ASSERT(last_says(2, "distant shots are now silent"));
     bc_shot_over(fire, sizeof(fire));
+
+    bc_shots_leave(2);                                          /* and not again on return */
+    bc_shots_join(2);
+    const int told = g_peers.peers[2].reliable_out.count;
+    bc_shot_fired(1, &shot, fire, sizeof(fire));
+    bc_client_fix_tick(bc_ms_now() + 60000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, told);
+    bc_shot_over(fire, sizeof(fire));
     g_named_shots_after = -1;
 }
 
@@ -3834,6 +3842,20 @@ TEST(a_captains_wreck_from_the_restart_burns_no_longer_than_any)
     ASSERT(bc_captains_prepare(0));
 }
 
+/* A round whose time was up as the clock started over still has an end. */
+TEST(a_limit_that_was_past_stays_one_when_the_clock_starts_over)
+{
+    const f32 was = g_round_end_time;
+    g_game_ended = false;
+    g_round_end_time = 3600.0f;
+    bc_game_clock_restarted(3601.0f);
+    ASSERT(g_round_end_time == 0.0f);
+    g_round_end_time = -1.0f;                                   /* no limit stays none */
+    bc_game_clock_restarted(3601.0f);
+    ASSERT(g_round_end_time == -1.0f);
+    g_round_end_time = was;
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(who_warps_on_and_on_is_removed_for_the_new_round);
@@ -3948,4 +3970,5 @@ TEST_MAIN_BEGIN()
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
+    RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
 TEST_MAIN_END()
