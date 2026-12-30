@@ -705,6 +705,8 @@ def run(a):
             elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
+            elif words == ["end", "captains"]:    # the server's own, from outside
+                answer = end_captains(host.process.pid) if a.server == "ours" else "not ours"
             elif words[0] == "captains":    # captains COUNT SECONDS
                 captains(int(words[1]), int(words[2]))
                 answer = "started"
@@ -1438,6 +1440,17 @@ def moved_over(folder, name, when):
             if len(x) > 3 and x[2] == "moved over" and abs(float(x[1]) - when) < 2.0:
                 return float(x[3])
     return 0.0
+
+
+def end_captains(server):
+    """End the program that flies the server's own captains, which the server is to start
+    again. Only that server's: other tests may fly captains on this machine."""
+    said = subprocess.run(
+        ["powershell", "-NoProfile", "-Command",
+         f"Get-CimInstance Win32_Process -Filter \"ParentProcessId={int(server)} and "
+         "Name='openbc-bot.exe'\" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force; "
+         "'ended' }"], capture_output=True, text=True, timeout=60)
+    return "ended" if "ended" in said.stdout else "none found"
 
 
 def server_rounds(scene):

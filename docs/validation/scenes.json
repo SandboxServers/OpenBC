@@ -100,6 +100,26 @@
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "captainsrounds": [{
+    "version": 1,
+    "about": "Server captains over three rounds with two players: one leaves and comes back, the captains' program is ended from outside and the server is to start it again, then another round. Our server only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "captains": 6, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 3, "at": "0 40 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "scores lost messages round", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "scores lost messages round", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "scores lost messages round", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "scores lost messages round", "events": []},
+      {"do": "do attack nearest", "watch": 45, "answer": "ordered", "look": "scores lost messages round", "events": []},
+      {"do": "end captains", "watch": 45, "answer": "ended", "look": "scores lost messages round", "events": []},
+      {"do": "leave Beta", "watch": 15, "answer": "left", "look": "scores lost messages round", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "scores lost messages round", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "scores lost messages round", "events": []},
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "scores lost messages round", "events": []}
+    ]
+  }],
   "owncaptains": [{
     "version": 1,
     "about": "One player against six captains of the server's own, ten minutes, as on a small server that is short of players: does the player's game show them all and stay up. Our server only. Not graded.",
