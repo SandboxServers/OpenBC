@@ -998,8 +998,6 @@ The first to give in was the original game. It went from 52 pictures a second do
 
 > This is a test of strength, not a new game mode. A normal game still holds sixteen, people and computer captains together.
 
-> The game that lasted the hour had our experimental help against the original's crash in long battles. The second one flew without it and closed after five to nine minutes, every time.
-
 ## pr 263 | open | 2026-12-30T13:47Z | The ship in between
 = A phaser beam that hits another ship on the way now loses strength by the distance to that ship. The rest is test records and sturdier tests.
 
