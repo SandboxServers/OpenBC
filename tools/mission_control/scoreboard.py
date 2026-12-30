@@ -161,6 +161,33 @@ def by_captains(logs):
     return {'n': n, 'who': who, 'ship': ship, 'weapon': {}, 'best': best, 'feed': [], 'shots': False}
 
 
+def server_end(info):
+    """How the server of a finished session did, by the session's own record: 'lasted' the
+    planned time, 'round' (the round was over before), 'stopped' by us, 'nobody' could join
+    any more, 'ended' by itself; None where the record does not say."""
+    why = str(info.get('ended') or '')
+    if why.startswith('the server ended'):
+        return 'ended'
+    if 'joins failed' in why:
+        return 'nobody'
+    if why.startswith('stop is there'):
+        return 'stopped'
+    if 'the round is over' in why:
+        return 'round'
+    return 'lasted' if why == 'the hours are up' else None
+
+
+def games_end(info):
+    """What became of the watching games: how often one was lost, and how many left a crash
+    report; None without a record that counts them."""
+    counts = info.get('counts')
+    if not isinstance(counts, dict) or 'watcher lost' not in counts:
+        return None
+    said = [str(f) for f in info.get('findings') or []]
+    return {'lost': int(counts['watcher lost'] or 0) + int(counts.get('second lost') or 0),
+            'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
+
+
 class Scoreboard:
     def __init__(self, config):
         self.config = config
@@ -238,6 +265,7 @@ class Scoreboard:
             out.append({'id': ident, 'host': r['worker'], 'number': number_of(r['job'].get('session')), 'server': server,
                         'hours': number_of(info.get('hours') or said.get('hours')), 'up': up, 'started': r['started'], 'ended': r.get('ended'),
                         'flown': (now - r['started']) if up else info.get('flown seconds') or max(0, (r.get('ended') or 0) - r['started']),
+                        'server_end': None if up else server_end(info), 'games': None if up else games_end(info),
                         'rc': r.get('rc'), 'note': r.get('note') or '', 'findings': len(info.get('findings') or []) or number_of(said.get('findings')) or 0, 'count': c,
                         'age': None if not up else 0 if not self.config.campaign_hosts[r['worker']][0] else max(0.0, now - self.got[ident]) if ident in self.got else -1})
         return {'now': now, 'sessions': sorted(out, key=lambda s: -s['started'])}

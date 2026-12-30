@@ -253,6 +253,26 @@ TEST(a_wreck_is_still_hurt_by_what_it_touches)
     ASSERT(!ship.alive);
 }
 
+/* So is a torpedo's: the original's damage does not ask whether the ship is burning. */
+TEST(a_torpedo_still_hurts_a_wreck)
+{
+    const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, STOCK_HITS[2].species);
+    ASSERT(cls != NULL);
+    bc_ship_state_t ship;
+    bc_ship_init(&ship, cls, 0, bc_make_ship_id(0), 0, 0);
+    ship.alive = false;
+    bc_vec3_t from = { 0.0f, 1.0f, 0.0f }, at = { 0.0f, cls->radius, 0.0f };
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) ship.shield_hp[i] = 0.0f;
+
+    f32 left = ship.hull_hp;
+    bc_combat_apply_torpedo(&ship, cls, 500.0f, 0.3f, from, at);
+    ASSERT(ship.hull_hp == left);               /* gone, not burning: nothing */
+    bc_ship_start_dying(&ship, cls, 9.5f);
+    bc_combat_apply_torpedo(&ship, cls, 500.0f, 0.3f, from, at);
+    ASSERT(ship.hull_hp < left);
+    ASSERT(!ship.alive);
+}
+
 TEST(each_side_has_its_own_shield)
 {
     const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, 1);
@@ -532,6 +552,7 @@ TEST_MAIN_BEGIN()
     RUN(collisions_never_touch_the_shields);
     RUN(dying_ship_burns_down_like_stock);
     RUN(a_wreck_is_still_hurt_by_what_it_touches);
+    RUN(a_torpedo_still_hurts_a_wreck);
     RUN(each_side_has_its_own_shield);
     RUN(same_report_gives_same_damage_anywhere);
     RUN(the_right_banks_are_lost);

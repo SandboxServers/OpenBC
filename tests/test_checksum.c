@@ -173,6 +173,50 @@ TEST(manifest_folders_in_folders_are_the_last_rounds)
     ASSERT(strcmp(m.dirs[BC_MANIFEST_MULTIPLAYER].subdirs[1].name, "a/b") == 0);
 }
 
+/* A mod may have ten times the original's ships and seven times its missions. */
+static bool load_many(bc_manifest_t *m, int files, int in_folder, int folders)
+{
+    const char *path = "test_manifest_many.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fprintf(f, "{\"version_string\": \"60\", \"directories\": [{\"path\": \"d\", \"files\": [");
+    for (int i = 0; i < files; i++)
+        fprintf(f, "%s{\"filename\": \"f%d\", \"name_hash\": \"0x%08X\", \"content_hash\": "
+                   "\"0x%08X\"}", i ? "," : "", i, (unsigned)i + 1, (unsigned)i + 7);
+    fprintf(f, "], \"subdirs\": [");
+    for (int s = 0; s < folders; s++) {
+        fprintf(f, "%s{\"name\": \"s%d\", \"name_hash\": \"0x%08X\", \"files\": [",
+                s ? "," : "", s, (unsigned)s + 0x100u);
+        for (int i = 0; i < in_folder; i++)
+            fprintf(f, "%s{\"filename\": \"g%d\", \"name_hash\": \"0x%08X\", "
+                       "\"content_hash\": \"0x%08X\"}", i ? "," : "", i, (unsigned)i + 1,
+                    (unsigned)(s * 1000 + i));
+        fprintf(f, "]}");
+    }
+    fprintf(f, "]}]}");
+    fclose(f);
+    bool ok = bc_manifest_load(m, path);
+    remove(path);
+    return ok;
+}
+
+TEST(manifest_has_room_for_a_large_mod)
+{
+    static bc_manifest_t m;
+    ASSERT(load_many(&m, 451, 444, 1));
+    ASSERT_EQ_INT(m.dirs[0].file_count, 451);
+    ASSERT_EQ_INT(m.dirs[0].subdirs[0].file_count, 444);
+    ASSERT_EQ(m.dirs[0].files[450].name_hash, 451);
+    ASSERT_EQ(m.dirs[0].subdirs[0].files[443].name_hash, 444);
+    ASSERT(load_many(&m, 0, 9, 28));
+    ASSERT_EQ(m.dirs[0].subdirs[27].files[8].content_hash, 27008);
+    ASSERT(!load_many(&m, BC_MANIFEST_MAX_FILES + 1, 0, 0));
+    ASSERT(!load_many(&m, 0, BC_MANIFEST_MAX_SUB_FILES + 1, 1));
+    ASSERT(!load_many(&m, 0, 1, BC_MANIFEST_MAX_SUBDIRS + 1));
+    bc_manifest_free(&m);
+    ASSERT_EQ_INT(m.dir_count, 0);
+}
+
 TEST(manifest_refuses_a_path_too_long_to_keep)
 {
     static bc_manifest_t m;
@@ -276,6 +320,7 @@ TEST_MAIN_BEGIN()
     /* Manifest */
     RUN(manifest_load_vanilla);
     RUN(manifest_folders_in_folders_are_the_last_rounds);
+    RUN(manifest_has_room_for_a_large_mod);
     RUN(manifest_refuses_a_path_too_long_to_keep);
     RUN(manifest_dir_hashes);
     RUN(manifest_file_count);

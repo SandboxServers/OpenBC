@@ -840,6 +840,44 @@ TEST(a_captain_flies_at_the_speed_it_drew)
     }
 }
 
+/* A captain nearer than the range it drew opens out, and is told its ranges by
+ * its own banks and tubes. */
+TEST(a_captain_keeps_its_distance)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    s->torpedo = bc_registry_get_torpedo(&g_reg, s->cls, 0);
+    bot_mind_t mind;
+    bot_mind_init(&mind, 5, 0.0f);
+    said_t said = { 0, 0, 0 };
+    bot_self_t self = { 1.0f, { 1, 1, 1, 1, 1, 1 } };
+    static bot_contact_t c[3];
+    memset(c, 0, sizeof(c));
+    for (int i = 0; i < 3; i++) {
+        c[i].ship.object_id = bc_make_ship_id(i + 1);
+        c[i].ship.cls = s->cls;
+        c[i].ship.fwd = (bc_vec3_t){ 0, -1, 0 };
+        c[i].ship.up = (bc_vec3_t){ 0, 0, 1 };
+        c[i].hull = c[i].shields = 1.0f;
+        c[i].enemy = true;
+    }
+    c[0].ship.pos = bc_vec3_add(s->st.pos, bc_vec3_scale(s->st.fwd, 5.0f));
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT(s->phaser_range > 100.0f);             /* banks rated 60: 120 and more */
+    ASSERT(s->torpedo_range > 140.0f);            /* a photon steers that far */
+    mind.move = MOVE_SWEEP;
+    mind.move_sec = 0.0f;
+    mind.threat_sec = 0.0f;
+    bot_mind_tick(&mind, s, &self, c, 1, 0.05f, hear, &said);
+    ASSERT_EQ_INT(mind.move, MOVE_OPEN);
+    ASSERT(mind.range > 5.0f / 0.6f);
+    /* With ships crowding one side it leaves by the other. */
+    c[1].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 20.0f, 0.0f, 0.0f });
+    c[2].ship.pos = bc_vec3_add(s->st.pos, (bc_vec3_t){ 25.0f, 0.0f, 0.0f });
+    bot_mind_tick(&mind, s, &self, c, 3, 0.05f, hear, &said);
+    ASSERT(mind.away.x < 0.0f);
+}
+
 TEST(torpedoes_leave_one_tube_at_a_time)
 {
     ASSERT(load_ships());
@@ -2111,6 +2149,7 @@ TEST(a_bot_picks_what_its_sensors_show_or_have_identified)
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     ASSERT(GOES_FOR(2001.0f, 4.0f));            /* and ends */
     c.in_nebula = true;
+    c.nebula_sensors = 1.0f;
     ASSERT(!GOES_FOR(2001.0f, 0.1f));
     c.in_nebula = false;
     c.ship.cloaked = true;
@@ -2153,7 +2192,7 @@ TEST(a_captain_finishes_a_target_before_the_next)
             if (!finishes) continue;
             ASSERT(left == 0);
             /* Long out of reach, nobody else near, then back: it is still the one. */
-            for (int t = 0; t < 200; t++) TICK(300.0f, -300.0f, 300.0f);
+            for (int t = 0; t < 200; t++) TICK(400.0f, -400.0f, 400.0f);
             ASSERT(mind.target_id == first);
             TICK(50.0f, -50.0f, 60.0f);
             ASSERT(mind.target_id == first);
@@ -2503,6 +2542,48 @@ TEST(a_start_far_out_on_a_station_is_moved_off_it)
     ASSERT(farthest > 200.0f);
 }
 
+/* A station lies differently in every round. Its solid reaches well past the middles
+ * of its hull's cells, which the search outward measures from. */
+TEST(a_start_in_a_station_is_clear_of_it_however_it_lies)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    const bc_ship_class_t *cls = ship_named("Galaxy");
+    ASSERT(station != NULL && station->hull.known && cls != NULL);
+    bot_obstacle_t base;
+    memset(&base, 0, sizeof(base));
+    base.cls = station;
+    base.radius = bot_hull_reach(station);
+
+    u32 dice = 1;
+#define UNIT() ((dice = dice * 1103515245u + 12345u), \
+                (f32)(dice >> 16 & 0x7FFF) / 16383.5f - 1.0f)
+    int touching = 0;
+    for (int n = 0; n < 3000; n++) {
+        bc_vec3_t fwd, up, off;
+        do {
+            fwd.x = UNIT(); fwd.y = UNIT(); fwd.z = UNIT();
+        } while (bc_vec3_len(fwd) > 1.0f || bc_vec3_len(fwd) < 0.1f);
+        fwd = bc_vec3_normalize(fwd);
+        do {
+            up.x = UNIT(); up.y = UNIT(); up.z = UNIT();
+            up = bc_vec3_sub(up, bc_vec3_scale(fwd, bc_vec3_dot(up, fwd)));
+        } while (bc_vec3_len(up) < 0.1f);
+        base.fwd = fwd;
+        base.up = bc_vec3_normalize(up);
+        /* A place in whole units, as told, for a station that is not at one. */
+        off.x = UNIT() * 0.5f; off.y = UNIT() * 0.5f; off.z = UNIT() * 0.5f;
+
+        bc_vec3_t at = bot_start_clear(off, bot_hull_reach(cls), &base, 1);
+        /* As a new ship lies. */
+        bc_hull_pose_t own = { cls, at, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+        bc_hull_pose_t its = { station, base.pos, base.fwd, base.up };
+        if (bc_hulls_touch(&own, &its, NULL)) touching++;
+    }
+#undef UNIT
+    ASSERT(touching == 0);
+}
+
 /* In a new round a station is somewhere else, and may be where a bot was told to
  * appear: it died of that again and again, all round. */
 TEST(a_bot_told_to_appear_inside_a_station_appears_outside_it)
@@ -2611,6 +2692,7 @@ TEST_MAIN_BEGIN()
     RUN(every_manoeuvre_begun_is_told_once);
     RUN(a_run_without_torpedoes_turns_away_when_it_arrives);
     RUN(a_mind_is_the_same_from_the_same_seed);
+    RUN(a_captain_keeps_its_distance);
     RUN(every_ship_fights_and_says_only_what_a_client_says);
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
@@ -2633,6 +2715,7 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_start_in_a_station_is_clear_of_it_however_it_lies);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(a_start_far_out_on_a_station_is_moved_off_it);
     RUN(phasers_are_held_like_a_stock_client);

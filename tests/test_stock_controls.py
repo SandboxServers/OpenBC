@@ -1259,6 +1259,19 @@ def checks(verdicts, by_scene):
           compare("deaths", points(1440), points(1685), low[1], *high), MATCHED)
     for name, about, want in RECORDS:
         check(name, compare("shields", SHIELDS, SHIELDS, about=about), want)
+    starts = lambda at: lambda i: {**record()(i), "game start ms": {"Host": [at + i]}}
+    check("games started apart, each at its own values, are alike",
+          compare("shields", SHIELDS, SHIELDS, about=starts(90000)), MATCHED)
+    check("and are not held against games started alike",
+          compare("shields", SHIELDS, SHIELDS,
+                  about=lambda i: starts(90000)(i) if i == 1 else record()(i)), NO_COMPARISON)
+    named = lambda i: {**record()(i), "game start ms": {"Host": [60000], "Alpha": [60000]}}
+    check("60000 named on purpose is no drawn start",
+          compare("shields", SHIELDS, SHIELDS,
+                  about=lambda i: named(i) if i == 1 else record()(i)), MATCHED)
+    ten = {"machine info": {"system": "Windows-10-x"}}
+    check("and leaves Windows 10 silent at alert 0",
+          stock_controls.silent_at_alert_0({**ten, **named(0)}), True)
     said = []
     compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
     check("what may differ is named", "not the same locale" in said[-1], True)

@@ -45,6 +45,7 @@ static bc_reliable_entry_t *make_entry(u8 type, u16 seq, int part, int parts,
     if (part >= 0) flags_len |= FLAG_PART;
 
     e->next = NULL;
+    e->unsent = true;
     e->first_ms = e->sent_ms = now_ms;
     e->wait_ms = BC_RELIABLE_WAIT_STEP_MS;
     e->seq = seq;
@@ -137,6 +138,23 @@ bool bc_reliable_ack(bc_reliable_queue_t *q, u16 seq, int part)
         }
     }
     return false;
+}
+
+/* The message whole, header with its number and part included. */
+static bool carries(const u8 *packet, int len, const bc_reliable_entry_t *e)
+{
+    for (int at = 2; at + e->len <= len; at++)
+        if (memcmp(packet + at, e->data, (size_t)e->len) == 0) return true;
+    return false;
+}
+
+void bc_reliable_on_wire(bc_reliable_queue_t *q, const u8 *packet, int len, u32 now_ms)
+{
+    for (bc_reliable_entry_t *e = q->first; e; e = e->next) {
+        if (!e->unsent || !carries(packet, len, e)) continue;
+        e->unsent = false;
+        e->first_ms = e->sent_ms = now_ms;
+    }
 }
 
 bc_reliable_entry_t *bc_reliable_due(const bc_reliable_queue_t *q,

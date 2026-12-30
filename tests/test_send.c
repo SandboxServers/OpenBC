@@ -1,0 +1,82 @@
+/* What counts as sent: only what left in a packet. A suite of its own because it
+ * sends over a socket, and the suites that do are not run on Windows. */
+
+#include "test_util.h"
+#include "openbc/log.h"
+#include "openbc/net.h"
+#include "openbc/server_send.h"
+#include "openbc/server_state.h"
+
+#include <string.h>
+
+/* Player 2 alone in the game, at an address of this computer. */
+static bool a_line_to_a_player(void)
+{
+    static bool open;
+    const u8 ip[4] = { 127, 0, 0, 1 }, port[2] = { 0, 9 };
+    u32 here;
+    memcpy(&here, ip, 4);
+    if (!open) open = bc_net_init() && bc_socket_open_at(&g_socket, here, 0);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[2].system_out);
+    bc_outbox_init(&g_peers.peers[2].outbox);
+    g_peers.peers[2].state = PEER_IN_GAME;
+    memcpy(&g_peers.peers[2].addr.ip, ip, 4);
+    memcpy(&g_peers.peers[2].addr.port, port, 2);
+    return open;
+}
+
+/* A server held up between queuing a message and sending it sends it once: the wait
+ * before it goes again runs from the sending, as in the original. */
+TEST(a_message_held_up_before_it_leaves_is_sent_once)
+{
+    ASSERT(a_line_to_a_player());
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    const u8 payload[2] = { 0x2C, 0 };
+    ASSERT(bc_queue_reliable(2, payload, 2));
+    q->first->first_ms = q->first->sent_ms = bc_ms_now() - 5000;     /* the hold-up */
+    const u32 again = g_stats.reliable_retransmits;
+    bc_resend_overdue(2, bc_ms_now());
+    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 0);
+    /* Unanswered, it does go again. */
+    bc_resend_overdue(2, bc_ms_now() + 5000);
+    ASSERT_EQ_INT((int)(g_stats.reliable_retransmits - again), 1);
+    bc_reliable_clear(q);
+}
+
+/* A message that finds the packet full flushes it and waits for the next one: it has
+ * not been sent, and neither has a part of a long one that is still to go. */
+TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
+{
+    ASSERT(a_line_to_a_player());
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    u8 payload[600] = { 0x2C };
+    for (int i = 0; i < 3; i++) ASSERT(bc_queue_reliable(2, payload, 200));
+    ASSERT_EQ_INT(q->count, 3);
+    ASSERT(!q->first->unsent && !q->first->next->unsent);
+    ASSERT(q->last->unsent);
+    bc_flush_peer(2);
+    ASSERT(!q->last->unsent);
+
+    bc_reliable_clear(q);
+    ASSERT(bc_queue_reliable(2, payload, 600));          /* two parts */
+    ASSERT_EQ_INT(q->count, 2);
+    ASSERT(!q->first->unsent);
+    ASSERT(q->last->unsent);
+    bc_flush_peer(2);
+    ASSERT(!q->last->unsent);
+
+    /* A packet the computer would not take has not left either. (No system sends on a
+     * closed socket; to port 0 Windows does.) */
+    bc_reliable_clear(q);
+    bc_socket_close(&g_socket);
+    ASSERT(bc_queue_reliable(2, payload, 2));
+    bc_flush_peer(2);
+    ASSERT(q->first->unsent);
+    bc_reliable_clear(q);
+}
+
+TEST_MAIN_BEGIN()
+    RUN(a_message_held_up_before_it_leaves_is_sent_once);
+    RUN(what_a_full_packet_leaves_behind_is_not_taken_for_sent);
+TEST_MAIN_END()

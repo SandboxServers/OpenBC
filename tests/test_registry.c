@@ -1456,6 +1456,112 @@ TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
     ASSERT(bc_ship_switch_system(&ship, cls, ship.subsys_obj_id[shield], true) >= 0);
 }
 
+/* Every mod counts its ships its own way: number 3 of one is no ship of another. */
+TEST(a_number_is_another_ship_in_another_mod)
+{
+    static const struct { const char *path, *third, *more; int hull; } MODS[] = {
+        { "test_registry_mod_a.json", "Heron", "{\"name\":\"Whale\",\"species_id\":29,\"hull_hp\":900}", 100 },
+        { "test_registry_mod_b.json", "Barge", "{\"name\":\"Wren\",\"species_id\":12,\"hull_hp\":5}", 700 },
+    };
+    for (int i = 0; i < 2; i++) {
+        FILE *f = fopen(MODS[i].path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"timings\":{\"cloak_seconds\":%d},\"ships\":[{\"name\":\"%s\",\"species_id\":3,"
+                "\"hull_hp\":%d},%s]}", i + 5, MODS[i].third, MODS[i].hull, MODS[i].more);
+        fclose(f);
+    }
+    static bc_game_registry_t reg;
+    static const int ORDER[] = { 0, 1, 2, 0, 2, 1 };    /* 2: the original game */
+    int right = 0;
+    for (int k = 0; k < 6; k++) {
+        int m = ORDER[k];
+        bc_registry_free(&reg);
+        bool ok = m < 2 ? bc_registry_load(&reg, MODS[m].path)
+                        : bc_registry_load_dir(&reg, "data/vanilla-1.1");
+        const bc_ship_class_t *third = ok ? bc_registry_find_ship(&reg, 3) : NULL;
+        bool whale = bc_registry_find_ship(&reg, 29) != NULL;
+        if (!third) continue;
+        if (m < 2) right += !strcmp(third->name, MODS[m].third) &&
+                            (int)third->hull_hp == MODS[m].hull &&
+                            (int)third->cloak_time == m + 5 && whale == (m == 0);
+        else right += !strcmp(third->name, "Galaxy") && third->cloak_time == 0.0f && !whale;
+    }
+    bc_registry_free(&reg);
+    remove(MODS[0].path);
+    remove(MODS[1].path);
+    ASSERT_EQ_INT(right, 6);
+}
+
+TEST(a_mods_timings_come_from_its_data)
+{
+    /* Stock data has none: all as the original does it. */
+    bc_game_registry_t reg = { 0 };
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    ASSERT(reg.burn_least == 5.0f && reg.burn_more == 10.0f);
+    for (int i = 0; i < reg.ship_count; i++) {
+        ASSERT(reg.ships[i].cloak_time == 0.0f && reg.ships[i].cloak_shield_delay == 0.0f);
+        ASSERT_EQ(reg.ships[i].torpedo_ms, 300);
+        ASSERT_EQ(reg.ships[i].torpedo_burst, 8);
+    }
+    bc_registry_free(&reg);
+
+    const char *path = "test_registry_timings.json";
+    static const char *const TIMES[] = { "61", "\"1.5\"", "null", "true", "1.5" };
+    for (int i = 0; i < 5; i++) {
+        bool bad = i < 4;
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"timings\":{\"cloak_seconds\":%s,\"shields_after_cloak_seconds\":0,"
+                   "\"wreck_burns_seconds\":3,\"wreck_burns_longer_seconds\":0},"
+                   "\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,"
+                   "\"subsystems\":[{\"name\":\"Many\",\"type\":\"torpedo_tube\","
+                   "\"max_condition\":10,\"max_ready\":12,\"reload_delay\":2}]}],"
+                   "\"projectiles\":[]}", TIMES[i]);
+        fclose(f);
+        bool loaded = bc_registry_load(&reg, path);
+        remove(path);
+        ASSERT_EQ(loaded, !bad);
+        if (bad) continue;
+        ASSERT(reg.burn_least == 3.0f && reg.burn_more == 0.0f);
+        ASSERT_EQ(reg.ships[0].torpedo_burst, 12);
+        ASSERT_EQ(reg.ships[0].torpedo_ms, 166);
+
+        bc_ship_state_t ship;
+        bc_ship_init(&ship, &reg.ships[0], 0, 1, 0, 0);
+        ship.cloak_state = BC_CLOAK_DECLOAKING;
+        ship.cloak_timer = 0.1f;
+        ASSERT(ship.cloak_time == 1.5f);
+        bc_cloak_tick(&ship, 1.0f, 0.2f);
+        ASSERT_EQ(ship.cloak_state, BC_CLOAK_DECLOAKED);
+        ASSERT(ship.shield_delay_timer > 0.0f && ship.shield_delay_timer < 0.01f);
+        ship.cloak_state = BC_CLOAK_CLOAKED;
+        bc_cloak_tick(&ship, 0.0f, 0.1f);       /* no power: it comes out */
+        ASSERT(ship.cloak_timer == 1.5f);
+    }
+    bc_registry_free(&reg);
+}
+
+TEST(tubes_that_hold_too_many_are_counted_to_255)
+{
+    const char *path = "test_registry_tubes.json";
+    FILE *f = fopen(path, "w");
+    ASSERT(f != NULL);
+    fputs("{\"ships\":[{\"name\":\"Mine\",\"species_id\":1,\"hull_hp\":100,\"subsystems\":[", f);
+    for (int i = 0; i < 4; i++)
+        fprintf(f, "%s{\"name\":\"Tube %d\",\"type\":\"torpedo_tube\",\"max_condition\":10,"
+                   "\"max_ready\":%s,\"reload_delay\":2}", i ? "," : "", i,
+                i < 2 ? "2147483647" : "1e30");
+    fputs("]}],\"projectiles\":[]}", f);
+    fclose(f);
+    bc_game_registry_t reg = { 0 };
+    bool loaded = bc_registry_load(&reg, path);
+    remove(path);
+    ASSERT(loaded);
+    ASSERT_EQ(reg.ships[0].torpedo_burst, 255);
+    ASSERT_EQ(reg.ships[0].torpedo_ms, 10);
+    bc_registry_free(&reg);
+}
+
 TEST(a_part_of_itself_is_refused)
 {
     static const char *const data =
@@ -1567,6 +1673,9 @@ TEST_MAIN_BEGIN()
     RUN(repair_no_duplicates);
     RUN(disabled_is_below_the_threshold_or_every_part);
     RUN(a_disabled_cloak_drops_and_no_shields_while_cloaked);
+    RUN(a_number_is_another_ship_in_another_mod);
+    RUN(a_mods_timings_come_from_its_data);
+    RUN(tubes_that_hold_too_many_are_counted_to_255);
     RUN(a_part_of_itself_is_refused);
     RUN(engines_with_every_pod_gone_are_off);
 TEST_MAIN_END()

@@ -130,6 +130,16 @@ build in `build`:
 
 The text says what was wrong in the past tense once it is fixed, and what is still to do.
 
+## The reference pilot
+
+The pilot and clock helper that originals are flown with change only after a proof against
+the originals on disk. 29 Dec: pilot `2c7f5ce82c46` with helper `e14a807ebcf1`, 3 originals
+each of deaths, ram, repairs and cloaks, all 12 matched those of `d4bc5c6c4127`. **What that
+leaves open: with 3 runs a scene, a difference that shows in fewer than about 42 % of games
+could have been missed**, and nothing was tried outside those four scenes. A helper's mark
+differs from one build to the next, so runs that are to be held against each other are flown
+with the same built files.
+
 ## A person in the pilot's place (LAB-04)
 
 Three runs with the pilot, then one with a person at Alpha's window, all on the original

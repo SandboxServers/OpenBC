@@ -774,7 +774,7 @@ void bc_handle_checksum_response(int peer_slot,
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */
-        bc_checksum_resp_t resp;
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             /* Full hex dump for debugging */
             int dump_len = msg->payload_len < 128 ? msg->payload_len : 128;
@@ -838,7 +838,7 @@ void bc_handle_checksum_response(int peer_slot,
                   peer_slot, round, msg->payload_len);
     } else {
         /* Parse and validate against manifest */
-        bc_checksum_resp_t resp;
+        static bc_checksum_resp_t resp;     /* 266 KB */
         if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
             LOG_WARN("handshake", "slot=%d round %d parse error (len=%d)",
                      peer_slot, round, msg->payload_len);
