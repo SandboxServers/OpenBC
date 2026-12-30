@@ -19074,5 +19074,85 @@
      }
     ]
    }
+  ],
+  "freshrounds": [
+   {
+    "version": 1,
+    "about": "Two round ends by a six-minute limit with thirteen captains and --fresh-music, then six minutes of the third round. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 3,
+     "captains": 13,
+     "fresh music": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {
+      "time": 6
+     },
+     "restart after": 20
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 30,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait until the round is over",
+      "watch": 480,
+      "answer": "over",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 30,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait until the round is over",
+      "watch": 480,
+      "answer": "over",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 360,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
