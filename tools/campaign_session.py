@@ -9,8 +9,10 @@ stock client looking on, on our server or the original's.
 A session is three hours (--hours for a shorter one, to fill a gap). The server follows
 from host and session number: of nine sessions a host flies six on ours and three on the
 original, and hosts start the cycle at different places. In half of those on ours, some of
-the captains are the server's own (--captains). session.json says what each client that
-looked on was sent of torpedoes and beams ("shots shown"). --plan prints that as one line of JSON and flies nothing.
+the captains are the server's own (--captains), and in half of those on ours, drawn apart,
+a client that has been in 2000 shots is sent others' torpedoes and bolts by name
+(--named-shots-after). session.json says which of these a session had, and what each client
+that looked on was sent of torpedoes and beams ("shots shown"). --plan prints that as one line of JSON and flies nothing.
 
 PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
 watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
@@ -37,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import long_run                                           # noqa: E402
 
 HOURS = 3
+NAMED_AFTER = 2000      # shots, in the sessions that have them sent by name
 SERVER_CAPTAINS = 4     # of the ships: the server's own, in the sessions that have them
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
@@ -114,16 +117,18 @@ def seen(out):
 
 def shots(out):
     """The torpedoes and beams each client that looked on was sent (the game's messages 25
-    and 26), so that a lost one can be held against its count."""
+    and 26, and 2: a torpedo or bolt by name), so that a lost one can be held against its
+    count."""
     got = {}
     for pattern in ("watcher*.log", "second*.log"):
         for name in sorted(glob.glob(os.path.join(out, pattern))):
-            count = {"torpedoes": 0, "beams": 0}
+            count = {"torpedoes": 0, "torpedoes by name": 0, "beams": 0}
+            kinds = {"25": "torpedoes", "2": "torpedoes by name", "26": "beams"}
             with open(name, encoding="latin-1") as f:
                 for line in f:
                     field = line.rstrip("\n").split("\t")
-                    if len(field) > 3 and field[2] == "message" and field[3] in ("25", "26"):
-                        count["torpedoes" if field[3] == "25" else "beams"] += 1
+                    if len(field) > 3 and field[2] == "message" and field[3] in kinds:
+                        count[kinds[field[3]]] += 1
             got[os.path.basename(name)] = count
     return got
 
@@ -201,6 +206,9 @@ def main(argv=None):
     own = SERVER_CAPTAINS if server == "ours" and \
         zlib.crc32(f"captains {a.host}:{a.session}".encode()) % 2 == 0 else 0
     facts["server captains"] = own
+    named = server == "ours" and \
+        zlib.crc32(f"named {a.host}:{a.session}".encode()) % 2 == 0
+    facts["named shots after"] = NAMED_AFTER if named else None
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -239,6 +247,8 @@ def main(argv=None):
         options += ["--apart", "0"]
     if own:
         options += ["--server-captains", str(own)]
+    if named:
+        options += ["--named-shots-after", str(NAMED_AFTER)]
     if a.bare:
         if server != "original":
             print("cannot start: --bare is of the original's server")
