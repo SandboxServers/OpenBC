@@ -232,11 +232,9 @@ void bc_throw_out(int slot)
 {
     if (slot < 1 || slot >= BC_MAX_PLAYERS) return;
     /* The others hear of it too, and take the player off their lists. */
-    const u8 boot[2] = { BC_BOOT_BY_HOST, (u8)bc_player_id_of(&g_player_ids, slot) };
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (i != slot && g_peers.peers[i].state >= PEER_WAITING)
-            bc_queue_system(i, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot));
-    }
+            bc_tell_thrown_out(i, slot, BC_BOOT_BY_HOST);
     bc_boot_peer(slot, BC_BOOT_BY_HOST);
 }
 
