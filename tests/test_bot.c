@@ -2542,6 +2542,45 @@ TEST(a_start_far_out_on_a_station_is_moved_off_it)
     ASSERT(farthest > 200.0f);
 }
 
+/* A captain comes back at its own place, where another ship may be by then. */
+TEST(a_start_keeps_clear_of_the_ships_there)
+{
+    ASSERT(load_ships());
+    const bc_ship_class_t *cls = ship_named("Warbird");
+    ASSERT(cls != NULL);
+    f32 reach = bot_hull_reach(cls);
+    bc_vec3_t home = { -5.0f, 0.0f, 35.0f };
+    bot_obstacle_t ship[120];
+    memset(ship, 0, sizeof(ship));
+    for (int i = 0; i < 120; i++) {
+        ship[i].cls = cls;
+        ship[i].radius = reach;
+    }
+
+    ship[0].pos = (bc_vec3_t){ 1000.0f, 0.0f, 35.0f };          /* nobody near */
+    ASSERT(bc_vec3_dist(bot_start_clear(home, reach, ship, 1), home) == 0.0f);
+
+    ship[0].pos = (bc_vec3_t){ 1.6f, 0.0f, 35.0f };             /* 6.6 units away */
+    ship[1].pos = (bc_vec3_t){ 27.0f, 0.0f, 35.0f };
+    bc_vec3_t at = bot_start_clear(home, reach, ship, 2);
+    for (int i = 0; i < 2; i++)
+        ASSERT(bc_vec3_dist(at, ship[i].pos) >= 2.0f * reach);
+    ASSERT(bc_vec3_dist(at, home) < 100.0f);
+
+    /* Ships all over: still a place, no worse than where it was to be. */
+    for (int i = 0; i < 120; i++)
+        ship[i].pos = (bc_vec3_t){ home.x + (f32)(i % 5 - 2) * reach,
+                                   home.y + (f32)(i / 5 % 5 - 2) * reach,
+                                   home.z + (f32)(i / 25 - 2) * reach };
+    at = bot_start_clear(home, reach, ship, 120);
+    f32 before = 1.0e9f, after = 1.0e9f;
+    for (int i = 0; i < 120; i++) {
+        before = fminf(before, bc_vec3_dist(home, ship[i].pos));
+        after = fminf(after, bc_vec3_dist(at, ship[i].pos));
+    }
+    ASSERT(after >= before);
+}
+
 /* A station lies differently in every round. Its solid reaches well past the middles
  * of its hull's cells, which the search outward measures from. */
 TEST(a_start_in_a_station_is_clear_of_it_however_it_lies)
@@ -2715,6 +2754,7 @@ TEST_MAIN_BEGIN()
     RUN(hulls_meet_as_hulls);
     RUN(an_attacker_comes_close_to_a_stations_hull);
     RUN(a_ship_at_rest_by_a_station_fires_on_it);
+    RUN(a_start_keeps_clear_of_the_ships_there);
     RUN(a_start_in_a_station_is_clear_of_it_however_it_lies);
     RUN(a_bot_told_to_appear_inside_a_station_appears_outside_it);
     RUN(a_start_far_out_on_a_station_is_moved_off_it);

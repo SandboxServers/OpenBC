@@ -165,8 +165,10 @@ bool bot_ship_volley_ready(const bot_ship_t *s);
 f32 bot_hull_reach(const bc_ship_class_t *cls);
 
 /* Where a ship of this reach is to appear when it was to appear at start: there, unless
- * that is within a station's hull or too close to it. Then straight outward from the
- * station, to where it is clear of the hull and of every other ship. */
+ * that is within a station's hull or too close to it, or too close to another ship. From
+ * a station it goes straight outward, to where it is clear of the hull; from ships, to
+ * the nearest place around that none is at. Where every place looked at is taken, the
+ * one with the most room of them. */
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count);
 
