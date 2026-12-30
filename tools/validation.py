@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The stock parity checks: what is left to prove, and what proves the rest.
 
-    python tools/validation.py report     write STATUS.md and CHECKLIST.md
+    python tools/validation.py report     write STATUS.md, CHECKLIST.md and the pages of the checks
+    python tools/validation.py standing   first ask what still holds (the lab PC), then write them
     python tools/validation.py check      are the records sound, and those pages current?
     python tools/validation.py stale REF  which rules rest on source that has changed
     python tools/validation.py digest REF Class::Function[;...]
@@ -39,6 +40,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scenes                                               # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+import validation_pages                                     # noqa: E402
+
 HOME = os.path.join(ROOT, "docs", "validation")
 REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
              "778bb718cd1e3850c5301c3af0ae8d32cd72e02c/src/game/")
@@ -166,6 +169,38 @@ def summary_problems(check, ids):
 
 # Runs from this day on say which commit of ours they were flown with
 COMMIT_FROM = "2026-12-29"
+
+
+def release_problems(releases, checks):
+    """releases.csv: one row for each check of a release, written by validation_pages.py."""
+    wrong, seen, commits = [], set(), {}
+    ids = {c["id"] for c in checks}
+    for r in releases:
+        where = f"releases.csv {r.get('release')} {r.get('check')}"
+        if None in r or any(v is None for v in r.values()) or set(r) != set(validation_pages.COLUMNS):
+            wrong.append(f"{where}: its columns are not {', '.join(validation_pages.COLUMNS)}")
+            continue
+        if (r["release"], r["check"]) in seen:
+            wrong.append(f"{where}: twice")
+        seen.add((r["release"], r["check"]))
+        if r["check"] not in ids:
+            wrong.append(f"{where}: no such check")
+        # the status of the release, not of today: a check may be reopened later
+        if r["status"] not in validation_pages.CLOSED:
+            wrong.append(f"{where}: {r['status']!r} is not a closed status")
+        if not re.fullmatch(r"[0-9a-f]{12}", r["claim"]):
+            wrong.append(f"{where}: claim {r['claim']!r} is not the 12 hex digits validation_pages writes")
+        if r["standing"] != "holds":
+            wrong.append(f"{where}: standing is {r['standing']!r}, not holds")
+        if not re.fullmatch(r"[0-9a-f]{12}", r["commit"]):
+            wrong.append(f"{where}: commit {r['commit']!r} is not 12 hex digits")
+        elif commits.setdefault(r["release"], r["commit"]) != r["commit"]:
+            wrong.append(f"{where}: a release has one commit")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["date"]):
+            wrong.append(f"{where}: date {r['date']!r} is not YYYY-MM-DD")
+        if r["status"] == "Matched" and not r["recorded_proof"].strip():
+            wrong.append(f"{where}: a matched check names its recorded proof")
+    return wrong
 
 
 def git(*words):
@@ -540,7 +575,7 @@ def main():
     if command == "digest" and len(rest) == 2:
         print(source_digest(rest[0], rest[1]) or "not found")
         return 0
-    if command not in ("report", "check") or rest:
+    if command not in ("report", "check", "standing") or rest:
         sys.exit(__doc__)
     checks, runs = load("checks.csv"), load("runs.csv")
     closures = load("closures.csv")
@@ -553,11 +588,12 @@ def main():
         return 1
     wrong = problems(checks, runs, closures=closures)
     wrong += rule_problems(rules, checks, runs, closures)
+    wrong += release_problems(validation_pages.table("releases.csv"), checks)
     pages = {"STATUS.md": status_page(checks, runs, closures, rules),
              "CHECKLIST.md": checklist_page(checks)}
     for name, text in pages.items():
         path = os.path.join(HOME, name)
-        if sys.argv[1] == "report":
+        if command != "check":
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
             continue
@@ -568,6 +604,16 @@ def main():
             current = False
         if not current:
             wrong.append(f"{name} is out of date: run tools/validation.py report")
+    # the pages of the checks: written after STATUS.md, held against the records
+    if command == "standing":
+        validation_pages.refresh()
+    if command != "check":
+        validation_pages.write_pages()
+    else:
+        old = validation_pages.out_of_date()
+        if old:
+            wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
+                         "run tools/validation.py report")
     for line in wrong:
         print(line)
     cannot = collections.defaultdict(list)     # one line for each reason, not for each run

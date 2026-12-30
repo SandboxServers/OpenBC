@@ -105,6 +105,7 @@ def main():
     with mock.patch.dict(os.environ, {"OPENBC_MOD": ""}):
         untold_argv = mods.tag()
     keys = next(r["n"] for r in modded if r["event"] == "ship.systems")
+    numbered = [r["n"].get("species") for r in rows + modded if r["event"] == "ship.state"]
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "alpha.log"), "w", newline="\n") as f:
             f.write("0\t104.000\tpower\t8.0\tAlpha\t100.0\t50.0\t900.0\t400.0\n")
@@ -117,6 +118,8 @@ def main():
         check("a modded flight says the mod's name and version, and none of its texts",
               texts == [("producer.start", "from", "pilot log"), ("producer.start", "mod", "A Mod 1.0")]
               and "system1" in keys and "Impulse Engines" not in keys),
+        check("a ship's state from the original says its species number, a mod's too",
+              numbered == [9, 9]),
         check("the flight's record names the scene", rows[0]["scene"] == "controls"),
         check("a power line is told as ours is",
               len(power) == 1 and power[0]["n"]["main"] == 100.0

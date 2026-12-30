@@ -608,6 +608,20 @@ class Farm(lane.SchedulerLane):
         return (job.get("server") == "stock") + (2 if job.get("other") == "client" else 1) \
             + bool(record.get("third"))
 
+    def quiet_most(self, worker, job, leased, evidence=False):
+        """The most that may fly beside: what each quiet rule in force says, none if none is."""
+        limits = wire.read_json(self.path("beside.json"), {}).get(worker) or {}
+        flying = [r["job"] for r in leased]
+        scenes = limits.get("scenes", {})
+        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
+        if "drawn" in limits and any(j.get("draw") for j in [job, *flying]):
+            most.append(limits["drawn"])
+        # Drawn evidence flies quiet, from start to end: it takes no more beside it either.
+        if (evidence and job.get("draw")) or any(r["job"].get("draw") and self.evidence(r)
+                                                 for r in leased):
+            most.append(QUIET_BESIDE)
+        return most
+
     def room(self, worker, job, third=False, pinned=False, evidence=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
         {machine: {"drawn": N, "scenes": {scene: N}, "games": N}}, the most fights that may
@@ -630,13 +644,7 @@ class Farm(lane.SchedulerLane):
                 > limits["games"]:
             return False, False     # a smaller one may still fit
         scenes = limits.get("scenes", {})
-        most = [scenes[j.get("scene")] for j in [job, *flying] if j.get("scene") in scenes]
-        if "drawn" in limits and any(j["draw"] for j in [job, *flying]):
-            most.append(limits["drawn"])
-        # Drawn evidence flies quiet, from start to end: it takes no more beside it either.
-        if (evidence and job["draw"]) or any(r["job"].get("draw") and self.evidence(r)
-                                             for r in leased):
-            most.append(QUIET_BESIDE)
+        most = self.quiet_most(worker, job, leased, evidence)
         # An undrawn fight is evidence only beside as many as the machine was judged with,
         # at its speed.
         # A pinned one is how more gets shown, so it goes as it was asked.

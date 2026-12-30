@@ -117,11 +117,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* Stock BC emits a fixed MissionInit playerLimit byte (0x08).
- * This value is protocol-facing and does not mirror GameSpy maxplayers. */
+/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
+ * or the server's own where it takes more, as the original's host sends its own. */
 static int bc_mission_init_total_slots(void)
 {
-    return BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers > BC_MISSION_INIT_PLAYER_LIMIT
+        ? g_info.maxplayers : BC_MISSION_INIT_PLAYER_LIMIT;
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -149,19 +150,16 @@ static const char *object_owner_name(i32 object_id)
     return peer_name(peer_slot);
 }
 
-/* Find the peer that owns an object_id. Returns peer_slot or -1.
- * bc_object_id_to_slot() returns game_slot (0-based from Settings).
- * peer_slot = game_slot + 1 because peers[0] is the dedi server. */
+/* The seat, the base's among them, whose ship in play has this very number, or -1. The
+ * original looks every number up as it is: a lost ship's names nothing, never the seat's
+ * next one. */
 int find_peer_by_object(i32 object_id)
 {
-    int own = bc_server_ship_slot(object_id);
-    if (own >= 0) return own;
-    int game_slot = bc_object_id_to_slot(object_id);
-    if (game_slot < 0) return -1;
-    int peer_slot = game_slot + 1;
-    if (peer_slot >= BC_MAX_PLAYERS) return -1;
-    if (!g_peers.peers[peer_slot].has_ship) return -1;
-    return peer_slot;
+    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (p->has_ship && p->ship.object_id == object_id) return i;
+    }
+    return -1;
 }
 
 /* A lost ship while it burns down. */
@@ -1087,7 +1085,8 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
         if (i != slot && g_peers.peers[i].state >= PEER_IN_GAME)
             g_wrecks[slot].told |= 1u << i;
 
-    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_DATA("class", cls->name), TEL_S("why", why),
+    TEL("ship.lost", slot, TEL_OTHER(killer_slot), TEL_S("class", cls->name), TEL_S("why", why),
+        TEL_N("species", cls->species_id),
         TEL_N("object", peer->ship.object_id), TEL_N("burns_s", seconds),
         TEL_N("x", peer->ship.pos.x), TEL_N("y", peer->ship.pos.y), TEL_N("z", peer->ship.pos.z));
     peer->has_ship = false;
@@ -1980,7 +1979,7 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
 
     int target_slot = find_hit_ship(cev->target_object_id);
     int source_slot = cev->source_object_id != 0
-                    ? find_peer_by_object(cev->source_object_id) : -1;
+                    ? find_hit_ship(cev->source_object_id) : -1;
     if (target_slot < 0) return "ignored: unknown ship";
 
     const bc_ship_state_t *ship = &g_peers.peers[target_slot].ship;
@@ -2043,7 +2042,7 @@ static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
     int slots[2];
     f32 hull[2] = { 0.0f, 0.0f }, shields[2] = { 0.0f, 0.0f };
     for (int i = 0; i < 2; i++) {
-        slots[i] = ids[i] != 0 ? find_peer_by_object(ids[i]) : -1;
+        slots[i] = ids[i] != 0 ? find_hit_ship(ids[i]) : -1;
         if (slots[i] < 0) continue;
         hull[i] = g_peers.peers[slots[i]].ship.hull_hp;
         shields[i] = total_shields(&g_peers.peers[slots[i]].ship);
@@ -3127,7 +3126,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
-         * Byte[1] is stock's fixed player-limit byte (0x08). */
+         * Byte[1] is the player limit. */
         u8 mi[32];
         i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
         int total_slots = bc_mission_init_total_slots();

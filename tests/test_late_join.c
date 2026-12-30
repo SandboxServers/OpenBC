@@ -1241,9 +1241,9 @@ TEST(the_servers_own_numbers_never_meet)
         for (int i = 0; i < BC_MAX_TORPEDOES; i++)
             ASSERT(!bc_server_ships_owns(BC_LATE_TORPEDO_IDS + i));
     }
-    /* No player's range has them. */
+    /* They are in the last seat's range, where nobody sits on a server of 15. */
     for (int i = 0; i < BC_MAX_TORPEDOES; i++)
-        ASSERT_EQ(bc_object_id_to_slot(BC_LATE_TORPEDO_IDS + i), -1);
+        ASSERT_EQ(bc_object_id_to_slot(BC_LATE_TORPEDO_IDS + i), BC_CLIENT_SEATS - 1);
     base->has_ship = false;
     mission1();
 }
