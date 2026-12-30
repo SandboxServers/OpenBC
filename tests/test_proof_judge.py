@@ -162,6 +162,12 @@ def test_paired_only():
     steps = [{"alpha": {"ships": {"Beta": {"hull": "90", "shields": "1,2"}}}}]
     seen = grader.health(grader.even_shields(steps)[0]["alpha"])
     assert seen == {"Beta's hull": 90.0, "Beta's shield 0": 100.0, "Beta's shield 1": 100.0}
+    hits = {"steps": [{"do": "fire", "events": ["Beta shield 1 falls"]}]}
+    hull = {"steps": [{"do": "ram", "events": ["Beta hull holds"]}]}
+    assert grader.paired_verdict(grader.MATCHED, "nosuch", hits) == grader.INCONCLUSIVE
+    assert grader.paired_verdict(grader.MATCHED, "shieldraise", hull) == grader.INCONCLUSIVE
+    assert grader.paired_verdict(grader.MATCHED, "nosuch", hull) == grader.MATCHED
+    assert grader.paired_verdict(grader.DIFFERENT, "nosuch", hits) == grader.DIFFERENT
     with tempfile.TemporaryDirectory() as root:
         runs = []
         for n, machine in enumerate(("this-pc", "laptop-drawn")):

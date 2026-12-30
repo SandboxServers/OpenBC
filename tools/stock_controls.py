@@ -2389,6 +2389,20 @@ def without_shields(rules):
             if rule.get("events") else rule for rule in rules]
 
 
+def about_shields(name, scene):
+    """Whether a scene measures shields: by its name, or by what a step expects of them."""
+    kept_back = (KINDS.get(name) or {}).get("kept back") or {}
+    events = [e for rule in scene["steps"] for e in rule.get("events", [])]
+    return "shield" in name or any(
+        "shield" in e for e in events + [e for each in kept_back.values() for e in each])
+
+
+def paired_verdict(verdict, name, scene):
+    """What a comparison without shield values may say: no match where the scene is about
+    them, for that would pass what was never looked at."""
+    return INCONCLUSIVE if verdict == MATCHED and about_shields(name, scene) else verdict
+
+
 def even_shields(steps):
     """A run whose shields all read full, so that no run differs from another by them and
     none lacks them."""
@@ -2621,7 +2635,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
         if x and (why := untrusted(x, run, paired=True)):
             return refuse(f"{why} in {run}")
     lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
-    if lone and len({x.get("machine") for x in about}) > 1:
+    if lone and len({x.get("machine") for x in about if x}) > 1:
         return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
                       "same machine")
     for key in ALIKE_RUNS:
@@ -2826,6 +2840,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     notes = list(in_groups.values())
     if lone:
         notes.append(f"{about[-1].get('machine')}, same machine; shield values not compared")
+        held = paired_verdict(verdict, (name or about[0]["scene"]).split()[0], scene)
+        if held != verdict:
+            verdict = held
+            notes.append("the scene is about shields, which were not looked at: no match")
         if verdict in (DIFFERENT, TO_CONFIRM):
             notes.append("on this machine a difference is a lead: the check stays open")
     if open_ones:
