@@ -36,7 +36,7 @@ services:
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-dm:/var/log/openbc"]
     command: ["-p", "${OPENBC_PORT_DM:-22101}", "-n", "OpenBC Dedi | 1.1 | DM", "-m", "Multiplayer.Episode.Mission1.Mission1",
               "--max", "9", "--captains", "8"]
-    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DM:-22101}:${OPENBC_PORT_DM:-22101}/udp"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DM:-22101}:${OPENBC_PORT_DM:-22101}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DM:-22211}:22200/tcp"]
     healthcheck: &health
       test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_DM:-22101}"]
       interval: ${OPENBC_HEALTH_INTERVAL:-30s}
@@ -48,21 +48,21 @@ services:
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-tdm:/var/log/openbc"]
     command: ["-p", "${OPENBC_PORT_TDM:-22102}", "-n", "OpenBC Dedi | 1.1 | TDM", "-m", "Multiplayer.Episode.Mission2.Mission2",
               "--max", "9", "--captains", "8"]
-    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDM:-22102}:${OPENBC_PORT_TDM:-22102}/udp"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDM:-22102}:${OPENBC_PORT_TDM:-22102}/udp", "127.0.0.1:${OPENBC_RCON_PORT_TDM:-22212}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_TDM:-22102}"] }
   uvn:
     <<: *server
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-uvn:/var/log/openbc"]
     command: ["-p", "${OPENBC_PORT_UVN:-22103}", "-n", "OpenBC Dedi | 1.1 | UVN", "-m", "Multiplayer.Episode.Mission3.Mission3",
               "--max", "9", "--captains", "8"]
-    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVN:-22103}:${OPENBC_PORT_UVN:-22103}/udp"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVN:-22103}:${OPENBC_PORT_UVN:-22103}/udp", "127.0.0.1:${OPENBC_RCON_PORT_UVN:-22213}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_UVN:-22103}"] }
   def:
     <<: *server
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-def:/var/log/openbc"]
     command: ["-p", "${OPENBC_PORT_DEF:-22104}", "-n", "OpenBC Dedi | 1.1 | DEF", "-m", "Multiplayer.Episode.Mission5.Mission5",
               "--max", "9", "--captains", "8"]
-    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DEF:-22104}:${OPENBC_PORT_DEF:-22104}/udp"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DEF:-22104}:${OPENBC_PORT_DEF:-22104}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DEF:-22214}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_DEF:-22104}"] }
 
 volumes:

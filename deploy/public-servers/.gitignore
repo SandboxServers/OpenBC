@@ -1,4 +1,5 @@
 .env
 .env.new
 telemetry.env
+rcon.secret
 firewall.env

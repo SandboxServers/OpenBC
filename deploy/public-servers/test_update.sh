@@ -1,0 +1,84 @@
+#!/bin/sh
+# update.sh tells players and waits for their round's end, and changes nothing where it cannot
+# tell them. Docker and the servers are stand-ins.   sh test_update.sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+t=$(mktemp -d)
+trap 'rm -rf "$t"' EXIT
+mkdir "$t/bin" "$t/s"
+cp "$here/update.sh" "$here/rollback.sh" "$t/"
+# The stand-ins keep what is true in files under $t/s:
+#   img-<service>     the image it runs          people-<service>  how many people
+#   ends-<service>    status asks until its round has ended         norcon  no administration
+cat > "$t/bin/docker" <<'D'
+#!/bin/sh
+s=$STATE
+case "$1 $2" in
+    "image inspect") exit 0 ;;
+    "compose ps") [ -f "$s/img-$4" ] && echo "id-$4"; exit 0 ;;
+    "inspect -f") cat "$s/img-${4#id-}" ;;
+    "compose exec")
+        case "$5" in
+            cat) [ -f "$s/norcon" ] && exit 1; echo a-secret-of-sixteen-bytes ;;
+            *) cat "$s/people-$4" ;;
+        esac ;;
+    "compose up") echo "openbc-server:$OPENBC_TAG" > "$s/img-$4"; echo "up $4" >> "$s/log" ;;
+    *) echo "stand-in docker: $*" >&2; exit 9 ;;
+esac
+D
+cat > "$t/bin/python3" <<'P'
+#!/bin/sh
+# python3 rcon.py --port N command...
+s=$STATE
+port=$3
+shift 3
+case $port in 22211) n=dm ;; 22212) n=tdm ;; 22213) n=uvn ;; 22214) n=def ;; esac
+case "$1" in
+    players) i=0; while [ $i -lt "$(cat "$s/people-$n")" ]; do echo "player P$i"; i=$((i+1)); done
+             echo "captain Captain" ;;
+    say) echo "say $n" >> "$s/log" ;;
+    status) left=$(cat "$s/ends-$n"); echo $((left - 1)) > "$s/ends-$n"
+            if [ "$left" -le 1 ]; then echo "round ended"; else echo "round running, 60 s of 1200 left"; fi ;;
+esac
+P
+chmod +x "$t/bin/docker" "$t/bin/python3"
+touch "$t/rcon.py"
+export STATE="$t/s" PATH="$t/bin:$PATH" OPENBC_POLL_SECONDS=1 OPENBC_LAST_WORD_SECONDS=0
+fail() { echo "FAIL: $*" >&2; cat "$t/s/log" >&2 || true; exit 1; }
+reset() {
+    rm -f "$t/s"/* "$t/.env"
+    for n in dm tdm uvn def; do echo openbc-server:old > "$t/s/img-$n"; echo 0 > "$t/s/people-$n"; echo 1 > "$t/s/ends-$n"; done
+    echo OPENBC_TAG=old > "$t/.env"
+    : > "$t/s/log"
+}
+on() { [ "$(cat "$t/s/img-$1")" = "openbc-server:$2" ] || fail "$1 is not on $2"; }
+run() { sh "$t/update.sh" "$@" > "$t/s/out" 2>&1; }
+
+reset; run new || fail "empty servers: $(cat "$t/s/out")"
+for n in dm tdm uvn def; do on $n new; done
+! grep -q say "$t/s/log" || fail "spoke to empty servers"
+grep -q '^OPENBC_TAG_BEFORE=old' "$t/.env" || fail "the way back is not noted"
+
+reset; echo 2 > "$t/s/people-tdm"; echo 3 > "$t/s/ends-tdm"
+run new || fail "a round to wait for: $(cat "$t/s/out")"
+on tdm new
+[ "$(grep -n 'say tdm' "$t/s/log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'up tdm' "$t/s/log" | cut -d: -f1)" ] || fail "not told first"
+[ "$(cat "$t/s/ends-tdm")" = 0 ] || fail "did not wait for the round's end"
+[ "$(tail -1 "$t/s/log")" = "up tdm" ] || fail "the others waited for tdm"
+
+reset; echo 1 > "$t/s/people-uvn"; touch "$t/s/norcon"
+! run new || fail "updated over people it cannot tell"
+for n in dm tdm uvn def; do on $n old; done
+grep -q '^OPENBC_TAG=old' "$t/.env" || fail "a refused update changed .env"
+run new --anyway || fail "--anyway"
+for n in dm tdm uvn def; do on $n new; done
+
+reset; echo 1 > "$t/s/people-def"; echo 99999 > "$t/s/ends-def"
+! OPENBC_WAIT_MINUTES=0 run new || fail "a round that does not end counted as done"
+on def old; on dm new
+echo 0 > "$t/s/people-def"; run new || fail "run again"
+on def new
+grep -q '^OPENBC_TAG_BEFORE=old' "$t/.env" || fail "a second run lost the way back"
+sh "$t/rollback.sh" > /dev/null 2>&1 || fail "rollback"
+for n in dm tdm uvn def; do on $n old; done
+echo "update: all passed"

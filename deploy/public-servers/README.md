@@ -94,12 +94,22 @@ and after.
 ## Updating, and going back
 
     sh build.sh <commit>
-    sh update.sh <tag>        # refused while people are playing
-    sh rollback.sh            # back to the image before, at once
+    sh update.sh <tag>        # players are told; each server moves when its round ends
+    sh rollback.sh            # back to the image before, at once, after a last word
 
-**Players cannot be told yet:** the server has no way to send them a line. Until it has
-(remote administration is in the making), `update.sh` updates only empty servers, or with
-`--anyway`.
+`update.sh` moves empty servers at once. Where people are playing it tells them, again every two
+minutes, and waits for the round's end, up to `OPENBC_WAIT_MINUTES` (25). `--anyway` moves all at
+once. Run it again if it gave up: it takes only the servers still on another image.
+
+**Telling players needs remote administration**, which needs an image whose server has it,
+`python3` and `rcon.py` (from `tools/`) beside `update.sh`, and a secret:
+
+    openssl rand -hex 32 > settings/rcon.secret
+    chown 10801 settings/rcon.secret && chmod 400 settings/rcon.secret
+
+Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22214
+(`OPENBC_RCON_PORT_DM` and so on). It is not encrypted: reach it through ssh. Without it,
+`update.sh` refuses while people are playing.
 
 ## Health
 
@@ -118,4 +128,4 @@ again, about a minute and a half after it stopped answering.
 joining game is asked nothing.
 
 For a trial on a PC where other servers or tests run, set the four `OPENBC_PORT_...` to
-23201 to 23204.
+31801 to 31804 (the tests use ports below that).
