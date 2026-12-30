@@ -38,7 +38,7 @@ FILES = {
     'src/server/server_track.c': [NOTHING],
     'src/shared/log/writer.c': [NOTHING],
     'src/shared/log/flood.c': [NOTHING],        # off unless asked for (--log-flood-cap)
-    'src/shared/net/token_bucket.c': [NOTHING],  # a plain token bucket; tells nothing itself
+    'src/shared/net/token_bucket.c': ['weapons', 'torpedo'],  # which bolts are taken from a player
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
