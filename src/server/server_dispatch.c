@@ -1278,6 +1278,12 @@ static void start_new_round(void)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
+void bc_restart_round(const char *why)
+{
+    end_or_say_again(BC_END_REASON_OVER, why);
+    start_new_round();
+}
+
 /* The first person finds a whole round, not what the captains have used up of one;
  * one who was in this round finds it as it is. Called before that person has a seat. */
 void bc_round_for_first_person(u32 ip)

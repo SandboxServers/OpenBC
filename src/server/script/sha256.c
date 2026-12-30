@@ -39,7 +39,7 @@ static void block(u32 h[8], const u8 *p)
     for (int i = 0; i < 8; i++) h[i] += v[i];
 }
 
-void script_sha256(const void *data, size_t len, char hex[65])
+void script_sha256_raw(const void *data, size_t len, u8 out[32])
 {
     u32 h[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
     const u8 *p = data;
@@ -51,6 +51,13 @@ void script_sha256(const void *data, size_t len, char hex[65])
     last[left] = 0x80;
     for (int i = 0; i < 8; i++) last[size - 1 - i] = (u8)(bits >> (8 * i));
     for (size_t i = 0; i < size; i += 64) block(h, last + i);
-    for (int i = 0; i < 64; i++) hex[i] = "0123456789abcdef"[h[i / 8] >> (28 - 4 * (i % 8)) & 15];
+    for (int i = 0; i < 32; i++) out[i] = (u8)(h[i / 4] >> (24 - 8 * (i % 4)));
+}
+
+void script_sha256(const void *data, size_t len, char hex[65])
+{
+    u8 raw[32];
+    script_sha256_raw(data, len, raw);
+    for (int i = 0; i < 64; i++) hex[i] = "0123456789abcdef"[raw[i / 2] >> (i % 2 ? 0 : 4) & 15];
     hex[64] = '\0';
 }

@@ -20,6 +20,7 @@
 #endif
 
 #include "server_captains.h"
+#include "server_random.h"
 
 #include "openbc/access.h"
 #include "openbc/log.h"
@@ -47,30 +48,12 @@ static HANDLE g_process, g_job;
 static pid_t g_pid;
 #endif
 
-static bool random_bytes(u8 *out, int n)
-{
-#ifdef _WIN32
-    for (int i = 0; i < n; i++) {
-        unsigned int v;
-        if (rand_s(&v) != 0) return false;
-        out[i] = (u8)v;
-    }
-    return true;
-#else
-    FILE *f = fopen("/dev/urandom", "rb");
-    if (!f) return false;
-    const bool ok = fread(out, 1, (size_t)n, f) == (size_t)n;
-    fclose(f);
-    return ok;
-#endif
-}
-
 bool bc_captains_prepare(int seats)
 {
     u8 raw[SECRET_LEN / 2];
     g_seats = 0;
     if (seats <= 0) return true;
-    if (!random_bytes(raw, (int)sizeof(raw))) return false;
+    if (!bc_random_bytes(raw, (int)sizeof(raw))) return false;
     for (int i = 0; i < (int)sizeof(raw); i++)
         snprintf(g_secret + 2 * i, 3, "%02x", raw[i]);
     g_seats = seats;
