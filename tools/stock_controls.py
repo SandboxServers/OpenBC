@@ -319,6 +319,41 @@ def pace(ran, found, asked, speed):
     return slow, unjudged, halts
 
 
+def end_children(parent, name):
+    """End the programs of this name that the process started, and say how many. By the
+    system's own list, which a farm node without PowerShell has too."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):      # PROCESSENTRY32
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD),
+                    ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                    ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("parent", wintypes.DWORD), ("priority", wintypes.LONG),
+                    ("flags", wintypes.DWORD), ("exe", ctypes.c_char * 260)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    for call in (kernel.Process32First, kernel.Process32Next):
+        call.argtypes = (wintypes.HANDLE, ctypes.POINTER(Entry))
+    kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    listed = kernel.CreateToolhelp32Snapshot(2, 0)          # the processes
+    entry, ended = Entry(), 0
+    entry.size = ctypes.sizeof(Entry)
+    more = kernel.Process32First(listed, ctypes.byref(entry))
+    while more:
+        if entry.parent == parent and entry.exe.decode("mbcs").lower() == name:
+            handle = kernel.OpenProcess(1, False, entry.pid)    # to terminate it
+            if handle:
+                ended += bool(kernel.TerminateProcess(handle, 1))
+                kernel.CloseHandle(handle)
+        more = kernel.Process32Next(listed, ctypes.byref(entry))
+    kernel.CloseHandle(listed)
+    return ended
+
+
 def end(program):
     if game_clock.SPEED != 1 and os.name == "nt":       # behind the launcher: end what it started too
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)],
@@ -711,14 +746,7 @@ def run(a):
                 captains(*(int(x) for x in words[1:]))
                 answer = "started"
             elif what == "kill captains":   # the program our server started for them
-                found = subprocess.run(
-                    ["powershell", "-NoProfile", "-Command",
-                     "(Get-CimInstance Win32_Process -Filter \"ParentProcessId=%d and "
-                     "Name='openbc-bot.exe'\").ProcessId" % programs[0].pid],
-                    capture_output=True, text=True, check=False).stdout.split()
-                for pid in found:
-                    subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
-                                   check=False)
+                found = end_children(programs[0].pid, "openbc-bot.exe")
                 answer = "killed" if found else "no captains"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
