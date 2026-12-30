@@ -803,15 +803,15 @@ That may look like a poor report card for a server you can already play on. It's
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
 
 ## pr 251 | open | 2026-12-30T01:06Z | Change the music
-= The server can keep your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
+= The server keeps your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
 
 Remember the freeze from the full house? A captain on the bridge had seen it before, and named it on sight: the original's own music, checking more and more every time somebody else gets a new ship, until the game stands still.
 
-We had filed that under "not ours to mend". It sits in the game on your computer, and we don't touch your game. But a server is allowed to talk. So after each new ship it can now send one small message, one the original already understands, and the music starts its count from the beginning. Nothing to download, nothing to click.
+We had filed that under "not ours to mend". It sits in the game on your computer, and we don't touch your game. But a server is allowed to talk. So after each new ship it now sends one small message, one the original already understands, and the music starts its count from the beginning. Nothing to download, nothing to click.
 
 We flew it six times. Three games with the message saw 32 to 39 new ships come in and never stopped for more than about a quarter of a second. Three games without it all froze.
 
-It's an option for now, and it's switched off. We haven't tried it in every mission, or with somebody joining halfway through.
+It's switched on from the start. We haven't tried it in every mission yet, or with somebody joining halfway through. If you run a server and want the original's way, freeze and all, `--no-fresh-music` turns it off, or `fresh_music = false` in the settings file.
 
 The full house itself is official, too. A server takes up to 16 players if its owner says so. Eight stays the default, as in the original's menu. We flew full games with original clients, and the scores came out the same on every screen.
 
