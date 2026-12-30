@@ -100,7 +100,7 @@ def under(root, *patterns):
 
 def tools_files(root):
     """The runner and what it reads, from this worktree."""
-    return under(root, "tools/*.py", "tools/stock_pilot/Local.py",
+    return under(root, "tools/*.py", "tools/stock_pilot/Local.py", "tools/stock_pilot/CountNones.py",
                  "docs/validation/scenes.json", "docs/validation/speed-limits.json",
                  "manifests/vanilla-1.1-answers.txt", "manifests/vanilla-1.1.json",
                  "data/vanilla-1.1/**")
