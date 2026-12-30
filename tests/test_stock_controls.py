@@ -71,7 +71,7 @@ def test_spoiled():
 
 
 def test_past_ghosts():
-    """The original's ghost at a restart is read past, on a run on the original alone."""
+    """The ghost an original client keeps at a restart is read past, on either server."""
     scene = {"steps": [{"do": "do hold"}, {"do": "restart"}, {"do": "do hold"}]}
     old = {"id": "31", "at": [10.0, 15.0, 0.0], "systems": "of the old ship"}
     steps = [{"ended": 100.0 + i, "alpha": {"ships": {"Beta": dict(old)}}} for i in range(3)]
@@ -82,7 +82,7 @@ def test_past_ghosts():
             f.write("\t".join(row) + "\n")
         ours, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
                                                 {"server": "ours"}, folder)
-        assert ours == steps and not said
+        assert said and ours[1]["alpha"]["ships"]["Beta"]["id"] == "65"
         theirs, said = stock_controls.past_ghosts(copy.deepcopy(steps), scene,
                                                   {"server": "stock"}, folder)
     ships = [step["alpha"]["ships"]["Beta"] for step in theirs]

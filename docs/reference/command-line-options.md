@@ -58,7 +58,9 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
-| `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from close by are always heard. |
+| `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from close by are always heard. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
+| `--torpedo-fix` | off | Offers stock clients OpenBC's own small script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Their game asks them first, and a player who says Cancel gets in on the next try without it. |
+| `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
 
 ### Files and data
@@ -201,6 +203,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | `OPENBC_TELEMETRY_SPOOL` | File for rows the store doesn't take. |
 | `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
 | `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
+| `OPENBC_LAB_WARN_AT` | For the project's test lab: the shot counts of the two torpedo warnings, as `4,8`. Read only with `--no-master`. |
 
 For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
 

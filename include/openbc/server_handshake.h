@@ -28,6 +28,12 @@ bool bc_take_own_seat(int slot);
 
 /* Begin to ask a connected client about its files. */
 void bc_start_checksums(int slot);
+/* The player's game has our file (client_fix.h) */
+void bc_handle_file_received(int slot);
+/* Give up on a file box nobody answers; about once a second */
+void bc_client_fix_tick(u32 now_ms);
+/* A kill's line comes up on the screens: warnings wait */
+void bc_note_kill(u32 now_ms);
 
 /* Handle a checksum response from a client during handshake. */
 void bc_handle_checksum_response(int peer_slot,

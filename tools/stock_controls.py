@@ -15,6 +15,7 @@ in docs/validation/scenes.json, see scenes.py. LAB is described in stock_lab.py;
 second client is a third copy of the game in it, client2.
 """
 
+import atexit
 import argparse
 import contextlib
 import glob
@@ -595,7 +596,66 @@ def run(a):
             for each in [game, *(x for x in games if x.role == "dedi")]:
                 each.window.put_away()
 
+    def refuse_first(name, begin):
+        """A game that is offered the server's file, says Cancel and leaves; the one
+        that comes after it is not offered it again."""
+        orders = pilot(name)
+        orders.pop("dialog", None)
+        game = begin(orders)
+        if not game.wait(lambda f: f[2] == "dialog" and f[3] == "shown", patience):
+            raise SystemExit(f"{name} was not offered the file")
+        game_clock.sleep(3)
+        game.window.update()
+        photograph(name.lower(), game, "box")
+        game.order(dialog="Cancel")
+        if not game.wait(lambda f: f[2] == "dialog" and f[3] == "pressed", patience):
+            raise SystemExit(f"{name} did not press Cancel")
+        game_clock.sleep(5)
+        game.act("quit", 3)
+        try:
+            game.process.wait(20)
+        except subprocess.TimeoutExpired:
+            print(f"{name} did not quit by itself")
+        game.__exit__()
+        left.append(game.crashes())
+        games.remove(game)
+        game_clock.sleep(10)
+
+    def photograph(who, game, name):
+        if game.window.photograph(path(f"{name}-{who}.png")):
+            print(f"picture {name}-{who}.png")
+        else:
+            print(f"no picture {name}-{who}")
+
+    def leave_old_copy(copy, kind):
+        """What a game's folder has before it joins, as setup "old_copy" says: "old", a
+        file of the server's name with other words; "cannot", a folder the game may
+        make no file in; any other text, that as the file, as kept from another server."""
+        folder = os.path.join(a.lab, copy, "scripts", "Multiplayer")
+        where = os.path.join(folder, "OpenBCTorpedoFix.py")
+        everyone = "*S-1-1-0"
+        if kind == "cannot":
+            atexit.register(subprocess.run, ["icacls", folder, "/remove:d", everyone],
+                            capture_output=True)
+            subprocess.run(["icacls", folder, "/deny", f"{everyone}:(WD)"],
+                           check=True, capture_output=True)
+            return
+        with open(where, "w", encoding="ascii", newline="\n") as out:
+            out.write(kind if "\n" in kind else "# an older copy\n")
+
+        def take_away():
+            for name in (where, where + "c"):
+                if os.path.exists(name):
+                    os.remove(name)
+        atexit.register(take_away)
+
+    for who, kind in setup.get("old_copy", {}).items():
+        leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
+
     def join_alpha():
+        if setup.get("refuses") == "Alpha":
+            refuse_first("Alpha", lambda orders: start(
+                client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
             raise SystemExit("Alpha got no ship")
@@ -682,27 +742,35 @@ def run(a):
             if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
-            process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
-                    "--bind", "127.0.0.1", "--data", data,
-                    # a mod's data brings the list of its files (tools/mod_data.py)
-                    *(["--manifest", os.path.join(data, "hashes.json")]
-                      if os.path.isfile(os.path.join(data, "hashes.json")) else []),
-                    *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
-                    "--log-file", path("server.log"), "--track", path("server.tsv"), "-v",
-                    "--record", path("sent.tsv"), "--system", str(system),
-                    *(["--lab-orders", path("host.orders")] if host_orders else []),
-                    "-m", f"Multiplayer.Episode.{mission}.{mission}",
-                    # player seats; --max counts the server's own too
-                    *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
-                    # the server's own, as its owner would run them
-                    *(["--captains", str(setup["captains"])] if "captains" in setup else []),
-                    *server_rounds(scene),
-                    # for flights with and without the early removal of wrecks
-                    *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),
-                    *(["--time-limit", str(limits["time"])] if "time" in limits else []),
-                    *(["--frag-limit", str(limits["frags"])] if "frags" in limits
-                      else []),
-                    *(["--kill-limit"] if limits.get("points") == 0 else []))
+            def start_server(again=""):
+                return program("openbc-server.exe", "-p", str(a.port), "--no-master",
+                        "--bind", "127.0.0.1", "--data", data,
+                        # a mod's data brings the list of its files (tools/mod_data.py)
+                        *(["--manifest", os.path.join(data, "hashes.json")]
+                          if os.path.isfile(os.path.join(data, "hashes.json")) else []),
+                        *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
+                        "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
+                        "--record", path(f"sent{again}.tsv"), "--system", str(system),
+                        *(["--lab-orders", path("host.orders")] if host_orders else []),
+                        "-m", f"Multiplayer.Episode.{mission}.{mission}",
+                        # player seats; --max counts the server's own too
+                        *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                        # the server's own, as its owner would run them
+                        *(["--captains", str(setup["captains"])] if "captains" in setup else []),
+                        *server_rounds(scene),
+                        *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
+                        # for flights with and without the early removal of wrecks
+                        *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
+                      or setup.get("keep wrecks") else []),
+                        *(["--time-limit", str(limits["time"])] if "time" in limits else []),
+                        *(["--frag-limit", str(limits["frags"])] if "frags" in limits
+                          else []),
+                        *(["--kill-limit"] if limits.get("points") == 0 else []),
+                    output=f"openbc-server{again}.exe.out")
+
+            if "warn_at" in setup:          # the warnings early, for pictures
+                env["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
+            process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
@@ -799,6 +867,31 @@ def run(a):
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
+            elif words[0] == "picture":     # picture NAME MARK: of the warning's MARK
+                said = f"warned ({words[2]})"
+                until = game_clock.now() + 300
+                while said not in open(path("server.log"), errors="replace").read() and \
+                        game_clock.now() < until:
+                    game_clock.sleep(0.5)
+                if words[1] == "kill":      # a kill's line beside it
+                    game_clock.sleep(1)
+                    sides["beta"].act("selfdestruct", 3)
+                for game in sides.values():     # a minimized window has no picture
+                    game.window.bring_up()
+                    game.window.minimize = False
+                game_clock.sleep(3)
+                for n in range(8):
+                    game_clock.sleep(1.5)
+                    for who, game in sides.items():
+                        photograph(who, game, f"{words[1]}{n}")
+                answer = "taken"
+            elif words == ["server", "again"] and a.server == "ours":
+                programs[0].kill()          # what it knew of the players goes with it
+                programs[0].wait(20)
+                start_server("2")
+                programs[0] = programs.pop()
+                game_clock.sleep(3)
+                answer = "restarted"
             elif words[0] == "leave" and words[1] == "Beta" and a.other == "bot":
                 answer = "left" if beta.quit() else "did not leave"
             elif words[0] == "drop" and words[1] == "Beta" and a.other == "bot":
@@ -1800,13 +1893,12 @@ def past_ghosts(steps, scene, about, folder):
     """The known difference "restart ghost". At a round's restart an original's game
     passes over ships while it removes them (original-defects.md), so a player's old ship
     can stay on a screen under the player's name, with the new one beside it as NAME1.
-    Ours takes the old one away on purpose (DIFF-13). So on a run on the original the new
-    ship is read as the player's, and at the place it would have had with the ghost's
-    free: the pilot sets it back from a taken one. Nothing is changed in a run on ours: a ghost there is
-    a difference. Gives the steps, changed in place, and what was read otherwise."""
+    Neither server takes it away then (DIFF-13). So the new ship is read as the player's,
+    and at the place it would have had with the ghost's free: the pilot sets it back from a
+    taken one. Gives the steps, changed in place, and what was read otherwise."""
     at = next((i for i, rule in enumerate(scene["steps"]) if rule["do"] == "restart"), None)
     found = []
-    if at is None or at == 0 or len(steps) <= at or about.get("server") != "stock":
+    if at is None or at == 0 or len(steps) <= at or about.get("server") not in ("stock", "ours"):
         return steps, found
     for side in SCREENS:
         path = os.path.join(folder, side + ".log")
