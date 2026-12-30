@@ -5,13 +5,13 @@ computer captains each.
 
 | Service | Name in the browser | Mode | UDP port |
 |---|---|---|---|
-| `dm` | `OpenBC Dedi \| 1.1 \| DM` | Deathmatch | 22101 |
-| `tdm` | `OpenBC Dedi \| 1.1 \| TDM` | Team Deathmatch | 22102 |
-| `uvn` | `OpenBC Dedi \| 1.1 \| UVN` | Faction Deathmatch | 22103 |
-| `def` | `OpenBC Dedi \| 1.1 \| DEF` | Defenders vs Attackers | 22104 |
+| `dm` | `OpenBC\|1.1\|Deathmatch` | Deathmatch | 22101 |
+| `tdm` | `OpenBC\|1.1\|Team Deathmatch` | Team Deathmatch | 22102 |
+| `uvn` | `OpenBC\|1.1\|UFPvNon` | Faction Deathmatch | 22103 |
+| `def` | `OpenBC\|1.1\|DefendTheStarbase` | Defenders vs Attackers | 22104 |
 
-The names use the browser's own short codes for the modes: the original's host menu takes
-30 characters for a game's name, and the longest mode written out would make 42.
+The names are the owner's. The original's host menu takes 30 characters for a game's name,
+and the longest of these has 28.
 
 **As shipped nothing is public:** the ports are bound to `127.0.0.1` and the servers announce
 themselves to no master server.
