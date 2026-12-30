@@ -843,3 +843,20 @@ We also practiced leaving. Go, wait a minute, come back, and both servers take y
 > The beam isn't signed off yet. The exact distance where it lets go and a few rarer cases still have to be measured.
 
 > Two notes from the test range. Our flight recorder used to look away the moment a ship died. Now it watches the wreck until it's gone, as the original's record does. And the original itself doesn't fly quite the same on every computer, so we only call something a difference when both flights were flown on the same machine. It's only fair to blame the ship once you've ruled out the dock.
+
+## pr 253 | open | 2026-12-30T04:15Z | The shape of things
+= Experimental, for people who play with mods: a modded ship now has its real hull on our server, so shots land where the ship actually is.
+
+Imagine fighting a ship you can only feel, not see. That was our server with a mod. It knew a ship's systems and roughly how big she was, but not her shape. So it aimed for the middle, and every torpedo ended up in the same unlucky compartment.
+
+You can guess how that went. With BC Remastered, our test ship was lost to torpedoes after 43 seconds. On the original she lasts two minutes.
+
+Now the server knows her hull. If you run one with a mod, our setup tool reads the ships' shapes from the models in your own copy of the mod. It has done that for every ship in BC Remastered and in Orion Delta. Then we flew the same torpedo run again, three times on the original and three times on ours. Two minutes on both, less than two seconds apart.
+
+If a ship's shape can't be read, the server says so when it starts, and shots hit a plain box around her systems. Not pretty, but much better than the unlucky compartment.
+
+Now the small print, in large letters. This is experimental. We've flown one attacker against one target, with torpedoes, in BC Remastered. Orion Delta's hulls are read, but haven't been in a fight yet. Phasers and collisions with the new hulls are still to come. And a mod's own scripts don't run on our server yet, so its special weapons don't work.
+
+> Nothing of any mod is in our project, not a model and not a number. The shapes are worked out on your computer, from your files, and they stay there.
+
+> The original's own ships already had their hulls. For them, nothing changes.
