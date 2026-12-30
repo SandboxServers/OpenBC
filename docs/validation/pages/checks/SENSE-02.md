@@ -1,4 +1,4 @@
-# SENSE-02: Sensor power and sensor damage change what a ship sees the same way on both servers. Sensors knocked out completely are not yet tried.
+# SENSE-02: Sensor power and damage gave the same readings on both servers. The ships were moved by the lab, so what the readings mean at each distance must be flown again.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-02
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scenes sense1 2 and sense2 6, three pairs each: sensor power 0, 50, 125 percent the same; above 120 percent a ship never identified is seen at 5000; an identification broken off after 2 s still completes; sensors burned by aimed phasers lose range in proportion on both (final range 966 to 1054 on the original, 1023 to 1042 on ours; where a burst lands is chance). To do: disabled and switched-off sensors, the other client
+Scenes sense1 2 and sense2 6, three pairs each, same readings on both (power 0, 50, 125; sensors burned by phasers). Range readings came after 'beside' moves, which do not dependably update the original's sensor lists: like for like between servers, not proof of distances. To do: fly them; sensors knocked out
 
 **Test or tool:** tools/stock_controls.py
 

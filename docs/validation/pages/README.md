@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 270 of 344 checks are not closed.
+**This is not an all-clear:** 269 of 344 checks are not closed.
 
 0 are final and 20 are ready for the next release.
 
@@ -25,11 +25,11 @@ There is no release yet, so nothing is final.
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
-| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 3 |  |  | 10 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 12 | 1 |  | 9 |  | 22 |
+| [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 3 | 1 |  | 9 |  | 13 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 13 | 1 |  | 8 |  | 22 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
-| [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 5 | 3 | 9 |
+| [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 6 | 2 | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 4 | 3 | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 3 | 3 | 7 |
@@ -53,4 +53,4 @@ There is no release yet, so nothing is final.
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 20 | 54 | 2 | 1 | 193 | 74 | 344 |
+| **All** |  | 20 | 55 | 3 | 1 | 192 | 73 | 344 |
