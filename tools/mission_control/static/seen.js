@@ -1,7 +1,7 @@
 'use strict';
 /* Through one player's eyes: where they saw every ship, beside where the server had it, and
    whether the server or their line was slow just then. Only our bots tell what they saw. */
-const E = {run: null, by: null, d: null, list: null, error: '', again: 0, asked: 0, was: ''};
+const E = {run: null, part: null, by: null, d: null, list: null, error: '', again: 0, asked: 0, was: ''};
 const units = x => x == null ? 'not known' : x < 10 ? x.toFixed(1) : String(Math.round(x));
 const secs = ms => ms >= 1000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms) + ' ms';
 const eyesOf = p => (p.who || '') || nameOf(p.key);
@@ -9,17 +9,17 @@ const seenPlayer = () => B.d?.players.find(p => p.key === E.by);
 
 function seenMount() {          // with every look at the page: the list of who told, then the one picked
   if (!B.d || !$('#bseen')) return;
-  if (E.run !== B.run) Object.assign(E, {run: B.run, by: null, d: null, list: null, error: '', again: 0, asked: 0, was: ''});
-  if (!E.busy && Date.now() > E.again && (!E.list || E.by != null && !E.d || B.d.live && Date.now() - E.asked > 20000)) seenLoad();
+  if (E.run !== B.run || E.part !== B.d.part) Object.assign(E, {run: B.run, part: B.d.part, by: null, d: null, list: null, error: '', again: 0, asked: 0, was: ''});
+  if (!E.busy && Date.now() > E.again && (!E.list || E.by != null && !E.d || growing() && Date.now() - E.asked > 20000)) seenLoad();
   seenPick();
 }
 async function seenLoad() {
-  const run = E.run, by = E.by; E.busy = true; E.asked = Date.now();
+  const run = E.run, by = E.by, part = E.part, other = () => E.run !== run || E.part !== part; E.busy = true; E.asked = Date.now();
   try {
-    const d = await api('api/seen?run=' + encodeURIComponent(run) + (by == null ? '' : '&by=' + by));
-    if (E.run !== run) return;
+    const d = await api('api/seen?run=' + encodeURIComponent(run) + (by == null ? '' : '&by=' + by) + (part == null ? '' : '&part=' + part));
+    if (other()) return;
     E.list = d.players; E.error = ''; if (by != null && E.by === by) { if (!d.ships) throw new Error(d.clocks === false ? 'this player flew on another machine than the server, so the times cannot be set side by side' : 'nothing is on record of this player now'); d.ships.forEach(s => { s.at = s.rows.map(r => r[0]); }); E.d = d; }
-  } catch (e) { if (E.run === run && E.by === by) { E.error = e.message; E.again = Date.now() + 10000; } }
+  } catch (e) { if (!other() && E.by === by) { E.error = e.message; E.again = Date.now() + 10000; } }
   finally { E.busy = false; seenPick(); seenFill(); }
 }
 function seenPick() {
@@ -79,14 +79,14 @@ function seenFill() {
   if (!E.d) return put(wrap(`What ${who} saw`, `<p class="quiet">${E.error ? 'Cannot be read just now: ' + esc(E.error) : 'Reading what they saw…'}</p>`));
   const {others: o, own: m} = E.d, gone = E.d.holes.reduce((n, [a, b]) => n + b - a, 0);
   const about = x => x.behind ? `, about as far as it flies in ${x.behind.toFixed(x.behind < .1 ? 2 : 1)} s` : '';
-  const moments = [...o.moments.map(x => ({...x, own: false})), ...m.moments.map(x => ({...x, own: true}))].filter(x => x.at >= B.start && x.at <= B.end).sort((a, b) => b.far - a.far).slice(0, 6);
+  const apart = [...o.moments.map(x => ({...x, own: false})), ...m.moments.map(x => ({...x, own: true}))], moments = apart.filter(x => x.at >= B.start && x.at <= B.end).sort((a, b) => b.far - a.far).slice(0, 6);
   const told = [['server', 'the server was slow'], ['line', 'the line was slow']].filter(([k]) => o.by[k].n >= 50 && o.by.fine.n), worse = told.filter(([k]) => o.by[k].p95 > 1.3 * o.by.fine.p95);
   const slow = !told.length ? '' : worse.length ? worse.map(([k, t]) => `While ${t} it was under ${units(o.by[k].p95)}.`).join(' ') : 'It was hardly more while the server or the line was slow.';
   put(wrap(`What ${who} saw`, `${o.n ? `<p>Other ships were typically <b>${units(o.mid)} units</b> from where ${who} saw them${about(o)}. 95 of 100 times it was under ${units(o.p95)}. ${slow}</p>` : '<p>No other ship can be compared.</p>'}
     ${m.n ? `<p>Own ship: where ${who} had it and where the server had it were typically <b>${units(m.mid)} units</b> apart${about(m)}, 95 of 100 times under ${units(m.p95)}. That is meant: the server lets its own copy follow the pilot’s, and the original does it the same way. Whether its gap is as large is still being measured.</p>` : ''}
     <p id="bsnow" class="now"></p><div id="bschart">${seenChart()}</div>
     <p class="blegend"><span><i style="background:${HUE[0]}"></i>other ships, as seen</span><span><i style="background:${HUE[1]}"></i>own ship: pilot’s place to server’s</span>${gone > 1 || E.d.between.length ? `<span><i class="hole"></i>${[gone > 1 && `not on record, ${dur(gone)} in all`, E.d.between.length && 'between rounds'].filter(Boolean).join('; ')}</span>` : ''}</p>
-    ${moments.length ? `<h3>Furthest apart</h3><div class="bmoments">${moments.map(x => `<button type="button" data-at="${x.at}" data-s="${x.ship}"><b class="num">${mmss(x.at - B.zero)}</b><span>${x.own ? `Own ship: ${units(x.far)} units from the pilot’s place to the server’s` : `${esc(shipName(byKey(x.ship) || {key: x.ship}))} was ${units(x.far)} units from where ${who} saw it`}${x.cloak ? ', cloaked' : ''}<em>${slowWords(x.slow)}</em></span></button>`).join('')}</div>` : '<p class="dim">Never 4 units or more apart.</p>'}
+    ${moments.length ? `<h3>Furthest apart</h3><div class="bmoments">${moments.map(x => `<button type="button" data-at="${x.at}" data-s="${x.ship}"><b class="num">${mmss(x.at - B.zero)}</b><span>${x.own ? `Own ship: ${units(x.far)} units from the pilot’s place to the server’s` : `${esc(shipName(byKey(x.ship) || {key: x.ship}))} was ${units(x.far)} units from where ${who} saw it`}${x.cloak ? ', cloaked' : ''}<em>${slowWords(x.slow)}</em></span></button>`).join('')}</div>` : apart.length || !o.n && !m.n ? '' : '<p class="dim">Never 4 units or more apart.</p>'}
     ${fireFill(who)}
     <p class="faint">On the stage: filled, where the server had a ship; outlined in white, where ${who} saw it, or flew their own. “Slow just then” means in the two seconds before; it does not prove the cause. “Saw” is the last word a bot had: a person’s game also moves ships on between words, which nobody records yet.</p>`));
 }

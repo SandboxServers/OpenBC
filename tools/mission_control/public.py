@@ -316,8 +316,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         number = lambda s: int(s) if s.isascii() and s.isdigit() and len(s) < 12 else None
         try:
             if path == '/api/seen':
-                by = number(query.get('by', ''))
-                body = of.once((path, run, by), 15, lambda: clean(web.scrub(of.seen.get(run, by))))
+                by, part = number(query.get('by', '')), web.part_of(query.get('part', ''))
+                body = of.once((path, run, by, part), 15, lambda: clean(web.scrub(of.seen.get(run, by, part))))
             else:
                 since = number(query.get('since', '-1').split('.')[0])          # whole seconds, so that all who watch share one answer
                 since = -1.0 if since is None else float(since)
