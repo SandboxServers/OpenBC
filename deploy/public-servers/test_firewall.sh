@@ -41,7 +41,7 @@ def tcp(port):
     s.bind(("0.0.0.0", port)); s.listen(9)
     while True:
         c, _ = s.accept(); c.send(b"yes"); c.close()
-for f, p in ((udp, 7000), (tcp, 8123), (tcp, 22)):
+for f, p in ((udp, 7000), (tcp, 8123), (tcp, 22), (tcp, 22211), (tcp, 22214)):
     threading.Thread(target=f, args=(p,)).start()
 PY
 cat > /run/ask.py <<'PY'
@@ -90,15 +90,22 @@ apply() { OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 OPENBC_KEE
 publish() { iptables -t nat -A OUTPUT -d 203.0.113.1 -p udp --dport 7000 -j DNAT --to-destination 172.16.221.2:7000; }
 # from the host: $1 open or shut, $2 the user id, $3 the address
 host() {
-    if setpriv --reuid $2 --regid $2 --clear-groups python3 /run/ask.py udp $3 7000; then got=open; else got=shut; fi
-    [ $got = $1 ] || { echo "FAIL: user $2 to $3 is $got, should be $1"; bad=1; }
+    if setpriv --reuid $2 --regid $2 --clear-groups python3 /run/ask.py ${4:-udp} $3 ${5:-7000}; then got=open; else got=shut; fi
+    [ $got = $1 ] || { echo "FAIL: user $2 to $3 ${5:-7000} is $got, should be $1"; bad=1; }
 }
+# remote administration, published on loopback: what Docker's own program listens on
+on_loopback() { for p in 22211 22214; do host $1 $2 127.0.0.1 tcp $p; done; }
 kept_out() {
     host shut 1001 172.16.221.2         # straight to the container
     host shut 1001 203.0.113.1          # by the published address
     host open 1001 203.0.113.2          # that user's other traffic is left alone
     host open 0 172.16.221.2            # Docker's own, and everybody else
     host open 1002 203.0.113.1
+    on_loopback shut 1001
+    on_loopback open 0
+    on_loopback open 1002
+    host open 1001 127.0.0.1 tcp 22     # the rest of loopback is that user's as before
+    host open 1001 127.0.0.1 udp 7000   # a game port there is not covered, as the script says
 }
 check() { [ "$1" = yes ] || { echo "FAIL: $2"; bad=1; }; }
 closed() {
@@ -119,6 +126,7 @@ iptables -A INPUT -p tcp --dport 9999 -j ACCEPT
 iptables-save | grep '^-A' | sort > /run/before
 publish
 host open 1001 203.0.113.1              # without the rules it gets there: else the test sees nothing
+on_loopback open 1001
 
 apply
 apply                                   # twice does no harm
@@ -158,6 +166,7 @@ sh /t/firewall.sh remove
 everything open
 publish
 host open 1001 203.0.113.1
+on_loopback open 1001
 iptables -t nat -F
 iptables-save | grep '^-A' | sort > /run/after
 diff /run/before /run/after && r=yes || r=no; check $r "somebody else's rules are not as before"

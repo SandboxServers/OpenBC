@@ -85,8 +85,8 @@ It lets them reach the internet and, if set, the telemetry, and nothing on a pri
 or on the host. Set `OPENBC_BLOCK` in `firewall.env` to any public ranges of the same site,
 and `OPENBC_TELEMETRY=<address>:<port>`.
 `OPENBC_KEEP_OUT_UID=<user id>` keeps that user's programs on the host from reaching the
-servers, for a test farm whose games run on the host's network; it does not cover loopback
-addresses.
+servers or their remote administration, for a test farm whose games run on the host's network.
+It does not cover a game port published on a loopback address.
 
 `apply` also installs `openbc-firewall.service`, which sets the rules at every boot before Docker
 starts, from its own copy in `/etc/openbc-firewall`; run `apply` again after changing a setting.

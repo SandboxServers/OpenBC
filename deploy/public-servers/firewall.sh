@@ -10,8 +10,11 @@
 #                     public ranges, separated by blanks
 #   OPENBC_TELEMETRY  <address>:<port> the telemetry is sent to (TCP)
 #   OPENBC_KEEP_OUT_UID  a user id whose programs on this host must not reach the servers,
-#                     such as a test farm's games on the host's network. Loopback addresses
-#                     are not covered: publish the servers on another one.
+#                     such as a test farm's games on the host's network, or use their remote
+#                     administration. A game port published on a loopback address is not
+#                     covered: publish the servers on another one.
+#   OPENBC_RCON_PORTS  the administration ports compose.yaml publishes on 127.0.0.1, as
+#                     first:last (22211:22214)
 #
 # Never a moment without rules: a first DROP goes in before anything else, the full rules
 # then replace it in one step (iptables-restore), and whatever fails on the way leaves the
@@ -45,7 +48,12 @@ rules() {
     echo ':OPENBC-KEEP - [0:0]'         # from the host's own programs to the servers
     # OUTPUT sees the address after Docker has rewritten a published one to the container's.
     [ -z "${OPENBC_KEEP_OUT_UID:-}" ] ||
-        echo "-A OPENBC-KEEP -m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
+        {
+            echo "-A OPENBC-KEEP -d $from -m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
+            # Those on loopback keep their address: Docker's own program carries them on.
+            echo "-A OPENBC-KEEP -p tcp -d 127.0.0.0/8 --dport ${OPENBC_RCON_PORTS:-22211:22214}" \
+                "-m owner --uid-owner $OPENBC_KEEP_OUT_UID -j DROP"
+        }
     for chain in OPENBC-OUT OPENBC-HOST; do
         echo "-A $chain -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
         [ -z "${OPENBC_TELEMETRY:-}" ] ||
@@ -67,6 +75,8 @@ load() {
     jump INPUT OPENBC-HOST
     ipt -N OPENBC-KEEP 2>/dev/null || ipt -S OPENBC-KEEP >/dev/null
     ipt -C OUTPUT -d $from -j OPENBC-KEEP 2>/dev/null || ipt -I OUTPUT 1 -d $from -j OPENBC-KEEP
+    ipt -C OUTPUT -p tcp -d 127.0.0.0/8 -j OPENBC-KEEP 2>/dev/null ||
+        ipt -I OUTPUT 1 -p tcp -d 127.0.0.0/8 -j OPENBC-KEEP
     rules | iptables-restore -w 10 --noflush        # all chains at once, or none
 }
 
@@ -77,6 +87,7 @@ install_unit() {
         printf "OPENBC_BLOCK='%s'\n" "${OPENBC_BLOCK:-}"
         printf "OPENBC_TELEMETRY='%s'\n" "${OPENBC_TELEMETRY:-}"
         printf "OPENBC_KEEP_OUT_UID='%s'\n" "${OPENBC_KEEP_OUT_UID:-}"
+        printf "OPENBC_RCON_PORTS='%s'\n" "${OPENBC_RCON_PORTS:-}"
     } > "$keep/firewall.env.new"
     mv "$keep/firewall.env.new" "$keep/firewall.env"
     cat > "$units/$unit" <<UNIT
@@ -106,6 +117,7 @@ remove() {
     while ipt -D DOCKER-USER -s $from -j OPENBC-OUT 2>/dev/null; do :; done
     while ipt -D INPUT -s $from -j OPENBC-HOST 2>/dev/null; do :; done
     while ipt -D OUTPUT -d $from -j OPENBC-KEEP 2>/dev/null; do :; done
+    while ipt -D OUTPUT -p tcp -d 127.0.0.0/8 -j OPENBC-KEEP 2>/dev/null; do :; done
     for chain in OPENBC-OUT OPENBC-HOST OPENBC-KEEP; do
         ipt -F $chain 2>/dev/null || continue
         ipt -X $chain
