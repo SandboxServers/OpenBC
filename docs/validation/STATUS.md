@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**74 of 347 checks are closed.** 1205 runs are on record.
+**74 of 347 checks are closed.** 1211 runs are on record.
 
 ## By milestone
 
@@ -375,12 +375,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| VC3-generatordead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Shields fell to nothing and the hull took the beams alike. |
-| VB4-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
-| VB5-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
-| VB6-phasersdead | POWER-07 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Matched | Neither fired, and repair brought the banks to the same health. |
-| VF1-seamw1 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
-| VF1-seamw2 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
 | VF1-seamw3 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
 | VF1-seamw4 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
 | VF1-seamw5 | SHIELD-01 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | The same shield fell on both, as deep within one point. |
@@ -395,3 +389,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | VA8-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
 | VA9-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
 | VA10-shield09edge | SHIELD-09 | 2026-12-30 | 7ebc4e0c (bin69) 8fee56154887 | Inconclusive | One run of the set of ten on whether the tube ends disabled. |
+| life-g2-1-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-2-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-3-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-1-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
+| life-g2-2-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
+| life-g2-3-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
