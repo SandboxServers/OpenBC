@@ -860,6 +860,9 @@ TEST(an_unknown_option_or_one_without_its_value_is_refused)
                    "--password is given twice, with two values"));
     ASSERT(refuses("-p 29989 -p 29989 --no-lan --no-lan --manifest none.json",
                    "Failed to load manifest"));
+    /* Tags and master servers add up. */
+    ASSERT(refuses("-p 29989 --telemetry-tag a=1 --telemetry-tag b=2 --manifest none.json",
+                   "Failed to load manifest"));
     ASSERT(refuses("-p 29989 --password", "--password=TEXT"));
     /* Taken as the password, not as the option: the run ends at the bad port after it. */
     ASSERT(refuses("-p 29989 --password=--help --lan-port bad", "1 to 65535"));

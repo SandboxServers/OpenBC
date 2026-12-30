@@ -21,7 +21,11 @@ int  bc_captains_seats(void);
 
 /* Run the captains' program, against the server on this port. exe_of: the server's
  * own path, beside which the program is; data: the ship data's folder, or NULL. */
-bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data);
+bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
+                       bool teams);
+
+/* The captains' program: openbc-bot beside the server's own file. */
+void bc_captains_program(const char *exe_of, char *out, size_t cap);
 
 /* Start it again if it has ended. True once when it is found ended: the captains it
  * flew are then nobody's, and their seats wanted for the next ones. */

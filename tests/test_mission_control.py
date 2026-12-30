@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import unittest
 import unittest.mock
 import urllib.error
@@ -413,6 +414,39 @@ def serve(test, server):
     test.addCleanup(server.shutdown)
 
 
+class BothSides:
+    """Where a request stood that got no answer: what the asker waited for, and what the server did with it."""
+
+    def __init__(self, server):
+        self.mine, self.taken, self.real = threading.local(), {}, socket.create_connection
+        take = server.process_request
+
+        def noted(request, address):
+            self.taken[address[1]] = time.monotonic()
+            take(request, address)
+        server.process_request = noted
+
+    def begin(self):
+        self.mine.port, self.mine.began = None, time.monotonic()
+
+    def connect(self, *args, **more):
+        c = self.real(*args, **more)
+        self.mine.port = c.getsockname()[1]
+        return c
+
+    def tell(self, error):
+        took, port = time.monotonic() - self.mine.began, self.mine.port
+        asker = ' < '.join(f'{f.name}:{f.lineno}' for f in reversed(traceback.extract_tb(error.__traceback__)))
+        server = 'no connection' if port is None else 'never taken' if self.taken.get(port, 0) < self.mine.began else 'taken and done with'
+        for frame in sys._current_frames().values():
+            stack = traceback.extract_stack(frame)
+            while frame:
+                if port and frame.f_code.co_name == 'process_request_thread' and frame.f_locals['client_address'][1] == port:
+                    server = 'taken, now in ' + ' < '.join(f'{f.name}:{f.lineno}' for f in reversed(stack))
+                frame = frame.f_back
+        return f'{error!r} after {took:.1f} s, port {port}, the asker in {asker}; the server: {server}'
+
+
 class Door(unittest.TestCase):
     """The server as it runs, on a port of its own."""
 
@@ -526,18 +560,43 @@ class Door(unittest.TestCase):
                 time.sleep(.03)
                 return int(c.recv(100).split()[1])
 
+        notes, sides = [], BothSides(self.server)
+
         def often(name):
             method, path, body, headers, want = asks[name]
             got = collections.Counter()
             for i in range(300):
+                sides.begin()
                 try:
                     got[late(method, path, body, headers) if i % 15 == 0 else self.ask(method, path, body, headers)[0]] += 1
                 except OSError as e:
                     got[type(e).__name__] += 1
+                    notes.append(f'{name} {i}: {sides.tell(e)}')
             return name, dict(got), {want: 300}
-        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        with unittest.mock.patch('socket.create_connection', sides.connect), concurrent.futures.ThreadPoolExecutor(3) as pool:
             done = list(pool.map(often, asks))
-        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done})
+        self.assertEqual({n: got for n, got, _ in done}, {n: want for n, _, want in done}, '\n'.join(notes[:5]))
+
+    def test_the_note_of_a_request_without_an_answer(self):
+        """The test above failed now and then with one request unanswered, and nothing to say on which side."""
+        held, sides = threading.Event(), BothSides(self.server)
+        self.addCleanup(held.set)
+        address = self.server.server_address
+
+        def ask(address):
+            sides.begin()
+            try:
+                with sides.connect(address, timeout=.5) as c:
+                    c.sendall(b'GET /api/me HTTP/1.0\r\nHost: localhost\r\n\r\n')
+                    return f'answered: {c.recv(100)}'
+            except OSError as e:
+                return sides.tell(e)
+        with unittest.mock.patch.object(web.Handler, 'send', lambda *a, **k: held.wait(20)):
+            self.assertRegex(ask(address), r'TimeoutError.* after 0\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
+        with socket.create_server(('127.0.0.1', 0)) as nobody:      # connected, and never taken
+            self.assertRegex(ask(nobody.getsockname()), 'in ask:.*the server: never taken')
+        with unittest.mock.patch('socket.socket.connect', side_effect=TimeoutError('no')):
+            self.assertRegex(ask(address), 'connect:.*no connection')
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
         for size in ('9999', '99999999999', '-5', 'x'):

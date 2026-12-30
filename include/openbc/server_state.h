@@ -95,6 +95,7 @@ extern int         g_system_index;
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
+extern u32         g_ship_losses[BC_SHIP_SLOTS];  /* ships lost from each seat, ever */
 extern int         g_restart_after;
 extern int         g_frag_limit;
 extern f32         g_game_time;
@@ -124,8 +125,10 @@ void bc_keep_empty_server_open(void);
  * and they were not in this one. Then what tells that they were, and the clock, which
  * stands still while the captains are alone. */
 void bc_round_for_first_person(u32 ip);
+/* Captains with no person among them, or nobody at all on a server with captains. */
+bool bc_captains_alone(void);
 void bc_note_person_left(u32 ip);
-void bc_hold_round_clock(f32 step);
+void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
 
 /* The numbers a seat's ships have had, so that no captain repeats one: a game that has
  * had a number may not take it again. Never forgotten while the server runs. */

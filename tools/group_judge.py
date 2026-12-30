@@ -32,16 +32,12 @@ run in which a game halted longer than the scene's limit for speed allows is lef
 at any speed. MATCHED never says the two are the same: it says from how many odd runs on
 a difference would have shown.
 
-DIFFERENT counts only against originals flown on the machines the judged runs were flown
-on: the original itself comes out otherwise on some (a shield refill of 82 on one, 70 on
-others). So it is judged again beside those originals alone, and where a machine has
-none, or all together too few, it reads NEEDS AN ORIGINAL FROM THE SAME MACHINE. A
-MATCHED across machines stands, and so does a server of ours that stopped.
-
-A single run is held against the original's runs by stock_controls.py. Where those differ
-among themselves, a value at least two of them showed is within their spread, one that a
-single run showed is undecided, one that none showed is a flag. How often each comes is
-asked here, and only here.
+The original itself comes out otherwise on some machines (a shield refill of 82 on one, 70
+on others). So a DIFFERENT over more than one machine is judged again machine by machine,
+each one's runs against its own originals and with the least numbers above: DIFFERENT if
+one machine alone shows it, else NEEDS AN ORIGINAL FROM THE SAME MACHINE if one of them
+has too few, else what they come to. A MATCHED across machines stands, and so does a
+server of ours that stopped.
 """
 import bisect
 import itertools
@@ -294,21 +290,23 @@ def judge(reference, runs):
     if verdict != DIFFERENT or seen is None:
         return verdict, lines
 
-    said = []
-
-    def again(here):
-        verdict, more, _ = among(here, runs)
-        said.extend(more)
-        return None if verdict in (TOO_FEW, NO_COMPARISON) else verdict
+    def again(originals, ours):
+        if len(originals) < LEAST_REFERENCE or len(ours) < LEAST:
+            return None
+        verdict, more, _ = among(originals, ours)
+        return None if verdict in (TOO_FEW, NO_COMPARISON) else (verdict, more)
 
     theirs, ours = seen
-    settled = grader.on_same_machine(theirs, [a for _, a in ours], again)
-    if settled is None:
+    results = grader.on_same_machine(theirs, ours, again)
+    if results is None:
         return verdict, lines
-    result, where = settled
-    if result is None:
-        return ELSEWHERE, lines + said + [f"{ELSEWHERE}: {where}"]
-    return result, [f"beside the originals of {where} alone:", *said]
+    word, _, lacking = grader.by_machine(results, lambda r: r[0])
+    out = ["machine by machine:"]
+    for machine, result in results:
+        out += [f"on {machine}: too few"] if result is None else [f"on {machine}:", *result[1]]
+    if word == ELSEWHERE:
+        return word, lines + out + [f"{ELSEWHERE}: {', '.join(lacking)}"]
+    return word, out + [f"{word}: machine by machine"]
 
 
 def among(reference, runs):
