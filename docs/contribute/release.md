@@ -31,6 +31,8 @@ It checks the records, asks again which closed checks still hold at this commit 
 it again, or name it with `--drop <check-id>`, and say so in the release notes. No release has been recorded this way
 yet.
 
+Then commit `releases.csv`, `standing.csv` and the generated pages together.
+
 Before that, take [AUDIT-04](../validation/audits.md), the last pass over what changed.
 
 ## Compatibility notice

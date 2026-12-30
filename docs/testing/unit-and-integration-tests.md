@@ -15,8 +15,8 @@ code does what we meant. To show that it does what the original does, see
 
 | System | You need |
 |---|---|
-| Linux, macOS | a C compiler (`cc`), `make`, Python 3 |
-| Windows | MSYS2 with the 32-bit MinGW toolchain (`mingw-w64-i686-gcc`, `make`), Python 3 |
+| Linux, macOS | a C compiler (`cc`), `make`, Python 3.11 or later |
+| Windows | MSYS2 with the 32-bit MinGW toolchain (`mingw-w64-i686-gcc`, `make`), Python 3.11 or later |
 | Linux or WSL, building for Windows | `i686-w64-mingw32-gcc`, `make` |
 
 The Python tools use the standard library only. One Python test asks `git` for the list of files, so work in a clone.
@@ -73,7 +73,8 @@ make test
 ```
 
 If you built for Windows from WSL, use `make PLATFORM=Windows test`. `test-fast` looks for programs without `.exe`
-there.
+there. A plain `make test` or `make test-fast` would build for Linux over the Windows object files. Linux without WSL
+can't run Windows programs: build and test natively in a second clone.
 
 To run one suite and see each case:
 

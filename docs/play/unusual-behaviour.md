@@ -12,6 +12,12 @@ Some odd things are on purpose, some the original game does too, and some are ou
 
 More in [Differences from the original server](differences-from-the-original.md).
 
+## Fixed in newer builds
+
+| What you see | What's known |
+|---|---|
+| Your game, in a window, stops for good while you join. | Older builds of OpenBC passed you another player's new ship before your game was ready for it. Newer builds wait until you're in. By its source, the original sends such a ship at once too. A full-screen game carries on. Ask the host to update the server. |
+
 ## The original does this too
 
 Recorded on the original server. OpenBC doesn't try to fix what happens inside your own game.

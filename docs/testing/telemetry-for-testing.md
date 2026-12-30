@@ -10,10 +10,10 @@ Use it when a grader says two runs differ and the logs don't say why, or when yo
 ## Record one server to a file
 
 ```bash
-openbc-server --telemetry file:run/telemetry.jsonl.zst --telemetry-run my-flight --no-master
+openbc-server --telemetry file:telemetry.jsonl.zst --telemetry-run my-flight --no-master
 ```
 
-A name ending in `.zst` is packed. `openbc-bot` takes the same `--telemetry` options.
+A name ending in `.zst` is packed. If you name a folder, make it first: the server doesn't. `openbc-bot` takes the same `--telemetry` options.
 
 > [!IMPORTANT]
 > With `--telemetry-personal`, names, addresses, message bytes and chat are recorded as they are. Without it they're

@@ -516,17 +516,21 @@ def render(root):
     for name in sorted(copies):
         with open(os.path.join(root, name), "rb") as f:
             data = f.read()
-        if name.lower().endswith((".html", ".htm", ".xhtml")):
-            raise SystemExit(f"{name}: not copied into a website, it could run a script")
+        # by kind, not by what is refused: a browser runs scripts in more kinds than one
+        if os.path.splitext(name)[1].lower() not in COPIED:
+            raise SystemExit(f"{name}: not copied into a website: only {', '.join(sorted(COPIED))}")
         why = why_not_svg(data) if name.lower().endswith(".svg") else None
         if why:
             raise SystemExit(f"{name}: not copied into a website: {why}")
         place = name[len("docs/"):]
-        if place in output:
+        if place in output or place.lower() == MARKER:
             raise SystemExit(f"{name}: the build writes a file of its own with that name")
         output[place] = data
     return output, sorted(set(broken))
 
+
+# The kinds of file a page may bring along.
+COPIED = frozenset(".csv .gif .jpeg .jpg .json .png .svg .toml .tsv .txt .webp".split())
 
 # What a copied drawing may be made of: what draw.io writes, and plain shapes.
 SVG = "http://www.w3.org/2000/svg"
@@ -610,15 +614,31 @@ def write(out, output, root):
         return found.st_dev, found.st_ino
 
     own = {identity(path) for path in (inside(out, name) for name in old) if os.path.isfile(path)}
+    emptied = set()                              # folders an earlier build made
+    for name in old:
+        while "/" in name:
+            name = posixpath.dirname(name)
+            path = inside(out, name)
+            if os.path.isdir(path):
+                emptied.add(identity(path))
+
+    def goes(path):
+        """Whether removing what the earlier build wrote takes this away."""
+        if os.path.isdir(path):
+            return identity(path) in emptied and all(
+                goes(os.path.join(path, n)) for n in os.listdir(path))
+        return identity(path) in own
+
     for name in [MARKER] + sorted(output):
         path = inside(out, name)
         parts = name.split("/")
         for above in (inside(out, "/".join(parts[:end])) for end in range(1, len(parts))):
             if os.path.isfile(above) and identity(above) not in own:
                 raise SystemExit(f"{above} is a file where a folder belongs: nothing changed")
-        there = [os.path.join(at, n) for at, _, names in os.walk(path) for n in names] \
-            if os.path.isdir(path) else [path] if os.path.exists(path) else []
-        if name != MARKER and any(identity(p) not in own for p in there):
+        if name == MARKER or not os.path.exists(path):
+            continue
+        # a folder where a file belongs has to go by itself, a file has to be our own
+        if not goes(path):
             raise SystemExit(f"{path} is already there and was not made by this program: "
                              "nothing changed")
     os.makedirs(out, exist_ok=True)

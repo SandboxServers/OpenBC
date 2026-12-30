@@ -11,11 +11,15 @@ If the server won't start, look up its message in [Messages and exit codes](diag
 openbc-server [options]
 ```
 
-The smallest command for a first test, from the OpenBC folder, keeps the server off the public lists:
+The smallest command for a first test, from the OpenBC folder after a
+[build from source](../host/build-from-source.md), keeps the server off the public lists:
 
 ```sh
-openbc-server --no-master
+./build/openbc-server --no-master
 ```
+
+The examples on this page name the programs as that build leaves them. In the downloaded Windows folder, write
+`.\openbc-server.exe` and `.\openbc-bot.exe` instead.
 
 - An option wins over [server.toml](server-toml.md). A default below is what you get with neither.
 - A word that isn't an option, or an option without its value, stops the server before it starts.
@@ -38,7 +42,7 @@ openbc-server --no-master
 | `--password <text>` | none | Asks players for this password. Capital and small letters count as the same. Write `--password=<text>` when the password looks like an option. |
 | `--banlist <path>` | `banlist.txt` | Who may not join. The server won't start if a file you name can't be read. See [the ban list](files-and-folders.md#ban-list). |
 | `-m <mode>` | `Multiplayer.Episode.Mission1.Mission1` | [Game mode](game-modes-and-scoring.md). The server doesn't start for a mission it knows nothing about: the stock four are built in, others come from the data. |
-| `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number with no map is refused. |
+| `--system <n>` | `1` | [Star system](game-modes-and-scoring.md#star-systems), 1 to 9, or as a mod counts them, up to 99. A number that's neither a stock system nor in the data is refused. A stock system whose map file is missing starts with a warning, and ships and shots pass through what's on it. |
 | `--max <n>` | `9` | Seats, 1 to 17. One seat is the server's own, so 16 players at most. Past 9 is more than the original's menu offers. With 1 there's still room for one player. |
 | `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
@@ -128,7 +132,7 @@ openbc-bot --join <host>[:<port>] [options]
 The smallest command, with the server on the same PC:
 
 ```sh
-openbc-bot --join 127.0.0.1
+./build/openbc-bot --join 127.0.0.1
 ```
 
 An option that takes a list has its values separated by commas, one for each bot. A short list starts over. A word
