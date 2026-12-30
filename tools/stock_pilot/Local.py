@@ -40,6 +40,8 @@
 #   gone=1        once it flies: write None's count a last time and take this file's
 #                 timer handler away, so that nothing of it runs again
 #   linger=N      without a ship, wait N seconds before taking a new one
+#   tally=1       once it flies, count the None each of the engine's text getters
+#                 hands back and who asked (CountNones.py), and say so once a minute
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -69,7 +71,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -260,6 +262,25 @@ def TopWindowInitialized(pTopWindow):
 
 
 # Nothing is heard, whatever the settings of this copy.
+def Tally():
+    global g_iTally, g_iFrom
+    import sys
+    import CountNones
+    g_iTally = g_iTally + 1
+    if g_iTally == 1:
+        Log("tally", "wrapped %d getters, %d methods" % CountNones.Start())
+        g_iFrom = sys.getrefcount(None)
+    if g_iTally % 600 == 0:
+        iNow = sys.getrefcount(None)
+        lItems = CountNones.Report()
+        iSum = 0
+        for iCount, sKey in lItems:
+            iSum = iSum + iCount
+        Log("tally", "after %d ticks: fall %d, counted %d" % (g_iTally, g_iFrom - iNow, iSum))
+        for iCount, sKey in lItems[:25]:
+            Log("tallyline", "%d %d %s" % (g_iTally / 600, iCount, sKey))
+
+
 def Hush():
     if Order("sound", "0") != "1":
         App.g_kMovieManager.SetMovieVolume(0.0)
@@ -362,6 +383,11 @@ def Tick(pObject, pEvent):
     global g_iTicks, g_bDone, g_bQuiet
     if g_bQuiet:
         g_iTicks = g_iTicks + 1
+        if Order("tally", "0") == "1":
+            try:
+                Tally()
+            except:
+                Error()
         if g_iTicks % 10 == 0:
             try:
                 if g_iTicks % 50 == 0:
@@ -382,6 +408,8 @@ def Tick(pObject, pEvent):
             ReadOrders()
             Hush()
         Pilot()
+        if Order("tally", "0") == "1" and g_sState == "flying":
+            Tally()
         if Order("gone", "0") == "1" and g_sState == "flying":
             Log("state", "gone")
             NoneRefs()
@@ -1914,6 +1942,8 @@ def NoneRefs():
 
 g_sView = ""
 g_iWithout = 0
+g_iTally = 0
+g_iFrom = 0
 
 
 def HelmMenu():

@@ -254,6 +254,8 @@ class StockGame:
         if self.settings:
             self.were = set_options(path, self.settings)
         shutil.copy(PILOT, os.path.join(self.folder, "scripts"))
+        shutil.copy(os.path.join(os.path.dirname(PILOT), "CountNones.py"),
+                    os.path.join(self.folder, "scripts"))
         if capturing(self.launcher):
             self.orders.update(trace=1, often=1)
         self.order()
