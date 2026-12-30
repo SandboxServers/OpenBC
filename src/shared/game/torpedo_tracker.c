@@ -53,6 +53,7 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
 
         t->active = true;
         t->shooter_slot = shooter_slot;
+        t->place = 0;               /* the caller says where it was fired */
         t->net_type = kind->wire_kind ? kind->wire_kind : kind->net_type_id;
         t->shooter_ship = -1;
         t->shooter_number = t->system_len = 0;
@@ -105,7 +106,8 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
 {
     bc_torpedo_target_t target;
     if (t->target_id < 0 || t->guidance_left <= 0.0f) return;
-    if (get_target && get_target(t->target_id, t->aim, &target, user_data)) {
+    if (get_target && get_target(t->target_id, t->aim, &target, user_data) &&
+        target.place == t->place) {
         if (target.cloaked) {
             target.point = t->last_seen;
             target.vel = target.accel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };

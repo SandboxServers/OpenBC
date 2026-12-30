@@ -39,6 +39,7 @@ typedef struct {
     u64       trace;            /* telemetry: what fired it */
     u32       shot;             /* and its number, never used again */
     u32       shooter_instance; /* the ship that fired it, whatever the seat has now */
+    int       place;            /* which of the map's places it flies in */
 } bc_torpedo_t;
 
 /* What a torpedo is steered by. */
@@ -47,6 +48,7 @@ typedef struct {
     bc_vec3_t vel;              /* the ship's velocity */
     bc_vec3_t accel;            /* and acceleration */
     bool      cloaked;
+    int       place;            /* one in another than the torpedo's is not there for it */
 } bc_torpedo_target_t;
 
 /* Look up the aim point of a ship. False if the ship is gone. */

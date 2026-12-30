@@ -1918,6 +1918,7 @@ bool bc_torpedo_target(i32 target_id, bc_vec3_t aim, bc_torpedo_target_t *out,
     out->vel = ship->vel;
     out->accel = ship->accel;
     out->cloaked = ship->cloak_state == BC_CLOAK_CLOAKED;
+    out->place = 0;                 /* until ships have a place */
     return true;
 }
 
