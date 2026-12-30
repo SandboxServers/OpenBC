@@ -140,7 +140,7 @@ const diagram = () => {
 function tactical() {
   const r = battleOf(), fly = flying(), t = (name, body) => panel('lc-tac', name, 'battles', body);
   if (!r) return t('Tactical', `<h3>${!S.battles ? 'Waiting for the battles' : fly ? 'Tests are running' : 'There’s no battle to show yet'}</h3><p>${!S.battles ? 'The list of battles has not arrived yet.' : fly ? 'No battle is sharing its positions yet. When one does, you can follow its ships here.' : 'When a test shares its positions, you can follow its ships here.'}</p>${go('#progress', 'Explore progress')}`);
-  const what = `<div class="lc-watch"><div><h3>${kind(r)} on ${server(r)}</h3><p>${counts(r)}<br>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `Recorded ${age(r.last)} ago`}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', 'main')}</div>`;
+  const what = `<div class="lc-watch"><div><h3>${kind(r)} on ${server(r)}</h3><p>${counts(r)}${r.track ? `<br><span class="dim">Positions ${TRACK_FILE}</span>` : ''}<br>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `Recorded ${age(r.last)} ago`}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', 'main')}</div>`;
   const n = liveRuns().length;
   return t(r.live ? 'Tactical · Live now' : 'Tactical · Battle replay', what + diagram() + more('#battle', n > 1 ? `All battles, ${n} of them live` : 'All battles'));
 }
@@ -187,7 +187,7 @@ function home() {
 }
 function battleList() {
   const all = battleRuns(), live = liveRuns(), old = all.filter(r => !live.includes(r));
-  const item = r => `<li><div><h3>${kind(r)} <span>on ${server(r)}</span></h3><p>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `${esc(day(r.started))} · recorded ${age(r.last)} ago`}${counts(r) ? ' · ' + counts(r) : ''}</p><p class="faint">${esc(r.run)}${r.build ? ` · build ${esc(String(r.build).slice(0, 12))}` : ''}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', r.live ? 'main' : 'calm')}</li>`;
+  const item = r => `<li><div><h3>${kind(r)} <span>on ${server(r)}</span></h3><p>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `${esc(day(r.started))} · recorded ${age(r.last)} ago`}${counts(r) ? ' · ' + counts(r) : ''}${r.track ? ` · positions ${TRACK_FILE}` : ''}</p><p class="faint">${esc(r.run)}${r.build ? ` · build ${esc(String(r.build).slice(0, 12))}` : ''}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', r.live ? 'main' : 'calm')}</li>`;
   return `<div class="stack">${panel('', `Live now · ${live.length}`, 'battles', live.length ? `<ul class="lc-list">${live.map(item).join('')}</ul>` : '<p>No battle is live right now. The replays below work at any time.</p>')}${panel('', 'Available replays', 'battles', old.length ? `<ul class="lc-list">${old.map(item).join('')}</ul>` : '<p>No replay is available.</p>')}</div>`;
 }
 /* The activity says what a public record says and no more: "merged" is not "tested". */

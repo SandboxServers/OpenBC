@@ -1601,6 +1601,42 @@ class Battle(unittest.TestCase):
                      '1 of 2 torpedoes', 'worst took 40 ms'):
             self.assertIn(part, said)
 
+    def test_a_battle_from_the_track_file_alone(self):
+        """No seats, no hits, no headings: names tell the ships apart, and what is not known is not said to be none."""
+        def row(key, name):
+            return [key, 0, -1, 'Galaxy', name, 0, 0, 3] + [1.0, 2.0, 3.0, 0, 0, 0, 5.0, 0, 0] + [100.0] * 7 + [-1]
+        asked = []
+
+        def ask(request, timeout):
+            q = request.data.decode()
+            asked.append(q)
+            mine = "source = 'server track'" in q
+            found = (('max(game_time) AS game', [{'server': 'ours' if mine else '', 'scene': 's', 'machine': '', 'build': 'b', 'first': 900.0, 'last': 990.0, 'game': 0}]),
+                     ("argMin(n['x'], ts) AS x", [row(11, 'Captain2'), row(12, 'John Doe'), row(13, 'Captain2')]),
+                     ("event = 'track.death'", [[40.0, 'ship.lost', 11, 0, '', 0, 'Galaxy']]), ('quantile(0.5)(n[\'took_us\'])', [[0, None, None, 0, 0]]),
+                     ('producer_health', [{'run': 'run-1', 'last': 990.0, 'ended': 1}]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        d = battle.Battles(self.path, ask).get('run-1')
+        self.assertEqual((d['track'], d['live'], d['clock'], d['spread'], d['hits']), (True, False, 'wall', None, []))
+        self.assertEqual([(p['who'], p['key']) for p in d['players']], [('Captain2', 11), ('John Doe', 12)])
+        self.assertEqual([m[:3] for m in d['marks']], [[40.0, 'ship.lost', 11]])
+        self.assertTrue(any("cityHash64(n['object'], s['name'])" in q and "n['dead']" in q for q in asked))
+        self.assertEqual([p['who'] for p in battle.public(d)['players']], ['Captain2', 'Player 1'])
+        self.assertNotIn('John', json.dumps(battle.public(d)))
+        own = battle.Battles(self.path, self.ask).get('run-1')          # a server that told by itself is read as before
+        self.assertFalse(own['track'])
+        self.assertFalse(any("source = 'server track'" in q or 'cityHash64(n[' in q for q in self.asked))
+
+    def test_the_list_marks_what_a_track_file_told(self):
+        def ask(request, timeout):
+            q = request.data.decode()
+            found = ((battle.RUNS, [{'run': r, 'server': 'ours', 'scene': 's', 'machine': 'm', 'build': 'b', 'started': 5, 'track': t} for r, t in (('a', 0), ('b', 1), ('c', 1))]),
+                     (battle.TRACKED % "'b', 'c'", [{'run': 'b', 'ships': 3, 'lost': 1}]), ('uniqIf(slot', [{'run': 'a', 'event': 'ship.state', 'n': 9, 'slots': 2}]),
+                     ('uniqExact(run, ship)', [{'n': 0}]), ('sum(ticks)', [{'ticks': 0, 'took': 0, 'worst': 0, 'late': 0}]))
+            return io.BytesIO(json.dumps({'data': next((r for key, r in found if key in q), [])}).encode())
+        got = [(r['run'], r.get('track', False), r['ships'], r['hits'], r['lost'], r['live']) for r in battle.look(self.path, ask)['runs']]
+        self.assertEqual(got, [('a', False, 2, 0, 0, False), ('b', True, 3, None, 1, False), ('c', True, None, None, None, False)])
+
     def test_a_modded_ship_is_never_a_stock_one(self):
         self.mod = 'A Mod 1.0'
         d = battle.Battles(self.path, self.ask).get('run-1')
