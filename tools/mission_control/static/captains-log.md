@@ -1012,3 +1012,31 @@ None of that closes a check yet. It's still 74 of 347. These flights had no pict
 > When this went in, we had only calculated the beam with a ship in between. We've flown it since, with three ships, three times on each server and without a picture. The ship in the way took 13.8 percent of its shields on the original and 14.0 on ours. Before, it was 10.6.
 
 > Our own tests embarrassed us three times this morning. One lost patience with a slow machine. Two took a packet that wasn't meant for them for the server's answer, one of them mail for a guest who had already left, and declared the server broken. The server was fine.
+
+## pr 265 | merged | 2026-12-30T17:34Z | Leave the wrecks alone
+= Starting another round no longer crashes a player's game. And whoever runs a server can offer players our own small script against the original's crash in long battles. That offer is off unless they switch it on.
+
+The round is over, somebody calls for another, and one of the captains is gone. Not beaten, just gone. Their game had crashed.
+
+That one was on us. When a round started again, our server tidied up and had the old round's ships taken away. Very neat, and exactly wrong: a player's game could still be busy with its display of those ships, and fall over. The original leaves them alone. So now we do too. Before, 7 of 12 test flights lost somebody's game, with eight restarts in each. Since then we've done 96 restarts in 12 flights, and nobody went missing.
+
+The other crash is an old acquaintance. In the original, every torpedo and every pulse bolt uses up a little of something that never comes back, and when it's gone, so is your game. We can't change your copy from out here. But the original has a way for a server to hand a player a file, and it asks you first. So a server can now offer you a small script of our own.
+
+Say OK, and shots stop using it up. Say Cancel, and you're put out once; join again under the same name, and you're in without it. Then, after a couple of thousand shots, distant ones go silent to spare your game, and a warning on the screen tells you that it may close soon.
+
+The box that asks you is the original's own, written long ago for any file from any server. It recommends Cancel. We can't change the words, so there's a page that shows the box and says what the file does, and all of the script is there to read.
+
+> What the script doesn't do yet: when you get a new ship, your game still loses about one for every shot in the air at that moment. It goes far more slowly, but it still goes. So we don't call it cured.
+
+> The restarts were flown at normal speed, but without a picture. We haven't tried them with games that draw.
+
+> A smaller one: on a server that had stood empty for over an hour, a burning wreck could keep a seat to itself. It has given it up.
+
+## pr 266 | open | 2026-12-30T17:39Z | Shields up at the door
+= A server now stands up better to nonsense, floods and people who begin to join and never finish.
+
+Every starbase gets them sooner or later. Somebody hails you in gibberish. Somebody hails you a thousand times. And somebody asks for a berth, gets halfway through the airlock, and just stands there.
+
+None of that should bother the captains who came to fly. So the door has become sturdier.
+
+> That's all we'll say about this one. A door is no better for having its lock described.

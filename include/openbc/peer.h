@@ -140,4 +140,10 @@ void bc_peers_remove(bc_peer_mgr_t *mgr, int slot);
  * Returns number of peers removed. */
 int bc_peers_timeout(bc_peer_mgr_t *mgr, u32 now_ms, u32 timeout_ms);
 
+/* True when a peer (not one of our own captains) is still running its checksum rounds
+ * and has been at it longer than BC_JOIN_LIMIT_MS -- alive but never finishing its
+ * join, so its seat should be reclaimed. A peer in the lobby or waiting between rounds
+ * returns false: those waits are legitimate and may be long. */
+bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms);
+
 #endif /* OPENBC_PEER_H */

@@ -1447,11 +1447,16 @@ int main(int argc, char **argv)
     u32 dropped_said_at = 0;
 
     while (g_running) {
-        /* Receive all pending packets on game port */
+        /* Receive pending packets on game port, up to the per-pass cap: a flood can
+         * never hold the loop here long enough to starve the tick; leftover packets
+         * wait in the socket for the next pass. */
         bc_addr_t from;
         int received;
-        while ((received = bc_socket_recv(&g_socket, &from,
+        int drained = 0;
+        while (drained < BC_RECV_PASS_CAP &&
+               (received = bc_socket_recv(&g_socket, &from,
                                            recv_buf, sizeof(recv_buf))) > 0) {
+            drained++;
             if (bc_gamespy_is_query(recv_buf, received)) {
                 TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 0));
                 bc_handle_gamespy(&g_socket, &from, recv_buf, received);
@@ -1460,10 +1465,13 @@ int main(int argc, char **argv)
             }
         }
 
-        /* Receive all pending packets on LAN query port (6500) */
+        /* Receive pending packets on LAN query port (6500), same per-pass cap. */
         if (g_query_socket_open) {
-            while ((received = bc_socket_recv(&g_query_socket, &from,
+            drained = 0;
+            while (drained < BC_RECV_PASS_CAP &&
+                   (received = bc_socket_recv(&g_query_socket, &from,
                                                recv_buf, sizeof(recv_buf))) > 0) {
+                drained++;
                 if (bc_gamespy_is_query(recv_buf, received)) {
                     TEL("net.query.in", -1, TEL_N("len", received), TEL_N("lan", 1));
                     bc_handle_gamespy(&g_query_socket, &from, recv_buf, received);
@@ -1512,6 +1520,13 @@ int main(int argc, char **argv)
                     if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
+                        bc_handle_peer_disconnect(i, true);
+                    } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
+                        /* Alive (still sending keepalives) but never finishing its
+                         * checksum rounds -- a stuck or deliberate join holding a seat.
+                         * The lobby and between-rounds waits are left alone. */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: join did not complete in time", i);
                         bc_handle_peer_disconnect(i, true);
                     }
                 }

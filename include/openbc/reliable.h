@@ -19,6 +19,15 @@
 #define BC_RELIABLE_GIVE_UP_MS    360000
 #define BC_SILENCE_LIMIT_MS       45000
 
+/* The longest a peer may spend running its checksum rounds before it must have
+ * reached the lobby. The silence limit above already drops a peer that goes quiet;
+ * this catches the other case -- one that keeps sending keepalives but never finishes
+ * joining, holding a seat forever. It is counted from the start of the checksum phase
+ * (peer.state_time), which is reset each round, and it is deliberately generous: a real
+ * join reaches the lobby in well under 15 s on a LAN and in at most a couple of minutes
+ * on a slow disk or link, so three minutes never turns a real joiner away. */
+#define BC_JOIN_LIMIT_MS          180000
+
 /* A longer game message is cut into parts of this size, header included. */
 #define BC_RELIABLE_PART_SIZE     412
 

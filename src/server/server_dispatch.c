@@ -99,7 +99,13 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
-    bc_gamespy_answer(&g_info, data, len, send_answer, &to);
+    /* The large server-list reply is rate limited so the server cannot be used to
+     * reflect or amplify traffic at a spoofed address. The secure master handshake
+     * (a tiny, trusted reply) is never throttled. */
+    static bc_gamespy_rate_t g_gs_rate;
+    if (bc_gamespy_is_secure(data, len) ||
+        bc_gamespy_rate_allow(&g_gs_rate, from->ip, bc_ms_now()))
+        bc_gamespy_answer(&g_info, data, len, send_answer, &to);
 
     if (bc_gamespy_is_secure(data, len)) {
         bool answered = !to.failed && bc_gamespy_validates(data, len);
@@ -2394,7 +2400,9 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                 return;
             }
             if (((su.dirty & 0x01) &&
-                    (!isfinite(su.pos_x) || !isfinite(su.pos_y) || !isfinite(su.pos_z))) ||
+                    (!isfinite(su.pos_x) || !isfinite(su.pos_y) || !isfinite(su.pos_z) ||
+                     fabsf(su.pos_x) >= BC_POS_LIMIT || fabsf(su.pos_y) >= BC_POS_LIMIT ||
+                     fabsf(su.pos_z) >= BC_POS_LIMIT)) ||
                 ((su.dirty & 0x02) &&
                     (!isfinite(su.delta_x) || !isfinite(su.delta_y) || !isfinite(su.delta_z))) ||
                 ((su.dirty & 0x04) &&
@@ -2685,6 +2693,9 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg);
 static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
+    /* Always a player's seat: the packet's sender was found among them. Said here for
+     * the compiler, gcc 12 else warns of the arrays that have one entry for each. */
+    if (peer_slot < 0 || peer_slot >= BC_MAX_PLAYERS) return;
 
     bc_peer_t *peer = &g_peers.peers[peer_slot];
 
@@ -3120,9 +3131,13 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         bc_ship_blob_header_t bhdr;
         bool have_ship_blob = opcode == BC_OP_OBJ_CREATE_TEAM && payload_len >= 4 &&
             bc_parse_ship_blob_header(payload + 3, payload_len - 3, &bhdr);
-        /* A place that is no number would stay with the ship, and nothing could hit it. */
+        /* A place that is no number, or one so far out the follow step would overflow to
+         * NaN, would stay with the ship, and nothing could hit it. */
         if (have_ship_blob && (!isfinite(bhdr.pos_x) || !isfinite(bhdr.pos_y) ||
-                               !isfinite(bhdr.pos_z))) {
+                               !isfinite(bhdr.pos_z) ||
+                               fabsf(bhdr.pos_x) >= BC_POS_LIMIT ||
+                               fabsf(bhdr.pos_y) >= BC_POS_LIMIT ||
+                               fabsf(bhdr.pos_z) >= BC_POS_LIMIT)) {
             LOG_WARN("cheat", "slot=%d ship created nowhere, rejecting", peer_slot);
             break;
         }
