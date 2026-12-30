@@ -97,6 +97,17 @@ class Recordings:
         return now
 
 
+PLAIN = 30          # minutes a job of the farm may take when nobody says otherwise
+
+
+def bounds(usual, minutes=None):
+    """How long a flight is meant to take, and after how long it is far too long. usual: such flights'
+    median, None without any on record. minutes: what its job may take, which says something only
+    where somebody asked for more than every job gets."""
+    asked = 60 * minutes if isinstance(minutes, (int, float)) and minutes > PLAIN else 0
+    return {'typical': usual or asked or None, 'limit': max(3 * (usual or 0), 600, asked), 'asked': asked}
+
+
 def typical(ends):
     """(scene, server) -> the median time of the last nine such fights."""
     t = {}
@@ -143,12 +154,18 @@ def folders_of(farm, jobs):
         return {place(f) for j in jobs for f in folders.get(j['id'], ())}
 
 
+def minutes_of(farm):
+    """id -> how many minutes its job may take, as drawn() last read it."""
+    with KNOWN_LOCK:
+        return dict(KNOWN.get(farm, {}).get('minutes', {}))
+
+
 def drawn(farm, jobs):
     """id -> whether the fight is drawn. status.json does not say it, the scheduler's queue does. The
     scheduler may change its mind while a fight is queued, so what is kept of one holds only from its
     start on. The queue is large: it is read for a start or an end not seen before, and else twice a minute."""
     with KNOWN_LOCK:
-        kept = KNOWN.setdefault(farm, {'at': 0, 'settled': {}, 'draws': {}, 'folders': {}, 'ended': set()})
+        kept = KNOWN.setdefault(farm, {'at': 0, 'settled': {}, 'draws': {}, 'folders': {}, 'minutes': {}, 'ended': set()})
         settled, now = kept['settled'], time.time()
         new = [j for j in jobs if j.get('state') != 'queued' and settled.get(j['id'], ('',))[0] != j.get('started')]
         ended = {j['id'] for j in jobs if j.get('ended')}
@@ -169,6 +186,7 @@ def drawn(farm, jobs):
                 kept['settled'], kept['draws'] = still, draws
                 said = {j['id']: queue[j['id']] for j in jobs if j['id'] in queue}
                 kept['folders'] = {i: r['folders'] for i, r in said.items() if r.get('folders')}
+                kept['minutes'] = {i: (r.get('job') or {}).get('minutes') for i, r in said.items()}
                 kept['ended'] = {i for i, r in said.items() if r.get('ended')} | (ended - set(said))
         return kept['draws']
 
@@ -269,9 +287,11 @@ class Flights:
                               'lab': (lab[1] or '1') if lab else '',
                               'session': session_of(ps, p, pids, [p['cmd'].replace('\\', '/')], sessions)})
 
-        def job(name, scene, server, state, elapsed=0, **more):
+        def job(name, scene, server, state, elapsed=0, minutes=None, **more):
+            own = bounds(typ.get((scene, server)), minutes)
+            own['typical'] = own['typical'] or usual
             return dict({'name': name, 'scene': scene, 'server': server, 'state': state, 'elapsed': elapsed, 'modded': False,
-                         'typical': typ.get((scene, server), usual), 'about': about.get(scene, '')}, **more)
+                         'about': about.get(scene, '')}, **own, **more)
 
         undrawn = read_text(os.path.join(shared, 'undrawn-scenes')).split()
         owners = slot_owners(shared)
@@ -357,7 +377,7 @@ class Flights:
                 'hour_modded': sum(r['modded'] and not r['bad'] and 0 <= now - r['end'] < 3600 for r in recent), 'on_record': len(recent)}
 
     def farm_queues(self, status, now, job, sessions, here, draws):
-        groups, waits = {}, set()
+        groups, waits, minutes = {}, set(), minutes_of(self.config.farm)
         for name, m in status.get('machines', {}).items():
             waits |= next_up([j for j in status.get('jobs', []) if j.get('machine') == name],
                              (m.get('info') or {}).get('slots'), draws, here if name == 'this-pc' else None)
@@ -377,7 +397,7 @@ class Flights:
                 a, b = j.get('started') or 0, j.get('ended') or 0
                 shown.append(job(j['name'], j['scene'], j['server'], state,
                                  0 if state == 'wait' or not a else (now if state == 'run' else b) - a,
-                                 machine=j.get('machine') or '', speed=j.get('speed') or 1,
+                                 minutes=minutes.get(j['id']), machine=j.get('machine') or '', speed=j.get('speed') or 1,
                                  kind=kind_of(draws.get(j['id']), j.get('speed')), modded=modded(job=j),
                                  note='next there' if j['id'] in waits else j.get('note') or '', id=j['id'], build=j.get('build') or ''))
             out.append({'id': 'farm-' + mark, 'where': 'farm', 'mark': mark, 'owner': owner, 'session': session,
