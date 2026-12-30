@@ -87,6 +87,10 @@ def dump(pid, folder, name="hang", samples=8, apart=1.0):
     if not process:
         return "could not open the process"
     number, thread, count = main_thread(kernel, pid)
+    # a 32-bit program has no Wow64 calls, and no need of them for another like it
+    wide = ctypes.sizeof(ctypes.c_void_p) == 8
+    hold = kernel.Wow64SuspendThread if wide else kernel.SuspendThread
+    look = kernel.Wow64GetThreadContext if wide else kernel.GetThreadContext
     with open(os.path.join(folder, name + ".samples.txt"), "w", encoding="utf-8") as out:
         out.write("process %d, %d threads, main thread %s\n" % (pid, count, number))
         for base, size, module in modules(kernel, process):
@@ -94,8 +98,8 @@ def dump(pid, folder, name="hang", samples=8, apart=1.0):
         for i in range(samples if thread else 0):
             context = ctypes.create_string_buffer(CONTEXT_BYTES)
             struct.pack_into("<I", context, 0, 0x10007)     # control, integer, segments
-            kernel.Wow64SuspendThread(wintypes.HANDLE(thread))
-            got = kernel.Wow64GetThreadContext(wintypes.HANDLE(thread), context)
+            hold(wintypes.HANDLE(thread))
+            got = look(wintypes.HANDLE(thread), context)
             regs = {r: struct.unpack_from("<I", context, at)[0] for r, at in REGISTERS}
             stack = ctypes.create_string_buffer(4096)
             read = ctypes.c_size_t()
