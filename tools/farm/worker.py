@@ -457,7 +457,7 @@ class Worker(lane.WorkerLane):
             self.gate = fightslots
         self.muter = None       # "mute": its games are not to be heard
         if self.config["mute"] and os.name == "nt":
-            self.muter = quiet.Muter(self.homes, self.log, lambda: bool(self.running))
+            self.muter = quiet.Muter(self.lab_folders, self.log, lambda: bool(self.running))
             self.muter.start()
             self.muter.looked.wait(10)
 
@@ -662,6 +662,13 @@ class Worker(lane.WorkerLane):
     def homes(self):
         """The folders labs are in: the worker's own, and those of lab_roots."""
         return [self.folder, *self.roots()]
+
+    def lab_folders(self):
+        """The labs there are now, by the names lab_folder makes. Only their games are
+        ours: a root may be a whole drive, with somebody's own game on it."""
+        return [lab for home in self.homes() for deep in ((), ("mod-*",))
+                for lab in glob.glob(os.path.join(glob.escape(home), "labs", *deep,
+                                                  "stock-lab[0-9]*"))]
 
     def home(self, number):
         """Where a seat's lab and its fights' files are. A third client's copy is with its
