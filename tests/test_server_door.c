@@ -89,14 +89,25 @@ static void say(guest_t *g, const u8 *msgs, int len, int count)
     if (bc_socket_send(&g->sock, &server, pkt, len + 2) == len + 2) g_said++;
 }
 
+/* A datagram from this test's server, or nothing. A guest's socket gets whatever is
+ * sent to its port, and ports come round again: the server of another part of this
+ * test, still repeating itself to a guest that has gone, was taken for the answer. */
+static int from_server(guest_t *g, u8 *buf, int size)
+{
+    bc_addr_t from;
+    int len;
+    while ((len = bc_socket_recv(&g->sock, &from, buf, size)) > 0)
+        if (from.ip == htonl(0x7F000001) && from.port == htons(SD_PORT)) break;
+    return len;
+}
+
 static int first_datagram(guest_t *g, u8 *buf, int size)
 {
     const u32 began = bc_ms_now();
-    bc_addr_t from;
     int len;
     do {
         Sleep(5);
-        len = bc_socket_recv(&g->sock, &from, buf, size);
+        len = from_server(g, buf, size);
     } while (len <= 0 && bc_ms_now() - began < HEAR_WAIT_MS);
     return len;
 }
@@ -105,11 +116,10 @@ static int first_datagram(guest_t *g, u8 *buf, int size)
 static void hear(guest_t *g, got_t *got)
 {
     u8 buf[2048];
-    bc_addr_t from;
     int len;
     memset(got, 0, sizeof(*got));
     for (len = first_datagram(g, buf, sizeof(buf)); len > 0;
-         len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) {
+         len = from_server(g, buf, sizeof(buf))) {
         bc_packet_t pkt;
         alby_cipher_decrypt(buf, (size_t)len);
         got->packets++;
@@ -172,7 +182,11 @@ static bool open_server(int seats)
 {
     Sleep(2100);    /* who has just left is not let in again for 2 seconds */
     bc_log_init(LOG_ERROR, NULL);
-    if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), SD_PORT)) return false;
+    if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), SD_PORT)) {
+        printf("\n    HARNESS: no server: port %u is in use, by another run of this test?\n    ",
+               (unsigned)SD_PORT);
+        return false;
+    }
     bc_peers_init(&g_peers);
     g_peers.peers[0].state = PEER_LOBBY;
     g_peers.count = 1;
