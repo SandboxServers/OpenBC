@@ -59758,7 +59758,7 @@
     "setup": {
      "mission": "Mission1",
      "map": 3,
-     "seats": 15,
+     "seats": 16,
      "Alpha": {
       "ship": 6,
       "at": "0 700 0",
