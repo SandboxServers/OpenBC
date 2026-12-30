@@ -361,15 +361,16 @@ typedef struct obc_engine_api {
  * ---------------------------------------------------------------------- */
 
 /* 2: more systems, banks and tubes in a ship (its class and its state).
- * 3: a mod's own times and rates of fire in both, and weapon groups without weapons. */
-#define OBC_API_VERSION 3
+ * 3: a mod's own times and rates of fire in both, and weapon groups without weapons.
+ * 4: how long each phaser bank has rested, in a ship's state. */
+#define OBC_API_VERSION 4
 
 typedef int (*obc_module_load_fn)(const obc_engine_api_t *api,
                                    obc_module_t           *self);
 
 /* Modules write obc_module_load; what is exported carries the version. */
-#define obc_module_load obc_module_load_3
-#define OBC_MODULE_ENTRY_SYMBOL "obc_module_load_3"
+#define obc_module_load obc_module_load_4
+#define OBC_MODULE_ENTRY_SYMBOL "obc_module_load_4"
 
 /* Kill method constants for ship_kill(). */
 #define OBC_KILL_WEAPON       0

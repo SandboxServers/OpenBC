@@ -326,7 +326,7 @@ class _Body:
             body = self.block(here, stop, stack)
             if body and body[0].endswith(" = @"):       # except Error, caught
                 caught = body.pop(0)[:-len(" = @")]
-                kind += ", " + (f"({caught})" if ", " in caught else caught)
+                kind += ", " + (f"({caught})" if "," in caught else caught)
             out += [f"except{kind}:"] + ["\t" + line for line in body or ["pass"]]
             if self.op(stop) == JUMP_FORWARD:
                 done = max(done, self.steps[stop][2] + self.steps[stop][1])
@@ -507,8 +507,8 @@ class _Body:
             elif op == 130:                             # RAISE_VARARGS
                 out.append("raise " + ", ".join(map(str, many(arg))))
             elif op == 85:                              # EXEC_STMT
-                spaces, names, text = pop(), pop(), pop()
-                out.append(f"exec {text} in {names}, {spaces}")
+                known, own, text = pop(), pop(), pop()
+                out.append(f"exec {text} in {own}, {known}")
             elif op == 83:                              # RETURN_VALUE
                 value = pop()
                 if value not in ("None", "?"):

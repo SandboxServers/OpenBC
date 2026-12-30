@@ -1,11 +1,11 @@
-# JOIN-04: Players with the same name are renamed as on the original. Whose score line a renamed player gets after a round is not checked.
+# JOIN-04: Players with the same name are renamed as on the original, and a renamed player's death is counted on their own score line on both.
 
 [All checks](../README.md) > [Admission and identity](../categories/admission-and-identity.md) > JOIN-04
 
 > [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> **To renew, not final.** This check matches the original in paired games, but we can't confirm it on the current build.
 
-**How it is known:** Measured in paired games, not complete.
+**How it is known:** Measured in paired games.
 
 ## What is checked
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. Not done: whose score row a renamed player has after a round
+test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of the reference. Original clients: fights-m1-names, three pairs of each of two sets (tools/stock_roster.py --names): Rook, rook, ROOK become Rook, rook1, ROOK2 and Rook1, Rook, rook become Rook1, Rook, rook2 on both servers; every client is told the same names in the same order, and the browser is answered the same. 2026-12-29, farm (m0-checks m0r1 to m0r3, on 53602b3): Rook, Rook, rook become Rook, Rook1, rook2; the third destroys itself and every one of the three is told the death on the line of rook2, alike in all six. Only a death was scored; a renamed player's kill was not.
 
 **Note:** Prior c483f14 duplicate names
 
@@ -25,5 +25,6 @@ test_world_convergence: Rook, rook, Rook become Rook, rook1, Rook2, the rule of 
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-m0r1-names"></a>m0r1-names<br><a id="run-m0r2-names"></a>m0r2-names<br><a id="run-m0r3-names"></a>m0r3-names | 2026-12-29 | Rook, Rook, rook; the third destroys itself; score table as each is told it |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | Rook, Rook1, rook2; the death is counted on the line of rook2; all three are told the same |
 | <a id="run-names-s1"></a>names-s1<br><a id="run-names-s2"></a>names-s2<br><a id="run-names-s3"></a>names-s3 | 2026-12-28 | Rook1,Rook,rook |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |
 | <a id="run-names-m1"></a>names-m1<br><a id="run-names-m2"></a>names-m2<br><a id="run-names-m3"></a>names-m3 | 2026-12-28 | Rook,rook,ROOK |  | original 1.1 dedicated server 81d884e1922c | work/m1-host name fix (likely f54abe2) | Matched | the same names, numbers and order, and the same browser answer |

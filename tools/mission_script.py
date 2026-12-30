@@ -7,12 +7,15 @@ import math
 
 from script_reader import Unreadable
 
-# The writes of InitNetwork, the message that starts a mission for a player who joins: a byte
-# (c) or a number (i), and "(ci|c)" where it depends. The kind, the seats, the map, the time
-# limit with the end if there is one, the kill limit.
-ORIGINAL = "ccc(c|ci)(c|c)"
-SPECTATORS = ORIGINAL + "c"         # and whether players may only watch
-WRITES = {"WriteChar": "c", "WriteInt": "i"}
+# What InitNetwork writes, the message that starts a mission for a player who joins: its
+# number, the seats, the map, the time limit with the end if there is one, the kill limit.
+STARTS = ("byte 53", "byte g_iPlayerLimit", "byte g_iSystem",
+          "if g_iTimeLimit == -1 (byte 255) else (byte g_iTimeLimit, "
+          "int GetGameTime() + g_iTimeLeft)",
+          "if g_iFragLimit == -1 (byte 255) else (byte g_iFragLimit)")
+ORIGINAL = ", ".join((*STARTS, "sent"))
+SPECTATORS = ", ".join((*STARTS, "byte g_SpecMode", "sent"))    # may players only watch?
+OWN_MESSAGES = 43                   # the game's: App.MAX_MESSAGE_TYPES, see opcodes.h
 MOST_SECONDS = 60                   # what the server takes for a timing
 
 
@@ -34,27 +37,88 @@ def calls(node):
     return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
 
 
-def start_message(tree):
-    """The layout of the start message, "" for a mission without one."""
-    def layout(body):
-        found = ""
-        for node in body:
-            if isinstance(node, ast.If):
-                ways = [layout(node.body), layout(node.orelse)]
-                if any(ways):
-                    found += f"({'|'.join(ways)})"
-            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-                name = dotted(node.value.func)[-1:]
-                if name == ["SetDataFromStream"]:
-                    return found
-                if name and name[0].startswith("Write"):
-                    found += WRITES.get(name[0], "?")
-            elif any(dotted(c.func)[-1:] and dotted(c.func)[-1].startswith("Write")
-                     for c in calls(node)):
-                found += "?"                # in a loop: as many as there happen to be
-        return found
+def fixed_number(files, tree, node):
+    """The number a script fixes under this name, or None: 53, or App.MAX_MESSAGE_TYPES + 10
+    under a name of its own."""
+    if isinstance(node, ast.Constant):
+        return node.value if type(node.value) is int else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        both = [fixed_number(files, None, n) for n in (node.left, node.right)]
+        return None if None in both else sum(both)
+    name = dotted(node)
+    if name == ["App", "MAX_MESSAGE_TYPES"]:
+        return OWN_MESSAGES
+    if not name or tree is None:        # a name for a name is not followed
+        return None
+    if name[:-1]:
+        with contextlib.suppress(Unreadable):
+            tree = files.tree(*name[:-1])
+            name = name[-1:]
+    given = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == name[-1]
+             and isinstance(n.ctx, (ast.Store, ast.Del))]
+    fixed = [n for n in tree.body if isinstance(n, ast.Assign) and n.targets == given]
+    return fixed_number(files, None, fixed[0].value) if len(name) == len(fixed) == 1 else None
+
+
+def start_message(files, tree):
+    """What the start message is made of, in the words of ORIGINAL, "" for a mission without
+    one. A "?" is in it where it cannot be told."""
     start = function(tree, "InitNetwork")
-    return layout(start.body) if start else ""
+    if not start:
+        return ""
+    whole = {}                          # by a name's last part, the ways it is reached
+    changed = {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(start)
+               if isinstance(n, (ast.Name, ast.Attribute)) and not isinstance(n.ctx, ast.Load)}
+
+    def meaning(node):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            return " + ".join(sorted((meaning(node.left), meaning(node.right))))
+        if isinstance(node, ast.Call):
+            name = dotted(node.func)
+            if name == ["int"] and len(node.args) == 1:
+                return meaning(node.args[0])
+            return f"{name[-1]}()" if name and not node.args and not node.keywords else "?"
+        name = dotted(node)
+        if name:
+            whole.setdefault(name[-1], set()).add(".".join(name))
+            return "?" if name[-1] in changed or len(whole[name[-1]]) > 1 else name[-1]
+        with contextlib.suppress(ValueError, TypeError):
+            return str(ast.literal_eval(node))
+        return "?"
+
+    def written(name, args, first):
+        if name == "WriteInt" and len(args) == 1:
+            return f"int {meaning(args[0])}"
+        if name == "WriteChar" and len(args) == 1 and isinstance(args[0], ast.Call) and dotted(
+                args[0].func) == ["chr"] and len(args[0].args) == 1:
+            what = args[0].args[0]
+            return f"byte {fixed_number(files, tree, what) if first else meaning(what)}"
+        return "?"
+
+    def said(node):
+        return any(dotted(c.func)[-1:] and dotted(c.func)[-1].startswith(("Write", "SetData"))
+                   for c in calls(node))
+
+    def layout(body, first):
+        found = []
+        for node in body:
+            if not said(node):
+                continue
+            call = node.value if isinstance(node, ast.Expr) else None
+            name = dotted(call.func)[-1:] if isinstance(call, ast.Call) else []
+            if name == ["SetDataFromStream"]:
+                return [*found, "sent"]
+            if name:
+                found.append(written(name[0], call.args, first and not found))
+            elif isinstance(node, ast.If) and isinstance(node.test, ast.Compare) and isinstance(
+                    node.test.ops[0], ast.Eq) and len(node.test.ops) == 1:
+                ways = [", ".join(layout(way, False)) for way in (node.body, node.orelse)]
+                found.append(f"if {meaning(node.test.left)} == "
+                             f"{meaning(node.test.comparators[0])} ({ways[0]}) else ({ways[1]})")
+            else:
+                found.append("?")       # in a loop: as many as there happen to be
+        return found
+    return ", ".join(layout(start.body, True))
 
 
 def makers_of_ships(tree):

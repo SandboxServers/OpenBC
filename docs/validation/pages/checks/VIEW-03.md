@@ -1,4 +1,4 @@
-# VIEW-03: A player on a modem is updated a little less often when more than four play. Our server does this; it has not yet been measured against the original.
+# VIEW-03: A player on a modem is updated a little less often once five play: 8 times a second instead of 10. Our server does exactly what the original does.
 
 [All checks](../README.md) > [What each observer receives](../categories/what-each-observer-receives.md) > VIEW-03
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-Read from the source (PhysicsObjectClass::IsUpdateDue) and tested on ours, not yet measured on the original. A wired dedicated host paces a modem player at 0.125 s instead of 0.1 s with more than four playing; test_viewer_rates starts a server with five clients, one saying it is on a modem, and fails if the server ignores it. The original takes that from the player's own game, which asks Windows for connected dial-up (RAS) connections without looking at their kind (GetRasConnectionStatus), so a built-in VPN likely counts too (not tried). To do, later and with JOIN-07's modem bit: a lab stub that makes one client's RAS calls report a connection, five players, count its updates on both servers from a packet tap. Excluded: a dedicated host that is itself on a dial-up line (its slower rates, the 114 threshold and the withheld subsystem state have no counterpart in ours; ours paces as a wired host)
+Scenes view3four and view3five 1, three pairs each (fights-sweeps vm/vn/vo, build e2d19788, reference pilot): Beta's game told it is on dial-up (setup modem), Alpha not, the rest computer captains, both turning. Updates counted from the packets each game received. Four players: 10.0 a second to both. Five: modem player 8.0 (every 125 ms), wired 10.0; alike on both servers in every flight (vm used an old helper without the modem stand-in and reads 10.0: not counted). Read from PhysicsObjectClass::IsUpdateDue. To do: runs rows from these flights; one, two and three players (by source as four). Excluded: a dedicated host itself on dial-up
 
 **Test or tool:** tests/test_state_authority.c

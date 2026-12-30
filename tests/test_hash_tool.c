@@ -27,6 +27,7 @@ static const char *const FOLDERS[] = {
 static const char *const FILES[] = {
     "/scripts/App.pyc", "/scripts/Autoexec.pyc", "/scripts/Other.pyc",
     "/scripts/ships/One.pyc", "/scripts/ships/One.py", "/scripts/ships/Hardpoints/one.pyc",
+    "/scripts/ships/Hardpoints/Beam.PYC",
     "/scripts/mainmenu/menu.pyc", "/scripts/Multiplayer/Shared.pyc",
     "/scripts/Multiplayer/Episode/Episode.pyc",
     "/scripts/Multiplayer/Episode/Mission1/Mission1.pyc",
@@ -92,10 +93,26 @@ TEST(a_generated_list_has_every_group_of_the_shipped_one)
         ASSERT(made.dirs[i].file_count > 0);
         ASSERT_EQ_INT(made.dirs[i].subdir_count > 0, shipped.dirs[i].subdir_count > 0);
     }
+    ASSERT_EQ_INT(made.dirs[2].subdirs[0].file_count, 2);       /* Beam.PYC is one too */
     const bc_manifest_dir_t *play = &made.dirs[BC_MANIFEST_MULTIPLAYER];
     ASSERT_EQ_INT(play->subdir_count, 2);
     ASSERT(strcmp(play->subdirs[1].name, "Episode/Mission1") == 0);
     ASSERT_EQ_INT(play->subdirs[1].file_count, 1);
+}
+
+TEST(a_folder_with_scripts_only_further_in_is_not_empty)
+{
+    static bc_manifest_t made;
+    ASSERT(make_game());
+    ASSERT_EQ_INT(remove(GAME "/scripts/ships/One.pyc"), 0);
+    int rc = generate(GAME, "test_hash_tool_deep.json");
+    bool loaded = bc_manifest_load(&made, "test_hash_tool_deep.json");
+    remove("test_hash_tool_deep.json");
+    drop_game();
+    ASSERT_EQ_INT(rc, 0);
+    ASSERT(loaded);
+    ASSERT_EQ_INT(made.dirs[2].file_count, 0);
+    ASSERT_EQ_INT(made.dirs[2].subdirs[0].file_count, 2);
 }
 
 /* Nor does a folder with only sources in it, as before the game's first start. */
@@ -125,6 +142,7 @@ TEST(a_list_without_the_multiplayer_scripts_is_noticed)
 
 TEST_MAIN_BEGIN()
     RUN(a_generated_list_has_every_group_of_the_shipped_one);
+    RUN(a_folder_with_scripts_only_further_in_is_not_empty);
     RUN(a_folder_that_is_missing_or_empty_makes_no_list);
     RUN(a_list_without_the_multiplayer_scripts_is_noticed);
 TEST_MAIN_END()

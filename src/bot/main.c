@@ -33,7 +33,10 @@
 #  include <unistd.h>
 #endif
 
-#define MAX_BOTS          8
+#define MAX_BOTS          16      /* a full server */
+/* Between the start places of more captains than a row takes: past the 10 km they
+ * keep from each other. */
+#define GRID_SPACING      70.0f
 #define TICK_MS           10
 #define CAPTURE_QUEUE (1u << 23)     /* bytes of capture that may wait for the disk */
 #define UPDATE_MS         125      /* a stock client sends 8 a second */
@@ -382,24 +385,17 @@ static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
         b->start.x -= (f32)(g_bot_count * g_spacing);
 }
 
-/* The next ship of the captain's deck; when all have been flown it is shuffled. */
+/* The next ship of the captain's deck, not one another of this program's is flying. */
 static void deal(bot_t *b)
 {
-    int n = 0;
+    int all[BC_MAX_SHIPS], n = 0;
+    bool taken[BC_MAX_SHIPS] = { false };
     for (int i = 0; i < g_reg.ship_count; i++)
-        if (!g_reg.ships[i].server_only) n++;
+        if (!g_reg.ships[i].server_only) all[n++] = i;
     if (n == 0) return;
-    if (b->dealt % n == 0) {
-        int at = 0;
-        for (int i = 0; i < g_reg.ship_count; i++)
-            if (!g_reg.ships[i].server_only) b->deck[at++] = i;
-        for (int i = n - 1; i > 0; i--) {
-            int j = bot_mind_roll(&b->mind, i + 1), t = b->deck[i];
-            b->deck[i] = b->deck[j];
-            b->deck[j] = t;
-        }
-    }
-    b->class_index = b->deck[b->dealt++ % n];
+    for (int i = 0; i < g_bot_count; i++)
+        if (&g_bots[i] != b && g_bots[i].flying) taken[g_bots[i].class_index] = true;
+    b->class_index = bot_deal(&b->mind, b->deck, all, n, &b->dealt, taken);
 }
 
 static void spawn(bot_t *b, u32 now)
@@ -556,7 +552,8 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->ship.cloaked = s->cloak_bit == 1;
         c->radius = at.radius;
         /* The class's radius, as the server has it, not the reach of the hull. */
-        c->nebula_sensors = bc_world_nebula_sensors(&g_map, at.pos, at.size);
+        c->nebula_far = bc_world_seen_distance(&g_map, b->ship.st.pos, at.pos) -
+                        bc_vec3_dist(b->ship.st.pos, at.pos);
         c->in_nebula = bc_world_in_nebula(&g_map, at.pos, at.size) ||
                        bc_world_in_nebula(&g_map, b->ship.st.pos,
                                           b->ship.cls->radius);
@@ -1098,9 +1095,16 @@ int main(int argc, char **argv)
             bot_mind_init(&b->mind, (u32)i + 1u, 0.0f);
         }
         b->placed = i < placed;
-        if (placed == 0) placed = 1;
-        b->start = places[i < placed ? i : placed - 1];
-        if (i >= placed) b->start.x += (f32)((i - placed + 1) * g_spacing);
+        if (placed == 0 && g_bot_count > 8) {
+            /* A square about the usual place: a row of so many would be crowded. */
+            b->start = places[0];
+            b->start.x += ((f32)(i % 4) - 1.5f) * GRID_SPACING;
+            b->start.z += ((f32)(i / 4) - 1.5f) * GRID_SPACING;
+        } else {
+            const int given = placed ? placed : 1;
+            b->start = places[i < given ? i : given - 1];
+            if (i >= given) b->start.x += (f32)((i - given + 1) * g_spacing);
+        }
         b->shown_state = BOT_CONNECTING;
     }
 

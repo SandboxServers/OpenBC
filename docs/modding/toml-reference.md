@@ -36,6 +36,7 @@ restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = nev
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)
 collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
+fresh_music = true          # See --no-fresh-music
 friendly_fire = true        # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
@@ -56,6 +57,7 @@ mod_packs = []              # Additional data pack directories
 [gamespy]
 enabled = true              # false: as --no-master --no-lan
 lan_discovery = true        # false: as --no-lan
+public = true               # false: as --no-master (the home network still finds it)
 master = []                 # Master server addresses (host:port)
 
 [master]

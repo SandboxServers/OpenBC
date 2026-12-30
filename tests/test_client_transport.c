@@ -29,7 +29,7 @@ TEST(keepalive_name_utf16)
 {
     u8 buf[128];
     int len = bc_client_build_keepalive_name(buf, sizeof(buf), 0,
-                                              0x0100007F, "Kirk");
+                                              0x0100007F, "Rhea");
 
     ASSERT(len > 0);
     ASSERT_EQ(buf[0], BC_DIR_CLIENT + 0); /* 0x02 */
@@ -38,11 +38,11 @@ TEST(keepalive_name_utf16)
     ASSERT_EQ(buf[4], 0xC0); ASSERT_EQ(buf[5], 0x01);
     ASSERT_EQ(buf[6], 0x00); ASSERT_EQ(buf[7], BC_DIR_CLIENT + 0);
 
-    /* Name at offset 12: UTF-16LE "Kirk" + null */
-    ASSERT_EQ(buf[12], 'K'); ASSERT_EQ(buf[13], 0x00);
-    ASSERT_EQ(buf[14], 'i'); ASSERT_EQ(buf[15], 0x00);
-    ASSERT_EQ(buf[16], 'r'); ASSERT_EQ(buf[17], 0x00);
-    ASSERT_EQ(buf[18], 'k'); ASSERT_EQ(buf[19], 0x00);
+    /* Name at offset 12: UTF-16LE "Rhea" + null */
+    ASSERT_EQ(buf[12], 'R'); ASSERT_EQ(buf[13], 0x00);
+    ASSERT_EQ(buf[14], 'h'); ASSERT_EQ(buf[15], 0x00);
+    ASSERT_EQ(buf[16], 'e'); ASSERT_EQ(buf[17], 0x00);
+    ASSERT_EQ(buf[18], 'a'); ASSERT_EQ(buf[19], 0x00);
     ASSERT_EQ(buf[20], 0x00); ASSERT_EQ(buf[21], 0x00); /* null term */
 }
 

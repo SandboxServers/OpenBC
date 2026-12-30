@@ -86,8 +86,7 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     if (sensors) {
         if (sensors->type != JSON_NUMBER) return false;
         n->sensors = (f32)json_number(sensors);
-        /* Anything else would leave every ship unseen. */
-        if (!(n->sensors >= 0.0f && n->sensors <= 1.0f)) return false;
+        if (!(n->sensors >= 0.0f && isfinite(n->sensors))) return false;
     }
     return true;
 }
@@ -159,15 +158,6 @@ bool bc_world_in_nebula(const bc_world_t *world, bc_vec3_t pos, f32 radius)
     return false;
 }
 
-f32 bc_world_nebula_sensors(const bc_world_t *world, bc_vec3_t pos, f32 radius)
-{
-    f32 part = 1.0f;
-    for (int i = 0; i < world->nebula_count; i++)
-        if (world->nebulae[i].sensors < part && in_nebula(&world->nebulae[i], pos, radius))
-            part = world->nebulae[i].sensors;
-    return part;
-}
-
 bool bc_world_burn(const bc_world_t *world, int source, const bc_ship_state_t *ship,
                    const bc_ship_class_t *cls, f32 *shields, f32 *hull)
 {
@@ -212,6 +202,78 @@ static bool cross_ball(bc_vec3_t from, bc_vec3_t to, bc_vec3_t centre, f32 radiu
     *out = (-half + root) / a;
     return true;
 }
+
+/* --- Sensors --- */
+
+/* The parts of a way of this length that a nebula's spheres count, added up. The
+ * original has a fault here, which players know as the game: where the way goes
+ * through a ball, the second figure is measured from the far end, so what counts can
+ * be less than nothing. */
+static f32 counted_in(const bc_nebula_t *n, bc_vec3_t from, bc_vec3_t to, f32 length)
+{
+    f32 start[BC_MAX_NEBULA_SPHERES], end[BC_MAX_NEBULA_SPHERES];
+    int count = 0;
+    for (int i = 0; i < n->sphere_count; i++) {
+        f32 in, out, r = n->radius[i];
+        bool crosses = cross_ball(from, to, n->centre[i], r, &in, &out);
+        bool enters = crosses && in >= 0.0f && in <= 1.0f;
+        bool leaves = crosses && out >= 0.0f && out <= 1.0f;
+        if (enters && leaves) {
+            start[count] = in;
+            end[count++] = 1.0f - out;
+        } else if (enters || leaves) {
+            f32 at = enters ? in : out;
+            bool nearer = bc_vec3_dist(from, n->centre[i]) < bc_vec3_dist(to, n->centre[i]);
+            start[count] = nearer ? 0.0f : at;
+            end[count++] = nearer ? at : 1.0f;
+        } else if (bc_vec3_dist(from, n->centre[i]) < r &&
+                   bc_vec3_dist(to, n->centre[i]) < r) {
+            start[count] = 0.0f;
+            end[count++] = 1.0f;
+            break;
+        }
+    }
+
+    f32 sum = 0.0f;
+    for (int i = 0; i < count; i++) {
+        /* Joined as the original joins them, in this order of the cases. */
+        for (int k = i + 1; k < count; ) {
+            if (start[k] <= start[i] && end[k] >= end[i]) {
+                start[i] = start[k];
+                end[i] = end[k];
+            } else if (start[i] <= start[k] && end[i] >= end[k]) {
+                /* the other is within this one */
+            } else if (start[k] <= end[i]) {
+                end[i] = end[k];
+            } else if (end[k] >= start[i]) {
+                start[i] = start[k];
+            } else {
+                k++;
+                continue;
+            }
+            count--;
+            for (int m = k; m < count; m++) {
+                start[m] = start[m + 1];
+                end[m] = end[m + 1];
+            }
+        }
+        sum += (end[i] - start[i]) * length;
+    }
+    return sum;
+}
+
+f32 bc_world_seen_distance(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
+{
+    f32 length = bc_vec3_dist(from, to), seen = length;
+    for (int i = 0; i < world->nebula_count; i++) {
+        const bc_nebula_t *n = &world->nebulae[i];
+        if (n->sensors != 1.0f)
+            seen += (n->sensors - 1.0f) * counted_in(n, from, to, length);
+    }
+    return seen;
+}
+
+/* --- Shots, continued --- */
 
 bool bc_world_hides(const bc_world_t *world, bc_vec3_t from, bc_vec3_t to)
 {

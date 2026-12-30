@@ -148,6 +148,23 @@ $(BUILD)/openbc-hash$(EXE): $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(LOG_OB
 # --- Server binary ---
 server: $(BUILD)/openbc-server$(EXE)
 
+# Which build this is, for --version and the log: the commit and its date, with a + when
+# files differ from it. From git in a checkout (under WSL the path a Windows worktree
+# names its git folder by has to be turned into a Linux one); a source archive carries it
+# in build_export.h. make BUILD_ID="..." says it by hand.
+ifneq ($(wildcard .git),)
+BUILD_ID ?= $(shell d=`sed -n 's/^gitdir: //p' .git 2>/dev/null`; case "$$d" in (?:*) d=`wslpath -u "$$d" 2>/dev/null`; if [ -n "$$d" ]; then export GIT_DIR="$$d" GIT_WORK_TREE=.; fi;; esac; id=`git log -1 --format="%h %cs" 2>/dev/null` && { c=`git status --porcelain -uno 2>/dev/null | head -c1`; echo "$$id$${c:++}"; })
+endif
+
+.PHONY: build-id
+$(BUILD)/build_id.h: build-id
+	@mkdir -p $(@D)
+	@echo '#define OBC_BUILD_ID "$(BUILD_ID)"' | cmp -s - $@ || echo '#define OBC_BUILD_ID "$(BUILD_ID)"' > $@
+
+MAIN_OBJS := $(BUILD)/src/server/main.o $(BUILD)/tests/ticks/main.o
+$(MAIN_OBJS): $(BUILD)/build_id.h
+$(MAIN_OBJS): CFLAGS += -I$(BUILD)
+
 $(BUILD)/openbc-server$(EXE): $(SERVER_LIB_OBJ) $(SERVER_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS) $(TIMER_LIBS) $(DL_LIBS)

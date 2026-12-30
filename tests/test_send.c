@@ -44,6 +44,34 @@ TEST(a_message_held_up_before_it_leaves_is_sent_once)
     bc_reliable_clear(q);
 }
 
+/* Unless --no-fresh-music, a new ship is followed by "mission started", for nobody in
+ * particular, and nothing else is: not a torpedo, which 0x02 brings a newcomer too. */
+TEST(a_new_ship_starts_the_music_afresh)
+{
+    ASSERT(a_line_to_a_player());
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    const u8 ship[8] = { BC_OP_OBJ_CREATE_TEAM }, other[2] = { 0x2C, 0 };
+    const u8 afresh[17] = { 0x06, 0x01, 0x01, 0, 0, 0x15, 0, 0x80, 0 };
+    ASSERT(g_fresh_music);
+    g_fresh_music = false;
+    ASSERT(bc_queue_reliable(2, ship, sizeof(ship)));
+    ASSERT_EQ_INT(q->count, 1);
+    g_fresh_music = true;
+    ASSERT(bc_queue_reliable(2, other, sizeof(other)));
+    ASSERT_EQ_INT(q->count, 2);
+    ASSERT(bc_queue_reliable(2, ship, sizeof(ship)));
+    ASSERT_EQ_INT(q->count, 4);
+    ASSERT(q->last->len >= (int)sizeof(afresh));
+    ASSERT(memcmp(q->last->data + q->last->len - sizeof(afresh), afresh, sizeof(afresh)) == 0);
+    const u8 torpedo[8] = { BC_OP_OBJ_CREATE, 0, 0x09, 0x80 };
+    const u8 nobodys[8] = { BC_OP_OBJ_CREATE, 0, 0x08, 0x80 };
+    ASSERT(bc_queue_reliable(2, torpedo, sizeof(torpedo)));
+    ASSERT_EQ_INT(q->count, 5);
+    ASSERT(bc_queue_reliable(2, nobodys, sizeof(nobodys)));
+    ASSERT_EQ_INT(q->count, 7);
+    bc_reliable_clear(q);
+}
+
 /* A message that finds the packet full flushes it and waits for the next one: it has
  * not been sent, and neither has a part of a long one that is still to go. */
 TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
@@ -78,5 +106,6 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
 
 TEST_MAIN_BEGIN()
     RUN(a_message_held_up_before_it_leaves_is_sent_once);
+    RUN(a_new_ship_starts_the_music_afresh);
     RUN(what_a_full_packet_leaves_behind_is_not_taken_for_sent);
 TEST_MAIN_END()
