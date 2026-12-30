@@ -172,7 +172,7 @@ body.lc > main { grid-column: 2; grid-row: 4; min-width: 0; }
 @media (max-width: 840px) { body.lc { padding: 16px; column-gap: 20px; } .lc-top, .lc-foot div { margin-left: -20px; } .lc-split { grid-template-columns: minmax(0, 1fr); } .lc-top .end, .lc-foot .end { width: 34px; } .lc-top i:first-child { width: 50px; } .lc-eras button { padding: 0 9px; font-size: 15px; } .lc-top i:nth-child(3), .lc-top i:nth-child(4) { display: none; } }
 @media (max-width: 680px) {
   html[data-design="dauntless"][data-era] { --lc-rail: 72px; --lc-rad: 33px; --lc-in: 19px; --lc-line: 9px; }
-  body.lc { padding: 14px; column-gap: 0; grid-template-rows: 26px auto auto auto auto minmax(0, 1fr) auto; }
+  body.lc { padding: 14px; column-gap: 0; grid-template-rows: 26px auto auto auto auto auto minmax(0, 1fr) auto; }
   .lc-rail { display: contents; } .lc-id { grid-column: 1; grid-row: 1 / 3; height: 58px; padding: 0 6px 5px; font-size: 15px; } .lc-id span, .lc-id small, .lc-fill, .lc-base, .lc-nav i { display: none; }
   .lc-top { margin: 0; } .lc-top i:first-child { width: 19px; } .lc-top .end { width: 16px; } .lc-top p { font-size: clamp(18px, 5.4vw, 26px); line-height: 26px; padding: 0 2px; margin-top: -2px; }
   body.lc > header { display: contents; } .lc #headline { grid-column: 2; grid-row: 2; font-size: 14px; text-align: right; padding: 8px 0 0 22px; } .lc-eras { grid-column: 1 / -1; grid-row: 3; margin: 6px 0 10px; } .lc-eras button { flex: 1; padding: 4px; }

@@ -66,6 +66,8 @@ def public(snap):
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
     if out.get('findings') is not None:
         out['findings'] = []
+    if out.get('games'):
+        out['games'] = scoreboard.Games.public(out['games'])
     if out.get('scoreboard'):
         out['scoreboard'] = dict(out['scoreboard'], sessions=[
             dict(s, count=scoreboard.unnamed(s['count'])) if s.get('count') else s for s in out['scoreboard']['sessions']])

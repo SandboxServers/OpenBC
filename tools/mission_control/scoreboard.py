@@ -15,6 +15,7 @@ HIT = re.compile(r'torpedo hit: (.+?) -> (.+), ([\d.]+) dmg')
 KILL = re.compile(r'(.+?) destroyed (?:by (\w+) from (.+)|(.*))')
 NAME = re.compile(r'slot=(\d+) player name: (.+)')
 SHIP = re.compile(r'slot=(\d+) ship initialized: (\w+)')
+JOINING = re.compile(r'(.+): joining')         # in the captains' log
 GONE = re.compile(r'Player removed: \S+ \(slot (\d+)\)')
 FLIES = re.compile(r'(\S+): ([A-Z]\w+) 0x\w+ at .*player (\d+)')
 LOST = re.compile(r'(\S+): destroyed by player (\d+)')
@@ -124,7 +125,7 @@ def by_server_log(logs):
         m = SHIP.match(s)
         if m:
             p = slot.get(m[1], '?'); over(p, t); fly[p] = [m[2], t, 0]
-            n['flights'] += 1; ship[m[2]]['flights'] += 1; continue
+            n['flights'] += 1; ship[m[2]]['flights'] += 1; who[p]; continue
         m = GONE.match(s)
         if m:
             over(slot.pop(m[1], '?'), t)
@@ -165,9 +166,9 @@ def by_captains(logs):
 OURS = re.compile(r'(?:Cap|Watcher|Second)\d*|Dedicated Server|Starbase')      # what campaign_session.py and long_run.py call them
 
 
-def unnamed(count):
+def unnamed(count, ours=OURS.fullmatch):
     """What a session counted, with every name that is none of ours as Player 1, Player 2."""
-    people = [n for n in count.get('who', {}) if not OURS.fullmatch(n)]
+    people = [n for n in count.get('who', {}) if not ours(n)]
     if not people:
         return count
     as_ = {n: f'Player {i + 1}' for i, n in enumerate(people)}
@@ -203,6 +204,38 @@ def games_end(info):
     said = [str(f) for f in info.get('findings') or []]
     return {'lost': int(counts['watcher lost'] or 0) + int(counts.get('second lost') or 0),
             'reports': sum(f in said for f in ("the client's game left a crash report", "the second's game left a crash report"))}
+
+
+class Games:
+    """The public games: NAME.log of the server and NAME-bots.log of the captains, in a folder
+    that holds nothing else. Which names are captains is said by their own log alone."""
+
+    def __init__(self, folder):
+        self.folder, self.seen = folder, {}
+
+    def look(self):
+        if not self.folder:
+            return None
+        out = []
+        for path in glob.glob(os.path.join(glob.escape(self.folder), '*.log')):
+            name = os.path.basename(path)[:-4]
+            if name.endswith('-bots'):
+                continue
+            logs, bots = Logs(self.folder, glob.escape(name) + '.log'), Logs(self.folder, glob.escape(name) + '-bots.log')
+            mark = (logs.mark, bots.mark)
+            if self.seen.get(name, (None,))[0] != mark:
+                captains = sorted({m[1] for b in bots.names for _, part, s in lines(bots, b) if part == 'bot' for m in [JOINING.fullmatch(s)] if m})
+                long = max((t for t, _, _ in lines(logs, logs.names[0])), default=0)
+                self.seen[name] = (mark, {'count': by_server_log(logs), 'captains': captains, 'long': long})
+            wrote = os.path.getmtime(path)
+            got = self.seen[name][1]
+            out.append(dict(got, id=name, started=wrote - got['long'], ended=wrote, live=time.time() - wrote < 120))
+        return {'games': sorted(out, key=lambda g: -g['started'])[:10]}
+
+    @staticmethod
+    def public(got):
+        """Without the names of people. The file's name goes too: whoever made it may have put one in."""
+        return {'games': [dict(g, id=str(i), count=unnamed(g['count'], {*g['captains'], 'Dedicated Server'}.__contains__)) for i, g in enumerate(got['games'])]}
 
 
 class Scoreboard:

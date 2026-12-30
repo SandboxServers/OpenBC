@@ -1485,6 +1485,27 @@ class Battle(unittest.TestCase):
         self.assertIn('Cap14', shown['who'])
         self.assertIn('Player 1 in a Galaxy on Cap14', json.dumps(shown))
 
+    def test_public_games_name_captains_only(self):
+        said = lambda rows: '\n'.join('[00:%02d:00.0] [INFO ] [%s] %s' % r for r in rows) + '\n'
+        with open(os.path.join(self.dir, 'g1.log'), 'w', encoding='utf-8') as f:
+            f.write(said([(0, 'handshake', 'slot=1 player name: Captain2'), (0, 'game', 'slot=1 ship initialized: Akira (species=1)'),
+                          (1, 'handshake', 'slot=2 player name: Cap7'), (1, 'game', 'slot=2 ship initialized: Galaxy (species=3)'),
+                          (2, 'handshake', 'slot=3 player name: John Doe'), (2, 'game', 'slot=3 ship initialized: Galaxy (species=3)'),
+                          (5, 'combat', 'Captain2 destroyed by torpedo from John Doe'), (9, 'combat', 'Cap7 fired torpedo (no lock)')]))
+        with open(os.path.join(self.dir, 'g1-bots.log'), 'w', encoding='utf-8') as f:
+            f.write(said([(0, 'bot', 'Captain2: joining'), (0, 'bot', 'Captain2: in game')]))
+        got = scoreboard.Games(self.dir).look()
+        g = got['games'][0]
+        self.assertEqual((len(got['games']), g['captains'], g['long'], g['live'], g['count']['who']['John Doe']['kills']), (1, ['Captain2'], 540, True, 1))
+        self.assertIsNone(scoreboard.Games('').look())
+        snap = {'games': got, 'alarms': [], 'sources': {'games': {}}}
+        shown = web.public(snap)['games']
+        self.assertEqual(list(shown['games'][0]['count']['who']), ['Captain2', 'Player 1', 'Player 2'])     # Cap7 is a person here
+        for name in ('Doe', 'Cap7', 'g1'):
+            self.assertNotIn(name, json.dumps(shown))
+        self.assertNotIn('games', json.dumps(public.outside(snap, [])))
+        self.assertIn('Player 2', json.dumps(public.outside(snap, [], True)))
+
     def test_one_that_is_over_is_asked_for_once_and_a_live_one_again(self):
         b = battle.Battles(self.path, self.ask)
         b.get('run-1')
