@@ -25,7 +25,10 @@ void bc_peers_init(bc_peer_mgr_t *mgr)
 
 int bc_peers_find(const bc_peer_mgr_t *mgr, const bc_addr_t *addr)
 {
-    for (int i = 0; i < BC_MAX_PLAYERS; i++) {
+    /* From slot 1: slot 0 is the server's own seat, its address all zero, so no datagram
+     * from the network is ever it. Matching it would hand an all-zero source the server's
+     * own place, past the password, the ban list and the checksums. */
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (mgr->peers[i].state != PEER_EMPTY &&
             bc_addr_equal(&mgr->peers[i].addr, addr)) {
             return i;
