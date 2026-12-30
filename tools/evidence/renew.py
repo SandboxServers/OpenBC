@@ -30,6 +30,12 @@ ELSEWHERE = stock_controls.ELSEWHERE
 SUPERSEDED = 'superseded'       # how the note of a row begins that a later judging replaces
 # shared/proven-scenes names the scenes whose undrawn results count in full.
 UNPROVEN = 'undrawn, not proven the same as drawn'
+# The proof is of undrawn against drawn: undrawn flights of an unproven scene wait for it.
+# Drawn ones are the baseline and close a check by themselves; they wait only for this PC,
+# until a file shared/drawn-flies says it has been restarted.
+WAITS = "waits for the scene's proof"
+LATER = 'drawn, after the restart'
+LIFT = 'drawn-flies'
 MANY = 12       # originals to say where ours lie among them; runs a side for the set judge
 # Of what the grader wants alike (stock_controls.ALIKE_RUNS): what a job names for the farm to
 # fly with, and what else parts the originals on disk into sets.
@@ -221,6 +227,22 @@ def plan(judge, renew, shared):
             for j in sorted(jobs.values(), key=lambda j: (-len(j['checks']), j['scene']))]
 
 
+def waiting(jobs, shared):
+    """Marks the planned jobs that are not flown now. One asked for by name (extra) is
+    flown all the same."""
+    proven = proven_scenes(shared)
+    drawn_flies = os.path.exists(os.path.join(shared, LIFT))
+    for job in jobs:
+        if proven is None:
+            continue
+        if job['drawn']:
+            if not drawn_flies:
+                job['waits'] = LATER
+        elif job['scene'] not in proven:
+            job['waits'] = WAITS
+    return jobs
+
+
 def extra(judge, jobs, words, shared):
     """Adds scenes asked for by name to the jobs: NAME[:OURS[:ORIGINALS]]. With ORIGINALS
     that many are flown anew and none on disk is relied on."""
@@ -234,6 +256,7 @@ def extra(judge, jobs, words, shared):
             job = plan(judge, [{'scene': scenes.name_of(name, scenes.SCENES[name][-1]), 'checks': []}], shared)[0]
             jobs.append(job)
             by[name] = job
+        job.pop('waits', None)
         job['ours'] = max(job['ours'], int(ours or 0))
         if fresh:
             job.update(originals=int(fresh), references=[], **{'fly with': {}})
