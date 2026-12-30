@@ -424,17 +424,19 @@ def judge_runs(job_file, folder, table, lab_of, compared=compare, takes=gradable
             mine = about_of(path) or {}
             # our server stopping needs no original to be a difference (stock_controls.broke)
             if verdict == 'DIFFERENT' and not mine.get('server stopped'):
-                def beside(here):
+                def beside(here, _):
+                    if not here:
+                        return None
                     one = here[i % len(here)]
                     return one, compared(one, path, [s for s in here if s != one],
                                          [p for p in again if p != path])
-                settled = stock_controls.on_same_machine([(s, about_of(s) or {}) for s in kin], [mine], beside)
+                settled = stock_controls.on_same_machine([(s, about_of(s) or {}) for s in kin], [(path, mine)], beside)
                 if settled:
-                    judged = settled[0]
+                    machine, judged = settled[0]
                     first, verdict = judged if judged else (first, ELSEWHERE)
                     if not judged:      # the run's own file must not go on saying DIFFERENT
                         with open(os.path.join(path, 'compared-renewal.txt'), 'a', encoding='utf-8') as f:
-                            f.write(f'{ELSEWHERE}: {settled[1]}\n')
+                            f.write(f'{ELSEWHERE}: {machine}\n')
             lines.append({'time': int(time.time()), 'build': built(labels[path]), 'scene': job['version'],
                           'verdict': verdict, 'stock': first or '', 'ours': path, 'note': ''})
             group = sort_of(path, job['version'])
