@@ -21986,5 +21986,310 @@
   ],
   "menus": true
  }
+ ],
+ "maprestartsalive": [
+  {
+   "about": "The host restarts with players alive and firing, on one map: whether a new ship is given a numbered name without a change of map too.",
+   "version": 1,
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "captains": 8,
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "shots": "1"
+    },
+    "Beta": {
+     "apart": 10,
+     "ship": 5
+    },
+    "Gamma": {
+     "apart": 10,
+     "ship": 5
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "join Gamma",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 restart",
+     "watch": 1,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Gamma rejoin",
+     "watch": 30,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 restart",
+     "watch": 1,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Gamma rejoin",
+     "watch": 30,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 restart",
+     "watch": 1,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Gamma rejoin",
+     "watch": 30,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 25,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 0",
+     "watch": 1,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta selfdestruct",
+     "watch": 14,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "ship Beta 5",
+     "watch": 10,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }
