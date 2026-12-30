@@ -363,9 +363,11 @@ static bool counts_shots(int slot)
            !g_peers.peers[slot].not_the_game;
 }
 
-/* One more shot without a name has reached this game. */
+/* One more shot without a name has reached this game. It costs nothing while the player
+ * has no ship, dying ones included: the menus that ask for the name are empty then. */
 static void count_shot(int slot)
 {
+    if (!g_peers.peers[slot].has_ship && g_peers.peers[slot].ship.dying_time <= 0.0f) return;
     g_shots[slot]++;
     if (g_shot_named[slot] || g_shots[slot] < (u32)g_named_shots_after) return;
     g_shot_named[slot] = true;
