@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 272 of 345 checks are not closed.
+**This is not an all-clear:** 273 of 346 checks are not closed.
 
 0 are final and 23 are ready for the next release.
 
@@ -36,7 +36,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 4 | 3 | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 3 | 3 | 7 |
 | [Damage control](categories/damage-control.md) |  |  |  |  |  | 5 | 2 | 7 |
-| [Shields](categories/shields.md) |  | 1 |  |  |  | 5 | 2 | 8 |
+| [Shields](categories/shields.md) |  | 1 |  |  |  | 6 | 2 | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  |  | 1 |  |  | 7 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
 | [Phasers and bank behavior](categories/phasers-and-bank-behavior.md) |  |  |  |  |  | 8 | 1 | 9 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 23 | 50 | 4 | 1 | 202 | 65 | 345 |
+| **All** |  | 23 | 50 | 4 | 1 | 203 | 65 | 346 |
