@@ -36969,5 +36969,709 @@
      }
     ]
    }
+  ],
+  "namedfightsb": [
+   {
+    "version": 1,
+    "about": "Both players fight all the time, a Sovereign and a Bird of Prey; shots by name from the 2000th. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "namedfightbb": [
+   {
+    "version": 1,
+    "about": "Both players fight all the time, both Birds of Prey; shots by name from the 2000th. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "namedlate": [
+   {
+    "version": 1,
+    "about": "The second player joins at minute twenty; the first leaves and comes back at minute twenty-five. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 590,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 580,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "rejoin",
+      "watch": 60,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 600,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 540,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "namedlooks": [
+   {
+    "version": 1,
+    "about": "Drawn: the first player is sent shots by name, the second as stock; pictures of both at the same moments. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 90 0",
+      "team": 0,
+      "music": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "0",
+      "--named-shots-player",
+      "Alpha"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 40,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 2,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 60,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p01",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p01",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p02",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p02",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p03",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p03",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p04",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p04",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p05",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p05",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p06",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p06",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p07",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p07",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p08",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p08",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p09",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p09",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p10",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p10",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p11",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p11",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Alpha p12",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "picture Beta p12",
+      "watch": 0,
+      "answer": "taken",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
