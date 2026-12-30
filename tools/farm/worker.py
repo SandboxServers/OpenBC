@@ -113,6 +113,13 @@ def startup_movie(rel):
         parts[-1] in [x + ".bik" for x in STARTUP_MOVIES]
 
 
+def unvoice(folder):
+    """Take the videos a game starts with out of the copies in this lab."""
+    for where in glob.glob(os.path.join(glob.escape(folder), "*", "[Dd]ata", "[Mm]ovies", "*")):
+        if startup_movie(os.path.relpath(where, folder).replace(os.sep, "/")):
+            wire.remove(where)
+
+
 def under_wine():
     """Whether this Windows Python runs under Wine or Proton."""
     return os.name == "nt" and hasattr(ctypes.windll.ntdll, "wine_get_version")
@@ -821,6 +828,8 @@ class Worker(lane.WorkerLane):
                 if key in files:
                     stat = os.stat(os.path.join(folder, game, "masterserver.txt"))
                     made[key] = [stat.st_size, stat.st_mtime_ns]
+        if self.setting("mute", False):
+            unvoice(folder)     # a copy made before the muting still has them
         wire.write_json(known, made)
         wire.write_json(note, mark)
         if time.time() - began > 1:

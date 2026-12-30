@@ -12,6 +12,7 @@ import socket
 import subprocess
 import tarfile
 import struct
+import stat
 import sys
 import tempfile
 from unittest import mock
@@ -2615,6 +2616,19 @@ def test_a_lab_made_anew_stays_without_startup_videos():
         finally:
             wire.restore, wire.place, wire.snapshot = was
     assert placed == [{"client/stbc.exe"}], placed
+
+
+def test_a_muted_worker_takes_the_startup_videos_out_of_an_old_lab():
+    with tempfile.TemporaryDirectory() as tmp:
+        movies = os.path.join(tmp, "client", "data", "Movies")
+        os.makedirs(movies)
+        for name in ("BCLogo.bik", "Activision.bik", "back.bik"):
+            path = os.path.join(movies, name)
+            open(path, "wb").close()
+            os.chmod(path, stat.S_IREAD)        # as a file from the worker's store is
+        worker.unvoice(tmp)
+        assert os.listdir(movies) == ["back.bik"], os.listdir(movies)
+        os.chmod(os.path.join(movies, "back.bik"), stat.S_IREAD | stat.S_IWRITE)
 
 
 def test_no_port_gives_seat_back():
