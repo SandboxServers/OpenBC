@@ -46,6 +46,7 @@ import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOST_SECRET = "labonly"    # the password of a player-hosted game (--player-host)
 PORT = 22101          # the original's own; the launcher can give it another
 BOT_SHIPS = {3: "galaxy", 5: "sovereign", 7: "vorcha", 8: "warbird", 12: "cardhybrid",
              13: "kessokheavy"}
@@ -583,7 +584,7 @@ def run(a):
 
     def in_now(game):
         """A menu join is through: the windows go away again, as in any other run."""
-        if stock_lab.SHOWN:
+        if stock_lab.SHOWN and not getattr(a, "player_host", False):
             for each in [game, *(x for x in games if x.role == "dedi")]:
                 each.window.put_away()
 
@@ -644,6 +645,17 @@ def run(a):
         leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
 
     def join_alpha():
+        if getattr(a, "player_host", False):    # Alpha's own game is the original's server
+            stock_lab.SHOWN = not os.environ.get("OPENBC_NO_DRAW")
+            orders = pilot("Alpha")
+            name = orders.pop("name")
+            alpha = start(stock_lab.StockGame(
+                os.path.join(a.lab, a.copy), ["-Name", name], log_of("Alpha"), a.launcher,
+                join="1", hosts="1", secret=HOST_SECRET, called=name, system=system, mission=mission,
+                **limits, **orders))
+            if not alpha.state("flying", 90):
+                raise SystemExit("Alpha's own game got no ship")
+            return alpha
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
@@ -658,6 +670,8 @@ def run(a):
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
+            if getattr(a, "player_host", False):
+                orders["password"] = HOST_SECRET
             beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
                          "127.0.0.2")
             if not beta.state("choosing" if choosing else "flying", patience):
@@ -763,7 +777,7 @@ def run(a):
             process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
-        else:
+        elif not getattr(a, "player_host", False):
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits))
             if not dedi.state("hosting", 40):
@@ -2832,6 +2846,8 @@ def main():
                     help="default controls; for --compare, of runs without a run.json")
     ap.add_argument("--build", default="", help="a name for this build, as its commit")
     ap.add_argument("--copy", default="client", help="the copy of the game Alpha uses")
+    ap.add_argument("--player-host", action="store_true",
+                    help="with --server stock: no dedicated server, Alpha's own game hosts")
     ap.add_argument("--manual", action="store_true",
                     help="a person plays Alpha and is told what to do (scene manual)")
     ap.add_argument("--calibrate", action="store_true",
