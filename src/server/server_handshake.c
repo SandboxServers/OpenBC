@@ -311,6 +311,14 @@ void bc_client_fix_tick(u32 now_ms)
     }
 }
 
+/* See server_handshake.h. The decision is bc_peer_first_answer_overdue's; here we only pass
+ * over a peer still at the file box, whose wait is the player's own. */
+bool bc_join_first_answer_overdue(int slot, u32 now_ms)
+{
+    if (g_fix[slot] != FIX_NONE) return false;
+    return bc_peer_first_answer_overdue(&g_peers.peers[slot], now_ms);
+}
+
 /* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
 static u32 g_seat_held;
 
@@ -1321,6 +1329,18 @@ bool bc_take_own_seat(int slot)
     return false;
 }
 
+/* The server's own machine. Its own captains and any local test clients all share this
+ * one address, so the per-address limit below is not applied to it. */
+static bool addr_is_loopback(u32 ip)
+{
+    return ((const u8 *)&ip)[0] == 127;
+}
+
+/* At most this many joins may be in progress from one address at once, so several people
+ * behind one router can all still be joining together while one address cannot hold many
+ * half-finished seats. Not applied to the server's own machine. */
+#define BC_UNFINISHED_PER_ADDR 4
+
 void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
 {
     char addr_str[32];
@@ -1339,6 +1359,15 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     if (!captain && connect_rate_limited(from->ip, bc_ms_now())) {
         LOG_DEBUG("net", "Rate limited connect from %s (reconnected too soon)",
                   addr_str);
+        return;
+    }
+
+    /* Hold one address to a few joins in progress at once. Silent, like the reconnect
+     * limit above, so no reply is sent to an address that already has its share. */
+    if (!captain && !addr_is_loopback(from->ip) &&
+        bc_unfinished_from_addr(&g_peers, from->ip) >= BC_UNFINISHED_PER_ADDR) {
+        LOG_DEBUG("net", "connect from %s: that address already has %d joins in progress",
+                  addr_str, BC_UNFINISHED_PER_ADDR);
         return;
     }
 
