@@ -84,7 +84,8 @@ services:
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/dmx:/run/openbc-secret:ro",
               "state-dmx:/var/lib/openbc", "log-dmx:/var/log/openbc"]
     command: ["-p", "${OPENBC_PORT_DMX:-22105}", "-n", "OpenBC|1.1|Deathmatch All Maps", "-m", "Multiplayer.Episode.Mission1.Mission1",
-              "--max", "9", "--captains", "8"]
+              "--max", "9", "--captains", "8",
+              "--system", "3"]          # everybody starts on Space, the empty map
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DMX:-22105}:${OPENBC_PORT_DMX:-22105}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DMX:-22215}:22200/tcp"]
     healthcheck:
       <<: *health
