@@ -138,7 +138,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test tests test-fast test-lab server client bot check-client-config
+.PHONY: all clean test tests test-fast test-lab server client bot check-client-config package test-package
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -243,6 +243,14 @@ tests: $(TEST_BIN)
 
 test-fast: tests
 	$(PYTHON) -B tools/run_tests.py --build $(BUILD)
+
+# One archive for this system, with its SHA-256 beside it, in $(BUILD)/package
+package: server bot
+	$(PYTHON) -B tools/package.py --build $(BUILD)
+
+# Unpacks that archive into an empty folder and starts the server from there
+test-package: server bot
+	$(PYTHON) -B tests/test_package.py $(BUILD)
 
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
