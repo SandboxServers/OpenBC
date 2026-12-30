@@ -41,6 +41,34 @@ bool bc_gamespy_is_query(const u8 *data, int len)
     return len > 0 && data[0] == '\\';
 }
 
+/* One-second windows. The ceilings (in gamespy.h) are generous: a browser refreshes a
+ * server listing only every few seconds, so BC_GAMESPY_RATE_PER_IP leaves plenty of
+ * room for several players behind one address, and BC_GAMESPY_RATE_GLOBAL for a full
+ * public browse list, while still holding the server's worst-case reflected output to a
+ * small, bounded rate. */
+bool bc_gamespy_rate_allow(bc_gamespy_rate_t *r, u32 ip, u32 now_ms)
+{
+    if (now_ms - r->global_win >= BC_GAMESPY_RATE_WINDOW_MS) {
+        r->global_win = now_ms;
+        r->global_count = 0;
+    }
+    if (r->global_count >= BC_GAMESPY_RATE_GLOBAL)
+        return false;
+
+    unsigned s = (unsigned)ip % BC_GAMESPY_RATE_SLOTS;
+    if (r->ip[s].ip != ip || now_ms - r->ip[s].win >= BC_GAMESPY_RATE_WINDOW_MS) {
+        r->ip[s].ip = ip;
+        r->ip[s].win = now_ms;
+        r->ip[s].count = 0;
+    }
+    if (r->ip[s].count >= BC_GAMESPY_RATE_PER_IP)
+        return false;
+
+    r->ip[s].count++;
+    r->global_count++;
+    return true;
+}
+
 /* The value of "\key\" in a query, if it is there: the key needs both backslashes. */
 static const char *value_of(const u8 *query, int len, const char *key, int *value_len)
 {

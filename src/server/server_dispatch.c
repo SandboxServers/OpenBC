@@ -98,7 +98,13 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
-    bc_gamespy_answer(&g_info, data, len, send_answer, &to);
+    /* The large server-list reply is rate limited so the server cannot be used to
+     * reflect or amplify traffic at a spoofed address. The secure master handshake
+     * (a tiny, trusted reply) is never throttled. */
+    static bc_gamespy_rate_t g_gs_rate;
+    if (bc_gamespy_is_secure(data, len) ||
+        bc_gamespy_rate_allow(&g_gs_rate, from->ip, bc_ms_now()))
+        bc_gamespy_answer(&g_info, data, len, send_answer, &to);
 
     if (bc_gamespy_is_secure(data, len)) {
         bool answered = !to.failed && bc_gamespy_validates(data, len);
