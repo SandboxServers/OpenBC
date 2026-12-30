@@ -655,7 +655,7 @@ TEST(stopping_server_waits_only_for_its_players)
 
     /* One who does not answer yet, then does */
     CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
-    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Nova", 0, SD_GAME_DIR));
     open = true;
     test_client_drain(&c, 300);
     kill(srv.pid, SIGTERM);
@@ -668,7 +668,7 @@ TEST(stopping_server_waits_only_for_its_players)
 
     /* One who never does: a second signal ends it */
     CHECK(test_server_start(&srv, SD_SERVER_PORT, SD_MANIFEST));
-    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Cady", 0, SD_GAME_DIR));
+    CHECK(test_client_connect(&c, SD_SERVER_PORT, "Nova", 0, SD_GAME_DIR));
     open = true;
     kill(srv.pid, SIGTERM);
     CHECK(wait_for_end(&srv, 2500) < 0);

@@ -1056,12 +1056,12 @@ TEST(delete_player_build)
     ASSERT_EQ(buf[8], 0x00);
 
     /* DeletePlayerAnim: [0x18][name_len:u32][name:bytes] */
-    len = bc_delete_player_anim_build(buf, sizeof(buf), "Cady");
+    len = bc_delete_player_anim_build(buf, sizeof(buf), "Nova");
     ASSERT_EQ_INT(len, 9);  /* 1 + 4 + 4 */
     ASSERT_EQ(buf[0], BC_OP_DELETE_PLAYER_ANIM);
     ASSERT_EQ(buf[1], 4);  /* name_len, four bytes */
     ASSERT_EQ(buf[2] | buf[3] | buf[4], 0);
-    ASSERT_EQ(buf[5], 'C');
+    ASSERT_EQ(buf[5], 'N');
 }
 
 /* === Reliable delivery tests === */
