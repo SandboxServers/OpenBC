@@ -49,31 +49,36 @@ def decrypt(data, sealing=False):
     return bytes(out)
 
 
-def messages(path):
+def decoded(lines):
     """(seconds, direction, player, reliable, payload), once each and in order."""
     streams = collections.defaultdict(read_trace.Stream)
+    for line in lines:
+        when, way, player, data = line.rstrip("\n").split("\t")
+        data = bytes.fromhex(data)
+        if len(data) < 2 or data[0] == 0x5C:        # a question from the server list
+            continue
+        data = decrypt(data)
+        player_host = player.rsplit(":", 1)[0]
+        try:
+            for kind, number, part, total, body in read_trace.parts(data):
+                if kind == 3 and way == "C>S":      # somebody new at this address
+                    for w in ("S>C", "C>S"):
+                        streams.pop((w, player), None)
+                if kind != 0x32:
+                    continue
+                if number is None:
+                    yield float(when), way, player_host, False, body
+                    continue
+                for whole in streams[way, player].put(number, part, total, body):
+                    yield float(when), way, player_host, True, whole
+        except IndexError:
+            print("bad packet at", when, file=sys.stderr)
+
+
+def messages(path):
+    """decoded() of a tap's file."""
     with open(path, encoding="ascii") as f:
-        for line in f:
-            when, way, player, data = line.rstrip("\n").split("\t")
-            data = bytes.fromhex(data)
-            if len(data) < 2 or data[0] == 0x5C:        # a question from the server list
-                continue
-            data = decrypt(data)
-            player_host = player.rsplit(":", 1)[0]
-            try:
-                for kind, number, part, total, body in read_trace.parts(data):
-                    if kind == 3 and way == "C>S":      # somebody new at this address
-                        for w in ("S>C", "C>S"):
-                            streams.pop((w, player), None)
-                    if kind != 0x32:
-                        continue
-                    if number is None:
-                        yield float(when), way, player_host, False, body
-                        continue
-                    for whole in streams[way, player].put(number, part, total, body):
-                        yield float(when), way, player_host, True, whole
-            except IndexError:
-                print("bad packet at", when, file=sys.stderr)
+        yield from decoded(f)
 
 
 def ship_of(body):

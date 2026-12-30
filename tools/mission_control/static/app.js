@@ -111,12 +111,19 @@ const kindLines = by => !by ? '' : ['drawn', 'headless', 'accelerated', ''].filt
 // Waiting fights that no machine takes as things are, by cause; the scheduler's own words are folded below.
 const STUCK = [[/^waits: /, 'waiting for proof that their scene comes out the same without a picture'], [/^only .* could take it/, 'waiting for a machine that is paused or silent'],
   [/^(no machine takes it|for .* not joined)/, 'no machine takes them as things are', 'bad'], [/^/, 'held back']];
-function stuckLines(list) {
-  if (!list.length) return '';
-  const n = l => l.reduce((sum, s) => sum + s.jobs, 0), by = STUCK.map(() => []), why = {};
-  for (const s of list) { by[STUCK.findIndex(k => k[0].test(s.why))].push(s); (why[s.why] ||= []).push(s); }
-  return det('cap-stuck', 'note', `${n(list)} waiting fight${n(list) === 1 ? '' : 's'} can't start right now`, by.map((l, i) => l.length ? `<p class="${STUCK[i][2] || ''}"><b class="num">${n(l)}</b> ${STUCK[i][1]}</p>` : '').join('')
-    + Object.entries(why).map(([w, l]) => `<p class="dim">${esc(w)}: ${l.map(s => `${esc(s.jobs)} of ${esc(s.owner)}`).join(', ')}</p>`).join(''));
+// Fights refused when handed in will never fly, so they are told apart from what waits.
+function stuckLines(all) {
+  const refused = s => /^refused: /.test(s.why), list = all.filter(s => !refused(s));
+  const n = l => l.reduce((sum, s) => sum + s.jobs, 0), why = {};
+  for (const s of all) (why[s.why] ||= []).push(s);
+  const causes = (keep, line) => Object.entries(why).filter(([, l]) => keep(l[0])).map(([w, l]) => `<p class="dim">${line(w)}: ${l.map(s => `${esc(s.jobs)} of ${esc(s.owner)}`).join(', ')}</p>`).join('');
+  const gone = n(all.filter(refused));
+  const told = gone ? det('cap-refused', 'note', `<span class="bad">${gone} fight${gone === 1 ? ' was' : 's were'} refused and will not fly</span>`, causes(refused, w => esc(w.replace(/^refused: /, '')))) : '';
+  if (!list.length) return told;
+  const by = STUCK.map(() => []);
+  for (const s of list) by[STUCK.findIndex(k => k[0].test(s.why))].push(s);
+  return told + det('cap-stuck', 'note', `${n(list)} waiting fight${n(list) === 1 ? '' : 's'} can't start right now`, by.map((l, i) => l.length ? `<p class="${STUCK[i][2] || ''}"><b class="num">${n(l)}</b> ${STUCK[i][1]}</p>` : '').join('')
+    + causes(s => !refused(s), esc));
 }
 function capPanel() {
   const f = S.flights;

@@ -1966,13 +1966,16 @@ class Designs(unittest.TestCase):
             const gone = 'only this-pc could take it: not heard from, or paused';
             show(['a', gone, 8], ['b', gone, 3], ['a', 'waits: ram is not proven undrawn', 9], ['b', 'no machine takes it: x', 2], ['b', 'for y, which has not joined', 1]);
             show(['a', '<i>held</i>', 1]);
-            show();"""]
+            show();
+            show(['a', 'refused: its <pilot>', 4], ['b', gone, 1]);"""]
         said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout.split('\n')
         self.assertIn("|23 waiting fights can't start right now|9| waiting for proof", said[0])
         self.assertIn('|11| waiting for a machine that is paused or silent|3| no machine takes them as things are|', said[0])
         self.assertIn('not heard from, or paused: 8 of a, 3 of b|', said[0])
         self.assertIn("|1 waiting fight can't start right now|1| held back|&lt;i&gt;held", said[1])
         self.assertEqual(said[2], '')
+        self.assertIn('4 fights were refused and will not fly|its &lt;pilot&gt;: 4 of a|', said[3])
+        self.assertIn("|1 waiting fight can't start right now|", said[3])
 
     def test_no_added_view_can_take_a_place_of_the_page(self):
         text = flights.read_text(web.__file__)

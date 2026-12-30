@@ -45,7 +45,8 @@ The third byte is set to the sender's player number, whatever was sent: a wrong 
 
 ## Telling everyone
 
-The server passes the create on to everyone in game and in the lobby, keeps it, and then sends to everyone in game,
+A player who is still loading gets no ship (DIFF-19): every ship there is reaches them after their
+[`MissionInit`](../network-flows/join-flow.md). The server passes the create on to everyone in game, keeps it, and then sends to everyone in game,
 owner included:
 
 ```text
