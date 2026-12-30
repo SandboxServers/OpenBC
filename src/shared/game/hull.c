@@ -470,8 +470,8 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
         enlarged = true;
     }
     if (enlarged)
-        fprintf(stderr, "hull: a ship too large for the collision grid: its cubes are "
-                "%.2f, not %.2f\n", (double)cube, (double)SOLID_CELL);
+        fprintf(stderr, "hull: collision cubes of %.2f for a large ship (usual size "
+                "%.2f)\n", (double)cube, (double)SOLID_CELL);
     h->solid_cube = cube;
 
     int cells[3], total = 1;

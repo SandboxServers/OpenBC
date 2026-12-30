@@ -100,6 +100,14 @@ class ServerToml(unittest.TestCase):
     def test_the_shipped_file_holds_known_keys(self):
         self.assertEqual(self.in_sections(read("server.toml")) - keys(), set())
 
+    def test_the_shipped_file_names_every_key(self):
+        """As a setting or as one commented out. That what it sets are the defaults is
+        test_config's."""
+        uncommented = re.sub(r"(?m)^# (?=(\[\w+\]$|\w+\s*=))", "", read("server.toml"))
+        missing = {k for k in keys() - self.in_sections(uncommented) if k[0] != "modules"}
+        # friendly_fire cannot switch anything off, so the file does not offer it
+        self.assertEqual(missing, {("game", "friendly_fire")})
+
     def test_the_documents_hold_every_key_and_no_other(self):
         reference = between(read("docs", "modding", "toml-reference.md"),
                             "```toml\n[server]", "```")

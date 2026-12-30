@@ -125,12 +125,13 @@ def run(a):
             with open(path("openbc-server.exe.out"), "w", encoding="utf-8") as out:
                 programs.append(subprocess.Popen(
                     [os.path.abspath(os.path.join(a.bin, "openbc-server.exe")),
-                     "-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
-                     "--data", os.path.abspath(data), "--log-file", path("server.log"),
-                     "-n", "Cold join", "-m",
-                     f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}",
-                     "-v"] + a.ours, cwd=ROOT, stdout=out,
-                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
+                     *stock_lab.server_words(
+                         ["-p", str(a.port), "--no-master", "--bind", "127.0.0.1",
+                          "--data", os.path.abspath(data), "--log-file", path("server.log"),
+                          "-n", "Cold join", "-m",
+                          f"Multiplayer.Episode.Mission{a.mission}.Mission{a.mission}", "-v"],
+                         a.ours)],
+                    cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL))
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher,

@@ -214,6 +214,9 @@ static void process_gamespy_section(toml_table_t *root, obc_server_cfg_t *cfg)
     value = toml_table_bool(gamespy, "lan_discovery");
     if (value.ok) cfg->lan_discovery = value.u.b;
 
+    value = toml_table_bool(gamespy, "public");
+    if (value.ok) cfg->gamespy_public = value.u.b;
+
     toml_array_t *master_array = toml_table_array(gamespy, "master");
     if (!master_array) return;
 
@@ -382,6 +385,7 @@ static const known_key_t KEYS[] = {
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
     { "data", "mod_packs", KEY_LIST },
     { "gamespy", "enabled", KEY_BOOL }, { "gamespy", "lan_discovery", KEY_BOOL },
+    { "gamespy", "public", KEY_BOOL },
     { "gamespy", "master", KEY_LIST },
     { "master", "heartbeat_interval", KEY_NUMBER },
     { "telemetry", "address", KEY_TEXT }, { "telemetry", "user", KEY_TEXT },
@@ -630,6 +634,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     /* [gamespy] */
     cfg->gamespy_enabled = true;
     cfg->lan_discovery   = true;
+    cfg->gamespy_public  = true;
 
     /* [master] */
     cfg->heartbeat_interval = 60;

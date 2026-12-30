@@ -170,6 +170,7 @@ bool bot_orders_do(bot_orders_t *o, bot_ship_t *s, const char *words,
         if (!number(a, &x) || !number(b, &y) || !number(c, &z) ||
             x != 0.0f || y != 0.0f || fabsf(z) > 100.0f) return false;
         o->turn = z / 100.0f;
+        s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };   /* a helm order, straight too */
         return true;
     }
     if (strcmp(what, "target") == 0 && n == 2) {
@@ -252,6 +253,8 @@ void bot_orders_tick(bot_orders_t *o, bot_ship_t *s, const bot_seen_t *seen, int
     const char *doing = t ? o->doing : "";
     f32 engines = bot_ship_engines(s), throttle = o->throttle;
 
+    if ((doing[0] || o->turn != 0.0f || o->yaw != 0.0f) && engines > 0.0f)
+        s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };      /* the helm has it */
     if (doing[0]) {
         bc_ship_turn_toward(&s->st, s->cls, t->pos, dt * engines);
         if (strcmp(doing, "attack") == 0 && bc_vec3_dist(s->st.pos, t->pos) > 40.0f)

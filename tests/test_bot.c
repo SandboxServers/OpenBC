@@ -723,6 +723,30 @@ TEST(being_rammed_pushes_the_bot_away)
     ASSERT(pushed[1] > 3.0f * pushed[0]);
 }
 
+/* A stock ship knocked off its middle goes on turning until its helm is used. */
+TEST(being_rammed_off_the_middle_turns_the_bot)
+{
+    ASSERT(load_ships());
+    bot_ship_t *s = galaxy_at(0.0f, 0.0f, 0.0f);
+    bc_vec3_t was = s->st.fwd;
+    bot_obstacle_t rammer;
+    bot_impact_t hit;
+    bool touching = false;
+    memset(&rammer, 0, sizeof(rammer));
+    /* Above its middle and coming from ahead, whichever way it heads. */
+    rammer.pos = bc_vec3_add(bc_vec3_scale(s->st.fwd, 3.0f), s->st.up);
+    rammer.vel = bc_vec3_scale(s->st.fwd, -4.0f);
+    rammer.radius = rammer.size = 3.0f;
+    rammer.mass = 100.0f;
+    ASSERT(bot_ship_bump(s, &rammer, &touching, 0.01f, &hit));
+    for (int tick = 0; tick < 2000; tick++) bot_ship_fly(s, NULL, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) > 0.001f);
+    ASSERT(bc_vec3_len(bc_vec3_cross(was, s->st.fwd)) > 0.02f);
+    ASSERT(fabsf(bc_vec3_len(s->st.fwd) - 1.0f) < 0.001f);
+    bot_ship_steer(s, bc_vec3_add(s->st.pos, was), 0.0f, true, 0.01f);
+    ASSERT(bc_vec3_len(s->spin) == 0.0f);
+}
+
 /* --- Weapons --- */
 
 static struct { int start, stop, torpedo; u8 last[32]; int last_len; } g_sent;
@@ -2710,6 +2734,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_inside_another_gets_out);
     RUN(a_starved_ship_comes_to_speed_as_a_players_does);
     RUN(being_rammed_pushes_the_bot_away);
+    RUN(being_rammed_off_the_middle_turns_the_bot);
     RUN(a_slowed_bot_gets_out_as_fast);
     RUN(collision_reports_match_a_stock_client);
     RUN(hulls_meet_as_hulls);
