@@ -937,3 +937,18 @@ If you run a server, the log now names a player who has left as the one who fire
 > We haven't checked the shield changes in games that drew their picture on a screen, and we haven't tried lowering them from the engineering panel. The original game shows its Restart button only to the host, so on a dedicated server you won't see one.
 
 > In mission control, battles whose server sent us no telemetry can be watched too. Ships are dots there, not arrows, because nobody wrote down which way they were facing.
+
+## pr 260 | open | 2026-12-30T09:54Z | Two steps back
+= Nothing changes in the game. We've got stricter about our own proof, so fewer checks count as passed than yesterday, and the manual got its first corrections.
+
+Every captain knows the report that says all systems green because nobody looked at the lamp.
+
+Most of our test flights happen in the dark: the original game runs, but it doesn't draw a picture. That's faster, and we can fly far more of them. But a game that draws has more to do, and now and then something comes out differently. So each flight in our records now says whether anybody could have seen it. A flight in the dark only counts as proof where we've shown that the picture makes no difference.
+
+Seven checks that we'd called passed didn't survive that rule and are open again. That leaves 73 of 347 closed. Before, it was 79 of 344. We could have kept quiet about it, but then why keep a log?
+
+It isn't all backwards. 167 flights joined the records, 1,123 in all: shields, tractor beams, what a newcomer sees, and what happens when a torpedo hits after the one who fired it has left.
+
+The manual got its first round of red ink, too: 28 corrections, some of them commands that didn't work the way we'd written them. If you tried one and doubted yourself, it was us.
+
+> An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
