@@ -70,10 +70,7 @@ static const char *const lines[] = {
     "except:",
     "    pass",
     "",
-    "try:",
-    "    _Install()",
-    "except:",
-    "    pass",
+    "# lab: the wraps left out, to try the reserve alone",
 };
 
 int bc_client_fix_text(u8 *buf, int buf_size)
