@@ -2001,8 +2001,9 @@ def ProbeNone(pGame, pShip):
           Multiplayer.SpeciesToTorp.GetScriptFromSpecies, (2,), 1000, 1)
     Probe("SpeciesToTorp.GetScriptFromSpecies(0), which returns None",
           Multiplayer.SpeciesToTorp.GetScriptFromSpecies, (0,), 1000, 1)
-    Probe("App.Torpedo_Create", App.Torpedo_Create, ("PhotonTorpedo",), 200, 1)
-    pTorp = App.Torpedo_Create("PhotonTorpedo")
+    tTorp = ("Tactical.Projectiles.PhotonTorpedo", App.TGPoint3())
+    Probe("App.Torpedo_Create", App.Torpedo_Create, tTorp, 200, 1)
+    pTorp = apply(App.Torpedo_Create, tTorp)
     Probe("PhotonTorpedo.Create(torp)", pPhoton.Create, (pTorp,), 200, 1)
     Probe("torp.CreateTorpedoModel", pTorp.CreateTorpedoModel,
           ("data/Textures/Tactical/TorpedoCore.tga", kColor, 0.2, 1.2,
