@@ -70,7 +70,7 @@ happens to a missing file, is in [Profile metadata and schema](profile-format.md
 |---|---|
 | `name`, `species_id`, `faction`, `data_checksum` | Which ship it is. |
 | `flyable` | `false` means only the server flies it. Without the key, players may. |
-| `in_menu` | `false` means the original's ship menu doesn't list it: computer captains never take it. |
+| `in_menu` | `false` means the game's or the mod's ship menu doesn't list it: computer captains never take it. Nor do they take a ship without weapons or one that can't move. |
 | `hull_hp`, `radius`, `mass`, `rotational_inertia` | Hull strength and body. |
 | `max_speed`, `max_accel`, `max_angular_accel`, `max_angular_velocity` | Flight limits. |
 | `shield_hp`, `shield_recharge` | Strength and recharge of the six shield faces. |
