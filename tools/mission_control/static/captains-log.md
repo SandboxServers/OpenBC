@@ -825,14 +825,14 @@ One quiet change for everybody: the server now introduces each player to the oth
 
 > Known and different: leave a game and come straight back, and the original can take it badly. We saw crashes, players who weren't there, and newcomers turned away. Ours lets you back in after about 6 seconds. We're keeping that one.
 
-## pr 252 | open | 2026-12-30T02:56Z | Nobody took your chair
+## pr 252 | merged | 2026-12-30T04:01Z | Nobody took your chair
 = A server can now bring its own computer captains, and they never take a player's seat. We also flew the tractor beam against the original.
 
 An empty server is a sad place. You join, you look around, you leave, and the next person does the same five minutes later. So whoever runs a server can now give it a crew of its own: `--captains 6`, and six computer captains are out there flying when you arrive.
 
-They don't sit in your chair. Players' seats stay players' seats, and the number in the server list counts people only. The one limit is the size of the game: people and computer captains together are at most 16.
+They don't sit in your chair. Players' seats stay players' seats, and the number in the server list counts people only. The one limit is the size of the game: people and computer captains together are at most 16. In team missions they fill up whichever side is short of hands.
 
-They also know whose game it is. While they're alone, they fight, but no round ends. The first person through the door gets a fresh one, with a clean scoreboard. If you were already in the round and drop out, it waits for you, and so does your score.
+They also know whose game it is. While they're alone, they fight, but no round ends. The first person through the door gets a fresh one, with a clean scoreboard, even if the last round was already over. If you were already in the round and drop out, it waits for you, and so does your score.
 
 Then we spent a good while on the end of a tractor beam. In multiplayer it does one thing: it tows. We flew it on both servers with a ship ahead, astern and off to the side, close by and far off, round a turn, with somebody parked in the way, with two ships pulling at one, with broken emitters, and until the battery gave up. So far ours does what the original's does.
 
