@@ -3,6 +3,8 @@
 
 /* The scripts of a modded game the server may run, only with --scripts. */
 
+#include "openbc/types.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -14,5 +16,10 @@
  * log names every one of them. */
 bool bc_scripts_open(const char *game, const char *list, bool any, char *why, size_t room);
 void bc_scripts_close(void);
+
+/* A torpedo or pulse of this damage has hit the ship in this seat, and the plain damage is
+ * done: on the shields, or on the hull. What the mod's own script makes of it is added.
+ * Does nothing without --scripts, or for a projectile whose script only looks and sounds. */
+void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull);
 
 #endif

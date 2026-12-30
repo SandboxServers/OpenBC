@@ -6,6 +6,7 @@
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
+#include "openbc/server_scripts.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -1413,6 +1414,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
                 TEL_N("after", target->ship.subsystem_hp[i]));
         }
     }
+
+    /* The mod's own script for a hit, as the game calls it: nothing without --scripts */
+    if (kind == WEAPON_TORPEDO && !wreck)
+        bc_scripts_torpedo_hit(target_slot, damage, damage_radius,
+                               target_cls->hull.known ? hits.facing < 0 : hits.shields <= 0.0f);
 
     LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
               peer_name(shooter_slot), peer_name(target_slot), hits.shields, hits.hull);

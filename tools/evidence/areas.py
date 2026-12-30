@@ -28,6 +28,7 @@ FILES = {
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
     'src/server/server_console.c': [NOTHING],   # only with --console
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
+    'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
