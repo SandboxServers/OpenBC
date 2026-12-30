@@ -15,7 +15,7 @@
 
 ## Proof
 
-Source: SetClass::GetDistance adds (factor-1) x the part inside, per nebula; SphereDistanceModifier::ModifyDistance takes one length from the far end, so the part can be negative. Flown on the original, map 5 at 0.5: target in the nebula lost at 1167 (formula 1158), watcher inside kept a ship to 2887 (formula: never lost); scene nebula7 3 flights: from the middle a ship 5000 away is identified, the reverse sees nothing. Server: bc_world_seen_distance, tests with computed numbers (work/nebula-rule). Probe button greyed. To do: factor 2 flown; a server-flown ship seen flying; scans
+Source: SetClass::GetDistance adds (factor-1) x the part inside, per nebula; SphereDistanceModifier::ModifyDistance takes one length from the far end, so the part can be negative. Flown on the original, map 5 at 0.5: target in the nebula lost at 1167 (formula 1158), watcher inside kept a ship to 2887 (formula: never lost); scene nebula7 3 flights: from the middle a ship 5000 away is identified, the reverse sees nothing; at 2 (changed lab copy, mod neb2, node2, 3 flights) the exact reverse, so a distance below zero is real. Server: bc_world_seen_distance, tests with computed numbers (work/nebula-rule). Probe button greyed. To do: a server-flown ship seen flying; scans
 
 **Note:** Only maps 5 and 6 have nebulae. A watcher inside read ships in range even at 5000; why is not known
 
