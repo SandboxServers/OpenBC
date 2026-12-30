@@ -130,6 +130,28 @@ check "kept detail is never dropped" 20000 "SELECT count() FROM openbc.events WH
 check "nor a kept flight's kills and hits" 20000 "SELECT count() FROM openbc.events WHERE tier = 2"
 check "a kept flight is still whole" "4	4" "SELECT countIf(complete), count() FROM openbc.kept_check WHERE run = 'evidence'"
 
+# A flight's file handed in from the machine that flew it (store.py, beside this or above).
+loader=$here/store.py
+[ -f "$loader" ] || loader=$here/../store.py
+if [ -f "$loader" ]; then
+    seq 1 300000 | awk '{printf "{\"ts\":\"%s 00:00:01.%06d\",\"proc\":5,\"run\":\"handed/try1\",\"source\":\"server\",\"event\":\"tick\",\"seq\":%d}\n", day, $1, $1}' day="$(date -u +%F)" > rows.jsonl
+    head -n 100000 rows.jsonl | zstd -q -o half.jsonl.zst
+    zstd -q rows.jsonl -o whole.jsonl.zst
+    printf '{"url":"http://127.0.0.1:%s","user":"writer","password":"%s"}' "$PORT" "$(cat secrets/writer)" > writer.json
+    hand() {
+        python3 -c 'import sys, importlib.util as u
+s = u.spec_from_file_location("store", sys.argv[1]); m = u.module_from_spec(s); s.loader.exec_module(m)
+who, files = m.config("writer.json"), [sys.argv[2]]
+n = m.lines_in(who, files); print(n, m.hand_in(who, files, "handed/try1", n))' "$loader" "$1"
+    }
+    got=$(hand half.jsonl.zst); check "a file handed in is all there" "100000 100000" "SELECT '$got'"
+    got=$(hand whole.jsonl.zst); check "one cut off is made whole" "300000 300000" "SELECT '$got'"
+    hand whole.jsonl.zst >/dev/null
+    check "and none twice" 300000 "SELECT count() FROM openbc.events WHERE run = 'handed/try1'"
+    ask "ALTER TABLE openbc.events DELETE WHERE run = 'handed/try1' SETTINGS mutations_sync = 1"
+    rm rows.jsonl half.jsonl.zst whole.jsonl.zst writer.json
+fi
+
 # A reserve of more than half the free disk is not yet a full disk.
 free=$(ask "SELECT intDiv(free_space + keep_free_space, 1073741824) FROM system.disks WHERE name = 'default'")
 KEEP_FREE_GB=$((free * 6 / 10)) sh setup.sh >/dev/null

@@ -12,6 +12,7 @@ import tarfile
 import struct
 import sys
 import tempfile
+from unittest import mock
 import threading
 import time
 import traceback
@@ -1585,6 +1586,40 @@ def test_the_record_says_whether_the_server_told():
             said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
         # also where the runner wrote no run.json
         assert said == ["no", "asked", "file"], said
+
+
+def test_a_machine_hands_its_telemetry_to_the_store():
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.folder, who.config, who.log = tmp, {"telemetry_store": "settings"}, lambda said: None
+        out = os.path.join(tmp, "job7", "try1")
+        os.makedirs(out)
+        open(out + ".console", "w").close()
+        with open(os.path.join(out, "telemetry-server-0.jsonl.zst"), "w") as f:
+            f.write("x")
+        asked = []
+
+        class Store:
+            config = staticmethod(lambda path: path)
+            lines_in = staticmethod(lambda who, files: 5)
+
+            @staticmethod
+            def hand_in(store, files, run, lines, **settings):
+                asked.append((store, [os.path.basename(f) for f in files], run, lines))
+                return 5
+
+        with mock.patch.dict(sys.modules, {"store": Store}):
+            who.pack(out, 0)
+            said = wire.read_json(os.path.join(out, "run.json"), {})
+            assert said["telemetry rows"] == {"lines": 5, "stored": 5}, said
+            assert asked == [("settings", ["telemetry-server-0.jsonl.zst"], "job7/try1", 5)], asked
+            who.config = {}
+            assert who.hand_in(out) is None
+        # a store that is away leaves the flight as it was
+        Store.config = staticmethod(lambda path: open(os.path.join(tmp, "not there")))
+        who.config = {"telemetry_store": "settings"}
+        with mock.patch.dict(sys.modules, {"store": Store}):
+            assert who.hand_in(out) is None
 
 
 def test_no_undrawn_seat_is_told():
