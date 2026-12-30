@@ -37,6 +37,9 @@ At 7 to 15 kB a minute, a four-hour evening is a few megabytes of log. The serve
 
 ## What matters more
 
+- On Linux, run the Linux server, not the Windows one under Wine. In a quarter of an hour on one machine, with a test
+  build flying 64 computer captains and no games connected, the Linux server had no ticks over 33 ms and the Windows one
+  under Wine about 7 percent.
 - A player's delay comes from the line between you. A wired connection on the server PC helps.
 - A server holds eight players by default and 16 at most (`max_players = 17`). Nothing above the eight measured here is in
   these figures. For more than 16, run [a second server](instances.md).
