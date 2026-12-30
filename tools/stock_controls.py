@@ -617,7 +617,7 @@ def run(a):
     def console_of(game, name):
         """A game that stops at its script-error console says why only there: keep the
         text beside the logs. Behind a launcher the game is the launcher's child."""
-        if os.name != "nt" or getattr(game.process, "pid", None) is None:      # none in a test
+        if os.name != "nt" or getattr(getattr(game, "process", None), "pid", None) is None:    # none in a test
             return
         pids = children(game.process.pid, "stbc.exe", lambda _, p: p) or [game.process.pid]
         for pid in pids:
@@ -859,7 +859,7 @@ def run(a):
                 stress = ["--stress-list", path("stress.txt")]
             if setup.get("named shots"):    # a test build's
                 stress.append("--named-shots")
-            process = program("openbc-server.exe", "-p", str(a.port), "--no-master",
+            options = ["-p", str(a.port), "--no-master",
                     "--bind", "127.0.0.1", "--data", data,
                     # a mod's data brings the list of its files (tools/mod_data.py)
                     *(["--manifest", os.path.join(data, "hashes.json")]
@@ -887,7 +887,11 @@ def run(a):
                     *(["--time-limit", str(limits["time"])] if "time" in limits else []),
                     *(["--frag-limit", str(limits["frags"])] if "frags" in limits
                       else []),
-                    *(["--kill-limit"] if limits.get("points") == 0 else []))
+                    *(["--kill-limit"] if limits.get("points") == 0 else [])]
+            # for the run's record: a path as its file's name, the machine's folders not said
+            about["server args"] = [os.path.basename(x) if os.path.isabs(x) else x
+                                    for x in options]
+            process = program("openbc-server.exe", *options)
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
@@ -1732,7 +1736,7 @@ def server_rounds(scene):
     back on the pilot's other place; where it does not, a round that ended began again
     under ours only. A scene of our server alone may say after how many seconds it
     begins again by itself, as a public one does."""
-    return ["--restart-after", str(scene["setup"].get("restart after", 0))]
+    return ["--restart-after", str(scene.get("setup", {}).get("restart after", 0))]
 
 
 def past_ghosts(steps, scene, about, folder):

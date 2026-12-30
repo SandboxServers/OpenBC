@@ -1129,7 +1129,7 @@ class Game:
 
     def nothing(self, *_, **__):
         return True
-    __exit__ = doing = update = poll = state = nothing
+    __exit__ = doing = update = poll = state = in_ship = nothing
 
     def act(self, what):
         return "done"
