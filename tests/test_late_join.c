@@ -352,27 +352,36 @@ TEST(what_happens_before_a_held_end_arrives_counts_for_nothing)
     ASSERT(!p->has_ship);                       /* nothing left for the next round */
 }
 
-TEST(who_warps_on_and_on_is_removed_for_the_new_round)
+/* In warp from one second of the wait to another. */
+static bool from_to(int s, int from, int to) { return s >= from && s < to; }
+
+TEST(who_warps_on_after_being_asked_not_to_is_removed)
 {
     one_ship();
     mission1();
+    for (int i = 1; i <= 4; i++) warper(i, 0);
     warper(1, BC_PLACE_WARPING);
-    warper(2, 0);
     ASSERT(bc_restart_round("test"));
-    for (int s = 0; s < 89; s++) {              /* 1: 8 s in warp, 2 s out, again */
-        warper(1, s % 10 < 8 ? BC_PLACE_WARPING : 0);
-        if (s == 85) warper(2, BC_PLACE_WARPING);       /* once: not removed */
+    /* The line comes at 45 s. 1 and 2 take turns before it, and 1 warps once more
+     * just after; 3 begins as it is said and is long on the way; 4 begins 25 s after. */
+    for (int s = 1; s < 90; s++) {
+        warper(1, from_to(s, 1, 9) || from_to(s, 17, 25) || from_to(s, 33, 41) ||
+                  from_to(s, 50, 54) ? BC_PLACE_WARPING : 0);
+        warper(2, from_to(s, 9, 17) || from_to(s, 25, 33) || from_to(s, 41, 45)
+                  ? BC_PLACE_WARPING : 0);
+        warper(3, s >= 45 ? BC_PLACE_WARPING : 0);
+        warper(4, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
         seconds(1);
         ASSERT(g_game_ended);
-        ASSERT_EQ(ends(1), 0);
+        ASSERT(g_peers.peers[4].state >= PEER_IN_GAME);
     }
-    ASSERT(g_peers.peers[1].state >= PEER_IN_GAME);
-    warper(1, BC_PLACE_WARPING);
     seconds(2);
-    ASSERT(g_peers.peers[1].state < PEER_IN_GAME);
-    ASSERT(g_peers.peers[2].state >= PEER_IN_GAME);
-    ASSERT(g_game_ended);                       /* 2 is still on the way */
-    warper(2, 0);
+    ASSERT(g_peers.peers[4].state < PEER_IN_GAME);
+    for (int i = 1; i <= 3; i++) ASSERT(g_peers.peers[i].state >= PEER_IN_GAME);
+    seconds(60);
+    ASSERT(g_game_ended);                       /* 3 is waited for, however long */
+    ASSERT(g_peers.peers[3].state >= PEER_IN_GAME);
+    warper(3, 0);
     seconds(11);
     ASSERT(!g_game_ended);
 }
@@ -3975,7 +3984,7 @@ TEST(a_limit_that_was_past_stays_one_when_the_clock_starts_over)
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
-    RUN(who_warps_on_and_on_is_removed_for_the_new_round);
+    RUN(who_warps_on_after_being_asked_not_to_is_removed);
     RUN(a_held_end_goes_ahead_of_the_new_round);
     RUN(a_held_end_waits_out_another_warp_and_is_nobody_elses);
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
