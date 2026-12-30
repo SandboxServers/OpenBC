@@ -80,7 +80,9 @@ TEST(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart)
     bot_tick(&b, now + 11000u, 0.01f);
     ASSERT_EQ_INT(1, b.spawns);
 
+    b.world.team_of[3] = 2;                 /* a side said in the old round */
     hear_opcode(&b, BC_MSG_RESTART);
+    ASSERT_EQ_INT(0, b.world.team_of[3]);
     bot_tick(&b, bc_ms_now() + RESTART_SPAWN_MS + 100u, 0.01f);
     ASSERT_EQ_INT(2, b.spawns);
     ASSERT(b.flying);

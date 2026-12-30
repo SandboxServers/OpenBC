@@ -233,8 +233,9 @@ static const rc_ship_t *pick_target(const bot_t *b)
         }
         /* s->team is the create message's byte, the player's number. */
         if (s->team == b->follow_id) return s;
-        bool mate = b->team >= 0 ? b->world.team_of[s->team] == b->team + 1
-                                : s->team == b->ship.st.team_id;
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, s->species);
+        bool mate = b->team >= 0 ? !bot_is_enemy(&b->world, s, cls, b->team)
+                                 : s->team == b->ship.st.team_id;
         if (b->ship.behavior == BOT_ATTACK ? mate : is_our_slot(s->owner)) continue;
         f32 d = bc_vec3_dist(b->ship.st.pos,
                              (bc_vec3_t){ s->pos[0], s->pos[1], s->pos[2] });
@@ -265,6 +266,9 @@ static void take_message(void *ctx, const u8 *payload, int len)
     if (payload[0] == BC_MSG_RESTART) {
         LOG_INFO("bot", "%s: game restarted", b->net.name);
         for (int i = 0; i < RC_MAX_SHIPS; i++) b->world.ships[i].present = false;
+        /* Everybody is on no side until they say again, as they do with their next
+         * ship (the original's RestartGame). */
+        memset(b->world.team_of, 0, sizeof(b->world.team_of));
         b->flying = false;
         b->died_trace = 0;              /* a loss not yet told goes with the ship */
         b->died_conn = 0;
@@ -604,7 +608,7 @@ static void think(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
         c->hull = its_hull >= 0.0f ? its_hull / 100.0f : 1.0f;
         for (int f = 0; f < 6; f++) sum += (f32)s->shields[f];
         c->shields = s->shields_seen ? sum / (6.0f * 255.0f) : 1.0f;
-        c->enemy = b->team < 0 || b->world.team_of[s->team] != b->team + 1;
+        c->enemy = bot_is_enemy(&b->world, s, at.cls, b->team);
     }
     health_table(me, b->ship.cls, &hull);
     self.hull = hull >= 0.0f ? hull / 100.0f : -1.0f;

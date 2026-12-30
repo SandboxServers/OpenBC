@@ -424,6 +424,29 @@ TEST(captains_divide_evenly_among_themselves)
     ASSERT_EQ_INT(0, bot_side(6, 7, people[0]));
 }
 
+/* Only the other side is fired at: not one whose player has not said a side, and the
+ * starbase, which is nobody's and comes without a side, is the defenders'. */
+TEST(captains_go_for_the_other_side_only)
+{
+    static rc_world_t w;
+    static const u8 on_team_1[] = { 0x41, 4, 0, 0, 0, 1 };
+    rc_ship_t person = { .team = 4 }, silent = { .team = 5 }, base = { .team = 0xFF };
+    memset(&w, 0, sizeof(w));
+    rc_on_message(&w, on_team_1, (int)sizeof(on_team_1));
+    ASSERT(load_ships());
+    const bc_ship_class_t *ship = bc_registry_find_ship(&g_reg, 3);
+    const bc_ship_class_t *station = bc_registry_find_ship(&g_reg, 30);
+    ASSERT(ship != NULL && station != NULL);
+    ASSERT(bot_is_enemy(&w, &person, ship, 0));
+    ASSERT(!bot_is_enemy(&w, &person, ship, 1));
+    ASSERT(!bot_is_enemy(&w, &silent, ship, 0));
+    ASSERT(!bot_is_enemy(&w, &silent, ship, 1));
+    ASSERT(bot_is_enemy(&w, &base, station, 0));
+    ASSERT(!bot_is_enemy(&w, &base, station, 1));
+    ASSERT(bot_is_enemy(&w, &silent, ship, -1));      /* no sides: anybody */
+    ASSERT(bot_is_enemy(&w, &base, station, -1));
+}
+
 TEST(a_team_goes_with_its_player)
 {
     static rc_world_t w;
@@ -2824,6 +2847,7 @@ TEST_MAIN_BEGIN()
     RUN(a_cloak_switched_off_runs_to_its_end);
     RUN(captains_take_only_what_the_menu_offers_their_side);
     RUN(captains_divide_evenly_among_themselves);
+    RUN(captains_go_for_the_other_side_only);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);
