@@ -1,0 +1,9 @@
+{
+  "name": "Albirea2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Albirea 2", "position": [-2.324634075164795, 118.48063659667969, -400.9226989746094], "radius": 120.0, "extent": 120.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Albirea 2 Moon", "position": [-2.324634075164795, 0.4806370139122009, -50.92268753051758], "radius": 30.0, "extent": 30.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

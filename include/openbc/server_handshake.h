@@ -107,4 +107,9 @@ void bc_handle_peer_disconnect(int slot, bool timed_out);
 /* Restore preserved score/team state for reconnecting players by name. */
 void bc_try_restore_reconnect_score(int slot, const char *name);
 
+/* Reads the global peer table and the file-box state, then defers to
+ * bc_peer_first_answer_overdue: true when a seat should be taken back for not having
+ * validated its first checksum round in time. */
+bool bc_join_first_answer_overdue(int slot, u32 now_ms);
+
 #endif /* OPENBC_SERVER_HANDSHAKE_H */

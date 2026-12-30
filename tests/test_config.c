@@ -548,6 +548,17 @@ TEST(test_full_parse)
     ASSERT_EQ_INT(3, cfg.modules[1].kv_count);  /* kill_points, death_penalty, label */
 }
 
+TEST(test_load_str_rcon_section)
+{
+    static obc_server_cfg_t cfg;
+    obc_config_defaults(&cfg);
+    ASSERT(obc_config_load_str("[rcon]\nport = 22200\nsecret_file = \"s\"\n"
+                               "bind = \"0.0.0.0\"\nallow_public = true\n", &cfg));
+    ASSERT_EQ_INT(22200, cfg.rcon_port);
+    ASSERT(strcmp(cfg.rcon_secret_file, "s") == 0 && strcmp(cfg.rcon_bind, "0.0.0.0") == 0);
+    ASSERT(cfg.rcon_allow_public && !cfg.refused);
+}
+
 /* The server.toml that comes with the server changes nothing: what it sets are the
  * defaults. Where the tests run without it (the Windows run of check builds), the Linux
  * run and test_options.py still read it. */
@@ -578,6 +589,7 @@ int main(void)
     RUN(test_load_str_int_range_valid_boundaries);
     RUN(test_load_str_data_section);
     RUN(test_load_str_gamespy_section);
+    RUN(test_load_str_rcon_section);
     RUN(test_load_str_modules);
     RUN(test_load_str_absent_fields_unchanged);
     RUN(test_load_nonexistent_returns_false);

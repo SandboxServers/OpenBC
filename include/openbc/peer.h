@@ -8,6 +8,7 @@
 #include "openbc/inbox.h"
 #include "openbc/reliable.h"
 #include "openbc/ship_state.h"
+#include "openbc/token_bucket.h"
 
 /*
  * Peer management -- tracks connected clients in a fixed-size slot array.
@@ -93,6 +94,8 @@ typedef struct {
     u32                 last_torpedo_time[BC_MAX_TORPEDO_TUBES]; /* Anti-cheat: last torp ms */
     u8                  fire_violations; /* Rapid-fire violation counter */
     u32                 violation_window_start; /* Window start for rate-limit tracking */
+    bc_token_t          fire_bucket;     /* Paces how fast this peer's weapon shots are relayed */
+    bc_token_t          patience;        /* Spent by each held-back shot; empty => thrown out */
 
     /* Respawn */
     f32                 respawn_timer;  /* Countdown to respawn (0 = not waiting) */
@@ -148,5 +151,16 @@ int bc_peers_timeout(bc_peer_mgr_t *mgr, u32 now_ms, u32 timeout_ms);
  * join, so its seat should be reclaimed. A peer in the lobby or waiting between rounds
  * returns false: those waits are legitimate and may be long. */
 bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms);
+
+/* True when a peer (not one of our own captains) has been running its checksum rounds
+ * longer than BC_FIRST_ANSWER_MS with none yet validated -- counted from join_start, which
+ * is stamped after the file box, so a person's time there is not in it. The caller skips a
+ * peer still at the file box. A peer that has validated a round, or reached a later state,
+ * returns false and is left to the longer bc_peer_join_overdue limit. */
+bool bc_peer_first_answer_overdue(const bc_peer_t *p, u32 now_ms);
+
+/* How many seats the given address (network order) holds that are connected but not yet in
+ * the game -- the connecting, waiting and checksumming states, captains aside. */
+int bc_unfinished_from_addr(const bc_peer_mgr_t *mgr, u32 ip);
 
 #endif /* OPENBC_PEER_H */

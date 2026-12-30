@@ -30,12 +30,20 @@
 #define BC_DRAW_INTERVAL 0.33f
 #define BC_DRAW_FRAME    (1.0f / 60.0f)
 
+#define BC_PLACE_WARPING 0xFF
+
 typedef struct {
     int        class_index;      /* index into registry->ships[] */
     i32        object_id;
     u8         owner_slot;
     u8         team_id;
     char       player_name[34];      /* BC_PLAYER_NAME_SIZE */
+    /* Where on the map the ship is: 0 the place the map starts in, another number after
+     * a warp (Albirea, Poseidon), BC_PLACE_WARPING on the way. Compare two only with
+     * bc_same_place(). */
+    u8         place;
+    u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
+    f32        warp_left;        /* seconds */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */
@@ -154,6 +162,14 @@ typedef struct {
     u32        instance;              /* telemetry: this ship's number, never used again */
 } bc_ship_state_t;
 
+/* Whether two things at these places can meet: see, hit, bump or hurt each other. A
+ * ship on the way to another place meets nothing. */
+static inline bool bc_places_meet(u8 a, u8 b) { return a == b && a != BC_PLACE_WARPING; }
+static inline bool bc_same_place(const bc_ship_state_t *a, const bc_ship_state_t *b)
+{
+    return bc_places_meet(a->place, b->place);
+}
+
 /* Initialize a ship state from registry class data.
  * Sets full HP on hull, shields, all subsystems. */
 void bc_ship_init(bc_ship_state_t *ship,
@@ -170,6 +186,12 @@ void bc_ship_shuffle_clocks(bc_ship_state_t *ship);
 
 /* Put the ship at an absolute position and make later deltas relative to it. */
 void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z);
+
+/* The ship's game has said it warps to another place of the map, at this warp time.
+ * It meets nothing until it is there, which the tick says once: then the server's copy
+ * is where the game last reported the ship, not on a way there through the planets. */
+void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time);
+bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt);
 
 /* Index of the class's "hull" subsystem, or -1 if it has none. */
 int bc_ship_hull_index(const bc_ship_class_t *cls);
