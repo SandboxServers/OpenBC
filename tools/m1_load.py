@@ -207,7 +207,7 @@ def main():
                 owner = re.search(r" spawned object \(owner=(.+), team=\d+\)", line)
                 if owner:
                     aboard.add(owner[1])
-                if "Time limit reached" in line or "Frag limit" in line:
+                if "EndGame: reason=" in line:      # every end, a starbase's too
                     rounds += 1
                     note("server", f"round {rounds} ended: {line.strip()}")
                     if rounds == a.rounds:
