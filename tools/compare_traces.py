@@ -90,7 +90,7 @@ VDAY_REFS = {
     #   02 0E 32 74 80 06 00 | 03 00 02 08 80 00 00 FF FF FF 3F 01 00 00 B0 42 ...
     #   ^^^^^^^^^^^^^^^^^^^^^^^^ transport envelope (7 bytes)
     #                           ^^^^^^^^^^^^^^^^^^ game payload starts here (111 bytes total)
-    # Decode: type=team owner=0 team=2 str0="Cady2" str1="Multi1" objData=108 bytes
+    # Decode: type=team owner=0 team=2 str0="Player1" str1="Multi1" objData=108 bytes
     0x03: {
         'payload': bytes([
             0x03,                           # opcode
