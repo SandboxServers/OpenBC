@@ -12,7 +12,6 @@ Files finds a script by its dotted name, as source or compiled (tools/pyc15.py).
 import ast
 import os
 import re
-import struct
 import warnings
 
 import pyc15
@@ -74,8 +73,7 @@ class Files:
             if len(text) > MOST_TEXT:
                 raise ValueError("it is too large")
             return named_imports(text)
-        except (ValueError, KeyError, IndexError, TypeError, struct.error,
-                RecursionError, OverflowError) as e:
+        except Exception as e:      # whatever a damaged file leads to, it is this one file's
             raise Unreadable(f"{os.path.basename(path)} cannot be read: {e}") from None
 
     def tree(self, *parts):
