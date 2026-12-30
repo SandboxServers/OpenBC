@@ -1571,12 +1571,8 @@ class NoMenu:
 #   probe              the science menu's Launch Probe button (greyed out in
 #                      multiplayer, which this goes past: for mods and the lab)
 #   course [SET]       Set Course: the map's system and then the set in it, as clicks;
-<<<<<<< ours
 #                      SET one of the system's places ("Albirea1"), else the own one;
 #                      of another system by its script ("Systems.Multi1.Multi1")
-#   warpbutton         the helm's Warp button; "disabled" while it is greyed out
-=======
-#                      SET one of the system's places ("Albirea1"), else the own one
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out. This
 #                      and course say "not possible: why" when no player could click
 # Why a player could not click in the helm menu now, or None. The warp sequence takes
@@ -1593,7 +1589,6 @@ def NotByHand():
     return None
 
 
->>>>>>> theirs
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
