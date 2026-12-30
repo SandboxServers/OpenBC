@@ -908,3 +908,20 @@ It comes in three parts, and two are aboard. The third, change #258, brings a ne
 > The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
 
 > Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.
+
+## pr 259 | open | 2026-12-30T09:04Z | Good manners
+= A handful of repairs. Joining players no longer trip up the game of somebody already aboard, lowered shields cost power as they should, and the right person gets to restart a round.
+
+Good manners matter on a starship. When a new officer steps onto the bridge, you hear who they are first and that they've joined second. The original doesn't always manage that order. Now and then the notice overtakes the introduction, your game looks up somebody it has never heard of, and it crashes. Our server now holds the notice back until your game has the introduction in hand.
+
+We fixed the goodbyes too. If your game stood still for a long time and then says farewell to a server that has already given up on it, it gets an answer, as it does from the original, and knows at once that it's out. Nobody should have to say goodbye to an empty room.
+
+Then there's the shields. Going to green alert lowers them, but on the original they go on drawing power, and now they do on ours. If you've been doing that to fill your batteries, we're sorry: on our server it worked far too well. Turning the shields' power down to nothing still helps, on both.
+
+And who may restart a round? The player who has been there longest, and never a computer captain. They have enough power as it is.
+
+If you run a server, the log now names a player who has left as the one who fired their torpedoes, instead of blaming the server, and it writes down the final score before a new round wipes the board.
+
+> We haven't checked the shield changes in games that drew their picture on a screen, and we haven't tried lowering them from the engineering panel. The original game shows its Restart button only to the host, so on a dedicated server you won't see one.
+
+> In mission control, battles whose server sent us no telemetry can be watched too. Ships are dots there, not arrows, because nobody wrote down which way they were facing.
