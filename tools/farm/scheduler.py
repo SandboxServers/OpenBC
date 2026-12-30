@@ -328,10 +328,11 @@ class Farm(lane.SchedulerLane):
         """{machine: {"why", "since"}}: those given nothing new until resumed."""
         return wire.read_json(self.path("paused.json"), {})
 
-    def held_back(self, worker, record):
+    def held_back(self, worker, record, paused):
         """Whether a pause keeps this job from the machine. A pause "for" an owner lets
-        through that owner's jobs that name the machine, one at a time."""
-        pause = self.paused().get(worker)
+        through that owner's jobs that name the machine, one at a time. paused: paused(),
+        read once by whoever asks about many jobs."""
+        pause = paused.get(worker)
         if pause is None:
             return False
         return not (pause.get("only") and record.get("pin") == worker
@@ -380,9 +381,9 @@ class Farm(lane.SchedulerLane):
                   "priority": old.get("priority", 0)})
         self.log(f"{id}: handed in again as {ident}")
 
-    def why_idle(self, name, machine):
+    def why_idle(self, name, machine, paused):
         """Why a machine that is heard from has no more to do, "" if nothing keeps it."""
-        held = self.paused().get(name)
+        held = paused.get(name)
         if held:
             return "paused by hand" + (f": {held['why']}" if held["why"] else "")
         if (machine.get("info") or {}).get("paused"):
@@ -506,7 +507,7 @@ class Farm(lane.SchedulerLane):
                 "no game under a service account: rebuild the helper"
         return ""
 
-    def stuck(self, record, now=None):
+    def stuck(self, record, now=None, paused=None):
         """Why a queued job will not be flown as things are, "" if some joined machine
         will take it in time."""
         now = now or time.time()
@@ -528,9 +529,9 @@ class Farm(lane.SchedulerLane):
             return "no machine takes it: " + ("; ".join(
                 f"{why} ({', '.join(names)})" for why, names in reasons.items())
                 or "none has joined")
-        if not any(self.alive(n, now) and (n not in self.paused()
-                   or record.get("pin") == n
-                   and self.paused()[n].get("only") == record.get("owner"))
+        paused = self.paused() if paused is None else paused
+        if not any(self.alive(n, now) and (n not in paused
+                   or record.get("pin") == n and paused[n].get("only") == record.get("owner"))
                    and not (self.machines[n].get("info") or {}).get("paused") for n in able):
             return f"only {', '.join(able)} could take it: not heard from, or paused"
         return ""
@@ -557,12 +558,13 @@ class Farm(lane.SchedulerLane):
         return bool(self.trusts(worker, record["job"]))
 
     def next_for(self, worker, kinds=(False, True), fields=None, now=None, has=(),
-                 fast=True):
+                 fast=True, paused=None):
         """The queued job this machine should take now: the most urgent; among those the
         owner who has the fewest flying, so that a long queue starves nobody; then the
         oldest. A job of a group goes where its group went, as long as that machine is
         heard from: a pair waits for nobody who is gone."""
         now = now or time.time()
+        paused = self.paused() if paused is None else paused    # a file: not once a job
         flying = {}
         for r in self.queue.values():
             if r["state"] == "leased":
@@ -573,7 +575,7 @@ class Farm(lane.SchedulerLane):
                  and wire.kind_of(record["job"]) is False)
                 or ident in has or record["state"] != "queued" or record.get("held")
                 or record.get("pin") not in (None, worker)
-                or self.held_back(worker, record)
+                or self.held_back(worker, record, paused)
                 or wire.kind_of(record["job"]) not in kinds
                 or (record.get("third") and not self.machines.get(worker, {}).get("third"))
                 or (record["job"]["runner"] == "check"
@@ -747,7 +749,8 @@ class Farm(lane.SchedulerLane):
             machine["free"] = max(0, free[False]) + max(0, free[True])
             if any(n > 0 for n in free.values()):
                 machine["asked"] = int(now)
-            pause = self.paused().get(worker)
+            paused = self.paused()      # once for this whole answer
+            pause = paused.get(worker)
             if pause is not None and not pause.get("only"):     # "only": see held_back
                 free = {False: 0, True: 0, "bots": 0}
             # caps.json, read as it is now: {machine: {"undrawn": n, "drawn": n}}, fewer at
@@ -777,7 +780,7 @@ class Farm(lane.SchedulerLane):
                 record = self.next_for(worker, [k for k, n in free.items() if n > 0],
                                        fields, now, set(running),
                                        fast=free[False] >= FAST_SEATS
-                                       or (idle and free[False] > 0))
+                                       or (idle and free[False] > 0), paused=paused)
                 if not record:
                     break
                 job = record["job"]
@@ -978,7 +981,7 @@ class Farm(lane.SchedulerLane):
         for name, machine in said.items():
             if name in paused:
                 machine["paused by hand"] = paused[name]
-            machine["waits"] = self.why_idle(name, machine)
+            machine["waits"] = self.why_idle(name, machine, paused)
         jobs = [{"id": ident, "name": r["name"], "state": r["state"],
                  "scene": r["job"].get("scene"), "server": r["job"].get("server"),
                  "speed": r["job"].get("speed"), "machine": r["worker"],
@@ -1004,7 +1007,7 @@ class Farm(lane.SchedulerLane):
                 sort_keys=True)
             if key not in known:
                 try:
-                    known[key] = self.stuck(record, now)
+                    known[key] = self.stuck(record, now, paused)
                 except Exception as error:
                     self.skip(job["id"], error)
                     known[key] = f"a rule of the scheduler fails on it: {error!r}"

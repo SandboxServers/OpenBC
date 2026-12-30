@@ -1555,16 +1555,16 @@ def test_pause_for_one_owner():
         r.submit({}, {"scene": "arcs"}, tag="a")
         r.farm.take_in()
         first, second = r.farm.queue.values()
-        assert r.farm.held_back("kitchen", first)           # names nobody
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # names nobody
         first["pin"] = second["pin"] = "kitchen"
         first["owner"], second["owner"] = "x", "h"
-        assert r.farm.held_back("kitchen", first)           # another's
-        assert not r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", first, r.farm.paused())           # another's
+        assert not r.farm.held_back("kitchen", second, r.farm.paused())
         first.update(state="leased", worker="kitchen")
-        assert r.farm.held_back("kitchen", second)          # one at a time
+        assert r.farm.held_back("kitchen", second, r.farm.paused())          # one at a time
         r.farm.order_pause("kitchen", True, "all")
         first.update(state="done")
-        assert r.farm.held_back("kitchen", second)
+        assert r.farm.held_back("kitchen", second, r.farm.paused())
 
 
 def test_the_record_says_whether_the_server_told():
@@ -1585,6 +1585,23 @@ def test_the_record_says_whether_the_server_told():
             said.append(wire.read_json(os.path.join(out, "run.json"), {}).get("server telemetry"))
         # also where the runner wrote no run.json
         assert said == ["no", "asked", "file"], said
+
+
+def test_the_pauses_are_read_once_however_many_jobs():
+    with Round() as r:
+        r.join()
+        r.farm.order_pause("kitchen", True, "crowd", "h")
+        for tag in "abcdefgh":
+            r.submit({}, {"scene": "arcs"}, tag=tag)
+        r.farm.take_in()
+        for record in r.farm.queue.values():
+            record.update(pin="kitchen", owner="x")
+        reads, was = [], r.farm.paused
+        r.farm.paused = lambda: reads.append(1) or was()
+        assert r.farm.next_for("kitchen") is None and len(reads) == 1, reads
+        reads.clear()
+        r.farm.status()
+        assert len(reads) == 1, reads
 
 
 def test_no_undrawn_seat_is_told():
