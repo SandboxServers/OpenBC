@@ -463,6 +463,8 @@ TEST(captains_go_for_the_other_side_only)
     ASSERT(!bot_is_enemy(&w, &silent, ship, 1));
     ASSERT(bot_is_enemy(&w, &base, station, 0));
     ASSERT(!bot_is_enemy(&w, &base, station, 1));
+    ASSERT(bot_is_enemy(&w, &base, ship, 0));         /* a mod's starbase of a ship */
+    ASSERT(!bot_is_enemy(&w, &base, ship, 1));
     ASSERT(bot_is_enemy(&w, &silent, ship, -1));      /* no sides: anybody */
     ASSERT(bot_is_enemy(&w, &base, station, -1));
 }

@@ -3063,9 +3063,19 @@ def test_bot_fight_captains():
     assert server[server.index("--data") + 1] == os.path.join("b", "data", "vanilla-1.1")
     assert os.path.isabs(server[server.index("--manifest") + 1])
     assert "--captains" not in bot_fight.commands("b", "o", 1, 1, 8, "galaxy", 60)[0]
-    said = "slot=1 player name: Captain Arden\nslot=2 player name: Ann\n" \
-           "slot=1 player name: Captain Arden\n"
+    assert server[server.index("--captain-seed") + 1] == "1"
+    said = "[net] slot=1 player name: Captain Arden\n[net] slot=2 player name: Ann\n" \
+           "[net] slot=3 player name: Captain Brisco\n" \
+           "[net] slot=4 player name: Captain Dray\n"
+    assert bot_fight.captains_flew(said, 8) == 0          # a name is not yet a ship
+    said += "[game] Captain Arden spawned object (owner=Captain Arden)\n" \
+            "[game] Captain Brisco spawned object (owner=Captain Brisco)\n" \
+            "[game] Ann spawned object (owner=Ann)\n"
+    assert bot_fight.captains_flew(said, 8) == 2
+    said += "[net] Player disconnected: 127.0.0.1:5 (slot 1)\n"
     assert bot_fight.captains_flew(said, 8) == 1
+    said += "[net] Peer slot 3 timed out (no packets)\n"
+    assert bot_fight.captains_flew(said, 8) == 0
 
 
 def test_load_limits():
