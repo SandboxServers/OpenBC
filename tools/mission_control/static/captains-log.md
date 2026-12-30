@@ -884,7 +884,11 @@ After 3,500: every shot from another ship. A sound lost is better than a game lo
 
 Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
 
-We've flown it once so far, side by side in the same battle, with an earlier version that was less careful about the sound. The game without it closed after 22 and a half minutes. The one with it was still going at 49. Nobody has judged yet how the new version looks and sounds, which is why it's off for now. More test flights are under way.
+Does it work? We've flown this version as one pair of games so far, an hour each, with 14 computer captains and two players who fired all the time. Without the names, both players' games crashed, after about 29 and 32 minutes. With them, both were still flying when we stopped at 61.
+
+They wouldn't have flown forever. By our estimate, a player in a Bird of Prey who never lets go of the trigger would run out after about 73 minutes, and one in a Sovereign after about two and a half hours. We admire the dedication either way.
+
+One pair is a good sign, not a proof. More and longer games follow. And nobody has listened to it yet, so it stays off unless you switch it on.
 
 > Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 
