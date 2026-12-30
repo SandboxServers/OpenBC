@@ -16219,5 +16219,49 @@
       {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
+  }],
+
+  "viewtarget": [{
+    "version": 1,
+    "about": "VIEW-02: whether a chosen target is told of at the full rate. Alpha targets Beta, 600 units off, and clears the target again, twice, and never fires. A game that changes its target names the one it had before, so if the host goes by that, Beta comes fast while Alpha has no target.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 600 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Counted from the packets each game received, step by step.",
+    "steps": [
+      {"do": "wait", "watch": 12, "answer": "waited", "look": "", "events": []},
+      {"do": "target Beta", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "target Beta", "watch": 12, "answer": "done", "look": "", "events": []},
+      {"do": "cycle clear", "watch": 12, "answer": "done", "look": "", "events": []}
+    ]
+  }],
+
+  "viewedges": [{
+    "version": 1,
+    "about": "VIEW-01: a ship put just below, at and just above 170, 228 and 343 units from the one watching, going out and then back in.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 100 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "Counted from the packets each game received, step by step.",
+    "steps": [
+      {"do": "beta place 0 169 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 170 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 171 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 227 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 228 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 229 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 342 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 343 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 344 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 343 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 342 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 229 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 228 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 227 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 171 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 170 0", "watch": 10, "answer": "done", "look": "", "events": []},
+      {"do": "beta place 0 169 0", "watch": 10, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
