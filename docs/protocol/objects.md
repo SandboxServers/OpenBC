@@ -102,7 +102,8 @@ ship replaces it. The server sends `0x14`:
 - for a wreck or older ship of a seat that is given out again, or that sits where a new ship appears
 - for its own starbase and old ship numbers when a new round starts
 
-`--keep-wrecks` turns this off. The original sends neither. A client's `0x14` is read and not passed on.
+`--keep-wrecks` turns off the removal of players' old ships. The starbase is removed at a new round with or without it,
+as the original does; the original sends none of the others. A client's `0x14` is read and not passed on.
 
 A new ship from the same seat is a new `0x03`, sent by the client.
 

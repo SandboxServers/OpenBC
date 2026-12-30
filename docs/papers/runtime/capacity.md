@@ -1,12 +1,12 @@
 # Limits and resource budgets
 
 A server holds at most 16 players, and each table and queue inside it has a fixed ceiling; how much PC that
-takes has been measured only once, briefly.
+takes has been measured only briefly.
 
 For a host: an ordinary PC that stays on is expected to be enough. That rests on a short measurement, not on an
 evening of play.
 
-Read at commit `b1a00877`, the seats at `b05ba09f`. Read, not run.
+Read at commit `b1a00877`, the seats at `b05ba09f`. Read, not run. Numbers and order checked against ed287389.
 
 ## Ceilings in the code
 
@@ -44,9 +44,9 @@ The data set must fit these ceilings; a mod's larger ship or ship list does not.
 
 ## Measured
 
-The one measurement is recorded in [sizing and performance](../../host/sizing-and-performance.md): a two-minute run on
-Linux under WSL on a fast desktop, eight bots on the same PC, about 20 MB of memory, 3% of one core, 30 kB/s both
-directions together and 15 kB a minute of log. Bots are not stock games. Nothing was measured on a small computer or
+The measurement is recorded in [sizing and performance](../../host/sizing-and-performance.md): about three minutes on
+Linux under WSL on a fast desktop, eight bots on the same PC, 19 MB of memory, about 2.5% of one core, 29 kB/s both
+directions together (from a second run) and 7 kB a minute of log. Bots are not stock games. Nothing was measured on a small computer or
 across the internet.
 
 Telemetry takes far more disk than the log: its [own page](../../telemetry/README.md) gives about 11 MB a minute,

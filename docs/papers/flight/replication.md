@@ -7,7 +7,7 @@ next full one.*
 
 ## Claim and scope
 
-The server's state updates (`0x1C`) in OpenBC at `b1a00877`. Events such as fire and death are sent separately and
+The server's state updates (`0x1C`) in OpenBC at `b1a00877`. Numbers and order checked against ed287389. Events such as fire and death are sent separately and
 reliably, and aren't covered here.
 
 ## Vocabulary and state

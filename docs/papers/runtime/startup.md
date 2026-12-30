@@ -6,7 +6,7 @@ players it is leaving before it closes.
 For a host: read the lines at start. They say whether players' files are checked and whether the server referees
 damage.
 
-Read at commit `b05ba09f`. Read, not run. The code is [main.c](../../../src/server/main.c).
+Read at commit `b05ba09f`. Read, not run. Numbers and order checked against ed287389. The code is [main.c](../../../src/server/main.c).
 
 ## Where it looks
 
@@ -35,7 +35,8 @@ Files are looked for in the folder the server is started from, not the program's
 | No manifest at all | Stops, unless `--no-checksum` |
 | No ship data at all | Stops |
 | `--no-checksum` on a server that tells a master server | Goes on with a warning |
-| Map cannot be loaded | Goes on with a warning |
+| No data for the map | Goes on with a warning |
+| Damaged map data | Stops |
 | A ban list that was asked for cannot be read | Stops |
 | Track or recording file cannot be opened | Stops |
 | Game port taken | Stops |

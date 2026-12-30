@@ -3,7 +3,7 @@
 A first pair of kills with an experimental mod differed by 6 points, which looked like agreement. A test of the kill
 alone then showed a gap of more than 100.
 
-**Scope:** BC Remastered 1.2.3, an experimental server build that is **not on main**, one PC, 29 December 2026. The
+**Scope:** BC Remastered 1.2.3, an experimental server build that is **not on main**, one PC, 29 December 2026. Numbers and order checked against ed287389. The
 recordings and run records are in the lab, **not in the repository**. Nothing here says anything about the stock game.
 
 ## The first pair

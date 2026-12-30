@@ -4,7 +4,7 @@ Your game says when you start and stop firing, and the server does the damage in
 
 *Player summary.* Holding phasers on someone is one "start" and one "stop". Torpedoes and pulse shots are one message each.
 
-*Scope.* Player-flown ships on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Player-flown ships on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -30,7 +30,8 @@ The player requests. The server refuses messages that name another player's ship
 | New target | Yes, then the new target is held. |
 | Phaser group switched off | Yes. |
 | Target cloaks | Yes, then release. |
-| Target dies or leaves, or the shooter is fully cloaked | No. |
+| Target is destroyed and its wreck still burns | Yes: a burning wreck is still held. |
+| Target is gone (left, or replaced by a new ship), or the shooter is fully cloaked | No. |
 
 A new aim at the same ship only moves the aim point. StopFiringAt is relayed to the others but changes nothing in the server's held phasers (read from the code; we have not checked whether stock games send it without StopFiring).
 
@@ -49,7 +50,7 @@ Damage is the server's work because a stock game sends only the start and the st
 ## Evidence
 
 - Tests: `phaser_group_is_told_from_the_others` in [`test_held_weapons.c`](../../../tests/test_held_weapons.c); [`test_game_events.c`](../../../tests/test_game_events.c) for parsing.
-- Checks: [FIRE-01](../../validation/pages/checks/FIRE-01.md) is Matched (tap, hold, release, switch targets). [FIRE-02](../../validation/pages/checks/FIRE-02.md), [FIRE-04](../../validation/pages/checks/FIRE-04.md), [FIRE-05](../../validation/pages/checks/FIRE-05.md) are In progress. [FIRE-03](../../validation/pages/checks/FIRE-03.md) is open.
+- Checks: [FIRE-01](../../validation/pages/checks/FIRE-01.md) (tap, hold, release, switch targets) matched in paired games and is to be renewed, as code has changed since. [FIRE-02](../../validation/pages/checks/FIRE-02.md), [FIRE-04](../../validation/pages/checks/FIRE-04.md), [FIRE-05](../../validation/pages/checks/FIRE-05.md) are In progress. [FIRE-03](../../validation/pages/checks/FIRE-03.md) is open.
 
 ## Interactions, limits and maintenance
 

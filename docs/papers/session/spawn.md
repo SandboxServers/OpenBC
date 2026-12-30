@@ -8,6 +8,7 @@ The player's game creates the ship; the server decides whether to accept it, and
 
 Ship creation, identity, starting health and who is told, in OpenBC at `b1a00877`, with the ship data loaded. Without
 data the server relays the message and keeps no ship.
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -27,7 +28,7 @@ data the server relays the message and keeps no ship.
 | Accept or drop | [`do_game_message`](../../../src/server/server_dispatch.c), create case |
 | Fill the copy | [`bc_ship_init`, `bc_ship_place`](../../../src/shared/game/ship_state.c) |
 | Forward | Others in game, others still loading |
-| Name to all | A verify message (`0x1F`) to every player in game, the owner included |
+| Name to all | A verify message (`0x1D`) to every player in game, the owner included |
 
 ## Order and mechanism
 
@@ -49,7 +50,7 @@ Then:
    phaser level medium. Only the place comes from the message. Hull and systems in the message aren't taken over.
 4. Unless `--keep-wrecks`: if the seat's last wreck still burns and the new ship appears closer to it than 1.25 times
    the sum of the two radii, the wreck is removed from the other screens first. A wreck whose number a newcomer would
-   take is removed earlier, when the seat is given out.
+   take is removed earlier, once the newcomer has passed the file checks.
 5. The message is forwarded and the ship's number is named to everybody.
 
 A game that lacks a ship asks for it by number (`0x1E`). The server answers only for the number of a ship that exists
@@ -99,8 +100,8 @@ The cached message with present position, attitude, heading, speed and health
 - **Invisible newcomer.** A screen that still holds the old wreck ignores a new ship with its number. In SPAWN-08, ours
   kept such a ship and it could hurt others; the original never took it. The seat rest and wreck removal avoid the
   case while seats are free and messages get through.
-- **One case remains.** A viewer with 4,096 messages or 512 KB unacknowledged can't be told to remove the wreck, and
-  then never sees the new ship ([world consistency](../../validation/world-consistency.md)).
+- **One case remains.** A viewer within 16 messages of 4,096, or 4 KB of 512 KB, unacknowledged can't be told to remove the
+  wreck, and then never sees the new ship ([world consistency](../../validation/world-consistency.md)).
 - **Changed figures** are caught after spawn, at the first whole position ([files](files.md)).
 
 ## Reproduction and limits

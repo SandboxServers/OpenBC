@@ -8,7 +8,7 @@ a turn.*
 
 ## Claim and scope
 
-Position, heading and speed from owner report to server copy, in OpenBC at `b1a00877`, with ship data loaded. What
+Position, heading and speed from owner report to server copy, in OpenBC at `b1a00877`, with ship data loaded. Numbers and order checked against ed287389. What
 each viewer is then sent is in [replication](replication.md). Contacts are in [collisions](../combat/collisions.md).
 
 ## Vocabulary and state

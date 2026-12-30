@@ -6,7 +6,7 @@ A tractor beam first takes the target's speed off it, and only then draws it in.
 
 ## Claim and scope
 
-The server's tractor model in OpenBC at `b1a00877`, with ship data. Each game also simulates the beam for itself; this
+The server's tractor model in OpenBC at `b1a00877`, with ship data. Numbers and order checked against ed287389. Each game also simulates the beam for itself; this
 paper is about the server's copy.
 
 ## Vocabulary and state
@@ -70,11 +70,11 @@ The mass and range are in
 
 | Claim | Evidence |
 |---|---|
-| No target, arc edges, range, blocked line | [TRACT-01](../../validation/pages/checks/TRACT-01.md), Open |
+| No target, arc edges, range, blocked line | [TRACT-01](../../validation/pages/checks/TRACT-01.md), In progress |
 | Same pull on a resting and a fleeing ship | [TRACT-02](../../validation/pages/checks/TRACT-02.md), In progress. The client tells of the beam only by chance, on both servers. |
-| Towing while turning, shortest and longest range, pushing against thrust | [TRACT-03](../../validation/pages/checks/TRACT-03.md), [TRACT-04](../../validation/pages/checks/TRACT-04.md), [TRACT-05](../../validation/pages/checks/TRACT-05.md), In progress |
-| Docking; third ship and two tractors; switch off, cloak or kill while attached | [TRACT-06](../../validation/pages/checks/TRACT-06.md), [TRACT-07](../../validation/pages/checks/TRACT-07.md), [TRACT-08](../../validation/pages/checks/TRACT-08.md), Open |
-| Battery limits decided by each game | [TRACT-09](../../validation/pages/checks/TRACT-09.md), Open |
+| Towing while turning, shortest and longest range, pushing against thrust | [TRACT-03](../../validation/pages/checks/TRACT-03.md), [TRACT-04](../../validation/pages/checks/TRACT-04.md), In progress; [TRACT-05](../../validation/pages/checks/TRACT-05.md), Prefinal: out of reach for a stock player |
+| Docking; third ship and two tractors; switch off, cloak or kill while attached | [TRACT-06](../../validation/pages/checks/TRACT-06.md), Prefinal; [TRACT-07](../../validation/pages/checks/TRACT-07.md), [TRACT-08](../../validation/pages/checks/TRACT-08.md), In progress |
+| Battery limits decided by each game | [TRACT-09](../../validation/pages/checks/TRACT-09.md), In progress |
 | Ours | [`tests/test_tractor.c`](../../../tests/test_tractor.c): drawn in, slowed first, arcs, battery, cloak, ship in between. Read, not run for this paper. |
 
 ## Interactions

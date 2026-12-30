@@ -6,13 +6,14 @@ For a player: leaving and coming back can give you a new number and a new ship, 
 remains yours.
 
 Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Numbers and order checked against ed287389.
 
 ## The identifiers
 
 | Identifier | Given by | Lives until | Given again |
 |---|---|---|---|
 | Address and port | The network | The connection ends | Any time |
-| Seat (1 to 8, or up to 16; 0 is the server's) | [bc_peers_add_player](../../src/server/network/peer.c) | The player leaves or is dropped | After a rest; the longest-rested first, burning ones last |
+| Seat (1 to 8, or up to 16; 0 is the server's) | [bc_peers_add_player](../../src/server/network/peer.c) | The player leaves or is dropped | The lowest seat that has rested; if none has, the one empty longest; a seat whose wreck still burns last |
 | Player number (2 to 110) | [player_ids.h](../../include/openbc/player_ids.h), `bc_player_id_take` | The player leaves | In turn, and only after a rest |
 | Name | The player's game, numbered if taken | The player leaves | Any time |
 | Ship object number | The player's game, within its seat's range | The ship is gone; a burning ship keeps it | A later player in the seat has the same range |
@@ -79,7 +80,7 @@ has no accounts.
 
 | Check | Status |
 |---|---|
-| [JOIN-04](../validation/pages/checks/JOIN-04.md) same names | In progress |
+| [JOIN-04](../validation/pages/checks/JOIN-04.md) same names | Matched |
 | [JOIN-17](../validation/pages/checks/JOIN-17.md) names and numbers told | Matched |
 | [JOIN-21](../validation/pages/checks/JOIN-21.md) kill after leaving | In progress |
 | [JOIN-22](../validation/pages/checks/JOIN-22.md) returning score | Deviation |

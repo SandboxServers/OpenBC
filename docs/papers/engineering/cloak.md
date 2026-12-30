@@ -4,7 +4,7 @@ Cloaking takes a few seconds each way, takes your shields down at once, and give
 
 *Player summary.* You cannot fire while fully hidden. While you are fading in or out you can fire, and be fired on.
 
-*Scope.* Stock ships with a cloaking device, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock ships with a cloaking device, dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -55,7 +55,7 @@ Shields going down at once at the start is noted in the code as the original's b
 ## Evidence
 
 - Tests: [`test_cloak_shield_delay.c`](../../../tests/test_cloak_shield_delay.c) (`cloak_takes_the_shields_at_once`, `decloak_grace_window`, `a_switched_on_cloak_starts_at_the_devices_next_tick`, `a_cloak_given_up_before_it_starts_loses_no_shields`, `damage_gate_respects_the_cloak`); `server_announces_a_cloak_as_the_original_does` in [`test_system_switch.c`](../../../tests/test_system_switch.c).
-- Checks: [CLOAK-08](../../validation/pages/checks/CLOAK-08.md) is Matched (shield power restored). [CLOAK-01](../../validation/pages/checks/CLOAK-01.md) to [CLOAK-07](../../validation/pages/checks/CLOAK-07.md) are In progress. [CLOAK-04](../../validation/pages/checks/CLOAK-04.md) records a matched power exhaustion run; a destroyed device is untried. CLOAK-07's rule was read from the original and not yet compared.
+- Checks: [CLOAK-08](../../validation/pages/checks/CLOAK-08.md) (shield power restored) matched in paired games and is to be renewed, as code has changed since. [CLOAK-01](../../validation/pages/checks/CLOAK-01.md) to [CLOAK-07](../../validation/pages/checks/CLOAK-07.md) are In progress. [CLOAK-04](../../validation/pages/checks/CLOAK-04.md) records a matched power exhaustion run; a destroyed device is untried. CLOAK-07's rule was read from the original and not yet compared.
 
 ## Limits and maintenance
 

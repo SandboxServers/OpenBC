@@ -3,7 +3,7 @@
 How does the running server behave: what it is made of, how it starts and stops, what it remembers, and where it can
 fall behind?
 
-Read at commit `b1a00877`.
+Read at commit `b1a00877`. Numbers and order checked against ed287389.
 
 Read in this order. Each paper leans on those above it.
 

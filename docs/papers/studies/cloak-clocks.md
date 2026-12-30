@@ -3,7 +3,7 @@
 We once concluded that ships under fire were hit much sooner on our server after cloaking than on the original. Most
 of that gap came from measuring the two sides differently.
 
-**Scope:** the time from a player's cloak switch to the first hull damage, under phaser fire, on 29 December 2026. The
+**Scope:** the time from a player's cloak switch to the first hull damage, under phaser fire, on 29 December 2026. Numbers and order checked against ed287389. The
 numbers come from lab working notes and recordings that are **not in the repository**.
 
 ## The question

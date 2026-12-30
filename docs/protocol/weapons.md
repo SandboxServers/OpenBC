@@ -21,7 +21,7 @@ forward, +Z up) and a distance as a part of the ship's radius (divided by 255).
 A client sends `0x07` when it opens fire and `0x08` when it lets go; in recordings, `0x07` comes as two equal
 messages in one packet. A new aim at the same target is another `0x07`. The server relays both reliably to the others, then holds the weapon on its own copy: it
 charges and drains, and hits what the beam meets first, which can be another ship or a planet or rock. A phaser beam
-ends when the ship or the target cloaks or is lost; switching the phaser system off releases it.
+ends when the ship or the target cloaks or is gone (a burning wreck is still held); switching the phaser system off releases it.
 
 `0x09` (stop firing at one target, class `0x010C`, 21 bytes) is relayed and nothing else. The server itself sends
 `0x07` and `0x08` for its starbase's beams, and `0x08` when a player's tractor system stops working.

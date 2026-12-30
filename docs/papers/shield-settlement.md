@@ -6,7 +6,7 @@ all of it through.
 For a player: the shield figure on the screen is not a second hull bar. Below full strength by enough, some of
 every hit leaks, and below a tenth the facing stops nothing.
 
-Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Read at commit `b1a00877`. The code and tests named here were read, not run, for this page. Numbers and order checked against ed287389.
 
 ## Scope
 
@@ -111,7 +111,7 @@ The path from one shot to what another player sees:
 |---|---|
 | A ship fires more than one phaser bank that has been lit long enough, and they stop together | All but the first go past the shields to the hull ([bc_combat_release_past_shields](../../src/shared/game/combat.c)) |
 | Shields lowered or cloaked | Weapons meet them or not according to the last charging step, not this instant |
-| Shield generator disabled | Weapons pass, and at the next charging pass the facings are emptied |
+| Shield generator disabled | Weapons pass, and the facings are emptied on the next update |
 | Shot from inside the bubble | The hull is tried first |
 | Hull shape unknown | A simpler path without the bubble ([bc_combat_apply_weapon, bc_combat_apply_torpedo](../../src/shared/game/combat.c)) |
 

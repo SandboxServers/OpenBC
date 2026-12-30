@@ -6,6 +6,7 @@ For a player or host: if you only want to play or run a server, start with [play
 [host a server](../host/README.md). The papers are for people who change or check the server.
 
 Read at commit `b1a00877`.
+Numbers and order checked against ed287389.
 
 ## Scope and assumptions
 

@@ -4,7 +4,7 @@ While you hold the button, the server works out which banks can bear, drains the
 
 *Player summary.* A bank needs enough charge and a clear arc to open fire. Far away it hurts less.
 
-*Scope.* Stock phaser banks on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock phaser banks on a dedicated server with the registry loaded. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -43,8 +43,8 @@ The 1.25 factor, the lumps and the past-the-shields release follow behaviour see
 ## Evidence
 
 - Tests: [`test_held_weapons.c`](../../../tests/test_held_weapons.c) (arcs, range, charge, lumps, `one_bank_does_what_it_did_on_a_stock_server`, `the_next_bank_takes_over`); [`test_weapon_cadence.c`](../../../tests/test_weapon_cadence.c); `past_the_first_bank_a_release_goes_through_the_shields` in [`test_combat_damage.c`](../../../tests/test_combat_damage.c).
-- Checks: [BEAM-02](../../validation/pages/checks/BEAM-02.md), [BEAM-05](../../validation/pages/checks/BEAM-05.md), [BEAM-06](../../validation/pages/checks/BEAM-06.md), [BEAM-07](../../validation/pages/checks/BEAM-07.md), [BEAM-08](../../validation/pages/checks/BEAM-08.md), [BEAM-01](../../validation/pages/checks/BEAM-01.md) are In progress. [BEAM-03](../../validation/pages/checks/BEAM-03.md), [BEAM-04](../../validation/pages/checks/BEAM-04.md), [BEAM-09](../../validation/pages/checks/BEAM-09.md) are open.
+- Checks: [BEAM-02](../../validation/pages/checks/BEAM-02.md), [BEAM-03](../../validation/pages/checks/BEAM-03.md), [BEAM-05](../../validation/pages/checks/BEAM-05.md), [BEAM-06](../../validation/pages/checks/BEAM-06.md), [BEAM-07](../../validation/pages/checks/BEAM-07.md), [BEAM-08](../../validation/pages/checks/BEAM-08.md), [BEAM-01](../../validation/pages/checks/BEAM-01.md) are In progress. [BEAM-04](../../validation/pages/checks/BEAM-04.md) matched in paired games and is to be renewed. [BEAM-09](../../validation/pages/checks/BEAM-09.md) is open.
 
 ## Interactions, limits and maintenance
 
-The server charges banks on its own clock, so its charge may not equal the one on your screen. Untried: arc edges between moving ships, fractional damage remainders, draining two banks in turn. Next experiment: BEAM-04. Reopen on changes to the hold tick, charge or arc code.
+The server charges banks on its own clock, so its charge may not equal the one on your screen. Untried: arc edges between moving ships, fractional damage remainders. Next experiment: renew BEAM-04. Reopen on changes to the hold tick, charge or arc code.

@@ -52,7 +52,8 @@ Our code writes `0x8000D8`, `0x8000DA` and `0x8000DD` itself and requires `0x800
 | Opcode | Name | From a client | Passed on |
 |---|---|---|---|
 | `0x06` | Script event | Read, then kept (see [death](contacts.md#death)) | No |
-| `0x07`, `0x08`, `0x09` | Firing | Held on the server | Others, reliably |
+| `0x07`, `0x08` | Open fire, let go | Held on the server | Others, reliably |
+| `0x09` | Stop firing at one target | Nothing | Others, reliably |
 | `0x0A` | System switched | Applied | Others |
 | `0x0B`, `0x0C` | Repair list, other event | Dropped | No |
 | `0x0D` | Target changed | Kept | No |

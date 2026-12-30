@@ -6,6 +6,7 @@ For a player: you connect, your game files are compared, you get the mission and
 you choose your own ship. A refusal can come at several of these points.
 
 Read at commit `b1a00877`. The code and tests named here were read, not run, for this page.
+Numbers and order checked against ed287389.
 
 ## Scope
 
@@ -33,8 +34,8 @@ The server keeps one stage per seat ([peer.h](../../include/openbc/peer.h), `pee
 
 | Step | Game sends | Server does | Code |
 |---|---|---|---|
-| 1 | Connect | Ban list and password first. No seat is taken for these refusals | [main.c](../../src/server/main.c), `may_join`; [server_door.c](../../src/server/server_door.c) |
-| 2 | | Refuses a full server; ignores a very quick reconnect from the same address; otherwise gives a seat and a player number | [bc_handle_connect](../../src/server/server_handshake.c), [bc_peers_add_player](../../src/server/network/peer.c) |
+| 1 | Connect | Ban list and password first. No seat is taken for these refusals | [server_dispatch.c](../../src/server/server_dispatch.c), `may_join`; [server_door.c](../../src/server/server_door.c) |
+| 2 | | Ignores a very quick reconnect from the same address; then refuses a full server, or gives a seat and a player number | [bc_handle_connect](../../src/server/server_handshake.c), [bc_peers_add_player](../../src/server/network/peer.c) |
 | 3 | Its name | Numbers a name already in use, and introduces players to each other | [bc_learn_identity](../../src/server/server_handshake.c) |
 | 4 | File check answers | Four rounds and a final one against the manifest | [bc_handle_checksum_response](../../src/server/server_handshake.c) |
 | 5 | | Sends mission settings and game start. If the seat's last ship is still burning, this waits | [server_handshake.c](../../src/server/server_handshake.c), `send_settings_and_gameinit` |

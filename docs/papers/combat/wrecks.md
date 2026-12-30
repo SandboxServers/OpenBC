@@ -4,7 +4,7 @@ A destroyed ship is announced as exploding and keeps burning for several seconds
 
 *Player summary.* Your wreck can still be shot and run into. It hurts nobody when it blows up.
 
-*Scope.* Player ships and the Mission5 starbase, dedicated server with the registry loaded. Scoring is only touched where it matters. Code read at `3d4c0b7f`. Tests were read, not run.
+*Scope.* Player ships and the Mission5 starbase, dedicated server with the registry loaded. Scoring is only touched where it matters. Code read at `3d4c0b7f`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

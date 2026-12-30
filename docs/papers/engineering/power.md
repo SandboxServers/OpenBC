@@ -4,7 +4,7 @@ Your reactor fills two batteries, and the server takes power out of them on its 
 
 *Player summary.* Turning your sliders up drains your batteries faster. What happens when they run dry is decided by your own game.
 
-*Scope.* Stock data, dedicated server with the registry loaded, standard flyable ships. Code read at `b1a00877`. Tests were read, not run.
+*Scope.* Stock data, dedicated server with the registry loaded, standard flyable ships. Code read at `b1a00877`. Tests were read, not run. Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 
@@ -28,7 +28,7 @@ Your reactor fills two batteries, and the server takes power out of them on its 
 
 ## Order
 
-1. Once a second, the reactor's output (times its health) goes into the main battery, the overflow into the backup, and each conduit is refilled, never above what its battery holds. The main conduit scales with reactor health; the backup conduit does not.
+1. Once a second, the reactor's output (times its health, and nothing once it is disabled) goes into the main battery, the overflow into the backup, and each conduit is refilled, never above what its battery holds. The main conduit scales with reactor health; the backup conduit does not.
 2. Each update, every powered system asks for `normal power × slider × time`. Ordinary systems draw from the main conduit, then the backup conduit. Tractors draw from the batteries directly, main first. Cloaks draw from the backup battery only.
 3. A system that is off or disabled asks for nothing. A tractor asks only while it holds, a cloak only while it is engaged, and shields only while raised. Lowered shields are charged separately: see [shields](shields.md).
 
@@ -49,7 +49,7 @@ That a host does not starve a remote player is noted in the code as following th
 ## Evidence
 
 - Tests: [`test_power_replication.c`](../../../tests/test_power_replication.c) (`remote_power_state_updates_percentage`, `power_sliders_of_a_stock_client`, `a_cloaked_ship_does_not_pay_for_its_shields`); [`test_engineering.c`](../../../tests/test_engineering.c) (lowered shields and batteries); [`test_power_rates.py`](../../../tests/test_power_rates.py) tests the measuring tool.
-- Checks: [POWER-02](../../validation/pages/checks/POWER-02.md) is Matched (drain and refill, one ship type). [POWER-01](../../validation/pages/checks/POWER-01.md), [POWER-04](../../validation/pages/checks/POWER-04.md), [POWER-05](../../validation/pages/checks/POWER-05.md) are In progress. [POWER-03](../../validation/pages/checks/POWER-03.md), [POWER-06](../../validation/pages/checks/POWER-06.md), [POWER-07](../../validation/pages/checks/POWER-07.md) are open.
+- Checks: [POWER-02](../../validation/pages/checks/POWER-02.md) (drain and refill, one ship type) matched in paired games and is to be renewed, as code has changed since. [POWER-01](../../validation/pages/checks/POWER-01.md), [POWER-04](../../validation/pages/checks/POWER-04.md), [POWER-05](../../validation/pages/checks/POWER-05.md) are In progress. [POWER-03](../../validation/pages/checks/POWER-03.md), [POWER-06](../../validation/pages/checks/POWER-06.md), [POWER-07](../../validation/pages/checks/POWER-07.md) are open.
 
 ## Interactions
 

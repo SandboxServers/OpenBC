@@ -12,6 +12,7 @@ What makes the server findable, in OpenBC at `b1a00877`. Protocol detail is in t
 [server browser protocol](../../protocol/gamespy-protocol.md). Who is let in is [admission](admission.md). Whether a
 router passes the packets isn't covered here: see
 [router ports and firewall](../../host/router-ports-firewall.md).
+Numbers and order checked against ed287389.
 
 ## Vocabulary and state
 

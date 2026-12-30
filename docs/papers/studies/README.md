@@ -10,4 +10,4 @@ Each study follows one conclusion that turned out to be incomplete or wrong, and
 
 Several of these rest on lab recordings and working notes that are not in the repository. Each study says which.
 
-Read at commit `b1a00877`.
+Read at commit `b1a00877`. Numbers and order checked against ed287389.
