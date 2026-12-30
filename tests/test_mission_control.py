@@ -1580,6 +1580,20 @@ class RealGames(unittest.TestCase):
             self.record(d, **{'server args': ['--named-shots-after', '2000']})
             self.assertTrue(self.view.read(d)['quiet'])
 
+    def test_a_count_that_falls_only_with_its_own_ships(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, 'beta', 1020, [10000] * 10 + [9910] * 11 + [9820] * 10, [(1120, 'state', 'dead'), (1125, 'state', 'flying'), (1230, 'state', 'dead'), (1235, 'state', 'flying')], handlers=4)
+            self.write(d, 'gamma', 1020, [10000 - 90 * i for i in range(31)], [(1120, 'state', 'dead'), (1125, 'state', 'flying')], handlers=0)
+            self.record(d)
+            beta, gamma = self.view.read(d)['games']
+            self.assertEqual(beta['falls'], [180, 0])
+            self.assertEqual((beta['left'], round(beta['ships_left'])), (None, 109))
+            self.assertGreater(gamma['falls'][1], 2000)
+            self.assertIsNone(gamma['ships_left'])
+            self.assertGreater(gamma['left'], 0)
+        close = [[t, 1000 - 10 * (t > 50) - 10 * (t > 60)] for t in range(100)]
+        self.assertEqual(self.view.falls(close, [50, 60], 0), [20, 0])                         # none counted twice
+
     def test_a_recording_is_read_once_and_again_when_it_grew(self):
         with tempfile.TemporaryDirectory() as d:
             one, keep = os.path.join(d, 'runs', 'a', 'one'), os.path.join(d, 'state', 'kept.json')

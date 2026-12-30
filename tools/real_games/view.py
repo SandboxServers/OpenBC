@@ -6,6 +6,7 @@ it back; at nought it crashes. Our pilot, inside the game, writes the count down
 is measured. Read from the recordings, once each, in the folders OPENBC_REAL_GAMES names. What a
 recording does not say is None, never nought. Only for the home board: the public page serves no views.
 """
+import bisect
 import glob
 import json
 import os
@@ -16,7 +17,7 @@ import traceback
 
 ID = 'realgames'
 LABEL = 'Original games'
-VERSION = 1             # of what is kept: another one is read anew
+VERSION = 2             # of what is kept: another one is read anew
 STEP = 10               # seconds between two points of a line
 LOADING = 2             # the first lines of a .frames file, a second each, are the game's start
 FIXED = 4               # handlers the fix puts in place of the game's
@@ -29,9 +30,9 @@ NAMED = re.compile(rb'player name: (\w+)')
 def sitting(folder, name):
     """One start of one game, from what its pilot wrote; None if the pilot did not count."""
     line, seen, spans = [], {'torpedo': 0, 'pulse': 0}, []
-    out = {'choice': None, 'handlers': None, 'file': None, 'deaths': 0, 'joined': None, 'asked': None}
+    out = {'choice': None, 'handlers': None, 'file': None, 'joined': None, 'asked': None}
     first = last = None
-    aboard, quit_ = None, False
+    aboard, quit_, counts, dead = None, False, [], []
     with open(os.path.join(folder, name + '.log'), encoding='latin-1') as f:
         for text in f:
             p = text.rstrip('\r\n').split('\t')
@@ -50,6 +51,7 @@ def sitting(folder, name):
                         line.append([at, int(more[0]), seen['torpedo'], seen['pulse']])
                     newest = [at, int(more[0]), seen['torpedo'], seen['pulse']]
                     out['newest'] = newest
+                    counts.append(newest[:2])
                 if len(more) > 2 and more[1].isdigit():
                     out['handlers'], out['file'] = int(more[1]), more[2] == '1'
                 out['counted'] = True
@@ -67,7 +69,8 @@ def sitting(folder, name):
                 elif more[0] != 'flying' and aboard is not None:
                     spans.append([aboard, at])
                     aboard = None
-                out['deaths'] += more[0] == 'dead'
+                if more[0] == 'dead':
+                    dead.append(at)
     if first is None or not out.pop('counted', False):
         return None
     if aboard is not None:
@@ -76,8 +79,24 @@ def sitting(folder, name):
     if newest and line[-1] != newest:
         line.append(newest)
     crashed = any(os.path.exists(os.path.join(folder, name + e)) for e in ('.rpt', '.frames.crash'))
-    return dict(out, began=first, ended=last, line=line, aboard=spans, seen=seen if out['joined'] else None,
+    return dict(out, deaths=len(dead), falls=falls(counts, dead, out['joined'] + 30) if out['joined'] else None, began=first, ended=last, line=line, aboard=spans, seen=seen if out['joined'] else None,
                 crashed=crashed, quit=quit_, stall=stall(folder, name, first))
+
+
+def falls(counts, dead, settled):
+    """[what the count lost around the ends of its own ships, what it lost otherwise], from when it had settled."""
+    counts = [c for c in counts if c[0] >= settled]
+    if not counts:
+        return None
+    times = [c[0] for c in counts]
+
+    def at(t):
+        return counts[max(0, bisect.bisect_right(times, t) - 1)][1]
+    around, until = 0, times[0]
+    for d in dead:                                      # two ends close together share their seconds
+        a, b = max(until, d - 3), max(until, d + 25)
+        around, until = around + at(a) - at(b), b
+    return [around, counts[0][1] - counts[-1][1] - around]
 
 
 def stall(folder, name, first):
@@ -165,7 +184,10 @@ def read(folder):
             g['shots'] = mine[i] if i < len(mine) else None
         g['why'] = why(g, max(x['ended'] for x in games))
         g['fix'] = fixed(g)
-        g['left'] = pace(g['line'], end) if g['why'] != 'crashed' else None
+        around, rest = g['falls'] or (0, 0)
+        steps = g['fix'] and around > 0 and rest < around / 10      # it falls with its ships and not with time
+        g['left'] = pace(g['line'], end) if g['why'] != 'crashed' and not steps else None
+        g['ships_left'] = g['line'][-1][1] * g['deaths'] / around if steps else None
         for k in ('began', 'ended', 'joined'):
             g[k] = None if g[k] is None else round(g[k] - zero, 1)
         g['line'] = [[round(p[0] - zero, 1), *p[1:]] for p in g['line']]
