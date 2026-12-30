@@ -62,9 +62,22 @@ TEST(our_own_captains_are_exempt)
     ASSERT(!bc_peer_join_overdue(&cap, NOW));
 }
 
+TEST(a_join_begun_after_the_loop_read_its_clock_is_not_overdue)
+{
+    /* bc_waiting_tick() lets in who waited for the round in the same pass, a moment
+     * after the main loop read the time it judges them by. */
+    bc_peer_t p = a_peer(PEER_CHECKSUMMING, false, NOW + 1);
+    ASSERT(!bc_peer_join_overdue(&p, NOW));
+
+    /* and the clock itself may go round in between */
+    bc_peer_t round = a_peer(PEER_CHECKSUMMING, false, 5u);
+    ASSERT(!bc_peer_join_overdue(&round, 0xFFFFFFF0u));
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_stuck_checksumming_peer_is_overdue);
     RUN(a_checksumming_peer_within_the_budget_keeps_its_seat);
     RUN(lobby_and_between_rounds_are_never_overdue);
     RUN(our_own_captains_are_exempt);
+    RUN(a_join_begun_after_the_loop_read_its_clock_is_not_overdue);
 TEST_MAIN_END()
