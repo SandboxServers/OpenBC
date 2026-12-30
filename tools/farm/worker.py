@@ -23,6 +23,7 @@ import urllib.request
 import zipfile
 
 import lane
+import quiet
 import telemetry
 import wire
 
@@ -99,6 +100,16 @@ class Tree:
 
 
 SPARE_PORTS = range(22700, 22800)
+
+
+STARTUP_MOVIES = ("paramount", "activision", "tg", "bclogo", "opening")
+
+
+def startup_movie(rel):
+    """Whether this file of a game is one of the videos it starts with."""
+    parts = rel.lower().split("/")
+    return parts[1:-1] == ["data", "movies"] and \
+        parts[-1] in [x + ".bik" for x in STARTUP_MOVIES]
 
 
 def under_wine():
@@ -385,7 +396,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
-DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [],
+DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -444,6 +455,11 @@ class Worker(lane.WorkerLane):
             sys.path.insert(0, self.config["gate"])
             import fightslots
             self.gate = fightslots
+        self.muter = None       # "mute": its games are not to be heard
+        if self.config["mute"] and os.name == "nt":
+            self.muter = quiet.Muter(self.homes, self.log)
+            self.muter.start()
+            self.muter.looked.wait(10)
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -691,6 +707,9 @@ class Worker(lane.WorkerLane):
         began = time.time()
         files = self.fetched.get(mark) or self.fetch(mark)
         self.fetched[mark] = files
+        if self.setting("mute", False):
+            # What plays before the pilot turns the volume down: not there to be heard.
+            files = {rel: one for rel, one in files.items() if not startup_movie(rel)}
         folder = self.lab_folder(number, mod)
         note = os.path.join(folder, "game.id")
         store = self.lab_store(self.home(number), files)
@@ -1025,6 +1044,8 @@ class Worker(lane.WorkerLane):
             return "cannot fly: " + "; ".join(self.unfit)
         if self.checking and self.checking.is_alive():
             return "checking its files"
+        if getattr(self, "muter", None) and not self.muter.ok:
+            return f"cannot mute games: {self.muter.why}"
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:
