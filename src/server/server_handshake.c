@@ -651,11 +651,12 @@ static u32 g_shots[BC_MAX_PLAYERS];
 static bool g_shot_named[BC_MAX_PLAYERS];  /* told of: it began */
 static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
 static u8 g_warned[BC_MAX_PLAYERS];        /* see warn_of_the_crash() */
+static bool g_told[BC_MAX_PLAYERS];       /* told that distant shots are silent */
 static void forget_warning(int slot);
 
 /* The furthest any game at an address had come when it left. */
 #define SHOT_ADDRESSES 256
-static struct { u32 ip, shots; } g_left_shots[SHOT_ADDRESSES];
+static struct { u32 ip, shots; bool told; } g_left_shots[SHOT_ADDRESSES];
 static int g_left_shots_next;
 
 static int left_at(u32 ip)
@@ -675,6 +676,7 @@ void bc_shots_join(int slot)
     g_warned[slot] = 0;
     forget_warning(slot);
     g_shots[slot] = at < 0 ? 0 : g_left_shots[at].shots;
+    g_told[slot] = at >= 0 && g_left_shots[at].told;
 }
 
 void bc_shots_leave(int slot)
@@ -687,8 +689,10 @@ void bc_shots_leave(int slot)
         g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
         g_left_shots[at].ip = ip;
         g_left_shots[at].shots = 0;
+        g_left_shots[at].told = false;
     }
     if (g_shots[slot] > g_left_shots[at].shots) g_left_shots[at].shots = g_shots[slot];
+    if (g_told[slot]) g_left_shots[at].told = true;
     g_shots[slot] = 0;
 }
 
@@ -721,10 +725,17 @@ static int named_mark(void)
 #define WARN_APART_MS   5000
 #define WARN_HELD_MS   15000    /* the longest a due line waits for the kills to pause */
 static struct { u8 left; u32 at_ms; } g_warning[BC_MAX_PLAYERS];
+/* Said once, to a player whose distant shots begin to come without their sound. It is
+ * not said again to somebody who rejoins: the count is kept, and so is the silence. */
+static struct { bool due; u32 at_ms; } g_quiet_line[BC_MAX_PLAYERS];
 static u32 g_killed_at;
 static bool g_anyone_killed;
 
-static void forget_warning(int slot) { g_warning[slot].left = 0; }
+static void forget_warning(int slot)
+{
+    g_warning[slot].left = 0;
+    g_quiet_line[slot].due = false;
+}
 
 void bc_note_kill(u32 now_ms)
 {
@@ -743,24 +754,45 @@ static void warn_of_the_crash(int slot)
     if (bc_tel_on) TEL("shots.warned", slot, TEL_N("shots", g_shots[slot]));
 }
 
+/* A chat line from the server to one player. */
+static void tell(int slot, const char *text)
+{
+    u8 chat[160];
+    const int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0),
+                                  false, text);
+    if (len > 0) bc_queue_reliable(slot, chat, len);
+}
+
+/* Behind a warning, which matters more, and not while a kill's line is likely up. */
+static void say_quiet_line(int slot, u32 now_ms, bool kill_up)
+{
+    if (!g_quiet_line[slot].due || (i32)(now_ms - g_quiet_line[slot].at_ms) < 0) return;
+    if (g_warning[slot].left) return;
+    if (kill_up && now_ms - g_quiet_line[slot].at_ms < WARN_HELD_MS) return;
+    g_quiet_line[slot].due = false;
+    if (g_peers.peers[slot].state < PEER_IN_GAME || g_game_ended) return;
+    g_told[slot] = true;
+    tell(slot, "Long battle: distant shots are now silent to keep your game from closing.");
+    LOG_INFO("game", "slot=%d told: distant shots are silent", slot);
+}
+
 static void say_warnings(u32 now_ms)
 {
     const bool kill_up = g_anyone_killed && now_ms - g_killed_at < WARN_APART_MS;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        say_quiet_line(i, now_ms, kill_up);
         if (!g_warning[i].left || (i32)(now_ms - g_warning[i].at_ms) < 0) continue;
         if (kill_up && now_ms - g_warning[i].at_ms < WARN_HELD_MS) continue;
         if (g_peers.peers[i].state < PEER_IN_GAME || g_game_ended) {
             g_warning[i].left = 0;
             continue;
         }
-        u8 chat[160];
-        const int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0),
-            false, g_warned[i] == 1
+        tell(i, g_warned[i] == 1
                 ? "WARNING: your game may close soon. Restart it if you haven't lately."
                 : "WARNING: your game may close very soon. Restart it, unless you just did.");
-        if (len > 0) bc_queue_reliable(i, chat, len);
         g_warning[i].left--;
         g_warning[i].at_ms = now_ms + WARN_APART_MS;
+        g_quiet_line[i].at_ms = g_warning[i].at_ms;     /* a warning stands its time */
     }
 }
 
@@ -773,6 +805,10 @@ static void count_shot(int slot)
     if (g_torpedo_fix) warn_of_the_crash(slot);
     if (g_shot_named[slot] || named_mark() < 0 || g_shots[slot] < (u32)named_mark()) return;
     g_shot_named[slot] = true;
+    if (!g_told[slot] && !g_game_ended) {
+        g_quiet_line[slot].due = true;
+        g_quiet_line[slot].at_ms = bc_ms_now();
+    }
     LOG_INFO("game", "slot=%d past the mark: %u shots without a name",
              slot, (unsigned)g_shots[slot]);
     if (bc_tel_on) TEL("shots.named", slot, TEL_N("shots", g_shots[slot]));
