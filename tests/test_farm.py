@@ -2162,6 +2162,24 @@ def test_startup_movies_and_own_games():
         assert not quiet.within("C:\\labs\\stbc.exe", ["B:\\"])
 
 
+def test_only_games_in_our_labs_are_muted():
+    """A lab root may be a drive: somebody's own game on it is not ours to mute."""
+    with tempfile.TemporaryDirectory() as tmp:
+        who = worker.Worker.__new__(worker.Worker)
+        who.homes = lambda: [tmp]
+        game = lambda *parts: os.path.join(tmp, *parts, "client", "stbc.exe")
+        for parts in (("labs", "stock-lab40"), ("labs", "mod-x", "stock-lab41")):
+            os.makedirs(os.path.join(tmp, *parts))
+            assert quiet.within(game(*parts), who.lab_folders()), parts
+        for parts in (("Games", "BC"), ("labs", "mine"), ("stock-lab40",)):
+            assert not quiet.within(game(*parts), who.lab_folders()), parts
+        os.makedirs(os.path.join(tmp, "labs", "stock-lab90"))      # made while it runs
+        assert quiet.within(game("labs", "stock-lab90"), who.lab_folders())
+    if os.name == "nt":
+        assert quiet.within("B:\\labs\\stock-lab40\\client\\stbc.exe", ["B:\\labs\\stock-lab40"])
+        assert not quiet.within("B:\\Games\\BC\\stbc.exe", ["B:\\labs\\stock-lab40"])
+
+
 def test_unheard_games_are_told():
     said, flying = [], [True]
     muter = quiet.Muter(lambda: ["x"], said.append, lambda: flying[0])
