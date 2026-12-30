@@ -4099,6 +4099,51 @@ TEST(a_browser_is_told_of_people_only_numbered_from_nought)
     g_dedi_listed = true;
 }
 
+/* The original's host destroys no ship before its arrival from warp is over, 2 s after it
+ * lets it out: what it flies into or is hit by until then does not take it. A ship still
+ * inside a body afterwards goes. */
+TEST(a_ship_is_not_destroyed_while_it_arrives_from_warp)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bool damaged;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_ship_init(&p->ship, cls, 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+
+    const bc_body_t *body = NULL;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 1 && g_world.bodies[i].kind != BC_BODY_ASTEROID)
+            body = &g_world.bodies[i];
+    ASSERT(body != NULL);
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    p->ship.told.pos = body->pos;
+    ASSERT(bc_world_step(1, 9.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    p->ship.pos = body->pos;
+    ASSERT(bc_world_step(1, 1.9f));
+    ASSERT(p->ship.alive);
+
+    /* A hit that would take it leaves it a hundredth of its hull. */
+    bc_ship_set_hull_hp(&p->ship, cls, 0.0f);
+    bc_combat_check_lost(&p->ship, cls);
+    ASSERT(p->ship.alive);
+    ASSERT(p->ship.hull_hp > 0.0f && p->ship.hull_hp <= cls->hull_hp * 0.011f);
+
+    p->ship.pos = body->pos;
+    bc_world_step(1, 0.2f);
+    p->ship.pos = body->pos;
+    bc_world_step(1, 0.1f);
+    ASSERT(!p->ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(a_captain_in_warp_holds_up_no_round);
@@ -4125,6 +4170,7 @@ TEST_MAIN_BEGIN()
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(ships_in_different_places_do_not_bump);
     RUN(a_warp_takes_the_ship_to_another_place);
+    RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(a_number_rests_from_when_its_notice_went);

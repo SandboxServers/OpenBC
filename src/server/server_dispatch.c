@@ -2422,7 +2422,8 @@ bool bc_world_step(int slot, f32 dt)
     memcpy(hp_snap, ship->subsystem_hp, sizeof(hp_snap));
 
     /* Nobody gets points for this, and it does not matter whether collisions hurt. */
-    const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
+    const bc_body_t *body =
+        ship->arriving > 0.0f ? NULL : bc_world_touched(&g_world, ship, cls);
     if (body) {
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
