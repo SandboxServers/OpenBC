@@ -4,14 +4,14 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Shields |  |  |  | 1 |  | 4 | 3 | 8 |
+| Shields |  |  |  |  |  | 5 | 3 | 8 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [SHIELD-07](../checks/SHIELD-07.md) | Different | Measured in paired games, not complete | Shields lowered by the alert level still cost power on the original and nothing on ours, so our batteries fill faster. Under a cloak the two agree. |
 | [SHIELD-03](../checks/SHIELD-03.md) | In progress | Measured in paired games, not complete | A drained shield side refills at the same pace, also under fire for the rear side. Other sides and a damaged generator are untried. |
 | [SHIELD-05](../checks/SHIELD-05.md) | In progress | Measured in paired games, not complete | Lowered shields let shots through on both, and both can miss a player's shield switch. A damaged generator is untried. |
 | [SHIELD-06](../checks/SHIELD-06.md) | In progress | Measured in paired games, not complete | A newcomer sees the same shield values while one side refills. A fully breached side is not tried. |
+| [SHIELD-07](../checks/SHIELD-07.md) | In progress | Measured in paired games, not complete | Lowered shields now cost power on ours as on the original: batteries agree in three pairs of two scenes. Not yet compared with drawn games, and lowering by hand was not tried. |
 | [SHIELD-08](../checks/SHIELD-08.md) | In progress | Measured in paired games, not complete | A newcomer sees lowered shields the same before and after they are raised. Raising them with no power is not tried. |
 | [SHIELD-01](../checks/SHIELD-01.md) | Open | Not looked at | Hit each facing, seams and corners on flat and tall hulls, rotate and bank |
 | [SHIELD-02](../checks/SHIELD-02.md) | Open | Not looked at | Apply less than, exact and excess remaining charge then hit again |
