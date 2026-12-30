@@ -2,7 +2,7 @@
 """Is a scene the same undrawn? Three drawn originals against three undrawn ones.
 
     python tools/proof_judge.py DRAWN_AND_UNDRAWN_ROOT --book verdicts.tsv
-        [--list undrawn-scenes] [--skip SCENE ...] [SCENE ...]
+        [--list undrawn-scenes] [--proven proven-scenes] [--skip SCENE ...] [SCENE ...]
 
 Under ROOT the run folders are named p[de]-*-SCENE-stock-client* (drawn) and
 pu-*-SCENE-stock-client* (undrawn). The first three of each that count are taken: not
@@ -11,7 +11,7 @@ limits and valid; a drawn one on this PC also under the drawn rule. Each undrawn
 held against the three drawn ones. PROVEN takes all three MATCHED; a difference another
 undrawn run repeats makes the scene NOT PROVEN, anything else leaves it UNDECIDED. The
 verdict is added to --book, a scene already there is not judged again, and a PROVEN one
-is added to --list.
+is added to --list and to --proven.
 
 --six is for a scene three of each left UNDECIDED, the one extension there is (29 Dec):
 the first six of each that count, judged once, into a book of its own. A value is covered
@@ -24,9 +24,12 @@ NOT PROVEN over more than one machine is judged again machine by machine
 than the proof takes and none differs, the book says NEEDS AN ORIGINAL FROM THE SAME
 MACHINE. The scene is then unfinished, and judged again when asked. So of the undrawn runs that count, those of the
 drawn originals' machine are taken first, by name. A book row whose reason begins with
-'superseded' counts no longer: the scene is judged again. A PROVEN one so marked takes
-its scene off --list until a new PROVEN puts it back; --also names further books whose
-PROVEN rows stand too (the --six book, when judging three).
+'superseded' counts no longer: the scene is judged again.
+
+Two lists: --list (undrawn-scenes) says what may be flown undrawn, --proven (proven-scenes,
+beside --list unless named) says whose results count in full. A PROVEN row marked
+superseded takes its scene off --proven and nothing else, until a new PROVEN puts it back;
+--also names further books whose PROVEN rows stand too (the --six book, when judging three).
 """
 import argparse
 import collections
@@ -146,13 +149,15 @@ def same_machine(verdict, why, root, scene, drawn, undrawn, repeat):
 
 
 def add_to_list(path, scene):
-    with open(path, "rb") as f:
-        have = f.read()
+    have = b""
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            have = f.read()
     if scene.encode() in have.split():
         return
     end = b"\r\n" if b"\r\n" in have else b"\n"
     with open(path, "ab") as f:
-        f.write((b"" if have.endswith(b"\n") else end) + scene.encode() + end)
+        f.write((b"" if have.endswith(b"\n") or not have else end) + scene.encode() + end)
 
 
 def rows_of(path):
@@ -189,6 +194,7 @@ def main(argv=None):
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("--book", required=True)
     ap.add_argument("--list")
+    ap.add_argument("--proven")
     ap.add_argument("--also", nargs="*", default=[])
     ap.add_argument("--six", action="store_true")
     ap.add_argument("--skip", nargs="*", default=[])
@@ -202,8 +208,10 @@ def main(argv=None):
             unsettled.add((row[0], row[3]))     # unfinished: judged again
         elif not replaced(row):
             done.add(row[0])
-    if a.list and os.path.exists(a.list):
-        take_off_list(a.list, unproven([a.book, *a.also]))
+    if a.list and not a.proven:
+        a.proven = os.path.join(os.path.dirname(a.list), "proven-scenes")
+    if a.proven and os.path.exists(a.proven):
+        take_off_list(a.proven, unproven([a.book, *a.also]))
     for scene in a.scenes or sorted(scenes.SCENES):
         if scene in done or scene in a.skip:
             continue
@@ -228,8 +236,10 @@ def main(argv=None):
         with open(a.book, "a", encoding="utf-8") as f:
             f.write("\t".join([scene, time.strftime("%H:%M"), verdict, why[:400],
                                " ".join(os.path.basename(x) for x in drawn + undrawn)]) + "\n")
-        if verdict == "PROVEN" and a.list:
-            add_to_list(a.list, scene)
+        if verdict == "PROVEN":
+            for path in (a.list, a.proven):
+                if path:
+                    add_to_list(path, scene)
         print(scene, verdict, why[:160], flush=True)
     return 0
 
