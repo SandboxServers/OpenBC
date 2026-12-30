@@ -200,12 +200,51 @@ def test_one_point_is_no_certainty():
         assert word == pilot_proof.MATCHED, lines
 
 
+def test_a_value_outside_every_old_one_differs():
+    """Where the old runs themselves differ, a value none of them has is still new."""
+    old = runs([99.22] * 12, messages=["a", "b"] * 6)
+    word, lines = decide(old, runs([99.22] * 12, messages=["a", "b"] * 5 + ["a", "c"]))
+    assert word == pilot_proof.DIFFERENT and "no old run has in 1 new" in lines[0], lines
+    assert decide(old, runs([99.22] * 12, messages=["b"] * 12))[0] != pilot_proof.UNDECIDED
+    assert not pilot_proof.certain(old, runs([99.22] * 12, messages=["b"] * 12))
+
+
+def test_a_scene_nobody_knows_is_no_traceback():
+    with tempfile.TemporaryDirectory() as top:
+        good = [made(top, "old")]
+        for name, about in (("none", {"scene": None}), ("gone", {"scene": "nowhere 1 0000"}),
+                            ("changed", {"scene": "controls 1 00000000"})):
+            folder = made(top, name, **about)
+            word, lines = pilot_proof.judge(good, [folder])
+            assert word == pilot_proof.NO_COMPARISON and "not known" in lines[-1], (name, lines)
+        bare = made(top, "bare")
+        with open(os.path.join(bare, "run.json"), "w", encoding="utf-8") as f:
+            json.dump({"server": "stock"}, f)
+        word, lines = pilot_proof.judge([bare], [bare])
+        assert word == pilot_proof.NO_COMPARISON, lines
+        assert any(x.startswith("left out") and "not known" in x for x in lines), lines
+
+
+def test_systems_take_the_hulls_tolerance():
+    name = "step 5 'fire secondary 1', beta sees Beta's system 3"
+    old, new = runs([99.22] * 12), runs([99.22] * 12)
+    for a, b in zip(old, new):
+        a[name], b[name] = ("system", 90.0), ("system", 90.4)
+    for tolerance, want in (({"hull": 2.0}, pilot_proof.MATCHED),
+                            ({"hull": 2.0, "system": 0.1}, pilot_proof.DIFFERENT)):
+        word, lines = pilot_proof.decide(old, new, tolerance)
+        assert word == want, (tolerance, lines)
+
+
 if __name__ == "__main__":
     TESTS = (test_chance_passes, test_a_changed_share_is_found,
              test_what_is_no_chance_differs_at_the_first, test_few_runs_say_nothing,
              test_what_can_be_found, test_a_failed_new_run_is_not_flown_over,
              test_each_machine_against_its_own, test_systems_are_read,
-             test_no_starbase_is_no_match, test_one_point_is_no_certainty)
+             test_no_starbase_is_no_match, test_one_point_is_no_certainty,
+             test_a_value_outside_every_old_one_differs,
+             test_a_scene_nobody_knows_is_no_traceback,
+             test_systems_take_the_hulls_tolerance)
     for test in TESTS:
         test()
         print("ok ", test.__name__)
