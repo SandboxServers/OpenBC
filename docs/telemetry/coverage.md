@@ -68,6 +68,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |
 | src/shared/game/torpedo_tracker.c | told | each shot's launch, path and end | |
 | src/shared/game/track.c | none | writes the track file | |
+| src/shared/log/flood.c | none | which log lines are left out when `--log-flood-cap` is on | |
 | src/shared/log/writer.c | none | writes on a thread of its own what the log, the track and the recording hand it; what it drops is told by the log | |
 | src/shared/game/tractor.c | todo | | what the beam did to speed, shields and power |
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |
