@@ -25047,6 +25047,253 @@
      "events": []
     }
    ]
+  },
+  {
+   "version": 2,
+   "about": "MOTION-09: Beta goes on warping between two places after a restart, pressing only when a player could.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 10,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 5,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 8,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 20,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta rejoin",
+     "watch": 45,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
   }
  ],
  "placeswaitadmin": [
