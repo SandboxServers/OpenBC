@@ -310,7 +310,10 @@ static bool options_known(int argc, char **argv)
             return false;
         }
         const char *value = joined ? argv[i] + 11 : argv[++i];
-        if (had[o] && strcmp(had[o], value) != 0 && strcmp(names[o], "--master") != 0) {
+        /* These two add up: each one given counts. */
+        const bool adds = strcmp(names[o], "--master") == 0 ||
+                          strcmp(names[o], "--telemetry-tag") == 0;
+        if (had[o] && strcmp(had[o], value) != 0 && !adds) {
             fprintf(stderr, "openbc-server: %s is given twice, with two values\n", names[o]);
             return false;
         }
