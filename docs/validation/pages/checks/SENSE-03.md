@@ -1,4 +1,4 @@
-# SENSE-03: Inside a nebula a ship sees much less far, the same on our server as on the original. Probes and scans are not yet tried.
+# SENSE-03: In a nebula a ship is seen half as far. A ship that only watches from inside one is not limited so. Players cannot launch probes in multiplayer. Scans are not tried.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-03
 
@@ -15,9 +15,9 @@
 
 ## Proof
 
-Scene nebula1 1 and 2 (map 5), three pairs each, every reading alike: at 100 percent seen at 1150 and not at 1250 (range shown stays 2400); at 125 percent not seen at 1450. To do: probes and scans (the pilot has no order for them); where the limit is at 125 percent; map 6's nebula
+Flown without moves, original host, 3 each on a lab node: target in the nebula lost at 1167 (rangewatch), open space at 2407 (rangeopen); watcher in the nebula kept a ship from 2200 to 2887 (rangeinfar). nebula1's pairs on both servers used 'beside' moves, which do not dependably update sensor lists: like for like only. Probe button greyed (ScienceMenuHandlers.py). To do: flown pairs on ours, scans
 
-**Note:** Only maps 5 and 6 have nebulae. Our server's own sight test (bc_ship_sees_target) uses the full range in a nebula, so it is more lenient than a client
+**Note:** Only maps 5 and 6 have nebulae. A watcher inside read ships in range even at 5000; why is not known
 
 **Test or tool:** tools/stock_controls.py
 
@@ -25,5 +25,7 @@ Scene nebula1 1 and 2 (map 5), three pairs each, every reading alike: at 100 per
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
-| <a id="run-nf1-nebula1"></a>nf1-nebula1<br><a id="run-nf2-nebula1"></a>nf2-nebula1<br><a id="run-nf3-nebula1"></a>nf3-nebula1 | 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 81d884e1922c | 53602b3 nebula limits bcb8caf17cd7 | Matched | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
-| <a id="run-ne1-nebula1"></a>ne1-nebula1<br><a id="run-ne2-nebula1"></a>ne2-nebula1<br><a id="run-ne3-nebula1"></a>ne3-nebula1 | 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 81d884e1922c | 53602b3 nebula bcb8caf17cd7 | Matched | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |
+| <a id="run-ps1-probe1"></a>ps1-probe1<br><a id="run-ps2-probe1"></a>ps2-probe1<br><a id="run-ps3-probe1"></a>ps3-probe1 | 2026-12-29 | probe version 2 | probe1 2 349b17cd | 81d884e1922c | 53602b3 probe reveal bcb8caf17cd7 | Different | The owner sees a far ship through the probe at 800, knows it at 400 and keeps it at 1500, alike on both (sense_table.py); the other player sees the probe on the original server only (new pilot order 'probe') |
+| <a id="run-pr1-probe1"></a>pr1-probe1<br><a id="run-pr2-probe1"></a>pr2-probe1<br><a id="run-pr3-probe1"></a>pr3-probe1 | 2026-12-29 | probe version 1 | probe1 1 8b667c57 | 81d884e1922c | 53602b3 probe bcb8caf17cd7 | Different | The other player's sensors list the probe at 1500 on the original server and never on ours, which drops the probe's 0x02 (server.log); the owner's side alike; the probe stays at its launch point (new pilot order 'probe') |
+| <a id="run-nf1-nebula1"></a>nf1-nebula1<br><a id="run-nf2-nebula1"></a>nf2-nebula1<br><a id="run-nf3-nebula1"></a>nf3-nebula1 | 2026-12-29 | nebula limits | nebula1 2 3b5b43c8 | 81d884e1922c | 53602b3 nebula limits bcb8caf17cd7 | Inconclusive | Alike at all 11 steps: seen at 1150, not at 1250; at 125 percent not at 1450 or 1550, range shown 3000; near once set stayed at 650 and 1150 (tools/sense_table.py) |
+| <a id="run-ne1-nebula1"></a>ne1-nebula1<br><a id="run-ne2-nebula1"></a>ne2-nebula1<br><a id="run-ne3-nebula1"></a>ne3-nebula1 | 2026-12-29 | nebula version 1 | nebula1 1 80542b64 | 81d884e1922c | 53602b3 nebula bcb8caf17cd7 | Inconclusive | Visible, near, far, known and the range alike at all 10 steps: in the nebula seen at 1100, not at 2300 or 2600, not at 2600 at 125 percent (tools/sense_table.py) |

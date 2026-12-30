@@ -1,11 +1,11 @@
-# HOST-07: The server browser shows the same map, mission, time limit and password state for every choice tried.
+# HOST-07: The server browser shows the same as the original, and joining from the list works in all four game types. Joining a passworded server from the list is not tried.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-07
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,10 +15,21 @@
 
 ## Proof
 
-All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7)
+All nine maps, and missions 1, 2, 3 and 5, empty lobby (y and z runs, fights-m1-query): the same answers, after missions 3 and 5 were named UVN and DEF as by the original. Time limit 5 and none. Password waits for HOST-11; selecting and joining from the list was done for Mission1 only. Password state: hostname *name and password 1, the same as the original (p5 to p7) 2026-12-29, farm (m0-checks, on 53602b3): joined from the LAN list in missions 2, 3 and 5, three pairs each: listed and joined alike (tools of work/m1-host). Flown again with a proof that does not rest on the joining game's word (jr1 to jr3, m0-checks-proof, new pilot): on both servers a second player sees the ship, and ours logs it initialized; nine pairs.
 
 **Finding:** checked
 
 **Test or tool:** tests/test_gamespy.c
 
 **Fixed or seen in:** ccdd4f8
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m0j1-join5"></a>m0j1-join5<br><a id="run-m0j2-join5"></a>m0j2-join5<br><a id="run-m0j3-join5"></a>m0j3-join5 | 2026-12-29 | select from the LAN list and join, Mission5 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as DEF 0/8, joined, took a ship |
+| <a id="run-m0j1-join3"></a>m0j1-join3<br><a id="run-m0j2-join3"></a>m0j2-join3<br><a id="run-m0j3-join3"></a>m0j3-join3 | 2026-12-29 | select from the LAN list and join, Mission3 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as UVN 0/8, joined, took a ship |
+| <a id="run-m0j1-join2"></a>m0j1-join2<br><a id="run-m0j2-join2"></a>m0j2-join2<br><a id="run-m0j3-join2"></a>m0j3-join2 | 2026-12-29 | select from the LAN list and join, Mission2 |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as TDM 0/8, joined, took a ship |
+| <a id="run-jr1-join5"></a>jr1-join5<br><a id="run-jr2-join5"></a>jr2-join5<br><a id="run-jr3-join5"></a>jr3-join5 | 2026-12-29 | select from the LAN list and join, Mission5, seen by a second player |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as DEF 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
+| <a id="run-jr1-join3"></a>jr1-join3<br><a id="run-jr2-join3"></a>jr2-join3<br><a id="run-jr3-join3"></a>jr3-join3 | 2026-12-29 | select from the LAN list and join, Mission3, seen by a second player |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as UVN 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |
+| <a id="run-jr1-join2"></a>jr1-join2<br><a id="run-jr2-join2"></a>jr2-join2<br><a id="run-jr3-join2"></a>jr3-join2 | 2026-12-29 | select from the LAN list and join, Mission2, seen by a second player |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | listed as TDM 0/8, joined; the second player sees the ship; ours logs a Galaxy initialized |

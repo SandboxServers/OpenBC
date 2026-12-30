@@ -4,10 +4,11 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Admission and identity |  |  | 12 | 1 |  | 9 |  | 22 |
+| Admission and identity |  |  | 13 | 1 |  | 8 |  | 22 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [JOIN-02](../checks/JOIN-02.md) | To renew | Measured in paired games | Players racing for the last seat or giving up halfway behave as on the original; a given-up seat comes free between 30 and 45 seconds on both. |
 | [JOIN-05](../checks/JOIN-05.md) | To renew | Measured in paired games | Joining with a clean game sends the same data as on the original. |
 | [JOIN-06](../checks/JOIN-06.md) | To renew | Measured in paired games | Changed and extra files are treated alike; a missing script is refused by ours and let in by the original, which is deliberate to stop cheating. |
 | [JOIN-07](../checks/JOIN-07.md) | To renew | Measured in paired games | Join settings match, with collisions on or off and renamed players. The modem bit is unset on both hosts that are not on a dial-up line; only an original host on one sets it. |
@@ -22,7 +23,6 @@
 | [JOIN-22](../checks/JOIN-22.md) | To renew | Measured in paired games | A returning player keeps the old score on ours and starts at zero on the original, which is a decided difference. |
 | [JOIN-08](../checks/JOIN-08.md) | Different | Measured in paired games, not complete | A delayed or repeated ready now looks as on the original, except that after a second one the original sends some notices twice, a fault of its own. |
 | [JOIN-01](../checks/JOIN-01.md) | In progress | Recorded notes, no paired runs | With two seats both servers take two players and turn away a third with the same text. Larger servers are not compared. |
-| [JOIN-02](../checks/JOIN-02.md) | In progress | Measured in paired games, not complete | Two players racing for the last seat, or one giving up halfway, behave alike. The exact time until the seat is free is not measured. |
 | [JOIN-03](../checks/JOIN-03.md) | In progress | Measured in paired games, not complete | Reconnecting from the same address and port behaves alike. Separate addresses, and two players behind one address, are not tried. |
 | [JOIN-04](../checks/JOIN-04.md) | In progress | Measured in paired games, not complete | Players with the same name are renamed as on the original. Whose score line a renamed player gets after a round is not checked. |
 | [JOIN-12](../checks/JOIN-12.md) | In progress | Measured in paired games, not complete | Leaving and losing the host end alike. A player straight back makes the original wait or harms it; ours takes them at once. |

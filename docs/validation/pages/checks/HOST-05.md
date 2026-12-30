@@ -1,4 +1,4 @@
-# HOST-05: Server browser questions in the lobby are answered as by the original. Not tried while readying, at the results or during a reset.
+# HOST-05: Server browser questions are answered as by the original in the lobby, at the results and after a reset. While a player is choosing a ship only one of them was asked.
 
 [All checks](../README.md) > [Headless launch and discovery](../categories/headless-launch-and-discovery.md) > HOST-05
 
@@ -15,16 +15,17 @@
 
 ## Proof
 
-Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09)
+Every question, with keys alone and together, in three pairs (q8 to q10) of the lobby empty, joining and leaving: the same answers. Before the fix ours sent the whole status to anything, numbered every answer 1.1, never split, and listed Dedicated Server always. The states ready, debrief and reset are not flown (HOST-09) 2026-12-29, farm (m0-checks, on 53602b3): stock_host.py --scene states, three pairs: all 17 questions answered alike at the results and after a reset (but for DIFF-04 and the most players). While choosing a ship only status was asked.
 
 **Finding:** checked
 
 **Test or tool:** tests/test_gamespy.c
 
-**Fixed or seen in:** 2b93227
+**Fixed or seen in:** 53602b3
 
 ## Paired runs
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-m0a1-questions"></a>m0a1-questions<br><a id="run-m0a2-questions"></a>m0a2-questions<br><a id="run-m0a3-questions"></a>m0a3-questions | 2026-12-29 | every question at the results and after a reset |  | original 1.1 dedicated server 81d884e1922c | 53602b3 | Matched | all 17 questions answered the same |
 | <a id="run-q10-status"></a>q10-status<br><a id="run-q8-status"></a>q8-status<br><a id="run-q9-status"></a>q9-status | 2026-12-28 | lobby empty, joining and leaving; names short |  | original 1.1 dedicated server 81d884e1922c | 2b93227 | Matched | All questions of the empty lobby, one client, two of one name, the first gone and all gone answered the same. The long-name state differs: HOST-10 |
