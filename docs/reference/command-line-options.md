@@ -48,6 +48,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--captains <n>` | `0` | [Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself) the server runs itself. They take no player's seat. Players and captains together are at most 16, or the server doesn't start. |
 | `--time-limit <n>` | none | Minutes in a round, 1 to 254, or -1 for none. |
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
+| `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
+| `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
 | `--kill-limit` | off | Makes `--frag-limit` count kills. |
@@ -62,6 +64,10 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--torpedo-fix` | off | Offers stock clients OpenBC's own small script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Their game asks them first, and a player who says Cancel gets in on the next try without it. |
 | `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
+| `--rcon <port>` | off | Takes the same commands over TCP from [`tools/rcon.py`](../guides/remote-administration.md). Needs a secret of 16 bytes or more. |
+| `--rcon-secret-file <path>` | none | File with the secret for `--rcon`. Without it, the server reads `OPENBC_RCON_SECRET`. |
+| `--rcon-bind <address>` | `127.0.0.1` | Address `--rcon` listens on. Other machines reach the default through ssh. |
+| `--rcon-allow-public` | off | Lets `--rcon-bind` name another address. The connection isn't encrypted. |
 
 ### Files and data
 
@@ -95,6 +101,7 @@ in the folder you start it in.
 | `-vv` | off | Same as `--log-level trace`. |
 | `--log-file <path>` | a new file for each start | Adds the log to the end of this file. Each start begins with a `====` line with the date, time and build. |
 | `--no-log-file` | off | Writes no log file. |
+| `--log-flood-cap` | off | Lets one kind of log line through 512 times at once and then 5 times a second, so that no client can fill the disk. The next line let through says how many were left out. |
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
@@ -146,10 +153,10 @@ that isn't an option, or a bad value, stops the program.
 |---|---|---|
 | `--join <host:port>` | required | Game to join. The port is 22101 if you leave it out. |
 | `--count <n>` | `1` | Number of bots, 1 to 16. |
-| `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
+| `--name <name>` | `Bot` | Player name. Bots after the first get a number. A server's own captains have names of their own instead, from Captain Arden to Captain Pryce. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
-| `--teams` | off | A team game: each bot takes the side with fewer. |
+| `--teams` | off | A team game: the bots divide evenly over the two sides among themselves, whatever the people do. An odd one out takes the side with fewer people. |
 | `--captain` | off | Used by a server that runs its own captains: the bot comes back after falling out, with the server's secret. |
 | `--log-file <path>` | none | Writes the bot's log to this file as well. |
 | `--behavior <list>` | `idle` | `idle`, `circle`, `ram`, `come` or `attack`. |
@@ -164,6 +171,7 @@ that isn't an option, or a bad value, stops the program.
 | `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
 | `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
 | `--deck` | off | Each bot flies the ships in turn, one for each life. |
+| `--first-side-faction <faction>` | none | With `--teams` and `--deck`: the first side takes only this faction's ships, the second only the others. The server passes it to its captains from the [mission file](ship-data.md#mission-files). |
 | `--orders <path>` | off | One bot does only what the file says, one `<number> <words>` line each. Not with `--mind` or `--count` above 1. The words are in [bot_orders.h](../../src/bot/bot_orders.h). |
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
@@ -193,6 +201,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | Variable | What it does |
 |---|---|
 | `OPENBC_CAPTAIN_SECRET` | Set by a server that runs captains, for its own `openbc-bot` only. You don't set it. |
+| `OPENBC_RCON_SECRET` | Secret for `--rcon`, when no file is named. |
 | `OPENBC_TELEMETRY_PASSWORD` | Password for the telemetry store. |
 | `OPENBC_TELEMETRY_KEY` | Key that names and addresses are hashed with. |
 | `OPENBC_TELEMETRY_RUN` | As `--telemetry-run`. |

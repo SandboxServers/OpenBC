@@ -55,10 +55,10 @@ def only_what_belongs(tmp):
     inside = {n[len(top) + 1:] for n in names}
     for wanted in ("openbc-server", "openbc-bot", "server.toml", "LICENSE",
                    "LICENSE-THIRD-PARTY", "README.txt", "VERSION.txt",
-                   "manifests/vanilla-1.1.json", "data/vanilla-1.1/manifest.json"):
+                   "manifests/vanilla-1.1.json", "data/vanilla-1.1/manifest.json", "tools/rcon.py"):
         assert wanted in inside, wanted
     for n in inside:
-        assert n.startswith(("data/", "manifests/")) or "/" not in n, n
+        assert n.startswith(("data/", "manifests/")) or n == "tools/rcon.py" or "/" not in n, n
         assert not n.endswith((".log", ".exe")) and "openbc-hash" not in n, n
     with tarfile.open(archive) as t:
         for entry in t:

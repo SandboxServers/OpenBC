@@ -663,7 +663,8 @@ def stock_checksum(species_id, stock):
             if stock and species_id in DATA_CHECKSUMS else {})
 
 
-def ship_entry(name, species_id, faction, data, checksum=None, flyable=True, radius=None):
+def ship_entry(name, species_id, faction, data, checksum=None, flyable=True, radius=None,
+               in_menu=True):
     """A ship as the data has it. `data` is what read_hardpoint() gave; the rest is what
     no hardpoint file says."""
     return {
@@ -672,6 +673,7 @@ def ship_entry(name, species_id, faction, data, checksum=None, flyable=True, rad
         **(checksum or {}),
         "faction": faction,
         **({} if flyable else {"flyable": False}),
+        **({} if in_menu else {"in_menu": False}),
         "hull_hp": data["hull_hp"],
         **({} if radius is None else {"radius": radius}),
         "mass": data["mass"],
@@ -730,7 +732,8 @@ def scrape_ships(scripts_dir, stock=False):
 
         ship = ship_entry(name, species_id, faction, data,
                           checksum=stock_checksum(species_id, stock),
-                          flyable=species_id <= 16, radius=MEASURED_RADIUS.get(name))
+                          flyable=species_id <= 16, radius=MEASURED_RADIUS.get(name),
+                          in_menu=species_id < 16)     # the menu stops before the freighter
         ships.append(ship)
         ser_count = len(data["serialization_list"])
         print(f"  {name}: hull={data['hull_hp']:.0f}, "
@@ -1046,6 +1049,13 @@ def scan_manifest(game_dir):
 # ---------------------------------------------------------------------------
 
 GAMEMODES = {
+    # Under the name the server looks for: Mission3Menus gives the Federation's ships to
+    # the first side and all others to the second.
+    "mission3": {
+        "script": "Multiplayer.Episode.Mission3.Mission3",
+        "teams": True,
+        "side0_faction": "Federation",
+    },
     "deathmatch": {
         "id": "mission1",
         "name": "Deathmatch",
@@ -1142,7 +1152,7 @@ def split_monolith(monolith_path, output_dir):
 
         # ship.json -- identity + physics (no subsystems, power, or ser list)
         identity_keys = [
-            "name", "species_id", "data_checksum", "faction", "flyable",
+            "name", "species_id", "data_checksum", "faction", "flyable", "in_menu",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",
@@ -1214,7 +1224,7 @@ def write_registry_dir(ships, projectiles, output_dir, version="vanilla-1.1",
         ship_dir = os.path.join(output_dir, "ships", folder)
 
         identity_keys = [
-            "name", "species_id", "data_checksum", "faction", "flyable",
+            "name", "species_id", "data_checksum", "faction", "flyable", "in_menu",
             "hull_hp", "radius", "mass", "rotational_inertia",
             "max_speed", "max_accel", "max_angular_accel", "max_angular_velocity",
             "shield_hp", "shield_recharge",

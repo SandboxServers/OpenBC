@@ -20,6 +20,7 @@
 #endif
 
 #include "server_captains.h"
+#include "server_random.h"
 
 #include "openbc/access.h"
 #include "openbc/log.h"
@@ -36,7 +37,7 @@
 
 static int  g_seats;
 static char g_secret[SECRET_LEN + 1];
-static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512];
+static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512], g_side0[32];
 static u32  g_ended_ms, g_started_ms;
 static int  g_short_ends, g_error;         /* why the last start failed, the system's */
 static bool g_wanted, g_running, g_teams;
@@ -47,30 +48,12 @@ static HANDLE g_process, g_job;
 static pid_t g_pid;
 #endif
 
-static bool random_bytes(u8 *out, int n)
-{
-#ifdef _WIN32
-    for (int i = 0; i < n; i++) {
-        unsigned int v;
-        if (rand_s(&v) != 0) return false;
-        out[i] = (u8)v;
-    }
-    return true;
-#else
-    FILE *f = fopen("/dev/urandom", "rb");
-    if (!f) return false;
-    const bool ok = fread(out, 1, (size_t)n, f) == (size_t)n;
-    fclose(f);
-    return ok;
-#endif
-}
-
 bool bc_captains_prepare(int seats)
 {
     u8 raw[SECRET_LEN / 2];
     g_seats = 0;
     if (seats <= 0) return true;
-    if (!random_bytes(raw, (int)sizeof(raw))) return false;
+    if (!bc_random_bytes(raw, (int)sizeof(raw))) return false;
     for (int i = 0; i < (int)sizeof(raw); i++)
         snprintf(g_secret + 2 * i, 3, "%02x", raw[i]);
     g_seats = seats;
@@ -97,11 +80,13 @@ static bool run(void)
 #ifdef _WIN32
     char command[1400];
     int n = snprintf(command, sizeof(command),
-                     "\"%s\" --captain --join %s --count %s --mind %s --deck --name Captain "
+                     "\"%s\" --captain --join %s --count %s --mind %s --deck "
                      "--log-file " LOG_FILE "%s", g_exe, g_join, g_count, g_seed,
                      g_teams ? " --teams" : "");
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
-        snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
+        n += snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
+    if (g_side0[0] && n > 0 && n < (int)sizeof(command))
+        snprintf(command + n, sizeof(command) - (size_t)n, " --first-side-faction \"%s\"", g_side0);
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -118,11 +103,11 @@ static bool run(void)
     return true;
 #else
     const char *args[20] = { g_exe, "--captain", "--join", g_join, "--count", g_count,
-                             "--mind", g_seed, "--deck", "--name", "Captain",
-                             "--log-file", LOG_FILE };
-    int n = 13;
+                             "--mind", g_seed, "--deck", "--log-file", LOG_FILE };
+    int n = 11;
     if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
+    if (g_side0[0]) { args[n++] = "--first-side-faction"; args[n++] = g_side0; }
     args[n] = NULL;
     /* The child says through this why it could not start; a start closes it. */
     int why[2];
@@ -214,15 +199,31 @@ static void cannot_start(void)
     give_up();
 }
 
+static bool g_known;                    /* how to start them */
+
+static bool begin(void);
+
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
-                       bool teams)
+                       bool teams, const char *side0)
 {
-    if (g_seats <= 0) return true;
     bc_captains_program(exe_of, g_exe, sizeof(g_exe));
     g_teams = teams;
+    /* It goes on a command line: a name with a quote or a backslash is none. */
+    snprintf(g_side0, sizeof(g_side0), "%s",
+             teams && side0 && !strpbrk(side0, "\"\\") ? side0 : "");
+    u8 ip[4] = { 127, 0, 0, 1 };
+    if (bound) memcpy(ip, &bound, 4);
+    snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
+    snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
+    g_known = true;
+    return g_seats <= 0 || begin();
+}
+
+static bool begin(void)
+{
     g_short_ends = 0;
 #ifdef _WIN32
-    g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
+    if (!g_job) g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
     if (g_job) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit;
         memset(&limit, 0, sizeof(limit));
@@ -231,13 +232,9 @@ bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data
                                 sizeof(limit));
     }
 #endif
-    u8 ip[4] = { 127, 0, 0, 1 };
-    if (bound) memcpy(ip, &bound, 4);
-    snprintf(g_join, sizeof(g_join), "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], port);
     snprintf(g_count, sizeof(g_count), "%d", g_seats);
     /* Other captains' ways at each start of the server */
     snprintf(g_seed, sizeof(g_seed), "%u", (unsigned)(bc_ms_now() % 100000u) + 1u);
-    snprintf(g_data, sizeof(g_data), "%s", data ? data : "");
     g_wanted = true;
     g_started_ms = bc_ms_now();
     g_running = run();
@@ -287,6 +284,28 @@ bool bc_captains_tick(u32 now_ms)
     tell_start(true);
     if (!g_running) cannot_start();
     return false;
+}
+
+bool bc_captains_change(int seats)
+{
+    if (!g_known) return false;
+    if (g_running) {
+        TEL("captains.end", -1, TEL_N("stopped", 1));
+        /* At once, not asked: nothing may wait here. */
+#ifdef _WIN32
+        TerminateProcess(g_process, 0);
+        WaitForSingleObject(g_process, 2000);
+        CloseHandle(g_process);
+        g_process = NULL;
+#else
+        kill(g_pid, SIGKILL);
+        waitpid(g_pid, NULL, 0);
+#endif
+        g_running = false;
+    }
+    g_wanted = false;
+    if (!bc_captains_prepare(seats)) return false;
+    return seats <= 0 || begin();
 }
 
 void bc_captains_stop(void)

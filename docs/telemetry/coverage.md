@@ -32,6 +32,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/network/peer.c | todo | | seats taken, rested, freed |
 | src/server/network/reliable.c | todo | | waits lengthened, queue limits |
 | src/server/network/transport.c | todo | | outbox full |
+| src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
@@ -40,6 +41,9 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
+| src/server/server_random.c | none | random bytes for secrets, which are never told | |
+| src/server/server_rcon.c | todo | | who connected, wrong secrets, orders |
+| src/server/server_rotation.c | todo | | which map came next |
 | src/server/server_scripts.c | told | which scripts were checked | each call of one: none is made yet |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
 | src/server/script/pylib.c | none | runs a script; who calls it tells | |
@@ -68,6 +72,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |
 | src/shared/game/torpedo_tracker.c | told | each shot's launch, path and end | |
 | src/shared/game/track.c | none | writes the track file | |
+| src/shared/log/flood.c | none | which log lines are left out when `--log-flood-cap` is on | |
 | src/shared/log/writer.c | none | writes on a thread of its own what the log, the track and the recording hand it; what it drops is told by the log | |
 | src/shared/game/tractor.c | todo | | what the beam did to speed, shields and power |
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |

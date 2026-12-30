@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "server_captains.h"
+#include "server_rotation.h"
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
@@ -1268,6 +1269,7 @@ void bc_keep_empty_server_open(void)
 {
     if (g_game_ended) {
         LOG_INFO("game", "Everybody has left: ready for a new round");
+        bc_rotation_advance();
         reset_round_for_restart();
     } else if (g_time_limit > 0 && bc_captains_seats() <= 0) {
         /* With captains the clock is held while nobody is here: what is left stays. */
@@ -1275,9 +1277,37 @@ void bc_keep_empty_server_open(void)
     }
 }
 
-/* Take every ship away and send the players back to the choice of ships. */
-static void start_new_round(void)
+/* What map is played and by what rules. A client that gets it again builds that map
+ * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
+static int send_mission_init(int peer_slot)
 {
+    u8 mi[32];
+    i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
+    int total_slots = bc_mission_init_total_slots();
+    /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
+    int time_limit = bc_rotation_on() ? -1 : g_time_limit;
+    int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
+                                        time_limit, end_time, g_frag_limit);
+    if (mi_len <= 0) return -1;
+    if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
+    LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
+              peer_slot, g_system_index, total_slots);
+    return bc_queue_reliable(peer_slot, mi, mi_len);
+}
+
+/* Take every ship away and send the players back to the choice of ships. */
+static void start_new_round(bool may_change_map)
+{
+    /* On another map: the players hear of it first, so that the restart takes them
+     * to a choice of ships whose menus and start are the new map's. */
+    if (may_change_map && bc_rotation_advance()) {
+        g_round_end_time = (g_time_limit > 0)
+                         ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME)
+                send_mission_init(i);
+    }
+
     /* Restart game, and then the original takes away its own starbase, burning or not.
      * It says nothing of the players' ships: each client clears those itself. */
     i32 base = bc_server_ships_object();
@@ -1297,6 +1327,12 @@ static void start_new_round(void)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
+void bc_restart_round(const char *why)
+{
+    end_or_say_again(BC_END_REASON_OVER, why);
+    start_new_round(true);
+}
+
 /* The first person finds a whole round, not what the captains have used up of one;
  * one who was in this round finds it as it is. Called before that person has a seat. */
 void bc_round_for_first_person(u32 ip)
@@ -1306,7 +1342,9 @@ void bc_round_for_first_person(u32 ip)
      * in it before. */
     if (g_game_ended || g_base_lost ||
         ((g_time_limit > 0 || g_frag_limit > 0) && !left_this_round(ip)))
-        start_new_round();
+        /* A server nobody is at does not move on with each one who comes: only a round
+         * that was over makes way for the next map. */
+        start_new_round(g_game_ended);
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time
@@ -1322,7 +1360,7 @@ void bc_next_round_tick(f32 dt)
     if (waited < (f32)g_restart_after) return;
     waited = 0.0f;
     LOG_INFO("game", "Next round, %d seconds after the last", g_restart_after);
-    start_new_round();
+    start_new_round(true);
 }
 
 /* The player who may start a new round: the one here in the lowest slot. */
@@ -3301,19 +3339,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
-        u8 mi[32];
-        i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
-        int total_slots = bc_mission_init_total_slots();
-        int mi_len = bc_mission_init_build(mi, sizeof(mi),
-                                            g_system_index,
-                                            total_slots,
-                                            g_time_limit, end_time, g_frag_limit);
-        if (mi_len > 0 && bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
-        if (mi_len > 0) {
-            LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
-                      peer_slot, g_system_index, total_slots);
-            bc_mission_init_queued(peer_slot, bc_queue_reliable(peer_slot, mi, mi_len));
-        }
+        bc_mission_init_queued(peer_slot, send_mission_init(peer_slot));
+        if (first_join) bc_rotation_joined(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
@@ -3398,7 +3425,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         LOG_INFO("game", "slot=%d requested restart", peer_slot);
 
-        start_new_round();
+        start_new_round(true);
         break;
     }
 

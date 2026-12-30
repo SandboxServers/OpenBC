@@ -255,26 +255,29 @@ static bool typed_as(const char *name, const char *typed)
     return !*name && !*typed;
 }
 
-bool bc_boot_by_name(const char *name)
+int bc_seat_by_name(const char *name)
 {
     int found = 0, like_it = 0;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         const bc_peer_t *peer = &g_peers.peers[i];
         if (peer->state < PEER_WAITING || peer->state == PEER_REFUSED) continue;
-        if (strcmp(peer->name, name) == 0) {        /* no two have the same */
-            found = i;
-            like_it = 1;
-            break;
-        }
+        if (strcmp(peer->name, name) == 0) return i;    /* no two have the same */
         if (typed_as(peer->name, name)) {
             found = i;
             like_it++;
         }
     }
-    if (like_it > 1)
-        LOG_WARN("net", "\"%s\" may be any of %d players: nobody was thrown out", name,
-                 like_it);
-    if (like_it != 1) return false;
+    if (like_it > 1) {
+        LOG_WARN("net", "\"%s\" may be any of %d players", name, like_it);
+        return -1;
+    }
+    return found;
+}
+
+bool bc_boot_by_name(const char *name)
+{
+    const int found = bc_seat_by_name(name);
+    if (found <= 0) return false;
     LOG_INFO("net", "slot=%d %s thrown out by the owner", found, g_peers.peers[found].name);
     bc_throw_out(found);
     return true;

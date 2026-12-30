@@ -28,5 +28,6 @@ const char *script_unknown(const script_files *f, int i);   /* its path */
 void script_files_host(script_files *f, py_host *host);
 
 void script_sha256(const void *data, size_t len, char hex[65]);
+void script_sha256_raw(const void *data, size_t len, u8 out[32]);
 
 #endif
