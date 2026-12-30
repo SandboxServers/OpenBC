@@ -30,7 +30,7 @@ The server is in `src/server`, what it shares with the other programs is in `src
 | Power | `bc_ship_power_tick` in [ship_power.c](../../src/shared/game/ship_power.c) |
 | Movement | `bc_ship_move_tick` in [movement.c](../../src/shared/game/movement.c) |
 | Maps: planets, suns, nebulae | [world.c](../../src/shared/game/world.c) |
-| Ship data loading | `bc_registry_get_ship` in [ship_data.c](../../src/shared/game/ship_data.c) |
+| Ship data loading | `bc_registry_load_dir` and `bc_registry_load` in [ship_data.c](../../src/shared/game/ship_data.c) |
 | Server list and LAN search | [gamespy.c](../../src/server/network/gamespy.c), [master.c](../../src/server/network/master.c) |
 | Cipher and wire formats | [src/shared/protocol](../../src/shared/protocol) |
 | Modules and events | [module_loader.c](../../src/server/module_loader.c), [event_bus.c](../../src/server/event_bus.c) |

@@ -35,7 +35,7 @@ More: [Cross-platform guide](../guides/cross-platform.md) and, for the client's 
 |---|---|
 | [test_util.h](../../tests/test_util.h) | unit tests |
 | [test_harness.h](../../tests/test_harness.h) | tests that start a server |
-| [memory_net.h](../../tests/memory_net.h) | a network and clock inside the test |
+| [memory_net.h](../../tests/memory_net.h) | a network inside the test; [test_telemetry_ticks.c](../../tests/test_telemetry_ticks.c) also shows a clock the test turns |
 | [stock_packets.h](../../tests/stock_packets.h), [stock_spawns.h](../../tests/stock_spawns.h) | bytes from stock games. If such a test fails, the code is wrong, not the data. |
 
 A test that links server code may need its own rule in the [Makefile](../../Makefile), above the general `test_%` rule.

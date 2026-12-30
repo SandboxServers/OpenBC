@@ -20,7 +20,8 @@ The build stops without writing anything if a link or a heading it names doesn't
 folder or an address of a private network. Fix the page. To look at the pages meanwhile, add `--preview`, and don't
 serve that folder.
 
-It doesn't look for passwords, keys or material from the game. Check for those when you
+That check is narrow: it passes addresses that start with `192.168.1.`, which the examples use, and a home folder with
+nothing after its name. It doesn't look for passwords, keys or material from the game. Check for all of these when you
 [review the change](review.md).
 
 ## Roll back

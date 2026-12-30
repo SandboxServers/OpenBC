@@ -12,7 +12,7 @@ import scenes                                                       # noqa: E402
 HARNESS = {"join": {"joined"}, "leave": {"left"}, "drop": {"gone"}, "close": {"gone"},
            "crowd": {"started"}, "captains": {"started"},
            "query": {"answered"}, "order": {"ordered"},
-           "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"},
+           "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},
            "later": {"scheduled"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
 
@@ -21,6 +21,10 @@ def possible(do):
     words = do.split()
     if "until the round is over" in do:
         return {"over"}
+    if do == "until the round is on":
+        return {"on"}
+    if words == ["end", "captains"]:
+        return {"ended"}
     if words[0] == "do":                    # "do WHAT TARGET SHIP": until SHIP is lost
         return {"lost"} if len(words) > 3 else {"ordered"}
     if words[0] in HARNESS:

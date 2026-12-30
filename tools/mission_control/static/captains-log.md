@@ -938,7 +938,7 @@ If you run a server, the log now names a player who has left as the one who fire
 
 > In mission control, battles whose server sent us no telemetry can be watched too. Ships are dots there, not arrows, because nobody wrote down which way they were facing.
 
-## pr 260 | open | 2026-12-30T09:54Z | Two steps back
+## pr 260 | merged | 2026-12-30T10:41Z | Two steps back
 = Nothing changes in the game. We've got stricter about our own proof, so fewer checks count as passed than yesterday, and the manual got its first corrections.
 
 Every captain knows the report that says all systems green because nobody looked at the lamp.
