@@ -60013,5 +60013,626 @@
     }
    ]
   }
+ ],
+ "pkg3h_off": [
+  {
+   "version": 1,
+   "about": "Three hours, named shots off: six captains, a Bird of Prey that fights all the time and a Sovereign that joins, holds its fire and looks on. The two halves of a pair. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 6,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": []
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 40,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "pkg3h_on": [
+  {
+   "version": 1,
+   "about": "Three hours, named shots on from the 2000th: six captains, a Bird of Prey that fights all the time and a Sovereign that joins, holds its fire and looks on. The two halves of a pair. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 2,
+    "captains": 6,
+    "tick report": true,
+    "memory": true,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "server args": [
+     "--named-shots-after",
+     "2000"
+    ]
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 30,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "order Alpha attack nearest",
+     "watch": 2,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 40,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 300,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
  ]
 }
