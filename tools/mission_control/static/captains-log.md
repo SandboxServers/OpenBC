@@ -1,6 +1,6 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
-     ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
+     ## pr N (and others it tells of) | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
      = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
@@ -894,15 +894,17 @@ And one more, found on the way. Our server gives every newcomer a number, and th
 
 > We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.
 
-## pr 256 | merged | 2026-12-30T08:55Z | The manual
+## pr 256 255 258 | merged | 2026-12-30T08:55Z | The manual
 = There's a proper manual now: how to start, how to play with friends, and how to run your own server.
 
 Every ship has a manual. Most crews find it years later, under the captain's chair, still in its wrapping. We'd like you to find this one sooner.
 
 It starts where you do: a first game with friends, and what to do when something won't work. If you'd like to run a server, it takes you from the first start on Windows or Linux to getting her back on her feet after a bad night. And if you're the kind of person who opens panels to see what's behind them, there are short pages, with pictures, on how it all works.
 
-The engineers got a shelf of their own, in change #255: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject. A third part is on its way.
+The engineers got a shelf of their own: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject.
+
+It comes in three parts, and two are aboard. The third, change #258, brings a new front page, every option and file looked up in one place, how we test and what we accept as proof, and a corner each for people who build mods and people who'd like to help.
 
 > The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
 
-> Nobody has run a server on macOS by hand yet, and some links lead to pages that come with the third part.
+> Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.

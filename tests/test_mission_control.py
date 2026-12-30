@@ -1891,10 +1891,11 @@ class Designs(unittest.TestCase):
             self.assertTrue(entries)
             for e in entries:
                 head, *lines = [x for x in e.split('\n') if x]
-                m = re.fullmatch(r'(?:pr (\d+) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
+                m = re.fullmatch(r'(?:pr (\d+(?: \d+)*) \| (?:merged|open|closed)|milestone ([a-z][a-z-]+)) \| (\d{4}-\d\d-\d\dT\d\d:\d\dZ) \| \S.*', head)
                 self.assertTrue(m, head)
                 time.strptime(m[3], '%Y-%m-%dT%H:%MZ')
-                (prs if m[1] else names).append(m[1] or m[2])
+                prs += (m[1] or '').split()
+                names += [m[2]] if m[2] else []
                 self.assertEqual([x[:2] for x in lines].count('= '), 1, head)
                 self.assertTrue(lines[0].startswith('= ') and len(lines) > 1, head)
                 self.assertFalse([x for x in lines if x[0] in '#*|<'], head)
