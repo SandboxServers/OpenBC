@@ -51,6 +51,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
 | `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
+| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the server tells the time left in chat. Not in the original. |
+| `--no-all-maps` | on | Only the one map. It's there to overrule `all_maps = true` in the settings file. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
 | `--kill-limit` | off | Makes `--frag-limit` count kills. |
@@ -214,7 +216,6 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
 | `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
 | `OPENBC_LAB_WARN_AT` | For the project's test lab: the shot counts of the two torpedo warnings, as `4,8`. Read only with `--no-master`. |
-| `OPENBC_LAB_ALL_MAPS` | For the project's test lab: `1` gives the players every stock map at once, to warp between. Read only with `--no-master`. |
 
 For the server, an option wins over a variable, and a variable wins over [server.toml](server-toml.md#telemetry).
 

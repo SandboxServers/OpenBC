@@ -1342,7 +1342,7 @@ static int send_one_mission_init(int peer_slot, int system)
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
     /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
-    int time_limit = bc_rotation_on() ? -1 : g_time_limit;
+    int time_limit = bc_rotation_on() || g_all_maps ? -1 : g_time_limit;
     int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
@@ -1356,7 +1356,7 @@ static int send_one_mission_init(int peer_slot, int system)
  * last is where it starts. */
 static int send_mission_init(int peer_slot)
 {
-    for (int system = 1; g_lab_all_maps && system <= BC_STOCK_MAPS; system++)
+    for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
     return send_one_mission_init(peer_slot, g_system_index);
 }

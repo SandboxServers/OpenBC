@@ -19,7 +19,8 @@ void bc_rotation_name_map(int system, const char *region);
 /* Where the maps' data is, "" when there is none. */
 void bc_rotation_data(const char *data_dir);
 
-/* The map of the round to come, ahead of the list; the list then goes on. */
+/* The map of the round to come, ahead of the list; the list then goes on. Not with
+ * --all-maps. */
 bool bc_rotation_queue(int system);
 
 /* The map the next round will be on; the one being played when it does not change. */
@@ -34,7 +35,8 @@ bool bc_rotation_on(void);
 
 /* The client counts a time limit down by a timer it makes at each MissionInit and never
  * removes, one faster with every map (N squared after N). So where the map changes no
- * client is sent a limit, and the server says the time in chat instead. */
+ * client is sent a limit, and the server says the time in chat instead. So it is with
+ * --all-maps, where a client gets a MissionInit for each. */
 void bc_rotation_joined(int seat);     /* a player's first join */
 void bc_rotation_tick(void);           /* every tick */
 

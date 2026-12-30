@@ -1,4 +1,4 @@
-/* ports: 29816 29817 29831-29833 */
+/* ports: 29816-29818 29831-29833 */
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/opcodes.h"
@@ -239,6 +239,54 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* The systems of the MissionInits a client was sent, in their order. */
+typedef struct { int count, maps[16]; } maps_told_t;
+
+static void hear_maps(void *ctx, const u8 *msg, int len)
+{
+    maps_told_t *told = ctx;
+    if (len >= 4 && msg[0] == BC_MSG_MISSION_INIT && told->count < 16)
+        told->maps[told->count++] = msg[3] == 255 ? msg[2] : -2;    /* none starts a clock */
+}
+
+/* With --all-maps who joins is told every map, the one to start on last; a new round
+ * is on the same and tells none. */
+TEST(every_map_at_once_is_told_at_the_join)
+{
+    bool srv_ok = false, a_ok = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a;
+    const u8 restart[1] = { BC_MSG_RESTART };
+    const int expected[9] = { 1, 2, 4, 5, 6, 7, 8, 9, 3 };
+    maps_told_t told = { 0 };
+
+    CHECK(bc_net_init());
+    g_test_server_args[0] = "--all-maps";
+    g_test_server_args[1] = "--system";
+    g_test_server_args[2] = "3";
+    g_test_server_args[3] = "--time-limit";
+    g_test_server_args[4] = "20";
+    CHECK(test_server_start(&srv, 29818, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect_observed(&a, 29818, "Host", 0, GAME_DIR, hear_maps, &told));
+    a_ok = true;
+    test_client_drain(&a, 1000);
+    CHECK(told.count == 9);
+    for (int i = 0; i < 9; i++) CHECK(told.maps[i] == expected[i]);
+
+    CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
+    CHECK(saw_opcode_within(&a, BC_MSG_RESTART, 2000));
+    CHECK(told.count == 9);
+
+cleanup:
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
 static bool names_region(bc_test_client_t *cli, const char *region, int timeout_ms)
 {
     u32 start = bc_ms_now();
@@ -298,5 +346,6 @@ TEST_MAIN_BEGIN()
     RUN(a_lost_ships_number_brings_no_other);
     RUN(a_ship_is_created_once);
     RUN(each_round_is_on_the_next_map);
+    RUN(every_map_at_once_is_told_at_the_join);
     RUN(a_change_of_map_takes_the_region_from_its_data);
 TEST_MAIN_END()

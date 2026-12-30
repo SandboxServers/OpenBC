@@ -749,6 +749,7 @@ def run(a):
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
+                        *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
@@ -763,8 +764,6 @@ def run(a):
 
             if "warn_at" in setup:          # the warnings early, for pictures
                 env["OPENBC_LAB_WARN_AT"] = setup["warn_at"]
-            if setup.get("all_maps"):       # every stock map in the players' warp menu
-                env["OPENBC_LAB_ALL_MAPS"] = "1"
             process = start_server()
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)

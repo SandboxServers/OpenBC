@@ -60,7 +60,7 @@ bool        g_collision_dmg = true;
 bool        g_clear_wrecks = true;
 bool        g_fresh_music = true;
 u32 g_warn_at[2] = { 2000, 2600 };
-bool g_lab_all_maps;
+bool        g_all_maps = false;
 bool        g_torpedo_fix = false;
 bool        g_friendly_fire = false;
 int         g_named_shots_after = -1;
