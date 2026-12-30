@@ -379,6 +379,24 @@ def test_a_map_has_the_name_the_game_gives_it():
         assert "maps/system-1.json" not in found and why in report, (why, report)
 
 
+def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"Odd.pyc": pyc([op(83)], (None,), ())})
+        files, source = Files(os.path.join(folder, "scripts")), script_reader.pyc15.source
+        for wrong in (AttributeError("no such thing"), AssertionError(), ZeroDivisionError()):
+            def fails(path):
+                raise wrong
+            script_reader.pyc15.source = fails
+            try:
+                files.text("Odd")
+                said = "read"
+            except Unreadable as e:
+                said = str(e)
+            finally:
+                script_reader.pyc15.source = source
+            assert said.startswith("Odd.pyc cannot be read"), said
+
+
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
     at = "ships/Hardpoints/HeronHP.py"
     text = WRITTEN[at]
