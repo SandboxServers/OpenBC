@@ -572,6 +572,8 @@ def run(a):
                     "-m", f"Multiplayer.Episode.{mission}.{mission}",
                     # player seats; --max counts the server's own too
                     *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
+                    # the server's own, as its owner would run them
+                    *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                     *server_rounds(scene),
                     # for flights with and without the early removal of wrecks
                     *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS") else []),

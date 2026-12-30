@@ -100,6 +100,18 @@
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "owncaptains": [{
+    "version": 1,
+    "about": "One player against six captains of the server's own, ten minutes, as on a small server that is short of players: does the player's game show them all and stay up. Our server only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "captains": 6, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "wait", "watch": 20, "answer": "waited", "look": "", "events": []},
+      {"do": "do attack nearest", "watch": 600, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "wholeround": [{
     "version": 1,
     "about": "A whole round for two, from an empty server into the second round, with a ship that has a cloak, cannons and torpedoes in the original and in Remastered: a late join, a kill, a ramming, leaving and coming back, the end, the restart.",
