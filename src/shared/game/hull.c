@@ -1,3 +1,4 @@
+#include "openbc/log.h"
 #include "openbc/hull.h"
 #include "openbc/movement.h"
 #include <math.h>
@@ -470,8 +471,8 @@ void bc_hull_build_solid(bc_hull_shape_t *h)
         enlarged = true;
     }
     if (enlarged)
-        fprintf(stderr, "hull: collision cubes of %.2f for a large ship (usual size "
-                "%.2f)\n", (double)cube, (double)SOLID_CELL);
+        LOG_DEBUG("hull", "collision cubes of %.2f for a large ship (usual size %.2f)",
+                  (double)cube, (double)SOLID_CELL);
     h->solid_cube = cube;
 
     int cells[3], total = 1;

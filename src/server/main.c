@@ -738,38 +738,6 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
-    /* Read before any child is started: none gets the secret. */
-    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
-    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
-        rcon_secret_file = g_server_cfg.rcon_secret_file;
-    if (!rcon_bind)
-        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
-    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
-    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
-    int rcon_secret_len = 0;
-    u32 rcon_ip = 0;
-    {
-        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
-                                           rcon_secret, &rcon_secret_len);
-        if (rcon_port) {
-            unsigned a, b, c, d;
-            char more;
-            if (!wrong && !rcon_secret_len)
-                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
-            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
-                a > 255 || b > 255 || c > 255 || d > 255) {
-                wrong = "--rcon-bind wants an address like 127.0.0.1";
-            } else {
-                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
-                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
-            }
-            if (wrong) {
-                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
-                return 1;
-            }
-        }
-    }
-
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1205,6 +1173,40 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    /* Read with the log open, and before any child is started: none gets the secret. */
+    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
+    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
+        rcon_secret_file = g_server_cfg.rcon_secret_file;
+    if (!rcon_bind)
+        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
+    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
+    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
+    int rcon_secret_len = 0;
+    u32 rcon_ip = 0;
+    {
+        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
+                                           rcon_secret, &rcon_secret_len);
+        if (rcon_port) {
+            unsigned a, b, c, d;
+            char more;
+            if (!wrong && !rcon_secret_len)
+                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
+            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                wrong = "--rcon-bind wants an address like 127.0.0.1";
+            } else {
+                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
+            }
+            if (wrong) {
+                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                bc_net_shutdown();
+                bc_log_shutdown();
+                return 1;
+            }
+        }
+    }
+
     if (rcon_port) {
         const bc_rcon_cfg_t rcon = { rcon_ip, (u16)rcon_port, rcon_allow_public,
                                      rcon_secret, rcon_secret_len, bc_admin_do };

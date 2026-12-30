@@ -12,8 +12,9 @@ password    = ""                   # Ask players for this password ("" = none)
 log_level   = "info"               # quiet|error|warn|info|debug|trace
 log_file    = ""                   # Log file, appended to; empty = a new one named after the time
 
-# Remote administration (docs/guides/remote-administration.md). Off unless port and a
-# secret are given; it has no encryption, so reach it through ssh.
+# Remote administration: tools/rcon.py talks to the running server. Off unless port and a
+# secret are given; it has no encryption, so reach it through ssh. All of it:
+# https://github.com/SandboxServers/OpenBC/blob/main/docs/guides/remote-administration.md
 # [rcon]
 # port         = 22200
 # secret_file  = "rcon.secret"       # 16 bytes or more; or OPENBC_RCON_SECRET

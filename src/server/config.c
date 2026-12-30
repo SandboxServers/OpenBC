@@ -424,6 +424,8 @@ static const known_key_t KEYS[] = {
     { "gamespy", "public", KEY_BOOL },
     { "gamespy", "master", KEY_LIST },
     { "master", "heartbeat_interval", KEY_NUMBER },
+    { "rcon", "port", KEY_NUMBER }, { "rcon", "secret_file", KEY_TEXT },
+    { "rcon", "bind", KEY_TEXT }, { "rcon", "allow_public", KEY_BOOL },
     { "telemetry", "address", KEY_TEXT }, { "telemetry", "user", KEY_TEXT },
     { "telemetry", "password", KEY_TEXT }, { "telemetry", "key", KEY_TEXT },
     { "telemetry", "run", KEY_TEXT }, { "telemetry", "machine", KEY_TEXT },
@@ -555,7 +557,7 @@ static void check_keys(const toml_table_t *table, const char *section, int entry
 static void check_known(const toml_table_t *root, const char *text)
 {
     static const char *const sections[] = {
-        "server", "game", "data", "gamespy", "master", "telemetry", "modules",
+        "server", "game", "data", "gamespy", "master", "telemetry", "modules", "rcon",
     };
     const size_t section_count = sizeof(sections) / sizeof(sections[0]);
     for (int i = 0; i < toml_table_len(root); i++) {
