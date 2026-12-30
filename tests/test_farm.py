@@ -2473,6 +2473,12 @@ def test_qualify():
             says("deaths-stock", "DIFFERENT")
             lines, good = farm.judge(runs, tmp, 4)
             assert good is False and "deaths stock at speed 4: DIFFERENT" in lines
+            # no original of its own machine: still not trusted, though another is unjudged
+            group_judge.judge = lambda ref, found: (
+                (group_judge.ELSEWHERE, []) if found[0] == "controls-stock" else
+                ("NO COMPARISON", ["not the same helper: a | b"]) if found[0] == "ram-ours" else
+                ("MATCHED", []))
+            assert farm.judge(runs, tmp)[1] is False
         finally:
             group_judge.judge = real
 
