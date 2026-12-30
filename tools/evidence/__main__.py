@@ -109,7 +109,8 @@ def main(argv=None):
     if a.what == 'judge':
         def lab_of(name):
             return next((os.path.join(x, name) for x in labs if os.path.isdir(os.path.join(x, name))), name)
-        lines = rounds.judge_runs(a.json, a.checks[0], table, lab_of)
+        lines = rounds.judge_runs(a.json, a.checks[0], table, lab_of,
+                                  proven=rounds.proven_scenes(a.shared))
         for line in lines:
             print(line['verdict'], line['scene'], line['ours'], line['note'])
         for word in sets(git, records, recorded, a.json, lines, rounds.read_table(table), lab_of, a.checks[0]):
@@ -162,7 +163,7 @@ def main(argv=None):
     targets = [('', a.target)] + [tuple(x.split('=', 1)) for x in a.also]
     reports = []
     for name, ref in targets:
-        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, renewals=rounds.standing(rounds.read_table(table)))
+        judge = verdicts.Judge(git, records, ref, recorded, state=a.state, renewals=rounds.counting(rounds.standing(rounds.read_table(table)), a.shared))
         found = [v for v in judge.all() if not checks or v['id'] in checks]
         renew = judge.on_disk(verdicts.renewals(found))
         judge.changes.keep()

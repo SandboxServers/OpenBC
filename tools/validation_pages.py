@@ -368,7 +368,10 @@ def build(checks, runs, closures, releases, held_rows):
                 'Code changed since then is not in it until `tools/validation.py standing` runs again.', '']
                if held_rows else []),
              f'The last release with confirmed checks is {latest}.' if latest else
-             'There is no release yet, so nothing is final.', '', '| State | Meaning |', '|---|---|']
+             'There is no release yet, so nothing is final.', '',
+             'A result seen without a drawn screen closes no check unless its scene is proven to read '
+             'the same drawn; until then it is recorded as "undrawn, not proven the same as drawn".', '',
+             '| State | Meaning |', '|---|---|']
     lines += [f'| {s} | {MEANING[s]} |' for s in ORDER]
     lines += ['', '## By category', '']
     lines += summary_table([(g, f'categories/{slug(g)}.md', items) for g, items in groups.items()]
