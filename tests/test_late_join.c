@@ -3386,6 +3386,23 @@ TEST(a_salvo_is_heard_once_however_many_cannons)
     g_named_shots_after = -1;
 }
 
+TEST(captains_alone_do_not_keep_the_match_clock_old)
+{
+    memset(&g_peers, 0, sizeof(g_peers));
+    for (int i = 1; i <= 8; i++) {
+        g_peers.peers[i].state = PEER_IN_GAME;
+        g_peers.peers[i].captain = true;
+    }
+    bc_match_clock_t clock = { BC_MATCH_CLOCK_MAX_IDLE_MS };
+    ASSERT(bc_match_clock_restart_if_idle(&clock, bc_people_present()) > 0.0f);
+    ASSERT_EQ_INT(0, (int)clock.ms);
+
+    g_peers.peers[9].state = PEER_IN_GAME;                      /* one person */
+    clock.ms = BC_MATCH_CLOCK_MAX_IDLE_MS;
+    ASSERT(bc_match_clock_restart_if_idle(&clock, bc_people_present()) == 0.0f);
+    ASSERT(clock.ms == BC_MATCH_CLOCK_MAX_IDLE_MS);
+}
+
 TEST_MAIN_BEGIN()
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
@@ -3488,4 +3505,5 @@ TEST_MAIN_BEGIN()
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
+    RUN(captains_alone_do_not_keep_the_match_clock_old);
 TEST_MAIN_END()

@@ -426,6 +426,16 @@ static void end_or_say_again(i32 reason, const char *why)
 }
 
 /* Captains with no person among them: no limit ends their round. */
+/* In the game, the server's captains not counted: an hour of them alone would otherwise
+ * hand the next person a game time of days. */
+int bc_people_present(void)
+{
+    int n = 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state > PEER_WAITING && !g_peers.peers[i].captain) n++;
+    return n;
+}
+
 bool bc_captains_alone(void)
 {
     if (bc_captains_seats() <= 0) return false;
