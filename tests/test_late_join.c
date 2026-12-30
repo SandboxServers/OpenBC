@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "event_message.h"
+#include "openbc/tick.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
 #include "openbc/log.h"
@@ -2145,6 +2146,31 @@ TEST(a_newcomer_waits_for_the_seats_wreck)
     ASSERT_EQ_INT(kept, PEER_LOBBY);
 }
 
+/* An empty server starts its clock over after an hour; a wreck burning then must hold
+ * its seat for what is left of its burning, not for another hour. */
+TEST(a_wreck_burning_as_the_clock_starts_over_still_burns_out)
+{
+    bc_reliable_queue_t *q = wreck_setup();
+    const f32 now = g_game_time;
+    bc_match_clock_t clock = { BC_MATCH_CLOCK_MAX_IDLE_MS - 1000u };
+    g_game_time = bc_match_clock_advance(&clock, 0);
+    lose_seat_one(0x3fffffff);
+    g_game_time = bc_match_clock_advance(&clock, 2000);
+    const f32 before = bc_seat_wreck_seconds(1);
+    const f32 dropped = bc_match_clock_restart_if_idle(&clock, 0);
+    bc_game_clock_restarted(dropped);
+    g_game_time = bc_match_clock_advance(&clock, 0);
+    const f32 after = bc_seat_wreck_seconds(1);
+    g_game_time = bc_match_clock_advance(&clock, 60000);
+    const f32 later = bc_seat_wreck_seconds(1);
+    g_game_time = now;
+    wreck_done(q);
+    ASSERT(dropped > 3600.0f);
+    ASSERT(before > 0.0f);
+    ASSERT(after > before - 0.01f && after < before + 0.01f);
+    ASSERT(later == 0.0f);
+}
+
 /* One who leaves while waiting is not started afterwards. */
 TEST(a_newcomer_who_leaves_while_waiting_is_forgotten)
 {
@@ -3437,6 +3463,7 @@ TEST_MAIN_BEGIN()
     RUN(a_restart_removes_no_ship);
     RUN(wrecks_are_still_cleared_after_a_restart);
     RUN(a_newcomer_waits_for_the_seats_wreck);
+    RUN(a_wreck_burning_as_the_clock_starts_over_still_burns_out);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);
