@@ -1323,11 +1323,16 @@ def test_evidence_holds_a_machine_at_its_games_limit():
     """Or a smaller flight refills it every time and the evidence never starts."""
     with tempfile.TemporaryDirectory() as tmp:
         sched = scheduler.Farm(campaign_state(tmp), lambda _: None)
-        wire.write_json(sched.path("beside.json"), {"barn": {"games": 1}})
-        drawn = {**JOB, "draw": True}
+        wire.write_json(sched.path("beside.json"), {"barn": {"games": 2}})
+        drawn = {**JOB, "draw": True, "server": "ours"}     # two games
         sched.queue["a"] = {"state": "leased", "worker": "barn", "job": drawn}
         assert sched.room("barn", drawn) == (False, False)
         assert sched.room("barn", drawn, evidence=True) == (False, True)
+        # two games at most and a job of three, nothing flying: it holds nothing
+        wire.write_json(sched.path("beside.json"), {"barn": {"games": 2}})
+        del sched.queue["a"]
+        assert sched.drawn_games({"job": drawn, "third": True}) == 3
+        assert sched.room("barn", drawn, third=True, evidence=True) == (False, False)
 
 
 def test_campaign_waits_beside_drawn_evidence():

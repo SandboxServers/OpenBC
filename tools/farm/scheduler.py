@@ -642,8 +642,9 @@ class Farm(lane.SchedulerLane):
         games = self.drawn_games({"job": job, "third": third})
         if "games" in limits and games and games + sum(map(self.drawn_games, leased)) \
                 > limits["games"]:
-            # a smaller one may still fit, but not in place of evidence that waits for room
-            return False, bool(evidence and job["draw"])
+            # A smaller one may still fit, but not in place of evidence that waits for room.
+            # Evidence too big for the limit by itself waits for no room: it holds nothing.
+            return False, bool(evidence and job["draw"] and games <= limits["games"])
         scenes = limits.get("scenes", {})
         most = self.quiet_most(worker, job, leased, evidence)
         # An undrawn fight is evidence only beside as many as the machine was judged with,
