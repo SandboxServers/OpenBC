@@ -953,7 +953,7 @@ The manual got its first round of red ink, too: 28 corrections, some of them com
 
 > An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
 
-## pr 261 | open | 2026-12-30T11:26Z | Read the label
+## pr 261 | merged | 2026-12-30T12:10Z | Read the label
 = Nothing changes in the game. Our test pages now say what they rest on, our tools stopped dropping things, and every command in the manual has been checked.
 
 A sickbay can have the best medicine in the quadrant. If the bottle has no label, nobody should drink it.
@@ -965,3 +965,20 @@ Then we went after the things that fall off the table at night. A test machine w
 Remember the red ink in the manual? We got tired of finding those mistakes by reading. Now a test takes every command the manual shows and checks that the program and its options exist. It found six more on its first day. Humbling, but that's what it's for.
 
 > Mission control had two labels of its own to fix. The page on data delivery said "in the last day" and saw only a small part of it: 135 flights of 5,839. And it now tells you when the newest flights haven't been loaded yet.
+
+## pr 262 | open | 2026-12-30T12:10Z | Mind the distance
+= Phasers hit at full strength far away again. After a crash you're back in a full server much sooner, and somebody leaving can't trip up a player who is still loading.
+
+A phaser beam has a long way to go, and it gets weaker as it goes. That's as it should be. But how long is the way?
+
+The original measures to where the beam meets something: your shield, or your hull. Ours measured to the point it was aimed at, somewhere inside the ship. That's further, so the beam arrived too weak. At 90 units, about 16 km, it was 6 percent on a Sovereign and 11 on a Warbird. At half that distance there was nothing to notice. It had been like that since February. If your long shots felt a little tired: they were.
+
+Then the door again. Your game crashes in a full server, you start it up as fast as you can, and there's somebody in your chair. It's you. The server kept your old seat for 45 seconds and turned you away until then. Now it lets you back in after about 17. Your score stays yours, and your old ship counts as lost. A seat whose player is still talking to the server is never touched. We tried it nine times, also with a stranger at the door and with two games on one computer, and everybody ended up where they belonged.
+
+And one more way to trip at the door. We mended the ships that appeared while you were loading. A player who leaves at that moment sets off the same fault. We first found it by reading the original's scripts. Then we had somebody leave at just the wrong moment, on purpose, again and again. Without the repair, 11 of 14 games froze. With it, none of 16. Now you hear about a leaver once you're in.
+
+If you run a server: a ship file that can't be read now stops the start, and the message says which one and why. Until now the server flew on without it, and that ship's shots reached nobody. And if you stop the server while it's still loading, it goes quietly.
+
+> 11 of 14 isn't how often this happens to you. We aimed for the worst moment. In 9 of the 14 we slowed the connection down to hit it, and all 9 froze. Of the 5 we left alone, 2 did. All of these joins were flown without a picture. We haven't repeated them with games that draw.
+
+> Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
