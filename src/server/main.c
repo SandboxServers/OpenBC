@@ -1401,7 +1401,7 @@ int main(int argc, char **argv)
 
     /* After all that may still end the start: nothing is left running behind it. */
     if (!bc_captains_start(argv[0], bind_ip, port, data_is_dir ? data_path : NULL,
-                           bc_mode()->teams))
+                           bc_mode()->teams, bc_mode()->side0_faction))
         LOG_WARN("captains", "The server goes on without them");
 
     /* Diagnostic: check for ghost peers created during startup/probe.

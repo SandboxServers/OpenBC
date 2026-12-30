@@ -12,6 +12,8 @@ typedef struct {
     bool teams;
     int  starbase;              /* species of the base team 1 defends, 0: there is none */
     bool spectators;            /* its start message has one more byte, whether all watch */
+    char side0_faction[32];     /* side 0 flies this faction's ships, side 1 all others;
+                                 * empty: either side flies any */
     char short_name[12];        /* for the server list; empty: the server has its own */
 } bc_mode_t;
 

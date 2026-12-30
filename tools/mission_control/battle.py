@@ -23,7 +23,8 @@ PART, PARTED = 600, 1200  # a flight longer than the second is shown in parts of
 MOST = 20000            # rows of one kind for one flight
 
 TRACK_FILE = 'server track'     # the source of what was read from a server's track file afterwards: where its ships were, and nothing else
-PILOT = re.compile(r'(Captain|Cap|Alpha|Beta|Gamma|Delta)\d*')      # what our own test pilots are called there; anybody else may be a person
+CAPTAINS_NAMES = 'Arden Brisco Calloway Dray Ellery Farrow Garnet Hollis Ives Juno Kestrel Larkin Marlow Noor Okafor Pryce'.split()      # as bot_captain_name() in src/bot/bot_mind.c
+PILOT = re.compile(rf'Captain (?:{"|".join(CAPTAINS_NAMES)})|(Captain|Cap|Alpha|Beta|Gamma|Delta)\d*')      # what our own test pilots are called there; anybody else may be a person
 # Only flights whose server told of ships, and of each server its own newest: neither what cannot be
 # shown, nor many flights on one server, nor those known from a track file alone push the others off the list.
 RUNS = ('SELECT p.run AS run, any(p.server) AS server, any(p.scene) AS scene, any(p.machine) AS machine, '

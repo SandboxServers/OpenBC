@@ -2,6 +2,7 @@
   "name": "CardFreighter",
   "species_id": 16,
   "faction": "Cardassian",
+  "in_menu": false,
   "hull_hp": 4500.0,
   "mass": 80.0,
   "rotational_inertia": 20000.0,

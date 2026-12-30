@@ -148,10 +148,10 @@ that isn't an option, or a bad value, stops the program.
 |---|---|---|
 | `--join <host:port>` | required | Game to join. The port is 22101 if you leave it out. |
 | `--count <n>` | `1` | Number of bots, 1 to 16. |
-| `--name <name>` | `Bot` | Player name. Bots after the first get a number. |
+| `--name <name>` | `Bot` | Player name. Bots after the first get a number. A server's own captains have names of their own instead, from Captain Arden to Captain Pryce. |
 | `--ship <list>` | `galaxy` | [Ship](ship-data.md#ships) names. |
 | `--team <n>` | none | 0 or 1 in team games. |
-| `--teams` | off | A team game: each bot takes the side with fewer. |
+| `--teams` | off | A team game: the bots divide evenly over the two sides among themselves, whatever the people do. An odd one out takes the side with fewer people. |
 | `--captain` | off | Used by a server that runs its own captains: the bot comes back after falling out, with the server's secret. |
 | `--log-file <path>` | none | Writes the bot's log to this file as well. |
 | `--behavior <list>` | `idle` | `idle`, `circle`, `ram`, `come` or `attack`. |
@@ -166,6 +166,7 @@ that isn't an option, or a bad value, stops the program.
 | `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
 | `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
 | `--deck` | off | Each bot flies the ships in turn, one for each life. |
+| `--first-side-faction <faction>` | none | With `--teams` and `--deck`: the first side takes only this faction's ships, the second only the others. The server passes it to its captains from the [mission file](ship-data.md#mission-files). |
 | `--orders <path>` | off | One bot does only what the file says, one `<number> <words>` line each. Not with `--mind` or `--count` above 1. The words are in [bot_orders.h](../../src/bot/bot_orders.h). |
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
