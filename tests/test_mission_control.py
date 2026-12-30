@@ -1454,6 +1454,17 @@ class Build(unittest.TestCase):
                 'telemetry': {'builds': [{'said': 'secret words'}]}}
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
+    def test_the_way_to_main_is_not_shown_without_sign_in(self):
+        snap = {'alarms': [],
+                'repo': {'local': [{'name': 'security/leak-fix', 'commit': 'abc'}]},
+                'unshipped': [{'name': 'security/leak-fix', 'ahead': 3}],
+                'clashes': [{'branches': ['a', 'b'], 'function': 'bc_secret'}]}
+        out = web.public(snap)
+        self.assertNotIn('repo', out)
+        self.assertNotIn('unshipped', out)
+        self.assertNotIn('clashes', out)
+        self.assertNotIn('security', json.dumps(out))
+
 
 class Campaign(unittest.TestCase):
     TEXT = ('start\tpair\tscene\tverdict\n1\tp1\tkill\tDIFFERENT\n2\tp2\tkill\tNO COMPARISON\n# refused\tp2\n'

@@ -61,6 +61,11 @@ PRIVATE = {'path', 'out', 'trees', 'tree', 'cwd', 'note', 'stopped', 'by_hand', 
 def public(snap):
     """The snapshot without anything a session or its user wrote."""
     out = dict(snap)
+    # The way the code takes to main is not for outside eyes: local branch names, what is not
+    # yet pushed, and the files and functions that changed branches have in common. A new key
+    # is dropped here until it is known to be safe, so the default never leaks.
+    for secret in ('repo', 'unshipped', 'clashes'):
+        out.pop(secret, None)
     if out.get('sessions') is not None:
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
