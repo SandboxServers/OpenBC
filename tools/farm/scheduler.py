@@ -1106,6 +1106,11 @@ class Farm(lane.SchedulerLane):
         wire.write_json(self.path("machines.json"), self.machines)
 
 
+# "again" too: a worker of the first kit with parts knows no other word, takes any other
+# answer for "taken" and clears its copy
+LATER = {"busy": True, "again": True}
+
+
 class NoRoom(Exception):
     """Unpacking the recording would fill the drive: it is asked for again later."""
 
@@ -1332,7 +1337,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         kept = farm.path("tmp", f"part-{worker}-{ident}-{attempt}.zip")
         mine = farm.building.setdefault(kept, threading.Lock())
         if not mine.acquire(blocking=False):
-            return wire.canonical({"busy": True})
+            return wire.canonical(LATER)
         try:
             with farm.lock:
                 record = farm.may_send(worker, ident)
@@ -1344,14 +1349,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not os.path.exists(kept):
                 return wire.canonical({"folder": taken}) if taken else None
             if not farm.uploads.acquire(blocking=False):    # unpacking counts too
-                return wire.canonical({"busy": True})
+                return wire.canonical(LATER)
             try:
                 good = wire.sha_file(kept) == said["sha"]
                 try:
                     out = farm.result(worker, ident, int(attempt), kept) if good \
                         else {"again": True}
                 except NoRoom:
-                    return wire.canonical({"full": True})
+                    return wire.canonical({**LATER, "full": True})
                 os.remove(kept)         # taken, or to be sent from the start
                 return None if out is None else wire.canonical(out)
             finally:

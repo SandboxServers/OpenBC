@@ -950,6 +950,9 @@ def test_parts_survive_what_can_go_wrong():
                 raise AssertionError("taken")
             except OSError as error:
                 assert "cannot take it now" in str(error), error
+            said = json.loads(w.scheduler.ask("POST", "/v1/whole/t-0/1", wire.canonical(
+                {"sha": wire.sha_file(packed)})))
+            assert said["again"], "an older worker must not take it for done"
             r.farm.drive_room = room
             assert any(n.startswith("part-") for n in os.listdir(r.farm.path("tmp")))
             w.send("t-0", 1, packed)        # and then goes, with nothing sent again
