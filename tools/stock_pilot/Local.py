@@ -29,6 +29,8 @@
 #   sound=1       let the game be heard; without it, it is silent
 #   events=1      None's count at every tick, and before and after each ship and
 #                 torpedo that is made, enters or leaves a set, or is destroyed
+#   probenone=1   once, flying: what a call of each of many of the game's functions does to
+#                 None's count (with keepnone=1, or the count may reach zero)
 #   keepnone=1    hold a million more references to None, which the game's own
 #                 functions use up, so that it is never taken away
 #   quiet=1       once it flies: read nothing of any ship, log no message, take no
@@ -58,7 +60,7 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
@@ -618,6 +620,11 @@ def Pilot():
         g_bPlaced = 2
         Alter(pShip, Order("alter", ""))
     State("flying")
+    global g_iProbed
+    if Order("probenone", "") == "1" and g_iProbed < 100:
+        g_iProbed = g_iProbed + 1
+        if g_iProbed == 100:            # ten seconds after it first flies
+            ProbeNone(pGame, pShip)
     if Order("draws", "") == "1" and g_iTicks % 10 == 0:
         Draws(pShip)
     if Order("senses", "") == "1" and g_iTicks % 10 == 0:
@@ -1921,6 +1928,119 @@ def TorpedoIn(pObject, pEvent):
 
 def TorpedoOut(pObject, pEvent):
     Came("torpedo out", pObject, pEvent)
+
+
+# With "probenone": "probe", the name, how often it was called, how None's count changed.
+g_iProbed = 0
+
+
+def Probe(sName, pFunction, tArgs=(), iTimes=200, bAll=0):
+    import sys
+    Log("probe-try", sName)
+    SaveLog()
+    iBefore = sys.getrefcount(None)
+    try:
+        for i in xrange(iTimes):
+            apply(pFunction, tArgs)
+    except:
+        if bAll:
+            Log("probe", sName, "error", str(sys.exc_info()[1]))
+        return
+    iDelta = sys.getrefcount(None) - iBefore
+    if bAll or iDelta < -2 or iDelta > 2:
+        Log("probe", sName, iTimes, iDelta)
+
+
+def Nothing():
+    return None
+
+
+def ImportTorps():
+    import Multiplayer.SpeciesToTorp
+
+
+def Methods(pClass, dFound):
+    for sName in dir(pClass):
+        dFound[sName] = 1
+    for pBase in pClass.__bases__:
+        Methods(pBase, dFound)
+
+
+def Sweep(sOf, pObject):
+    dNames = {}
+    Methods(pObject.__class__, dNames)
+    lNames = dNames.keys()
+    lNames.sort()
+    Log("probe-object", sOf, len(lNames))
+    for sName in lNames:
+        if string.find(sName, "Next") >= 0 or string.find(sName, "First") >= 0 or \
+           string.find(sName, "Prev") >= 0:
+            continue
+        if sName[:3] == "Get" or sName[:2] == "Is" or sName[:3] == "Has":
+            Probe(sOf + "." + sName, getattr(pObject, sName))
+        elif sName[:3] == "Set" and dNames.has_key("G" + sName[1:]):
+            try:
+                pValue = getattr(pObject, "G" + sName[1:])()
+            except:
+                continue
+            Probe(sOf + "." + sName, getattr(pObject, sName), (pValue,))
+
+
+def ProbeNone(pGame, pShip):
+    import sys
+    import Multiplayer.SpeciesToTorp
+    import Tactical.Projectiles.PhotonTorpedo
+    pPhoton = Tactical.Projectiles.PhotonTorpedo
+    Log("probe", "count at the start", sys.getrefcount(None))
+    Probe("a Python function that returns None", Nothing, (), 1000, 1)
+    Probe("App.TGColorA()", App.TGColorA, (), 1000, 1)
+    kColor = App.TGColorA()
+    Probe("TGColorA.SetRGBA", kColor.SetRGBA, (1.0, 0.5, 0.0, 1.0), 1000, 1)
+    Probe("import Multiplayer.SpeciesToTorp", ImportTorps, (), 1000, 1)
+    Probe("SpeciesToTorp.GetScriptFromSpecies(2)",
+          Multiplayer.SpeciesToTorp.GetScriptFromSpecies, (2,), 1000, 1)
+    Probe("SpeciesToTorp.GetScriptFromSpecies(0), which returns None",
+          Multiplayer.SpeciesToTorp.GetScriptFromSpecies, (0,), 1000, 1)
+    Probe("App.Torpedo_Create", App.Torpedo_Create, ("PhotonTorpedo",), 200, 1)
+    pTorp = App.Torpedo_Create("PhotonTorpedo")
+    Probe("PhotonTorpedo.Create(torp)", pPhoton.Create, (pTorp,), 200, 1)
+    Probe("torp.CreateTorpedoModel", pTorp.CreateTorpedoModel,
+          ("data/Textures/Tactical/TorpedoCore.tga", kColor, 0.2, 1.2,
+           "data/Textures/Tactical/TorpedoGlow.tga", kColor, 3.0, 0.3, 0.6,
+           "data/Textures/Tactical/TorpedoFlares.tga", kColor, 8, 0.7, 0.4), 200, 1)
+    for sName, pValue in (("SetDamage", 500.0), ("SetDamageRadiusFactor", 0.13),
+                          ("SetGuidanceLifetime", 6.0), ("SetMaxAngularAccel", 0.15),
+                          ("SetNetType", 2)):
+        Probe("torp." + sName, getattr(pTorp, sName), (pValue,), 1000, 1)
+    Probe("App.IsNull", App.IsNull, (pShip,), 1000, 1)
+    Probe("App.Game_GetCurrentGame", App.Game_GetCurrentGame, (), 1000, 1)
+    Probe("App.TGEvent_Create", App.TGEvent_Create, (), 1000, 1)
+    pEvent = App.TGEvent_Create()
+    Probe("TGEvent.SetEventType", pEvent.SetEventType, (App.ET_WEAPON_HIT,), 1000, 1)
+    Probe("TGEvent.SetDestination", pEvent.SetDestination, (pShip,), 1000, 1)
+    Probe("TGEvent.SetSource", pEvent.SetSource, (pShip,), 1000, 1)
+    Probe("App.g_kEventManager.AddEvent", App.g_kEventManager.AddEvent, (pEvent,), 1, 1)
+    lThings = [("ship", pShip), ("torp", pTorp), ("event", pEvent), ("color", kColor),
+               ("game", pGame), ("mpgame", App.MultiplayerGame_Cast(pGame)),
+               ("set", pShip.GetContainingSet()), ("network", App.g_kUtopiaModule.GetNetwork()),
+               ("utopia", App.g_kUtopiaModule), ("point", App.TGPoint3()),
+               ("manager", App.g_kEventManager), ("varmanager", App.g_kVarManager)]
+    for sName in ("GetImpulseEngineSubsystem", "GetWarpEngineSubsystem", "GetPhaserSystem",
+                  "GetTorpedoSystem", "GetPulseWeaponSystem", "GetTractorBeamSystem",
+                  "GetShieldSubsystem", "GetHull", "GetPowerSubsystem", "GetSensorSubsystem",
+                  "GetRepairSubsystem", "GetCloakingSubsystem"):
+        try:
+            lThings.append((sName[3:], getattr(pShip, sName)()))
+        except:
+            pass
+    for sOf, pObject in lThings:
+        if pObject is not None and hasattr(pObject, "__class__"):
+            try:
+                Sweep(sOf, pObject)
+            except:
+                Error()
+    Log("probe", "count at the end", sys.getrefcount(None))
+    Log("probe", "done", "")
 
 
 def Report():
