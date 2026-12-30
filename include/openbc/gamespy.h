@@ -105,4 +105,35 @@ void bc_gsmsalg(char *dst, const char *challenge,
  * bc_server_info_t.player_names[] before building a GameSpy response. */
 void bc_gamespy_sanitize_name(char *dst, size_t dst_size, const char *src);
 
+/* --- Reply rate limiting (security: reflection / amplification) ---
+ *
+ * A GameSpy query is a few bytes; the reply can be hundreds. An attacker who spoofs a
+ * victim's source address can make the server flood that victim with large replies, or
+ * use the server as a traffic amplifier. This bounds how many replies the server emits:
+ * a global ceiling per second so it can never be a high-volume reflector, and a
+ * per-source ceiling so no single address is flooded. The budgets are far above any
+ * real browser traffic (a browser refreshes a listing only every few seconds), so an
+ * ordinary query, and several players behind one address, are always answered. */
+#define BC_GAMESPY_RATE_SLOTS   64
+#define BC_GAMESPY_RATE_WINDOW_MS 1000   /* the budgets below are per this window */
+#define BC_GAMESPY_RATE_PER_IP   15      /* replies to one source a second */
+#define BC_GAMESPY_RATE_GLOBAL   120     /* replies to all sources a second */
+
+typedef struct {
+    u32 global_win;     /* start of the current one-second global window (ms) */
+    u16 global_count;   /* replies allowed so far this global window */
+    struct {
+        u32 ip;         /* source address (network order), direct-mapped by ip % SLOTS */
+        u32 win;        /* start of this source's current window (ms) */
+        u16 count;      /* replies to this source so far this window */
+    } ip[BC_GAMESPY_RATE_SLOTS];
+} bc_gamespy_rate_t;
+
+/* True if a reply to source `ip` is within budget, and counts it; false if it would go
+ * over the global or per-source ceiling (then nothing is counted, so a denied reply
+ * costs nothing). `now_ms` is the current time. A hash collision between two sources
+ * only resets the slot, which loosens the per-source limit -- it can never wrongly deny
+ * a legitimate query. */
+bool bc_gamespy_rate_allow(bc_gamespy_rate_t *r, u32 ip, u32 now_ms);
+
 #endif /* OPENBC_GAMESPY_H */

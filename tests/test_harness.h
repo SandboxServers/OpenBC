@@ -173,6 +173,18 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
     }
     bc_socket_close(&taken);
 
+    /* Start each run from a clean per-port log. The server opens its log file in
+     * append mode, so a second run of a test in the same folder would otherwise
+     * keep the first run's lines -- a test that counts log lines (e.g. torpedo
+     * hits) then reads a multiple of the real count. Removing it here makes every
+     * integration test idempotent in a reused directory. */
+    {
+        char log_path[256];
+        snprintf(log_path, sizeof(log_path), "server_test_%u%s.log", port,
+                 test_part_tag());
+        remove(log_path);
+    }
+
 #ifdef _WIN32
     char cmd[512];
     snprintf(cmd, sizeof(cmd),

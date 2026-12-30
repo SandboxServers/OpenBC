@@ -161,35 +161,49 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
     return sent;
 }
 
+/* A zero-length UDP datagram is a real datagram: recvfrom hands it back as 0 bytes,
+ * the same value every caller's "while (recv() > 0)" drain loop reads as "nothing
+ * left". One such datagram would therefore cut a receive pass short and leave real
+ * packets queued until the next pass -- an unauthenticated sender could interleave
+ * empty datagrams to throttle the server to about one real packet a pass. We drop
+ * empty datagrams here and read on, so the ambiguous 0 only ever means an empty
+ * socket. The count is bounded so a flood of empty datagrams still yields to the
+ * tick (and the per-pass receive cap bounds the rest). */
+#define BC_RECV_EMPTY_SKIP 4096
+
 int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
                    u8 *buf, int buf_size)
 {
     struct sockaddr_in addr;
 
+    for (int skipped = 0; skipped < BC_RECV_EMPTY_SKIP; skipped++) {
 #ifdef _WIN32
-    int addr_len = sizeof(addr);
-    int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
-                            (struct sockaddr *)&addr, &addr_len);
-    if (received == SOCKET_ERROR) {
-        int err = WSAGetLastError();
-        if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
-        return -1;
-    }
+        int addr_len = sizeof(addr);
+        int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
+                                (struct sockaddr *)&addr, &addr_len);
+        if (received == SOCKET_ERROR) {
+            int err = WSAGetLastError();
+            if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
+            return -1;
+        }
 #else
-    socklen_t addr_len = sizeof(addr);
-    int received = (int)recvfrom(sock->fd, (void *)buf, (size_t)buf_size, 0,
-                                 (struct sockaddr *)&addr, &addr_len);
-    if (received == -1) {
-        if (errno == EWOULDBLOCK || errno == ECONNRESET) return 0;
-        return -1;
-    }
+        socklen_t addr_len = sizeof(addr);
+        int received = (int)recvfrom(sock->fd, (void *)buf, (size_t)buf_size, 0,
+                                     (struct sockaddr *)&addr, &addr_len);
+        if (received == -1) {
+            if (errno == EWOULDBLOCK || errno == ECONNRESET) return 0;
+            return -1;
+        }
 #endif
+        if (received == 0) continue;    /* empty datagram: drop it, read the next */
 
-    if (from) {
-        from->ip = addr.sin_addr.s_addr;
-        from->port = addr.sin_port;
+        if (from) {
+            from->ip = addr.sin_addr.s_addr;
+            from->port = addr.sin_port;
+        }
+        return received;
     }
-    return received;
+    return 0;   /* drained a run of empty datagrams; yield, the socket is still hot */
 }
 
 bool bc_addr_equal(const bc_addr_t *a, const bc_addr_t *b)
