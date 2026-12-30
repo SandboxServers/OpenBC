@@ -107,17 +107,8 @@ def misshapen(name, rows):
             for n, row in enumerate(rows, 2) if None in row or None in row.values()]
 
 
-def proven_undrawn():
-    """The scenes of proven-undrawn.txt, those that read the same drawn and undrawn."""
-    with open(os.path.join(HOME, "proven-undrawn.txt"), encoding="utf-8") as f:
-        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
-
-
-def seen_undrawn_only(run, proven):
-    """Whether a run was flown undrawn on what is not proven to read the same so: it is
-    on record and closes nothing. A run of no scene is proven for nothing."""
-    name = field(run, "scene").partition(" ")[0]
-    return field(run, "screen") == "undrawn" and name not in proven
+proven_undrawn = validation_screen.proven_undrawn
+seen_undrawn_only = validation_screen.seen_undrawn_only
 
 
 def field(run, name):

@@ -402,6 +402,18 @@ def test_known_differences():
     assert not stock_controls.known_differences("controls")
 
 
+def test_nothing_is_excused_between_originals():
+    """A proof of one original run against another, as of a new pilot, reads no
+    difference of OpenBC's past."""
+    for calibrate, asked in ((True, 0), (False, 1)):
+        with mock.patch.object(stock_controls, "known_differences", return_value=[]) as known:
+            compare("controls", play("controls"), play("controls"), calibrate=calibrate,
+                    about=lambda i, c=calibrate: {"server": "stock" if c or i != 1 else "ours",
+                                                  "scene": scenes.name_of(
+                                                      "controls", scenes.SCENES["controls"][0])})
+        assert known.call_count == asked, (calibrate, known.call_count)
+
+
 def test_telemetry_is_asked_for_by_a_file():
     with tempfile.TemporaryDirectory() as folder:
         a = argparse.Namespace(bin=folder, out=os.path.join(folder, "run7"), build="abc",
@@ -1651,6 +1663,7 @@ def checks(verdicts, by_scene):
     test_systems()
     test_bot_seat()
     test_known_differences()
+    test_nothing_is_excused_between_originals()
     test_tractor_announced()
     test_orders_name_one_system()
     results.append(True)
