@@ -1520,6 +1520,22 @@ class NoMenu:
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    if sWhat == "bolts":
+        # What the torpedoes and bolts in flight are called here, and what they are.
+        dSeen = {}
+        for pShipOne in Ships(pShip)[:1]:
+            for pObject in pShipOne.GetContainingSet().GetClassObjectList(App.CT_TORPEDO):
+                pTorp = App.Torpedo_Cast(pObject)
+                if pTorp is None or App.IsNull(pTorp):
+                    continue
+                sName = str(pTorp.GetName())
+                sKey = "%s %s" % (sName[:1] == "~" and "named" or "plain", pTorp.GetModuleName())
+                dSeen[sKey] = dSeen.get(sKey, 0) + 1
+        lSeen = []
+        for sKey, iCount in dSeen.items():
+            lSeen.append("%s=%d" % (sKey, iCount))
+        Log("bolts", string.join(lSeen, ";"))
+        return "done"
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
