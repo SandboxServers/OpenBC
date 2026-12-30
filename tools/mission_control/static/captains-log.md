@@ -802,7 +802,7 @@ That may look like a poor report card for a server you can already play on. It's
 
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
 
-## pr 251 | open | 2026-12-30T01:05Z | Change the music
+## pr 251 | open | 2026-12-30T01:06Z | Change the music
 = The server can keep your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
 
 Remember the freeze from the full house? A captain on the bridge had seen it before, and named it on sight: the original's own music, checking more and more every time somebody else gets a new ship, until the game stands still.

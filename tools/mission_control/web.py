@@ -39,7 +39,8 @@ def part_of(text):
     return int(text) if text.isascii() and text.isdigit() and len(text) < 6 else None
 
 
-PATHS = re.compile(r'[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
+# The s:/ of https:// looks like a drive; only GitHub's addresses are let through for that, no other.
+PATHS = re.compile(r'(?!(?<=\bhttp)s://github\.com/)[A-Za-z]:[\\/][^\s"\'<>|]*|(?<![\w.])/(?:home|Users|mnt|tmp|var|opt)/[^\s"\'<>]*')
 
 
 def scrub(value):
