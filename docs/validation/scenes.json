@@ -38304,5 +38304,162 @@
      }
     ]
    }
+  ],
+  "nonerounds2": [
+   {
+    "version": 1,
+    "about": "One stock client among thirty-two captains: None's count across a round's end and a new round, being put out and coming again, and leaving by the menu. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 32,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 150,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host end",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "restart",
+      "watch": 5,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 60,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "rejoin",
+      "watch": 40,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 60,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "rejoin 25",
+      "watch": 60,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 60,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host cut Alpha",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 25,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "rejoin",
+      "watch": 40,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 80,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "host end",
+      "watch": 3,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "restart",
+      "watch": 5,
+      "answer": "sent",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 60,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ],
+    "menus": true
+   }
   ]
 }
