@@ -794,6 +794,7 @@ TEST(a_data_file_that_cannot_be_read_fails_the_load)
     put("build/unread/manifest.json", "{\"ships\":[\"a\"]}");
     put("build/unread/ships/a/ship.json", "{\"name\":\"a\",\"species_id\":1}");
     static bc_game_registry_t reg;
+    remove("build/unread/ships/a/serialization.json");     /* left by a run that stopped here */
     ASSERT(bc_registry_load_dir(&reg, "build/unread"));
     put("build/unread/ships/a/serialization.json", "[{\"part\":");
     ASSERT(!bc_registry_load_dir(&reg, "build/unread"));

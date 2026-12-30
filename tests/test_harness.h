@@ -261,8 +261,13 @@ static bool test_server_start(bc_test_server_t *srv, u16 port,
 #else
         usleep(100000);
 #endif
-        int got = bc_socket_recv(&probe, &from, resp, sizeof(resp));
-        if (got > 0) { ready = true; break; }
+        /* Only the server's own answer. A socket gets whatever is sent to its port, and
+         * ports come round again within minutes: a packet meant for whoever had it before
+         * passed for the answer, the client's one Connect went out before the server
+         * was listening, and was lost. */
+        while (!ready && bc_socket_recv(&probe, &from, resp, sizeof(resp)) > 0)
+            ready = from.ip == srv_addr.ip && from.port == srv_addr.port;
+        if (ready) break;
     }
     bc_socket_close(&probe);
 

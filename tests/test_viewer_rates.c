@@ -400,9 +400,12 @@ static int stood_still_ms(const char *path, long after, long from, long to)
     if (after > 0) fseek(f, after, SEEK_SET);
     while (fgets(line, sizeof(line), f)) {
         const char *said = strstr(line, "Late tick: ");
-        const long at = stamp_ms(line);
-        unsigned ms = 0;
-        if (!said || at < 0 || sscanf(said, "Late tick: %u ms", &ms) != 1) continue;
+        long at = stamp_ms(line);
+        unsigned ms = 0, ago = 0;
+        if (!said || at < 0 ||
+            sscanf(said, "Late tick: %u ms after the one before, begun %u ms ago", &ms, &ago) < 1)
+            continue;
+        at -= (long)ago;    /* the line is written when the tick's work is done */
         const long began = at - (long)ms > from ? at - (long)ms : from;
         const long within = (at < to ? at : to) - began - (long)(VR_TICK * 1000.0f);
         if (within > 0) stood += (int)within;
@@ -460,7 +463,7 @@ TEST(only_the_stalls_inside_the_count_are_excused)
     ASSERT(f != NULL);
     fputs("[00:00:01.000] [DEBUG] [tick] Late tick: 533 ms after the one before\n"  /* before */
           "[00:00:02.200] [DEBUG] [tick] Late tick: 433 ms after the one before\n"  /* 200 in */
-          "[00:00:05.000] [DEBUG] [tick] Late tick: 1033 ms after the one before\n" /* all in */
+          "[00:00:06.000] [DEBUG] [tick] Late tick: 1033 ms after the one before, begun 900 ms ago\n" /* all in */
           "[01:00:00.000] [INFO ] [tick] Long tick: 900000 us\n"
           "[00:00:12.100] [DEBUG] [tick] Late tick: 333 ms after the one before\n"  /* 233 in */
           "[00:00:12.600] [DEBUG] [tick] Late tick: 433 ms after the one before\n", /* after */

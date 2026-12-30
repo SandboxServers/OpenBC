@@ -79,8 +79,8 @@ def port_faults(sources, parts=PARTS):
         for what, number in NAMED.findall(text):
             used[what] = int(number)
         for what, number in list(used.items()):
-            for offset in re.findall(rf"\b{what}\s*\+\s*(\d+)", text):
-                used[f"{what} + {offset}"] = number + int(offset)
+            for offset in re.findall(rf"\b{what}\s*([+-])\s*(\d+)", text):
+                used[f"{what} {offset[0]} {offset[1]}"] = number + int("".join(offset))
         for number in re.findall(r"test_server_start\(&\w+,\s*(\d+)", text):
             used[number] = int(number)
         faults += [f"{name}: {what} is port {port}, which its first line does not claim"

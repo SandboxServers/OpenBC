@@ -255,7 +255,6 @@ Shield behavior during cloak transitions:
 1. When decloaking completes (ship fully visible), a **delayed re-enable** is scheduled
 2. The re-enable delay also equals ShieldDelay
 3. After the delay, the shield subsystem re-enables and begins recharging normally
-4. If any shield facing was at 0 HP, it is reset to 1.0 HP (minimum operational level)
 
 ### Summary
 
@@ -309,9 +308,8 @@ An OpenBC server implementation SHALL:
 6. **Recharge shields** using the power-driven formula with per-facing budgeting and overflow redistribution
 7. **Disable shields during cloaking** with the configurable ShieldDelay parameter
 8. **Preserve shield HP** through cloak/decloak cycles
-9. **Reset facing HP to 1.0** after decloaking if any facing was at 0
-10. **Serialize cloak state** (on/off) in StateUpdate flag 0x40
-11. **Serialize subsystem health** in StateUpdate flag 0x20 via the standard subsystem WriteState format
+9. **Serialize cloak state** (on/off) in StateUpdate flag 0x40
+10. **Serialize subsystem health** in StateUpdate flag 0x20 via the standard subsystem WriteState format
 
 ---
 
