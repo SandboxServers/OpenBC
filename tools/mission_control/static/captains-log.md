@@ -844,7 +844,7 @@ We also practiced leaving. Go, wait a minute, come back, and both servers take y
 
 > Two notes from the test range. Our flight recorder used to look away the moment a ship died. Now it watches the wreck until it's gone, as the original's record does. And the original itself doesn't fly quite the same on every computer, so we only call something a difference when both flights were flown on the same machine. It's only fair to blame the ship once you've ruled out the dock.
 
-## pr 253 | open | 2026-12-30T04:11Z | The shape of things
+## pr 253 | merged | 2026-12-30T04:56Z | The shape of things
 = Experimental, for people who play with mods: a modded ship now has its real hull on our server, so shots land where the ship actually is.
 
 Imagine fighting a ship you can only feel, not see. That was our server with a mod. It knew a ship's systems and roughly how big she was, but not her shape. So it aimed for the middle, and every torpedo ended up in the same unlucky compartment.
