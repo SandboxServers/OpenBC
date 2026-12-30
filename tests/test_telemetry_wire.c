@@ -56,7 +56,7 @@ static bool session(heard_t *heard)
     u8 buf[1200];
     memset(heard, 0, sizeof(*heard));
     srand(1);
-    if (!bc_net_init() || !bc_socket_open(&g_socket, WIRE_PORT)) return false;
+    if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), WIRE_PORT)) return false;
     bc_peers_init(&g_peers);
     g_peers.peers[0].state = PEER_LOBBY;
     g_peers.count = 1;
@@ -68,7 +68,7 @@ static bool session(heard_t *heard)
     memset(&g_player_ids, 0, sizeof(g_player_ids));
     /* both, before anything settles: that reads both */
     for (int i = 0; i < 2; i++)
-        if (!bc_socket_open(&g[i].sock, (u16)(WIRE_PORT + 1 + i))) return false;
+        if (!bc_socket_open_at(&g[i].sock, htonl(0x7F000001), (u16)(WIRE_PORT + 1 + i))) return false;
     for (int i = 0; i < 2; i++) {
         u8 ask[sizeof(connect)];
         memcpy(ask, connect, sizeof(ask));
