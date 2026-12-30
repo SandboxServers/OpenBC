@@ -31,7 +31,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Admission and identity](categories/admission-and-identity.md) |  |  | 11 | 2 |  | 10 |  | 23 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
-| [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  |  |  |  | 7 | 2 | 9 |
+| [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  |  |  |  | 8 | 1 | 9 |
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 4 | 2 | 7 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 23 | 51 | 4 | 1 | 210 | 58 | 347 |
+| **All** |  | 23 | 51 | 4 | 1 | 211 | 57 | 347 |
