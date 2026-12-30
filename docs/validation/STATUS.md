@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**76 of 344 checks are closed.** 849 runs are on record.
+**76 of 344 checks are closed.** 851 runs are on record.
 
 ## By milestone
 
@@ -363,8 +363,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| m0a3-halfway30 | JOIN-02 | 2026-12-29 | 53602b3 | Matched | 30 s later the list has one player but the seat is still refused |
-| m0a3-halfway45 | JOIN-02 | 2026-12-29 | 53602b3 | Matched | 45 s later the seat is taken |
 | m0j3-join2 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as TDM 0/8, joined, took a ship |
 | m0j3-join3 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as UVN 0/8, joined, took a ship |
 | m0j3-join5 | HOST-07 | 2026-12-29 | 53602b3 | Matched | listed as DEF 0/8, joined, took a ship |
@@ -383,3 +381,5 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | jn1-rejoin | JOIN-12 | 2026-12-29 | 53602b3 | Different | original: 2 of 3 tries got back to a ship, each then refusing the newcomer Too many players; 1 did not; 2 crashes; ours: back in 6 s, ship accepted and seen by the second player |
 | jn2-rejoin | JOIN-12 | 2026-12-29 | 53602b3 | Different | original: 3 of 3 got back (27 to 60 s); the newcomer was refused Too many players twice and saw the ship once; 1 crash; ours: back in 6 s, ship accepted and seen by the second player |
 | jn3-rejoin | JOIN-12 | 2026-12-29 | 53602b3 | Different | original: none of 3 tries got back to a ship; 2 crashes; ours: back in 6 s, ship accepted and seen by the second player |
+| lab05-main-e283e1d | LAB-05 | 2026-12-30 | e283e1d | Different | three more replays of ours, held against the same three of the original: the same three differences at 32.0, 34.3 and 36.2 s; one more message to each player, mission start, sent on purpose |
+| lab11-loaded-e283e1d | LAB-11 | 2026-12-30 | none, original only | Inconclusive | current tools, three runs beside other sessions' games: 18 torpedo intervals 30.02 to 31.04 s, the original host saw 34 shots in each, cannon pulses in the same places; one undrawn try fired each tube once only |

@@ -1,6 +1,6 @@
 # One sitting for LAB-04 and LAB-06
 
-About 20 minutes, of which you are needed for some 12. In this order, since LAB-04 wants a
+About 30 minutes, of which you are needed for some 12. In this order, since LAB-04 wants a
 freshly started PC and nothing else running. Both parts are one script each; they run from a
 frozen copy of `main` with its own programs (`build-win\sitting` in the lab folder) and do
 not touch your own game installations.
@@ -70,7 +70,8 @@ in as a client is recorded. Missing is what a host sees. Press **Win+PrtScn** at
     - Use its button for the next round. *Photo 12:* what you are asked then.
 11. Quit the game, then press Enter in the PowerShell window. It stops the bot and says how
     many photos it kept.
-12. Say that you are done, and add anything that struck you: a greyed option, a value that
+12. The script then times shots for LAB-11 on the quiet PC, about 10 minutes, unattended.
+    When it prints `Done`, say that you are done, and add anything that struck you: a greyed option, a value that
     was not remembered, something that needed another choice first.
 
 No password is needed.
