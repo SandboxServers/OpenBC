@@ -38,6 +38,7 @@ static const char *const FILES[] = {
 #define COUNT(a) (int)(sizeof(a) / sizeof((a)[0]))
 
 static char g_why[700];
+static const char *g_missing;                   /* one of FILES that is not there */
 
 static bool put(const char *path, const void *data, size_t len, char more)
 {
@@ -68,6 +69,7 @@ static bool starts(const char *changed, bool list, bool any)
         snprintf(path, sizeof(path), GAME "/scripts/%s", FILES[i]);
         made &= put(path, SCRIPT, sizeof(SCRIPT),
                     changed && strcmp(changed, FILES[i]) == 0 ? 'x' : '\0');
+        if (g_missing && !strcmp(g_missing, FILES[i])) remove(path);
     }
     script_sha256(text, (size_t)n, hash);
     n += snprintf(text + n, sizeof(text) - (size_t)n, "end\t%s\n", hash);
@@ -114,6 +116,16 @@ TEST(without_the_list_nothing_starts)
     ASSERT(strstr(g_why, "without --scripts") != NULL);     /* and what to do about it */
 }
 
+/* The packages it would be in are there, and are not taken for it. */
+TEST(a_weapon_without_its_script_stops_the_start)
+{
+    g_missing = "Tactical/Projectiles/Pebble.pyc";
+    bool one = starts(NULL, true, false), any = starts(NULL, true, true);
+    g_missing = NULL;
+    ASSERT(!one && !any);
+    ASSERT(strstr(g_why, "Tactical.Projectiles.Pebble") != NULL);
+}
+
 TEST(a_folder_that_is_no_game_is_named)
 {
     ASSERT(!bc_scripts_open("test_server_scripts_nowhere", LIST, true, g_why, sizeof(g_why)));
@@ -125,5 +137,6 @@ TEST_MAIN_BEGIN()
     RUN(one_changed_script_stops_the_start_and_is_named);
     RUN(unknown_scripts_are_taken_only_when_asked_for);
     RUN(without_the_list_nothing_starts);
+    RUN(a_weapon_without_its_script_stops_the_start);
     RUN(a_folder_that_is_no_game_is_named);
 TEST_MAIN_END()

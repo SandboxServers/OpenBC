@@ -194,6 +194,48 @@ TEST(exceptions)
     ASSERT(starts("assert 1 == 2, 'no'\n", "AssertionError: no"));
 }
 
+TEST(as_python_1_5_has_it)
+{
+    ASSERT(same("r = '%*d|%-*d|%.*f|%5c|%-3c|%c' % (-5, 1, 4, 2, -2, 2.5, 65, 'b', 'c')\n",
+                "'1|2   |2|    A|b  |c'"));
+    ASSERT(same("r = filter(None, 'abc'), filter(lambda c: c != 'b', 'abc'), filter(None, '')\n",
+                "('abc', 'ac', '')"));
+    /* dictionaries: by the smallest key that differs */
+    ASSERT(same("r = cmp({1: 1}, {2: 2}), cmp({2: 2}, {1: 1}), cmp({1: 0, 2: 1}, {1: 5, 2: 0}), "
+                "cmp({2: 1, 1: 0}, {1: 5, 2: 0}), cmp({1: 0, 2: 1}, {2: 1, 1: 0}), cmp({}, {})\n",
+                "(-1, 1, -1, -1, 0, 0)"));
+    ASSERT(same("r = cmp({1: 2, 3: 4}, {1: 2, 3: 5}), cmp({9: 9}, {1: 1, 2: 2})\n", "(-1, -1)"));
+    /* one that empties the other while it is compared */
+    ASSERT(same("d = {}\ne = {}\nclass K:\n\tdef __cmp__(self, o):\n\t\td.clear()\n\t\te.clear()\n\t\treturn 1\n"
+                "d[1] = K()\ne[1] = K()\ncmp(d, e)\nr = len(d)\n", "0"));
+    /* the first that fails ends it */
+    ASSERT(same("n = []\nclass K:\n\tdef __nonzero__(self):\n\t\tn.append(1)\n\t\traise ValueError\n"
+                "try: filter(None, [K(), K(), K()])\nexcept ValueError: pass\nr = len(n)\n", "1"));
+}
+
+/* A bare raise: what was caught last, in this function, until it returns. */
+TEST(raised_again)
+{
+    ASSERT(starts("try:\n\traise ValueError, 'first'\nexcept:\n\traise\n", "ValueError: first"));
+    ASSERT(same("try:\n\ttry:\n\t\traise 'own', 7\n\texcept 'own':\n\t\traise\nexcept 'own', v:\n\tr = v\n", "7"));
+    /* one caught within: it is the last */
+    ASSERT(starts("try:\n\traise ValueError, 'first'\nexcept:\n\ttry:\n\t\traise KeyError, 'second'\n"
+                  "\texcept KeyError: pass\n\traise\n", "KeyError: second"));
+    /* but not one that a function called from there caught */
+    ASSERT(starts("def f():\n\ttry:\n\t\traise KeyError, 'second'\n\texcept KeyError: pass\n"
+                  "try:\n\traise ValueError, 'first'\nexcept:\n\tf()\n\traise\n", "ValueError: first"));
+    ASSERT(starts("raise\n", "TypeError"));
+}
+
+/* Found by fuzzing: a thing that takes itself out of the dictionary while it is shown. */
+TEST(a_dictionary_changed_while_it_is_shown)
+{
+    ASSERT(same("d = {}\nclass K:\n\tdef __repr__(self):\n\t\tdel d[self]\n\t\treturn 'k'\n"
+                "d[K()] = 5\nr = repr(d), len(d)\n", "('{k: 5}', 0)"));
+    ASSERT(same("d = {}\nclass K:\n\tdef __repr__(self):\n\t\td.clear()\n\t\treturn 'k'\n"
+                "d[K()] = 5\nd[1] = 2\nr = repr(d)\n", "'{k: 5}'"));
+}
+
 TEST(classes)
 {
     ASSERT(same("class A:\n\t'doc'\n\tn = 1\n\tdef __init__(self, x): self.x = x\n\tdef get(self): return self.x + self.n\nclass B(A):\n\tn = 10\n\tdef get(self): return A.get(self) * 2\nb = B(5)\nf = b.get\nr = f(), A(1).get(), A.__doc__, isinstance(b, A), hasattr(b, 'q'), getattr(b, 'q', 3)\n",
@@ -314,6 +356,51 @@ TEST(modules)
     py_free(vm);
 }
 
+TEST(a_module_named_in_from_is_loaded)
+{
+    static const char *const MAINS[] = {
+        "from pack import leaf\nr = leaf.v\n", "def f():\n\tfrom pack import leaf\n\treturn leaf.v\nr = f()\n",
+        "m = __import__('pack', {}, {}, ['leaf'])\nr = m.leaf.v\n",
+        "import pack\nfrom pack import leaf, other\nr = leaf.v + other - 1\n",
+    };
+    for (int i = 0; i < 4; i++) {
+        g_file_count = 0;
+        has("pack/__init__.py", "other = 1\n");
+        has("pack/leaf.py", "v = 5\n");
+        has("pack/worse.py", "raise 'from within'\n");
+        has("main.py", MAINS[i]);
+        has("none.py", "from pack import nothing\n");
+        has("bad.py", "from pack import worse\n");
+        py_vm *vm = fresh(0, 0);
+        py_val m, r;
+        if (!py_import(vm, "main", &m)) printf("%s\n", py_error(vm));
+        ASSERT(py_get(vm, m, "r", &r) && r.u.i == 5);
+        ASSERT(!py_import(vm, "none", &m) && strstr(py_error(vm), "cannot import name nothing"));
+        ASSERT(!py_import(vm, "bad", &m) && strstr(py_error(vm), "from within"));
+        py_free(vm);
+    }
+}
+
+/* Half loaded: as in Python 1.5 one that raised is there for the next import. One that a
+ * limit of the runner's ended is not: it is loaded from the start again. */
+TEST(a_module_that_did_not_load)
+{
+    g_file_count = 0;
+    has("half.py", "v = 1\nraise 'halfway'\n");
+    has("main.py", "try: import half\nexcept 'halfway': pass\nimport half\nr = half.v\n");
+    has("long.py", "v = 1\nfor i in range(20000): pass\nw = 2\n");
+    has("asks.py", "import long\nr = long.w\n");
+    py_vm *vm = fresh(0, 0);
+    py_val m, r;
+    ASSERT(py_import(vm, "main", &m) && py_get(vm, m, "r", &r) && r.u.i == 1);
+    py_budget(vm, 10000);
+    ASSERT(!py_import(vm, "asks", &m) && strstr(py_error(vm), "too long"));
+    ASSERT(!py_import(vm, "long", &m) && strstr(py_error(vm), "too long"));
+    py_budget(vm, 1000000);
+    ASSERT(py_import(vm, "asks", &m) && py_get(vm, m, "r", &r) && r.u.i == 2);
+    py_free(vm);
+}
+
 /* A compiled file counts only if it was made of the source beside it, as in the game. */
 static size_t compiled(const char *source, u32 stamp, char *out, size_t room);
 TEST(compiled_or_source)
@@ -418,6 +505,7 @@ static int go(bool any, int *unknown)
     const int starts = g_disk[6].path && !strcmp(g_disk[6].path, "pack/Pebble 1.pyc") ? 2 : 1;
     MAKE_DIR(GAME);
     MAKE_DIR(GAME "/pack");
+    MAKE_DIR(GAME "/PACK");                     /* the same one on some systems */
     for (int i = 0; i < 8; i++)
         if (g_disk[i].path && g_disk[i].there) write_out(g_disk[i].path, g_disk[i].text, g_disk[i].len);
     script_files *f = script_files_open(GAME, LIST, START, starts, any, g_why, sizeof(g_why));
@@ -428,6 +516,7 @@ static int go(bool any, int *unknown)
         remove(full);
     }
     DROP_DIR(GAME "/pack");
+    DROP_DIR(GAME "/PACK");
     DROP_DIR(GAME);
     if (!f) return 0;
     if (unknown) *unknown = script_files_unknown(f);
@@ -508,6 +597,25 @@ TEST(a_file_put_beside_the_known_ones_is_not_run)
     disk("late.pyc")->there = false;            /* one that is asked for only later */
     ASSERT_EQ_INT(go(false, NULL), -1);
     ASSERT(strstr(g_why, "No module named late"));
+}
+
+/* The game does not mind it, on any system: neither for a file nor for a folder. */
+TEST(the_case_of_a_files_name_is_nothing)
+{
+    static const char *const AS[][2] = {
+        { "late.pyc", "LATE.pyc" }, { "pack/one.pyc", "pack/One.PYC" }, { "pack/two.pyc", "PACK/tWo.pyc" },
+    };
+    for (int i = 0; i < 3; i++) {
+        start_over();
+        on_disk *d = disk(AS[i][0]);
+        d->path = AS[i][1];
+        int gave = go(false, NULL);
+        if (gave != 42) printf("%s: %s\n", d->path, g_why);
+        ASSERT_EQ_INT(gave, 42);
+        d->text[d->len - 1] ^= 1;               /* and it is looked at */
+        ASSERT_EQ_INT(go(false, NULL), 0);
+        ASSERT(strstr(g_why, "is changed"));
+    }
 }
 
 /* As mods name their projectiles; nothing but the list of projectiles speaks of it. */
@@ -656,6 +764,38 @@ TEST(scripts_that_mean_harm)
     ASSERT(g_printed > 0 && g_printed < 20000);
 }
 
+/* Reading a compiled file is paid for like running it: its check needs sixteen times the
+ * room of the code, and goes through it. */
+TEST(the_check_of_a_compiled_file_is_paid_for)
+{
+    enum { CODE = 400000 };
+    static char made[CODE + 200];
+    static const u8 BEFORE[] = { 0x99, 0x4e, '\r', '\n', 0, 0, 0, 0, 'c', 0, 0, 0, 0, 1, 0, 0, 0, 's' };
+    static const u8 AFTER[] = { 100, 0, 0, 83,          /* return None */
+        '(', 1, 0, 0, 0, 'N', '(', 0, 0, 0, 0, '(', 0, 0, 0, 0, 's', 1, 0, 0, 0, 'f',
+        's', 1, 0, 0, 0, 'm', 1, 0, 's', 0, 0, 0, 0 };
+    size_t n = sizeof(BEFORE);
+    memcpy(made, BEFORE, n);
+    for (int i = 0; i < 4; i++) made[n++] = (char)((CODE + 4) >> (8 * i));
+    memset(made + n, 72, CODE);                         /* print nothing, so many times */
+    n += CODE;
+    memcpy(made + n, AFTER, sizeof(AFTER));
+    n += sizeof(AFTER);
+    for (int little = 0; little < 2; little++) {        /* memory, then steps */
+        g_file_count = 0;
+        g_files[g_file_count++] = (file){ "main.pyc", made, n, 9 };
+        has("fine.py", "r = 3\n");
+        py_vm *vm = fresh(little ? 300000 : 10000000, little ? 0 : 4 * 1024 * 1024);
+        py_val m;
+        ASSERT(!py_import(vm, "main", &m));
+        ASSERT(strstr(py_error(vm), little ? "too long" : "too much memory"));
+        ASSERT(!strstr(py_error(vm), "<-"));            /* before any of it ran */
+        ASSERT(py_memory(vm) < 1024 * 1024);            /* all of it given back */
+        ASSERT(py_import(vm, "fine", &m));
+        py_free(vm);
+    }
+}
+
 /* The steps of one line, after some that make what it needs; 0: it was stopped by them. */
 static u32 cost(const char *before, const char *line)
 {
@@ -685,6 +825,7 @@ TEST(no_step_does_much_for_nothing)
         { "import many\nd = many.__dict__\nfor i in range(20000): d['_%d' % i] = i",
           "from many import *", 5000 },
         { "t = (0,) * 100000", "filter(None, t)", 100000 },
+        { "l = [0] * 200000\nwhile l: l.pop()\nm = [0] * 100000", "l.extend(m)", 20000 },
         { "t = (0,) * 100000", "map(callable, t)", 200000 },
         { "l = [1] * 10000", "l.sort(isinstance)", 10000 },
         { "t = ('x',)\nfor i in range(20000): t = (t,)", "try: raise t\n\texcept: pass", 20000 },
@@ -1116,20 +1257,27 @@ TEST_MAIN_BEGIN()
     RUN(text_and_lists);
     RUN(ways_through);
     RUN(exceptions);
+    RUN(as_python_1_5_has_it);
+    RUN(raised_again);
+    RUN(a_dictionary_changed_while_it_is_shown);
     RUN(classes);
     RUN(the_rest_of_the_library);
     RUN(modules);
+    RUN(a_module_named_in_from_is_loaded);
+    RUN(a_module_that_did_not_load);
     RUN(compiled_or_source);
     RUN(the_server_takes_no_source);
     RUN(hashes);
     RUN(known_files_are_run_and_no_others);
     RUN(a_file_put_beside_the_known_ones_is_not_run);
+    RUN(the_case_of_a_files_name_is_nothing);
     RUN(a_script_can_have_a_space_in_its_name);
     RUN(unknown_files_are_run_only_when_asked_for);
     RUN(a_source_without_its_compiled_file_is_not_run);
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);
     RUN(scripts_that_mean_harm);
+    RUN(the_check_of_a_compiled_file_is_paid_for);
     RUN(no_step_does_much_for_nothing);
     RUN(memory_is_given_back);
     RUN(things_of_the_host);

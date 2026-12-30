@@ -25,11 +25,15 @@ MOST_BLOCKS = 100_000
 MOST_NAME = 4096
 MOST_DEEP = 64                  # nodes in nodes
 MOST_TRIANGLES = 1_000_000      # of the whole ship
+MOST_POINTS = 3_000_000         # likewise, each part's own
 MOST = 1e12                     # of any number: a part may be drawn large and shrunk
 MOST_FAR = 10_000.0             # from the middle, of the game: a starbase has 250
 MOST_FILLED = 1 << 17           # cells the server has room for (BC_HULL_MAX_POINTS)
 HEADER = b"NetImmerse File Format, Version 3.1\n"
+MOST_LINKS = 1_000_000          # from one block to another, in the whole file
+MOST_WORK = 10_000_000          # pieces of triangles looked at, to fill the cells
 KIND = re.compile(rb"Ni[A-Za-z]{1,60}")
+MARK = re.compile(rb"Ni|End Of File|Top Level Object")      # what a block can begin with
 
 Part = collections.namedtuple("Part", "place turn scale inside mesh")
 
@@ -41,6 +45,7 @@ class NotAModel(Exception):
 class _File:
     def __init__(self, data):
         self.data, self.at = data, 0
+        self.linked = self.pointed = self.drawn = 0     # links, points, triangles so far
 
     def take(self, count, size=1):
         """Where so many things of that size start, once it is known that they are there."""
@@ -68,18 +73,21 @@ class _File:
 
     def links(self):
         count = self.number()
-        return struct.unpack_from(f"<{count}I", self.data, self.take(count, 4))
+        start = self.take(count, 4)
+        self.linked += count
+        if self.linked > MOST_LINKS:
+            raise NotAModel(f"its blocks have more than {MOST_LINKS} links")
+        return struct.unpack_from(f"<{count}I", self.data, start)
 
     def next_block(self):
         """To the next block, over one whose contents are of no use here. A block begins
         with the length of its kind's name and the name."""
         at = self.at
         while True:
-            at = min((x for x in (self.data.find(w, at) for w in
-                                  (b"Ni", b"End Of File", b"Top Level Object")) if x >= 0),
-                     default=-1)
-            if at < 0:
+            mark = MARK.search(self.data, at)
+            if not mark:
                 raise NotAModel("it has no end")
+            at = mark.start()
             if at - 4 >= self.at:
                 size = struct.unpack_from("<I", self.data, at - 4)[0]
                 word = self.data[at:at + size] if size <= 64 else b""
@@ -107,6 +115,9 @@ def _mesh(f):
     count = f.number("<H")
     points = []
     if f.number():
+        f.pointed += count
+        if f.pointed > MOST_POINTS:
+            raise NotAModel(f"it has more than {MOST_POINTS} points")
         flat = f.reals(3 * count)
         points = list(zip(flat[::3], flat[1::3], flat[2::3]))
     if f.number():
@@ -120,6 +131,9 @@ def _mesh(f):
     triangles = f.number("<H")
     f.number()
     start = f.take(triangles, 6)
+    f.drawn += triangles
+    if f.drawn > MOST_TRIANGLES:
+        raise NotAModel(f"it has more than {MOST_TRIANGLES} triangles")
     corners = struct.unpack_from(f"<{3 * triangles}H", f.data, start)
     if corners and max(corners) >= len(points):
         raise NotAModel("a triangle has a corner that is not there")
@@ -169,15 +183,19 @@ def triangles_of(data):
         if not f.at:
             raise NotAModel("it ends in its first lines")
     parts, meshes, tops = _blocks(f)
-    found, todo, visits = [], [(n, (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1), 1.0, 0)
-                               for n in tops], 0
+    found, todo, visits, placed = [], [(n, (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1), 1.0, 0)
+                                       for n in tops], 0, 0
     while todo:
         number, place, turn, scale, deep = todo.pop()
+        visits += 1
         part = parts.get(number)
         if not part:                                # a light, or a thing not drawn as a mesh
+            if visits > MOST_BLOCKS:
+                raise NotAModel("its parts hold each other")
             continue
-        visits += 1
-        if deep > MOST_DEEP or visits > MOST_BLOCKS:
+        # Those still to come count before they are written down: parts that hold each
+        # other a hundred times over would fill the memory first.
+        if deep > MOST_DEEP or visits + len(todo) + len(part.inside) > MOST_BLOCKS:
             raise NotAModel("its parts hold each other")
         place = tuple(place[a] + scale * sum(turn[3 * a + b] * part.place[b] for b in range(3))
                       for a in range(3))
@@ -190,8 +208,11 @@ def triangles_of(data):
         if part.mesh not in meshes:
             raise NotAModel("a part has no mesh")
         points, corners = meshes[part.mesh]
+        placed += len(points)                       # one mesh can be in it many times
         if len(found) + len(corners) > MOST_TRIANGLES:
             raise NotAModel(f"it has more than {MOST_TRIANGLES} triangles")
+        if placed > MOST_POINTS:
+            raise NotAModel(f"it has more than {MOST_POINTS} points")
         there = [tuple(UNIT * (place[a] + scale * sum(turn[3 * a + b] * p[b]
                                                       for b in range(3)))
                        for a in range(3)) for p in points]
@@ -230,14 +251,20 @@ def _span(shape, axis, cells):
 def filled(triangles, low, high, cells=CELLS):
     """{cell: a point of the hull in it, from 0 to 1 along each side}"""
     side = [(high[a] - low[a]) / cells[a] for a in range(3)]
-    found = {}
+    found, work = {}, 0
     for corners in triangles:
         whole = [tuple((p[a] - low[a]) / side[a] for a in range(3)) for p in corners]
         for z in _span(whole, 2, cells):
             slab = _cut(whole, 2, z, z + 1)
-            for y in _span(slab, 1, cells) if slab else ():
+            rows = _span(slab, 1, cells) if slab else ()
+            work += 1 + len(rows)
+            if work > MOST_WORK:
+                raise NotAModel("its triangles are too many and too large")
+            for y in rows:
                 row = _cut(slab, 1, y, y + 1)
-                for x in _span(row, 0, cells) if row else ():
+                columns = _span(row, 0, cells) if row else ()
+                work += len(columns)
+                for x in columns:
                     if (x, y, z) in found:
                         continue
                     bit = _cut(row, 0, x, x + 1)

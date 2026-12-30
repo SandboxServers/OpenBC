@@ -145,6 +145,7 @@ bool pyi_hash(py_vm *vm, py_val k, u32 *hash)
         return true;
     case PY_INT:  *hash = (u32)k.u.i * 2654435761u; return true;
     case PY_NONE: *hash = 7; return true;
+    case PY_NULL: py_raise(vm, "SystemError", "no value"); return false;
     case PY_TUPLE:
         if (vm->nesting >= PY_NESTING) { py_raise(vm, "RuntimeError", "nested too deep"); return false; }
         vm->nesting++;
@@ -374,10 +375,15 @@ void pyi_collect(py_vm *vm, py_val result)
 void pyi_free_files(py_vm *vm)
 {
     for (int i = 0; i < 2; i++) { free(vm->file[i]); vm->file[i] = NULL; }
+    free(vm->scratch);
+    vm->bytes -= vm->scratch_size;
+    vm->scratch = NULL;
+    vm->scratch_size = 0;
 }
 
 void pyi_free_all(py_vm *vm)
 {
+    pyi_free_files(vm);
     while (vm->all) {
         py_obj *o = vm->all;
         vm->all = o->next;
@@ -397,6 +403,19 @@ const char *pyi_kind(py_val v)
 }
 
 static int sign(double d) { return d < 0 ? -1 : d > 0; }
+
+/* The smallest key whose value in the other dictionary is another, or that is not there. */
+static py_entry first_other(py_vm *vm, const py_dict *d, py_dict *other)
+{
+    py_entry least = { .key = NUL, .value = NUL };
+    for (int i = 0; !vm->exc.kind && i < d->used; i++) {
+        const py_entry e = d->e[i];             /* comparing can run code that changes it */
+        if (!e.key.kind || (least.key.kind && pyi_cmp(vm, e.key, least.key) > 0)) continue;
+        py_val o = pyi_find(vm, other, e.key);
+        if (!o.kind || pyi_cmp(vm, e.value, o) != 0) least = e;
+    }
+    return least;
+}
 
 int pyi_cmp(py_vm *vm, py_val a, py_val b)
 {
@@ -446,10 +465,11 @@ int pyi_cmp(py_vm *vm, py_val a, py_val b)
         if (vm->nesting >= PY_NESTING) { py_raise(vm, "RuntimeError", "nested too deep"); return 0; }
         vm->nesting++;
         int d = 0;
-        for (int i = 0; !d && !vm->exc.kind && i < x->used; i++) {
-            if (!x->e[i].key.kind) continue;
-            py_val other = pyi_find(vm, y, x->e[i].key);
-            d = other.kind ? pyi_cmp(vm, x->e[i].value, other) : 1;
+        const py_entry p = first_other(vm, x, y);
+        if (p.key.kind && !vm->exc.kind) {
+            const py_entry q = first_other(vm, y, x);
+            d = !q.key.kind ? 1 : pyi_cmp(vm, p.key, q.key);
+            if (!d && q.key.kind) d = pyi_cmp(vm, p.value, q.value);
         }
         vm->nesting--;
         return d;
@@ -528,8 +548,8 @@ static bool show(py_vm *vm, text *t, py_val v, bool plain)
     case PY_FLOAT:
         pyi_work(vm, 1280);
         snprintf(buf, sizeof(buf), "%.12g", v.u.f);     /* 1.5 shows a float so both ways */
-        if (!strpbrk(buf, ".eEnN")) strcat(buf, ".0");
         puts_to(vm, t, buf);
+        if (!strpbrk(buf, ".eEnN")) puts_to(vm, t, ".0");
         return true;
     case PY_STR: {
         if (plain) { put(vm, t, STR(v)->s, STR(v)->len); return true; }
@@ -566,12 +586,14 @@ static bool show(py_vm *vm, text *t, py_val v, bool plain)
         puts_to(vm, t, "{");
         vm->nesting++;
         for (int i = 0; i < DICT(v)->used; i++) {
-            if (!DICT(v)->e[i].key.kind) continue;
+            /* Both now: showing the key can run code that takes them out. */
+            const py_val key = DICT(v)->e[i].key, value = DICT(v)->e[i].value;
+            if (!key.kind) continue;
             if (!first) puts_to(vm, t, ", ");
             first = false;
-            bool ok = show(vm, t, DICT(v)->e[i].key, false);
+            bool ok = show(vm, t, key, false);
             puts_to(vm, t, ": ");
-            if (!ok || i >= DICT(v)->used || !show(vm, t, DICT(v)->e[i].value, false)) {
+            if (!ok || !show(vm, t, value, false)) {
                 vm->nesting--;
                 return false;
             }

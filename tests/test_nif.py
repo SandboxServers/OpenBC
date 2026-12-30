@@ -5,6 +5,8 @@ import re
 import struct
 import sys
 import tempfile
+import time
+import tracemalloc
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -140,6 +142,38 @@ def test_a_cut_or_changed_file_never_does_harm():
             except nif.NotAModel:
                 pass
     assert taken
+
+
+def with_limit(name, value, data):
+    was = getattr(nif, name)
+    setattr(nif, name, value)
+    try:
+        hull(data)
+    except nif.NotAModel as e:
+        return str(e)
+    finally:
+        setattr(nif, name, was)
+    raise AssertionError(f"it was taken with {name} at {value}")
+
+
+def test_a_small_file_cannot_ask_for_much():
+    # Parts that hold themselves thousands of times: known before they are written down
+    tracemalloc.start()
+    refused(model(node(1, *[1] * 10000)))
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert most < 30_000_000, most
+    # Nor can one that holds what is not there, thousands of times
+    refused(model(node(1, *[2] * 2000), node(2, *[99] * 2000), shape(3, 4), mesh(4)))
+    # Beginnings of blocks that are none: gone through once, not once for each
+    start = time.process_time()
+    refused(model(block(b"NiSomethingElse", 1, b"Ni" * 500_000))[:-15])
+    assert time.process_time() - start < 5
+    assert "links" in with_limit("MOST_LINKS", 1, model(node(1, 2, 2), shape(2, 3), mesh(3)))
+    assert "points" in with_limit("MOST_POINTS", 20, model(
+        node(1, 2, 4, 5), shape(2, 3), shape(4, 3), shape(5, 3), mesh(3)))
+    assert "triangles" in with_limit("MOST_TRIANGLES", 11, GOOD)
+    assert "too large" in with_limit("MOST_WORK", 100, GOOD)
 
 
 def test_the_server_has_room_for_it():

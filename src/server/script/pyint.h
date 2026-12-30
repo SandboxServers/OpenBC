@@ -28,7 +28,7 @@ typedef struct { py_obj h; py_string *name; py_seq *bases; py_dict *dict; int de
 typedef struct { py_obj h; py_class *cls; py_dict *dict; } py_instance;
 typedef struct { py_obj h; py_func *func; py_val self; py_class *cls; } py_method;
 typedef struct { py_obj h; const char *name; py_fn fn; py_val self; } py_nativef;
-typedef struct { py_obj h; py_string *name; py_dict *dict; const py_type *type; } py_mod;
+typedef struct { py_obj h; py_string *name; py_dict *dict; const py_type *type; bool loading; } py_mod;
 typedef struct { py_obj h; const py_type *type; i32 id, more; } py_hostobj;
 
 enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
@@ -50,9 +50,12 @@ struct py_vm {
     py_val *stack;
     int top, depth, nesting;
     py_val exc, exc_value;                      /* PY_NULL: none */
+    py_val caught, caught_value;                /* what a bare raise raises again */
     char trace[512];                            /* where the exception came through */
     char error[1024];
     char *file[2];                              /* the host's, given back if a call ends here */
+    void *scratch;                              /* of pyi_check, given back likewise */
+    size_t scratch_size;
     size_t said;
     jmp_buf out;                                /* of the call from outside */
     bool inside;
@@ -93,7 +96,7 @@ py_val     pyi_named(py_vm *vm, py_dict *d, const char *name);
 void       pyi_name(py_vm *vm, py_dict *d, const char *name, py_val value);
 void       pyi_collect(py_vm *vm, py_val result);
 void       pyi_free_all(py_vm *vm);
-void       pyi_free_files(py_vm *vm);
+void       pyi_free_files(py_vm *vm);          /* and the scratch */
 const char *pyi_kind(py_val v);
 int        pyi_cmp(py_vm *vm, py_val a, py_val b);      /* look at vm->exc after it */
 py_string *pyi_repr(py_vm *vm, py_val v, bool plain);   /* plain: str(); NULL: raised */
@@ -115,10 +118,12 @@ void   pyi_builtins(py_vm *vm);
 py_val pyi_type_attr(py_vm *vm, py_val of, const char *name);   /* of lists and dicts */
 py_val pyi_format(py_vm *vm, py_val fmt, py_val args);
 py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last);
+bool   pyi_submodule(py_vm *vm, py_val package, py_val name);   /* false: raised */
+void   pyi_forget_unloaded(py_vm *vm);                  /* modules whose loading was stopped */
 bool   pyi_is_name(const char *s);                      /* that a module can have */
 
 /* pyread.c. NULL: raised. */
-bool     pyi_check(const py_code *c, int *stack);       /* the whole of it, before it runs */
+bool     pyi_check(py_vm *vm, const py_code *c, int *stack);       /* the whole of it, before it runs */
 py_code *pyi_unmarshal(py_vm *vm, const char *data, size_t len);
 
 #endif

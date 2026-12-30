@@ -73,12 +73,13 @@ static bool guarded(py_vm *vm, py_val what, const char *name, const py_val *arg,
     vm->steps = 0;
     vm->said = 0;
     vm->top = vm->depth = vm->nesting = 0;
-    vm->exc = vm->exc_value = NUL;
+    vm->exc = vm->exc_value = vm->caught = vm->caught_value = NUL;
     if (setjmp(vm->out)) {
         vm->inside = false;
         pyi_free_files(vm);
+        pyi_forget_unloaded(vm);
         vm->top = vm->depth = vm->nesting = 0;
-        vm->exc = vm->exc_value = NUL;
+        vm->exc = vm->exc_value = vm->caught = vm->caught_value = NUL;
         if (vm->trace[0]) {
             size_t had = strlen(vm->error);
             snprintf(vm->error + had, sizeof(vm->error) - had, "%.200s", vm->trace);
