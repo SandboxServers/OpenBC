@@ -861,8 +861,8 @@ Now the small print, in large letters. This is experimental. With the new hulls 
 
 > The original's own ships already had their hulls. For them, nothing changes.
 
-## pr 254 | open | 2026-12-30T05:46Z | A name for every torpedo
-= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it.
+## pr 254 | merged | 2026-12-30T08:55Z | A name for every torpedo
+= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it. We also found the player number that locked people out for good.
 
 You're two hours into the best fight of your life. No warning, no message, and then you're looking at your desktop.
 
@@ -882,8 +882,27 @@ Once your game has been through 2,000 shots without a name: everything else too,
 
 Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
 
-We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes. Nobody has judged yet how it looks and sounds, which is why it's off for now.
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes.
+
+Does a shot with a name still hit? We asked that separately: six games with it, six without, some 3,200 shots each. They hit just as often.
+
+Nobody has listened to it yet, though, so it's off until somebody with ears has.
+
+And one more, found on the way. Our server gives every newcomer a number, and the 91st since it started got number 92. Whoever drew it could knock as long as they liked. The server mistook everything they said for somebody browsing the server list, answered politely, and showed them the door after 45 seconds. After that it hit one newcomer in every 109. The original never hands that number out. It must have known something. Now ours doesn't either.
 
 > Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 
 > We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.
+
+## pr 256 | merged | 2026-12-30T08:55Z | The manual
+= There's a proper manual now: how to start, how to play with friends, and how to run your own server.
+
+Every ship has a manual. Most crews find it years later, under the captain's chair, still in its wrapping. We'd like you to find this one sooner.
+
+It starts where you do: a first game with friends, and what to do when something won't work. If you'd like to run a server, it takes you from the first start on Windows or Linux to getting her back on her feet after a bad night. And if you're the kind of person who opens panels to see what's behind them, there are short pages, with pictures, on how it all works.
+
+The engineers got a shelf of their own, in change #255: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject. A third part is on its way.
+
+> The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
+
+> Nobody has run a server on macOS by hand yet, and some links lead to pages that come with the third part.
