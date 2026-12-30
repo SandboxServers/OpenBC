@@ -1,11 +1,11 @@
-# BEAM-04: Phaser banks hand over and start again as on the original.
+# BEAM-04: Matched, but only in runs without graphics, which do not count for it; it has to be flown again with them.
 
 [All checks](../README.md) > [Phasers and bank behavior](../categories/phasers-and-bank-behavior.md) > BEAM-04
 
 > [!WARNING]
-> **To renew, not final.** This check matches the original in paired games, but we can't confirm it on the current build.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank charges read from each copy's own records and the same to two places: one bank of the two that bear fires at a time, about 5.5 s each from full; with both dry and the button held, a bank starts again at a charge of 3.0 and fires about 3.4 s; presses at up to 2.16 are refused. Not covered: other ship types, and banks in different arcs. Both sides of the threshold, from every bank record on file, the game's own answer whether an idle bank can fire: no at 2.50 to 2.99 (19928 readings of the original, 7092 of ours, never yes), yes from 3.00 up (lowest 3.00 on the original, 3.01 on ours); held, a bank starts between a reading of 2.98 and one of 3.01.
+handoff 1 and 2, two Sovereigns, 3 runs each on both servers, all matched; bank charges read from each copy's own records and the same to two places: one bank of the two that bear fires at a time, about 5.5 s each from full; with both dry and the button held, a bank starts again at a charge of 3.0 and fires about 3.4 s; presses at up to 2.16 are refused. Not covered: other ship types, and banks in different arcs. Both sides of the threshold, from every bank record on file, the game's own answer whether an idle bank can fire: no at 2.50 to 2.99 (19928 readings of the original, 7092 of ours, never yes), yes from 3.00 up (lowest 3.00 on the original, 3.01 on ours); held, a bank starts between a reading of 2.98 and one of 3.01. Reopened 30 December: all pairs (scene handoff, versions 1 and 2) flew undrawn and handoff is not proven the same undrawn; 3 drawn pairs are missing.
 
 **Test or tool:** tests/test_weapon_cadence.c
 

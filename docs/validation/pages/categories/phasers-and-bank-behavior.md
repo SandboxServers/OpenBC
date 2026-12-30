@@ -4,14 +4,14 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Phasers and bank behavior |  |  | 1 |  |  | 7 | 1 | 9 |
+| Phasers and bank behavior |  |  |  |  |  | 8 | 1 | 9 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [BEAM-04](../checks/BEAM-04.md) | To renew | Measured in paired games | Phaser banks hand over and start again as on the original. |
 | [BEAM-01](../checks/BEAM-01.md) | In progress | Measured in paired games, not complete | Phaser power levels are reported the same. Switching during fire, and drain and damage per level, are untried. |
 | [BEAM-02](../checks/BEAM-02.md) | In progress | Measured in paired games, not complete | Every phaser bank of every ship reaches what it does on the original, and beams end at the same distance. Arc edges between moving ships are not tried. |
 | [BEAM-03](../checks/BEAM-03.md) | In progress | Recorded notes, no paired runs | A held phaser does damage in lumps and pays the rest on release, as on the original; the lumps come a little more often on ours. |
+| [BEAM-04](../checks/BEAM-04.md) | In progress | Measured in paired games, not complete | Matched, but only in runs without graphics, which do not count for it; it has to be flown again with them. |
 | [BEAM-05](../checks/BEAM-05.md) | In progress | Measured in paired games, not complete | A third ship in a held beam's way takes the damage, as on the original. Turning out of the arc is not tried. |
 | [BEAM-06](../checks/BEAM-06.md) | In progress | Measured in paired games, not complete | Low-power phasers now damage an unshielded hull as much as on the original. A part with nothing else in reach is untried. |
 | [BEAM-07](../checks/BEAM-07.md) | In progress | Recorded notes, no paired runs | Each phaser now hits with its own size, so rear torpedo tubes stay whole. No paired run compares the systems yet. |

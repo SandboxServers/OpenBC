@@ -220,6 +220,21 @@ def main():
         results.append((name, (not found) == want, found))
     for name, bad in BAD:
         results.append((name, bool(validation.problems([check("In progress")], [bad])), []))
+    name = SCENE.partition(" ")[0]
+    for what, screen, date, proven, want in (
+            ("undrawn on a scene not proven closes nothing", "undrawn", "2026-12-30", set(), False),
+            ("undrawn on a proven scene closes", "undrawn", "2026-12-30", {name}, True),
+            ("drawn closes", "drawn", "2026-12-30", set(), True),
+            ("a matching run says how it was drawn", "", "2026-12-30", {name}, False),
+            ("from before the column", "", "2026-12-29", set(), True),
+            ("no such screen", "half", "2026-12-29", {name}, False)):
+        found = validation.problems(
+            [check("Matched")], [run(p, screen=screen, date=date, openbc_build="abc1234") for p in ("s1", "s2", "s3")],
+            proven=proven, commit=lambda word: True)
+        results.append((what, (not found) == want, found))
+    results.append(("the list of proven scenes is read",
+                    bool(validation.proven_undrawn()) and all(
+                        " " not in n for n in validation.proven_undrawn()), ""))
     one = {"id": "X-01", "way": "test", "proof": "tests/test_validation.py"}
     for name, status, lines, want in (
             ("proven by a test that is there", "Proven", [one], True),
