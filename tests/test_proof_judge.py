@@ -125,6 +125,47 @@ def test_drawn_rule_over_trust():
     assert proof_judge.outside_drawn_rule({**about, "no_draw": "64"}, None) is None
 
 
+def test_join_load():
+    """One stall of a game that loads inside a "join" step is left out, and no other."""
+    since = grader.JOIN_LOAD_SINCE
+    steps = [{"what": "join Beta", "began": 120.0, "ended": 126.5},
+             {"what": "target Beta", "began": 126.5, "ended": 130.0}]
+    with tempfile.TemporaryDirectory() as run:
+        def put(halts, pictures=60):
+            with open(os.path.join(run, "beta.frames"), "w", encoding="ascii") as f:
+                f.write("".join(f"{9000 if i == 0 else 1000}\t{pictures}\t0\t0\t0\t0\t{h}\n"
+                                for i, h in enumerate(halts)))
+
+        def halted(**stalls):
+            halts = [16] * 30
+            for at, ms in stalls.items():
+                halts[int(at[1:])] = ms
+            return halts
+
+        with open(os.path.join(run, "steps.json"), "w", encoding="ascii") as f:
+            json.dump(steps, f)
+        with open(os.path.join(run, "beta.log"), "w", encoding="ascii") as f:
+            f.write("0\t109.0\tstate\tstarted\n")
+        about = {"machine": "this-pc", "no_draw": None, "speed": None, "scene": "nosuch 1 0",
+                 "pictures": {"beta": 64.0}, "halt ms": {"beta": 1500}, "fights beside": 1,
+                 "began": since}
+        # line n ends at 109 + n seconds: line 12 runs from 120 to 121
+        put(halted(l13=1500))
+        assert "join load left out: beta 1500" in grader.drawn_baseline(about, run)
+        assert grader.step_halts(run) == {"beta": 1500}, "asked without it, nothing is left out"
+        assert grader.drawn_baseline({**about, "began": since - 1}, run) is None
+        assert grader.drawn_baseline({**about, "scene": "late 1 0"}, run) is None
+        for why, halts in (("straddles the end of the join step", halted(l18=1500)),
+                           ("a second stall after it", halted(l13=1500, l20=1500)),
+                           ("a second in the join step", halted(l12=1500, l14=1500)),
+                           ("too long", halted(l13=2001)),
+                           ("not steady before the next step", halted(l17=1500))):
+            put(halts)
+            assert grader.drawn_baseline(about, run) is None, why
+        put(halted(l13=1500), pictures=40)
+        assert grader.drawn_baseline(about, run) is None, "the picture is not steady after"
+
+
 def test_untrusted_is_refused():
     """compare() takes no run of a machine not judged, as first, further or confirming."""
     with tempfile.TemporaryDirectory() as root:
@@ -142,6 +183,46 @@ def test_untrusted_is_refused():
             verdict = grader.compare(runs[0], runs[1], [runs[2]])
         assert verdict == grader.NO_COMPARISON and "not judged" in out.getvalue()
         assert "not judged" in grader.unfit([{}], {"machine trusted": False}, {"steps": []})
+
+
+def test_paired_only():
+    """A drawn run of a machine that is judged against itself only."""
+    about = {"machine": "laptop-drawn", "machine trusted": False, "no_draw": None,
+             "speed": None, "scene": "nosuch 1 0", "pictures": {"alpha": 200.0},
+             "halt ms": {"alpha": 100}}
+    assert grader.paired_only(about)
+    assert grader.untrusted(about), "no other judge takes it"
+    assert grader.untrusted(about, paired=True) is None
+    for change in ({"machine": "attic"}, {"scene": "ram 1 0"}, {"no_draw": "64"},
+                   {"halt ms": {"alpha": grader.HALT_MS + 1}}, {"pictures": None}):
+        assert not grader.paired_only({**about, **change}), change
+        assert grader.untrusted({**about, **change}, paired=True), change
+    rules = [{"do": "fire", "events": ["Beta shield 1 falls", "Beta hull holds"]}, {"do": "go"}]
+    assert grader.without_shields(rules) == [{"do": "fire", "events": ["Beta hull holds"]},
+                                             {"do": "go"}]
+    steps = [{"alpha": {"ships": {"Beta": {"hull": "90", "shields": "1,2"}}}}]
+    seen = grader.health(grader.even_shields(steps)[0]["alpha"])
+    assert seen == {"Beta's hull": 90.0, "Beta's shield 0": 100.0, "Beta's shield 1": 100.0}
+    hits = {"steps": [{"do": "fire", "events": ["Beta shield 1 falls"]}]}
+    hull = {"steps": [{"do": "ram", "events": ["Beta hull holds"]}]}
+    assert grader.paired_verdict(grader.MATCHED, "nosuch", hits) == grader.INCONCLUSIVE
+    assert grader.paired_verdict(grader.MATCHED, "shieldraise", hull) == grader.INCONCLUSIVE
+    assert grader.paired_verdict(grader.MATCHED, "nosuch", hull) == grader.MATCHED
+    assert grader.paired_verdict(grader.DIFFERENT, "nosuch", hits) == grader.DIFFERENT
+    with tempfile.TemporaryDirectory() as root:
+        runs = []
+        for n, machine in enumerate(("this-pc", "laptop-drawn")):
+            runs.append(os.path.join(root, str(n)))
+            os.mkdir(runs[n])
+            with open(os.path.join(runs[n], "steps.json"), "w", encoding="utf-8") as f:
+                f.write("[]" + " " * n)
+            with open(os.path.join(runs[n], "run.json"), "w", encoding="utf-8") as f:
+                json.dump({**about, "machine": machine, "machine trusted": machine == "this-pc"},
+                          f)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            verdict = grader.compare(runs[0], runs[1])
+        assert verdict == grader.NO_COMPARISON and "same machine" in out.getvalue()
 
 
 def test_old_version_is_left_out():
@@ -339,7 +420,8 @@ def test_repeat():
 
 
 def main():
-    tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_untrusted_is_refused,
+    tests = [test_only_matched_proves, test_drawn_rule_over_trust, test_join_load, test_untrusted_is_refused,
+             test_paired_only,
              test_drawn_baseline, test_quiet_drawn, test_untrusted_runs_do_not_count,
              test_old_version_is_left_out, test_list,
              test_six, test_repeat,

@@ -4,10 +4,11 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Headless launch and discovery |  |  | 2 | 1 |  | 10 |  | 13 |
+| Headless launch and discovery |  |  | 3 | 1 |  | 9 |  | 13 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
+| [HOST-06](../checks/HOST-06.md) | To renew | Measured in paired games | The server browser lists players as the original does, with graphics. |
 | [HOST-10](../checks/HOST-10.md) | To renew | Measured in paired games | Player and server names show the same on both servers, spaces and accents included, also at their longest. |
 | [HOST-11](../checks/HOST-11.md) | To renew | Measured in paired games | A missing or wrong password is refused and the right one accepted, as on the original. The server list's password box is untried. |
 | [HOST-09](../checks/HOST-09.md) | Different | Measured in paired games, not complete | The list is alike until a round ends. At the results a full server of ours says 'Too many players' where the original says nothing. After a reset ours reopens (on purpose). |
@@ -16,7 +17,6 @@
 | [HOST-03](../checks/HOST-03.md) | In progress | Recorded notes, no paired runs | Players find both servers by LAN search and by address. The internet server list is not tried with the original. |
 | [HOST-04](../checks/HOST-04.md) | In progress | Recorded notes, no paired runs | Both tell the master server every five minutes; ours also retries while unanswered and says goodbye. Play goes on without a master. |
 | [HOST-05](../checks/HOST-05.md) | In progress | Measured in paired games, not complete | Server browser questions are answered as by the original in the lobby, at the results and after a reset. While a player is choosing a ship only one of them was asked. |
-| [HOST-06](../checks/HOST-06.md) | In progress | Measured in paired games, not complete | Matched, but only in runs without graphics, which do not count for it; it has to be flown again with them. |
 | [HOST-07](../checks/HOST-07.md) | In progress | Measured in paired games, not complete | The server browser shows the same as the original, and joining from the list works in all four game types. Joining a passworded server from the list is not tried. |
 | [HOST-08](../checks/HOST-08.md) | In progress | Measured in paired games, not complete | The score and kill limits are told to clients exactly as by the original. That rounds end at them is checked elsewhere. |
 | [HOST-12](../checks/HOST-12.md) | In progress | Measured in paired games, not complete | The host can remove a player on ours too, and what everyone sees matches the original in three tries each. Those tries are not graded yet. |
