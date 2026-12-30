@@ -161,35 +161,66 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
     return sent;
 }
 
-int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
-                   u8 *buf, int buf_size)
+/* A zero-length UDP datagram is a real datagram: recvfrom hands it back as 0 bytes,
+ * the same value every caller's "while (recv() > 0)" drain loop reads as "nothing
+ * left". One such datagram would therefore cut a receive pass short and leave real
+ * packets queued until the next pass -- an unauthenticated sender could interleave
+ * empty datagrams to throttle the server to about one real packet a pass. We drop
+ * empty datagrams here and read on, so the ambiguous 0 only ever means an empty
+ * socket. The count is bounded so a flood of empty datagrams still yields to the
+ * tick (and the per-pass receive cap bounds the rest). */
+#define BC_RECV_EMPTY_SKIP 4096
+
+/* Reads one real datagram, skipping empty ones, but never consuming more than *budget
+ * datagrams in all: each datagram read -- empty or not -- costs one from *budget, so the
+ * caller's receive pass bounds the empty-skip loop too. An attacker interleaving empty
+ * datagrams can no longer make this do more reads than the pass allows. Returns the real
+ * datagram's length (>0), or 0 when the socket is empty (would-block), a read failed, or
+ * the budget ran out on empty datagrams -- *budget is left at what remains. */
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
+                           u8 *buf, int buf_size, int *budget)
 {
     struct sockaddr_in addr;
 
+    while (*budget > 0) {
 #ifdef _WIN32
-    int addr_len = sizeof(addr);
-    int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
-                            (struct sockaddr *)&addr, &addr_len);
-    if (received == SOCKET_ERROR) {
-        int err = WSAGetLastError();
-        if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
-        return -1;
-    }
+        int addr_len = sizeof(addr);
+        int received = recvfrom((SOCKET)sock->fd, (char *)buf, buf_size, 0,
+                                (struct sockaddr *)&addr, &addr_len);
+        if (received == SOCKET_ERROR) {
+            int err = WSAGetLastError();
+            if (err == WSAEWOULDBLOCK || err == WSAECONNRESET) return 0;
+            return -1;
+        }
 #else
-    socklen_t addr_len = sizeof(addr);
-    int received = (int)recvfrom(sock->fd, (void *)buf, (size_t)buf_size, 0,
-                                 (struct sockaddr *)&addr, &addr_len);
-    if (received == -1) {
-        if (errno == EWOULDBLOCK || errno == ECONNRESET) return 0;
-        return -1;
-    }
+        socklen_t addr_len = sizeof(addr);
+        int received = (int)recvfrom(sock->fd, (void *)buf, (size_t)buf_size, 0,
+                                     (struct sockaddr *)&addr, &addr_len);
+        if (received == -1) {
+            if (errno == EWOULDBLOCK || errno == ECONNRESET) return 0;
+            return -1;
+        }
 #endif
+        (*budget)--;                    /* a datagram was consumed, empty or not */
+        if (received == 0) continue;    /* empty datagram: dropped, read the next */
 
-    if (from) {
-        from->ip = addr.sin_addr.s_addr;
-        from->port = addr.sin_port;
+        if (from) {
+            from->ip = addr.sin_addr.s_addr;
+            from->port = addr.sin_port;
+        }
+        return received;
     }
-    return received;
+    return 0;   /* budget spent on empty datagrams; yield, the socket is still hot */
+}
+
+/* The plain receive: skip empty datagrams and return the next real one, with a budget of
+ * its own so a caller that is not draining a whole pass still cannot be spun forever. The
+ * server's main loop uses bc_socket_recv_counted directly, sharing one budget across the
+ * pass. */
+int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from, u8 *buf, int buf_size)
+{
+    int budget = BC_RECV_EMPTY_SKIP;
+    return bc_socket_recv_counted(sock, from, buf, buf_size, &budget);
 }
 
 bool bc_addr_equal(const bc_addr_t *a, const bc_addr_t *b)

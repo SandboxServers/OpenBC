@@ -177,6 +177,16 @@ void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
     int steps = (int)ceilf(dt / FOLLOW_STEP);
     for (int i = 0; i < steps; i++)
         follow_step(ship, cls, engine_power, dt / (f32)steps);
+    /* Never let a NaN or infinity survive a tick: it would be stored and sent to every
+     * player in the system, and poison the server's own distance tests. If the step
+     * overflowed, hold the ship at the last place it was told and stop it. The input
+     * guards keep told.pos within BC_POS_LIMIT, so this is only a last resort. */
+    if (!isfinite(ship->pos.x) || !isfinite(ship->pos.y) || !isfinite(ship->pos.z)) {
+        ship->pos = ship->told.pos;
+        ship->vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+        ship->speed = 0.0f;
+        return;
+    }
     ship->speed = bc_vec3_len(ship->vel);
     if (ship->told.speed < 0.0f) ship->speed = -ship->speed;
 }

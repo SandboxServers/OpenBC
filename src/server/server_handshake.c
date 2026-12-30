@@ -151,6 +151,10 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 static void send_checksum_request(int peer_slot, int round)
 {
     u8 payload[256];
+    /* Round 0 is where the file-check rounds really begin -- after the file box, if there
+     * was one. Re-stamp the join deadline here so the human think-time at the box is not
+     * counted against the machine's time to finish the checks. */
+    if (round == 0) g_peers.peers[peer_slot].join_start = bc_ms_now();
     int payload_len = bc_checksum_request_build(payload, sizeof(payload), round);
     if (payload_len > 0) {
         LOG_DEBUG("handshake", "slot=%d sending checksum request round %d",
@@ -314,6 +318,11 @@ static void send_settings_and_gameinit(int peer_slot);
 
 void bc_start_checksums(int slot)
 {
+    /* Stamp the start of the checksum phase on join_start (its own field, not state_time,
+     * which the file-box timer reuses), so every path that reaches a checksumming state
+     * has a sane deadline base. send_checksum_request re-stamps it when the rounds really
+     * begin, so the up-to-two-minute file-box wait does not count against the deadline. */
+    g_peers.peers[slot].join_start = bc_ms_now();
     /* Our own captains need no look at their files. */
     if (g_peers.peers[slot].captain) {
         g_peers.peers[slot].state = PEER_CHECKSUMMING_FINAL;

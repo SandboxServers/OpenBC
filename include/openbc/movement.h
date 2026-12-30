@@ -24,6 +24,12 @@ void bc_ship_move_tick(bc_ship_state_t *ship, f32 engine_efficiency, f32 dt);
 /* How fast a living ship without engines slows, units a second squared. */
 #define BC_DRIFT_SLOWING 0.1f
 
+/* Far beyond any map, stock or mod: a reported place past this is refused before it is
+ * stored, because the gap between two near-float-max places overflows to infinity and
+ * the follow step then makes the position NaN. Ordinary play is within tens of thousands
+ * of units, so nothing real is turned away. */
+#define BC_POS_LIMIT 1.0e9f
+
 void bc_ship_follow_tick(bc_ship_state_t *ship, const bc_ship_class_t *cls,
                          f32 engine_power, f32 dt);
 

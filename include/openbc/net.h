@@ -44,9 +44,26 @@ int bc_socket_send(bc_socket_t *sock, const bc_addr_t *to,
                    const u8 *data, int len);
 
 /* Receive data. Returns bytes read, 0 if nothing available, -1 on error.
- * Fills 'from' with sender address. */
+ * Fills 'from' with sender address. Empty datagrams are dropped internally so 0
+ * means only that the socket is empty. */
 int bc_socket_recv(bc_socket_t *sock, bc_addr_t *from,
                    u8 *buf, int buf_size);
+
+/* As bc_socket_recv, but every datagram read -- empty or real -- costs one from *budget,
+ * so the empty-skip loop shares the caller's receive-pass budget instead of a fresh one.
+ * Returns the real datagram's length (>0), or 0 when the socket is empty, a read failed,
+ * or *budget reached zero; *budget is left at what remains. */
+int bc_socket_recv_counted(bc_socket_t *sock, bc_addr_t *from,
+                           u8 *buf, int buf_size, int *budget);
+
+/* The most datagrams a receive loop drains in one main-loop pass before it yields to
+ * the tick; the rest waits in the socket for the next pass, so nothing is dropped. Set
+ * far above the busiest measured legitimate load -- about 170 inbound datagrams in a
+ * 33 ms interval at 64 captains, roughly double at 120 -- so it never bites a real
+ * game, while still bounding a flood: the server keeps ticking instead of draining an
+ * unbounded burst in one pass. At ~1000 passes a second this still clears ~1M
+ * datagrams a second, far above any real rate. */
+#define BC_RECV_PASS_CAP 1024
 
 /* Address utilities */
 bool bc_addr_equal(const bc_addr_t *a, const bc_addr_t *b);
