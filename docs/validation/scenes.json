@@ -39817,6 +39817,7 @@
     "version": 1,
     "about": "64 captains and two Birds of Prey who fight all the time, an hour; the first sent the others' shots by hearing from the 2000th. Not graded.",
     "setup": {
+    "patience": 120,
      "mission": "Mission1",
      "map": 3,
      "seats": 2,
@@ -40046,6 +40047,7 @@
     "version": 1,
     "about": "120 captains and two Birds of Prey who fight all the time, an hour; the first sent the others' shots by hearing from the 2000th. Not graded.",
     "setup": {
+    "patience": 120,
      "mission": "Mission1",
      "map": 3,
      "seats": 2,

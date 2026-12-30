@@ -373,6 +373,20 @@ def hand_in(state, records):
               f"{why}", flush=True)
 
 
+def old_pilot(state, owner, records):
+    """The owner's jobs still waiting or in the air that carry another pilot script than
+    the ones just handed in: a job keeps the script it was filed with, fix or no fix."""
+    store = wire.Store(os.path.join(state, "store"))
+
+    def pilot(job):
+        files = wire.read_json(store.bundle_path(job["tools"]), {}).get("files", {})
+        return files.get("tools/stock_pilot/Local.py", [None])[0]
+    newest = pilot(records[0]["job"])
+    return sorted(r["name"] for r in wire.read_json(os.path.join(state, "queue.json"), {}).values()
+                  if r.get("owner") == owner and r.get("state") in ("queued", "leased")
+                  and "tools" in r.get("job", {}) and pilot(r["job"]) != newest)
+
+
 def never_flown(state, idents, patience=15):
     """{why: how many} of the jobs just handed in that the scheduler says no machine will
     fly; {} at once where no scheduler is writing its status."""
@@ -1132,6 +1146,9 @@ def main(argv=None):
             mark_modded(a.state, records, a.mod, a.game)
         hand_in(a.state, records)
         print(f"{len(records)} jobs handed in")
+        if a.owner and (old := old_pilot(a.state, a.owner, records)):
+            print(f"WARNING: {len(old)} of {a.owner}'s jobs waiting or in the air carry an older "
+                  f"pilot script; cancel and file again if it was mended: {', '.join(old)}")
         if a.wait:
             queue = wait(a.state, [r["job"]["id"] for r in records])
             return 0 if all(queue[r["job"]["id"]]["state"] == "done" for r in records) else 1
