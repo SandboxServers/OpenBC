@@ -35,7 +35,7 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [What each observer receives](categories/what-each-observer-receives.md) |  |  |  |  |  | 6 | 1 | 7 |
 | [Sensors, tactical selection and automation](categories/sensors-tactical-selection-and-automation.md) |  |  |  |  |  | 4 | 3 | 7 |
 | [Engineering and resource accounting](categories/engineering-and-resource-accounting.md) |  |  | 1 |  |  | 4 | 2 | 7 |
-| [Damage control](categories/damage-control.md) |  |  |  |  |  | 6 | 1 | 7 |
+| [Damage control](categories/damage-control.md) |  |  |  |  |  | 7 |  | 7 |
 | [Shields](categories/shields.md) |  | 1 |  |  |  | 7 | 1 | 9 |
 | [Cloaking and visibility](categories/cloaking-and-visibility.md) |  |  | 1 |  |  | 7 |  | 8 |
 | [Shared weapon controls](categories/shared-weapon-controls.md) |  |  | 1 |  |  | 3 | 1 | 5 |
@@ -55,4 +55,4 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 23 | 51 | 4 | 1 | 206 | 62 | 347 |
+| **All** |  | 23 | 51 | 4 | 1 | 207 | 61 | 347 |
