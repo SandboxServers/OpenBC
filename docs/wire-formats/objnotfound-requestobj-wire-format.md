@@ -30,7 +30,7 @@ A client that does not know the object answers with 0x1E. **Never answer a 0x1E 
 
 ## Answering 0x1E
 
-The host sends the ship, in the form of [ObjCreateTeam](objcreate-wire-format.md), to
+The host sends the ship, in the form of [ObjCreateTeam](objcreate-wire-format/README.md), to
 the player that asked. It says how the ship is now: place, attitude, speed, health,
 shields and power. It says nothing if there is no such object, or if the ship is
 exploding or gone.

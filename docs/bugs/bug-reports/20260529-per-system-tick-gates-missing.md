@@ -103,9 +103,9 @@ tick, but they early-exit if their internal time accumulator hasn't crossed the 
 
 ### STBC RE memo
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tick-rate-inventory-validation-20260528.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tick-rate-inventory-validation-20260528.md`
 
-STBC-side doc (updated this pass): `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\architecture\main-loop-timing.md`
+STBC-side doc (updated this pass): `STBC-Dedicated-Server/docs/architecture/main-loop-timing.md`
 
 The memo is an exhaustive tick-rate inventory across every Update/tick driver in
 stbc.exe, with .rdata constant addresses for every gate. PoweredMaster 1 Hz and
@@ -209,8 +209,8 @@ nothing else has drifted.
 
 ## Cross-References
 
-- STBC memo: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tick-rate-inventory-validation-20260528.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\architecture\main-loop-timing.md`
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\power-system.md` (PoweredMaster behavior)
-- STBC doc: `C:\Users\Steve\source\projects\STBC-Dedicated-Server\docs\gameplay\weapon-firing-mechanics.md` (WeaponSystem child Update)
+- STBC memo: `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tick-rate-inventory-validation-20260528.md`
+- STBC doc: `STBC-Dedicated-Server/docs/architecture/main-loop-timing.md`
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/power-system.md` (PoweredMaster behavior)
+- STBC doc: `STBC-Dedicated-Server/docs/gameplay/weapon-firing-mechanics.md` (WeaponSystem child Update)
 - Related bug: `20260226-stateupdate-authority-and-cadence-gap.md` — cadence drift on the downstream side
