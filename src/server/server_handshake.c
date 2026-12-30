@@ -203,12 +203,6 @@ static void tell_identity(int to, int about, const u8 *identity, int identity_le
 
     memcpy(body, identity + IDENTITY_HEAD, (size_t)len);
     body[0] = (u8)bc_player_id_of(&g_player_ids, about);
-    /* Each captain is told to the others under an address of its own (240/4 is
-     * reserved: it is nobody's). */
-    if (g_peers.peers[about].captain) {
-        const u8 nobody[4] = { 240, 0, 0, (u8)about };
-        memcpy(body + 1, nobody, sizeof(nobody));
-    }
     /* The name, two bytes a letter, goes out ended whatever came in */
     int end = IDENTITY_NAME;
     while (end + 1 < len && (body[end] != 0 || body[end + 1] != 0)) end += 2;
