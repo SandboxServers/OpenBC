@@ -16788,5 +16788,40 @@
      }
     ]
    }
+  ],
+  "keptown": [
+   {
+    "version": 1,
+    "about": "One stock player keeps one ship far off while the server's own fourteen captains die and come back: whether captains announced as the server announces them bring the game that stands still. Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 14,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 900,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
