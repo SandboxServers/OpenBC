@@ -65,9 +65,12 @@ looked. Start it from the server folder, and check any `manifest` or `registry` 
 ## A friend gets no answer
 
 1. Is the server running, and did your friend type the right address? Local and public addresses differ.
-2. Does the log show `Player connected from` when your friend tries? If not, the request never arrives: check the
-   [firewall and router](router-ports-firewall.md).
-3. If it does, read the lines after it.
+2. Does the log show `Turning a connect away` or `Server full, refusing` when your friend tries? Then the request
+   arrives and the server refuses it: see [A friend is refused](#a-friend-is-refused).
+3. Does it show `Player connected from`? Then read the lines after it.
+4. None of these? The request most likely isn't arriving: check the
+   [firewall and router](router-ports-firewall.md). Someone who has just left is also ignored for a moment, without a
+   line, so have your friend try once more.
 
 ## A friend is refused
 

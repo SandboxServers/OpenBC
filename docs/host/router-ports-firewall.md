@@ -58,7 +58,8 @@ Ask a friend outside your home to join by your public address. A test from insid
 
 Work down this list. Watch the server's window for `Player connected from` while your friend tries.
 
-1. **The line appears:** the port is open. Read the lines after it; see [Troubleshooting](troubleshooting.md).
+1. **The line appears, or `Turning a connect away` or `Server full, refusing`:** the port is open. See
+   [Troubleshooting](troubleshooting.md#a-friend-is-refused). Otherwise go on.
 2. **No line, and your friend used an address like `192.168...` or `10...`:** that's your local address. Send the public
    one.
 3. **No line, and the public address is right:** check the forward rule (UDP, port 22101, your PC's current local

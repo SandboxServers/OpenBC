@@ -9,7 +9,8 @@ First check [Differences from the original server](../play/differences-from-the-
 ## Steps
 
 1. If you can, make it happen again with `-v` added to the command that starts the server.
-2. Copy the form below into the issue and fill it in.
+2. Copy the form below into the issue and fill it in. An issue is public, so take the password out of the start command
+   first: write `--password ***`.
 3. Attach a cleaned copy of the log. See [Collect an incident report](incident.md) and
    [Privacy and telemetry](privacy-and-telemetry.md). Don't attach game files.
 
@@ -20,7 +21,7 @@ First check [Differences from the original server](../play/differences-from-the-
 - Server commit (on Windows, also the build run number):
 - Server system:
 - Game: stock 1.1, or mod and version:
-- Command that started the server:
+- Command that started the server, without the password:
 - Game mode, star system, map:
 
 ## Players

@@ -18,7 +18,7 @@ Recorded on the original server. OpenBC doesn't try to fix what happens inside y
 
 | What you see | What's known | Record |
 |---|---|---|
-| A ship is invisible to others after somebody left and you took their seat. | A game still holding the old wreck never makes the new ship. A new round clears it. OpenBC rests the seat for 20 seconds, unless no other seat is free. | [original defects](../validation/original-defects.md), [SPAWN-08](../validation/pages/checks/SPAWN-08.md) |
+| A ship is invisible to others after somebody left and you took their seat. | A game still holding the old wreck never makes the new ship. A new round clears it. OpenBC rests the seat for 20 seconds while another is free, and removes the old wreck before the newcomer gets a ship. | [original defects](../validation/original-defects.md), [SPAWN-08](../validation/pages/checks/SPAWN-08.md) |
 | A new ship flies off at great speed. | It appeared on a leftover wreck. OpenBC clears the wreck first. | [SPAWN-09](../validation/pages/checks/SPAWN-09.md) |
 | Another player's ship explodes beside you and you take no damage. | Player ships' explosions hurt nobody. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | A system you switched doesn't take effect: your tractor beam shows but tows nothing, or your shields are still up for the server. | A new ship's game can keep the first switch of a system to itself, until the host switches that system. It happens more on some PCs. | [original defects](../validation/original-defects.md) |

@@ -39,7 +39,8 @@ With `--captains 3`, the server starts `openbc-bot` for you and keeps three capt
 someone to fight. They take no player's seat, and the server list counts people only. Players and captains together are
 at most 16, so lower `--max` or `--captains` if the server refuses to start.
 
-- The `openbc-bot` program has to be in the same folder as `openbc-server`. Its log is `openbc-captains.log`.
+- The `openbc-bot` program has to be in the same folder as `openbc-server`. A Windows build's download holds both; on
+  Linux and macOS, `make bot` builds it into `build/`. Its log is `openbc-captains.log`.
 - If it ends, the server starts it again after 5 seconds. After five ends in a row, each within 10 seconds, the server
   goes on without captains and says so in its log.
 - In a team game, each captain takes the side with fewer.

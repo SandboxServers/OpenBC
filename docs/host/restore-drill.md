@@ -40,7 +40,8 @@ Once after your first backup, and again after an upgrade.
    .\openbc-server.exe --no-master --no-lan -p 22102
    ```
 
-4. Join it and choose the ship class you noted. On one Linux PC, a bot can do it:
+4. Join it and choose the ship class you noted. If your server has a password, use a stock game: the bot can't give
+   one. Without a password, on one Linux PC, a bot can do it:
 
    ```bash
    make bot

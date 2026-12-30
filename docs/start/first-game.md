@@ -58,7 +58,13 @@ missing, see [My friend can't see my ship](../play/friend-cant-see-my-ship.md).
 ## Nobody to fly with yet?
 
 Stop the server and start it again with `--captains 1` added. It runs a [computer captain](../how-it-works/bots.md) for
-you to fight, which takes no player's seat. This needs `openbc-bot` in the same folder as the server. A fight with a
+you to fight, which takes no player's seat. This needs the program `openbc-bot` in the same folder as the server:
+
+- **Windows:** the download of a build holds `openbc-bot.exe` beside `openbc-server.exe`. If yours doesn't, take a newer
+  build.
+- **Linux and macOS:** run `make bot` in the `OpenBC` folder. It puts `openbc-bot` in `build/`, beside the server.
+
+A fight with a
 captain doesn't show that two people's games see each other, so it isn't finish line 2.
 
 ## Stop safely
