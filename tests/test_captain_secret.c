@@ -207,10 +207,16 @@ TEST(captains_are_looked_for_beside_the_server_and_given_up)
     ASSERT(bc_captains_start("openbc-server", 0, 29999, NULL, false));
     u32 now = bc_ms_now();
     int ends = 0;
-    for (int i = 0; i < 100 && bc_captains_seats() > 0; i++) {
-        now += 6000u;                            /* ended within ten seconds of its start */
-        usleep(20000);
-        ends += bc_captains_tick(now);
+    while (bc_captains_seats() > 0 && ends < 20) {
+        bool ended = false;                      /* at once, by the clock the server has */
+        for (int i = 0; i < 500 && !ended; i++) {
+            ended = bc_captains_tick(now);
+            if (!ended) usleep(10000);
+        }
+        ASSERT(ended);
+        ends++;
+        now += 6000u;
+        bc_captains_tick(now);                   /* starts it again */
     }
     remove(full);
     ASSERT_EQ_INT(5, ends);
