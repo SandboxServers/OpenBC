@@ -173,8 +173,10 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
-        "  --fresh-music      Trial: after each new ship, have stock clients start their\n"
-        "                     combat music afresh, so that they do not freeze\n"
+        "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
+        "                     at each new ship. As the original, and a player who keeps\n"
+        "                     a ship while a dozen others come freezes\n"
+        "  --fresh-music      Do so (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -244,6 +246,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-collision", false },
     { "--keep-wrecks", false },
     { "--fresh-music", false },
+    { "--no-fresh-music", false },
     { "--friendly-fire", false },
     { "--no-checksum", false },
     { "--no-friendly-fire", false },
@@ -474,6 +477,7 @@ int main(int argc, char **argv)
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
+    g_fresh_music    = g_server_cfg.fresh_music;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -576,6 +580,8 @@ int main(int argc, char **argv)
             g_clear_wrecks = false;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
+        } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
+            g_fresh_music = false;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {

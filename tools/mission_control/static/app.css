@@ -167,6 +167,7 @@ dialog menu { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12
 .squares { display: flex; flex-wrap: wrap; gap: 3px; align-content: flex-start; }
 .sq { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--ink3); flex: none; }
 .sq.done { background: var(--good); border-color: var(--good); }
+.sq.renew { background: linear-gradient(135deg, var(--good) 50%, transparent 50%); border-color: var(--good); }
 .sq.doing { background: var(--blue); border-color: var(--blue); }
 .sq.seen { background: var(--bad); border-color: var(--bad); border-radius: 50%; }
 .sq.fixed { background: var(--warn); border-color: var(--warn); transform: rotate(45deg) scale(.8); }

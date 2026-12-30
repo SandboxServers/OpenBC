@@ -174,6 +174,12 @@ page is of that part and says so, while 100 % of a ship is the most it had in th
 apart: eight colours, hollow from the ninth seat on, with the name beside it. Without a sign-in our own captains go by their names, since
 their programs tell them, and whoever else is there is Player 1, Player 2: on the battle page and on the scoreboard.
 
+## Does a closed check still hold?
+
+Progress says it for every closed check, by the rule of `tools/validation_pages.py` (`state_of`) and the snapshot in
+`docs/validation/standing.csv`, with that snapshot's date and version; a half-filled square is closed, but to be shown again.
+Every check links to its page under `docs/validation/pages/checks`. Records from before the snapshot say nothing of it.
+
 ## Public games
 
 The Long matches page starts with the games people can join, once `public_games` names a folder and a game lies in it: who leads,

@@ -44,7 +44,7 @@ TEST(a_message_held_up_before_it_leaves_is_sent_once)
     bc_reliable_clear(q);
 }
 
-/* With --fresh-music a new ship is followed by "mission started", for nobody in
+/* Unless --no-fresh-music, a new ship is followed by "mission started", for nobody in
  * particular, and nothing else is. */
 TEST(a_new_ship_starts_the_music_afresh)
 {
@@ -52,13 +52,14 @@ TEST(a_new_ship_starts_the_music_afresh)
     bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
     const u8 ship[8] = { BC_OP_OBJ_CREATE_TEAM }, other[2] = { 0x2C, 0 };
     const u8 afresh[17] = { 0x06, 0x01, 0x01, 0, 0, 0x15, 0, 0x80, 0 };
+    ASSERT(g_fresh_music);
+    g_fresh_music = false;
     ASSERT(bc_queue_reliable(2, ship, sizeof(ship)));
     ASSERT_EQ_INT(q->count, 1);
     g_fresh_music = true;
     ASSERT(bc_queue_reliable(2, other, sizeof(other)));
     ASSERT_EQ_INT(q->count, 2);
     ASSERT(bc_queue_reliable(2, ship, sizeof(ship)));
-    g_fresh_music = false;
     ASSERT_EQ_INT(q->count, 4);
     ASSERT(q->last->len >= (int)sizeof(afresh));
     ASSERT(memcmp(q->last->data + q->last->len - sizeof(afresh), afresh, sizeof(afresh)) == 0);
