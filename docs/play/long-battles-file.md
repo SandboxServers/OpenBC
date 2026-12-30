@@ -59,7 +59,7 @@ On a server with `--torpedo-fix`:
 - From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
   [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
 - At 2,000 and again at 2,600 shots, a line with `WARNING:` appears on your screen, three times over: your game
-  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you have since you last played there. The server can't tell a
+  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you've already restarted it since you last played there. The server can't tell a
   restarted game from one that left and joined again.
 
 ![A game in a fight, with a line across the screen that starts Unknown: WARNING: your game may close soon](images/long-battles-file-warning.png)
