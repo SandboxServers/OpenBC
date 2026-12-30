@@ -167,27 +167,24 @@ static void send_checksum_request(int peer_slot, int round)
  * is asked whether it has it, as we have it; if not it is sent, and the game asks its
  * player. The first check (round 0) then has the game load it, in the same join.
  *
- * Refusing never locks anyone out: a player is offered the file once in an hour, so
- * who said Cancel (their game leaves), left the box unanswered, or cannot write the
- * file gets in the next time without it. */
+ * Refusing never locks anyone out: a player is offered the file once while the server
+ * runs, so who said Cancel (their game leaves), left the box unanswered, or cannot
+ * write the file gets in the next time without it. */
 enum { FIX_NONE, FIX_ASKED, FIX_OFFERED };
 static u8 g_fix[BC_MAX_PLAYERS];
 
 #define FIX_ANSWER_MS   120000          /* for a person to answer the box */
-#define FIX_AGAIN_MS    3600000         /* no second offer within this */
-#define FIX_REMEMBERED  64
+#define FIX_REMEMBERED  256             /* players offered it; the oldest go first */
 
-static struct { u32 ip, said_ip, at_ms; bool used; } g_offered[FIX_REMEMBERED];
+static struct { u32 ip, said_ip; bool used; } g_offered[FIX_REMEMBERED];
 static int g_offered_next;
 
 static bool fix_was_offered(int slot)
 {
     const bc_peer_t *peer = &g_peers.peers[slot];
-    u32 now = bc_ms_now();
     for (int i = 0; i < FIX_REMEMBERED; i++)
         if (g_offered[i].used && g_offered[i].ip == peer->addr.ip &&
-            g_offered[i].said_ip == peer->said_ip &&
-            now - g_offered[i].at_ms < FIX_AGAIN_MS) return true;
+            g_offered[i].said_ip == peer->said_ip) return true;
     return false;
 }
 
@@ -240,7 +237,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
         }
     }
     if (fix_was_offered(slot)) {
-        LOG_INFO("handshake", "slot=%d lacks %s and was offered it lately: going on without",
+        LOG_INFO("handshake", "slot=%d lacks %s and was offered it before: going on without",
                  slot, BC_CLIENT_FIX_NAME);
         fix_done(slot);
         return;
@@ -262,7 +259,6 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     g_peers.peers[slot].state_time = bc_ms_now();
     g_offered[g_offered_next].ip = g_peers.peers[slot].addr.ip;
     g_offered[g_offered_next].said_ip = g_peers.peers[slot].said_ip;
-    g_offered[g_offered_next].at_ms = bc_ms_now();
     g_offered[g_offered_next].used = true;
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
     TEL("clientfix.offered", slot, TEL_N("version", 1));
