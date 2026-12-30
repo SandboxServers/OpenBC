@@ -603,10 +603,11 @@ def run(a):
 
     def leave_old_copy(copy, kind):
         """A file of the server's name already in a game's folder, "old" or "readonly"
-        (which the game cannot write over): setup "old_copy" says whose."""
+        (which the game cannot write over), or a text of its own, as a copy kept from
+        another server: setup "old_copy" says whose."""
         where = os.path.join(a.lab, copy, "scripts", "Multiplayer", "OpenBCTorpedoFix.py")
         with open(where, "w", encoding="ascii", newline="\n") as out:
-            out.write("# an older copy\n")
+            out.write(kind if "\n" in kind else "# an older copy\n")
 
         def take_away():
             for name in (where, where + "c"):
