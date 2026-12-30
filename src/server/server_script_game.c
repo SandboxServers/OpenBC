@@ -447,6 +447,10 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
     g_run.ship = g_peers.peers[slot].ship.object_id;
     g_run.damage = damage;
     g_run.radius = radius;
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    f32 had[BC_MAX_SHIELD_FACINGS], drained[BC_MAX_SHIELD_FACINGS];
+    memcpy(had, ship->shield_hp, sizeof(had));
+    memcpy(drained, ship->shield_drained, sizeof(drained));
     const u64 began = bc_us_now();
     const bool ok = call(k->hook, left < CALL_STEPS ? left : CALL_STEPS);
     const u32 took = py_steps(g_run.vm);
@@ -458,12 +462,19 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
                   (unsigned)took, (unsigned)(bc_us_now() - began));
         return;
     }
+    /* An error of its own leaves what it did, as in the game. Our limits do not: half of
+     * what it was to do is nothing the game ever does, so the hit is a plain one. */
     const char *why = why_not();
+    const bool stopped = !strcmp(why, "steps") || !strcmp(why, "memory") || !strcmp(why, "depth");
+    if (stopped) {
+        memcpy(ship->shield_hp, had, sizeof(had));
+        memcpy(ship->shield_drained, drained, sizeof(drained));
+    }
     if (left < CALL_STEPS && !strcmp(why, "steps")) {   /* the tick's end, not its own */
         tick_is_full();
         return;
     }
-    k->off = !strcmp(why, "steps") || !strcmp(why, "memory") || !strcmp(why, "depth");
+    k->off = stopped;
     if (!k->said) LOG_WARN("script", "%s, damage %g, failed%s: %s", HOOK[k->hook], (double)damage,
                            k->off ? " and is not called again" : "; its hits stay plain ones",
                            py_error(g_run.vm));

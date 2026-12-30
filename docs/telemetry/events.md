@@ -78,7 +78,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `score.part` | server | a player's share of a kill | damage done, score |
 | `script.call` | server | a mod's script was called for a hit | hook, us, steps, memory, ok, trial (as the server starts, with no ship), why it failed: steps, memory, depth, refused (it wants what the server does not have) or error |
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
-| `script.shield` | server | a mod's script changed a shield facing | facing, before, after |
+| `script.shield` | server | a mod's script changed a shield facing | facing, before, after; taken back if the call then ends with steps, memory or depth |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |

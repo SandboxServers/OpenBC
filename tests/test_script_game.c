@@ -46,6 +46,10 @@ static const char HEAD[] =
     "\t\tif ship.GetRadius() == 2.0:\n"
     "\t\t\tfor i in range(3000): pass\n"
     "\t\tship.GetShields().SetCurShields(2, 7)\n"
+    "\telif d == 65.0:\n"                              /* starts, and never comes to its end */
+    "\t\tdrain(ship, 100.0)\n"
+    "\t\tif ship.GetRadius() == 2.0:\n"
+    "\t\t\twhile 1: pass\n"
     "\telif d == 70.0:\n"                              /* these act on some hits only */
     "\t\tif App.g_kSystemWrapper.GetRandomNumber(1000) == 999: ship.GetShields().SetCurShields(2, 7)\n"
     "\telif d == 80.0:\n"
@@ -71,12 +75,12 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 }
 
 static bc_ship_class_t g_class;
-enum { SHOTS = 11 };
+enum { SHOTS = 12 };
 static bc_projectile_def_t g_shots[SHOTS];
 
 static bool begin(const char *text)
 {
-    static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95 };
+    static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95, 65 };
     static char why[600];
     memset(&g_class, 0, sizeof(g_class));
     memset(g_shots, 0, sizeof(g_shots));
@@ -162,7 +166,7 @@ TEST(a_torpedo_that_hits_does_its_damage_and_calls_the_script)
 TEST(a_plain_projectile_calls_nothing)
 {
     ASSERT(begin(HEAD));
-    ASSERT(g_run.kinds == 7);                   /* 15 twice, 30, 40, 50, 60, 70 */
+    ASSERT(g_run.kinds == 8);                   /* 15 twice, 30, 40, 50, 60, 65, 70 */
     const u32 before = g_run.tick_steps;
     bc_scripts_torpedo_hit(1, 500.0f, 0.1f, false);
     bc_scripts_torpedo_hit(1, 14.0f, 0.1f, false);
@@ -251,6 +255,53 @@ TEST(a_tick_has_only_so_much_time_for_scripts)
     end();
 }
 
+/* Half of what a script was to do is worse than nothing of it. */
+TEST(one_that_is_stopped_halfway_leaves_nothing)
+{
+    ASSERT(begin(HEAD));
+    bc_scripts_torpedo_hit(1, 65.0f, 0.1f, false);      /* by its own limit */
+    ASSERT(is_off(65.0f) && sides(1, 1000, 1000, 1000, 1000, 1000, 1000));
+    ASSERT(g_peers.peers[1].ship.shield_drained[3] == 0.0f);
+    end();
+    ASSERT(begin(HEAD));
+    g_run.tick = g_game_time;                           /* by the tick's, in the middle of it */
+    g_run.tick_steps = TICK_STEPS - 5000;
+    bc_scripts_torpedo_hit(1, 65.0f, 0.1f, false);
+    ASSERT(g_run.tick_said && !is_off(65.0f) && sides(1, 1000, 1000, 1000, 1000, 1000, 1000));
+    end();
+    ASSERT(begin("import App\n"                          /* its own mistake: as in the game */
+                 "def TorpedoShieldHit(it, event):\n"
+                 "\tship = App.ShipClass_Cast(it)\n"
+                 "\tship.GetShields().SetCurShields(2, 7)\n"
+                 "\tif ship.GetRadius() == 2.0: [][1]\n"
+                 "def TorpedoHullHit(it, event): return\n"));
+    bc_scripts_torpedo_hit(1, 15.0f, 0.1f, false);
+    ASSERT(!is_off(15.0f) && sides(1, 1000, 1000, 7, 1000, 1000, 1000));
+    end();
+}
+
+/* Twenty at once: of the usual kind all do their work, of the worst the first is ended and
+ * the others are plain hits, and in no tick do the scripts get more than their share. */
+TEST(twenty_hits_in_one_tick)
+{
+    ASSERT(begin(HEAD));
+    for (int i = 0; i < 20; i++) {
+        for (int k = 0; k < 6; k++) g_peers.peers[1].ship.shield_hp[k] = 1000.0f;
+        bc_scripts_torpedo_hit(1, 15.0f, 0.1f, false);
+        ASSERT(sides(1, 700, 700, 700, 700, 700, 700));
+    }
+    ASSERT(!g_run.tick_said && g_run.tick_steps < TICK_STEPS);
+    end();
+    ASSERT(begin(HEAD));
+    for (int i = 0; i < 20; i++) bc_scripts_torpedo_hit(1 + i % 3, i % 2 ? 50.0f : 65.0f, 0.1f, false);
+    ASSERT(g_run.tick_steps <= TICK_STEPS);
+    for (int s = 1; s < 4; s++) ASSERT(sides(s, 1000, 1000, 1000, 1000, 1000, 1000));
+    g_game_time += 0.033f;
+    bc_scripts_torpedo_hit(1, 15.0f, 0.1f, false);      /* the good one works in the next */
+    ASSERT(sides(1, 700, 700, 700, 700, 700, 700));
+    end();
+}
+
 TEST(scripts_that_do_not_load_or_have_no_hits)
 {
     ASSERT(!begin("import App\nx = App.Nothing\n"));
@@ -272,5 +323,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_kept_from_an_earlier_hit_is_out_of_reach);
     RUN(one_that_never_ends_is_ended_once);
     RUN(a_tick_has_only_so_much_time_for_scripts);
+    RUN(one_that_is_stopped_halfway_leaves_nothing);
+    RUN(twenty_hits_in_one_tick);
     RUN(scripts_that_do_not_load_or_have_no_hits);
 TEST_MAIN_END()
