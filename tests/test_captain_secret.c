@@ -220,7 +220,7 @@ TEST(captains_are_looked_for_beside_the_server_and_given_up)
     ASSERT(strcmp(bare, full) == 0);
 
     ASSERT(bc_captains_prepare(2));              /* no openbc-bot beside this test */
-    ASSERT(!bc_captains_start("openbc-server", 0, 29999, NULL, false));
+    ASSERT(!bc_captains_start("openbc-server", 0, 29999, NULL, false, NULL));
     ASSERT_EQ_INT(0, bc_captains_seats());
     ASSERT(!bc_captains_tick(bc_ms_now() + 60000u));
 
@@ -233,7 +233,7 @@ TEST(captains_are_looked_for_beside_the_server_and_given_up)
     fclose(f);
     ASSERT_EQ_INT(0, chmod(full, 0700));
     ASSERT(bc_captains_prepare(2));
-    ASSERT(bc_captains_start("openbc-server", 0, 29999, NULL, false));
+    ASSERT(bc_captains_start("openbc-server", 0, 29999, NULL, false, NULL));
     u32 now = bc_ms_now();
     int ends = 0;
     while (bc_captains_seats() > 0 && ends < 20) {

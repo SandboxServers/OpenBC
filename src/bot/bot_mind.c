@@ -750,6 +750,19 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     return target;
 }
 
+int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all)
+{
+    int n = 0;
+    for (int i = 0; i < reg->ship_count; i++) {
+        const bc_ship_class_t *s = &reg->ships[i];
+        if (s->server_only || s->off_menu) continue;
+        if (side >= 0 && side0 && side0[0] &&
+            (strcmp(s->faction, side0) == 0) != (side == 0)) continue;
+        all[n++] = i;
+    }
+    return n;
+}
+
 int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
              const bool *taken)
 {

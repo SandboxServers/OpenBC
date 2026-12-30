@@ -80,6 +80,7 @@ typedef struct {
     bot_mind_t mind;          /* with --mind */
     int  deck[BC_MAX_SHIPS];  /* with --deck: the ships, shuffled */
     int  dealt;               /* of them */
+    int  deck_side;           /* the side the deck was made for */
     bool cloak_told;          /* the cloak as the last full update had it */
     int  shown_move;
     u64  died_trace;            /* of the packet that showed its ship lost */
@@ -96,6 +97,7 @@ static const char        *g_data = "data/vanilla-1.1";
 static int                g_spacing = 20;       /* between bots without a place */
 static int                g_team = -1;
 static bool               g_teams;          /* a team mission: each picks its side */
+static const char        *g_side0 = "";     /* side 0 flies this faction's ships only */
 static int                g_contacts = 1;       /* points in a collision report */
 static int                g_respawn_sec = 10;
 static volatile sig_atomic_t g_stop = 0;
@@ -409,11 +411,12 @@ static void find_start(bot_t *b, const bc_ship_class_t *cls, int system)
 /* The next ship of the captain's deck, not one another of this program's is flying. */
 static void deal(bot_t *b)
 {
-    int all[BC_MAX_SHIPS], n = 0;
+    int all[BC_MAX_SHIPS];
     bool taken[BC_MAX_SHIPS] = { false };
-    for (int i = 0; i < g_reg.ship_count; i++)
-        if (!g_reg.ships[i].server_only) all[n++] = i;
+    const int n = bot_menu_ships(&g_reg, g_side0, b->team, all);
     if (n == 0) return;
+    if (b->deck_side != b->team) b->dealt = 0;     /* other ships: a new deck */
+    b->deck_side = b->team;
     for (int i = 0; i < g_bot_count; i++)
         if (&g_bots[i] != b && g_bots[i].flying) taken[g_bots[i].class_index] = true;
     b->class_index = bot_deal(&b->mind, b->deck, all, n, &b->dealt, taken);
@@ -444,6 +447,7 @@ static void spawn(bot_t *b, u32 now)
         "Multi1", "Multi1", "Multi2", "Multi3", "Multi4",
         "Multi5", "Multi6", "Multi7", "Albirea", "Poseidon",
     };
+    b->team = g_teams ? side_for(b) : g_team;      /* before the ship, which goes by it */
     if (g_deck) deal(b);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, b->class_index);
     u8 msg[512];
@@ -471,7 +475,6 @@ static void spawn(bot_t *b, u32 now)
     /* The create's third byte is the player's number; a team is told on its own. */
     bot_ship_init(&b->ship, cls, b->class_index, id, b->net.slot, b->net.wire_slot,
                   start);
-    b->team = g_teams ? side_for(b) : g_team;
     if (b->team >= 0) {
         int t = bc_build_team_message(msg, sizeof(msg), b->net.wire_slot, (u8)b->team);
         if (t > 0) bot_client_send(&b->net, msg, t, true);
@@ -923,6 +926,7 @@ static void usage(void)
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
+        "  --side0-faction <f>  Side 0 takes this faction's ships only, side 1 the others\n"
         "  --captain            As a server runs its captains: comes back after\n"
         "                       falling out, with the server's secret\n"
         "  --log-file FILE      Write the log to this file as well\n"
@@ -989,7 +993,7 @@ static const char *const OPTIONS[] = {
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
-    "--spacing", "--teams", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+    "--spacing", "--teams", "--side0-faction", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
@@ -1055,6 +1059,7 @@ int main(int argc, char **argv)
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) name = val;
+        else if (strcmp(opt, "--side0-faction") == 0) g_side0 = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
         else if (strcmp(opt, "--capture") == 0) capture = val;
@@ -1137,7 +1142,7 @@ int main(int argc, char **argv)
         if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
         else snprintf(b->net.name, sizeof(b->net.name), "%.24s%d", name, i + 1);
         b->net.answers = &g_answers;
-        b->team = -1;
+        b->team = b->deck_side = -1;
         if (g_captain) b->net.password = getenv("OPENBC_CAPTAIN_SECRET");
         b->net.game_dir = game_dir ? dir : NULL;
         b->net.on_message = on_message;

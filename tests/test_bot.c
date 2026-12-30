@@ -387,6 +387,28 @@ static bot_ship_t *galaxy_at(f32 x, f32 y, f32 z)
     return &s;
 }
 
+/* The original's menu stops before the freighter, and in Mission3 it gives the
+ * Federation's ships to the first side and the rest to the second (Mission3Menus). */
+TEST(captains_take_only_what_the_menu_offers_their_side)
+{
+    int all[BC_MAX_SHIPS], count[3];
+    ASSERT(load_ships());
+    for (int side = -1; side < 2; side++) {
+        const int n = bot_menu_ships(&g_reg, "Federation", side, all);
+        count[side + 1] = n;
+        for (int i = 0; i < n; i++) {
+            const bc_ship_class_t *s = &g_reg.ships[all[i]];
+            ASSERT(s->species_id >= 1 && s->species_id <= 15);
+            if (side >= 0)
+                ASSERT((strcmp(s->faction, "Federation") == 0) == (side == 0));
+        }
+    }
+    ASSERT_EQ_INT(15, count[0]);        /* without a side, any on the menu */
+    ASSERT_EQ_INT(6, count[1]);
+    ASSERT_EQ_INT(9, count[2]);
+    ASSERT_EQ_INT(15, bot_menu_ships(&g_reg, "", 1, all));      /* no rule of sides */
+}
+
 TEST(a_team_goes_with_its_player)
 {
     static rc_world_t w;
@@ -2785,6 +2807,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bots_cloak_costs_it_power);
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
+    RUN(captains_take_only_what_the_menu_offers_their_side);
     RUN(a_team_goes_with_its_player);
     RUN(players_and_ships_are_known_after_hours);
     RUN(updates_place_the_ship_where_it_is);

@@ -190,8 +190,10 @@ cleanup:
     ASSERT(fail == 0);
 }
 
-typedef struct { u8 side[256]; } sides_t;         /* by player number: team + 1 */
-
+typedef struct {
+    u8 side[256];                                 /* by player number: team + 1 */
+    u8 species[256];                              /* of its ship, 0: none told */
+} sides_t;
 static void hear_sides(void *ctx, const u8 *msg, int len)
 {
     sides_t *s = ctx;
@@ -199,20 +201,28 @@ static void hear_sides(void *ctx, const u8 *msg, int len)
         s->side[msg[1]] = (u8)(msg[5] + 1);
     if (len >= 18 && msg[0] == BC_MSG_SCORE_INIT && msg[17] < 2)
         s->side[msg[1]] = (u8)(msg[17] + 1);
+    /* [op][owner][player][class:4][id:4][species] */
+    if (len >= 12 && msg[0] == BC_OP_OBJ_CREATE_TEAM)
+        s->species[msg[2]] = msg[11];
 }
 
-/* In a team mission the captains take sides, as many on one as on the other. */
-TEST(captains_take_both_sides_of_a_team_mission)
+/* A team mission with captains, seen by somebody who joins after their ships are there.
+ * Returns how many checks failed. */
+static int team_mission(int mission, int captains, sides_t *out, int on[2])
 {
     static bc_test_client_t a;
-    static sides_t sides;
     bc_test_server_t srv;
     bool srv_ok = false, net_ok = false, a_ok = false;
-    int fail = 0, on[2] = { 0, 0 };
+    int fail = 0;
+    char count[8];
+    memset(out, 0, sizeof(*out));
+    on[0] = on[1] = 0;
+    snprintf(count, sizeof(count), "%d", captains);
 
     FILE *toml = fopen("test_captain_teams.toml", "w");
     CHECK(toml != NULL);
-    fputs("[game]\nmap = \"Multiplayer.Episode.Mission2.Mission2\"\n", toml);
+    fprintf(toml, "[game]\nmap = \"Multiplayer.Episode.Mission%d.Mission%d\"\n",
+            mission, mission);
     fclose(toml);
     CHECK(bc_net_init());
     net_ok = true;
@@ -220,18 +230,17 @@ TEST(captains_take_both_sides_of_a_team_mission)
     g_test_server_args[0] = "--config";
     g_test_server_args[1] = "test_captain_teams.toml";
     g_test_server_args[2] = "--captains";
-    g_test_server_args[3] = "6";
+    g_test_server_args[3] = count;
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(6, 30000));
+    CHECK(names_within(captains, 30000));
     Sleep(3000);
-    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, &sides));
+    CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_sides, out));
     a_ok = true;
     test_client_drain(&a, 3000);
     for (int i = 0; i < 256; i++)
-        if (sides.side[i]) on[sides.side[i] - 1]++;
+        if (out->side[i]) on[out->side[i] - 1]++;
     printf("(%d and %d) ", on[0], on[1]);
-    CHECK(on[0] == 3 && on[1] == 3);
 
 cleanup:
     if (a_ok) test_client_disconnect(&a);
@@ -240,10 +249,38 @@ cleanup:
     if (srv_ok) test_server_stop(&srv);
     if (net_ok) bc_net_shutdown();
     remove("test_captain_teams.toml");
-    ASSERT(fail == 0);
+    return fail;
+}
+
+/* In a team mission the captains take sides, as many on one as on the other. */
+TEST(captains_take_both_sides_of_a_team_mission)
+{
+    static sides_t sides;
+    int on[2];
+    ASSERT(team_mission(2, 6, &sides, on) == 0);
+    ASSERT(on[0] == 3 && on[1] == 3);
+}
+
+/* In Mission3 the first side flies the Federation's ships, the second the others: from
+ * the data's mission file, which the server tells its captains of. */
+TEST(captains_fly_their_side_of_mission3)
+{
+    static sides_t sides;
+    int on[2], ships = 0, amiss = 0;
+    ASSERT(team_mission(3, 8, &sides, on) == 0);
+    ASSERT(on[0] == 4 && on[1] == 4);
+    for (int i = 0; i < 256; i++) {
+        const int species = sides.species[i];
+        if (!species || !sides.side[i]) continue;
+        const bool federation = species <= 5 || species == 15;
+        ships++;
+        amiss += federation != (sides.side[i] == 1) || species > 15;
+    }
+    ASSERT(ships == 8 && amiss == 0);
 }
 
 TEST_MAIN_BEGIN()
     RUN(captains_fill_the_game_and_leave_the_seats_to_people);
     RUN(captains_take_both_sides_of_a_team_mission);
+    RUN(captains_fly_their_side_of_mission3);
 TEST_MAIN_END()

@@ -164,6 +164,7 @@ that isn't an option, or a bad value, stops the program.
 | `--rate <x>` | `1` | How often a `--mind` bot does something optional, 0 to 100. |
 | `--finish` | off | A `--mind` bot usually stays on a target until it's down. |
 | `--deck` | off | Each bot flies the ships in turn, one for each life. |
+| `--side0-faction <faction>` | none | With `--teams` and `--deck`: the first side takes only this faction's ships, the second only the others. The server passes it to its captains from the [mission file](ship-data.md#mission-files). |
 | `--orders <path>` | off | One bot does only what the file says, one `<number> <words>` line each. Not with `--mind` or `--count` above 1. The words are in [bot_orders.h](../../src/bot/bot_orders.h). |
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |

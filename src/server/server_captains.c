@@ -36,7 +36,7 @@
 
 static int  g_seats;
 static char g_secret[SECRET_LEN + 1];
-static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512];
+static char g_exe[600], g_join[32], g_count[8], g_seed[12], g_data[512], g_side0[32];
 static u32  g_ended_ms, g_started_ms;
 static int  g_short_ends, g_error;         /* why the last start failed, the system's */
 static bool g_wanted, g_running, g_teams;
@@ -101,7 +101,9 @@ static bool run(void)
                      "--log-file " LOG_FILE "%s", g_exe, g_join, g_count, g_seed,
                      g_teams ? " --teams" : "");
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
-        snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
+        n += snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
+    if (g_side0[0] && n > 0 && n < (int)sizeof(command))
+        snprintf(command + n, sizeof(command) - (size_t)n, " --side0-faction \"%s\"", g_side0);
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -123,6 +125,7 @@ static bool run(void)
     int n = 13;
     if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
+    if (g_side0[0]) { args[n++] = "--side0-faction"; args[n++] = g_side0; }
     args[n] = NULL;
     /* The child says through this why it could not start; a start closes it. */
     int why[2];
@@ -215,11 +218,14 @@ static void cannot_start(void)
 }
 
 bool bc_captains_start(const char *exe_of, u32 bound, u16 port, const char *data,
-                       bool teams)
+                       bool teams, const char *side0)
 {
     if (g_seats <= 0) return true;
     bc_captains_program(exe_of, g_exe, sizeof(g_exe));
     g_teams = teams;
+    /* It goes on a command line: a name with a quote or a backslash is none. */
+    snprintf(g_side0, sizeof(g_side0), "%s",
+             teams && side0 && !strpbrk(side0, "\"\\") ? side0 : "");
     g_short_ends = 0;
 #ifdef _WIN32
     g_job = CreateJobObjectA(NULL, NULL);        /* it ends when the server does */
