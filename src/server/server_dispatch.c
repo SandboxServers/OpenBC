@@ -2639,6 +2639,9 @@ static void handle_game_message(int peer_slot, const bc_transport_msg_t *msg);
 static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 {
     if (msg->payload_len < 1) return;
+    /* Always a player's seat: the packet's sender was found among them. Said here for
+     * the compiler, gcc 12 else warns of the arrays that have one entry for each. */
+    if (peer_slot < 0 || peer_slot >= BC_MAX_PLAYERS) return;
 
     bc_peer_t *peer = &g_peers.peers[peer_slot];
 
