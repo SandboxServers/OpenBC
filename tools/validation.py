@@ -4,6 +4,7 @@
     python tools/validation.py report     write STATUS.md, CHECKLIST.md and the pages of the checks
     python tools/validation.py standing   first ask what still holds (the lab PC), then write them
     python tools/validation.py check      are the records sound, and those pages current?
+    python tools/validation.py screen     after joining branches: fill the column screen of runs.csv
     python tools/validation.py stale REF  which rules rest on source that has changed
     python tools/validation.py digest REF Class::Function[;...]
 
@@ -41,6 +42,7 @@ import scenes                                               # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 import validation_pages                                     # noqa: E402
+import validation_screen  # noqa: E402
 
 HOME = os.path.join(ROOT, "docs", "validation")
 REFERENCE = ("https://github.com/Belorisa/STBC-DECOMP/blob/"
@@ -74,6 +76,11 @@ ALIKE = ("variant", "openbc_build", "reference_build", "client_version", "client
 # What run.json has to hold for a pair with a scene to close a check, see
 # stock_controls.RECORDS: 2 has the age of what was seen, 3 the clients' scripts as well.
 RECORDS = ("2", "3")
+# Whether a run's games drew their screens, column screen of runs.csv: "" where no game
+# had one or nothing tells. From SCREEN_FROM a matching run has to say; "none" is for one
+# whose games had no screen at all.
+SCREENS = ("", "drawn", "undrawn", "none")
+SCREEN_FROM = "2026-12-30"
 FINDINGS = {"seen": "Seen on a build, not fixed",
             "fixed": "Fix in place, not yet checked against the original",
             "checked": "Fixed, and checked against the original"}
@@ -98,6 +105,19 @@ def misshapen(name, rows):
     that is not quoted."""
     return [f"{name} line {n}: {'more' if None in row else 'fewer'} columns than the first line has"
             for n, row in enumerate(rows, 2) if None in row or None in row.values()]
+
+
+def proven_undrawn():
+    """The scenes of proven-undrawn.txt, those that read the same drawn and undrawn."""
+    with open(os.path.join(HOME, "proven-undrawn.txt"), encoding="utf-8") as f:
+        return {line.strip() for line in f if line.strip() and not line.startswith("#")}
+
+
+def seen_undrawn_only(run, proven):
+    """Whether a run was flown undrawn on what is not proven to read the same so: it is
+    on record and closes nothing. A run of no scene is proven for nothing."""
+    name = field(run, "scene").partition(" ")[0]
+    return field(run, "screen") == "undrawn" and name not in proven
 
 
 def field(run, name):
@@ -228,7 +248,8 @@ def names_no_commit(run, commit):
             and not any(commit(w) for w in re.findall(r"\b[0-9a-f]{7,40}\b", build)))
 
 
-def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit):
+def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit,
+             proven=None):
     """What is wrong with the records, one line each."""
     out = []
     ids = collections.Counter(c["id"] for c in checks)
@@ -238,6 +259,8 @@ def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit)
     out += [f"run {k}: recorded {n} times" for k, n in seen.items() if n > 1]
     matched = collections.defaultdict(lambda: collections.defaultdict(set))
     differed = collections.defaultdict(set)
+    proven = proven_undrawn() if proven is None else proven
+    unproven = collections.defaultdict(set)     # pairs that match, seen undrawn only
     for r in runs:
         name = f"run {r['run_id']} of {r['case_id']}"
         if r["case_id"] not in ids:
@@ -264,10 +287,20 @@ def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit)
                 out.append(f"{name}: its scene says the inputs, expected result and "
                            "tolerance; leave them out")
         alike = tuple(field(r, x) for x in ALIKE)
+        if field(r, "screen") not in SCREENS:
+            out.append(f"{name}: its screen is {', '.join(SCREENS[1:])} or left out")
+        elif r["status"] == "Matched" and not field(r, "screen") and field(r, "date") >= SCREEN_FROM:
+            out.append(f"{name}: says whether it was flown with a drawn screen (column screen)")
         if r["status"] == "Matched" and not lacking(r):
-            matched[r["case_id"]][alike].add(field(r, "pair"))
+            if seen_undrawn_only(r, proven):
+                unproven[r["case_id"]].add(field(r, "pair"))
+            else:
+                matched[r["case_id"]][alike].add(field(r, "pair"))
         if r["status"] == "Different":
             differed[r["case_id"]].add(alike)
+    twice = collections.Counter((r["case_id"], r["run_id"], field(r, "variant")) for r in runs)
+    out += [f"run {run} of {case}: is in runs.csv {n} times (a join of two forms of the table?)"
+            for (case, run, _), n in twice.items() if n > 1]
     for c in checks:
         if c["status"] not in STATUSES:
             out.append(f"{c['id']}: unknown status {c['status']!r}")
@@ -297,7 +330,9 @@ def problems(checks, runs, exists=os.path.exists, closures=(), commit=is_commit)
                    default=0)
         if c["status"] == "Matched" and most < REPEATS:
             out.append(f"{c['id']}: Matched takes {REPEATS} matching pairs of one variant, "
-                       f"build and setup and none that differs, there are {most}")
+                       f"build and setup and none that differs, there are {most}"
+                       + (f"; {len(unproven[c['id']])} more flew undrawn on what is not proven "
+                          "the same undrawn (proven-undrawn.txt)" if unproven[c["id"]] else ""))
     return out + closure_problems(checks, closures, exists)
 
 
@@ -574,6 +609,17 @@ def main():
         changed = stale(rule_files(), rest[0])
         print("\n".join(changed) if changed else "no rule's source has changed")
         return 1 if changed else 0
+    if command == "screen" and len(rest) % 2 == 0 \
+            and set(rest[::2]) <= {"--flights", "--shared"}:
+        options = list(zip(rest[::2], rest[1::2]))
+        flights = [value for key, value in options if key == "--flights"]
+        shared = dict(options).get("--shared") or validation_screen.shared_folder()
+        said, good = validation_screen.bring(
+            os.path.join(HOME, "runs.csv"),
+            validation_screen.index(flights or validation_screen.places()), SCREEN_FROM)
+        said += validation_screen.take_over(os.path.join(HOME, "proven-undrawn.txt"), shared)
+        print("\n".join(said))
+        return 0 if good else 1
     if command == "digest" and len(rest) == 2:
         print(source_digest(rest[0], rest[1]) or "not found")
         return 0
@@ -616,6 +662,15 @@ def main():
         if old:
             wrong.append(f"{len(old)} pages of the checks are out of date ({old[0]} ...): "
                          "run tools/validation.py report")
+    lab = validation_screen.names(os.path.join(validation_screen.shared_folder(), "proven-scenes"))
+    if lab is not None:
+        ours = proven_undrawn()
+        if ours - set(lab):     # a proof the lab took back would still close checks
+            wrong.append("proven-undrawn.txt names what the lab's list no longer does ("
+                         f"{', '.join(sorted(ours - set(lab)))}): run validation.py screen")
+        if set(lab) - ours:
+            print(f"note: proven in the lab and not yet in proven-undrawn.txt: "
+                  f"{', '.join(sorted(set(lab) - ours))} (validation.py screen takes them over)")
     for line in wrong:
         print(line)
     cannot = collections.defaultdict(list)     # one line for each reason, not for each run
