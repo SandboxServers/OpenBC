@@ -749,24 +749,7 @@ If you make your own ships: there's room for a lot more systems and weapons, and
 
 > We've tried `--console` by hand on Windows only. On Linux it has had its commands from a script, and on a Mac nobody has typed into it yet. If you do, tell us how it went.
 
-## pr 249 | open | 2026-12-29T22:40Z | Show your work
-= Nothing changes in the game. You can now look up every single thing we check against the original, and see how far we really are.
-
-We keep saying that this server behaves like the original. Fair question from the back of the bridge: says who?
-
-There are 344 things we want to be sure of, from how you join to what a torpedo does to a warp core. Each of them now has a page of its own. It says what we check, when it counts as passed, which test flights were flown and what came out. If the proof has gone stale, it says that too.
-
-So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 54 were closed once, but we've changed code they rest on, so they have to be shown again. The other 270 are still open.
-
-And before anybody toasts the 20: not one of them is a real match, flown on both servers and compared. Ten were shown in other ways, and ten are things that can't happen in multiplayer at all. The flying ones all have to go out again.
-
-That may look like a poor report card for a server you can already play on. It's a strict one. A check doesn't stay passed because it passed once. Touch the code under it, and it goes back in the queue.
-
-> Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
-
-> This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
-
-## pr 250 | open | 2026-12-29T23:17Z | Room to maneuver
+## pr 250 | merged | 2026-12-30T00:14Z | Room to maneuver
 = Computer captains keep their distance like people do, a burning ship can still be hit, and a nebula hides you as it should. If you run a server, there's a first, experimental step toward modded games.
 
 Our computer captains had a bad habit. They'd pick a fight, close in, and then all of them would sit in one big knot, bumping elbows. Two people in a real fight don't do that. They choose a distance that suits the ship and its guns, and when it gets too cozy, they open out again. So now the computer captains do the same.
@@ -786,3 +769,35 @@ If your mod has a mission our server can't make sense of, it says why and won't 
 > Nothing of any mod is in our project. The tool reads what's on your own disk, and the server runs none of the mod's scripts.
 
 > We've also taken back some of our own results. A few sensor tests moved ships around by hand and looked too soon, and the original's sensors don't always keep up with that. Those checks are open again.
+
+## milestone full-house | 2026-12-30T00:30Z | Every seat taken
+= Fourteen computer captains and two people in one game. The server flew on, but both people's games froze, and that was the original's music again.
+
+Sixteen seats, and somebody in every one of them. Fourteen were ours, two were people with the original game. Every 25 seconds or so another new ship came in, because somebody had just lost the old one.
+
+A few minutes in, one of the two people's screens began to stutter. A fifth of a second. Half a second. Five seconds. Then 26, and after that it never came back. The other one stood still for a whole minute.
+
+The first suspect was obvious: sixteen is a lot of ships. It was also the wrong one. We counted, and it was an old acquaintance: the music script. Every time somebody else gets a new ship, the original's music gives itself a little more to check. After a dozen or so, it's too busy to let you play. A full game doesn't cause that. It only gets you there in minutes.
+
+The server didn't freeze, and we found nothing in it to repair. The trouble sits in the game on your own computer.
+
+> We told you about this one before and said it happens in starbase games. That was too narrow. It happens in a plain deathmatch, too.
+
+> If your game starts to hiccup in a busy match: as far as we can tell, the counting starts over when you get a new ship of your own. It's the only time we'll ever recommend losing one.
+
+## pr 249 | merged | 2026-12-30T00:37Z | Show your work
+= Nothing changes in the game. You can now look up every single thing we check against the original, and see how far we really are.
+
+We keep saying that this server behaves like the original. Fair question from the back of the bridge: says who?
+
+There are 344 things we want to be sure of, from how you join to what a torpedo does to a warp core. Each of them now has a page of its own. It says what we check, when it counts as passed, which test flights were flown and what came out. If the proof has gone stale, it says that too.
+
+So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 55 were closed once, but we've changed code they rest on, so they have to be shown again. The other 269 are still open.
+
+And before anybody toasts the 20: not one of them is a real match, flown on both servers and compared. Ten were shown in other ways, and ten are things that can't happen in multiplayer at all. The flying ones all have to go out again.
+
+That may look like a poor report card for a server you can already play on. It's a strict one. A check doesn't stay passed because it passed once. Touch the code under it, and it goes back in the queue.
+
+> Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
+
+> This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
