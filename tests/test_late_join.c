@@ -386,6 +386,38 @@ TEST(who_warps_on_after_being_asked_not_to_is_removed)
     ASSERT(!g_game_ended);
 }
 
+/* Who was not there when the others were asked, or could not be sent the line. */
+TEST(only_who_was_asked_can_be_removed)
+{
+    one_ship();
+    mission1();
+    for (int i = 1; i <= 2; i++) warper(i, 0);
+    warper(1, BC_PLACE_WARPING);                /* never out of it: the round waits */
+    ASSERT(bc_restart_round("test"));
+    static const u8 filler[200] = { BC_MSG_CHAT };
+    while (bc_queue_reliable(2, filler, sizeof(filler))) {}    /* no room for the line */
+    /* 3 and 4 come in at 50 s: 3 warps 5 s later, 4 warps 20 s later, as does 2. */
+    for (int s = 1; s < 92; s++) {
+        if (s >= 50) {
+            warper(3, from_to(s, 55, 63) ? BC_PLACE_WARPING : 0);
+            warper(4, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
+        }
+        warper(2, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
+        seconds(1);
+    }
+    ASSERT(g_game_ended);
+    ASSERT(g_peers.peers[4].state < PEER_IN_GAME);
+    for (int i = 1; i <= 3; i++) ASSERT(g_peers.peers[i].state >= PEER_IN_GAME);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);          /* room again */
+    seconds(11);
+    warper(2, BC_PLACE_WARPING);
+    seconds(1);
+    ASSERT(g_peers.peers[2].state < PEER_IN_GAME);
+    warper(1, 0);
+    seconds(11);
+    ASSERT(!g_game_ended);
+}
+
 /* How many announcements (0x17) of the player with that number wait in a seat's
  * game messages. */
 static int announcements(int to, i32 number)
@@ -3985,6 +4017,7 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
     RUN(who_warps_on_after_being_asked_not_to_is_removed);
+    RUN(only_who_was_asked_can_be_removed);
     RUN(a_held_end_goes_ahead_of_the_new_round);
     RUN(a_held_end_waits_out_another_warp_and_is_nobody_elses);
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
