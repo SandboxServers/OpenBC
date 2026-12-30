@@ -121,6 +121,19 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     test_client_drain(&a, 2000);
     CHECK(first.limit == 16);
     CHECK(ones(first.ships) == CAPTAINS);
+    {
+        /* Each captain is told to the others under an address of its own. */
+        int told_of = 0, amiss = 0;
+        u32 used = 0;
+        for (int n = 0; n < 16; n++) {
+            if (strncmp(a.known[n], "Captain", 7) != 0) continue;
+            const u8 *ip = a.known_ip[n];
+            told_of++;
+            amiss += ip[0] != 240 || ip[3] >= 32 || (used >> ip[3] & 1u);
+            used |= 1u << (ip[3] & 31);
+        }
+        CHECK(told_of == CAPTAINS && amiss == 0);
+    }
     CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear, &second));
     b_ok = true;
     test_client_drain(&b, 500);
