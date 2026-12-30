@@ -58,9 +58,16 @@ def scrub(value):
 PRIVATE = {'path', 'out', 'trees', 'tree', 'cwd', 'note', 'stopped', 'by_hand', 'lines', 'said'}
 
 
+# What of a snapshot goes to somebody who is not signed in, and so to everybody on the public page. Anything
+# new stays home until it is named here. Not named: repo, unshipped and clashes, which tell the names of
+# branches, what is not pushed yet, and the files and functions two branches change; their alarms stay too.
+SHOWN = {'now', 'heard', 'starting', 'sources', 'host', 'sessions', 'flights', 'farm', 'campaign', 'lanes', 'pulls', 'records', 'scoreboard',
+         'games', 'decisions', 'findings', 'main', 'builds', 'telemetry', 'battles', 'sending', 'alarms'}
+
+
 def public(snap):
     """The snapshot without anything a session or its user wrote."""
-    out = dict(snap)
+    out = {k: v for k, v in snap.items() if k in SHOWN}
     if out.get('sessions') is not None:
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
@@ -77,6 +84,8 @@ def public(snap):
         out['battles'] = dict(out['battles'], report=dict(report, findings=report['plain']))
     out['alarms'] = []
     for a in snap.get('alarms', []):
+        if a['key'].startswith('clash:'):
+            continue
         hidden = a['key'].startswith(('ask:', 'wait:', 'idle:', 'silent:', 'decision:', 'source:',
                                      'alarm:', 'paused:', 'handsout', 'scheduler', 'campaign:', 'pairs'))
         title = a['title']

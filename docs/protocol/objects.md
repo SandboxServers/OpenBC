@@ -101,7 +101,8 @@ A lost ship is **not** removed with `0x14`; the [exploding event](contacts.md#de
 ship replaces it. The server sends `0x14`:
 
 - for a wreck or older ship of a seat that is given out again, or that sits where a new ship appears
-- for its own starbase and old ship numbers when a new round starts
+- for its own starbase when a new round starts. No player's ship is removed then: a stock client clears its own, and
+  a `0x14` after the restart message crashed it in 7 of 12 flights of eight restarts each (0 of 12 without)
 
 `--keep-wrecks` turns off the removal of players' old ships. The starbase is removed at a new round with or without it,
 as the original does; the original sends none of the others. A client's `0x14` is read and not passed on.

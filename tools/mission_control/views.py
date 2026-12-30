@@ -1,6 +1,7 @@
 """Views other parts of the repository add to the page: tools/<name>/view.py, and those the
 configuration names ("views", for work not merged yet). See "Adding a view" in README.md."""
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -48,6 +49,10 @@ def find(config, taken=()):
     """All of them; one that cannot be loaded is said in the log and left out."""
     if getattr(config, 'telemetry', None):          # a view that asks the store itself finds the login here
         os.environ.setdefault('OPENBC_TELEMETRY_STORE', config.telemetry)
+    if getattr(config, 'real_games', None):
+        os.environ.setdefault('OPENBC_REAL_GAMES', os.pathsep.join(config.real_games))
+        os.environ.setdefault('OPENBC_REAL_GAMES_QUIET', json.dumps(config.real_games_quiet))
+        os.environ.setdefault('OPENBC_MISSION_STATE', config.state)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     paths = list(config.views) + [os.path.join(here, d, 'view.py') for d in sorted(os.listdir(here))]
     out = {}

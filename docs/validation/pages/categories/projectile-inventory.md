@@ -20,6 +20,6 @@
 | [SHOT-photontorpedo2](../checks/SHOT-photontorpedo2.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
 | [SHOT-positrontorpedo](../checks/SHOT-positrontorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
 | [SHOT-positrontorpedo2](../checks/SHOT-positrontorpedo2.md) | In progress | Recorded notes, no paired runs | No ship a player can pick carries this weapon, so it was not fired. |
-| [SHOT-pulsedisruptor](../checks/SHOT-pulsedisruptor.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
+| [SHOT-pulsedisruptor](../checks/SHOT-pulsedisruptor.md) | In progress | Measured in paired games, not complete | At a standing, turning and circling Galaxy without shields, 15 and 60 away, as many bolts hit on ours as on the original. Speed, steering and lifetime are not compared one by one. |
 | [SHOT-quantumtorpedo](../checks/SHOT-quantumtorpedo.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |
 | [SHOT-romulancannon](../checks/SHOT-romulancannon.md) | In progress | Recorded notes, no paired runs | Fired in repeated flights on both servers. Its speed, steering and lifetime are not yet compared one by one. |

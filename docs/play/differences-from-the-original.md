@@ -41,6 +41,7 @@ These aren't on purpose.
 | The starbase's explosion damages ships nearby on the original. It doesn't on OpenBC. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | Ramming can leave one small system badly hurt on OpenBC that keeps some health on the original. The cause isn't found. | [DAMAGE-08](../validation/pages/checks/DAMAGE-08.md) |
 | In an older build, shots into a dying ship damaged less on OpenBC. It has to be tried again. | [END-03](../validation/pages/checks/END-03.md) |
+| Aiming at the warp core of a Bird-of-Prey from some angles hurts other systems than on the original. The hull damage is about the same. | [SENSE-05](../validation/pages/checks/SENSE-05.md) |
 
 ## The host's controls
 

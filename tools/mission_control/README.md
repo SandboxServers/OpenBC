@@ -122,6 +122,16 @@ Addresses to link to, each part percent-encoded:
 | a machine | `#fleet/<name>` |
 | a flight, step, ship or shot | `#forensics/<flight>/<step>/<ship or shot>` |
 
+## The original games in a fight
+
+`tools/real_games` shows the original games of a test one by one: how long each was connected and aboard,
+what it saw and fired, its count of None, its longest standstill and how it ended. `"real_games": [...]` in the
+configuration names folders of recordings; a `run.json` in them, or up to two folders down, is read once
+and kept beside the other state. The count is the pilot's, written inside the game once a second. "Would last" is
+reckoned from the last ten minutes, or from the ships lost where the count falls with nothing else, and says so. Whether shots were sent the quieter way is known only
+where `run.json` has `"server args"`; for other folders `"real_games_quiet": {folder: false}` notes what the
+testers said, and the page says that it is their word. On the home board only.
+
 ## Who waits for whom, findings, and what changed
 
 The Sessions view draws `waiting for: SESSION: what` of `shared/status/<stream>.md`, one per line, SESSION

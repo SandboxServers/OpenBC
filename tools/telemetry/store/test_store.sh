@@ -70,6 +70,10 @@ check "a modded flight says its mod" "A Mod 1.0" "SELECT mod FROM openbc.modded 
 check "and is left out whole" 0 "SELECT count() FROM openbc.unmodded_events WHERE run = 'modded'"
 check "also of the sums" 0 "SELECT count() FROM openbc.unmodded_event_minute WHERE run = 'modded'"
 check "a stock flight stays" 40000 "SELECT count() FROM openbc.unmodded_events WHERE run = 'recent'"
+ask "INSERT INTO openbc.doubled (run, why) VALUES ('recent', 'a test')"
+check "a run held twice is left out of raw sums" 0 "SELECT count() FROM openbc.unmodded_events WHERE run = 'recent'"
+check "and its rows are all still there" 40000 "SELECT count() FROM openbc.events WHERE run = 'recent'"
+ask "DELETE FROM openbc.doubled WHERE run = 'recent'"
 ask "ALTER TABLE openbc.events DELETE WHERE run = 'modded' SETTINGS mutations_sync = 1"
 for t in tick_minute event_minute producer_minute producers; do ask "DELETE FROM openbc.$t WHERE run = 'modded'"; done
 
