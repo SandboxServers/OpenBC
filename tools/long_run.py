@@ -520,6 +520,9 @@ def parser():
                     help="the captains stay on a target until it is down (openbc-bot --finish)")
     ap.add_argument("--quiet", action="store_true",
                     help="one captain fewer, and first a captain with its weapons off")
+    ap.add_argument("--server-captains", type=int, default=0, metavar="N",
+                    help="of our server only: N captains fewer of ours, and N of the "
+                         "server's own")
     ap.add_argument("--apart", type=float, default=APART,
                     help="seconds between the captains' first joins; 0: all at once, not on "
                          "the original")
@@ -569,7 +572,9 @@ def run(a):
                        "--telemetry-scene", "campaign", "--telemetry-build",
                        os.path.basename(os.path.normpath(a.bin)), "--telemetry-personal")
         with open(path(out), "w", encoding="utf-8") as f:
-            return subprocess.Popen([exe(name), *options], cwd=root, stdout=f,
+            # A server with captains writes their log where it was started.
+            return subprocess.Popen([exe(name), *options], stdout=f,
+                                    cwd=a.out if "--captains" in options else root,
                                     env=dict(os.environ, **secret),
                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
 
@@ -584,8 +589,9 @@ def run(a):
                      "--manifest", os.path.join(root, "manifests", "vanilla-1.1.json"),
                      "--time-limit", round_limit(a.round), "--restart-after", "10", "--tick-report",
                      "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
-                     "--log-file", path("server.log"), "--track", path("server.tsv"))
-    captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet
+                     "--log-file", path("server.log"), "--track", path("server.tsv"),
+                     *(["--captains", str(a.server_captains)] if a.server_captains else []))
+    captains = SEATS - bool(a.watch) - bool(a.second) - a.quiet - a.server_captains
     seats = [None] * captains       # (process, output, when its line is cut, stay)
     due = [time.time() + 1 + a.apart * i for i in range(captains)]
     stays = [0] * captains
