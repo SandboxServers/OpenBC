@@ -653,7 +653,8 @@ def run(a):
         bots[-1] = BotSeat(process, orders, path(output))
         return bots[-1]
 
-    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3"):
+    def crowd(count, seconds, ship, at, team=None, name="Gamma", address="127.0.0.3",
+              behavior="idle", target=None):
         """Bots, the name and on, that leave by themselves."""
         crowds.append(None)
         program("openbc-bot.exe", "--join", f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or PORT)}",
@@ -661,8 +662,9 @@ def run(a):
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 "--from", address, "--name", name, "--count", str(count),
                 *(["--team", str(team)] if team is not None else []),
-                "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
-                "--weapons", "none", "--duration", str(seconds))
+                "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", behavior,
+                "--weapons", "none" if behavior != "attack" else "all",
+                *(["--target", target] if target else []), "--duration", str(seconds))
 
     def captains(count, seconds, respawn=None, address="127.0.0.3"):
         """Captains in one program, as on a public game: they fight by themselves, and
@@ -859,7 +861,7 @@ def run(a):
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
                 print(f"{words[1]} was out of the list after {step['gone after']} s")
                 answer = "gone" if out else "never gone"
-            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM]]
+            elif words[0] == "crowd":       # crowd COUNT SECONDS [SHIP X,Y,Z [TEAM NAME FROM [DOES [WHOM]]]]
                 crowd(int(words[1]), int(words[2]), *(words[3:] or ["galaxy", "300,0,0"]))
                 answer = "started"
             elif words[0] == "captains":    # captains COUNT SECONDS [RESPAWN [FROM]]
