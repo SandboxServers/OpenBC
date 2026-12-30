@@ -1,0 +1,14 @@
+# Shared by the four servers; the mode, name, port and seats are in compose.yaml.
+# See docs/reference/server-toml.md.
+[game]
+time_limit    = 20     # minutes a round
+restart_after = 30
+torpedo_fix   = false  # nobody who joins is asked to take a file: these servers call themselves 1.1
+
+# Where the telemetry goes is set on the host, never in the repository. Passwords and keys
+# go in telemetry.env beside compose.yaml. Leave `personal` off: names and addresses are
+# then hashed.
+# [telemetry]
+# address = "http://<store>:<port>"
+# user    = "<writer>"
+# personal = false

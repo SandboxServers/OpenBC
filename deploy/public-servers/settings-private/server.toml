@@ -1,0 +1,6 @@
+# For test servers of our own, never the public ones: OPENBC_SETTINGS=./settings-private.
+# As settings/server.toml, and a stock game joining is offered our fix for the torpedo crash.
+[game]
+time_limit    = 20
+restart_after = 30
+torpedo_fix   = true

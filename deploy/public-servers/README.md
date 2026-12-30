@@ -1,0 +1,112 @@
+# Public test servers
+
+Four servers in containers, one for each game mode, with eight seats for people and eight
+computer captains each.
+
+| Service | Name in the browser | Mode | UDP port |
+|---|---|---|---|
+| `dm` | `OpenBC Dedi \| 1.1 \| DM` | Deathmatch | 22101 |
+| `tdm` | `OpenBC Dedi \| 1.1 \| TDM` | Team Deathmatch | 22102 |
+| `uvn` | `OpenBC Dedi \| 1.1 \| UVN` | Faction Deathmatch | 22103 |
+| `def` | `OpenBC Dedi \| 1.1 \| DEF` | Defenders vs Attackers | 22104 |
+
+The names use the browser's own short codes for the modes: the original's host menu takes
+30 characters for a game's name, and the longest mode written out would make 42.
+
+**As shipped nothing is public:** the ports are bound to `127.0.0.1` and the servers announce
+themselves to no master server.
+
+## On the server
+
+Needs Docker with Compose 2.24 or newer. Build the image of one commit, here or elsewhere:
+
+    sh build.sh <commit>                      # prints the tag
+    docker save openbc-server:<tag> | gzip > openbc-server-<tag>.tar.gz
+    docker load < openbc-server-<tag>.tar.gz  # on the server
+
+Then, in this folder:
+
+    sh update.sh <tag>
+    docker compose ps                         # every service "healthy"
+
+## Going public
+
+Put these two lines into `.env` beside `compose.yaml`, then `docker compose up -d`:
+
+    OPENBC_BIND=0.0.0.0
+    OPENBC_PUBLIC=yes
+
+Apply the network rules first (below), and forward the four UDP ports to the host.
+
+## Settings
+
+| Where | What |
+|---|---|
+| `settings/server.toml` | Shared by the four: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
+| `settings/banlist.txt` | The ban list, shared |
+| `.env` | `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
+| `telemetry.env` | `OPENBC_TELEMETRY_PASSWORD`, `OPENBC_TELEMETRY_KEY` and the like. Never in the repository |
+
+A change to the settings takes effect at the next `docker compose restart`, which cuts off
+whoever is playing. `OPENBC_SETTINGS=./settings-private` is for test servers of our own: there
+a joining stock game is offered the torpedo fix.
+
+Telemetry is off until `[telemetry]` in `server.toml` names a store (the lines are there,
+commented out). Leave `personal = false`: names, addresses and message contents are then
+hashed.
+
+## Logs
+
+The server's lines and the captains' are kept in a volume of each service, within an age and
+a size: `OPENBC_LOG_DAYS` (30) and `OPENBC_LOG_MB` (1024, per server). **They hold players'
+names and addresses.** `docker compose logs` shows only start-up failures and crashes; to
+read the log:
+
+    docker compose exec dm sh -c 'tail -n 100 "$(ls /var/log/openbc/openbc-*.log | tail -n 1)"'
+
+With eight captains fighting and nobody else in, a server wrote 15 to 20 MB a day (measured
+over five minutes), so 1024 MB holds about 50 days and the age is the limit that counts.
+People add to it. Somebody who makes a server talk can fill no more than the size, and then
+the oldest lines go early. Old files are only deleted while the container runs.
+
+## What the containers may do
+
+An ordinary user, a read-only root, no capabilities, no new privileges, 256 MB, one
+processor, 64 processes. Each can write its log volume and 8 MB of memory. The servers are
+on a Docker network of their own and cannot reach each other.
+
+Docker alone does not keep them off the host's networks. **Run as root on the host, and again
+after every reboot:**
+
+    sh firewall.sh apply
+
+It lets them reach the internet and, if set, the telemetry, and nothing on a private network
+or on the host. Set `OPENBC_BLOCK` in `firewall.env` to any public ranges of the same site,
+and `OPENBC_TELEMETRY=<address>:<port>`.
+
+## Updating, and going back
+
+    sh build.sh <commit>
+    sh update.sh <tag>        # refused while people are playing
+    sh rollback.sh            # back to the image before, at once
+
+**Players cannot be told yet:** the server has no way to send them a line. Until it has
+(remote administration is in the making), `update.sh` updates only empty servers, or with
+`--anyway`.
+
+## Health
+
+Every 30 s each server is asked what a server browser asks (`openbc-probe`). A server that
+crashes is started again. One that stops answering without ending shows as `unhealthy` and is
+not restarted by itself.
+
+## Tests
+
+    sh test_logkeep.sh        # Linux: the log keeper's limits, signals and exit status
+    sh test_firewall.sh       # Docker: the network rules, on a made-up network
+
+`tests/test_client_fix.c` starts a server with `settings/server.toml` and holds that a
+joining game is asked nothing.
+
+For a trial on a PC where other servers or tests run, set the four `OPENBC_PORT_...` to
+23201 to 23204.

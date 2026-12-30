@@ -205,6 +205,26 @@ TEST(off_by_default)
     leave_server(&p);
 }
 
+/* The settings of the public test servers, as deploy/public-servers ships them: a game that
+ * joins is sent the usual first request and nothing else. The settings of our private ones
+ * ask about the file, which shows that this would see it. */
+TEST(public_servers_ask_nothing)
+{
+    u8 usual[256];
+    int n = bc_checksum_request_build(usual, sizeof(usual), 0);
+    ASSERT(join(&p, "Fay", htonl(0x0A000006)));
+    ASSERT(p.len == n && memcmp(p.msg, usual, (size_t)n) == 0);
+    ASSERT(!next(&p, "Fay", 1000));
+    leave_server(&p);
+}
+
+TEST(private_servers_offer_the_file)
+{
+    ASSERT(join(&p, "Gil", htonl(0x0A000007)));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    leave_server(&p);
+}
+
 int main(void)
 {
     printf("test_client_fix\n");
@@ -223,6 +243,17 @@ int main(void)
     g_test_server_args[1] = NULL;
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_off_by_default();
+    test_server_stop(&srv);
+
+    g_test_server_args[1] = "--config";
+    g_test_server_args[2] = "deploy/public-servers/settings/server.toml";
+    if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
+    run_test_public_servers_ask_nothing();
+    test_server_stop(&srv);
+
+    g_test_server_args[2] = "deploy/public-servers/settings-private/server.toml";
+    if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
+    run_test_private_servers_offer_the_file();
     test_server_stop(&srv);
 
     bc_net_shutdown();

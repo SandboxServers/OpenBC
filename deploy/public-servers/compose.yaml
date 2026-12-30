@@ -1,0 +1,82 @@
+# Public test servers, one for each game mode. See README.md.
+name: openbc-public
+
+x-server: &server
+  image: openbc-server:${OPENBC_TAG:?run build.sh or update.sh first}
+  user: "10801:10801"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 15s
+  mem_limit: 256m
+  memswap_limit: 256m
+  cpus: 1.0
+  pids_limit: 64
+  logging:
+    driver: json-file
+    options: { max-size: "1m", max-file: "2" }    # only start-up failures land here
+  tmpfs:
+    - /run/openbc:size=8m,uid=10801,gid=10801,mode=0700
+  environment:
+    OPENBC_PUBLIC: ${OPENBC_PUBLIC:-no}
+    OPENBC_LOG_DAYS: ${OPENBC_LOG_DAYS:-30}   # logs hold players' addresses
+    OPENBC_LOG_MB: ${OPENBC_LOG_MB:-1024}     # per server
+  env_file:
+    - path: ./telemetry.env      # OPENBC_TELEMETRY_* secrets, on the host only
+      required: false
+  dns: [1.1.1.1, 9.9.9.9]        # never the host's resolver: it may be on a private network
+  networks: [players]
+
+services:
+  dm:
+    <<: *server
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-dm:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_DM:-22101}", "-n", "OpenBC Dedi | 1.1 | DM", "-m", "Multiplayer.Episode.Mission1.Mission1",
+              "--max", "9", "--captains", "8"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DM:-22101}:${OPENBC_PORT_DM:-22101}/udp"]
+    healthcheck: &health
+      test: ["CMD", "/opt/openbc/openbc-probe", "${OPENBC_PORT_DM:-22101}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+  tdm:
+    <<: *server
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-tdm:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_TDM:-22102}", "-n", "OpenBC Dedi | 1.1 | TDM", "-m", "Multiplayer.Episode.Mission2.Mission2",
+              "--max", "9", "--captains", "8"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDM:-22102}:${OPENBC_PORT_TDM:-22102}/udp"]
+    healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/openbc-probe", "${OPENBC_PORT_TDM:-22102}"] }
+  uvn:
+    <<: *server
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-uvn:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_UVN:-22103}", "-n", "OpenBC Dedi | 1.1 | UVN", "-m", "Multiplayer.Episode.Mission3.Mission3",
+              "--max", "9", "--captains", "8"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVN:-22103}:${OPENBC_PORT_UVN:-22103}/udp"]
+    healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/openbc-probe", "${OPENBC_PORT_UVN:-22103}"] }
+  def:
+    <<: *server
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "log-def:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_DEF:-22104}", "-n", "OpenBC Dedi | 1.1 | DEF", "-m", "Multiplayer.Episode.Mission5.Mission5",
+              "--max", "9", "--captains", "8"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DEF:-22104}:${OPENBC_PORT_DEF:-22104}/udp"]
+    healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/openbc-probe", "${OPENBC_PORT_DEF:-22104}"] }
+
+volumes:
+  log-dm:
+  log-tdm:
+  log-uvn:
+  log-def:
+
+networks:
+  players:
+    name: openbc-public
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: obcpub0
+      com.docker.network.bridge.enable_icc: "false"   # the servers cannot reach each other
+    ipam:
+      config: [{ subnet: 172.31.221.0/24 }]
