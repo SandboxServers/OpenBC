@@ -32,7 +32,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/network/peer.c | todo | | seats taken, rested, freed |
 | src/server/network/reliable.c | todo | | waits lengthened, queue limits |
 | src/server/network/transport.c | todo | | outbox full |
-| src/server/server_captains.c | todo | | the captains' program: started, ended, started again |
+| src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
 | src/server/server_door.c | todo | | refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
