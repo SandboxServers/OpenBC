@@ -1532,6 +1532,12 @@ int main(int argc, char **argv)
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
+                    } else if (bc_join_first_answer_overdue(i, now)) {
+                        /* Connected and still sending, but its first round of file
+                         * checks has not validated in time -- take the seat back. */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: no first checksum answer in time", i);
+                        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
                     } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
                         /* Alive (still sending keepalives) but never finishing its
                          * checksum rounds -- a stuck or deliberate join holding a seat.
