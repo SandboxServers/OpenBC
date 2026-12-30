@@ -348,7 +348,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Stream | Rules | Not there | Decides differently | Unread | Same | Flown on both | Agreed |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| combat | 40 | 9 | 36 | 1 | 1 |  |  |
+| combat | 40 | 4 | 18 |  | 20 | 1 | 1 |
 | engineering | 4 |  |  | 3 |  |  |  |
 | lifecycle | 1 |  |  |  | 1 |  |  |
 | messages | 20 | 2 | 10 | 2 | 8 | 3 | 2 |
@@ -358,13 +358,7 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Rule | | There | Decides |
 |---|---|---|---|
-| combat-phaser-start-range | A bank that is not firing starts only at a point within 700 units of it; one that fires is not held to it | no | differs |
-| combat-phaser-generator | No bank fires when its discharge factor (0.35 at low, else 1) is more than the power plant's output times its condition | no | differs |
-| combat-pulse-cooldown | A cannon fires again once its hardpoint's CooldownTime has passed since its last shot, looked at when its system updates, every 0.33 s (stock 0.2 Bird of Prey to 1.6 Warbird, 10 Cardassian hybrid) | partly | differs |
-| combat-torpedo-ready-slots | A tube holds MaxReady torpedoes, fires the next one ImmediateDelay after its last, and each used slot reloads by itself at the system's power (Warbird: 2 ready, 2 s apart, 10 s) | partly | differs |
 | combat-pulse-reach | A cannon fires only where its bolt can arrive: closing speed over 0, flight time within the bolt's lifetime (8 s by default), and the predicted point less the ship's own motion inside the cannon's width and height arcs from its damage point | partly | differs |
-| combat-engines-limit-flight | A ship's speed, acceleration and turning are cut by damaged and disabled impulse engines, are nothing with the engines off or disabled, and go with their slider and the power received | partly | differs |
-| combat-cloak-disabled-drops | A cloaked ship whose cloaking device becomes disabled decloaks: a disabled device wants no power, so its share is 0; the host does it for players' ships too | partly | differs |
 
 ## Latest runs
 
