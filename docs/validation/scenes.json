@@ -17246,7 +17246,7 @@
     "setup": {
      "mission": "Mission2",
      "map": 3,
-     "seats": 16,
+     "seats": 3,
      "captains": 13,
      "fresh music": true,
      "tick report": true,
@@ -17295,7 +17295,7 @@
     "setup": {
      "mission": "Mission3",
      "map": 3,
-     "seats": 16,
+     "seats": 3,
      "captains": 13,
      "fresh music": true,
      "tick report": true,
@@ -17344,7 +17344,7 @@
     "setup": {
      "mission": "Mission5",
      "map": 3,
-     "seats": 16,
+     "seats": 3,
      "captains": 13,
      "fresh music": true,
      "tick report": true,
@@ -17393,7 +17393,7 @@
     "setup": {
      "mission": "Mission1",
      "map": 3,
-     "seats": 16,
+     "seats": 3,
      "captains": 13,
      "fresh music": true,
      "tick report": true,
