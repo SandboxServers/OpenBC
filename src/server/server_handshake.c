@@ -695,6 +695,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     /* The seats the server list shows are the seats there are for people; the
      * captains have theirs beside them, and neither takes the other's. */
     const int of_captains = bc_captains_seats();
+    if (!captain && seated(false) < g_info.maxplayers) bc_round_for_first_person();
     slot = seated(captain) >= (captain ? of_captains : g_info.maxplayers)
          ? -1
          : bc_peers_add_player(&g_peers, from, g_info.maxplayers + of_captains,

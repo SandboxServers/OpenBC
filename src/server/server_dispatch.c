@@ -418,8 +418,18 @@ static void end_or_say_again(i32 reason, const char *why)
     LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
+/* Captains with no person among them: no limit ends their round. */
+static bool captains_alone(void)
+{
+    if (bc_captains_seats() <= 0) return false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && !g_peers.peers[i].captain) return false;
+    return true;
+}
+
 void bc_check_time_limit(void)
 {
+    if (captains_alone()) return;
     if (g_game_ended || g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
     if (bc_server_ships_dying()) return;
     end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
@@ -494,7 +504,7 @@ bool bc_mission_limit_rules(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_frag_limit <= 0 || bc_server_ships_dying()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying() || captains_alone()) return;
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
@@ -1195,6 +1205,13 @@ static void start_new_round(void)
     for (int s = 1; s < BC_SHIP_SLOTS && g_clear_wrecks; s++) remove_old_ships(s, 0, true);
     bc_server_ships_tell_all();
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
+}
+
+/* The first person finds a whole round, not what the captains have used up of one.
+ * Called before that person has a seat. */
+void bc_round_for_first_person(void)
+{
+    if (captains_alone() && (g_time_limit > 0 || g_frag_limit > 0)) start_new_round();
 }
 
 /* Original clients have no button for the next round, so it comes by itself some time

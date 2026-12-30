@@ -2,6 +2,9 @@
 
 #include "test_util.h"
 #include "server_captains.h"
+#include "openbc/server_dispatch.h"
+#include "openbc/server_handshake.h"
+#include "openbc/server_state.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -53,6 +56,40 @@ TEST(only_the_secret_from_this_computer_is_a_captain)
     ASSERT(!bc_captains_knows(said, n, here, 0));
 }
 
+/* A time limit that ran out among captains ends nothing, and the first person to come
+ * finds the round new. */
+TEST(captains_alone_end_no_round)
+{
+    bc_addr_t at = { 0, 0 };
+    ASSERT(bc_captains_prepare(1));
+    bc_peers_init(&g_peers);
+    g_info.maxplayers = 2;
+    g_time_limit = 1;
+    g_game_ended = false;
+    at.ip = address(127, 0, 0, 1);
+    at.port = 1;
+    const int slot = bc_peers_add_player(&g_peers, &at, 3, 0, 0);
+    ASSERT(slot > 0);
+    g_peers.peers[slot].captain = true;
+    g_peers.peers[slot].score = 700;
+    g_game_time = 100.0f;
+    g_round_end_time = 60.0f;
+
+    bc_check_time_limit();
+    ASSERT(!g_game_ended);
+
+    at.port = 2;
+    bc_handle_connect(&at, 5);
+    ASSERT_EQ_INT(0, g_peers.peers[slot].score);
+    ASSERT(g_round_end_time == 160.0f);
+    bc_check_time_limit();
+    ASSERT(!g_game_ended);
+    g_game_time = 161.0f;
+    bc_check_time_limit();
+    ASSERT(g_game_ended);
+}
+
 TEST_MAIN_BEGIN()
     RUN(only_the_secret_from_this_computer_is_a_captain);
+    RUN(captains_alone_end_no_round);
 TEST_MAIN_END()

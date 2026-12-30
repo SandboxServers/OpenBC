@@ -118,6 +118,9 @@ extern bc_friendly_fire_t g_ff;
 /* Reset FF accumulator/latch to a fresh round (keeps configured thresholds). */
 void bc_ff_reset_round(void);
 void bc_keep_empty_server_open(void);
+
+/* Before the first person among captains takes a seat: a new round, if it has a limit. */
+void bc_round_for_first_person(void);
 void bc_next_round_tick(f32 dt);
 
 /* Configure the FF tracker from the parsed three-mode config. Sets thresholds
