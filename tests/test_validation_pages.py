@@ -177,6 +177,40 @@ def test_a_run_of_ours_alone_is_not_a_paired_one():
         assert not pages.paired(dict(run, reference_build=build)), build
 
 
+def test_a_run_of_the_original_alone_is_not_a_paired_one():
+    one = dict(check('Inconclusive'), group='G', summary='', action='a', grade='g', evidence='', finding='', note='',
+               hook='', issue='', build='')
+    run = {'case_id': 'A-1', 'run_id': 'r1', 'date': '2027-01-02', 'variant': '', 'scene': '',
+           'status': 'Inconclusive', 'actual': 'x', 'reference_build': 'original 1.1 dedicated server'}
+    for build in ('not applicable', 'none, original only', 'none: the original on both sides', ''):
+        text = pages.build([one], [dict(run, openbc_build=build)], [], [], [])['checks/A-1.md']
+        assert '## Runs of the original alone' in text and 'Seen in the original alone' in text, build
+        assert 'Paired runs' not in text and 'paired games' not in text, build
+
+
+def test_another_number_of_peers_is_another_claim():
+    was = check('Matched')
+    run = {'case_id': 'A-1', 'status': 'Matched', 'peers': '2'}
+    assert pages.claim(was, [run]) != pages.claim(was, [dict(run, peers='3')])
+
+
+def test_a_release_with_nothing_ready_is_refused():
+    kept = pages.sound, pages.table, pages.save, pages.refresh, pages.subprocess.run
+    saved = []
+    pages.sound, pages.table, pages.save = lambda: True, lambda name: [], lambda *a: saved.append(a)
+    pages.refresh = lambda target: True
+    pages.subprocess.run = lambda command, **how: type('Done', (), {'stdout': ''})()
+    try:
+        pages.release('v1')
+    except SystemExit as stop:
+        assert 'nothing recorded' in str(stop)
+    else:
+        raise AssertionError('released')
+    finally:
+        pages.sound, pages.table, pages.save, pages.refresh, pages.subprocess.run = kept
+    assert not saved
+
+
 if __name__ == '__main__':
     test_states()
     test_release_gate()
@@ -193,4 +227,7 @@ if __name__ == '__main__':
     test_no_release_with_a_changed_test()
     test_a_newer_scene_does_not_renew_the_recorded_proof()
     test_a_run_of_ours_alone_is_not_a_paired_one()
-    print('15/15 passed')
+    test_a_run_of_the_original_alone_is_not_a_paired_one()
+    test_another_number_of_peers_is_another_claim()
+    test_a_release_with_nothing_ready_is_refused()
+    print('18/18 passed')

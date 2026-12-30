@@ -138,7 +138,7 @@ def refresh(target='HEAD'):
 
 def experiment(run):
     """What makes a run the experiment it is, not when or by whom it was flown."""
-    keys = ['variant', 'tolerance', 'scene', 'mission', 'system', 'ships', 'network']
+    keys = ['variant', 'tolerance', 'scene', 'mission', 'system', 'ships', 'peers', 'network']
     if not run.get('scene'):        # a scene says its own inputs and what is expected
         keys += ['inputs', 'expected']
     return tuple((k, ' '.join(run.get(k, '').split())) for k in keys)
@@ -183,11 +183,24 @@ def state_of(check, held, released):
     return 'Final' if check['id'] in released else 'Prefinal'
 
 
-def paired(run):
-    """Whether the run was held against the original. runs.csv names that by the digest of its
-    program, by words ("original 1.1 dedicated server") or by both; anything else ("none: ours
-    only", a recorded game) is not a comparison."""
+def of_original(run):
+    """runs.csv names the original by the digest of its program, by words ("original 1.1
+    dedicated server") or by both; anything else ("none: ours only", a recorded game) is not it."""
     return bool(re.match(r'original\b|[0-9a-f]{8}', run.get('reference_build', '')))
+
+
+def of_ours(run):
+    """"none, original only" and "not applicable" say openbc-server was not in the run."""
+    return bool(re.match(r'(?!none\b|not applicable\b)\S', run.get('openbc_build', '')))
+
+
+def paired(run):
+    """Whether the run holds openbc-server against the original: both sides are there."""
+    return of_original(run) and of_ours(run)
+
+
+def original_alone(run):
+    return of_original(run) and not of_ours(run)
 
 
 def known(check, runs, closure):
@@ -196,6 +209,8 @@ def known(check, runs, closure):
         return WAYS.get(closure['way'], closure['way'])
     if any(paired(r) for r in runs):
         return 'Measured in paired games' + ('' if check['status'] in CLOSED else ', not complete')
+    if any(original_alone(r) for r in runs):
+        return 'Seen in the original alone'
     if runs:
         return 'Seen without a run of the original to compare with'
     if check['evidence']:
@@ -271,9 +286,13 @@ def check_page(check, state, runs, closure, row, release, history=()):
                       ('Issue', 'issue'), ('Fixed or seen in', 'build')):
         if check.get(key):
             lines += [f'**{name}:** {cell(check[key])}', '']
-    both, alone = [r for r in runs if paired(r)], [r for r in runs if not paired(r)]
+    both, theirs = [r for r in runs if paired(r)], [r for r in runs if original_alone(r)]
+    alone = [r for r in runs if not of_original(r)]
     if both:
         lines += ['## Paired runs', ''] + run_table(both) + ['']
+    if theirs:
+        lines += ['## Runs of the original alone', '', 'openbc-server was not in these. They show what the original '
+                  'does, not that ours does the same.', ''] + run_table(theirs) + ['']
     if alone:
         lines += ['## Runs with no comparison', '', 'These have no run of the original beside them. They show what '
                   'was seen, not that it is the same.', ''] + run_table(alone) + ['']
@@ -436,8 +455,11 @@ def release(name, drop=()):
     if unnamed:
         raise SystemExit('final on the last release and not confirmed now: ' + ', '.join(unnamed)
                          + '\nShow them again, or name each one with --drop.')
-    releases += release_rows(name, commit, datetime.date.today().isoformat(), checks, table('runs.csv'),
-                             table('closures.csv'), held)
+    rows = release_rows(name, commit, datetime.date.today().isoformat(), checks, table('runs.csv'),
+                        table('closures.csv'), held)
+    if not rows:
+        raise SystemExit(f'no check is ready, so release {name} would name none: nothing recorded')
+    releases += rows
     save(os.path.join(RECORDS, 'releases.csv'), as_csv(COLUMNS, releases))
     write_pages()
 
