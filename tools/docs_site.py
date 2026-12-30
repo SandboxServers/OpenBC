@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 from urllib.parse import quote, unquote
+from xml.parsers import expat
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SOURCE = "https://github.com/SandboxServers/OpenBC"
@@ -515,15 +516,62 @@ def render(root):
     for name in sorted(copies):
         with open(os.path.join(root, name), "rb") as f:
             data = f.read()
-        # A picture opened by itself is a page of its own, where a script would run.
-        if name.lower().endswith((".html", ".htm", ".xhtml")) or name.lower().endswith(".svg") and \
-                re.search(rb"(?i)<script|<[^>]*\son\w+\s*=|javascript:", data):
+        if name.lower().endswith((".html", ".htm", ".xhtml")):
             raise SystemExit(f"{name}: not copied into a website, it could run a script")
+        why = why_not_svg(data) if name.lower().endswith(".svg") else None
+        if why:
+            raise SystemExit(f"{name}: not copied into a website: {why}")
         place = name[len("docs/"):]
         if place in output:
             raise SystemExit(f"{name}: the build writes a file of its own with that name")
         output[place] = data
     return output, sorted(set(broken))
+
+
+# What a copied drawing may be made of: what draw.io writes, and plain shapes.
+SVG = "http://www.w3.org/2000/svg"
+SVG_ELEMENTS = frozenset("circle defs desc ellipse g image line path polygon polyline rect svg "
+                         "text title tspan".split())
+SVG_ATTRIBUTES = frozenset(
+    "content cx cy d data-cell-id dominant-baseline fill fill-opacity font-family font-size "
+    "font-style font-weight height id opacity points pointer-events preserveAspectRatio r rx ry "
+    "stroke stroke-dasharray stroke-linecap stroke-linejoin stroke-miterlimit stroke-opacity "
+    "stroke-width style text-anchor text-decoration transform version viewBox width x x1 x2 y "
+    "y1 y2".split()) | {"http://www.w3.org/1999/xlink href", "href"}
+
+
+def why_not_svg(data):
+    """Why a picture isn't copied, or None. A picture opened by itself is a page of its own,
+    so only what is known to do nothing gets through, whatever prefix it is written with."""
+    def refuse(what):
+        raise ValueError(what)
+
+    def element(name, attributes):
+        space, _, local = name.rpartition(" ")
+        if space != SVG or local not in SVG_ELEMENTS:
+            refuse(f"the element {local}")
+        for attribute, value in attributes.items():
+            if attribute not in SVG_ATTRIBUTES:
+                refuse(f"the attribute {attribute.rpartition(' ')[2]}")
+            if attribute.endswith("href") and not value.startswith("data:image/"):
+                refuse("a link out of the picture")
+            if attribute != "content" and (        # draw.io's own copy of the drawing: text
+                    "\\" in value or "@import" in value
+                    or re.search(r"(?i)url\(\s*(?![\s\"']*#)", value)):
+                refuse(f"a style that may load something, in {attribute.rpartition(' ')[2]}")
+
+    parser = expat.ParserCreate(namespace_separator=" ")
+    parser.StartElementHandler = element
+    parser.ProcessingInstructionHandler = lambda target, text: refuse(f"the instruction {target}")
+    parser.StartDoctypeDeclHandler = \
+        lambda name, system, public, subset: subset and refuse("a document type of its own")
+    try:
+        parser.Parse(data, True)
+    except ValueError as what:
+        return str(what)
+    except expat.ExpatError as error:
+        return f"not XML ({error})"
+    return None
 
 
 # --- writing it ----------------------------------------------------------------
@@ -555,6 +603,24 @@ def write(out, output, root):
                 old = f.read().splitlines()
         elif os.listdir(out):
             raise SystemExit(f"{out} is not empty and was not made by this program: nothing changed")
+    # Every path is looked at before anything is removed or listed: a file made by hand
+    # must neither be lost nor get onto the list of what a later build may remove.
+    def identity(path):
+        found = os.stat(path)
+        return found.st_dev, found.st_ino
+
+    own = {identity(path) for path in (inside(out, name) for name in old) if os.path.isfile(path)}
+    for name in [MARKER] + sorted(output):
+        path = inside(out, name)
+        parts = name.split("/")
+        for above in (inside(out, "/".join(parts[:end])) for end in range(1, len(parts))):
+            if os.path.isfile(above) and identity(above) not in own:
+                raise SystemExit(f"{above} is a file where a folder belongs: nothing changed")
+        there = [os.path.join(at, n) for at, _, names in os.walk(path) for n in names] \
+            if os.path.isdir(path) else [path] if os.path.exists(path) else []
+        if name != MARKER and any(identity(p) not in own for p in there):
+            raise SystemExit(f"{path} is already there and was not made by this program: "
+                             "nothing changed")
     os.makedirs(out, exist_ok=True)
     folders = set()
     for name in old:                             # only what an earlier build wrote
@@ -573,8 +639,6 @@ def write(out, output, root):
         f.write("".join(name + "\n" for name in sorted(output)))
     for name, data in sorted(output.items()):
         path = inside(out, name)
-        if os.path.exists(path) and name not in old:
-            raise SystemExit(f"{path} is already there and was not made by this program")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(data)

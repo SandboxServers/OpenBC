@@ -13,7 +13,7 @@ Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../sr
 | 1 | Every word on the command line is checked to be an option with its value, and no option to have two values (`--master` may). | Stops. |
 | | `--help` and `--version` are answered, and the server exits. | |
 | 2 | The settings file is read: the one named with `--config`, or `server.toml`. | Stops on a refused file, or a named file that's missing. |
-| 3 | Options are applied over the file, left to right. | Stops on a bad value. |
+| 3 | Options are applied over the file, left to right. | Stops on a bad value, or on more players and captains than the game holds. |
 | 4 | The log is opened, and a `====` line with the date, time and build is written to the file. | |
 | 5 | Console and telemetry start. | Warns. |
 | 6 | The manifest is found and loaded. | Stops if it's named or found and can't load, or there are several and no `--no-checksum`. |
@@ -25,6 +25,7 @@ Read from [`main.c`](../../src/server/main.c) (`main`) and [`config.c`](../../sr
 | 12 | Master servers are asked. | Warns or retries. |
 | 13 | The opening lines are printed. | |
 | 14 | Modules are loaded. | Stops. |
+| 15 | Computer captains are started, if you asked for them. | Warns, and goes on without them. |
 
 `--help` and `--version` come before the settings file, so a broken `server.toml` doesn't stop them.
 The opening lines come before the modules, so seeing them doesn't yet mean the server is up when you use modules.

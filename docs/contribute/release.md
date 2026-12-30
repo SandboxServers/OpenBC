@@ -5,12 +5,12 @@ needs decided.
 
 ## What a host gets today
 
-- **Windows:** the program from the newest good run of the [online build](../../azure-pipelines.yml), and the settings,
-  data and manifest from the `main` archive. See [the quickstart](../host/quickstart-windows.md).
-- **Linux:** a clone, built locally.
+- **Windows:** one download from the newest good run of the [online build](../../azure-pipelines.yml). See
+  [the quickstart](../host/quickstart-windows.md).
+- **Linux:** a clone, built locally, as [the quickstart](../host/quickstart-linux.md) says.
 
-The online build publishes programs only, not `data/`, `manifests/` or `server.toml`, and keeps them only for a while.
-The server doesn't report its version.
+The online build's download holds the programs, `data/`, `manifests/`, `server.toml` and the license files. It isn't a
+release, and it's kept only for a while. `--version` prints the commit it was built from.
 
 ## Pair the program with its data
 
