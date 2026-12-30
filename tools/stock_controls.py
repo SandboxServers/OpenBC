@@ -616,7 +616,13 @@ def run(a):
 
     def join_alpha():
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
-        if not alpha.state("flying", patience):
+        flying = alpha.state("flying", patience)
+        if setup.get("hang dump"):      # a look inside, stuck or not
+            import hang_dump
+            for pid in children(alpha.process.pid, "stbc.exe", lambda _, p: p):
+                print("Alpha's game:", hang_dump.dump(pid, os.path.dirname(path("x")),
+                                                      "in" if flying else "stuck"))
+        if not flying:
             raise SystemExit("Alpha got no ship")
         in_now(alpha)
         return alpha

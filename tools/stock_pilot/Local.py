@@ -74,11 +74,12 @@ ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
-WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "why", "often", "banks", "act", "trace",
+WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "quiet", "keepnone", "events", "probenone", "profile", "held", "cure", "view", "gone", "linger", "tally", "paths", "tubes", "why", "each", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog",
          "shots", "senses", "alter", "music")
 g_dOrders = {}
 g_iLine = 0
+g_bEach = 0                 # set by the order each=1, until the pilot flies
 g_iSurveyed = 0
 g_dMeasured = {}
 g_dRadius = {}
@@ -110,6 +111,8 @@ def Log(*lWhat):
                                         string.join(lOut, "\t")[:230])
     g_iLine = g_iLine + 1
     g_bNews = 1
+    if g_bEach:                 # to disk at once: a game that hangs saves nothing more
+        SaveLog()
 
 
 def SaveLog():
@@ -619,7 +622,8 @@ def Why(pGame):
 
 
 def Pilot():
-    global g_bPlaced, g_fImpulse
+    global g_bPlaced, g_fImpulse, g_bEach
+    g_bEach = Order("each", "") == "1" and g_sState != "flying"
     try:
         Link()
         Told()

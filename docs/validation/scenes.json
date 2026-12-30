@@ -59542,5 +59542,161 @@
      }
     ]
    }
+  ],
+  "crowd120dump": [
+   {
+    "version": 1,
+    "about": "120 captains: a look inside the joining game, stuck or not. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 120,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "why": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "patience": 90,
+     "hang dump": 1
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "crowd96dump": [
+   {
+    "version": 1,
+    "about": "96 captains: a look inside the joining game, stuck or not. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 96,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "why": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "patience": 90,
+     "hang dump": 1
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "crowd64dump": [
+   {
+    "version": 1,
+    "about": "64 captains: a look inside the joining game, stuck or not. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 2,
+     "captains": 64,
+     "crowd": true,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 6,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "why": 1,
+      "each": 1
+     },
+     "Beta": {
+      "ship": 6,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1
+     },
+     "limits": {},
+     "server args": [
+      "--named-shots-after",
+      "2000",
+      "--named-shots-player",
+      "Alpha"
+     ],
+     "patience": 90,
+     "hang dump": 1
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "wait",
+      "watch": 30,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
