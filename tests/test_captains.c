@@ -375,7 +375,7 @@ TEST(captains_start_where_people_are)
     g_test_server_args[4] = "3";
     CHECK(test_server_start(&srv, PORT, MANIFEST));
     srv_ok = true;
-    CHECK(names_within(3, 30000));
+    CHECK(in_game_within(3, 30000));
     Sleep(3000);
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear_where, &early));
     a_ok = true;
