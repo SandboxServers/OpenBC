@@ -1404,7 +1404,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
             return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
-            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
+            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f,
+                         (hits.hull - hits.again) * 0.5f);
+        /* and the second hit of a lost system's share is a hole of its own */
+        if (hits.again > 0.0f)
+            bc_holes_add(target_slot, hits.at, hits.again_radius * 2.0f, hits.again * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
         again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
                                         from_dir, local_hit);

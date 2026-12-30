@@ -1025,6 +1025,8 @@ bool bc_combat_apply_shot(bc_ship_state_t *target, const bc_ship_class_t *cls,
     if (strike == BC_STRIKE_HULL && left > 0.0f) {
         hits->hull += left;
         if (shot->shrinks) radius *= left / damage;
+        hits->again = left;
+        hits->again_radius = radius;
         hurt_ship(target, cls, left, radius, at, 1.0f);
     }
     return true;
