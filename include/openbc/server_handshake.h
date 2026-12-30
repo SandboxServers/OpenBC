@@ -21,6 +21,11 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain);
  * several. A seat that is talking is never touched. */
 void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said);
 
+/* A first name is here: if a silent seat of the same computer has it, that player leaves
+ * and this one takes their place. false: this one was seated beyond the limit for that,
+ * the name is another, and they are sent away. */
+bool bc_take_own_seat(int slot);
+
 /* Begin to ask a connected client about its files. */
 void bc_start_checksums(int slot);
 

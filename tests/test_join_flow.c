@@ -322,6 +322,8 @@ typedef struct {
     i32  victim, killer;
     int  removed;           /* 0x14, or a 0x17 that is not a join */
     char order[8];
+    const bc_test_client_t *watched;    /* whose list says who has arrived */
+    int  newcomer_first;    /* number 4 was there before the leaver was said to go */
 } leaving_t;
 
 static void on_leaving(void *ctx, const u8 *p, int len)
@@ -333,6 +335,7 @@ static void on_leaving(void *ctx, const u8 *p, int len)
         if (bc_parse_delete_player_anim(p, len, &ev) &&
             strcmp(ev.player_name, "Leaver") == 0) l->left++;
         what = 'L';
+        if (l->watched) l->newcomer_first = l->watched->introductions[4];
     } else if (p[0] == BC_OP_PYTHON_EVENT && len == 25) {
         l->explosions++;
         what = 'X';
@@ -515,15 +518,13 @@ TEST(a_silent_player_coming_back_leaves_before_they_arrive)
     bool net_ok = false, srv_ok = false, stay_ok = false, back_ok = false;
     int fail = 0;
     bc_test_server_t srv;
-    static bc_test_client_t stay, gone, back, ask;
+    static bc_test_client_t stay, gone, back;
     static leaving_t heard;
     u8 spawn[3 + sizeof(NOVA_SHIP_DATA)] = { BC_OP_OBJ_CREATE_TEAM, 1, 3 };
     memcpy(spawn + 3, NOVA_SHIP_DATA, sizeof(NOVA_SHIP_DATA));
     i32 id = bc_make_ship_id(1);
     for (int i = 0; i < 4; i++) spawn[7 + i] = (u8)((u32)id >> (8 * i));
     memset(&heard, 0, sizeof(heard));
-    memset(&ask, 0, sizeof(ask));
-    ask.sock.fd = -1;
 
 #define CHECK(cond) do { \
     if (!(cond)) { \
@@ -553,30 +554,24 @@ TEST(a_silent_player_coming_back_leaves_before_they_arrive)
     }
     CHECK(heard.order[0] == 0 && stay.goodbyes[3] == 0);
 
-    /* The new game asks, from another port: the old player goes first. */
-    CHECK(bc_socket_open(&ask.sock, 0));
-    ask.server_addr = stay.server_addr;
-    u8 pkt[64];
-    tc_send_raw(&ask, pkt, tc_build_keyed_connect(pkt, 2222));
-    for (int i = 0; i < 100 && !stay.goodbyes[3]; i++) test_client_drain(&stay, 100);
-    test_client_drain(&stay, 2300);
-    CHECK(stay.goodbyes[3] == 1);
-    CHECK(strcmp(heard.order, "LXS") == 0);
-    CHECK(heard.left == 1 && heard.explosions == 1 && heard.victim == 3);
-    CHECK(stay.introductions[4] == 0);      /* nobody new yet */
-
-    /* It asks again, as a stock client does, and is let in under a number of its own */
+    /* The new game asks, from another port, and gives the same name: the old player
+     * goes first, then the newcomer is there, under a number of its own and no other
+     * name. */
+    heard.watched = &stay;
     tc_connect_key = 2222;
     CHECK(test_client_connect(&back, JF_PORT + 11, "Leaver", 1, GAME_DIR));
     back_ok = true;
     for (int i = 0; i < 100 && !stay.introductions[4]; i++) test_client_drain(&stay, 50);
-    CHECK(back.number == 4 && stay.introductions[4] == 1);
-    CHECK(heard.explosions == 1 && stay.goodbyes[4] == 0);
+    test_client_drain(&stay, 2300);
+    CHECK(stay.goodbyes[3] == 1);
+    CHECK(strcmp(heard.order, "LXS") == 0);
+    CHECK(heard.left == 1 && heard.explosions == 1 && heard.victim == 3);
+    CHECK(heard.newcomer_first == 0);
+    CHECK(back.number == 4 && stay.introductions[4] == 1 && stay.goodbyes[4] == 0);
 
 done:
     tc_connect_key = 0;
     bc_socket_close(&gone.sock);
-    bc_socket_close(&ask.sock);
     if (back_ok) test_client_disconnect(&back);
     if (stay_ok) test_client_disconnect(&stay);
     Sleep(100);

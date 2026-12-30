@@ -3696,6 +3696,9 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
                     }
                     peer->name[j] = '\0';
                     if (j > 0) {
+                        /* Before the name is compared with the others': the one who
+                         * has it may be this player from before. */
+                        if (!bc_take_own_seat(slot)) continue;
                         make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);
