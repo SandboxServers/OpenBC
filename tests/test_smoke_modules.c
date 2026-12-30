@@ -1,3 +1,4 @@
+/* ports: 23200-23212 */
 /*
  * test_smoke_modules.c -- smoke tests for the module loader end-to-end.
  *

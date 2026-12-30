@@ -7,6 +7,9 @@
 #ifdef _WIN32
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
+#  ifndef SIO_UDP_CONNRESET
+#    define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#  endif
 #else
 #  include <sys/socket.h>
 #  include <netinet/in.h>
@@ -69,6 +72,14 @@ bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
         closesocket(s);
         return false;
     }
+
+    /* Windows otherwise answers a later read with "connection reset" for each packet
+     * sent where nobody listens, one read per packet, and whoever reads until nothing is
+     * there stops at the first of them with packets still waiting. Refused (Wine), the
+     * reads take the reset as before. */
+    BOOL report = FALSE;
+    DWORD got = 0;
+    (void)WSAIoctl(s, SIO_UDP_CONNRESET, &report, sizeof(report), NULL, 0, &got, NULL, NULL);
 
     sock->fd = (int)s;
 #else

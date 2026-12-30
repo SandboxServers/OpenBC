@@ -1,3 +1,4 @@
+/* ports: 29640 29645 29870-29880 */
 /*
  * Join Flow Test -- verifies DeletePlayerUI (0x17) is sent to the
  * joining player during the NewPlayerInGame response sequence, and
