@@ -18445,7 +18445,7 @@
    {
     "do": "return Beta",
     "watch": 15,
-    "answer": "returned",
+    "answer": "got in",
     "look": "",
     "events": []
    },
@@ -18540,7 +18540,7 @@
   {
    "do": "return Beta",
    "watch": 15,
-   "answer": "returned",
+   "answer": "got in",
    "look": "",
    "events": []
   },

@@ -65,6 +65,7 @@ FILES = {
     'src/shared/protocol/buffer.c': ['transport'],
     'src/shared/protocol/game_builders.c': ['messages'],
     'src/shared/protocol/game_events.c': ['messages'],
+    'src/shared/protocol/client_fix.c': ['join'],
     'src/shared/protocol/handshake.c': ['join'],
     'src/shared/protocol/opcodes.c': [NOTHING],
 }

@@ -1,3 +1,4 @@
+/* ports: 29731 */
 /* Our own file for a stock client's game (client_fix.h): asked about, offered, never
  * twice, and nothing changes with the option off. */
 #include "test_util.h"
