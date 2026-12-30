@@ -327,6 +327,24 @@ class Folders(unittest.TestCase):
         self.assertEqual(lost(cut), 1)                                      # lost before the cut: another had to come
         self.assertEqual((scoreboard.server_end(info), scoreboard.server_end(cut)), ('ended', 'stopped'))
 
+    def test_losses_of_the_game_that_comes_and_goes_are_matched_one_by_one(self):
+        home = os.path.join(self.dir, 'second')
+        os.makedirs(home)
+
+        def game(name, *rows):
+            self.write(home, name, ''.join(f'1\t{at}\t{what}\n' for at, what in rows))
+        info = {'began': 1000, 'flown seconds': 5000}
+        lost = lambda n, **more: (lambda d: (d['lost'], d['never']))(scoreboard.lives({**info, 'counts': {'second lost': n}, **more}, scoreboard.Logs(home, '*.log')))
+        game('second.log', (1010, 'state\tflying'), (2000, 'message\t7'), (2001, 'ship\tSecond'))                 # crashed: only the count knows
+        game('second2.log', (5000, 'state\tflying'), (5930, 'message\t7'), (6000, 'ship\tSecond'))                # silent at the very end: only its log knows
+        self.assertEqual(lost(1), (2, 0))
+        self.assertEqual(lost(0), (1, 0))                                   # then the first left on purpose
+        self.assertEqual(lost(0, lost=[{'who': 'second', 'log': 'second.log'}]), (2, 0))
+        game('second2.log', (4000, 'state\tflying'), (4900, 'message\t7'), (4990, 'ship\tSecond'))                # silent, and noted for it
+        self.assertEqual((lost(1), lost(2)), ((1, 0), (2, 0)))
+        game('second2.log', (4000, 'message\t32'), (4090, 'act\tfly 100'))                                        # noted, but it never had a ship
+        self.assertEqual((lost(1), lost(2)), ((0, 1), (1, 1)))
+
     def test_the_newest_build_that_flew_enough_is_told(self):
         def s(started, build, hours, server='ours', up=False, lost=0):
             told = {'aboard': [3600 * h for h in hours], 'lost': lost, 'never': 1} if hours else None

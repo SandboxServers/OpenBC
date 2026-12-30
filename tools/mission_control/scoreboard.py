@@ -243,6 +243,7 @@ def lives(info, logs):
     listed = info.get('lost')
     listed = {str(x.get('log')) for x in listed if isinstance(x, dict)} if isinstance(listed, list) else None
     out, lost, silent, never, told = [], 0, 0, 0, {}
+    noted = int(counts.get('second lost') or 0) if listed is None else 0
     number = {n: int(m[2] or 1) for n in names for m in [GAME_LOG.fullmatch(os.path.basename(n))] if m[1] == 'watcher'}
     # The next one comes only when one is lost, so all but the last were; whether that was, too, the count or its silence tells.
     gone = max([int(counts.get('watcher lost') or 0)] + [i - 1 for i in number.values()])
@@ -252,8 +253,11 @@ def lives(info, logs):
     if info.get('cut off by us'):
         over = min(over, max((end for *_, end in told.values() if end), default=over))
     for name, (first, until, end) in told.items():
+        going = end is not None and over - end < 5  # it ran to the end of the session, so the session noted no loss of it
         if first is None:
             never += 1
+            if name not in number and noted and until and end - until > SILENT and not going:
+                noted -= 1                          # the one noted there never had a ship
             continue
         if until is None:                           # it flew, and its log holds no word of any server: nothing to measure by
             return None
@@ -263,10 +267,14 @@ def lives(info, logs):
             lost += 1
         elif name in number:
             lost += number[name] <= gone or over - until > SILENT           # it is there to stay
-        else:
-            silent += end - until > SILENT
-    # The other one leaves on purpose too: in older records only the count says that its game ended by itself.
-    return {'aboard': out, 'lost': lost + (silent if listed is not None else max(silent, int(counts.get('second lost') or 0))), 'never': never}
+        elif end - until > SILENT:
+            if going or listed is not None:
+                lost += 1
+            else:
+                silent += 1
+    # The other one leaves on purpose too. An older record only counts those whose game ended by itself: the ones
+    # that fell silent before the end are among them, where it noticed.
+    return {'aboard': out, 'lost': lost + max(silent, noted), 'never': never}
 
 
 def clients(sessions):
