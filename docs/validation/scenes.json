@@ -16245,6 +16245,165 @@
       "events": []
      }
     ]
+   },
+   {
+    "version": 3,
+    "about": "A full game: a stock player, fourteen captains in one program and a second stock player, who comes last, holds the last seat, leaves and comes back, over the end of a round and into the next. Our server only. Judged by tools/full_game.py. Each player takes a new ship every two or three minutes (original-defects.md, the game that stands still).",
+    "menus": true,
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "restart after": 20,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 0 0"
+     },
+     "Beta": {
+      "ship": 5,
+      "team": 0,
+      "at": "0 60 0"
+     },
+     "limits": {
+      "time": 15
+     }
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 1700 10",
+      "watch": 60,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 45,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 100,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 120,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "leave Beta",
+      "watch": 40,
+      "answer": "left",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "join Beta",
+      "watch": 30,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 30,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 130,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 130,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait until the round is over",
+      "watch": 60,
+      "answer": "over",
+      "look": "",
+      "events": [],
+      "within": 420
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 1,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Beta attack nearest",
+      "watch": 120,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "selfdestruct",
+      "watch": 2,
+      "answer": "done",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "beta selfdestruct",
+      "watch": 150,
+      "answer": "done",
+      "look": "",
+      "events": []
+     }
+    ]
    }
  ],
   "ownseats": [
@@ -16338,6 +16497,45 @@
      {
       "do": "order Beta attack nearest",
       "watch": 150,
+      "answer": "ordered",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
+  ],
+  "keptship": [
+   {
+    "version": 1,
+    "about": "One stock player keeps one ship while fourteen captains die and come back: the original's game that stands still (original-defects.md). Our server only. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 0 0",
+      "team": 0
+     },
+     "limits": {}
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "captains 14 900 10",
+      "watch": 60,
+      "answer": "started",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "order Alpha attack nearest",
+      "watch": 600,
       "answer": "ordered",
       "look": "",
       "events": []
