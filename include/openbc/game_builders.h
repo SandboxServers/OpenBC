@@ -116,6 +116,7 @@ typedef struct {
     u8        shooter_number;
     bc_vec3_t aim;                      /* in the target's own frame */
     f32       aim_bound;                /* the target's radius */
+    const char *name;               /* NULL: none */
 } bc_torpedo_object_t;
 
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *torpedo);

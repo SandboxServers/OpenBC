@@ -110,6 +110,7 @@ Options:
   --keep-wrecks      Never remove a wreck early or delay a newcomer, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
+  --named-shots-after <n>  See below (default: never)
   --no-checksum      Take clients whatever their files
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
@@ -119,6 +120,8 @@ Options:
   --log-file <path>  Also write log to file
   -q / -v / -vv      Shorthand for quiet / debug / trace
 ```
+
+A stock client crashes after it has been in some 5,200 torpedo and pulse shots without being restarted: each one uses up a little of a count the game never refills. With `--named-shots-after <n>`, a game that has been in `n` shots is sent the other ships' torpedoes and bolts in a form that uses up nothing (`0`: from the start). Flight and damage are the same; that player no longer hears other ships' pulse cannons, nor torpedoes fired as a group. The player's own shots still count. The server counts from a player's first join, by address, and does not know what a game used up at another address or before the server was started.
 
 The ban list holds an address or a host name to a line, a 255 standing for any value of its part (`203.0.113.255`). Lines starting with `#` are comments. Addresses are read at every connect, so they can be changed while the server runs; host names are looked up at the start and after the list has changed while nobody is in, since a slow lookup would stop the game for everyone. The original bans by the address a client states of itself, which behind a router is its address on its own network; OpenBC bans by that one and by the address its packets come from, so a player behind a router can be banned by either. A ban list that cannot be read, or has been deleted, stays as it last was (the original then bans nobody); empty the file to let everybody in.
 
