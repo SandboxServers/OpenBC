@@ -4,12 +4,12 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Transport and endurance |  |  |  |  |  | 3 | 10 | 13 |
+| Transport and endurance |  |  |  |  |  | 3 | 11 | 14 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
 | [NET-02](../checks/NET-02.md) | In progress | Recorded notes, no paired runs | With lost packets ours now delivers new ships as fast as the original. Duplicates and reordering are not tried. |
-| [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | A silent client of 36 seconds is treated alike. Longer silences and a client that never confirms are untried. |
+| [NET-08](../checks/NET-08.md) | In progress | Measured in paired games, not complete | Dropped after 45 s on both. A client whose game stood still 60 s is told 'timed out' by both; ours left it standing 15 s first, now mended. |
 | [NET-10](../checks/NET-10.md) | In progress | Measured in paired games, not complete | Stopping the server during a game looks alike. In the lobby, at the results and with packet loss it is untried. |
 | [NET-01](../checks/NET-01.md) | Open | Not looked at | Compare connect, clock sync, first reliable messages, combined traffic and idle heartbeat |
 | [NET-03](../checks/NET-03.md) | Open | Not looked at | Exercise large valid join and death bursts with fragment loss and reorder |
@@ -21,3 +21,4 @@
 | [NET-11](../checks/NET-11.md) | Open | Recorded notes, no paired runs | Not compared yet: which keep-alive messages each side sends when nothing happens. |
 | [NET-12](../checks/NET-12.md) | Open | Recorded notes, no paired runs | Not tested: the four kinds of repair event, each with its own sender and timing. |
 | [NET-13](../checks/NET-13.md) | Open | Recorded notes, no paired runs | Not searched yet: two message types that nothing appears to send or read. |
+| [NET-14](../checks/NET-14.md) | Open | Not looked at | By the source the original takes such a player back as a new network player, without telling anybody; ours ignores them. Not seen in flight: a stock client says goodbye at once. |

@@ -95,6 +95,37 @@ def test_unlike():
         assert "not known" in set_judge.shared([a], [x])
 
 
+def test_pilot_proof():
+    """Two pilots on the original: allowed only when asked for, and nothing else with it."""
+    with tempfile.TemporaryDirectory() as top:
+        def run(name, pilot, server="stock", **about):
+            folder = os.path.join(top, name)
+            os.mkdir(folder)
+            with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as f:
+                json.dump({"scene": "controls 1 x", "pilot": pilot, "server": server,
+                           "run": name, **about}, f)
+            with open(os.path.join(folder, "alpha.log"), "w", encoding="utf-8") as f:
+                f.write(name)
+            return folder
+        a, b = run("a", "p"), run("b", "p")
+        c, d = run("c", "q"), run("d", "q")
+        unlike = set_judge.unlike
+        assert "not the same pilot" in unlike([a, b], [c, d])
+        assert unlike([a, b], [c, d], True) is None
+        assert "one pilot a side" in unlike([a, c], [b, d], True)    # mixed sides
+        assert "one pilot a side" in unlike([a], [b], True)          # nothing is tried
+        assert "of the original" in unlike([a], [run("e", "q", "ours")], True)
+        assert "not the same helper" in unlike([a], [run("f", "q", helper="h")], True)
+        with mock.patch.object(set_judge.grader, "compare", return_value="MATCHED") as held, \
+                mock.patch.object(set_judge, "unlike", return_value=None):
+            try:
+                set_judge.among([a, b], [c], pilot_proof=True)
+            except (KeyError, ValueError):
+                pass                    # made-up runs have no scene to count in
+            assert held.call_args.args[4] is True
+            assert held.call_args.kwargs["apart"] == ("pilot",)
+
+
 def test_returner():
     """A kept score is read past before anything is counted."""
     steps = [{"what": "x"}]
@@ -126,7 +157,7 @@ def test_same_machine():
         def share(runs):
             return sum(flown[f][1] == "b" for f in runs) / len(runs)
 
-        def among(theirs, mine, one_run=12, first=()):
+        def among(theirs, mine, one_run=12, first=(), pilot_proof=False):
             word = set_judge.DIFFERENT if abs(share(theirs) - share(mine)) > 0.2 \
                 else set_judge.MATCHED
             return word, [word], [], [], []
@@ -152,7 +183,7 @@ def test_same_machine():
 
 if __name__ == "__main__":
     TESTS = (test_fisher, test_killphaser, test_often, test_two_groups, test_machines,
-             test_unlike, test_returner,
+             test_unlike, test_pilot_proof, test_returner,
              test_same_machine)
     for test in TESTS:
         test()

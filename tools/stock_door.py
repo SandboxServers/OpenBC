@@ -22,23 +22,55 @@ import stock_lab                                            # noqa: E402
 from stock_world import SOVEREIGN, VORCHA, Table           # noqa: E402
 
 
-def freeze(game, seconds):
+def family(root):
+    """The process root and everything it started, from the system's own list: a farm's
+    machine may have no window to find a game by."""
+    from ctypes import wintypes as w
+
+    class Entry(ctypes.Structure):      # PROCESSENTRY32W
+        _fields_ = [("size", w.DWORD), ("usage", w.DWORD), ("pid", w.DWORD),
+                    ("heap", ctypes.c_size_t), ("module", w.DWORD), ("threads", w.DWORD),
+                    ("parent", w.DWORD), ("priority", w.LONG), ("flags", w.DWORD),
+                    ("name", w.WCHAR * 260)]
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
+    kernel.Process32FirstW.argtypes = kernel.Process32NextW.argtypes = [
+        w.HANDLE, ctypes.POINTER(Entry)]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    shot = kernel.CreateToolhelp32Snapshot(2, 0)
+    entry, parents = Entry(size=ctypes.sizeof(Entry)), {}
+    more = kernel.Process32FirstW(shot, ctypes.byref(entry))
+    while more:
+        parents[entry.pid] = entry.parent
+        more = kernel.Process32NextW(shot, ctypes.byref(entry))
+    kernel.CloseHandle(shot)
+    found = [root]
+    for pid in found:       # grows as it goes
+        found += [p for p, parent in parents.items() if parent == pid and p not in found]
+    return found
+
+
+def freeze(game, seconds, wait=time.sleep):
     """Stop a copy of the game for a while, and with it everything it sends."""
-    api = game.window.api
-    pid = api.w.DWORD()
-    api.user.GetWindowThreadProcessId(game.window.handle, ctypes.byref(pid))
-    api.kernel.OpenProcess.restype = api.w.HANDLE
-    process = api.kernel.OpenProcess(0x0800, False, pid.value)      # suspend and resume
-    if not process:
-        raise SystemExit("cannot stop Beta's game")
+    from ctypes import wintypes as w
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = w.HANDLE
+    kernel.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    kernel.CloseHandle.argtypes = [w.HANDLE]
     nt = ctypes.WinDLL("ntdll")
-    nt.NtSuspendProcess.argtypes = nt.NtResumeProcess.argtypes = [api.w.HANDLE]
-    nt.NtSuspendProcess(process)
+    nt.NtSuspendProcess.argtypes = nt.NtResumeProcess.argtypes = [w.HANDLE]
+    held = [h for h in (kernel.OpenProcess(0x0800, False, pid)      # suspend and resume
+                        for pid in family(game.process.pid)) if h]
+    if not held:
+        raise SystemExit("cannot stop Beta's game")
+    for process in held:
+        nt.NtSuspendProcess(process)
     try:
-        time.sleep(seconds)
+        wait(seconds)       # a runner goes on reading what the others say
     finally:
-        nt.NtResumeProcess(process)
-        api.kernel.CloseHandle(process)
+        for process in held:
+            nt.NtResumeProcess(process)
+            kernel.CloseHandle(process)
 
 
 def news(game, since):

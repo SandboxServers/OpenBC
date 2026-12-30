@@ -2,8 +2,10 @@
 """How often is each player told where a ship is, by how far off it is (VIEW-01, VIEW-02)?
 
     python tools/update_rates.py RUN...
+    python tools/update_rates.py --steps RUN...     step by step: Alpha, about Beta's ship
 
-A RUN is a lab run recorded with --tap (wire.tsv), with the pilot's logs beside it. For
+A RUN is a lab run recorded with --tap (wire.tsv) or with the games' own packet logs
+(--switch packet-log), with the pilot's logs beside it. For
 every state update the server sent, the time since its last one to the same player about
 the same ship is filed under how far that ship then was from the player's own, taken from
 the logs. Folders that hold runs are searched. The original's runs and ours are told apart
@@ -11,6 +13,7 @@ by their names.
 """
 import bisect
 import collections
+import json
 import math
 import os
 import statistics
@@ -22,6 +25,8 @@ import world_check                                          # noqa: E402
 
 UPDATE = 0x1C
 PLAYERS = {"127.0.0.1": "Alpha", "127.0.0.2": "Beta", "127.0.0.3": "Gamma"}
+GAMES = {"alpha": "127.0.0.1:1", "beta": "127.0.0.2:1", "beta2": "127.0.0.2:2",
+         "gamma": "127.0.0.3:1"}       # a game's log, and the address a tap would give it
 BANDS = (170, 228, 343)         # where the original tells less often
 NEAR_EDGE = 5.0                 # samples this close to an edge are left out
 QUIET = 3.0                     # a longer gap is a ship that was not there
@@ -54,6 +59,34 @@ class Places:
         return sample and sample.at
 
 
+def from_games(run):
+    """The tap's lines, made from the packet logs of the players' games: when each game
+    sent or read a packet, instead of when it passed between them."""
+    lines = []
+    for log, player in GAMES.items():
+        path = os.path.join(run, log + ".packets.trace")
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="ascii") as f:
+            rows = [row for row in (line.split() for line in f)
+                    if len(row) == 6 and not row[3].startswith("255.")]
+        to = collections.Counter(row[3] for row in rows if row[2] == ">")
+        if not to:
+            continue
+        server = to.most_common(1)[0][0]
+        lines += [(int(t) / 1e6, "C>S" if way == ">" else "S>C", player, data)
+                  for t, _, way, address, _, data in rows if address == server]
+    return [f"{t:.6f}\t{way}\t{player}\t{data}" for t, way, player, data in sorted(lines)]
+
+
+def told(run):
+    """Every message of one run, as wire_view.messages gives them."""
+    tap = os.path.join(run, "wire.tsv")
+    if os.path.exists(tap):
+        return wire_view.messages(tap)
+    return wire_view.decoded(from_games(run))
+
+
 def intervals(run):
     """{(whose, band): [seconds]} of one run; whose: "own" or "other" ship."""
     views = world_check.views_of(run)
@@ -68,7 +101,7 @@ def intervals(run):
     own = {k: Places(sorted((s for s, _ in v), key=lambda s: s.t)) for k, v in own.items()}
     ships = {k: Places(sorted(v, key=lambda s: s.t)) for k, v in ships.items()}
     out, last = collections.defaultdict(list), {}
-    for t, way, host, _, body in wire_view.messages(os.path.join(run, "wire.tsv")):
+    for t, way, host, _, body in told(run):
         if way != "S>C" or len(body) < 5 or body[0] != UPDATE:
             continue
         number = wire_view.ship_of(body) & 0xFFFFFFFF
@@ -87,13 +120,41 @@ def intervals(run):
     return out
 
 
+def by_step(run, viewer="Alpha", about="Beta", settle=1.5):
+    """[(what the step did, how many updates, median seconds or None)]: the updates the
+    viewer got about the other's ship in each step of a scene, once it had settled."""
+    views = world_check.views_of(run)
+    numbers = {number for view in views.values() if view.player == about
+               for number, name in view.ships if name == about}
+    host = next(a for a, name in PLAYERS.items() if name == viewer)
+    times = [t for t, way, at, _, body in told(run)
+             if way == "S>C" and at == host and len(body) >= 5 and body[0] == UPDATE
+             and wire_view.ship_of(body) & 0xFFFFFFFF in numbers]
+    with open(os.path.join(run, "steps.json"), encoding="utf-8") as f:
+        steps = json.load(f)
+    out = []
+    for step in steps:
+        inside = [t for t in times if step["began"] + settle <= t < step["ended"]]
+        gaps = [b - a for a, b in zip(inside, inside[1:])]
+        out.append((step["what"], len(inside), statistics.median(gaps) if gaps else None))
+    return out
+
+
 def main(paths):
+    if paths[:1] == ["--steps"]:
+        for run in paths[1:]:
+            print(os.path.basename(run.rstrip("/\\")))
+            for do, count, median in by_step(run):
+                print(f"  {do:24} {count:4} updates  median "
+                      f"{'-' if median is None else round(1000 * median)} ms")
+        return 0
     total = collections.defaultdict(list)
     for path in paths:
         for folder, below, files in os.walk(path):
             below.sort()
             server = "stock" if "-stock" in folder else "ours" if "-ours" in folder else None
-            if "wire.tsv" not in files or not server:
+            recorded = "wire.tsv" in files or any(f.endswith(".packets.trace") for f in files)
+            if not recorded or not server:
                 continue
             try:
                 found = intervals(folder)

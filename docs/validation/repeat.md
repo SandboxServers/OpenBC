@@ -23,4 +23,6 @@ runs may serve several checks only where each has its own reading below.
 | JOIN-17 | `stock_roster.py LAB --third LAB3 --out OUT`; `stock_roster.py --read DIR... --repeats` | Which names every client is told, in which order and how often, and the browser's answers |
 
 `stock_roster.py --read` only prints what was told: hold the printouts of both servers
-beside each other. Without `--repeats` a message told twice in the same words is printed once. The exact inputs of the old runs are in [runs.csv](runs.csv).
+beside each other. Without `--repeats` a message told twice in the same words is printed once. What the old runs
+were given is in [runs.csv](runs.csv); of the 46-letter player names only the 32 letters the
+game kept are on record.
