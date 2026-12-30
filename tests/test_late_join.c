@@ -3239,13 +3239,27 @@ TEST(warned_before_the_game_may_close)
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
     bc_client_fix_tick(now + 1000);                     /* not yet */
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
-    bc_note_kill();
-    bc_client_fix_tick(bc_ms_now() + 100);              /* a kill's line is up */
+    bc_note_kill(now + 4000);
+    bc_client_fix_tick(now + 5000);                     /* a kill's line is up */
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 1);
     bc_client_fix_tick(now + 5000);
     bc_client_fix_tick(now + 10000);
     bc_client_fix_tick(now + 15000);
     ASSERT_EQ(g_peers.peers[2].reliable_out.count, shots + 3);
+
+    /* Kill after kill does not hold the next warning back for ever. */
+    for (int i = 0; i < 600; i++) {
+        heard_shot(BC_OP_TORPEDO_FIRE, fire, sizeof(fire));
+        bc_shot_over(fire, sizeof(fire));
+    }
+    const int after = g_peers.peers[2].reliable_out.count;
+    const u32 due = bc_ms_now();
+    bc_note_kill(due + 1000);
+    bc_client_fix_tick(due + 1000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, after);
+    bc_note_kill(due + 15100);
+    bc_client_fix_tick(due + 15100);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, after + 1);
     g_torpedo_fix = false;
 }
 

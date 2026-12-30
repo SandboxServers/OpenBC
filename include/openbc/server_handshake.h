@@ -33,7 +33,7 @@ void bc_handle_file_received(int slot);
 /* Give up on a file box nobody answers; about once a second */
 void bc_client_fix_tick(u32 now_ms);
 /* A kill's line comes up on the screens: warnings wait */
-void bc_note_kill(void);
+void bc_note_kill(u32 now_ms);
 
 /* Handle a checksum response from a client during handshake. */
 void bc_handle_checksum_response(int peer_slot,

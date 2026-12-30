@@ -150,6 +150,15 @@ TEST(offered_once)
     ASSERT(next(&p, "Ann", 3000));
     ASSERT(asks_round(&p, 0));
     leave_server(&p);
+
+    /* Another game on that computer: the same addresses, its own name, still asked */
+    Sleep(2200);
+    ASSERT(join(&p, "Abe", said));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    answer(&p, false, 0);
+    ASSERT(next(&p, "Abe", 3000));
+    ASSERT(p.msg[0] == BC_OP_FILE_TRANSFER);
+    leave_server(&p);
 }
 
 TEST(present_or_old)

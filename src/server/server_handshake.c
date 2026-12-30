@@ -178,7 +178,8 @@ static bool g_has_fix[BC_MAX_PLAYERS];
 #define FIX_ANSWER_MS   120000          /* for a person to answer the box */
 #define FIX_REMEMBERED  256             /* players offered it; the oldest go first */
 
-static struct { u32 ip, said_ip; bool used; } g_offered[FIX_REMEMBERED];
+/* By address, stated address and name: two games on one computer share the addresses. */
+static struct { u32 ip, said_ip; bool used; char name[32]; } g_offered[FIX_REMEMBERED];
 static int g_offered_next;
 
 static bool fix_was_offered(int slot)
@@ -186,7 +187,9 @@ static bool fix_was_offered(int slot)
     const bc_peer_t *peer = &g_peers.peers[slot];
     for (int i = 0; i < FIX_REMEMBERED; i++)
         if (g_offered[i].used && g_offered[i].ip == peer->addr.ip &&
-            g_offered[i].said_ip == peer->said_ip) return true;
+            g_offered[i].said_ip == peer->said_ip &&
+            strncmp(g_offered[i].name, peer->name, sizeof(g_offered[i].name) - 1) == 0)
+            return true;
     return false;
 }
 
@@ -271,6 +274,8 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     g_offered[g_offered_next].ip = g_peers.peers[slot].addr.ip;
     g_offered[g_offered_next].said_ip = g_peers.peers[slot].said_ip;
     g_offered[g_offered_next].used = true;
+    snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
+             g_peers.peers[slot].name);
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
     TEL("clientfix.offered", slot, TEL_N("version", 1));
     LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
@@ -705,15 +710,16 @@ static int named_mark(void)
  * and not while a kill's line is likely up. */
 #define WARN_TIMES      3
 #define WARN_APART_MS   5000
+#define WARN_HELD_MS   15000    /* the longest a due line waits for the kills to pause */
 static struct { u8 left; u32 at_ms; } g_warning[BC_MAX_PLAYERS];
 static u32 g_killed_at;
 static bool g_anyone_killed;
 
 static void forget_warning(int slot) { g_warning[slot].left = 0; }
 
-void bc_note_kill(void)
+void bc_note_kill(u32 now_ms)
 {
-    g_killed_at = bc_ms_now();
+    g_killed_at = now_ms;
     g_anyone_killed = true;
 }
 
@@ -730,9 +736,10 @@ static void warn_of_the_crash(int slot)
 
 static void say_warnings(u32 now_ms)
 {
-    if (g_anyone_killed && now_ms - g_killed_at < WARN_APART_MS) return;
+    const bool kill_up = g_anyone_killed && now_ms - g_killed_at < WARN_APART_MS;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (!g_warning[i].left || (i32)(now_ms - g_warning[i].at_ms) < 0) continue;
+        if (kill_up && now_ms - g_warning[i].at_ms < WARN_HELD_MS) continue;
         if (g_peers.peers[i].state < PEER_IN_GAME || g_game_ended) {
             g_warning[i].left = 0;
             continue;
