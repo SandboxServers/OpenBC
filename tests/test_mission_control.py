@@ -402,6 +402,15 @@ class Folders(unittest.TestCase):
 
 
 SECRET = 'the words a session wrote'
+REAL_ROUNDS, auth.ROUNDS = auth.ROUNDS, 1000        # a busy build machine took over ten seconds for the real number
+
+
+def serve(test, server):
+    """Runs it until the test is over, and then waits for what it still answers: the folder goes only after that."""
+    server.daemon_threads = False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    test.addCleanup(server.server_close)
+    test.addCleanup(server.shutdown)
 
 
 class Door(unittest.TestCase):
@@ -434,19 +443,15 @@ class Door(unittest.TestCase):
         self.board = Board()
         app = web.App(c, self.board, self.door, actions.Actions(c))
         self.server = web.Server(('127.0.0.1', 0), app)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
+        serve(self, self.server)
         self.host = '127.0.0.1:%d' % self.server.server_address[1]
 
     def ask(self, method, path, body=None, headers=None):
-        c = http.client.HTTPConnection(self.host, timeout=10)
-        h = {'Host': self.host, **(headers or {})}
-        c.request(method, path, None if body is None else json.dumps(body), h)
-        r = c.getresponse()
-        data = r.read()
-        c.close()
-        return r.status, data, r.headers
+        with contextlib.closing(http.client.HTTPConnection(self.host, timeout=60)) as c:
+            h = {'Host': self.host, **(headers or {})}
+            c.request(method, path, None if body is None else json.dumps(body), h)
+            r = c.getresponse()
+            return r.status, r.read(), r.headers
 
     def post(self, path, body, **more):
         return self.ask('POST', path, body, {'Origin': 'http://' + self.host, 'Content-Type': 'application/json', **more})
@@ -466,6 +471,13 @@ class Door(unittest.TestCase):
         cookie, _ = self.sign_in()
         for path in ('/api/state', '/api/events'):
             self.assertIn(SECRET.encode(), self.ask('GET', path, headers={'Cookie': cookie})[1], path)
+
+    def test_the_passcode_is_hashed_at_full_cost(self):
+        self.assertGreaterEqual(REAL_ROUNDS, 200_000)
+        with unittest.mock.patch.object(auth, 'ROUNDS', REAL_ROUNDS):
+            self.code = self.door.set_code()
+            self.sign_in()
+        self.assertIsNone(self.door.sign_in(self.code, 'x'))        # made at another cost: does not fit
 
     def test_another_name_for_us_is_refused(self):
         self.assertEqual(self.ask('GET', '/api/state', headers={'Host': 'evil.example:80'})[0], 403)
@@ -1840,12 +1852,10 @@ class Public(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         self.of = public.Everybody(self.dir.name, hosts=['open.example'])
         self.server = public.Server(('127.0.0.1', 0), self.of)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.addCleanup(self.server.server_close)
-        self.addCleanup(self.server.shutdown)
+        serve(self, self.server)
 
     def ask(self, path, method='GET', host='open.example', who='1'):
-        c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+        c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=60)
         self.addCleanup(c.close)
         c.request(method, path, headers={'Host': host, 'X-Client-Ip': who})
         r = c.getresponse()
@@ -1900,7 +1910,7 @@ class Public(unittest.TestCase):
 
     def test_a_cache_between_keeps_the_packed_and_the_plain_apart(self):
         for coding in ('gzip', 'identity'):
-            c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=10)
+            c = http.client.HTTPConnection('127.0.0.1', self.server.server_address[1], timeout=60)
             self.addCleanup(c.close)
             c.request('GET', '/app.js', headers={'Host': 'open.example', 'Accept-Encoding': coding})
             r = c.getresponse()
