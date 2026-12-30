@@ -606,6 +606,36 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
 
 /* Albirea has three places and Poseidon two; the players start in the last. What is
  * in one does nothing to a ship in another. */
+/* For one map of them all: twelve places, and each body in its own. */
+TEST(all_maps_fit_beside_each_other)
+{
+    int bodies = 0, nebulae = 0;
+    ASSERT(bc_world_load(&g_world, DATA, 3, &g_damaged));
+    for (int m = 1; m <= MAPS; m++)
+        if (m != 3) ASSERT(bc_world_add(&g_world, DATA, m, &g_damaged));
+    ASSERT_EQ_INT(12, g_world.place_count);
+    ASSERT_EQ_INT(0, bc_world_place(&g_world, "Multi3", 6));
+    ASSERT(strcmp(g_world.name, "Multi3") == 0);
+    for (int m = 1; m <= MAPS; m++) {
+        static bc_world_t one;
+        ASSERT(bc_world_load(&one, DATA, m, &g_damaged));
+        bodies += one.body_count;
+        nebulae += one.nebula_count;
+        for (int p = 0; p < one.place_count; p++) {
+            const int at = bc_world_place(&g_world, one.places[p], (int)strlen(one.places[p]));
+            int here = 0, there = 0;
+            ASSERT(at >= 0);
+            for (int i = 0; i < one.body_count; i++) here += one.bodies[i].place == p;
+            for (int i = 0; i < g_world.body_count; i++) there += g_world.bodies[i].place == at;
+            ASSERT_EQ_INT(here, there);
+        }
+    }
+    ASSERT_EQ_INT(bodies, g_world.body_count);
+    ASSERT_EQ_INT(nebulae, g_world.nebula_count);
+    ASSERT(!bc_world_add(&g_world, DATA, 77, &g_damaged) && !g_damaged);
+    ASSERT_EQ_INT(12, g_world.place_count);
+}
+
 TEST(a_map_of_several_places_loads_them_all)
 {
     ASSERT(bc_world_load(&g_world, DATA, 8, &g_damaged));
@@ -642,6 +672,7 @@ TEST(a_map_of_several_places_loads_them_all)
 
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
+    RUN(all_maps_fit_beside_each_other);
     RUN(a_map_of_several_places_loads_them_all);
     RUN(data_loads);
     RUN(a_nebula_takes_any_figure_for_sensors_from_nothing_up);

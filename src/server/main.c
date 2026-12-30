@@ -1133,6 +1133,17 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
             bc_rotation_name_map(g_system_index, g_world.name);
+            for (int system = 1; g_lab_all_maps && system <= BC_STOCK_MAPS; system++) {
+                if (system == g_system_index ||
+                    bc_world_add(&g_world, data_path, system, &damaged)) continue;
+                LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
+                          "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_lab_all_maps)
+                LOG_INFO("init", "With every map: %d places, %d bodies, %d nebulae",
+                         g_world.place_count, g_world.body_count, g_world.nebula_count);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
