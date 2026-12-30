@@ -5,6 +5,7 @@ import argparse
 import glob
 import json
 import os
+import pathlib
 import shutil
 import socket
 import subprocess
@@ -804,6 +805,45 @@ def test_two_uploads_two_folders():
             os.mkdir = real
         assert said == {"folder": "t0-r2"} and os.path.exists(
             os.path.join(out, "t0-r2", "run.json")), said
+
+
+def test_a_large_recording_comes_in_parts():
+    was = worker.PART
+    worker.PART = 1000
+    try:
+        with Round() as r:
+            out = r.submit({})
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            w.scheduler.ask("POST", "/v1/poll", wire.canonical({"free": 1, "running": []}))
+            packed = pathlib.Path(r.tmp, "run.zip")
+            with zipfile.ZipFile(packed, "w") as z:
+                z.writestr("run.json", "{}")
+                z.writestr("big.bin", os.urandom(4500))
+            # half of it is there already, as after a connection that broke
+            half = pathlib.Path(r.tmp, "half")
+            half.write_bytes(packed.read_bytes()[:1000])
+            total = packed.stat().st_size
+            w.scheduler.ask("POST", f"/v1/part/t-0/1/0-{total}", half)
+            w.send("t-0", 1, packed)
+            with open(os.path.join(out, "t0", "big.bin"), "rb") as f:
+                with zipfile.ZipFile(packed) as z:
+                    assert f.read() == z.read("big.bin")
+            assert not [n for n in os.listdir(r.farm.path("tmp")) if n.startswith("part-")]
+    finally:
+        worker.PART = was
+
+
+def test_a_recording_not_taken_is_said_once():
+    with Round() as r:
+        r.submit({})
+        r.farm.take_in()
+        said = []
+        r.farm.log = said.append
+        r.farm.turn_down("t-0", "too large")
+        r.farm.turn_down("t-0", "too large")
+        assert len(said) == 1 and said[0].startswith("ALARM"), said
+        assert any("too large" in s["why"] for s in r.farm.status()["stuck"])
 
 
 def test_unsigned_errors_say_nothing():

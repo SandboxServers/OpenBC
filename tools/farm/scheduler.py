@@ -29,8 +29,9 @@ import wire
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
 ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
-UPLOAD = 4e9        # bytes: the largest recording taken (3 campaign hours made 2.1e9)
-UNPACKED = 8e9
+UPLOAD = 4e9        # bytes: the most one request brings; a larger recording comes in parts
+WHOLE = 40e9        # the largest recording taken (an hour with 64 captains made 8.2e9)
+UNPACKED = 45e9
 BOOT = ("python.zip", "farm.zip")
 FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",
                 "minutes", "switches", "build", "programs", "tools", "game"]
@@ -38,7 +39,9 @@ UPLOADS = 2         # recordings read at once
 MACHINE_FILE = 20 << 20      # each of a machine's log and load files
 PATHS = {"GET": re.compile(r"/v1/bundle/[0-9a-f]{64}"),
          "POST": re.compile(r"/v1/(poll|telemetry|blobs|done/[A-Za-z0-9_-]{1,32}"
-                            r"|result/[A-Za-z0-9_-]{1,32}/[1-9])")}
+                            r"|result/[A-Za-z0-9_-]{1,32}/[1-9]"
+                            r"|part/[A-Za-z0-9_-]{1,32}/[1-9]/[0-9]{1,11}-[0-9]{1,11}"
+                            r"|whole/[A-Za-z0-9_-]{1,32}/[1-9])")}
 
 
 PILOT = "tools/stock_pilot/Local.py"
@@ -96,6 +99,7 @@ class Farm(lane.SchedulerLane):
         self.log = log
         self.pilots = {}    # by tools bundle
         self.skipped = {}   # job id: the error a rule had on it
+        self.unwanted = {}  # job id: why its recording is not taken
         self.uploads = threading.BoundedSemaphore(UPLOADS)
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
             os.makedirs(self.path(name), exist_ok=True)
@@ -356,6 +360,12 @@ class Farm(lane.SchedulerLane):
         leave ROOM_STOP free, so that none is ever written half."""
         now = self.drive_room([record.get("out")])
         return now["free gb"] is None or now["free gb"] * 1e9 - 2 * size >= ROOM_STOP
+
+    def turn_down(self, ident, why):
+        """A recording that is not taken: on the board, and in the log the first time."""
+        if self.unwanted.get(ident) != why:
+            self.unwanted[ident] = why
+            self.log(f"ALARM: the recording of {ident} is not taken: {why}")
 
     def paused(self):
         """{machine: {"why", "since"}}: those given nothing new until resumed."""
@@ -914,6 +924,8 @@ class Farm(lane.SchedulerLane):
             entries = [e for e in z.infolist() if not e.is_dir()]
             if sum(e.file_size for e in entries) > UNPACKED or \
                     not all(wire.safe_name(e.filename) for e in entries):
+                with self.lock:
+                    self.turn_down(ident, "too large unpacked, or a name in it is unsafe")
                 return None
             # Made, not looked for: of two uploads at once each gets a folder of its own.
             os.makedirs(record["out"], exist_ok=True)
@@ -952,6 +964,7 @@ class Farm(lane.SchedulerLane):
             wire.write_json(run, about)
         with self.lock:
             record.setdefault("folders", []).append(folder)
+            self.unwanted.pop(ident, None)
             # of each worker's last try; done() takes the one of whoever ends the job
             record.setdefault("slow by", {})[worker] = slow
             self.save_queue()
@@ -1057,6 +1070,9 @@ class Farm(lane.SchedulerLane):
                    and now - r.get("submitted", 0) < 86400 and r["name"] not in accepted}
         for (owner, _), why in refused.items():     # one handed in twice is one
             stuck[owner, why] = stuck.get((owner, why), 0) + 1
+        for ident, why in self.unwanted.items():
+            record = self.queue.get(ident) or {}
+            stuck[record.get("owner") or "?", f"recording not taken, {why}"] = 1
         return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
                 "room": self.drive_room(),
                 "stuck": [{"owner": o, "why": w, "jobs": n} for (o, w), n in stuck.items()]}
@@ -1150,6 +1166,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(403, answer, (key, nonce))
         if self.path.startswith("/v1/result/"):
             return self.upload(farm, worker, key, nonce)
+        if self.path.startswith("/v1/part/"):
+            return self.part(farm, worker, key, nonce)
         data = self.body(1 << 20)
         if wire.sha(data) != self.headers["X-Farm-Body"]:
             return self.reply(403, sign=(key, nonce))
@@ -1163,22 +1181,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             record = farm.may_send(worker, ident)
             if not record:
                 return self.refuse(404, (key, nonce))
-            if not farm.fits(record, int(self.headers.get("Content-Length", "0"))):
+            size = int(self.headers.get("Content-Length", "0"))
+            if not farm.fits(record, size):
+                farm.turn_down(ident, "too little room here")
                 return self.refuse(507, (key, nonce))   # it keeps it and tries again
+            if size > UPLOAD:       # a worker without parts: it keeps it and tries again
+                farm.turn_down(ident, f"{size / 1e9:.1f} GB in one piece: that machine's "
+                                      "worker is to be updated")
+                return self.refuse(413, (key, nonce))
         if not farm.uploads.acquire(blocking=False):
             return self.refuse(503, (key, nonce))       # it tries again
         kept = farm.path("tmp", f"{worker}-{nonce}.zip")
         try:
-            left = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= left <= UPLOAD:
-                raise ValueError("too long")
             with open(kept, "wb") as f:
-                while left:
-                    block = self.rfile.read(min(left, 1 << 20))
-                    if not block:
-                        raise ValueError("cut off")
-                    f.write(block)
-                    left -= len(block)
+                self.receive(f, size)
             if wire.sha_file(kept) != self.headers["X-Farm-Body"]:
                 return self.reply(403, sign=(key, nonce))
             out = farm.result(worker, ident, int(attempt), kept)
@@ -1188,6 +1204,72 @@ class Handler(http.server.BaseHTTPRequestHandler):
             farm.uploads.release()
             if os.path.exists(kept):
                 os.remove(kept)
+
+    def receive(self, f, left):
+        while left:
+            block = self.rfile.read(min(left, 1 << 20))
+            if not block:
+                raise ValueError("cut off")
+            f.write(block)
+            left -= len(block)
+
+    def part(self, farm, worker, key, nonce):
+        """A piece of a large recording, added to what is here of it. The answer says how
+        much is here, which is where the worker goes on, also after either was restarted."""
+        _, _, _, ident, attempt, where = self.path.split("/")
+        at, total = map(int, where.split("-"))
+        size = int(self.headers.get("Content-Length", "0"))
+        kept = farm.path("tmp", f"part-{worker}-{ident}-{attempt}.zip")
+        with farm.lock:
+            record = farm.may_send(worker, ident)
+            if not record:
+                if os.path.exists(kept):
+                    os.remove(kept)
+                return self.refuse(404, (key, nonce))
+            have = os.path.getsize(kept) if os.path.exists(kept) else 0
+            if total > WHOLE:
+                farm.turn_down(ident, f"{total / 1e9:.1f} GB, more than {WHOLE / 1e9:.0f}")
+                return self.refuse(413, (key, nonce))
+            if size > UPLOAD or at + size > total:
+                return self.refuse(413, (key, nonce))
+            if not farm.fits(record, total - have):
+                farm.turn_down(ident, f"too little room here for {total / 1e9:.1f} GB")
+                return self.refuse(507, (key, nonce))
+        if not farm.uploads.acquire(blocking=False):
+            return self.refuse(503, (key, nonce))
+        try:
+            if at == have and size:
+                piece = kept + f".{nonce}"
+                try:
+                    with open(piece, "wb") as f:
+                        self.receive(f, size)
+                    if wire.sha_file(piece) != self.headers["X-Farm-Body"]:
+                        return self.reply(403, sign=(key, nonce))
+                    with open(kept, "ab") as f, open(piece, "rb") as new:
+                        shutil.copyfileobj(new, f)
+                    have += size
+                finally:
+                    if os.path.exists(piece):
+                        os.remove(piece)
+            else:           # not where we are: read it off and say where we are
+                with open(os.devnull, "wb") as f:
+                    self.receive(f, size)
+            self.reply(200, wire.canonical({"have": have}), (key, nonce))
+        finally:
+            farm.uploads.release()
+
+    def whole(self, farm, worker, ident, attempt, said):
+        """All parts are here: the sum of the whole decides."""
+        kept = farm.path("tmp", f"part-{worker}-{ident}-{attempt}.zip")
+        with farm.lock:
+            if not farm.may_send(worker, ident):
+                return None
+        if not os.path.exists(kept):
+            return None
+        good = wire.sha_file(kept) == said["sha"]
+        out = farm.result(worker, ident, int(attempt), kept) if good else {"again": True}
+        os.remove(kept)         # taken, or to be sent from the start
+        return None if out is None else wire.canonical(out)
 
     def route(self, farm, worker, method, data):
         words = self.path.strip("/").split("/")
@@ -1211,6 +1293,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if total > 2 * wire.BATCH and len(found) > 1:
                     return None
             return wire.pack(found)
+        if words[1] == "whole":
+            return self.whole(farm, worker, words[2], words[3], json.loads(data))
         if words[1] == "telemetry":
             return wire.canonical(farm.telemetry(worker, json.loads(data)))
         if words[1] == "poll":

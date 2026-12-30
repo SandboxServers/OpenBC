@@ -396,6 +396,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
+PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
@@ -1057,6 +1058,42 @@ class Worker(lane.WorkerLane):
         found = glob.glob(self.path("results", "*", "pending.json"))
         return [os.path.basename(os.path.dirname(x)) for x in sorted(found)]
 
+    def send(self, ident, attempt, packed):
+        """One recording: in one piece, or a large one in parts, going on where the
+        scheduler has got to."""
+        total = os.path.getsize(packed)
+        if total <= PART:
+            self.scheduler.ask("POST", f"/v1/result/{ident}/{attempt}", packed, timeout=600)
+            return
+        piece = packed.with_name("part.bin")
+        at, stalls = 0, 0
+        try:
+            while True:
+                with open(packed, "rb") as f:
+                    f.seek(at)
+                    with open(piece, "wb") as out:
+                        left = min(PART, total - at)
+                        while left:
+                            block = f.read(min(left, 1 << 20))
+                            out.write(block)
+                            left -= len(block)
+                have = json.loads(self.scheduler.ask(
+                    "POST", f"/v1/part/{ident}/{attempt}/{at}-{total}", piece,
+                    timeout=600))["have"]
+                stalls = 0 if have > at else stalls + 1
+                at = have
+                if at >= total:
+                    break
+                if stalls > 2:
+                    raise OSError(f"no headway at {at} of {total} bytes")
+        finally:
+            if piece.exists():
+                piece.unlink()
+        said = self.scheduler.ask("POST", f"/v1/whole/{ident}/{attempt}",
+                                  wire.canonical({"sha": wire.sha_file(packed)}), timeout=600)
+        if json.loads(said).get("again"):
+            raise OSError("the parts did not add up to the whole: it goes again")
+
     def deliver(self):
         """Hand over what is waiting. What cannot go now stays, and goes later, also after
         this program or the scheduler was started again."""
@@ -1066,9 +1103,7 @@ class Worker(lane.WorkerLane):
             said = wire.read_json(note)
             try:
                 for attempt in list(said["tries"]):
-                    self.scheduler.ask(
-                        "POST", f"/v1/result/{ident}/{attempt}",
-                        pathlib.Path(results, f"try{attempt}.zip"), timeout=600)
+                    self.send(ident, attempt, pathlib.Path(results, f"try{attempt}.zip"))
                     said["tries"].remove(attempt)
                     wire.write_json(note, said)
                 self.scheduler.ask("POST", f"/v1/done/{ident}", wire.canonical(
