@@ -16116,5 +16116,34 @@
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []},
       {"do": "power Sensor_Array 100", "watch": 15, "answer": "done", "look": "", "events": []}
     ]
+  }],
+  "burnleave": [{
+    "version": 1,
+    "about": "Without teleports: a Sovereign burns the watcher's sensor array with aimed phasers, then flies away. Where it is lost, held against the array's health at that moment.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 6, "at": "0 0 0", "team": 0, "senses": 1}, "Beta": {"ship": 5, "at": "0 40 -2", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {},
+    "tolerance_from": "The reading is where the flags change and the sensor array's health then.",
+    "steps": [
+      {"do": "wait", "watch": 4, "answer": "waited", "look": "", "events": []},
+      {"do": "alert 0", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta alert 2", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "beta aim Sensor_Array", "watch": 4, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 1", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "beta fire primary 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }
