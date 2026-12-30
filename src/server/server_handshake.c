@@ -7,6 +7,9 @@
 #include "openbc/transport.h"
 #include "openbc/opcodes.h"
 #include "openbc/handshake.h"
+#include "openbc/buffer.h"
+#include "openbc/checksum.h"
+#include "openbc/client_fix.h"
 #include "openbc/reliable.h"
 #include "openbc/master.h"
 #include "openbc/game_events.h"
@@ -160,6 +163,134 @@ static void send_checksum_request(int peer_slot, int round)
     }
 }
 
+/* Our own file for the player's game (client_fix.h). Before the first check the game
+ * is asked whether it has it, as we have it; if not it is sent, and the game asks its
+ * player. The first check (round 0) then has the game load it, in the same join.
+ *
+ * Refusing never locks anyone out: a player is offered the file once in an hour, so
+ * who said Cancel (their game leaves), left the box unanswered, or cannot write the
+ * file gets in the next time without it. */
+enum { FIX_NONE, FIX_ASKED, FIX_OFFERED };
+static u8 g_fix[BC_MAX_PLAYERS];
+
+#define FIX_ANSWER_MS   120000          /* for a person to answer the box */
+#define FIX_AGAIN_MS    3600000         /* no second offer within this */
+#define FIX_REMEMBERED  64
+
+static struct { u32 ip, said_ip, at_ms; bool used; } g_offered[FIX_REMEMBERED];
+static int g_offered_next;
+
+static bool fix_was_offered(int slot)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    u32 now = bc_ms_now();
+    for (int i = 0; i < FIX_REMEMBERED; i++)
+        if (g_offered[i].used && g_offered[i].ip == peer->addr.ip &&
+            g_offered[i].said_ip == peer->said_ip &&
+            now - g_offered[i].at_ms < FIX_AGAIN_MS) return true;
+    return false;
+}
+
+static void fix_ask(int slot)
+{
+    u8 msg[128];
+    const char *dir = BC_CLIENT_FIX_DIR, *name = BC_CLIENT_FIX_NAME;
+    bc_buffer_t b;
+    bc_buf_init(&b, msg, sizeof(msg));
+    if (bc_buf_write_u8(&b, BC_OP_CHECKSUM_REQ) &&
+        bc_buf_write_u8(&b, BC_CLIENT_FIX_ROUND) &&
+        bc_buf_write_u16(&b, (u16)strlen(dir)) &&
+        bc_buf_write_bytes(&b, (const u8 *)dir, strlen(dir)) &&
+        bc_buf_write_u16(&b, (u16)strlen(name)) &&
+        bc_buf_write_bytes(&b, (const u8 *)name, strlen(name)) &&
+        bc_buf_write_bit(&b, false)) {
+        g_fix[slot] = FIX_ASKED;
+        bc_queue_reliable(slot, msg, (int)b.pos);
+        bc_flush_peer(slot);
+    } else {
+        send_checksum_request(slot, 0);
+    }
+}
+
+static void fix_done(int slot)
+{
+    g_fix[slot] = FIX_NONE;
+    send_checksum_request(slot, 0);
+}
+
+/* The answer to fix_ask(): the folder's files of that name, so none or ours. */
+static void fix_answer(int slot, const bc_transport_msg_t *msg)
+{
+    static bc_checksum_resp_t resp;     /* 266 KB */
+    static u8 text[BC_CLIENT_FIX_MAX];
+    int len = bc_client_fix_text(text, (int)sizeof(text));
+    if (len < 0 || !bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
+        LOG_WARN("handshake", "slot=%d unreadable answer about %s, going on without",
+                 slot, BC_CLIENT_FIX_NAME);
+        fix_done(slot);
+        return;
+    }
+    u32 name = string_hash(BC_CLIENT_FIX_NAME);
+    for (int i = 0; i < resp.file_count; i++) {
+        if (resp.files[i].name_hash == name &&
+            resp.files[i].content_hash == file_hash(text, (size_t)len)) {
+            TEL("clientfix.present", slot, TEL_N("version", 1));
+            fix_done(slot);
+            return;
+        }
+    }
+    if (fix_was_offered(slot)) {
+        LOG_INFO("handshake", "slot=%d lacks %s and was offered it lately: going on without",
+                 slot, BC_CLIENT_FIX_NAME);
+        fix_done(slot);
+        return;
+    }
+
+    static u8 file[BC_CLIENT_FIX_MAX + 128];
+    bc_buffer_t b;
+    bc_buf_init(&b, file, sizeof(file));
+    size_t path = strlen(BC_CLIENT_FIX_PATH);
+    if (!bc_buf_write_u8(&b, BC_OP_FILE_TRANSFER) || !bc_buf_write_u16(&b, (u16)path) ||
+        !bc_buf_write_bytes(&b, (const u8 *)BC_CLIENT_FIX_PATH, path) ||
+        !bc_buf_write_bytes(&b, text, (size_t)len) ||
+        !bc_queue_reliable(slot, file, (int)b.pos)) {
+        fix_done(slot);
+        return;
+    }
+    bc_flush_peer(slot);
+    g_fix[slot] = FIX_OFFERED;
+    g_peers.peers[slot].state_time = bc_ms_now();
+    g_offered[g_offered_next].ip = g_peers.peers[slot].addr.ip;
+    g_offered[g_offered_next].said_ip = g_peers.peers[slot].said_ip;
+    g_offered[g_offered_next].at_ms = bc_ms_now();
+    g_offered[g_offered_next].used = true;
+    g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
+    TEL("clientfix.offered", slot, TEL_N("version", 1));
+    LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
+}
+
+/* The game has the file (or could not write it, which it does not say). */
+void bc_handle_file_received(int slot)
+{
+    if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
+    const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
+    bc_queue_reliable(slot, &completed, 1);
+    TEL("clientfix.received", slot, TEL_N("version", 1));
+    fix_done(slot);
+}
+
+/* A box nobody answers would hold the seat for good. */
+void bc_client_fix_tick(u32 now_ms)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (g_fix[i] != FIX_OFFERED || g_peers.peers[i].state != PEER_CHECKSUMMING) continue;
+        if ((i32)(now_ms - g_peers.peers[i].state_time) < FIX_ANSWER_MS) continue;
+        LOG_INFO("handshake", "slot=%d did not answer the file box", i);
+        g_fix[i] = FIX_NONE;
+        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
+    }
+}
+
 /* Who has passed the file checks and waits for the seat's wreck to go, a bit a seat. */
 static u32 g_seat_held;
 
@@ -176,7 +307,9 @@ void bc_start_checksums(int slot)
     }
     g_peers.peers[slot].state = PEER_CHECKSUMMING;
     g_peers.peers[slot].checksum_round = 0;
-    send_checksum_request(slot, 0);
+    g_fix[slot] = FIX_NONE;
+    if (g_torpedo_fix) fix_ask(slot);
+    else send_checksum_request(slot, 0);
 }
 
 /* Identities are kept as they came: three bytes of flags and number, then
@@ -1229,6 +1362,13 @@ void bc_handle_checksum_response(int peer_slot,
     bc_peer_t *peer = &g_peers.peers[peer_slot];
     TEL("checksum.response", peer_slot, TEL_N("round", peer->checksum_round),
         TEL_N("final", peer->state == PEER_CHECKSUMMING_FINAL), TEL_N("len", msg->payload_len));
+    if (g_torpedo_fix && msg->payload_len >= 2 && msg->payload[1] == BC_CLIENT_FIX_ROUND) {
+        if (peer->state == PEER_CHECKSUMMING && g_fix[peer_slot] == FIX_ASKED)
+            fix_answer(peer_slot, msg);
+        return;
+    }
+    if (peer->state == PEER_CHECKSUMMING && g_fix[peer_slot] != FIX_NONE) return;
+
     /* Handle 0xFF final round response */
     if (peer->state == PEER_CHECKSUMMING_FINAL) {
         /* Parse the response to verify it's well-formed */

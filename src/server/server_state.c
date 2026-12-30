@@ -62,6 +62,7 @@ bc_system_entry_t g_system_table[SYSTEM_TABLE_SIZE] = {
 bool        g_collision_dmg = true;
 bool        g_clear_wrecks = true;
 bool        g_fresh_music = true;
+bool        g_torpedo_fix = false;
 bool        g_friendly_fire = false;
 int         g_named_shots_after = -1;
 const char *g_map_name = "Multiplayer.Episode.Mission1.Mission1";

@@ -1,6 +1,8 @@
 #include "bot/bot_client.h"
 
 #include "openbc/cipher.h"
+#include "openbc/checksum.h"
+#include "openbc/client_fix.h"
 #include "openbc/client_transport.h"
 #include "openbc/handshake.h"
 #include "openbc/log.h"
@@ -401,6 +403,17 @@ static int hash_game_files(bot_client_t *c, const u8 *payload, int len,
     static bc_client_dir_scan_t scan;
     bc_checksum_request_t req;
     if (!bc_client_parse_checksum_request(payload, len, &req)) return -1;
+
+    /* A server asking for its own file: a bot runs no game scripts, and says it has
+     * it, so none is sent. */
+    if (req.round == BC_CLIENT_FIX_ROUND) {
+        static u8 text[BC_CLIENT_FIX_MAX];
+        int len = bc_client_fix_text(text, (int)sizeof(text));
+        if (len < 0) return -1;
+        const bc_client_file_hash_t file = { string_hash(BC_CLIENT_FIX_NAME),
+                                             file_hash(text, (size_t)len) };
+        return bc_client_build_checksum_resp(resp, size, req.round, 0, 0, &file, 1);
+    }
 
     memset(&scan, 0, sizeof(scan));
     bool found = req.round == 0xFF

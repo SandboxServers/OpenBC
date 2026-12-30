@@ -58,6 +58,20 @@ connection.
 - A player without a ship loses none. Restarting your game starts the count again, so restart it between long matches.
 - The message that stops the freeze above doesn't prevent this.
 
+### The file the server may offer you
+
+A host who turns on `--torpedo-fix` has the server offer your game one small script against this crash. Your game shows
+its own warning about receiving a file, with **OK** and **Cancel**.
+
+- **OK** keeps the file and you join. It stops the bridge menus asking each torpedo for its name, which is what uses up
+  the count. It changes no file of the game or of a mod, and it stays active wherever you play, until you remove it.
+- **Cancel** takes you back out of the server. Join again and you're let in without it.
+- **To remove it**, delete `OpenBCTorpedoFix.py` and `OpenBCTorpedoFix.pyc` from the game's folder `scripts/Multiplayer`.
+
+It hasn't yet been proven with stock games.
+
+### Putting the crash off instead
+
 The host can give the server `--named-shots-after <n>`. It puts the crash off and doesn't cure it. It's off unless the
 host gives it. Flight and damage are the same. What you hear of the **other ships'** torpedoes and pulse shots changes:
 

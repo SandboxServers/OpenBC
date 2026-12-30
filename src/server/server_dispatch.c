@@ -2674,6 +2674,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         return;
     }
 
+    if (opcode == BC_OP_FILE_TRANSFER_ACK) {
+        bc_handle_file_received(peer_slot);
+        return;
+    }
+
     /* Below here, only accept messages from peers in LOBBY or IN_GAME state */
     if (peer->state < PEER_LOBBY) {
         g_stats.opcodes_rejected[opcode]++;

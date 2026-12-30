@@ -76,6 +76,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/text/nearest.c | none | pure arithmetic on a mistyped option | |
 | src/shared/protocol/buffer.c | todo | | reads past the end |
 | src/shared/protocol/cipher.c | none | pure arithmetic | |
+| src/shared/protocol/client_fix.c | none | | our own script for stock clients, as text; the server tells when it is offered |
 | src/shared/protocol/client_transport.c | todo | | the test clients' side |
 | src/shared/protocol/game_builders.c | none | the message built is told when queued | |
 | src/shared/protocol/game_events.c | todo | | messages that do not parse |
