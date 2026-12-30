@@ -1,11 +1,11 @@
-# REPAIR-04: Ours no longer repairs while the repair system is off. Damaging and unpowering it has not been compared in a game.
+# REPAIR-04: A repair system switched to disabled, damaged and whole again behaved as on the original in three pairs. Not yet compared with drawn games, and it cannot be unpowered.
 
 [All checks](../README.md) > [Damage control](../categories/damage-control.md) > REPAIR-04
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring
+Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring farm 2026-12-29, scene repairdown, 3 pairs matched, every part to 1/255 at each step; undrawn only, the scene has no drawn comparison. The repair system has no power slider or switch a player reaches in the lab.
 
 **Finding:** fixed
 
@@ -24,3 +24,9 @@ Before bd6f8d6 ours went on repairing while the repair system was switched off. 
 **Issue:** 222
 
 **Fixed or seen in:** bd6f8d6
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-m3b1-repairdown"></a>m3b1-repairdown<br><a id="run-m3b2-repairdown"></a>m3b2-repairdown<br><a id="run-m3b3-repairdown"></a>m3b3-repairdown | 2026-12-29 | repair system disabled, damaged and whole again | repairdown 1 796b3b5f | original 1.1 dedicated server 81d884e1922c | e283e1d (main) 6f4edf45db97 | Matched | Hull and every part alike to one step of 1/255; progress stands while the repair system is disabled. |
