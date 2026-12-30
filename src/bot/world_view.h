@@ -356,7 +356,7 @@ RC_FN void rc_warp(rc_world_t *w, rc_rd_t *r)
 {
     for (int i = 0; i < 3; i++) (void)rc_u32(r);
     rc_ship_t *s = rc_find_ship(w, (i32)rc_u32(r));
-    if (!r->bad && s) snprintf(s->region, sizeof(s->region), "warp");
+    if (!r->bad && s) memcpy(s->region, "warp", sizeof("warp"));
 }
 
 RC_FN void rc_arrival(rc_world_t *w, rc_rd_t *r)
