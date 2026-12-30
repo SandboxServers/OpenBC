@@ -1749,9 +1749,15 @@ def Act(pShip, sWhat, lArgs):
         iWere = pShip.GetSensorSubsystem().GetNumProbes()
         Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
         Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
-    elif sWhat == "course" or sWhat == "warpbutton":
+    elif sWhat in ("course", "warpbutton", "forcecourse", "forcewarpbutton"):
+        # "force...": past the controls, as no player could, to hold a new round back
+        # for longer than a player can
         pButton = App.SortedRegionMenu_GetWarpButton()
-        sWhy = NotByHand()
+        sWhy = None
+        if sWhat[:5] != "force":
+            sWhy = NotByHand()
+        else:
+            sWhat = sWhat[5:]
         if sWhy:
             return "not possible: " + sWhy
         if sWhat == "course":

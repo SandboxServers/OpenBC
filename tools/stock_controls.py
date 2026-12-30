@@ -1069,6 +1069,9 @@ def run(a):
             for n, g in sides.items():
                 new = g.lines[marks[n]:]
                 ships = {}
+                for f in new:           # a position that is no number is noted, not fatal
+                    if f[2] == "ship" and len(f) >= SHIP_ROW:
+                        note_number(step, n, f)
                 for name in ("Alpha", "Beta"):
                     gear, ship = g.last("gear", name), g.last("ship", name)
                     if ship and len(ship) < SHIP_ROW:
@@ -1078,7 +1081,7 @@ def run(a):
                     ships[name] = {"gear": gear[4] if gear else None,
                                    "hull": ship[12] if ship else None,
                                    "shields": ship[13] if ship else None,
-                                   "at": [float(x) for x in ship[6:9]] if ship else None,
+                                   "at": [num(x) for x in ship[6:9]] if ship else None,
                                    "id": ship[4] if ship else None,
                                    "player": ship[5] if ship else None,
                                    "age": game_clock.now() - float(ship[1]) if ship else None,
@@ -1242,6 +1245,29 @@ def said(run, key):
         return "drawn apart" if starts_drawn(run) else "None"
     return str(None if key == "link" and value == [0, 0] else value)
 SHIP_ROW = 16       # the columns of a pilot's row about a ship
+
+
+def num(text):
+    """A number as a game writes it; what is none ("-1.#IO", "1.#QNAN") becomes NaN."""
+    try:
+        return float(text)
+    except ValueError:
+        return float("nan")
+
+
+def note_number(step, side, row):
+    """Writes into the step which ship, in whose game, had a position or a speed that is
+    no number: when first and last, how often, and whether it was a number again later."""
+    bad = any(num(x) != num(x) for x in row[6:12])
+    seen = step.setdefault("no number", {})
+    key = f"{row[3]} in {side}'s game"
+    if bad:
+        entry = seen.setdefault(key, {"first": float(row[1]), "rows": 0})
+        entry["last"], entry["rows"], entry["healed"] = float(row[1]), entry["rows"] + 1, False
+        if entry["rows"] == 1:
+            print(f"NO NUMBER: {key} at {row[1]} in step {step.get('what')}: run not good")
+    elif key in seen:
+        seen[key]["healed"] = True
 # How far the same ship may be from where an original had it: at rest, and under way
 # (see together). The original's own runs of a scene put a ship at rest in one place.
 AT_REST, UNDER_WAY, A_SECOND = 3.0, 7.3, 7.0
@@ -1373,7 +1399,7 @@ def starbase_places(folder):
             for line in f:
                 row = line.split("\t")
                 if len(row) > 8 and row[2] == "ship" and row[4] == "Starbase":
-                    at = [float(x) for x in row[6:9]]
+                    at = [num(x) for x in row[6:9]]
                     if not out or apart(at, out[-1][1]) > 0.1:
                         out.append((int(row[0]) / 1000, at))
     except (OSError, ValueError):
@@ -1943,7 +1969,7 @@ def past_ghosts(steps, scene, about, folder):
                     continue
                 row = new[-1]
                 born = next(float(x[1]) for x in new if x[4] == row[4])
-                place = [float(x) for x in row[6:9]]
+                place = [num(x) for x in row[6:9]]
                 place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],
