@@ -18485,6 +18485,102 @@
     "events": []
    }
   ]
- }
+ },
+{
+ "version": 2,
+ "about": "Is a player who has the torpedo fix asked again: after leaving and coming back in one session, after their game was closed, and after the server was restarted. The server's log says which it saw.",
+ "setup": {
+  "mission": "Mission1",
+  "map": 3,
+  "Alpha": {
+   "ship": 5,
+   "at": "0 0 0",
+   "team": 0,
+   "nones": "1",
+   "dialog": "OK"
+  },
+  "Beta": {
+   "ship": 7,
+   "at": "0 60 0",
+   "team": 0,
+   "nones": "1",
+   "dialog": "OK"
+  },
+  "limits": {},
+  "torpedo_fix": true
+ },
+ "players": [
+  "Alpha",
+  "Beta"
+ ],
+ "tolerance": {},
+ "tolerance_from": "Nothing is compared: the logs are read.",
+ "steps": [
+  {
+   "do": "do hold",
+   "watch": 5,
+   "answer": "ordered",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "rejoin",
+   "watch": 60,
+   "answer": "sent",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "kill Beta",
+   "watch": 8,
+   "answer": "killed",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "return Beta",
+   "watch": 15,
+   "answer": "returned",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "kill Alpha",
+   "watch": 3,
+   "answer": "killed",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "kill Beta",
+   "watch": 3,
+   "answer": "killed",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "server again",
+   "watch": 8,
+   "answer": "restarted",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "join Alpha",
+   "watch": 15,
+   "answer": "joined",
+   "look": "",
+   "events": []
+  },
+  {
+   "do": "join Beta",
+   "watch": 20,
+   "answer": "joined",
+   "look": "",
+   "events": []
+  }
+ ],
+ "menus": true
+}
 ]
 }

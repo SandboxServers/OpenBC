@@ -235,7 +235,8 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
         if (resp.files[i].name_hash == name &&
             resp.files[i].content_hash == file_hash(text, (size_t)len)) {
             TEL("clientfix.present", slot, TEL_N("version", 1));
-            LOG_INFO("handshake", "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
+            LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
+                                  : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
             g_has_fix[slot] = true;
             fix_done(slot);
             return;
