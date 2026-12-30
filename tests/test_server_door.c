@@ -170,7 +170,7 @@ static void say_goodbye(guest_t *g, u8 id)
 
 static bool open_server(int seats)
 {
-    Sleep(600);     /* THROWAWAY: nobody joins in the looped case */
+    Sleep(2100);    /* who has just left is not let in again for 2 seconds */
     bc_log_init(LOG_ERROR, NULL);
     if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), SD_PORT)) return false;
     bc_peers_init(&g_peers);
@@ -1568,7 +1568,49 @@ TEST(no_lan_and_the_lan_port_as_game_port_are_refused)
 }
 
 TEST_MAIN_BEGIN()
-    setvbuf(stdout, NULL, _IONBF, 0);
-    for (int i = 0; i < (getenv("LOOPS") ? atoi(getenv("LOOPS")) : 150) && !test_fail; i++)
-        run_test_other_addresses_do_not_shorten_the_wait();
+    RUN(wrong_password_is_told_nothing_but_to_go);
+    RUN(banned_by_either_address);
+    RUN(a_seat_just_left_is_passed_over);
+    RUN(full_server_says_so);
+    RUN(refused_player_can_try_again);
+    RUN(between_rounds_a_player_waits);
+    RUN(between_rounds_refused_after_45_seconds);
+    RUN(who_waits_is_not_told_to_the_browser);
+    RUN(player_who_comes_again_replaces_the_old_one);
+    RUN(a_silent_seat_is_given_to_its_owner_coming_back);
+    RUN(another_name_puts_nobody_out);
+    RUN(a_living_player_behind_the_same_address_stays);
+    RUN(of_two_silent_seats_the_one_of_that_name_goes);
+    RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
+    RUN(another_sender_address_or_the_same_key_puts_nobody_out);
+    RUN(the_returner_keeps_the_score_and_others_keep_theirs);
+    RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
+    RUN(long_message_reaches_a_player);
+    RUN(silent_player_costs_the_others_nothing);
+    RUN(goodbye_is_repeated_until_answered);
+    RUN(a_goodbye_from_somebody_dropped_is_answered);
+    RUN(goodbye_answers_to_strangers_are_small_and_limited);
+    RUN(other_addresses_do_not_shorten_the_wait);
+    RUN(a_stranger_is_answered_nothing_else);
+    RUN(silent_player_is_dropped_after_45_seconds);
+    RUN(no_lan_leaves_the_query_port_alone);
+    RUN(a_lan_port_that_is_none_is_refused);
+    RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
+    RUN(a_wrong_number_in_the_file_is_refused);
+    RUN(a_file_that_is_not_there_or_cannot_be_read_is_refused);
+    RUN(a_setting_that_is_no_number_or_out_of_range_is_refused);
+    RUN(settings_at_the_ends_of_their_ranges_are_taken);
+    RUN(an_unknown_option_or_one_without_its_value_is_refused);
+    RUN(what_the_file_holds_that_is_no_setting_is_named_with_its_line);
+    RUN(a_warning_names_the_right_line_of_several_that_look_alike);
+    RUN(gamespy_switched_off_in_the_file_is_off);
+    RUN(no_log_file_holds_against_a_file_named_in_server_toml);
+    RUN(a_server_can_be_kept_off_the_public_lists_by_the_file);
+    RUN(help_and_version_need_no_readable_server_toml);
+    RUN(without_ship_data_or_file_list_the_server_does_not_start);
+    RUN(a_named_log_file_keeps_what_it_held);
+    RUN(a_module_hears_of_a_connection_with_the_engines_table);
+#ifndef _WIN32
+    RUN(stopping_server_waits_only_for_its_players);
+#endif
 TEST_MAIN_END()

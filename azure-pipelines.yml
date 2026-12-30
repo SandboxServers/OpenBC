@@ -26,19 +26,20 @@ jobs:
 
   - script: |
       set MSYSTEM=MINGW32
-      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make -j4 build/openbc-server.exe build/tests/test_server_door.exe PLATFORM=Windows CC=gcc"
+      C:\msys64\usr\bin\bash -lc "cd '%BUILD_SOURCESDIRECTORY%' && make -j4 all tests PLATFORM=Windows CC=gcc"
     displayName: 'Build (MSYS2)'
 
+  # The real run, again and again, until the door test fails or the time is nearly up.
   - powershell: |
       $env:PATH = "C:\msys64\mingw32\bin;$env:PATH"
-      $env:LOOPS = "150"
-      $runs = 1..4 | ForEach-Object {
-        $env:OPENBC_TEST_PART = "$_/4"
-        Start-Process -FilePath build\tests\test_server_door.exe -RedirectStandardOutput "loop$_.txt" -NoNewWindow -PassThru
+      $began = Get-Date
+      for ($i = 1; ((Get-Date) - $began).TotalSeconds -lt 800; $i++) {
+        Remove-Item *.log -ErrorAction SilentlyContinue
+        python -B tools/run_tests.py > "run$i.txt" 2>&1
+        "== run $i rc $LASTEXITCODE : $(Get-Content "run$i.txt" -Tail 1)"
+        if (Select-String -Path "run$i.txt" -Pattern 'DIAG|test_server_door\.c:' -Quiet) {
+          Select-String -Path "run$i.txt" -Pattern 'FAIL|DIAG|^    \. |test_server_door\.c:|other_addresses' | ForEach-Object { $_.Line }
+          break
+        }
       }
-      $runs | Wait-Process -Timeout 900
-      foreach ($k in 1..4) {
-        "== loop $k : $((Select-String -Path "loop$k.txt" -Pattern ' ok$').Count) ok"
-        Select-String -Path "loop$k.txt" -Pattern 'FAIL|DIAG|^    \.|passed' | ForEach-Object { $_.Line }
-      }
-    displayName: 'Loop the one test'
+    displayName: 'The whole run, repeated'
