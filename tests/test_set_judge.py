@@ -114,18 +114,40 @@ def test_returner():
 
 
 def test_same_machine():
-    """A set that differs from originals of another machine is not settled."""
-    machines = {"s1": "here", "s2": "there", "o1": "there"}
+    """Each machine's runs against its own originals: the mix alone differs nowhere."""
+    def judged(originals, ours):
+        """originals, ours: [(machine, value, how many)]. A set reads as DIFFERENT where
+        the share of one value is not alike."""
+        flown = {}
+        for side, groups in (("s", originals), ("o", ours)):
+            for machine, value, n in groups:
+                flown.update({f"{side}{len(flown) + i}": (machine, value) for i in range(n)})
 
-    def among(originals, ours, one_run=12, first=()):
-        word = set_judge.MATCHED if list(originals) == ["s2"] else set_judge.DIFFERENT
-        return word, [word], [], [], []
+        def share(runs):
+            return sum(flown[f][1] == "b" for f in runs) / len(runs)
 
-    with mock.patch.object(set_judge, "among", among), \
-            mock.patch.object(set_judge.grader, "load",
-                              lambda f: ([], {"machine": machines[f], "server": "stock"})):
-        assert set_judge.judge(["s1"], ["o1"])[0] == set_judge.grader.ELSEWHERE
-        assert set_judge.judge(["s1", "s2"], ["o1"])[0] == set_judge.MATCHED
+        def among(theirs, mine, one_run=12, first=()):
+            word = set_judge.DIFFERENT if abs(share(theirs) - share(mine)) > 0.2 \
+                else set_judge.MATCHED
+            return word, [word], [], [], []
+
+        with mock.patch.object(set_judge, "among", among), \
+                mock.patch.object(set_judge.grader, "load",
+                                  lambda f: ([], {"machine": flown[f][0]})):
+            sides = [[f for f in flown if f[0] == side] for side in "so"]
+            return set_judge.judge(*sides)[0]
+
+    elsewhere = set_judge.grader.ELSEWHERE
+    # ten runs are too few on either machine
+    assert judged([("A", "a", 90), ("B", "b", 10)], [("A", "a", 10), ("B", "b", 90)]) == elsewhere
+    assert judged([("A", "a", 90), ("B", "b", 30)],
+                  [("A", "a", 20), ("B", "b", 90)]) == set_judge.MATCHED
+    two = [("A", "a", 20), ("B", "a", 20)], [("A", "a", 20), ("B", "b", 20)]
+    assert judged(*two) == set_judge.DIFFERENT      # on B alone
+    # ...which is enough, though another machine has too few
+    assert judged(two[0], two[1] + [("C", "a", 2)]) == set_judge.DIFFERENT
+    assert judged([("A", "a", 40)], [("A", "a", 20), ("B", "b", 20)]) == elsewhere
+    assert judged([("A", "a", 40)], [("A", "b", 3)]) == set_judge.DIFFERENT     # one machine
 
 
 if __name__ == "__main__":

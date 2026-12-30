@@ -19,10 +19,10 @@ if at least two drawn runs showed it; PROVEN if every undrawn run matches, NOT P
 the same difference shows in two or more undrawn runs; anything else stays UNDECIDED for
 good and the scene stays drawn. A scene proven on three is not judged again this way.
 
-NOT PROVEN counts only against drawn originals flown where the undrawn runs were
-(stock_controls.on_same_machine): judged again beside those, and where they are fewer than
-the proof takes, the book says NEEDS AN ORIGINAL FROM THE SAME MACHINE. The scene is then
-unfinished, and judged again when asked. So of the undrawn runs that count, those of the
+NOT PROVEN over more than one machine is judged again machine by machine
+(stock_controls.on_same_machine), and where one of them has fewer drawn or undrawn runs
+than the proof takes and none differs, the book says NEEDS AN ORIGINAL FROM THE SAME
+MACHINE. The scene is then unfinished, and judged again when asked. So of the undrawn runs that count, those of the
 drawn originals' machine are taken first, by name. A book row whose reason begins with
 'superseded' counts no longer: the scene is judged again.
 """
@@ -123,23 +123,24 @@ def judge(drawn, undrawn, repeat=False):
 def same_machine(verdict, why, root, scene, drawn, undrawn, repeat):
     """(verdict, why, the drawn runs it rests on) of a NOT PROVEN."""
     each = len(drawn)
-    pool = [(f, grader.load(f)[1]) for f in counted(root, "p[de]", scene, None)[0]]
-    rest = []
 
-    def again(here):
-        if len(here) < each:
+    def about(runs):
+        return [(f, grader.load(f)[1]) for f in runs]
+
+    def again(theirs, mine):
+        if len(theirs) < each or len(mine) < each:
             return None
-        rest.extend(here[:each])
-        return judge(here[:each], undrawn, repeat)
+        return (*judge(theirs[:each], mine, repeat), theirs[:each])
 
-    settled = grader.on_same_machine(pool, [grader.load(f)[1] for f in undrawn], again,
-                                     [(f, grader.load(f)[1]) for f in drawn])
-    if settled is None:
+    results = grader.on_same_machine(about(counted(root, "p[de]", scene, None)[0]),
+                                     about(undrawn), again, about(drawn))
+    if results is None:
         return verdict, why, drawn
-    result, where = settled
-    if result is None:
-        return grader.ELSEWHERE, f"drawn on {where}; beside others: {why}", drawn
-    return result[0], f"beside the drawn originals of {where}: {result[1]}", rest
+    word, rests, lacking = grader.by_machine(results, lambda r: r[0], "NOT PROVEN", "PROVEN")
+    if word == grader.ELSEWHERE:
+        return word, f"too few on {', '.join(lacking)}; beside others: {why}", drawn
+    said = "; ".join(f"on {m}: {r[1]}" for m, r in rests)
+    return word, said, [f for _, r in rests for f in r[2]]
 
 
 def add_to_list(path, scene):
