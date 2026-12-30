@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**74 of 347 checks are closed.** 1138 runs are on record.
+**74 of 347 checks are closed.** 1144 runs are on record.
 
 ## By milestone
 
@@ -372,12 +372,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| life-ss2-housemate | JOIN-23 | 2026-12-30 | 7e07c049 | Different | Original: newcomer timed out; the first player thrown out all the same. Ours: all three play and see each other |
-| life-ss3-housemate | JOIN-23 | 2026-12-30 | 7e07c049 | Different | Original: newcomer timed out; the first player unharmed. Ours: all three play and see each other |
-| life-st1-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| life-st2-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| life-st3-killback-mended | JOIN-23 | 2026-12-30 | 369f20e8 | Inconclusive | Ours with the proposed mend: old seat leaves after 22 s of silence, returner in, one Beta, their ship stays on the other screen |
-| UJ1-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Original 92.16 [(0, '92.16'), (1, '0.00'), (26, '41.18'), (30, '81.96'), (31, '81.96')]; ours 91.76 [(0, '91.76'), (1, '0.00'), (26, '40.00'), (30, '81.57'), (31, '81.57')]. |
 | UJ2-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Victim's hull at the end: original 91.76, ours 91.76 percent; every other part alike. |
 | UJ3-lowalone | BEAM-06 | 2026-12-30 | 0bf80ace (lowalone) 55508a5d4a9a | Matched | Original 91.76 [(0, '91.76'), (1, '0.00'), (26, '41.96'), (30, '82.35'), (31, '82.35')]; ours 91.76 [(0, '91.76'), (1, '0.00'), (26, '40.39'), (30, '81.96'), (31, '81.96')]. |
 | TX1-match | RUN-01 | 2026-12-30 | c19bf354 8b9912698ff4 | Inconclusive | The grader could not place it. |
@@ -392,3 +386,9 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | tk1-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
 | tk2-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
 | tk3-targetkeys | SENSE-04 | 2026-12-30 | 22db5c8e target keys 8ef76cdcd12e | Matched | Alpha's target after every key the same on both; updates to Alpha 2.0 a second about the ship at 300 and 1.1 about the one at 600, targeted or not |
+| life-g2-1-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-2-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-3-frags | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to the points limit (13 deaths) and into the next round: as on the original, three pairs |
+| life-g2-1-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
+| life-g2-2-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
+| life-g2-3-fragkills | END-07 | 2026-12-30 | d0a7d94f | Matched | A whole match of two to five kills (9 deaths) and into the next round: as on the original, three pairs |
