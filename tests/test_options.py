@@ -74,6 +74,12 @@ class Bot(unittest.TestCase):
 
 
 class ServerToml(unittest.TestCase):
+    def test_every_section_with_keys_is_known_as_one(self):
+        config = read("src", "server", "config.c")
+        listed = set(re.findall(r'"(\w+)"', between(config, "const sections[] = {", "};")))
+        used = set(re.findall(r'\{ "(\w+)", "\w+", KEY_', config))
+        self.assertEqual(used - listed, set(), "a server with these would call them no section")
+
     def test_the_list_holds_the_keys_that_are_read(self):
         config = read("src", "server", "config.c")
         reads = set()
