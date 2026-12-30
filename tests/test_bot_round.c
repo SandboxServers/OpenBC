@@ -91,8 +91,8 @@ TEST(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart)
 TEST(captains_of_one_program_never_fly_the_same_ship_twice_at_once)
 {
     ASSERT(bc_registry_load_dir(&g_reg, g_data));
-    int classes = 0;
-    for (int i = 0; i < g_reg.ship_count; i++) classes += !g_reg.ships[i].server_only;
+    int menu[BC_MAX_SHIPS];
+    const int classes = bot_menu_ships(&g_reg, "", -1, menu);
     static bool flown[MAX_BOTS][BC_MAX_SHIPS];
     g_bot_count = 14;
     memset(g_bots, 0, sizeof(g_bots));
