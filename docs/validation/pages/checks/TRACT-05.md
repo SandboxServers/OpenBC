@@ -1,9 +1,9 @@
-# TRACT-05: The tractor beam works on ours, but pushing against thrust is not tried.
+# TRACT-05: A player in multiplayer cannot push with a tractor beam: the beam only tows.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-05
 
-> [!WARNING]
-> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+> [!NOTE]
+> **Prefinal**: this check is out of reach in dedicated multiplayer, and the result still holds. It is ready for the next release, which makes it final.
 
 **How it is known:** Recorded notes, no paired runs.
 
@@ -15,8 +15,6 @@
 
 ## Proof
 
-The beam works on the server since 7a31228, and pulls as on the original in TRACT-02. This case itself is to do
+A stock player can only tow. Read, not flown: TractorBeamSystem starts in mode 1 (tow) and StopFiring puts it back (TractorBeamSystem.cpp); the tactical panel has one Tractor toggle (TacWeaponsCtrl.cpp); the mode travels only in the object's net state at its creation, so a client's own new ship carries tow (WriteNetState/ReadNetState). SetMode is called only by AI firing (OptimizedFireScript.cpp, AI/Preprocessors.py FireScript with AddTractorBeam) and the docking step, which only runs in a docking mode (TractorBeamProjector.cpp). Followed all imports from Multiplayer/Episode Mission1, 2, 3 and 5, the multiplayer game and menu scripts and Autoexec (418 modules): no SetMode but FireScript's, no AddTractorBeam call, not AI/Compound/TractorDockTargets nor the E2M1 and E6M2 campaign missions. The only computer ship, Mission5's starbase (StarbaseAI.py, AI/Compound/StarbaseAttack.py, AI/PlainAI/StarbaseAttack.py), has no tractor beam (ships/Hardpoints/fedstarbase.py). A mod may set pull, push, hold or docking: our server must then follow the mode it is told
 
 **Test or tool:** tools/stock_controls.py
-
-**Issue:** 213
