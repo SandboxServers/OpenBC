@@ -2619,6 +2619,8 @@ static void launch_past_below_bot_and_shooter(u8 opcode, u8 kind)
         g_peers.peers[i].state = PEER_IN_GAME;
         static u32 address = 0x0a000000;     /* one no earlier case has left */
         g_peers.peers[i].addr.ip = ++address;
+        g_peers.peers[i].has_ship = true;
+        g_peers.peers[i].ship.pos.x = 500.0f * (float)(i - 1);      /* out of earshot */
     }
     for (int i = 2; i <= 4; i++) bc_shots_join(i);
     g_peers.peers[4].not_the_game = true;
@@ -2695,6 +2697,10 @@ TEST(named_shots_begin_for_each_game_at_the_mark)
     g_peers.peers[3].state = PEER_IN_GAME;
     g_peers.peers[2].addr.ip = 0x0100007f;
     g_peers.peers[3].addr.ip = 0x0200007f;
+    for (int i = 2; i <= 3; i++) {          /* flying, out of earshot */
+        g_peers.peers[i].has_ship = true;
+        g_peers.peers[i].ship.pos.x = 500.0f * (float)(i - 1);
+    }
     bc_shots_join(2);
     bc_shots_join(3);
     g_named_shots_after = 2;
@@ -2792,19 +2798,37 @@ TEST(named_shots_are_the_ones_nobody_would_hear)
     ASSERT(!heard_by_seat_2(false, true, 1, 0));
     g_peers.peers[2].has_ship = false;                  /* nothing is close to nobody */
     ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
-    /* The last mark: nothing of the others' is heard, however near or aimed. */
+    /* However many it has been, an attack is heard, and so is one close by. */
     g_peers.peers[2].has_ship = true;
-    g_peers.peers[2].ship.pos.x = 1.0f;
-    g_named_shots_after = 100000;
-    for (int i = 0; i < 3600; i++) {
-        heard_by_seat_2(false, true, 1, 0x4003ffff);
+    g_peers.peers[2].ship.pos.x = 500.0f;
+    for (int i = 0; i < 5000; i++) {
+        ASSERT(heard_by_seat_2(false, true, 1, 0x4003ffff));
         bc_reliable_clear(&g_peers.peers[1].reliable_out);
         bc_reliable_clear(&g_peers.peers[2].reliable_out);
     }
-    ASSERT(!heard_by_seat_2(false, true, 1, 0x4003ffff));
-    ASSERT(!heard_by_seat_2(true, true, 11, 0x4003ffff));
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));
+    g_peers.peers[2].ship.pos.x = 1.0f;
+    ASSERT(heard_by_seat_2(false, true, 1, 0));
     g_named_shots_after = -1;
     ASSERT(heard_by_seat_2(false, false, 1, 0));        /* off: all as they are */
+}
+
+TEST(shots_cost_nothing_without_a_ship)
+{
+    one_ship();
+    g_peers.peers[2].addr.ip = 0x0d000001;
+    bc_shots_join(2);
+    g_named_shots_after = 2;
+    for (int i = 0; i < 5; i++) ASSERT(heard_by_seat_2(false, true, 1, 0x4003ffff));
+    ASSERT(heard_by_seat_2(false, true, 1, 0));     /* still below the mark */
+    g_peers.peers[2].ship.dying_time = 3.0f;        /* its ship burns: the first that counts */
+    ASSERT(heard_by_seat_2(false, true, 1, 0));
+    g_peers.peers[2].ship.dying_time = 0.0f;
+    g_peers.peers[2].has_ship = true;
+    g_peers.peers[2].ship.pos = (bc_vec3_t){ 500.0f, 0.0f, 0.0f };
+    ASSERT(heard_by_seat_2(false, true, 1, 0));
+    ASSERT(!heard_by_seat_2(false, true, 1, 0));    /* two have counted */
+    g_named_shots_after = -1;
 }
 
 TEST(a_salvo_is_heard_once_however_many_cannons)
@@ -2912,6 +2936,7 @@ TEST_MAIN_BEGIN()
     RUN(a_leavers_wreck_that_is_dropped_is_not_told_of);
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
+    RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);

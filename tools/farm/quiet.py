@@ -158,7 +158,7 @@ class Muter(threading.Thread):
         if not self.told and now - self.since > UNHEARD:
             self.told = True
             self.log(f"fights have run for {UNHEARD} s and no game of theirs was found to "
-                     f"mute under {', '.join(self.folders())}: they may be heard")
+                     f"mute in the {len(self.folders())} lab folders: they may be heard")
 
     def run(self):
         try:

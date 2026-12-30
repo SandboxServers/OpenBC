@@ -880,15 +880,9 @@ From the start: other ships' single torpedoes, which never had a launch sound in
 
 Once your game has been through 2,000 shots without a name: everything else too, except what's aimed at you or fired from close by. Those you still hear, and they still count.
 
-After 3,500: every shot from another ship. A sound lost is better than a game lost.
-
 Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
 
-Does it work? We've flown this version as one pair of games so far, an hour each, with 14 computer captains and two players who fired all the time. Without the names, both players' games crashed, after about 29 and 32 minutes. With them, both were still flying when we stopped at 61.
-
-They wouldn't have flown forever. By our estimate, a player in a Bird of Prey who never lets go of the trigger would run out after about 73 minutes, and one in a Sovereign after about two and a half hours. We admire the dedication either way.
-
-One pair is a good sign, not a proof. More and longer games follow. And nobody has listened to it yet, so it stays off unless you switch it on.
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes. Nobody has judged yet how it looks and sounds, which is why it's off for now.
 
 > Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
 
