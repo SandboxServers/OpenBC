@@ -54,14 +54,26 @@ typedef struct {
 /* A guest that is not open yet: closing it does nothing. */
 #define NO_GUEST { { -1 }, 0 }
 
+/* Datagrams the tests have sent to the server, and it has read. A look after a fixed
+ * few milliseconds finds nothing on a machine slow to deliver, so what was said is
+ * waited for, and so is the first packet of an answer. */
+static int g_said, g_read;
+#define HEAR_WAIT_MS 250      /* how long it is listened for one before there is none */
+
 static void take_packets(void)
 {
     u8 buf[2048];
     bc_addr_t from;
     int len;
-    Sleep(5);
-    while ((len = bc_socket_recv(&g_socket, &from, buf, sizeof(buf))) > 0)
-        bc_handle_packet(&from, buf, len);
+    const u32 began = bc_ms_now();
+    do {
+        Sleep(5);
+        while ((len = bc_socket_recv(&g_socket, &from, buf, sizeof(buf))) > 0) {
+            bc_handle_packet(&from, buf, len);
+            g_read++;
+        }
+    } while (g_read < g_said && bc_ms_now() - began < 5000);
+    g_said = g_read;            /* what is lost by now is not waited for again */
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state != PEER_EMPTY) bc_flush_peer(i);
 }
@@ -74,7 +86,19 @@ static void say(guest_t *g, const u8 *msgs, int len, int count)
     pkt[1] = (u8)count;
     memcpy(pkt + 2, msgs, (size_t)len);
     alby_cipher_encrypt(pkt, (size_t)len + 2);
-    bc_socket_send(&g->sock, &server, pkt, len + 2);
+    if (bc_socket_send(&g->sock, &server, pkt, len + 2) == len + 2) g_said++;
+}
+
+static int first_datagram(guest_t *g, u8 *buf, int size)
+{
+    const u32 began = bc_ms_now();
+    bc_addr_t from;
+    int len;
+    do {
+        Sleep(5);
+        len = bc_socket_recv(&g->sock, &from, buf, size);
+    } while (len <= 0 && bc_ms_now() - began < HEAR_WAIT_MS);
+    return len;
 }
 
 /* Everything that has arrived for a client, in order. */
@@ -84,8 +108,8 @@ static void hear(guest_t *g, got_t *got)
     bc_addr_t from;
     int len;
     memset(got, 0, sizeof(*got));
-    Sleep(5);
-    while ((len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) > 0) {
+    for (len = first_datagram(g, buf, sizeof(buf)); len > 0;
+         len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) {
         bc_packet_t pkt;
         alby_cipher_decrypt(buf, (size_t)len);
         got->packets++;
@@ -156,6 +180,7 @@ static bool open_server(int seats)
     g_accept_new_players = true;
     g_no_checksum = true;
     memset(&g_player_ids, 0, sizeof(g_player_ids));
+    g_said = g_read = 0;
     return true;
 }
 
@@ -826,10 +851,15 @@ TEST(goodbye_is_repeated_until_answered)
     /* A answers as a stock client does: acknowledged, and its own goodbye */
     ack_system(&a, 1);
     say_goodbye(&a, 2);
-    Sleep(5);
+    /* Nothing is due yet, so this only reads, until A's goodbye is in. */
+    for (const u32 began = bc_ms_now(); bc_ms_now() - began < 5000;) {
+        CHECK(!bc_goodbye_step(now));
+        hear(&a, &got);
+        if (got.packets) break;
+    }
+    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
     CHECK(!bc_goodbye_step(now + 1100));
     hear(&a, &got);
-    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
     CHECK(find_type(&got, BC_TRANSPORT_CONNECT_ACK) < 0);
     hear(&b, &got);
     i = find_type(&got, BC_TRANSPORT_CONNECT_ACK);
@@ -837,8 +867,12 @@ TEST(goodbye_is_repeated_until_answered)
 
     ack_system(&b, 0);
     ack_system(&b, 1);
-    Sleep(5);
-    CHECK(bc_goodbye_step(now + 1200));
+    bool all = false;
+    for (const u32 began = bc_ms_now(); !all && bc_ms_now() - began < 5000;) {
+        Sleep(5);
+        all = bc_goodbye_step(now + 1200);
+    }
+    CHECK(all);
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
@@ -870,9 +904,7 @@ done:
 static int bytes_heard(guest_t *g)
 {
     u8 buf[2048];
-    bc_addr_t from;
-    Sleep(5);
-    int len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf));
+    int len = first_datagram(g, buf, sizeof(buf));
     return len > 0 ? len : -1;
 }
 
