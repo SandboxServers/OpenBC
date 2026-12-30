@@ -1,4 +1,4 @@
-# TRACT-04: A ship that flies out of the beam's reach is let go as on the original.
+# TRACT-04: A ship that flies out of the towing beam's reach is let go as on the original.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-04
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-towfar: beam firing at 78 units, not firing by 231 when read, same on both, 6 headless runs each. To do: the exact distance it breaks at, the shortest range, pull mode
+Reachable by a player (tow): towfar, beam firing at 78 units, not firing by 231 when read, same on both, 6 headless runs each. Pull mode is reachable only by a mod or a lab order and is not flown. To do: the exact distance the tow breaks at, the shortest range
 
 **Finding:** checked
 

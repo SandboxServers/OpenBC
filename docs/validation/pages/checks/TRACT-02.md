@@ -1,4 +1,4 @@
-# TRACT-02: A ship held by the tractor beam while it tries to get away is held as far off as on the original.
+# TRACT-02: Towing and being tugged at behave as on the original; holding, which only a mod can switch on, does too.
 
 [All checks](../README.md) > [Tractor beams](../categories/tractor-beams.md) > TRACT-02
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-towhold: Vor'cha holds a Galaxy that flies at 60 percent and then stops; distance at each step within 1 unit of the original, 6 headless runs each. Marauder on a Galaxy at rest and flying off (z-tow): same pull and top speed. To do: rotation, energy, other pairs of ships
+Reachable by a player (tow): Marauder on a Galaxy at rest and flying off (z-tow), same pull and top speed under the beam. By lab order (hold mode, for mods): towhold, a Vor'cha holds a Galaxy flying at 60 percent; distance at each step within 1 unit, 6 headless runs each. To do: rotation, energy, other pairs of ships
 
 **Finding:** checked
 
