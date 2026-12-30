@@ -87,6 +87,13 @@ void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt);
 bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                              const bc_ship_state_t *target);
 
+/* For each bank, how far from the beam's start it meets the target's bubble or hull: what
+ * the damage falls off over. Call before the two below; without it they measure to the
+ * point aimed at, as they do for a target whose hull is not known. */
+void bc_combat_phaser_reaches(bc_ship_state_t *ship, const bc_ship_class_t *cls,
+                              const bc_ship_state_t *target,
+                              const bc_ship_class_t *target_cls);
+
 /* Advance the phasers a ship holds on target by dt, and return the damage they
  * do. A bank that works and points at the target fires until its charge is gone,
  * and starts again once it has min_firing_charge. Most ships fire one bank at a
