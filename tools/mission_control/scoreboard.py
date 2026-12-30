@@ -245,9 +245,12 @@ def lives(info, logs):
     for name in names:
         with logs.open(name) as f:
             first, until, end = aboard(f)
-        if first is None or until is None or until <= first:
+        if first is None:
             never += 1
             continue
+        if until is None:                           # it flew, and its log holds no word of any server: nothing to measure by
+            return None
+        until = max(until, first)                   # not a word after it had its ship: no time on board, but a game all the same
         out.append(until - first)
         if name in number:
             lost += number[name] <= gone or over - until > SILENT           # it is there to stay
