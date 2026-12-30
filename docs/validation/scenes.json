@@ -18740,6 +18740,49 @@
    "events": []
   }
  ]
+},
+{
+ "version": 3,
+ "menus": true,
+ "about": "Version 1 of our file is already there: version 2 is to be offered and to take over in the same join.",
+ "setup": {
+  "mission": "Mission1",
+  "map": 3,
+  "Alpha": {
+   "ship": 5,
+   "at": "0 0 0",
+   "team": 0,
+   "nones": "1",
+   "dialog": "OK"
+  },
+  "Beta": {
+   "ship": 7,
+   "at": "0 60 0",
+   "team": 0,
+   "nones": "1",
+   "dialog": "OK"
+  },
+  "limits": {},
+  "torpedo_fix": true,
+  "old_copy": {
+   "Alpha": "# OpenBC torpedo fix, version 1\n#\n# What it is: the game loses a little of Python's None for every torpedo and\n# pulse bolt it sees, and after a long multiplayer battle it crashes. This file\n# stops the bridge menus from asking a torpedo for its name, which is where it\n# is lost. The OpenBC server you joined sent it, after your game asked you.\n#\n# To remove it: delete OpenBCTorpedoFix.py and OpenBCTorpedoFix.pyc from the\n# folder scripts/Multiplayer. It changes no file of the game or of a mod.\n\n_sWrapper = \"\"\"\nOpenBC_old_%(f)s = %(f)s\ndef %(f)s(pObject, pEvent = None, fOld = OpenBC_old_%(f)s):\n    iTorpedo = 0\n    try:\n        if pEvent:\n            pOther = pEvent.%(get)s()\n        else:\n            pOther = pObject\n        if App.Torpedo_Cast(pOther):\n            iTorpedo = 1\n    except:\n        pass\n    if not iTorpedo:\n        return fOld(pObject, pEvent)\n    if %(next)d and pObject and pEvent:\n        pObject.CallNextHandler(pEvent)\nOpenBC_new_%(f)s = %(f)s\n\"\"\"\n\ndef _Install():\n    for sModule, sFunction, sGet, iNext in (\n        (\"Bridge.HelmMenuHandlers\", \"HailableChange\", \"GetSource\", 1),\n        (\"Bridge.HelmMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 1),\n        (\"Bridge.ScienceMenuHandlers\", \"PropertyChange\", \"GetSource\", 0),\n        (\"Bridge.ScienceMenuHandlers\", \"ShipIdentified\", \"GetDestination\", 0)):\n        try:\n            import sys\n            __import__(sModule)\n            dModule = sys.modules[sModule].__dict__\n            if dModule.has_key(sFunction):\n                sDone = \"OpenBC_new_\" + sFunction\n                if dModule[sFunction] is not dModule.get(sDone):\n                    sCode = _sWrapper % {\"f\": sFunction, \"get\": sGet, \"next\": iNext}\n                    exec sCode in dModule\n        except:\n            pass\n\ntry:\n    _Install()\nexcept:\n    pass\n"
+  }
+ },
+ "players": [
+  "Alpha",
+  "Beta"
+ ],
+ "tolerance": {},
+ "tolerance_from": "Nothing is compared: the logs are read.",
+ "steps": [
+  {
+   "do": "do hold",
+   "watch": 25,
+   "answer": "ordered",
+   "look": "",
+   "events": []
+  }
+ ]
 }
 ],
  "torpedofixkept": [
@@ -18778,6 +18821,97 @@
     "do": "do hold",
     "watch": 25,
     "answer": "ordered",
+    "look": "",
+    "events": []
+   }
+  ]
+ }
+],
+ "torpedofixwhole": [
+ {
+  "version": 1,
+  "menus": true,
+  "about": "The fix as a whole, in real games: join, a round restarted, out and in again in one game, a game quit and another started. None's count is to be put by once a game, and every game is to quit by itself.",
+  "setup": {
+   "mission": "Mission1",
+   "map": 3,
+   "Alpha": {
+    "ship": 5,
+    "at": "0 0 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "Beta": {
+    "ship": 7,
+    "at": "0 60 0",
+    "team": 0,
+    "nones": "1",
+    "dialog": "OK"
+   },
+   "limits": {},
+   "torpedo_fix": true
+  },
+  "players": [
+   "Alpha",
+   "Beta"
+  ],
+  "tolerance": {},
+  "tolerance_from": "Nothing is compared: the logs are read.",
+  "steps": [
+   {
+    "do": "do hold",
+    "watch": 15,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "restart",
+    "watch": 30,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "rejoin",
+    "watch": 45,
+    "answer": "sent",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "do hold",
+    "watch": 15,
+    "answer": "ordered",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 10,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "join Beta",
+    "watch": 20,
+    "answer": "joined",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Beta",
+    "watch": 10,
+    "answer": "left",
+    "look": "",
+    "events": []
+   },
+   {
+    "do": "leave Alpha",
+    "watch": 10,
+    "answer": "left",
     "look": "",
     "events": []
    }
