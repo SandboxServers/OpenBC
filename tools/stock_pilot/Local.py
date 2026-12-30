@@ -673,7 +673,7 @@ def Pilot():
         g_bPlaced = 2
         Alter(pShip, Order("alter", ""))
     State("flying")
-    if Order("cure", "") == "1" and not g_bCured:
+    if Order("cure", "") in ("1", "2") and not g_bCured:
         Cure()
     global g_iProbed
     if Order("probenone", "") == "1" and g_iProbed < 100:
@@ -2311,6 +2311,25 @@ class Cured:
         self.pFunction(pObject, pEvent)
 
 
+# With cure=2 also the handlers for a ship newly identified, which ask a torpedo's
+# name. The game calls them itself too, then without an event.
+class CuredNamed:
+    def __init__(self, pFunction):
+        self.pFunction = pFunction
+
+    def __call__(self, pObject, pEvent = None):
+        if pEvent:
+            pWhat = pEvent.GetDestination()
+        else:
+            pWhat = pObject
+        pTorp = App.Torpedo_Cast(pWhat)
+        if pTorp is not None and not App.IsNull(pTorp):
+            if pObject and pEvent:
+                pObject.CallNextHandler(pEvent)
+            return
+        self.pFunction(pObject, pEvent)
+
+
 def Cure():
     global g_bCured
     g_bCured = 1
@@ -2318,6 +2337,9 @@ def Cure():
     import Bridge.HelmMenuHandlers
     Bridge.ScienceMenuHandlers.PropertyChange = Cured(Bridge.ScienceMenuHandlers.PropertyChange)
     Bridge.HelmMenuHandlers.HailableChange = Cured(Bridge.HelmMenuHandlers.HailableChange)
+    if Order("cure", "") == "2":
+        for pModule in (Bridge.ScienceMenuHandlers, Bridge.HelmMenuHandlers):
+            pModule.ShipIdentified = CuredNamed(pModule.ShipIdentified)
     Log("state", "cured")
 
 
