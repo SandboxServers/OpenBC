@@ -79,8 +79,8 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
-| `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has been in |
-| `shots.unnamed` | server | a game past the mark is sent a fire message all the same: there was no launch to send by name | shots it has been in |
+| `shots.named` | server | a player's game passes the `--named-shots-after` mark | shots it has had without a name |
+| `shots.unnamed` | server | a shot meant to go to a game by name went as a fire message after all: there was no launch to name | shots it has had without a name |
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
 | `ship.lost` | server | a ship was destroyed | class and species number, where, how long it burns |
 | `ship.state` | server | each tick, for each ship | class and species number, motion, hull, shields, batteries, cloak, weapons |

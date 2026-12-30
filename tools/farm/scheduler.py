@@ -28,7 +28,7 @@ import wire
 
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
-UPLOAD = 2e9        # bytes: the largest recording taken
+UPLOAD = 4e9        # bytes: the largest recording taken (3 campaign hours made 2.1e9)
 UNPACKED = 8e9
 BOOT = ("python.zip", "farm.zip")
 FIRST_FIELDS = ["id", "runner", "scene", "mark", "server", "other", "speed", "seed",

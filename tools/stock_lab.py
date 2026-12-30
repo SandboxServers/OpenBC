@@ -26,6 +26,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import game_clock
@@ -174,6 +175,10 @@ def clock_start(launcher, game):
 
 class StockGame:
     """One running copy of the game."""
+
+    # Held while an action gets its number and the orders are written: a scene's
+    # "later" gives one from a timer, beside the foreground, through the same file.
+    ordering = threading.RLock()
 
     def __init__(self, folder, options, log, launcher=None, settings=None, **orders):
         self.folder = os.path.abspath(folder)
@@ -348,25 +353,33 @@ class StockGame:
 
     def order(self, **changes):
         """Give orders; the pilot reads them once a second."""
-        self.orders.update(changes)
-        text = "[Pilot Orders]\n"
-        text += "".join(f"{k}={v}\n" for k, v in self.orders.items()) + "\n\n"
-        path = os.path.join(self.folder, "orders.cfg")
-        with open(path + ".new", "w", encoding="latin-1") as f:
-            f.write(text)
-        for _ in range(50):
-            try:
-                os.replace(path + ".new", path)
-                return
-            except PermissionError:     # the game is reading it
-                time.sleep(0.02)
-        raise RuntimeError("cannot write orders.cfg")
+        with self.ordering:
+            self.orders.update(changes)
+            text = "[Pilot Orders]\n"
+            text += "".join(f"{k}={v}\n" for k, v in self.orders.items()) + "\n\n"
+            path = os.path.join(self.folder, "orders.cfg")
+            with open(path + ".new", "w", encoding="latin-1") as f:
+                f.write(text)
+            for _ in range(50):
+                try:
+                    os.replace(path + ".new", path)
+                    return
+                except PermissionError:     # the game is reading it
+                    time.sleep(0.02)
+            raise RuntimeError("cannot write orders.cfg")
+
+    def give(self, what):
+        """Order one action under the next number, without waiting for it. Gives that
+        number."""
+        with self.ordering:
+            self.acts += 1
+            self.order(act=f"{self.acts} {what}")
+            return self.acts
 
     def act(self, what, seconds=8):
         """Have the pilot do one thing (see Act in Local.py) and say how it went."""
-        self.acts += 1
         seen = len(self.lines)
-        self.order(act=f"{self.acts} {what}")
+        self.give(what)
         done = self.wait(lambda f: f[2] == "act" and f[3] == what and
                          f in self.lines[seen:], seconds)
         return done[4] if done else "no answer"

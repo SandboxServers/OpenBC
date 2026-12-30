@@ -29,13 +29,29 @@ void bc_torpedo_launched(int index, int shooter_slot);
 
 /* A stock client loses two of a count it cannot refill each time its scripts ask a
  * torpedo without a name for its name, and crashes when it runs out, after some 5,200
- * shots. So once a player's game has been in --named-shots-after shots, its own ones
- * included, others' shots reach it as torpedo objects with a name instead of the fire
- * message.
+ * shots. A torpedo object with a name costs nothing and makes no launch sound.
+ *
+ * With --named-shots-after set, a player's game is sent others' shots that way where
+ * the original would be silent too: torpedoes not fired as a group, and all but one
+ * bolt of each salvo (the sounds of a salvo's bolts add up in the game, so it is heard
+ * as one, quieter). The rest, the shots that sound, come as the original's until the
+ * game has been in that many shots without a name, its own ones included; after that
+ * only those aimed at the player or fired from close by. That uses up much less, not
+ * nothing. Silence for these too, late in a battle, would gain a player who fires all
+ * the time only 2 to 5 minutes in 65 to 78 (reckoned from six games), and no ship should
+ * attack unheard.
+ *
  * For each fire message: bc_shot_fired() passes it on to those who get it as it is, the
  * launch tracked by bc_torpedo_launched() goes to the rest by name, and bc_shot_over()
  * sends the message to any of the rest that no launch reached. */
-void bc_shot_fired(int shooter_slot, const u8 *payload, int len);
+typedef struct {
+    bool bolt;          /* a pulse bolt, else a torpedo */
+    bool sounds;        /* the original's players hear it leave: see above */
+    i32  weapon;        /* the cannon or tube */
+    i32  target;        /* the ship it is aimed at, 0 = none */
+    u32  at_ms;         /* when it reached us, by bc_ms_now() */
+} bc_fired_t;
+void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, int len);
 void bc_shot_over(const u8 *payload, int len);
 
 /* A player is in the game, or has gone: the count goes with the address they come from,

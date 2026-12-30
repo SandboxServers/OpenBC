@@ -2888,7 +2888,15 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Relay torpedo visual to all others (strict N-1:1 ratio, no filtering).
          * Stock BC relays all weapon fire unconditionally. Anti-cheat checks
          * only gate server-side damage computation, not the visual relay. */
-        bc_shot_fired(peer_slot, payload, payload_len);
+        {
+            /* The game swaps a torpedo's two flags on arrival: a launch is heard only
+             * when the torpedo was fired as one of a group. */
+            const bc_fired_t shot = { .bolt = false, .sounds = (ev.flags & 0x02) != 0,
+                                     .weapon = ev.shooter_id,
+                                     .target = ev.has_target ? ev.target_id : 0,
+                                     .at_ms = bc_ms_now() };
+            bc_shot_fired(peer_slot, &shot, payload, payload_len);
+        }
 
         if (g_registry_loaded && peer->has_ship) {
             show_who_fires(&peer->ship);
@@ -2968,7 +2976,13 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                  ev.has_target ? object_owner_name(ev.target_id) : "");
 
         /* Everyone else is shown every shot; the checks are about its damage. */
-        bc_shot_fired(peer_slot, payload, payload_len);
+        {
+            const bc_fired_t shot = { .bolt = true, .sounds = (ev.more_flags & 0x01) != 0,
+                                     .weapon = ev.shooter_id,
+                                     .target = ev.has_target ? ev.target_id : 0,
+                                     .at_ms = bc_ms_now() };
+            bc_shot_fired(peer_slot, &shot, payload, payload_len);
+        }
         if (!g_registry_loaded || !peer->has_ship) break;
 
         show_who_fires(&peer->ship);

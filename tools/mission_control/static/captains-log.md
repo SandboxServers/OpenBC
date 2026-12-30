@@ -860,3 +860,30 @@ Now the small print, in large letters. This is experimental. With the new hulls 
 > Nothing of any mod is in our project, not a model and not a number. The shapes are worked out on your computer, from your files, and they stay there.
 
 > The original's own ships already had their hulls. For them, nothing changes.
+
+## pr 254 | open | 2026-12-30T05:46Z | A name for every torpedo
+= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it.
+
+You're two hours into the best fight of your life. No warning, no message, and then you're looking at your desktop.
+
+If that has happened to you, it may not have been your computer. The original game carries a fault that has been waiting since 2002, and we've finally caught it in the act.
+
+It goes like this. Whenever a torpedo or a pulse bolt appears, two of your bridge officers, Helm and Science, politely ask it for its name. Torpedoes don't have names. The game handles that awkward silence badly and loses a tiny bit of something it needs, every single time. After about 4,000 to 5,000 shots there's nothing left to lose, and the game is gone. Everybody's shots count, yours and theirs. Phasers don't. Nobody asks a phaser its name.
+
+We saw it on the original server too, so it isn't something OpenBC brought along. In a monster battle with 32 computer captains it took about 20 minutes. In long games with five or six captains, eleven of our watching games closed after 80 to 150 minutes, and it looks like the same fault.
+
+So what can a server do about it? Give the torpedoes names. The officers ask, the torpedo answers, and nothing is lost. If you run a server, you switch it on with `--named-shots-after 2000`.
+
+There's a catch, and it's your ears. A shot that arrives with a name makes no launch sound. So we name the ones you'd miss least first:
+
+From the start: other ships' single torpedoes, which never had a launch sound in the original anyway, and every bolt of a pulse salvo except the first. You hear a salvo as one shot, a little quieter.
+
+Once your game has been through 2,000 shots without a name: everything else too, except what's aimed at you or fired from close by. Those you still hear, and they still count.
+
+Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
+
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes. Nobody has judged yet how it looks and sounds, which is why it's off for now.
+
+> Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
+
+> We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.

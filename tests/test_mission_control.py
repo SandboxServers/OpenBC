@@ -48,7 +48,7 @@ def quiet():
         'decisions': {'open': [], 'off': [], 'answered': []},
         'sessions': [session],
         'farm': {'written': NOW - 3, 'machines': [machine]},
-        'flights': {'queues': [{'jobs': [{'name': 'a1-ram-ours', 'state': 'run', 'elapsed': 100, 'typical': 120}]}],
+        'flights': {'queues': [{'jobs': [{'name': 'a1-ram-ours', 'state': 'run', 'elapsed': 100, 'typical': 120, 'limit': 600, 'asked': 0}]}],
                     'recent': [{'name': 'a0', 'end': NOW - 60, 'bad': False}], 'loose': []},
         'host': {'memory_free_gb': 40, 'disks': [{'name': 'B:', 'free_gb': 300}]},
         'pulls': {'pulls': [{'number': 9, 'state': 'open', 'draft': False, 'failed': []}]},
@@ -112,6 +112,22 @@ class Alarms(unittest.TestCase):
             self.assertNotIn('nothing-ends', keys(snap))
             snap['flights']['recent'][0]['end'] = NOW - 1500
             self.assertEqual('nothing-ends' in keys(snap), found, (where, old))
+
+    def test_a_flight_planned_for_longer_is_not_too_long_before_that(self):
+        for usual, minutes, elapsed, found in ((None, 60, 3500, False), (None, 60, 3700, True), (60, 60, 3500, False),
+                                               (60, 30, 700, True), (60, None, 700, True), (400, 30, 1100, False), (None, 'x', 500, False)):
+            snap = quiet()
+            snap['flights']['recent'][0]['end'] = NOW - 1500
+            snap['flights']['queues'][0]['jobs'][0].update(flights.bounds(usual, minutes), elapsed=elapsed)
+            snap['flights']['queues'][0]['jobs'][0]['typical'] = usual or 60
+            self.assertEqual('stuck:a1-ram-ours' in keys(snap), found, (usual, minutes, elapsed))
+            self.assertEqual('nothing-ends' in keys(snap), minutes == 60 and found, (usual, minutes, elapsed))
+
+    def test_a_scene_without_history_is_measured_by_all_the_others(self):
+        self.assertEqual(flights.bounds(None, None, 400), {'typical': 400, 'limit': 1200, 'asked': 0})
+        self.assertEqual(flights.bounds(None, 60, 400), {'typical': 3600, 'limit': 3600, 'asked': 3600})
+        self.assertEqual(flights.bounds(100, None, 400), {'typical': 100, 'limit': 600, 'asked': 0})
+        self.assertEqual(flights.bounds(None), {'typical': None, 'limit': 600, 'asked': 0})
 
     def test_session_stuck(self):
         self.raised('silent:OpenBC combat', lambda s: s['sessions'][0].update(last=NOW - 3000))
@@ -257,6 +273,58 @@ class Folders(unittest.TestCase):
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'][0]['hours'], 1)
         self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, job=dict(record['job'], mod='bcr'))}))
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
+
+    def test_how_long_an_original_game_lasted(self):
+        """From its own log: the wait for the next game is nobody's time, nor is that of one that never had a ship."""
+        home = os.path.join(self.dir, 's')
+        os.makedirs(home)
+
+        def game(name, start, ship=None, word=None, end=None):
+            rows = [(start, 'state\tstarted'), (start + 1, 'message\t32'), (ship and start + 2, 'parts\t9'), (ship, 'state\tflying'), (ship and ship + 1, 'parts\t2'), (word, 'message\t7'), (end, 'ship\tWatcher')]
+            self.write(home, name, ''.join(f'{i}\t{at}\t{what}\n' for i, (at, what) in enumerate(rows) if at) + '9\t12')
+        info = {'began': 1000, 'flown seconds': 7200, 'counts': {'watcher lost': 1, 'second lost': 1}}
+        game('watcher.log', 1000, 1010, 2010, 2011)             # lost; the next one comes half an hour later
+        game('watcher2.log', 3810, 3820, 8190, 8199)            # there to the end
+        game('second.log', 1100, 1110, 1410, 1412)              # left on purpose
+        game('second2.log', 1500, 1510, 1810, 4000)             # the server had dropped it long before
+        game('second3.log', 4100)                               # never got a ship
+        self.write(home, 'second4.log', '1\t4200\tstate\tchoosing a ship\n2\t4201\tparts\t9\n3\t4900\tmessage\t7\n')     # nor this one, though it saw the others'
+        self.write(home, 'server.log', '')
+        self.write(home, 'watcher.txt', '')
+        count = lambda **more: scoreboard.lives({**info, **more}, scoreboard.Logs(home, '*.log'))
+        self.assertEqual({k: sorted(v) if k == 'aboard' else v for k, v in count().items()}, {'aboard': [300, 300, 1000, 4370], 'lost': 2, 'never': 2})
+        self.assertEqual(count(counts={'second lost': 3})['lost'], 4)       # ended by themselves, which only the session knows
+        self.assertEqual(count(counts={'watcher lost': 0})['lost'], 2)      # a second watcher came, so the first was lost
+        self.assertEqual(count(counts={'watcher lost': 2})['lost'], 3)      # lost just before the end, too late for another
+        self.assertEqual(count(**{'flown seconds': 9000}, counts={'watcher lost': 2})['lost'], 3)       # silent and recorded is one loss
+        self.write(home, 'watcher3.log', '1\t8195\tmessage\t32\n2\t8196\tstate\tflying\n3\t8198\tparts\t1\n')       # crashed with its ship, before another word
+        got = count(counts={'watcher lost': 3})
+        self.assertEqual((sorted(got['aboard']), got['lost'], got['never']), ([0, 300, 300, 1000, 4370], 4, 2))
+        self.write(home, 'watcher3.log', '2\t8196\tstate\tflying\n3\t8198\tparts\t1\n')                            # no word on record at all
+        self.assertIsNone(count())
+        os.remove(os.path.join(home, 'watcher3.log'))
+        for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
+            self.assertIsNone(count(**more), more)
+        os.makedirs(home + '/none')
+        self.assertIsNone(scoreboard.lives(info, scoreboard.Logs(home + '/none', '*.log')))
+
+    def test_the_newest_build_that_flew_enough_is_told(self):
+        def s(started, build, hours, server='ours', up=False, lost=0):
+            told = {'aboard': [3600 * h for h in hours], 'lost': lost, 'never': 1} if hours else None
+            return {'started': started, 'build': build, 'lives': told, 'server': server, 'up': up}
+        some = [s(1, 'old', [2] * 6), s(2, 'mid', [1] * 6, lost=1), s(3, 'mid', [1] * 5, lost=2), s(4, 'mid', None), s(5, 'new', [1]),
+                s(6, 'mid', None, up=True), s(7, 'other', [99], 'original')]
+        self.assertEqual(scoreboard.clients(some), {'longest': 7200, 'build': 'mid', 'last': 3, 'seconds': 39600, 'lost': 3, 'never': 2, 'unknown': 1})
+        self.assertIsNone(scoreboard.clients(some[4:]))
+
+    def test_the_records_come_from_the_highest_branch(self):
+        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\n'}
+        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: next(v for k, v in said.items() if cmd[-1].startswith(k))):
+            self.assertEqual(records.newest_ref(self.config), 'origin/work/pr-14')
+            self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-14'), 'work/pr-15')
+            self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-15'), '')
+            said['refs/remotes/'] = ''
+            self.assertEqual(records.newest_ref(self.config), 'origin/main')
 
     def test_a_server_that_lasted_is_told_apart_from_a_lost_game(self):
         for why, end in (('the hours are up', 'lasted'), ('the server ended with 1; no captain ever flew', 'ended'),
