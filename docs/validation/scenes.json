@@ -19980,5 +19980,772 @@
     }
    ]
   }
+ ],
+ "maprestartsmemory": [
+  {
+   "version": 1,
+   "about": "Twenty restarts on one map, on either server: the client's memory after each, to hold against twenty changes of map.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "limits": {},
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "clock": "1"
+    },
+    "memory": true
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 20,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
+ ],
+ "maprotationsixty": [
+  {
+   "version": 1,
+   "about": "Sixty changes of map in one game of one client, from our server only: whether its memory levels off.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "limits": {},
+    "maps": "2,3,4,5,6,7,8,9,1",
+    "Alpha": {
+     "apart": 10,
+     "ship": 8,
+     "clock": "1"
+    },
+    "memory": true
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "steps": [
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    },
+    {
+     "do": "restart",
+     "watch": 8,
+     "answer": "sent",
+     "look": "scores lost messages round",
+     "events": [
+      "round on"
+     ]
+    }
+   ]
+  }
  ]
 }
