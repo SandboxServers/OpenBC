@@ -191,6 +191,35 @@ def test_runs_are_compared_by_who_all_of_them_had():
     assert "beta" in let_in[2], "the run itself is not changed"
 
 
+def stopper(on_signal):
+    """A program that stands in for our server: it goes when asked, or does not."""
+    code = ("import signal, sys, time\n"
+            "s = getattr(signal, 'SIGBREAK', signal.SIGTERM)\n"
+            f"signal.signal(s, {on_signal})\n"
+            "print('ready', flush=True)\n"
+            "while True: time.sleep(0.05)\n")
+    program = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+    assert program.stdout.readline().strip() == b"ready"
+    program.asked_to_stop = True
+    return program
+
+
+def test_our_server_goes_when_asked():
+    program = stopper("lambda *a: sys.exit(0)")
+    stock_controls.end(program, 10)
+    program.stdout.close()
+    assert program.how == "asked" and program.returncode == 0, (program.how, program.returncode)
+
+
+def test_a_server_that_does_not_go_is_killed():
+    program = stopper("signal.SIG_IGN")
+    stock_controls.end(program, 0.5)
+    program.stdout.close()
+    assert program.how == "killed" and program.poll() is not None, program.how
+
+
 def test_captains_behind_a_launcher():
     server = [(2, 1, b"openbc-server.exe"), (3, 2, b"openbc-bot.exe")]
     other = [(8, 7, b"openbc-server.exe"), (9, 8, b"openbc-bot.exe")]
@@ -1482,6 +1511,8 @@ def checks(verdicts, by_scene):
     test_a_refusal_is_a_run_that_can_be_graded()
     test_runs_are_compared_by_who_all_of_them_had()
     test_captains_behind_a_launcher()
+    test_our_server_goes_when_asked()
+    test_a_server_that_does_not_go_is_killed()
     test_no_list_of_processes_is_no_freeze()
     test_the_round_is_on_only_when_flying()
     test_who_is_killed_is_not_there_until_back()
