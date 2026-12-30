@@ -269,17 +269,37 @@ class Folders(unittest.TestCase):
         self.assertEqual(scoreboard.Scoreboard(self.config).look()['sessions'], [])     # it says nothing about the stock game
 
     def test_how_long_an_original_game_lasted(self):
-        two = 'x\nwatcher lost at 1700, after 700 s\nwatcher lost at 2500, after 1500 s\n'
-        info = {'counts': {'watcher lost': 2}, 'flown seconds': 3600}
-        self.assertEqual(scoreboard.lives(info, two), [(700, True), (800, True), (2100, False)])
-        self.assertEqual(scoreboard.lives({'counts': {'watcher lost': 0}, 'flown seconds': 3600}, ''), [(3600, False)])
-        for more in ({'counts': {'watcher lost': 1}}, {'counts': None}, {'speed': 4}, {'flown seconds': None}):
-            self.assertIsNone(scoreboard.lives({**info, **more}, two), more)
-        s = lambda started, build, lives, server='ours': {'started': started, 'build': build, 'lives': lives, 'server': server, 'hours': 3}
-        got = scoreboard.clients([s(1, 'old', [(9000, False)]), s(3, 'new', [(700, True), (100, False)]), s(2, 'new', [(200, False)]),
-                                  s(9, 'new', None), s(8, 'other', [(99999, False)], 'original')])
-        self.assertEqual(got, {'longest': 9000, 'planned': 10800, 'build': 'new', 'last': 3, 'seconds': 1000, 'lost': 1})
-        self.assertIsNone(scoreboard.clients([s(1, 'a', None)]))
+        """From its own log: the wait for the next game is nobody's time, nor is that of one that never had a ship."""
+        home = os.path.join(self.dir, 's')
+        os.makedirs(home)
+
+        def game(name, start, ship=None, word=None, end=None):
+            rows = [(start, 'state\tstarted'), (start + 1, 'message\t32'), (ship, 'parts\t1'), (ship and ship + 1, 'parts\t2'), (word, 'message\t7'), (end, 'ship\tWatcher')]
+            self.write(home, name, ''.join(f'{i}\t{at}\t{what}\n' for i, (at, what) in enumerate(rows) if at) + '9\t12')
+        info = {'began': 1000, 'flown seconds': 7200, 'counts': {'watcher lost': 1, 'second lost': 1}}
+        game('watcher.log', 1000, 1010, 2010, 2011)             # lost; the next one comes half an hour later
+        game('watcher2.log', 3810, 3820, 8190, 8199)            # there to the end
+        game('second.log', 1100, 1110, 1410, 1412)              # left on purpose
+        game('second2.log', 1500, 1510, 1810, 4000)             # the server had dropped it long before
+        game('second3.log', 4100)                               # never got a ship
+        self.write(home, 'server.log', '')
+        self.write(home, 'watcher.txt', '')
+        count = lambda **more: scoreboard.lives({**info, **more}, scoreboard.Logs(home, '*.log'))
+        self.assertEqual({k: sorted(v) if k == 'aboard' else v for k, v in count().items()}, {'aboard': [300, 300, 1000, 4370], 'lost': 2, 'never': 1})
+        self.assertEqual(count(counts={'second lost': 3})['lost'], 4)       # ended by themselves, which only the session knows
+        for more in ({'speed': 4}, {'began': None}, {'flown seconds': None}):
+            self.assertIsNone(count(**more), more)
+        os.makedirs(home + '/none')
+        self.assertIsNone(scoreboard.lives(info, scoreboard.Logs(home + '/none', '*.log')))
+
+    def test_the_newest_build_that_flew_enough_is_told(self):
+        def s(started, build, hours, server='ours', up=False, lost=0):
+            told = {'aboard': [3600 * h for h in hours], 'lost': lost, 'never': 1} if hours else None
+            return {'started': started, 'build': build, 'lives': told, 'server': server, 'up': up}
+        some = [s(1, 'old', [2] * 6), s(2, 'mid', [1] * 6, lost=1), s(3, 'mid', [1] * 5, lost=2), s(4, 'mid', None), s(5, 'new', [1]),
+                s(6, 'mid', None, up=True), s(7, 'other', [99], 'original')]
+        self.assertEqual(scoreboard.clients(some), {'longest': 7200, 'build': 'mid', 'last': 3, 'seconds': 39600, 'lost': 3, 'never': 2, 'unknown': 1})
+        self.assertIsNone(scoreboard.clients(some[4:]))
 
     def test_the_records_come_from_the_highest_branch(self):
         said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\n'}
