@@ -103,7 +103,7 @@ static bool run(void)
     if (g_data[0] && n > 0 && n < (int)sizeof(command))
         n += snprintf(command + n, sizeof(command) - (size_t)n, " --data \"%s\"", g_data);
     if (g_side0[0] && n > 0 && n < (int)sizeof(command))
-        snprintf(command + n, sizeof(command) - (size_t)n, " --side0-faction \"%s\"", g_side0);
+        snprintf(command + n, sizeof(command) - (size_t)n, " --first-side-faction \"%s\"", g_side0);
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -124,7 +124,7 @@ static bool run(void)
     int n = 11;
     if (g_teams) args[n++] = "--teams";
     if (g_data[0]) { args[n++] = "--data"; args[n++] = g_data; }
-    if (g_side0[0]) { args[n++] = "--side0-faction"; args[n++] = g_side0; }
+    if (g_side0[0]) { args[n++] = "--first-side-faction"; args[n++] = g_side0; }
     args[n] = NULL;
     /* The child says through this why it could not start; a start closes it. */
     int why[2];

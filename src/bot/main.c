@@ -927,7 +927,7 @@ static void usage(void)
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
-        "  --side0-faction <f>  Side 0 takes this faction's ships only, side 1 the others\n"
+        "  --first-side-faction <f>  Side 0 takes this faction's ships only, side 1 the others\n"
         "  --captain            As a server runs its captains: comes back after\n"
         "                       falling out, with the server's secret\n"
         "  --log-file FILE      Write the log to this file as well\n"
@@ -994,7 +994,7 @@ static const char *const OPTIONS[] = {
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
-    "--spacing", "--teams", "--side0-faction", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+    "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
@@ -1061,7 +1061,7 @@ int main(int argc, char **argv)
             tel.tags = tel_tags;
         }
         else if (strcmp(opt, "--name") == 0) { name = val; named = true; }
-        else if (strcmp(opt, "--side0-faction") == 0) g_side0 = val;
+        else if (strcmp(opt, "--first-side-faction") == 0) g_side0 = val;
         else if (strcmp(opt, "--ship") == 0) ship_list = val;
         else if (strcmp(opt, "--track") == 0) track = val;
         else if (strcmp(opt, "--capture") == 0) capture = val;
