@@ -55,7 +55,7 @@ LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping")
+         "shots", "senses", "alter", "ping", "clock")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -528,6 +528,29 @@ def Nones():
         sys.modules.has_key("Multiplayer.OpenBCTorpedoFix"))
 
 
+# For the order "clock": about once a second, the game's time, the time left in the round
+# as this game counts it, its time limit, and how many references None has. Reads only.
+g_iClock = 0
+
+
+def Clock():
+    global g_iClock
+    if Order("clock", "0") != "1":
+        return
+    g_iClock = g_iClock + 1
+    if g_iClock % 10 != 0:
+        return
+    import sys
+    if not sys.modules.has_key("Multiplayer.MissionShared"):
+        return
+    pShared = sys.modules["Multiplayer.MissionShared"]
+    pMenus = sys.modules.get("Multiplayer.MissionMenusShared")
+    if pMenus is None:
+        return
+    Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
+        pMenus.g_iTimeLimit, sys.getrefcount(None))
+
+
 def Pilot():
     global g_bPlaced, g_fImpulse
     try:
@@ -535,6 +558,7 @@ def Pilot():
         Told()
         Dialog()
         Nones()
+        Clock()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()
