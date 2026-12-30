@@ -870,6 +870,19 @@ def test_a_large_upload_hears_that_it_is_not_wanted():
             assert error.code == 404, error.code
 
 
+def test_a_kept_recording_does_not_stop_the_machine():
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        for name in ("t-0", "t-1"):
+            os.makedirs(os.path.join(folder, "results", name))
+            with open(os.path.join(folder, "results", name, "try1.zip"), "wb") as f:
+                f.write(b"x" * 2_000_000)
+        assert w.waiting_mb() == 4
+        open(os.path.join(folder, "results", "t-0", "refused.json"), "w").close()
+        assert w.waiting_mb() == 2
+
+
 def test_a_recording_not_taken_is_said_once():
     with Round() as r:
         r.submit({})
