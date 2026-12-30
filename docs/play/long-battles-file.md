@@ -7,12 +7,16 @@ The crash has not yet been shown to be cured by the file in a game with stock ga
 
 ## The box you see when you join
 
-Your game shows its own warning about receiving a file, with two buttons.
+Your game shows its own warning about receiving a file, with **OK** and **Cancel**. The words are the game's, written for
+any file a host sends. It says that your mission files don't match the host's, that such files may be harmful, and that
+it **recommends Cancel**. It also says you can't join without them.
+
+**You can join without this file.** Press **Cancel**, then join again: you're let in and aren't offered it.
 
 | You choose | What happens |
 |---|---|
 | **OK** | The game keeps the file and you join. |
-| **Cancel** | You leave the server. Join again and you're let in without the file. |
+| **Cancel** | You leave the server. Join again to play without the file. |
 
 The server offers the file once while it runs, so after **Cancel** you aren't asked again until the server is started
 anew. If you leave the box unanswered for two minutes, the server puts you out; join again and you're let in without
@@ -45,8 +49,8 @@ On a server with `--torpedo-fix`:
   them, and they hit as before.
 - From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
   [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
-- At 2,000 and again at 2,600 shots, a line starting with `WARNING:` appears on your screen, three times over: your
-  game may close soon. Restart the game then, unless you have since you last played there. The server can't tell a
+- At 2,000 and again at 2,600 shots, a line with `WARNING:` appears on your screen, three times over: your game
+  may close soon. The game shows it as coming from `Unknown`. Restart the game then, unless you have since you last played there. The server can't tell a
   restarted game from one that left and joined again.
 
 The host can set another number than 2,000, or turn the quietening off.
