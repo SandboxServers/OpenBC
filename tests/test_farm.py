@@ -1315,6 +1315,20 @@ def test_starved_drawn_evidence_goes_first():
         assert r.farm.next_for("kitchen") is waits
 
 
+def test_campaign_waits_beside_drawn_evidence():
+    """A session is one more beside a flight: none while two already fly beside evidence."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sched = scheduler.Farm(campaign_state(tmp), lambda _: None)
+        said = {"fields": wire.FIELDS, "free": 0, "free campaign": 1, "running": []}
+        other = {"state": "leased", "worker": "barn", "heard": 1000, "job": {**JOB, "draw": False}}
+        sched.queue["a"] = {**other, "job": {**JOB, "draw": True}, "owner": "renew"}
+        sched.queue.update({"b": dict(other), "c": dict(other)})
+        ask = lambda: sched.campaign_poll("barn", said, [], 1000)[0]
+        assert ask() == []
+        del sched.queue["c"]
+        assert [x["runner"] for x in ask()] == ["campaign"]
+
+
 def test_modded_hand_in():
     """--mod and --game: the jobs carry the label and that lab's game, not the stock one."""
     with Round() as r, tempfile.TemporaryDirectory() as lab:

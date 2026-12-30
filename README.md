@@ -102,6 +102,8 @@ Options:
   --kill-limit       Count kills for --frag-limit instead
   --collision        Enable collision damage (default)
   --no-collision     Disable collision damage
+  --fresh-music      Trial: keep stock clients from freezing in a busy game, by having
+                     their combat music start afresh at each new ship (default: off)
   --keep-wrecks      Never remove a wreck early or delay a newcomer, as the original
   --friendly-fire    No effect: in the original teammates can always be hurt
   --no-friendly-fire No effect
@@ -109,7 +111,7 @@ Options:
   --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)
   --master <h:p>     Master server address (repeatable; replaces defaults)
   --no-master        Disable all master server heartbeating
-  --no-lan           Leave the LAN query port 6500 alone
+  --no-lan           Leave the LAN query port 6500 alone (the game port still answers)
   --log-level <lvl>  quiet|error|warn|info|debug|trace (default: info)
   --log-file <path>  Also write log to file
   -q / -v / -vv      Shorthand for quiet / debug / trace

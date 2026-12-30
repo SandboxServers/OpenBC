@@ -25,11 +25,23 @@ i32 bc_make_object_id(int player_slot, int sub_index);
 i32 bc_make_ship_id(int player_slot);
 
 /* The numbers of the torpedoes a newcomer is given: those of the last of a client's 16
- * seats, which nobody ever sits in here. In a player's own range they could meet that
- * player's ships, or the starbase, and a client numbers its next object after the last
- * one it was given for its seat. */
+ * seats, where nobody sits on a server of up to 15 players. In a player's own range
+ * they could meet that player's ships, or the starbase, and a client numbers its next
+ * object after the last one it was given for its own seat. */
 #define BC_CLIENT_SEATS       16
 #define BC_LATE_TORPEDO_IDS   (0x3FFFFFFF + (BC_CLIENT_SEATS - 1) * 0x40000)
+
+/* On a server of 16 players every range is somebody's. The torpedoes then go high up
+ * in one that is not the newcomer's, where no ship's numbers reach: another seat's
+ * next number is taken from the ship the client is told of. */
+#define BC_LATE_TORPEDO_HIGH  0x30000
+static inline i32 bc_late_torpedo_ids(int game_slot, bool every_seat_taken)
+{
+    if (!every_seat_taken) return BC_LATE_TORPEDO_IDS;
+    const int range = game_slot == BC_CLIENT_SEATS - 1 ? BC_CLIENT_SEATS - 2
+                                                       : BC_CLIENT_SEATS - 1;
+    return 0x3FFFFFFF + range * 0x40000 + BC_LATE_TORPEDO_HIGH;
+}
 
 /* --- Tier 1: Proper builders --- */
 
@@ -172,6 +184,7 @@ int bc_build_restart_game(u8 *buf, int buf_size);
 #define BC_EVENT_REPAIR_COMPLETED   0x00800074
 #define BC_EVENT_REPAIR_CANNOT      0x00800075
 #define BC_EVENT_OBJECT_EXPLODING   0x0080004E
+#define BC_EVENT_MISSION_START      0x00800015
 
 /* ObjPtrEvent network event types (factory BC_FACTORY_OBJ_PTR_EVENT).
  * Account for ~45% of combat PythonEvent traffic (see pythonevent-wire-format.md).

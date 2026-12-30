@@ -1,7 +1,7 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
      ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
-     = what it means for somebody who plays          the log itself: plain paragraphs          > a developers' note -->
+     = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
 
@@ -749,14 +749,50 @@ If you make your own ships: there's room for a lot more systems and weapons, and
 
 > We've tried `--console` by hand on Windows only. On Linux it has had its commands from a script, and on a Mac nobody has typed into it yet. If you do, tell us how it went.
 
-## pr 249 | open | 2026-12-29T22:40Z | Show your work
+## pr 250 | merged | 2026-12-30T00:14Z | Room to maneuver
+= Computer captains keep their distance like people do, a burning ship can still be hit, and a nebula hides you as it should. If you run a server, there's a first, experimental step toward modded games.
+
+Our computer captains had a bad habit. They'd pick a fight, close in, and then all of them would sit in one big knot, bumping elbows. Two people in a real fight don't do that. They choose a distance that suits the ship and its guns, and when it gets too cozy, they open out again. So now the computer captains do the same.
+
+! spacing-before.svg spacing-after.svg | Six computer captains, 90 seconds seen from above. The dot is where each one ended. Both pictures have the same scale.
+
+They used to have another ship within 10 kilometers 34 percent of the time. Now it's 16. They land about 12 percent fewer torpedoes a minute, and yet their targets go down a little sooner. Dogfights still happen. They're just not a group hug any more.
+
+Next, the ship that's already on fire. In the original, a dying ship is still a ship: beams burn her, and torpedoes chase her until she blows. Ours wrote her off the moment her hull gave out: beams let go of her, and torpedoes lost her. We flew it three times on each server, and she takes her hits now.
+
+And if you like to lurk in a nebula: a ship inside one is seen at only half the usual range, by the computer captains and by the starbase. You still see out as far as ever. That's how the original does it, and it's exactly as unfair as it sounds.
+
+Now for the people who fly with mods. A server can only host what it knows, and ours knew only the original game. There's a tool now that reads the modded game you have installed and writes down what the server needs: the ships, the weapons, the maps. It also tells you what it had to leave out. This is experimental, and no complete modded round has been shown yet. The server only knows a mod's ships roughly by shape, so it isn't exact about where a hit lands or when two ships touch.
+
+If your mod has a mission our server can't make sense of, it says why and won't start it. Before, it quietly gave you a deathmatch instead.
+
+> Nothing of any mod is in our project. The tool reads what's on your own disk, and the server runs none of the mod's scripts.
+
+> We've also taken back some of our own results. A few sensor tests moved ships around by hand and looked too soon, and the original's sensors don't always keep up with that. Those checks are open again.
+
+## milestone full-house | 2026-12-30T00:30Z | Every seat taken
+= Fourteen computer captains and two people in one game. The server flew on, but both people's games froze, and that was the original's music again.
+
+Sixteen seats, and somebody in every one of them. Fourteen were ours, two were people with the original game. Every 25 seconds or so another new ship came in, because somebody had just lost the old one.
+
+A few minutes in, one of the two people's screens began to stutter. A fifth of a second. Half a second. Five seconds. Then 26, and after that it never came back. The other one stood still for a whole minute.
+
+The first suspect was obvious: sixteen is a lot of ships. It was also the wrong one. We counted, and it was an old acquaintance: the music script. Every time somebody else gets a new ship, the original's music gives itself a little more to check. After a dozen or so, it's too busy to let you play. A full game doesn't cause that. It only gets you there in minutes.
+
+The server didn't freeze, and we found nothing in it to repair. The trouble sits in the game on your own computer.
+
+> We told you about this one before and said it happens in starbase games. That was too narrow. It happens in a plain deathmatch, too.
+
+> If your game starts to hiccup in a busy match: as far as we can tell, the counting starts over when you get a new ship of your own. It's the only time we'll ever recommend losing one.
+
+## pr 249 | merged | 2026-12-30T00:37Z | Show your work
 = Nothing changes in the game. You can now look up every single thing we check against the original, and see how far we really are.
 
 We keep saying that this server behaves like the original. Fair question from the back of the bridge: says who?
 
 There are 344 things we want to be sure of, from how you join to what a torpedo does to a warp core. Each of them now has a page of its own. It says what we check, when it counts as passed, which test flights were flown and what came out. If the proof has gone stale, it says that too.
 
-So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 54 were closed once, but we've changed code they rest on, so they have to be shown again. The other 270 are still open.
+So here is where we stand, with the shields down. None of the 344 is final. 20 are ready for a release. 55 were closed once, but we've changed code they rest on, so they have to be shown again. The other 269 are still open.
 
 And before anybody toasts the 20: not one of them is a real match, flown on both servers and compared. Ten were shown in other ways, and ten are things that can't happen in multiplayer at all. The flying ones all have to go out again.
 
@@ -765,3 +801,24 @@ That may look like a poor report card for a server you can already play on. It's
 > Nobody writes these pages by hand. They're made from the test records, and our own tests fail if a page and its records disagree. Not even the captain gets to round up.
 
 > This change touches 380 files, and 374 of them were written by a machine. Please don't review them by hand. We value your eyesight.
+
+## pr 251 | open | 2026-12-30T01:05Z | Change the music
+= The server can keep your game from freezing in a long fight, with nothing to install. Whoever runs a server can now also open it to 16 players.
+
+Remember the freeze from the full house? A captain on the bridge had seen it before, and named it on sight: the original's own music, checking more and more every time somebody else gets a new ship, until the game stands still.
+
+We had filed that under "not ours to mend". It sits in the game on your computer, and we don't touch your game. But a server is allowed to talk. So after each new ship it can now send one small message, one the original already understands, and the music starts its count from the beginning. Nothing to download, nothing to click.
+
+We flew it six times. Three games with the message saw 32 to 39 new ships come in and never stopped for more than about a quarter of a second. Three games without it all froze.
+
+It's an option for now, and it's switched off. We haven't tried it in every mission, or with somebody joining halfway through.
+
+The full house itself is official, too. A server takes up to 16 players if its owner says so. Eight stays the default, as in the original's menu. We flew full games with original clients, and the scores came out the same on every screen.
+
+Computer captains got two lessons in manners. They no longer come back to life on top of somebody else, and after a ram they stop spinning like a dropped coin.
+
+Phasers now recharge by the same clock as the original's. And we have to correct our own chart of the nebula. We told you a ship inside is seen at half the usual range. It's stranger than that: each cloud has its own strength, and it matters how much of it lies between you. We copied that as it is, odd arithmetic included.
+
+For people who fly with mods, still experimental: six maps that our server had begun to turn away load again, and the tool that reads your modded game understands more of what it finds. If you run a server and give it the same option twice with two different values, it now refuses to start. Before, it dropped one of them and didn't say which.
+
+> Known and different: leave a game and come straight back, and the original can take it badly. We saw crashes, players who weren't there, and newcomers turned away. Ours lets you back in after about 6 seconds. We're keeping that one.

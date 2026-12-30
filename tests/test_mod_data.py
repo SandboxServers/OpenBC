@@ -109,13 +109,13 @@ import Choices
 %sdef InitNetwork(iToID):
 	kStream = App.TGBufferStream()
 	kStream.WriteChar(chr(53))
-	kStream.WriteChar(chr(8))
-	kStream.WriteChar(chr(1))
+	kStream.WriteChar(chr(Shared.g_iPlayerLimit))
+	kStream.WriteChar(chr(Shared.g_iSystem))
 	if (Shared.g_iTimeLimit == -1):
 		kStream.WriteChar(chr(255))
 	else:
 		kStream.WriteChar(chr(Shared.g_iTimeLimit))
-		kStream.WriteInt(Shared.g_iTimeLeft)
+		kStream.WriteInt(Shared.g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime()))
 	if (Shared.g_iFragLimit == -1):
 		kStream.WriteChar(chr(255))
 	else:
@@ -138,7 +138,7 @@ BASE = '''def CreateStarbase():
 			pBase = loadspacehelper.CreateShip("Nobody", pSet, "Base", "")
 '''
 WAVES = "def Wave():\n\tpShip = loadspacehelper.CreateShip(\"Heron\", None, \"One\", \"\")\n"
-BYTE = "\tkStream.WriteChar(chr(0))\n"
+BYTE = "\tkStream.WriteChar(chr(Shared.g_SpecMode))\n"
 EFFECTS = '''import App
 def ObjectExploding(pObject):
 	if (pObject.GetLifeTime() > 1000000.0):
@@ -317,6 +317,40 @@ def test_what_a_mission_is_comes_from_its_script():
     assert "Mission5: it has ships" not in report
 
 
+def test_a_start_message_is_known_by_what_it_says():
+    """The same kinds of values in the same places are not yet the same message."""
+    script, where = START % ("", "", ""), mod_data.mission_script
+    shared = ("import App\nSTART = App.MAX_MESSAGE_TYPES + %d\ng_iSystem = 1\n")
+
+    def told(text, number=10, more=""):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {"M.py": text, "Shared.py": shared % number + more})
+            files = Files(os.path.join(folder, "scripts"))
+            return where.start_message(files, files.tree("M"))
+    named = script.replace("chr(53)", "chr(Shared.START)")
+    assert told(script) == told(named) == where.ORIGINAL, told(script)
+    assert told(START % ("", BYTE, "")) == where.SPECTATORS
+    assert told(named, 11) != where.ORIGINAL
+    assert told(named, more="def Other():\n\tglobal START\n\tSTART = 9\n") != where.ORIGINAL
+    seats, system = "chr(Shared.g_iPlayerLimit)", "chr(Shared.g_iSystem)"
+    for old, new in (
+            ("chr(53)", "chr(54)"), ("chr(53)", "chr(Shared.g_iWhat)"),
+            (seats, system), (system, seats), (system, "chr(1)"),
+            (system, "chr(Other.g_iSystem + 1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iTimeLimit == 0)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iTimeLimit != -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Shared.g_iFragLimit == -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "(Other.g_iTimeLimit == -1)"),
+            ("(Shared.g_iTimeLimit == -1)", "Shared.g_iTimeLimit"),
+            ("g_iTimeLeft + int(App.g_kUtopiaModule.GetGameTime())", "g_iTimeLeft"),
+            ("chr(Shared.g_iFragLimit)", "chr(Shared.g_iFragLimit * 2)"),
+            ("\tkStream = App", "\tShared.g_iSystem = 4\n\tkStream = App"),
+            ("\tpMessage.SetDataFromStream(kStream)\n", ""),
+            ("\tpMessage.SetData", "\tif Shared.g_x:\n\t\tpMessage.SetData")):
+        assert old in script, old
+        assert told(script.replace(old, new, 1)) not in (where.ORIGINAL, where.SPECTATORS), new
+
+
 def test_timings_come_from_the_scripts():
     cloak = "import App\nfTime = 2.0\nApp.CloakingSubsystem_SetCloakTime(%s)\n"
     _, found = made({**WRITTEN, "Custom/Autoload/Cloak Time.py": cloak % "fTime",
@@ -377,6 +411,24 @@ def test_a_map_has_the_name_the_game_gives_it():
                                  (ring("R\xe9ng"), "more than plain letters"),
                                  (ring(more=planets % 126), "129 planets, suns and asteroids")):
         assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, {"Odd.pyc": pyc([op(83)], (None,), ())})
+        files, source = Files(os.path.join(folder, "scripts")), script_reader.pyc15.source
+        for wrong in (AttributeError("no such thing"), AssertionError(), ZeroDivisionError()):
+            def fails(path):
+                raise wrong
+            script_reader.pyc15.source = fails
+            try:
+                files.text("Odd")
+                said = "read"
+            except Unreadable as e:
+                said = str(e)
+            finally:
+                script_reader.pyc15.source = source
+            assert said.startswith("Odd.pyc cannot be read"), said
 
 
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
@@ -462,7 +514,8 @@ def test_ships_of_like_names_get_a_folder_each():
 
 
 def test_the_hashes_are_those_of_the_game():
-    _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x"})
+    _, found = made({**WRITTEN, "App.pyc": b"12345678", "mainmenu/menu.pyc": b"x",
+                      "mainmenu/Beam.PYC": b"y"})
     hashes = found["hashes.json"]
     assert hashes["version_string_hash"] == "0x7E0CE243"
     assert [d["path"] for d in hashes["directories"]] == [
@@ -473,6 +526,8 @@ def test_the_hashes_are_those_of_the_game():
         d["dir_name_hash"] for d in shipped]
     assert [f["filename"] for f in hashes["directories"][0]["files"]] == ["App.pyc"]
     assert hashes["directories"][2]["subdirs"][0]["files"][0]["filename"] == "heronhp.pyc"
+    # The game asks Windows for *.pyc, which gives it both.
+    assert [f["filename"] for f in hashes["directories"][3]["files"]] == ["Beam.PYC", "menu.pyc"]
 
 
 def read(text, call="Go", **files):

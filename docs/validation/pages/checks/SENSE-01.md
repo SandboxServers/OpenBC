@@ -1,4 +1,4 @@
-# SENSE-01: Two ships find and identify each other the same on both servers when moved by the lab. How far that is, is not established: moving ships that way does not dependably update what sensors list.
+# SENSE-01: Ships find, identify and lose each other at the same distances and after the same 4 seconds on both servers. An identified ship stays visible beyond range.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-01
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scene sense1 2, three pairs: the same readings on both servers at every step. The steps move ships with 'beside', after which the original's sensor lists were later seen to lag or flip, so the distances (2400, 1200) and the 4 s rest on the source, not on these runs. Flown without moves (rangeopen, original only): lost at 2407. To do: identification and loss flown, both servers
+Scenes approach 1 and leaveback 2, three pairs each on a lab node, no teleports: in range at 2393 (2400), near at 1192, identified 4.0 s later; flying away, out of range and near at 2405 with the ship still visible and known. Alike in all flights. Earlier sense1 runs used 'beside' moves and count only as like for like. To do: runs rows for these flights
 
 **Test or tool:** tools/stock_controls.py
 

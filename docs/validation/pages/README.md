@@ -1,6 +1,6 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 269 of 344 checks are not closed.
+**This is not an all-clear:** 268 of 344 checks are not closed.
 
 0 are final and 20 are ready for the next release.
 
@@ -26,7 +26,7 @@ There is no release yet, so nothing is final.
 |---|---|---|---|---|---|---|---|---|
 | [Evidence and instrumentation](categories/evidence-and-instrumentation.md) |  | 7 | 2 |  |  | 2 |  | 11 |
 | [Headless launch and discovery](categories/headless-launch-and-discovery.md) |  |  | 3 | 1 |  | 9 |  | 13 |
-| [Admission and identity](categories/admission-and-identity.md) |  |  | 13 | 1 |  | 8 |  | 22 |
+| [Admission and identity](categories/admission-and-identity.md) |  |  | 14 | 2 |  | 6 |  | 22 |
 | [Rules, social play and mission scripts](categories/rules-social-play-and-mission-scripts.md) |  |  |  |  | 1 | 10 |  | 11 |
 | [World, lifecycle and recovery](categories/world-lifecycle-and-recovery.md) |  |  |  |  |  | 7 | 2 | 9 |
 | [Helm and host simulation](categories/helm-and-host-simulation.md) |  |  | 1 |  |  | 6 | 2 | 9 |
@@ -53,4 +53,4 @@ There is no release yet, so nothing is final.
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 20 | 55 | 3 | 1 | 192 | 73 | 344 |
+| **All** |  | 20 | 56 | 4 | 1 | 190 | 73 | 344 |

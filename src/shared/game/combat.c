@@ -85,10 +85,11 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
 
 /* --- Charge / Cooldown ticks --- */
 
+/* steps: phasers are charged for the time they have rested, and dt is for cannons only */
 static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
-                         f32 power_level, f32 dt, f32 phaser_factor)
+                         f32 power_level, f32 dt, f32 phaser_factor, bool steps)
 {
-    if (!ship->alive || dt <= 0.0f) return;
+    if (!ship->alive || (dt <= 0.0f && !steps)) return;
 
     int bank_idx = 0;
     for (int i = 0; i < cls->subsystem_count; i++) {
@@ -97,14 +98,21 @@ static void charge_banks(bc_ship_state_t *ship, const bc_ship_class_t *cls,
             strcmp(ss->type, "pulse_weapon") != 0) continue;
         if (bank_idx >= BC_MAX_PHASER_BANKS) break;
 
+        bool phaser = strcmp(ss->type, "phaser") == 0;
+        f32 time = dt;
+        if (steps && phaser) {
+            time = ship->phaser_rested[bank_idx];
+            ship->phaser_rested[bank_idx] = 0.0f;
+        }
+
         /* The group has to work; the bank itself only charges more slowly. */
         f32 group = ss->parent_idx >= 0
                   ? condition(ship, cls, ss->parent_idx) : 1.0f;
         if (group > ss->disabled_pct && !ship->phaser_firing[bank_idx]) {
             f32 rate = ss->recharge_rate * condition(ship, cls, i) *
                        power_level * bc_ship_power_to(ship, cls, i);
-            if (strcmp(ss->type, "phaser") == 0) rate *= phaser_factor;
-            ship->phaser_charge[bank_idx] += rate * dt;
+            if (phaser) rate *= phaser_factor;
+            ship->phaser_charge[bank_idx] += rate * time;
             if (ship->phaser_charge[bank_idx] > ss->max_charge) {
                 ship->phaser_charge[bank_idx] = ss->max_charge;
             }
@@ -117,14 +125,21 @@ void bc_combat_charge_tick(bc_ship_state_t *ship,
                            const bc_ship_class_t *cls,
                            f32 power_level, f32 dt)
 {
-    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR);
+    charge_banks(ship, cls, power_level, dt, BC_RECHARGE_FACTOR, false);
+}
+
+void bc_combat_charge_step(bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls,
+                           f32 power_level, f32 cannons_dt)
+{
+    charge_banks(ship, cls, power_level, cannons_dt, BC_RECHARGE_FACTOR, true);
 }
 
 void bc_combat_charge_own_tick(bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                f32 power_level, f32 dt)
 {
-    charge_banks(ship, cls, power_level, dt, 1.0f);
+    charge_banks(ship, cls, power_level, dt, 1.0f, false);
 }
 
 void bc_combat_torpedo_tick(bc_ship_state_t *ship,
@@ -520,8 +535,11 @@ bool bc_combat_phasers_ready(const bc_ship_state_t *ship, const bc_ship_class_t 
 
 void bc_combat_phaser_idle_tick(bc_ship_state_t *ship, f32 dt)
 {
-    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++)
-        ship->phaser_drain[i] = fmodf(ship->phaser_drain[i] + dt, BC_BEAM_STEP_SEC);
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) {
+        f32 now = ship->phaser_drain[i] + dt;
+        ship->phaser_drain[i] = fmodf(now, BC_BEAM_STEP_SEC);
+        ship->phaser_rested[i] += now - ship->phaser_drain[i];
+    }
 }
 
 /* A bank that fires goes on while it can. One that does not looks only once in a
@@ -587,6 +605,7 @@ f32 bc_combat_phaser_hold_tick(bc_ship_state_t *ship,
         while (*drain > BC_BEAM_STEP_SEC) {
             *drain -= BC_BEAM_STEP_SEC;
             f32 at = was + dt - *drain;         /* when, in this beam's time */
+            if (!*firing) ship->phaser_rested[bank] += BC_BEAM_STEP_SEC;
             if (!*firing || at <= BC_BEAM_CHARGE_SEC) continue;
             /* Not by the bank's own discharge rate, which the original never asks for */
             *charge -= BC_BEAM_STEP_SEC * (ship->phaser_level == 0 ? 0.35f : 1.0f);
@@ -859,35 +878,47 @@ void bc_combat_apply_damage_local(bc_ship_state_t *target,
     hurt_ship(target, cls, through, damage_radius, local_impact, search_radius);
 }
 
-void bc_combat_apply_weapon(bc_ship_state_t *target,
+/* What got through to a ship without a hull shape. As with one, a hit no shield was in the
+ * way of is spent on lost systems only once: what they had no health for hits again. */
+static f32 hurt_shapeless(bc_ship_state_t *target, const bc_ship_class_t *cls, f32 damage,
+                          f32 through, f32 radius, bool shrinks, bc_vec3_t local_hit)
+{
+    f32 left = hurt_ship(target, cls, through, radius, local_hit, 1.0f);
+    if (through < damage || left <= 0.0f) return 0.0f;
+    if (shrinks) radius *= left / damage;
+    hurt_ship(target, cls, left, radius, local_hit, 1.0f);
+    return left;
+}
+
+f32 bc_combat_apply_weapon(bc_ship_state_t *target,
+                           const bc_ship_class_t *cls,
+                           f32 damage, f32 damage_radius,
+                           bc_vec3_t from_dir, bc_vec3_t local_hit)
+{
+    if (!hurtable(target) || damage <= 0.0f) return 0.0f;
+
+    f32 through = shield_weapon(target, cls, damage,
+                                bc_combat_shield_facing(target, from_dir));
+    return hurt_shapeless(target, cls, damage, through, damage_radius, false, local_hit);
+}
+
+f32 bc_combat_apply_torpedo(bc_ship_state_t *target,
                             const bc_ship_class_t *cls,
                             f32 damage, f32 damage_radius,
                             bc_vec3_t from_dir, bc_vec3_t local_hit)
 {
-    if (!hurtable(target) || damage <= 0.0f) return;
+    if (!hurtable(target) || damage <= 0.0f) return 0.0f;
 
     f32 through = shield_weapon(target, cls, damage,
                                 bc_combat_shield_facing(target, from_dir));
-    hurt_ship(target, cls, through, damage_radius, local_hit, 1.0f);
+    return hurt_shapeless(target, cls, damage, through, damage_radius * through / damage,
+                          true, local_hit);
 }
 
-void bc_combat_apply_torpedo(bc_ship_state_t *target,
-                             const bc_ship_class_t *cls,
-                             f32 damage, f32 damage_radius,
-                             bc_vec3_t from_dir, bc_vec3_t local_hit)
-{
-    if (!hurtable(target) || damage <= 0.0f) return;
-
-    f32 through = shield_weapon(target, cls, damage,
-                                bc_combat_shield_facing(target, from_dir));
-    hurt_ship(target, cls, through, damage_radius * through / damage, local_hit,
-              1.0f);
-}
-
-void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt)
+void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hurt, f32 again)
 {
     hits->shields = shields_lost > 0.0f ? damage : 0.0f;
-    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) : 0.0f;
+    hits->hull = hurt ? fmaxf(damage - fmaxf(shields_lost, 0.0f), 0.0f) + again : 0.0f;
 }
 
 /* Does this facing stop shots at all? Coming in, it does from a tenth on; going out

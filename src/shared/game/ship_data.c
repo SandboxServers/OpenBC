@@ -743,7 +743,10 @@ static void load_timings(bc_game_registry_t *reg, json_value_t *obj)
         }
         f32 seconds = (f32)json_number(v);
         if (!(seconds >= 0.0f && seconds <= 60.0f)) {
-            over("seconds", NAMES[i], (long)json_number(v), 60);
+            /* As it is: a whole number cannot hold all that a file can say. */
+            fprintf(stderr, "ship_data: '%s' has %g seconds, and there is room for "
+                    "60\n", NAMES[i], json_number(v));
+            s_over = true;
             continue;
         }
         value[i] = seconds > 0.0f || i >= 2 ? seconds : 0.001f;    /* 0 would be stock's */

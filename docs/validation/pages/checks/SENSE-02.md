@@ -1,4 +1,4 @@
-# SENSE-02: Sensor power and damage gave the same readings on both servers. The ships were moved by the lab, so what the readings mean at each distance must be flown again.
+# SENSE-02: Sensor power, and sensors switched off, change what a ship sees the same way on both servers. Sensors damaged by weapons must be flown again.
 
 [All checks](../README.md) > [Sensors, tactical selection and automation](../categories/sensors-tactical-selection-and-automation.md) > SENSE-02
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Scenes sense1 2 and sense2 6, three pairs each, same readings on both (power 0, 50, 125; sensors burned by phasers). Range readings came after 'beside' moves, which do not dependably update the original's sensor lists: like for like between servers, not proof of distances. To do: fly them; sensors knocked out
+Scenes approach50, approach125 and approachoff 1, three pairs each, no teleports. 50 percent: near at 590; 125: in range at 2995, visible from 3300 (above 120 percent); off: nothing seen down to 862, seen and identified once back at 100. Alike on both. burnleave (burned sensors) did not hit: no result. To do: sensor damage, flown; the sense2 readings came after 'beside' moves
 
 **Test or tool:** tools/stock_controls.py
 
