@@ -84,7 +84,7 @@ log.
 | `has not, rejecting` | cheat | The player's ship has systems the server's copy lacks. | The player needs the stock ship. |
 | `with changed figures` | state | A ship's figures differ, and the player was removed. | The player needs the stock ship. |
 | `thrown out by the owner` | net | A `kick` command removed a player. | Nothing. |
-| `nobody was thrown out` | net | The typed name fits more than one player. | See [Console commands](console-commands.md#names). |
+| `may be any of ... players` | net | The typed name fits more than one player. | See [Console commands](console-commands.md#names). |
 | `timed out (no packets)` | net | Nothing heard from a player for 45 seconds. | Check their network. |
 | `Restored score for reconnecting player` | handshake | A player came back in the same round. | Nothing. |
 | `Long tick:` | tick | One step took more than 33 ms. | See [Sizing and performance](../host/sizing-and-performance.md). |

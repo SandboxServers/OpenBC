@@ -27,12 +27,17 @@ FILES = {
     'src/server/server_mode.c': ['scoring', 'round', 'ai', 'join'],
     'src/server/server_lab.c': [NOTHING],       # only with --lab-orders
     'src/server/server_console.c': [NOTHING],   # only with --console
+    'src/server/server_admin.c': [NOTHING],     # what an owner types; the original has nothing like it
+    'src/server/server_rcon.c': [NOTHING],      # only with --rcon
+    'src/server/server_random.c': [NOTHING],
+    'src/server/server_rotation.c': [NOTHING],  # only with --maps, but for bc_rotation_name_map
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
     'src/server/server_track.c': [NOTHING],
     'src/shared/log/writer.c': [NOTHING],
+    'src/shared/log/flood.c': [NOTHING],        # off unless asked for (--log-flood-cap)
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
@@ -124,8 +129,10 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'generate_damage_events|total_shields', 'damage repair messages'),
     (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
-    (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|start_new_round|bc_next_round_tick|'
+    (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open', 'round'),
+    (r'send_mission_init', 'round join'),        # every player who joins gets one
+    (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
     (r'bc_captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
     (r'bc_note_ship_number|bc_next_ship_number', 'join wrecks'),

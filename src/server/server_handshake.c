@@ -241,7 +241,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     for (int i = 0; i < resp.file_count; i++) {
         if (resp.files[i].name_hash == name &&
             resp.files[i].content_hash == file_hash(text, (size_t)len)) {
-            TEL("clientfix.present", slot, TEL_N("version", 1));
+            TEL("clientfix.present", slot, TEL_N("version", 2));
             LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
                                   : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
             g_has_fix[slot] = true;
@@ -281,7 +281,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
              g_peers.peers[slot].name);
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
-    TEL("clientfix.offered", slot, TEL_N("version", 1));
+    TEL("clientfix.offered", slot, TEL_N("version", 2));
     LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
 }
 
@@ -292,7 +292,7 @@ void bc_handle_file_received(int slot)
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
     const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
-    TEL("clientfix.received", slot, TEL_N("version", 1));
+    TEL("clientfix.received", slot, TEL_N("version", 2));
     fix_ask(slot, FIX_SENT);
 }
 

@@ -750,6 +750,47 @@ const bot_contact_t *bot_mind_tick(bot_mind_t *m, bot_ship_t *s, const bot_self_
     return target;
 }
 
+int bot_menu_ships(const bc_game_registry_t *reg, const char *side0, int side, int *all)
+{
+    int n = 0;
+    for (int i = 0; i < reg->ship_count; i++) {
+        const bc_ship_class_t *s = &reg->ships[i];
+        if (s->server_only || s->off_menu) continue;
+        if (side >= 0 && side0 && side0[0] &&
+            (strcmp(s->faction, side0) == 0) != (side == 0)) continue;
+        all[n++] = i;
+    }
+    return n;
+}
+
+bool bot_is_enemy(const rc_world_t *w, const rc_ship_t *ship, const bc_ship_class_t *cls,
+                  int side)
+{
+    (void)cls;
+    if (side < 0) return true;
+    /* Only the starbase comes without a side: the defenders', also where a mod's mission
+     * makes it of a ship that players may fly. */
+    const int its = ship->team != 0xFF ? w->team_of[ship->team] - 1 : 1;
+    return its >= 0 && its != side;
+}
+
+const char *bot_captain_name(int index)
+{
+    static const char *const names[] = {
+        "Captain Arden",  "Captain Brisco",  "Captain Calloway", "Captain Dray",
+        "Captain Ellery", "Captain Farrow",  "Captain Garnet",   "Captain Hollis",
+        "Captain Ives",   "Captain Juno",    "Captain Kestrel",  "Captain Larkin",
+        "Captain Marlow", "Captain Noor",    "Captain Okafor",   "Captain Pryce",
+    };
+    return names[(unsigned)index % (sizeof(names) / sizeof(names[0]))];
+}
+
+int bot_side(int index, int count, const int people[2])
+{
+    if (index == count - 1 && count % 2) return people[1] < people[0];
+    return index % 2;
+}
+
 int bot_deal(bot_mind_t *m, int *deck, const int *all, int n, int *dealt,
              const bool *taken)
 {

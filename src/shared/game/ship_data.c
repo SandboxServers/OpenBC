@@ -615,6 +615,8 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
+    const json_value_t *listed = json_get(obj, "in_menu");
+    ship->off_menu = listed && !json_bool(listed);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
@@ -834,6 +836,8 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->data_checksum = (u16)json_int(json_get(obj, "data_checksum"));
     const json_value_t *flyable = json_get(obj, "flyable");
     ship->server_only = flyable && !json_bool(flyable);
+    const json_value_t *listed = json_get(obj, "in_menu");
+    ship->off_menu = listed && !json_bool(listed);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));

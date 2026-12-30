@@ -3052,6 +3052,32 @@ def test_bot_fight_limits():
             owner="", priority=0, machine="", wait=False)) in (None, 0)
 
 
+def test_bot_fight_captains():
+    """A ship named for a mission asks for the server's own captains in it: the server is
+    started with them and its mission, and they are counted by its log."""
+    assert bot_fight.mission_of("mission3") == 3
+    assert bot_fight.mission_of("galaxy,warbird") is None
+    server, _ = bot_fight.commands("b", "o", 1, 1, 8, "mission3", 60)
+    assert server[server.index("--captains") + 1] == "8"
+    assert server[server.index("--config") + 1] == os.path.join("o", "server.toml")
+    assert server[server.index("--data") + 1] == os.path.join("b", "data", "vanilla-1.1")
+    assert os.path.isabs(server[server.index("--manifest") + 1])
+    assert "--captains" not in bot_fight.commands("b", "o", 1, 1, 8, "galaxy", 60)[0]
+    assert server[server.index("--captain-seed") + 1] == "1"
+    said = "[net] slot=1 player name: Captain Arden\n[net] slot=2 player name: Ann\n" \
+           "[net] slot=3 player name: Captain Brisco\n" \
+           "[net] slot=4 player name: Captain Dray\n"
+    assert bot_fight.captains_flew(said, 8) == 0          # a name is not yet a ship
+    said += "[game] Captain Arden spawned object (owner=Captain Arden)\n" \
+            "[game] Captain Brisco spawned object (owner=Captain Brisco)\n" \
+            "[game] Ann spawned object (owner=Ann)\n"
+    assert bot_fight.captains_flew(said, 8) == 2
+    said += "[net] Player disconnected: 127.0.0.1:5 (slot 1)\n"
+    assert bot_fight.captains_flew(said, 8) == 1
+    said += "[net] Peer slot 3 timed out (no packets)\n"
+    assert bot_fight.captains_flew(said, 8) == 0
+
+
 def test_load_limits():
     """A drawn job starts beside no more than the machine has shown, and a run it was too
     slow for is marked and flown again, twice at most."""

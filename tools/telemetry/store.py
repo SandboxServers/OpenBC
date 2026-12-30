@@ -239,11 +239,24 @@ def load(store, path, given=None, table="openbc.events"):
     return total
 
 
+SLICE = 8_000_000       # rows told apart in one query: more do not fit the store's memory limit
+
+
+def slices(store, table, run):
+    """The conditions that cut a run's rows into parts small enough; none if it has no rows.
+    Rows that are the same have the same number, so they fall into the same part."""
+    rows = int(post(store, f"SELECT count() FROM {table} WHERE run = {{run:String}}",
+                    param_run=run) or 0)
+    parts = -(-rows // SLICE)
+    return [f"run = {{run:String}} AND cityHash64(seq) % {parts} = {i}" for i in range(parts)]
+
+
 def stored(store, run):
     """How many rows of this flight's own programs the store holds, each counted once."""
-    return int(post(store, "SELECT uniqExact(proc, seq, ts) FROM openbc.events "
-                           "WHERE run = {run:String} AND source IN ('server', 'bot')",
-                    param_run=run) or 0)
+    return sum(int(post(store, "SELECT uniqExact(proc, seq, ts) FROM openbc.events "
+                               f"WHERE {part} AND source IN ('server', 'bot')",
+                        param_run=run) or 0)
+               for part in slices(store, "openbc.events", run))
 
 
 def lines_in(store, paths):
@@ -279,10 +292,11 @@ def hand_in(store, paths, run, lines=None, **settings):
             row.split("\t")[0]
             for row in post(store, "DESCRIBE TABLE openbc.events FORMAT TSVRaw").splitlines()
             if not row.startswith("tier\t"))
-        post(store, f"INSERT INTO openbc.events ({names}) SELECT {names} FROM openbc.incoming "
-                    "WHERE run = {run:String} AND (proc, seq, ts) NOT IN (SELECT proc, seq, ts "
-                    "FROM openbc.events WHERE run = {run:String}) LIMIT 1 BY proc, seq, ts",
-             param_run=run, **settings)
+        for part in slices(store, "openbc.incoming", run):
+            post(store, f"INSERT INTO openbc.events ({names}) SELECT {names} FROM openbc.incoming "
+                        f"WHERE {part} AND (proc, seq, ts) NOT IN (SELECT proc, seq, ts "
+                        f"FROM openbc.events WHERE {part}) LIMIT 1 BY proc, seq, ts",
+                 param_run=run, **settings)
     return stored(store, run)
 
 
