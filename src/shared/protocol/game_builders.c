@@ -378,6 +378,7 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
     const u8 seat = (u8)((u32)(t->id - 0x3FFFFFFF) / 0x40000);  /* whose range the id is in */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
+    if (t->name && strlen(t->name) > 255) return -1;    /* its length is one byte */
 
     bool ok = bc_buf_write_u8(&b, BC_OP_OBJ_CREATE)
            && bc_buf_write_u8(&b, seat)
@@ -390,7 +391,8 @@ int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
            && bc_buf_write_f32(&b, 0.0f) && bc_buf_write_f32(&b, 0.0f)
            && bc_buf_write_cv3(&b, t->velocity.x, t->velocity.y, t->velocity.z)
            && bc_buf_write_f32(&b, length_of(t->velocity))
-           && bc_buf_write_u8(&b, 0)                /* it has no name */
+           && bc_buf_write_u8(&b, t->name ? (u8)strlen(t->name) : 0)
+           && (!t->name || bc_buf_write_bytes(&b, (const u8 *)t->name, strlen(t->name)))
            && bc_buf_write_u8(&b, (u8)t->system_len)
            && bc_buf_write_bytes(&b, t->system, (size_t)t->system_len)
            && bc_buf_write_i32(&b, t->shooter_ship)

@@ -127,6 +127,17 @@ bool bot_parse_behavior(const char *word, bot_behavior_t *out);
 bool bot_parse_weapons(const char *word, int *out);
 bool bot_same_word(const char *a, const char *b);      /* but for upper and lower case */
 
+/* What another ship's cloak bit means for the bot's weapons and eyes. The bit comes
+ * on as the cloak starts; the ship counts as cloaked only once that has run. */
+typedef struct {
+    i32  id;
+    int  bit;
+    u32  since_ms;      /* 0: already cloaked when first told of */
+} bot_cloak_t;
+
+void bot_cloak_told(bot_cloak_t *c, i32 id, int bit, u32 now_ms);
+bool bot_fully_cloaked(const bot_cloak_t *c, u32 now_ms, f32 cloak_time);
+
 /* A collision as the ship that reports it sees it. */
 typedef struct {
     f32       force;

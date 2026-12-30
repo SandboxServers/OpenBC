@@ -17,4 +17,8 @@
 
 The original closes the door when a round ends and never opens it again, so nobody can join until its operator starts it anew. Ours lets newcomers wait only while the results are shown and takes them with the next round. Decided 2026-12-28
 
+**Finding:** seen
+
 **Note:** Decided by the project's owner
+
+**Fixed or seen in:** 6bab3c2

@@ -72,6 +72,15 @@ A modded game is handed in with `submit ... --mod LABEL --game LAB`, LAB being a
 the mod installed (`tools/modded_install.py`). Only a machine whose `worker.json` lists
 LABEL in `"mods"` takes such a job, into seat folders of the mod's own.
 
+## Silence
+
+On a machine whose `worker.json` says `"mute": true` (Windows), its fights are silenced:
+the lab copies come without the videos the game starts with, and every game run from the
+worker's own folders is muted in the volume mixer. The muter looks every fifth of a second,
+not all the time, so a sound can be heard for a moment before the game making it is muted.
+A worker that cannot mute takes no job.
+A copy's own sound settings are off too, but do not by themselves keep the game quiet.
+
 Before a changed scheduler goes live, `python tools/farm/dryrun.py --state S --against
 LIVE/tools/farm` lets it loose on a copy of the state: any rule failing on any job of the
 last day fails the run, and machines that would get other work are listed. In a live
@@ -176,7 +185,7 @@ waiting (`module!export+offset`). It only reads, pausing the thread for a moment
 ## The campaign: one long session on every host
 
 Beside its fights each worker (except one for drawn fights only) can fly one campaign
-session, 1, 2 or 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
+session, 3 hours long, by `tools/campaign_session.py` of a pinned build. It takes no
 slot, no queue holds it up, and it has labs 90 and 91 and port 22690 to itself.
 
 ```

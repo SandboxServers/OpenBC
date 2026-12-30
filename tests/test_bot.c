@@ -2027,8 +2027,8 @@ static void count_new_ships(void *ctx, const u8 *p, int len)
     if (len > 0 && p[0] == BC_OP_OBJ_CREATE_TEAM) g_told_of_ships++;
 }
 
-/* As the original: a player who has not said "ready" is told of a new ship at once. */
-TEST(a_new_ship_reaches_a_player_who_is_not_ready)
+/* A new ship waits until a player has said "ready": their game could not take it yet. */
+TEST(a_new_ship_waits_for_a_player_who_is_not_ready)
 {
     static bot_client_t bot;
     bc_addr_t addr;
@@ -2063,17 +2063,16 @@ TEST(a_new_ship_reaches_a_player_who_is_not_ready)
         int len = bot_build_spawn(&ship, "Ann", "Multi1", msg, sizeof(msg));
         CHECK(len > 0 && test_client_send_reliable(&g_ann, msg, len));
     }
-    for (u32 start = bc_ms_now(); g_told_of_ships == 0 && bc_ms_now() - start < TB_WAIT_MS;
-         Sleep(5))
+    for (u32 start = bc_ms_now(); bc_ms_now() - start < 1000; Sleep(5))
         bot_client_update(&bot, bc_ms_now());
-    CHECK(g_told_of_ships == 1);
+    CHECK(g_told_of_ships == 0);
 
-    /* "Ready": the ship again. Once more at once: nothing, a limit of ours. And
+    /* "Ready": the ship. Once more at once: nothing, a limit of ours. And
      * again later: everything again, as the original answers each "ready". */
     {
         const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
         static const u32 wait_ms[] = { 800, 800, 5500 };
-        static const int want[] = { 2, 2, 3 };
+        static const int want[] = { 1, 1, 2 };
         for (int i = 0; i < 3; i++) {
             if (i == 2)
                 for (u32 start = bc_ms_now(); bc_ms_now() - start < 4000; Sleep(5))
@@ -2241,6 +2240,23 @@ TEST(a_captain_finishes_a_target_before_the_next)
         ASSERT(finishes ? left == 0 : left > 0);
     }
 #undef TICK
+}
+
+/* The bit comes on as a cloak starts; weapons and eyes follow the ship until it has run. */
+TEST(another_ship_is_cloaked_only_once_its_cloak_has_run)
+{
+    bot_cloak_t c = { 0 };
+    bot_cloak_told(&c, 7, 0, 100);
+    bot_cloak_told(&c, 7, 1, 1000);
+    ASSERT(!bot_fully_cloaked(&c, 1000, 0.0f));
+    bot_cloak_told(&c, 7, 1, 4000);     /* told again: the time runs from the start */
+    ASSERT(!bot_fully_cloaked(&c, 5900, 0.0f));
+    ASSERT(bot_fully_cloaked(&c, 6000, 0.0f));
+    ASSERT(!bot_fully_cloaked(&c, 6000, 8.0f));
+    bot_cloak_told(&c, 7, 0, 7000);
+    ASSERT(!bot_fully_cloaked(&c, 9000, 0.0f));
+    bot_cloak_told(&c, 9, 1, 9000);     /* a ship found cloaked */
+    ASSERT(bot_fully_cloaked(&c, 9000, 0.0f));
 }
 
 /* A bot's cloak draws its power as a player's does. */
@@ -2764,6 +2780,7 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(cloak_and_health_in_one_update);
+    RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);
     RUN(a_bots_cloak_ends_with_its_power);
     RUN(a_cloak_switched_off_runs_to_its_end);
@@ -2802,7 +2819,7 @@ TEST_MAIN_BEGIN()
     RUN(joins_word_for_word_like_a_stock_client);
     RUN(each_connection_has_its_own_number);
     RUN(joins_a_server_that_checks_for_the_original_files);
-    RUN(a_new_ship_reaches_a_player_who_is_not_ready);
+    RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);

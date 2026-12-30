@@ -88,7 +88,7 @@ const counts = r => [r.ships != null && plural(r.ships, 'ship'), r.hits != null 
 // The battle of the front page: one that is on, or the newest that can be seen again. It stays while it can.
 function battleOf() {
   const runs = battleRuns(), was = runs.find(r => r.run === seen.run), live = liveRuns();
-  const r = was && (was.live || !live.length) ? was : live[0] || runs.find(x => x.hits) || runs.find(x => x.ships) || null;
+  const r = was && (was.live || !live.length) ? was : live[0] || runs.find(x => x.hits) || runs.find(x => x.ships) || runs[0] || null;
   seen.run = r?.run ?? null; return r;
 }
 // A question the records can answer now. No answer, no story.
@@ -140,7 +140,7 @@ const diagram = () => {
 function tactical() {
   const r = battleOf(), fly = flying(), t = (name, body) => panel('lc-tac', name, 'battles', body);
   if (!r) return t('Tactical', `<h3>${!S.battles ? 'Waiting for the battles' : fly ? 'Tests are running' : 'There’s no battle to show yet'}</h3><p>${!S.battles ? 'The list of battles has not arrived yet.' : fly ? 'No battle is sharing its positions yet. When one does, you can follow its ships here.' : 'When a test shares its positions, you can follow its ships here.'}</p>${go('#progress', 'Explore progress')}`);
-  const what = `<div class="lc-watch"><div><h3>${kind(r)} on ${server(r)}</h3><p>${counts(r)}<br>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `Recorded ${age(r.last)} ago`}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', 'main')}</div>`;
+  const what = `<div class="lc-watch"><div><h3>${kind(r)} on ${server(r)}</h3><p>${counts(r)}${r.track ? `<br><span class="dim">Positions ${TRACK_FILE}</span>` : ''}<br>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `Recorded ${age(r.last)} ago`}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', 'main')}</div>`;
   const n = liveRuns().length;
   return t(r.live ? 'Tactical · Live now' : 'Tactical · Battle replay', what + diagram() + more('#battle', n > 1 ? `All battles, ${n} of them live` : 'All battles'));
 }
@@ -155,6 +155,20 @@ function closeness() {
     ${det('lc:closed', 'fold', '<span>What counts as answered?</span>', '<p>Each question is one check of the game, such as “does the password keep strangers out?”. It is answered when the original and OpenBC agreed in repeated tests, when it was proven another way, when we decided to differ on purpose, or when it turned out to be outside the project.</p><p>This is not a percentage of the work. Some questions take one test, others dozens.</p>')}
     ${more('#progress', 'Explore progress')}`);
 }
+// What of all this holds today, in three plain sentences. What is not known is left out.
+function solid() {
+  const r = S.records, t = outline(), c = S.scoreboard?.clients, facts = [];
+  if (t?.held) {
+    const closed = t.cells.filter(x => CLOSED.includes(x[2])), still = closed.filter(x => ['Final', 'Prefinal'].includes(x[8])).length;
+    facts.push([still, `of the ${closed.length} answers still count, as of ${esc(t.held.date)}. The others have to be shown again, mostly because code under them has changed.`]);
+  }
+  if (r) { const n = r.differences.filter(d => d.stage === 'fixed' && !CLOSED.includes(d.status)).length; facts.push([n, `${n === 1 ? 'question is' : 'questions are'} fixed and waiting for a last look beside the original.`]); }
+  if (c) {
+    const h = x => (x / 3600).toFixed(1).replace(/\.0$/, '');
+    facts.push([`${h(c.longest)} h`, `is the longest an original game has lasted on our server in an automated match. On the newest build with enough hours: ${h(c.seconds)} hours on board, ${c.lost ? `${plural(c.lost, 'game')} lost to a crash, a freeze or a dropped connection` : 'no game lost'}.${c.never ? ` <span class="dim">Not counted: ${plural(c.never, 'game')} that never got a ship.</span>` : ''}${c.unknown ? ` <span class="dim">Left out: ${c.unknown === 1 ? '1 match' : c.unknown + ' matches'} whose records don’t tell.</span>` : ''}`]);
+  }
+  return facts.length ? panel('lc-solid', 'What holds today', null, `<dl class="lc-facts">${facts.map(([n, text]) => `<div><dt class="num">${n}</dt><dd>${text}</dd></div>`).join('')}</dl>`) : '';
+}
 function story() {
   const c = feature(); if (!c) return '';
   const [q, why] = ASK[c.id];
@@ -166,14 +180,14 @@ function news() {
 }
 function home() {
   const wait = me.public && !S.heard ? '<p class="lc-note">Waiting for the first report from the test lab. The guide and the battles already work.</p>' : '';
-  const front = `<div class="lc-split"><div class="stack">${tactical()}</div><div class="stack">${closeness()}${story()}</div></div>`;
+  const front = `<div class="lc-split"><div class="stack">${tactical()}</div><div class="stack">${closeness()}${me.public ? solid() : ''}${story()}</div></div>`;
   if (me.public) return wait + front + news();
   // At home the page is a tool first: what waits and what broke, then the lab, then what a visitor sees.
-  return `<div class="lc-ops"><div class="stack">${needPanel()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
+  return `<div class="lc-ops"><div class="stack">${needPanel()}${solid()}${sincePanel()}${capPanel()}</div><div class="stack">${sessionPanel()}</div></div>${front}<div class="lc-ops"><div class="stack">${wrongPanel()}${pulsePanel()}</div><div class="stack">${codePanel()}${progressPanel()}${logPanel(8)}</div></div>`;
 }
 function battleList() {
   const all = battleRuns(), live = liveRuns(), old = all.filter(r => !live.includes(r));
-  const item = r => `<li><div><h3>${kind(r)} <span>on ${server(r)}</span></h3><p>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `${esc(day(r.started))} · recorded ${age(r.last)} ago`}${counts(r) ? ' · ' + counts(r) : ''}</p><p class="faint">${esc(r.run)}${r.build ? ` · build ${esc(String(r.build).slice(0, 12))}` : ''}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', r.live ? 'main' : 'calm')}</li>`;
+  const item = r => `<li><div><h3>${kind(r)} <span>on ${server(r)}</span></h3><p>${r.live ? `<b class="good">● Live</b>, started ${age(r.started)} ago` : `${esc(day(r.started))} · recorded ${age(r.last)} ago`}${counts(r) ? ' · ' + counts(r) : ''}${r.track ? ` · positions ${TRACK_FILE}` : ''}</p><p class="faint">${esc(r.run)}${r.build ? ` · build ${esc(String(r.build).slice(0, 12))}` : ''}</p></div>${go(toRun(r), r.live ? 'Watch live' : 'View replay', r.live ? 'main' : 'calm')}</li>`;
   return `<div class="stack">${panel('', `Live now · ${live.length}`, 'battles', live.length ? `<ul class="lc-list">${live.map(item).join('')}</ul>` : '<p>No battle is live right now. The replays below work at any time.</p>')}${panel('', 'Available replays', 'battles', old.length ? `<ul class="lc-list">${old.map(item).join('')}</ul>` : '<p>No replay is available.</p>')}</div>`;
 }
 /* The activity says what a public record says and no more: "merged" is not "tested". */

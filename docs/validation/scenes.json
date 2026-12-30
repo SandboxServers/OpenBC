@@ -16378,5 +16378,388 @@
       {"do": "beta fly 100", "watch": 460, "answer": "done", "look": "", "events": []},
       {"do": "beta fly 0", "watch": 4, "answer": "done", "look": "", "events": []}
     ]
-  }]
+  }],
+ "handoff": [{"version": 1, "about": "A Sovereign holds its phasers on another until the banks run low, lets go and presses again while they recharge: which banks take over, how many fire at once and what charge a bank needs to start again. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 12, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 1, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 2, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 25, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 1", "watch": 3, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}, {"version": 2, "about": "A Sovereign holds its phasers on another for long after the banks run dry: at what charge a bank starts again by itself, and which. Charges are read from the banks rows.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "banks": 1, "often": 1}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}}, "steps": [{"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 90, "answer": "done", "look": "gear", "events": []}, {"do": "fire primary 0", "watch": 3, "answer": "done", "look": "gear", "events": []}], "players": ["Alpha"], "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As in the scene controls."}],
+ "joindying3": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 3 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  },
+  {
+   "version": 2,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 3 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py. Version 1 had Beta in from the start and never flew.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 3 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "joindying6": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 6 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 6 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  },
+  {
+   "version": 2,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 6 s after Beta's game is told to join, so Beta comes in while it dies. What each screen lists is judged by tools/world_check.py. Version 1 had Beta in from the start and never flew.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 6 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "joindying20": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 20 s after Beta's game is told to join. That game starts cold and has its first ship about 26 s after the order, so it comes in while the wreck is there. What each screen lists is judged by tools/world_check.py. joindying3 and 6 died too early for this.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 20 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ],
+ "joindying23": [
+  {
+   "version": 1,
+   "about": "SPAWN-05, SPAWN-08 and END-03, the join half: Alpha's ship destroys itself 23 s after Beta's game is told to join. That game starts cold and has its first ship about 26 s after the order, so it comes in while the wreck is there. What each screen lists is judged by tools/world_check.py. joindying3 and 6 died too early for this.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 7,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 100 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured: what every screen lists is judged by tools/world_check.py.",
+   "steps": [
+    {
+     "do": "do hold",
+     "watch": 3,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "later 23 selfdestruct",
+     "watch": 0,
+     "answer": "scheduled",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 30,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "do hold",
+     "watch": 5,
+     "answer": "ordered",
+     "look": "",
+     "events": []
+    }
+   ],
+   "menus": true
+  }
+ ]
 }

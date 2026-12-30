@@ -180,6 +180,16 @@ static void usage(const char *prog)
         "  --no-collision     Disable collision damage\n"
         "  --friendly-fire    No effect: in the original teammates can always be hurt\n"
         "  --no-friendly-fire No effect\n"
+        "  --named-shots-after <n>  Send stock clients others' shots as named objects,\n"
+        "                     which make no launch sound, so that a long battle\n"
+        "                     crashes them much later (default: never). From the\n"
+        "                     start a salvo of pulse bolts is heard as one, quieter.\n"
+        "                     Once a game has had n shots that used up its count, only\n"
+        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     These and its own still use it up. A game that used up\n"
+        "                     its count at another address, or before the server was\n"
+        "                     started, is not known\n");
+    fprintf(stderr,
         "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
         "                     at each new ship. As the original, and a player who keeps\n"
         "                     a ship while a dozen others come freezes\n"
@@ -260,6 +270,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--friendly-fire", false },
+    { "--named-shots-after", true },
     { "--no-checksum", false },
     { "--no-friendly-fire", false },
     { "--master", true },
@@ -611,6 +622,10 @@ int main(int argc, char **argv)
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
             g_fresh_music = false;
+        } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
+            long n;
+            if (!number_arg("--named-shots-after", argv[++i], 0, 1000000, &n)) return 1;
+            g_named_shots_after = (int)n;
         } else if (strcmp(argv[i], "--friendly-fire") == 0) {
             g_friendly_fire = true;
         } else if (strcmp(argv[i], "--no-checksum") == 0) {

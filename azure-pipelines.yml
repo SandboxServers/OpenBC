@@ -50,26 +50,41 @@ jobs:
 
   # The tests mostly wait for the game's clock, so they run side by side. The board
   # needs only Python itself, on every system.
-  - script: python3 -B tools/run_tests.py --also "python3 -B tests/test_mission_control.py"
+  - script: python3 -B tools/run_tests.py --also "python3 -B tests/test_mission_control.py" --also "python3 -B tests/test_package.py build"
     condition: and(succeeded(), ne(variables['Agent.OS'], 'Windows_NT'))
     displayName: 'Test'
 
   - script: |
       set PATH=C:\msys64\mingw32\bin;%PATH%
-      python -B tools/run_tests.py --also "python -B tests/test_mission_control.py"
+      python -B tools/run_tests.py --also "python -B tests/test_mission_control.py" --also "python -B tests/test_package.py build"
     condition: and(succeeded(), eq(variables['Agent.OS'], 'Windows_NT'))
     displayName: 'Test (Windows)'
 
-  # Stage binaries for publishing
+  # Stage what a download needs to run: the programs (the server starts openbc-bot
+  # from its own folder for --captains), and beside them the ship data, the file
+  # lists, the settings and the licences.
   - task: CopyFiles@2
     inputs:
       sourceFolder: $(Build.SourcesDirectory)/build
       contents: |
         openbc-server*
+        openbc-bot*
         openbc-hash*
         openbc-client*
       targetFolder: $(Build.ArtifactStagingDirectory)
-    displayName: 'Stage artifacts'
+    displayName: 'Stage programs'
+
+  - task: CopyFiles@2
+    inputs:
+      sourceFolder: $(Build.SourcesDirectory)
+      contents: |
+        data/**
+        manifests/**
+        server.toml
+        LICENSE
+        LICENSE-THIRD-PARTY
+      targetFolder: $(Build.ArtifactStagingDirectory)
+    displayName: 'Stage what the server reads'
 
   - publish: $(Build.ArtifactStagingDirectory)
     artifact: $(artifactName)

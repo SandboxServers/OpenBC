@@ -138,7 +138,8 @@ def python_zip(target, prefix=None):
 
 
 # What a machine is sent: all that farm.py and the worker import, see test_kit_imports.
-KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py")
+KIT = ("farm.py", "wire.py", "worker.py", "telemetry.py", "lane.py", "report.py",
+       "quiet.py")
 
 
 def farm_zip(target):
@@ -369,14 +370,22 @@ def make_jobs(tag, words, out, marks, build, speed=1, seed=0, pin=None, lists=No
 def hand_in(state, records):
     path = os.path.join(state, "inbox", records[0]["job"]["id"] + ".json")
     wire.write_json(path, records)
-    for why, n in never_flown(state, {r["job"]["id"] for r in records}).items():
+    idents = {r["job"]["id"] for r in records}
+    never = never_flown(state, idents)
+    refused = {why: n for why, n in never.items() if why.startswith("refused: ")}
+    if refused:     # they are failed already: whoever hands in must not go on unawares
+        rest = len(records) - sum(refused.values())
+        raise ValueError("; ".join(f"{n} of these {len(records)} jobs {why}"
+                                   for why, n in refused.items())
+                         + (f". The other {rest} are queued." if rest else ". None is queued."))
+    for why, n in never.items():
         print(f"WARNING: {n} of these {len(records)} jobs will not be flown as things are: "
               f"{why}", flush=True)
 
 
 def never_flown(state, idents, patience=15):
-    """{why: how many} of the jobs just handed in that the scheduler says no machine will
-    fly; {} at once where no scheduler is writing its status."""
+    """{why: how many} of the jobs just handed in that the scheduler refused ("refused:
+    ...") or says no machine will fly; {} at once where no scheduler is writing its status."""
     path = os.path.join(state, "status.json")
     until = time.time() + patience
     while True:
@@ -387,8 +396,11 @@ def never_flown(state, idents, patience=15):
         if len(seen) >= len(idents) or time.time() > until:
             found = {}
             for job in seen:
-                if job.get("stuck"):
-                    found[job["stuck"]] = found.get(job["stuck"], 0) + 1
+                why = job.get("stuck")
+                if job.get("state") == "failed" and str(job.get("note")).startswith("refused: "):
+                    why = job["note"]
+                if why:
+                    found[why] = found.get(why, 0) + 1
             return found
         time.sleep(1)
 
@@ -1005,7 +1017,9 @@ def main(argv=None):
     command("cancel", arg("what", help="an owner, or how a folder's name begins"), state)
     command("forget", arg("name"), state)
     for name in ("pause", "resume"):
-        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""))
+        command(name, arg("hosts", nargs="+"), state, arg("--why", default=""),
+                *([arg("--only", default="", help="an owner whose jobs that name the host "
+                       "it still takes, one at a time")] if name == "pause" else []))
     command("priority", arg("what", help="an owner, a mark, or how a name begins"),
             arg("priority", type=int), state)
     command("again", arg("id", help="a finished job"), state)
@@ -1104,7 +1118,8 @@ def main(argv=None):
                         a.what)
     elif a.do in ("pause", "resume"):
         for host in a.hosts:
-            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why})
+            order(a.state, "pause", {"machine": host, "on": a.do == "pause", "why": a.why,
+                                     **({"only": a.only} if getattr(a, "only", "") else {})})
     elif a.do == "priority":
         order(a.state, "priority", {"what": a.what, "priority": a.priority})
     elif a.do == "again":

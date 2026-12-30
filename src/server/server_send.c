@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/server_handshake.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
 #include "openbc/reliable.h"
@@ -65,6 +66,12 @@ static bool creates_ship(const u8 *payload, int len)
 
 bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
+    /* No ship to a player still loading: the mission's handler for a new ship is
+     * already there, the panel it rebuilds is not (it comes with MissionInit), and the
+     * script error stops a game in a window for good. Every ship there is goes to them
+     * after MissionInit: bc_send_late_join_state(). */
+    if (g_peers.peers[peer_slot].state < PEER_IN_GAME && creates_ship(payload, payload_len))
+        return false;
     bool queued = queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
                                 BC_TRANSPORT_RELIABLE, payload, payload_len);
     if (queued && g_fresh_music && creates_ship(payload, payload_len))
@@ -101,6 +108,7 @@ void bc_resend_overdue(int peer_slot, u32 now_ms)
         LOG_WARN("send", "slot=%d never acknowledged %d messages, given up",
                  peer_slot, lost);
     if (lost > 0) TEL("msg.giveup", peer_slot, TEL_N("count", lost));
+    if (lost > 0) bc_announce_give_up(peer_slot);
     if (!bc_reliable_due(&peer->system_out, NULL, now_ms) &&
         !bc_reliable_due(&peer->reliable_out, NULL, now_ms)) return;
 

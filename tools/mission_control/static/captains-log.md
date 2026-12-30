@@ -1,6 +1,6 @@
 <!-- The captain's log. How to add an entry: README.md, "The captain's log".
      # chapter-id | Title | One sentence
-     ## pr N | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
+     ## pr N (and others it tells of) | merged, open or closed | time (UTC) | Title        or   ## milestone short-name | time (UTC) | Title
      = what it means for somebody who plays          the log itself: plain paragraphs          ! picture.svg | what it shows          > a developers' note -->
 
 # shakedown | Shakedown cruise | An empty dock, a twenty-four-year-old game, and the first ships that flew.
@@ -844,7 +844,7 @@ We also practiced leaving. Go, wait a minute, come back, and both servers take y
 
 > Two notes from the test range. Our flight recorder used to look away the moment a ship died. Now it watches the wreck until it's gone, as the original's record does. And the original itself doesn't fly quite the same on every computer, so we only call something a difference when both flights were flown on the same machine. It's only fair to blame the ship once you've ruled out the dock.
 
-## pr 253 | open | 2026-12-30T04:11Z | The shape of things
+## pr 253 | merged | 2026-12-30T04:56Z | The shape of things
 = Experimental, for people who play with mods: a modded ship now has its real hull on our server, so shots land where the ship actually is.
 
 Imagine fighting a ship you can only feel, not see. That was our server with a mod. It knew a ship's systems and roughly how big she was, but not her shape. So it aimed for the middle, and every torpedo ended up in the same unlucky compartment.
@@ -860,3 +860,51 @@ Now the small print, in large letters. This is experimental. With the new hulls 
 > Nothing of any mod is in our project, not a model and not a number. The shapes are worked out on your computer, from your files, and they stay there.
 
 > The original's own ships already had their hulls. For them, nothing changes.
+
+## pr 254 | merged | 2026-12-30T08:55Z | A name for every torpedo
+= The original game can close without a word in a very long battle. We've found out why, and whoever runs a server can try a first remedy. It's experimental and switched off unless you ask for it. We also found the player number that locked people out for good.
+
+You're two hours into the best fight of your life. No warning, no message, and then you're looking at your desktop.
+
+If that has happened to you, it may not have been your computer. The original game carries a fault that has been waiting since 2002, and we've finally caught it in the act.
+
+It goes like this. Whenever a torpedo or a pulse bolt appears, two of your bridge officers, Helm and Science, politely ask it for its name. Torpedoes don't have names. The game handles that awkward silence badly and loses a tiny bit of something it needs, every single time. After about 4,000 to 5,000 shots there's nothing left to lose, and the game is gone. Everybody's shots count, yours and theirs. Phasers don't. Nobody asks a phaser its name.
+
+We saw it on the original server too, so it isn't something OpenBC brought along. In a monster battle with 32 computer captains it took about 20 minutes. In long games with five or six captains, eleven of our watching games closed after 80 to 150 minutes, and it looks like the same fault.
+
+So what can a server do about it? Give the torpedoes names. The officers ask, the torpedo answers, and nothing is lost. If you run a server, you switch it on with `--named-shots-after 2000`.
+
+There's a catch, and it's your ears. A shot that arrives with a name makes no launch sound. So we name the ones you'd miss least first:
+
+From the start: other ships' single torpedoes, which never had a launch sound in the original anyway, and every bolt of a pulse salvo except the first. You hear a salvo as one shot, a little quieter.
+
+Once your game has been through 2,000 shots without a name: everything else too, except what's aimed at you or fired from close by. Those you still hear, and they still count.
+
+Your own shots always sound, and always use up a little. So it buys time, it isn't a cure.
+
+We flew it with 14 computer captains and two players who never let go of the trigger, three games with it and three without. Without it, every player's game closed after 28 to 35 minutes. With it, the Bird of Prey lasted 74 to 78, and the Sovereign was still flying when we stopped at 101. Those flights went fully silent after 3,500 shots. We've taken that out since, because nobody should be hunted by a ship they can't hear; by our reckoning it costs the Bird of Prey two to five minutes.
+
+Does a shot with a name still hit? We asked that separately: six games with it, six without, some 3,200 shots each. They hit just as often.
+
+Nobody has listened to it yet, though, so it's off until somebody with ears has.
+
+And one more, found on the way. Our server gives every newcomer a number, and the 91st since it started got number 92. Whoever drew it could knock as long as they liked. The server mistook everything they said for somebody browsing the server list, answered politely, and showed them the door after 45 seconds. After that it hit one newcomer in every 109. The original never hands that number out. It must have known something. Now ours doesn't either.
+
+> Until then, the simple advice for a long evening: close the game and start it again now and then. It starts counting from the beginning. Leaving the match and coming back isn't enough: we tried it twice, and it doesn't bring back what was lost. A new round doesn't either.
+
+> We also watched what happens when one phaser bank runs dry and the next takes over. Ours does it the way the original does. Nothing to change, and we wish we could write that sentence more often.
+
+## pr 256 255 258 | merged | 2026-12-30T08:55Z | The manual
+= There's a proper manual now: how to start, how to play with friends, and how to run your own server.
+
+Every ship has a manual. Most crews find it years later, under the captain's chair, still in its wrapping. We'd like you to find this one sooner.
+
+It starts where you do: a first game with friends, and what to do when something won't work. If you'd like to run a server, it takes you from the first start on Windows or Linux to getting her back on her feet after a bad night. And if you're the kind of person who opens panels to see what's behind them, there are short pages, with pictures, on how it all works.
+
+The engineers got a shelf of their own: a paper for each big question, such as how the server decides who hit whom, and the language the game speaks, sorted by subject.
+
+It comes in three parts, and two are aboard. The third, change #258, brings a new front page, every option and file looked up in one place, how we test and what we accept as proof, and a corner each for people who build mods and people who'd like to help.
+
+> The honest label on the box: nobody who's new to hosting has followed the guides yet. If you're the first and you get stuck, the guide is wrong, not you. Please tell us where.
+
+> Nobody has run a server on macOS by hand yet, and until the third part is in, some links lead nowhere.

@@ -23,6 +23,7 @@ import urllib.request
 import zipfile
 
 import lane
+import quiet
 import telemetry
 import wire
 
@@ -99,6 +100,16 @@ class Tree:
 
 
 SPARE_PORTS = range(22700, 22800)
+
+
+STARTUP_MOVIES = ("paramount", "activision", "tg", "bclogo", "opening")
+
+
+def startup_movie(rel):
+    """Whether this file of a game is one of the videos it starts with."""
+    parts = rel.lower().split("/")
+    return parts[1:-1] == ["data", "movies"] and \
+        parts[-1] in [x + ".bik" for x in STARTUP_MOVIES]
 
 
 def under_wine():
@@ -385,7 +396,7 @@ class Scheduler:
 # "show": their windows are up, side by side, for somebody to watch, and the screen stays on.
 # lab_roots: folders, one a drive, the seats' copies of the game and what a fight writes are
 # shared out among. start_gap: seconds between one fight's start and the next.
-DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [],
+DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
             "check_hours": 6}
 
@@ -444,6 +455,11 @@ class Worker(lane.WorkerLane):
             sys.path.insert(0, self.config["gate"])
             import fightslots
             self.gate = fightslots
+        self.muter = None       # "mute": its games are not to be heard
+        if self.config["mute"] and os.name == "nt":
+            self.muter = quiet.Muter(self.lab_folders, self.log, lambda: bool(self.running))
+            self.muter.start()
+            self.muter.looked.wait(10)
 
     def path(self, *parts):
         return os.path.join(self.folder, *parts)
@@ -523,6 +539,33 @@ class Worker(lane.WorkerLane):
                 open(os.path.join(folder, "complete"), "w").close()
         return folder
 
+    def telling(self, job, programs):
+        """The folder this job's programs are run from, so that our server and bots tell
+        telemetry whoever submitted the job: their tools look for data/telemetry.on among
+        the programs. Not for a modded flight or a check, which measures the programs,
+        nor for programs that carry data/telemetry.off or cannot tell."""
+        def there(*parts):
+            return os.path.exists(os.path.join(programs, *parts))
+
+        if job["runner"] == "check" or job.get("mod") or there("data", "telemetry.on") \
+                or there("data", "telemetry.off") or not there("openbc-server.exe"):
+            return programs
+        with open(os.path.join(programs, "openbc-server.exe"), "rb") as f:
+            if b"--telemetry-tag" not in f.read():     # it would refuse the options
+                return programs
+        # A folder of its own: the plain one also flies the jobs that are not to tell.
+        folder = self.path("told", job["programs"][:16])
+        files = self.fetch(job["programs"])
+        with self.fetching:
+            if os.path.isdir(folder):
+                os.utime(folder)
+            if not os.path.exists(os.path.join(folder, "complete")):
+                wire.place(self.store, files, folder)
+                os.makedirs(os.path.join(folder, "data"), exist_ok=True)
+                open(os.path.join(folder, "data", "telemetry.on"), "w").close()
+                open(os.path.join(folder, "complete"), "w").close()
+        return folder
+
     def check(self):
         """Read every cached file again. The seats share the game's files, so one that was
         written to is wrong for all of them: it and the labs go, and are fetched and made
@@ -548,7 +591,7 @@ class Worker(lane.WorkerLane):
                     wire.remove_tree(lab)
             for blob in bad:
                 wire.remove(blob)
-            for kind in ("programs", "tools"):      # may have been made from a bad one
+            for kind in ("programs", "told", "tools"):  # may have been made from a bad one
                 for done in glob.glob(self.path(kind, "*", "complete")):
                     wire.remove(done)
         # Our programs and tools too. Not the labs: walking every seat's files takes
@@ -603,7 +646,7 @@ class Worker(lane.WorkerLane):
         self.fetched.clear()
         marks = set()
         used = {m for r in self.running.values() for m in r.get("marks", ())}
-        for kind in ("programs", "tools"):
+        for kind in ("programs", "told", "tools"):
             made = glob.glob(self.path(kind, "*"))
             made.sort(key=os.path.getmtime, reverse=True)
             marks.update(os.path.basename(x) for x in made[:keep])
@@ -647,6 +690,13 @@ class Worker(lane.WorkerLane):
         """The folders labs are in: the worker's own, and those of lab_roots."""
         return [self.folder, *self.roots()]
 
+    def lab_folders(self):
+        """The labs there are now, by the names lab_folder makes. Only their games are
+        ours: a root may be a whole drive, with somebody's own game on it."""
+        return [lab for home in self.homes() for deep in ((), ("mod-*",))
+                for lab in glob.glob(os.path.join(glob.escape(home), "labs", *deep,
+                                                  "stock-lab[0-9]*"))]
+
     def home(self, number):
         """Where a seat's lab and its fights' files are. A third client's copy is with its
         seat's."""
@@ -689,8 +739,15 @@ class Worker(lane.WorkerLane):
     def lab(self, number, mark, mod=""):
         """This worker's private copy of the game, for one fight at a time."""
         began = time.time()
+        def audible(files):
+            # Muted: what plays before the pilot turns the volume down is not put there.
+            if not self.setting("mute", False):
+                return files
+            return {rel: one for rel, one in files.items() if not startup_movie(rel)}
+
         files = self.fetched.get(mark) or self.fetch(mark)
         self.fetched[mark] = files
+        files = audible(files)
         folder = self.lab_folder(number, mod)
         note = os.path.join(folder, "game.id")
         store = self.lab_store(self.home(number), files)
@@ -714,7 +771,7 @@ class Worker(lane.WorkerLane):
                 made = None
                 wire.remove_tree(folder)
                 self.fetched.pop(mark, None)
-                files = self.fetch(mark)
+                files = audible(self.fetch(mark))
         if made is None:
             wire.remove_tree(folder)
             wire.place(store, files, folder, shared)
@@ -864,7 +921,7 @@ class Worker(lane.WorkerLane):
             tools = self.unpack("tools", job["tools"])
             if job["runner"] == "scene":
                 self.check_mark(job, tools)
-            programs = self.unpack("programs", job["programs"])
+            programs = self.telling(job, self.unpack("programs", job["programs"]))
             if job["runner"] == "check" and job["mark"].startswith("host "):
                 # stock_host measures what runs from this folder: only its own may
                 own = self.path("own", ident)
@@ -928,7 +985,7 @@ class Worker(lane.WorkerLane):
                 note = "ended after too long" if rc is None else ""
                 self.log(f"{ident} {job['scene']} {job['server']}: rc={rc} "
                          f"{time.time() - began:.0f} s")
-                self.pack(out, began, beside, (rc,))
+                self.pack(out, began, beside, (rc,), programs)
                 self.bring_home(out, results)
                 unpacked = None
                 tries.append(attempt)
@@ -958,8 +1015,9 @@ class Worker(lane.WorkerLane):
         wire.write_json(os.path.join(results, "pending.json"),
                         {"rc": rc, "note": note, "tries": tries})
 
-    def pack(self, out, began, beside=None, ran=None):
-        """ran: (the runner's exit code,) for a try that came to an end."""
+    def pack(self, out, began, beside=None, ran=None, programs=""):
+        """ran: (the runner's exit code,) for a try that came to an end. programs: the
+        folder it flew from, for the record of whether telemetry was asked of it."""
         os.makedirs(out, exist_ok=True)
         shutil.copyfile(out + ".console", os.path.join(out, "console.txt"))
         run = os.path.join(out, "run.json")
@@ -967,6 +1025,15 @@ class Worker(lane.WorkerLane):
         if isinstance(about, dict):
             about["machine info"] = machine_info(self.folder)
             about["began"] = int(began)
+            # Sets begun before telemetry was on for all must still be read rightly:
+            # "file": our server wrote its own here; "asked": the programs were marked
+            # and there is no such file (a store took the rows, or nothing told).
+            if any(n.startswith("telemetry-server") for n in os.listdir(out)):
+                about["server telemetry"] = "file"
+            elif programs and os.path.exists(os.path.join(programs, "data", "telemetry.on")):
+                about["server telemetry"] = "asked"
+            else:
+                about["server telemetry"] = "no"
             if ran:             # of this try; the job's own are those of its last
                 about["rc"], about["ended"] = ran[0], int(time.time())
             if beside is not None:
@@ -1025,6 +1092,8 @@ class Worker(lane.WorkerLane):
             return "cannot fly: " + "; ".join(self.unfit)
         if self.checking and self.checking.is_alive():
             return "checking its files"
+        if getattr(self, "muter", None) and not self.muter.ok:
+            return f"cannot mute games: {self.muter.why}"
         if self.config["idle_minutes"] and not nobody_can_sit_here():
             idle = idle_seconds()
             if idle is not None and idle < self.config["idle_minutes"] * 60:

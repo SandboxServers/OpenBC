@@ -6,9 +6,15 @@ stock client looking on, on our server or the original's.
                                      --port P --out FOLDER [--hours H]
                                      [--server ours|original] [--floor GB] [--plan]
 
-Length and server follow from host and session number: over nine sessions a host flies
-each of 1, 2 and 3 hours twice on ours and once on the original, and hosts start the
-cycle at different places. --plan prints that as one line of JSON and flies nothing.
+A session is three hours (--hours for a shorter one, to fill a gap). The server follows
+from host and session number: of nine sessions a host flies six on ours and three on the
+original, and hosts start the cycle at different places. In half of those on ours, some of
+the captains are the server's own (--captains). In half of those on ours, drawn apart, shots
+are sent by name (--named-shots-after 2000): others' single torpedoes and the later bolts of a
+salvo from the start, and once a client has had 2000 shots that count (its own included),
+only those aimed at it or fired close by keep their sound. session.json says which of these
+a session had, and what each client that looked on was sent of torpedoes and beams ("shots
+shown"). --plan prints that as one line of JSON and flies nothing.
 
 PROGRAMS holds the programs with data/ and manifests/; lab A the stock client that
 watches (A/client) and, for the original, its server (A/dedi). If B holds a client, that
@@ -34,7 +40,9 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import long_run                                           # noqa: E402
 
-LENGTHS = (1, 2, 3)
+HOURS = 3
+NAMED_AFTER = 2000      # shots, in the sessions that have them sent by name
+SERVER_CAPTAINS = 4     # of the ships: the server's own, in the sessions that have them
 SERVERS = ("ours", "ours", "original")
 ROUND = 10          # minutes, on ours; the original takes nobody new after a restart
 # Of eight sessions of a host: five free for all, two team games, one with the starbase.
@@ -42,15 +50,21 @@ KINDS = ("Mission1", "Mission1", "Mission2", "Mission1", "Mission1", "Mission3",
          "Mission5")
 
 
+def coin(what, host, session):
+    """Half of the sessions, drawn from host and number, each question by itself: CRCs of
+    names that differ only in what they begin with fall alike or unlike every time."""
+    return hashlib.sha256(f"{what} {host}:{session}".encode()).digest()[0] % 2 == 0
+
+
 def plan(host, session):
     """(hours, server) of a host's session, counted from 0."""
     first = zlib.crc32(f"lane {host}".encode()) % 3
-    return (LENGTHS[(session + first) % 3], SERVERS[(session // 3 + first) % 3])
+    return (HOURS, SERVERS[(session // 3 + first) % 3])
 
 
 def kind(host, session):
-    """(mission, seed) of a host's session.  A host's nine sessions have each length on
-    ours twice and on the original once; those three fly the same mission from the same
+    """(mission, seed) of a host's session.  Of a host's nine sessions, three in the same
+    place of their three (two on ours, one on the original) fly the same mission from the same
     seed, so that they pair up.  Over 72 sessions each length gets every mission."""
     block, length = session // 9, session % 3
     first = zlib.crc32(f"kind {host}".encode()) % len(KINDS)
@@ -89,6 +103,17 @@ def counted(out):
     return total
 
 
+def lost(out):
+    """The games that were lost, from lost.tsv: who, its log, the server's last word it
+    got ("-": none) and when the loss was noticed, both in the machine's epoch seconds."""
+    table = os.path.join(out, "lost.tsv")
+    if not os.path.exists(table):
+        return []
+    with open(table, encoding="utf-8") as f:
+        return [dict(zip(("who", "log", "last word", "noticed"), line.rstrip("\n").split("\t")))
+                for line in f]
+
+
 def seen(out):
     """What the client that stays saw the second one do, in samples of about a second:
     proof that it happened, not only that it was ordered."""
@@ -106,6 +131,25 @@ def seen(out):
                 got["second power changes"] += power is not None and \
                     gear.get("power", power) != power
                 power = gear.get("power", power)
+    return got
+
+
+def shots(out):
+    """The torpedoes and beams each client that looked on was sent (the game's messages 25
+    and 26, and 2: a torpedo or bolt sent as an object, with a name or, to one who joins in
+    a battle, without; the pilot's log does not tell which), so that a lost game can be held
+    against its count."""
+    got = {}
+    for pattern in ("watcher*.log", "second*.log"):
+        for name in sorted(glob.glob(os.path.join(out, pattern))):
+            count = {"torpedoes": 0, "torpedoes as objects": 0, "beams": 0}
+            kinds = {"25": "torpedoes", "2": "torpedoes as objects", "26": "beams"}
+            with open(name, encoding="latin-1") as f:
+                for line in f:
+                    field = line.rstrip("\n").split("\t")
+                    if len(field) > 3 and field[2] == "message" and field[3] in kinds:
+                        count[kinds[field[3]]] += 1
+            got[os.path.basename(name)] = count
     return got
 
 
@@ -166,7 +210,7 @@ def main(argv=None):
     facts["seating"] = "quiet first" if quiet else "first seat fires"
     # Half the sessions' captains stay on a target until it is down, to compare kills,
     # deaths and freezes; drawn from host and number, so that no kind of session has it.
-    finish = zlib.crc32(f"finish {a.host}:{a.session}".encode()) % 2 == 0
+    finish = coin("finish", a.host, a.session)
     facts["captains finish"] = finish
     # What the captains sent and got is large, so one session in three keeps it even
     # with nothing found: each host then has some for both servers.
@@ -179,6 +223,14 @@ def main(argv=None):
     # A real server also fills at once, after a round: another one in four of ours tries it.
     rush = server == "ours" and a.session % 4 == 3
     facts["first joins"] = "at once" if rush else "apart"
+    own = SERVER_CAPTAINS if server == "ours" and coin("captains", a.host, a.session) else 0
+    facts["server captains"] = own
+    if own:     # the server starts them without --finish: "captains finish" is the others'
+        facts["server captains finish"] = False
+        # They join as the server starts and take the lowest seats, before any
+        facts["seating"] = "server captains first" + (", one captain quiet" if quiet else "")
+    named = server == "ours" and coin("named", a.host, a.session)
+    facts["named shots after"] = NAMED_AFTER if named else None
     if a.plan:
         print(json.dumps(facts))
         return 0
@@ -215,6 +267,10 @@ def main(argv=None):
         options += ["--quick-returns"]
     if rush:
         options += ["--apart", "0"]
+    if own:
+        options += ["--server-captains", str(own)]
+    if named:
+        options += ["--named-shots-after", str(NAMED_AFTER)]
     if a.bare:
         if server != "original":
             print("cannot start: --bare is of the original's server")
@@ -222,7 +278,7 @@ def main(argv=None):
         options += ["--bare"]
         facts["bare"] = True
     facts.update({"build": build, "undrawn": True, "speed": 1,
-                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet,
+                  "clients": 2 if second else 1, "captains": 8 - (2 if second else 1) - quiet - own,
                   "round minutes": int(options[options.index("--round") + 1]),
                   "began": int(time.time())})
 
@@ -283,7 +339,8 @@ def main(argv=None):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(now, f)
     facts.update({"flown seconds": round(time.time() - began), "ended": why,
-                  "exit": status, "counts": total, "findings": findings})
+                  "exit": status, "counts": total, "findings": findings,
+                  "shots shown": shots(a.out), "lost": lost(a.out)})
     facts["traffic kept"] = keep_traffic or bool(findings)
     say()
     try:

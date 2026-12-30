@@ -1037,3 +1037,23 @@ void bot_ship_fire(bot_ship_t *s, const bot_target_t *target, f32 dt,
     if (target && (s->weapons & BOT_TORPEDOES)) fire_torpedo(s, target, emit, ctx);
     reload_tubes(s, step);
 }
+
+void bot_cloak_told(bot_cloak_t *c, i32 id, int bit, u32 now_ms)
+{
+    if (c->id != id) {
+        c->id = id;
+        c->since_ms = 0;
+    } else if (bit == 1 && c->bit == 0) {
+        c->since_ms = now_ms ? now_ms : 1;      /* seen going up */
+    } else if (bit != 1) {
+        c->since_ms = 0;
+    }
+    c->bit = bit;
+}
+
+bool bot_fully_cloaked(const bot_cloak_t *c, u32 now_ms, f32 cloak_time)
+{
+    if (c->bit != 1) return false;
+    if (cloak_time <= 0.0f) cloak_time = BC_CLOAK_TRANSITION_TIME;
+    return c->since_ms == 0 || (f32)(now_ms - c->since_ms) >= cloak_time * 1000.0f;
+}

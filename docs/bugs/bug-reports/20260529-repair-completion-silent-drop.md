@@ -109,7 +109,7 @@ Both transitions occur with **no event emission**:
 
 ### STBC RE memo
 
-`C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
+`STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
 — see Section 4 ("Repair Completion Verdict (DEFINITIVE)") for the binary-truth
 verdict that REPAIR_COMPLETED + REPAIR_CANNOT_BE_COMPLETED **DO** go on the wire as
 opcode 0x06 PythonEvent NoMe. This resolves the long-standing OpenBC memo
@@ -219,10 +219,10 @@ terms: `ship->is_host_in_mp` or whatever the equivalent server-side flag is.
 ## Cross-References
 
 - **Pass 1 memo (source of truth)**:
-  `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\host-event-emission-catalog-20260529.md`
+  `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/host-event-emission-catalog-20260529.md`
   (Section 4: "Repair Completion Verdict (DEFINITIVE)")
 - Repair-batch memo (TGObjPtrEvent factory + obj_ptr extension):
-  `C:\Users\Steve\source\projects\STBC-Dedicated-Server\.claude\agent-memory\game-archaeology-specialist\tgobjptrevent-validation-20260528.md`
+  `STBC-Dedicated-Server/.claude/agent-memory/game-archaeology-specialist/tgobjptrevent-validation-20260528.md`
 - OpenBC doc: `docs/game-systems/repair-system.md` (Path 1, Section 6)
 - OpenBC doc: `docs/wire-formats/tgobjptrevent-wire-format.md`
 - Related: `20260529-per-handler-relay-cascade.md` — Phase 2 of that fix plan depends

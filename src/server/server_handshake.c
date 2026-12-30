@@ -294,6 +294,245 @@ void bc_learn_identity(int slot, const u8 *body, int len)
         if (there[i]) introduce(i, slot);
 }
 
+/* Announcements waiting for their introduction to be acknowledged: to, about. The
+ * order number is that in which they were made; 0 = none waits. */
+#define ANNOUNCE_SIZE 20
+static struct { u32 order; int len; u8 msg[ANNOUNCE_SIZE]; }
+    g_waiting[BC_MAX_PLAYERS][BC_MAX_PLAYERS];
+static u32 g_announced;
+
+static bool introduction_unacknowledged(int to, int about)
+{
+    const u8 id = (u8)bc_player_id_of(&g_player_ids, about);
+    /* [type][length and flags: 2][number: 2], then the player's own number */
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].system_out.first; e; e = e->next)
+        if (e->data[0] == BC_TRANSPORT_KEEPALIVE && e->len > 5 && e->data[5] == id)
+            return true;
+    return false;
+}
+
+void bc_announce_player(int to, int about, const u8 *msg, int len)
+{
+    if (len <= ANNOUNCE_SIZE && introduction_unacknowledged(to, about)) {
+        g_waiting[to][about].order = ++g_announced;
+        g_waiting[to][about].len = len;
+        memcpy(g_waiting[to][about].msg, msg, (size_t)len);
+        return;
+    }
+    g_waiting[to][about].order = 0;
+    bc_queue_reliable(to, msg, len);
+}
+
+void bc_announce_release(int to)
+{
+    if (to <= 0 || to >= BC_MAX_PLAYERS) return;
+    for (;;) {
+        int next = -1;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++)
+            if (g_waiting[to][i].order &&
+                (next < 0 || g_waiting[to][i].order < g_waiting[to][next].order) &&
+                !introduction_unacknowledged(to, i))
+                next = i;
+        if (next < 0) return;
+        g_waiting[to][next].order = 0;
+        bc_queue_reliable(to, g_waiting[to][next].msg, g_waiting[to][next].len);
+    }
+}
+
+/* Messages to this seat were given up unanswered. An announcement is sent as soon as its
+ * introduction is acknowledged, so one that still waits and has none under way any more
+ * will never have one: it isn't sent, as it could crash the game. */
+void bc_announce_give_up(int to)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_waiting[to][i].order && !introduction_unacknowledged(to, i))
+            g_waiting[to][i].order = 0;
+}
+
+/* A seat is given up: nothing waits for it or about it any more. */
+static void forget_announcements(int slot)
+{
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        g_waiting[slot][i].order = g_waiting[i][slot].order = 0;
+}
+
+static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
+{
+    bc_torpedo_object_t object = {
+        .id = id, .kind = t->net_type,
+        .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
+        .system = t->system, .system_len = t->system_len,
+        .shooter_ship = t->shooter_ship, .target = t->target_id,
+        .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
+    for (int s = 1; s < BC_SHIP_SLOTS; s++) {
+        const bc_peer_t *p = &g_peers.peers[s];
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+        if (cls && p->has_ship && p->ship.object_id == t->target_id)
+            object.aim_bound = cls->radius;
+    }
+    u8 msg[128];
+    int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
+    return len > 0 && bc_queue_reliable(peer_slot, msg, len);
+}
+
+/* Shots a player's game has been in; see bc_shot_fired() in the header. */
+static u32 g_shots[BC_MAX_PLAYERS];
+static bool g_shot_named[BC_MAX_PLAYERS];  /* told of: it began */
+static bool g_shot_owed[BC_MAX_PLAYERS];   /* the shot in hand, not yet sent */
+
+/* The furthest any game at an address had come when it left. */
+#define SHOT_ADDRESSES 256
+static struct { u32 ip, shots; } g_left_shots[SHOT_ADDRESSES];
+static int g_left_shots_next;
+
+static int left_at(u32 ip)
+{
+    for (int i = 0; i < SHOT_ADDRESSES; i++)
+        if (g_left_shots[i].shots && g_left_shots[i].ip == ip) return i;
+    return -1;
+}
+
+void bc_shots_join(int slot)
+{
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
+    /* Which of several games at one address this is cannot be told, so each is taken
+     * for the furthest: named too early costs a sound, too late the game. */
+    const int at = left_at(g_peers.peers[slot].addr.ip);
+    g_shot_named[slot] = false;
+    g_shots[slot] = at < 0 ? 0 : g_left_shots[at].shots;
+}
+
+void bc_shots_leave(int slot)
+{
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS || !g_shots[slot]) return;
+    const u32 ip = g_peers.peers[slot].addr.ip;
+    int at = left_at(ip);
+    if (at < 0) {
+        at = g_left_shots_next;
+        g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
+        g_left_shots[at].ip = ip;
+        g_left_shots[at].shots = 0;
+    }
+    if (g_shots[slot] > g_left_shots[at].shots) g_left_shots[at].shots = g_shots[slot];
+    g_shots[slot] = 0;
+}
+
+/* Whether a game counts: it has a shot to sound or be silent. The captains and our
+ * bots are no game and get shots as they are, for ever. */
+static bool counts_shots(int slot)
+{
+    return g_named_shots_after >= 0 && !g_peers.peers[slot].captain &&
+           !g_peers.peers[slot].not_the_game;
+}
+
+/* One more shot without a name has reached this game. It costs nothing while the player
+ * has no ship, dying ones included: the menus that ask for the name are empty then. */
+static void count_shot(int slot)
+{
+    if (!g_peers.peers[slot].has_ship && g_peers.peers[slot].ship.dying_time <= 0.0f) return;
+    g_shots[slot]++;
+    if (g_shot_named[slot] || g_shots[slot] < (u32)g_named_shots_after) return;
+    g_shot_named[slot] = true;
+    LOG_INFO("game", "slot=%d past the mark: %u shots without a name",
+             slot, (unsigned)g_shots[slot]);
+    if (bc_tel_on) TEL("shots.named", slot, TEL_N("shots", g_shots[slot]));
+}
+
+/* The bolts of a salvo leave together, each from its own cannon. One begins a new salvo
+ * when its cannon is already in the last one, or the last one began a while ago: told
+ * from the messages alone, so that salvos held up and arriving together stay apart. */
+#define SALVO_MS 100
+#define SALVO_CANNONS BC_MAX_PHASER_BANKS    /* a mod's ship may have dozens */
+static struct { u32 began_ms; int count; i32 cannon[SALVO_CANNONS]; }
+    g_salvo[BC_MAX_PLAYERS];
+
+static bool begins_salvo(int shooter_slot, i32 cannon, u32 now)
+{
+    int n = g_salvo[shooter_slot].count;
+    bool begins = !n || n == SALVO_CANNONS ||
+                  now - g_salvo[shooter_slot].began_ms > SALVO_MS;
+    for (int i = 0; i < n && !begins; i++)
+        begins = g_salvo[shooter_slot].cannon[i] == cannon;
+    if (begins) {
+        g_salvo[shooter_slot].began_ms = now;
+        n = 0;
+    }
+    g_salvo[shooter_slot].cannon[n] = cannon;
+    g_salvo[shooter_slot].count = n + 1;
+    return begins;
+}
+
+/* How near a shooter is heard well. The game's sounds fade from 50 units to 700. */
+#define SHOT_CLOSE_BY 60.0f
+
+/* Whether a shot concerns this player: aimed at their ship, or fired from close by. */
+static bool concerns(int slot, int shooter_slot, i32 target)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_peer_t *s = &g_peers.peers[shooter_slot];
+    if (!p->has_ship) return false;
+    if (target && target == p->ship.object_id) return true;
+    if (!s->has_ship) return false;
+    const bc_vec3_t apart = bc_vec3_sub(s->ship.pos, p->ship.pos);
+    return bc_vec3_dot(apart, apart) <= SHOT_CLOSE_BY * SHOT_CLOSE_BY;
+}
+
+/* A name no other torpedo has had lately. */
+static const char *shot_name(void)
+{
+    static u32 number;
+    static char name[16];
+    snprintf(name, sizeof(name), "~%x", ++number);
+    return name;
+}
+
+void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, int len)
+{
+    bool sounds = shot->sounds;
+    if (shot->bolt && !begins_salvo(shooter_slot, shot->weapon, shot->at_ms)) sounds = false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        g_shot_owed[i] = false;
+        if (g_peers.peers[i].state < PEER_IN_GAME || !counts_shots(i)) continue;
+        if (i != shooter_slot)
+            g_shot_owed[i] = !sounds ||
+                             (g_shots[i] >= (u32)g_named_shots_after &&
+                              !concerns(i, shooter_slot, shot->target));
+        if (!g_shot_owed[i]) count_shot(i);
+    }
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (i != shooter_slot && !g_shot_owed[i] && g_peers.peers[i].state >= PEER_IN_GAME)
+            bc_queue_reliable(i, payload, len);
+}
+
+void bc_shot_over(const u8 *payload, int len)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_shot_owed[i]) {
+            g_shot_owed[i] = false;
+            /* Nothing went by name: this one is still paid for. */
+            count_shot(i);
+            if (bc_tel_on) TEL("shots.unnamed", i, TEL_N("shots", g_shots[i]));
+            bc_queue_reliable(i, payload, len);
+        }
+}
+
+/* The torpedo just launched, by name, to those the fire message was kept from. */
+static void send_named(const bc_torpedo_t *t)
+{
+    if (!t->net_type) return;
+    const char *name = NULL;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!g_shot_owed[i]) continue;
+        if (!name) name = shot_name();
+        const i32 first = bc_late_torpedo_ids(i - 1,
+                              g_info.maxplayers + bc_captains_seats() >= BC_CLIENT_SEATS);
+        /* Above the numbers of a newcomer's torpedoes, round and round. */
+        static u32 id;
+        /* Without room for it the fire message, which is shorter, may still fit. */
+        g_shot_owed[i] = !send_torpedo(i, t, first + 0x1000 + (i32)(++id % 0x8000u), name);
+    }
+}
+
 void bc_torpedo_launched(int index, int shooter_slot)
 {
     if (index < 0 || index >= BC_MAX_TORPEDOES) return;
@@ -308,6 +547,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
     memcpy(t->system, system, (size_t)len);
     t->system_len = (u8)len;
     t->shooter_ship = shooter->ship.object_id;
+    send_named(t);
 }
 
 /* Every torpedo and bolt that is on its way, as the original's host sends them. */
@@ -319,22 +559,9 @@ static void send_torpedoes(int peer_slot)
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (!t->active || t->system_len == 0) continue;
 
-        bc_torpedo_object_t object = {
-            .id = first + i, .kind = t->net_type,
-            .pos = t->pos, .velocity = bc_vec3_scale(t->dir, t->speed),
-            .system = t->system, .system_len = t->system_len,
-            .shooter_ship = t->shooter_ship, .target = t->target_id,
-            .shooter_number = t->shooter_number, .aim = t->aim };
-        for (int s = 1; s < BC_SHIP_SLOTS; s++) {
-            const bc_peer_t *p = &g_peers.peers[s];
-            const bc_ship_class_t *cls =
-                bc_registry_get_ship(&g_registry, p->class_index);
-            if (cls && p->has_ship && p->ship.object_id == t->target_id)
-                object.aim_bound = cls->radius;
-        }
-        u8 msg[128];
-        int len = bc_build_torpedo_object(msg, sizeof(msg), &object);
-        if (len > 0) bc_queue_reliable(peer_slot, msg, len);
+        /* One already flying makes no sound either way, so it may as well be named. */
+        send_torpedo(peer_slot, t, first + i,
+                     counts_shots(peer_slot) ? shot_name() : NULL);
     }
 }
 
@@ -607,6 +834,8 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         TEL_N("deaths", g_peers.peers[slot].deaths));
     bc_tel_cause(trace, conn);
     tell_of_leaver(slot, timed_out);
+    bc_shots_leave(slot);
+    forget_announcements(slot);
     if (!g_peers.peers[slot].captain && g_peers.peers[slot].state >= PEER_LOBBY)
         bc_note_person_left(g_peers.peers[slot].addr.ip);
     if (g_peers.peers[slot].has_ship || g_peers.peers[slot].ship.dying_time > 0.0f) {
@@ -630,6 +859,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
             g_player_teams[slot], "" };
         snprintf(g_gone_scores[number].name, sizeof(g_gone_scores[number].name),
                  "%s", g_peers.peers[slot].name);
+        bc_player_id_keep(&g_player_ids, number);
     }
 
     /* What the leaver did to others is kept under their number; the rest of what is

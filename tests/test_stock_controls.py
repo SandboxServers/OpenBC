@@ -397,8 +397,11 @@ FAKE_BOT = """
 import os, sys, time
 seen = 0
 while True:
-    with open(sys.argv[1]) as f:
-        lines = f.read().splitlines()
+    try:
+        with open(sys.argv[1]) as f:
+            lines = f.read().splitlines()
+    except PermissionError:     # just being replaced: the bot looks again too
+        continue
     for line in lines[seen:]:
         number, words = line.split(" ", 1)
         print("chatter")
@@ -576,6 +579,68 @@ def test_quiet_round():
             return next((f for f in self.lines if test(f)), None)
 
     assert stock_controls.heard(Game(True)) and not stock_controls.heard(Game(False))
+
+
+def test_a_later_order_that_fails():
+    """An order that fails in the timer's thread, never comes due, or is not read by the
+    pilot fails its step: the scene must not pass with "scheduled" when nothing was done."""
+    def line(kind, *rest):
+        return ["1", "0.0", kind, *rest]
+
+    read = line("orders", "{'do': 'hold', 'act': '7 selfdestruct'}")
+    done = line("act", "selfdestruct", "done")
+
+    class Game:
+        def __init__(self, fails, lines):
+            self.fails, self.lines, self.given = fails, lines, []
+
+        def give(self, what):
+            if self.fails:
+                raise PermissionError("cannot write orders.cfg")
+            self.given.append(what)
+            return 7
+
+        def wait(self, found, seconds):
+            return None
+
+    unread = "failed: the pilot never answered it"
+    for fails, seconds, lines, answer in (
+            (False, 0, [read, done], "scheduled"),
+            (False, 0, [], unread),
+            # the next order replaced it before the pilot looked: an answer to another
+            (False, 0, [line("orders", "{'act': '8 selfdestruct'}"), done], unread),
+            (False, 0, [done, read], unread),
+            (False, 0, [read, line("act", "selfdestruct", "failed")],
+             "failed: the pilot said failed"),
+            (True, 0, [], "failed: cannot write orders.cfg"),
+            (False, 600, [], "failed: the scene ended before it was due")):
+        game, step = Game(fails, lines), {"what": "later", "answer": "scheduled"}
+        pending = stock_controls.order_later(game, seconds, "selfdestruct")
+        if not seconds:
+            pending[0].join()
+        stock_controls.settle_later([(step, pending)])
+        assert step["answer"] == answer, step
+        assert game.given == ([] if fails or seconds else ["selfdestruct"])
+
+
+def test_a_scene_that_fails_takes_its_later_orders_back():
+    """A step that raises ends the scene from its finally part: an order not yet due must
+    not reach a game being closed, and the games close even if settling fails."""
+    done = []
+
+    class Game:
+        def give(self, what):
+            done.append(what)
+
+        def __exit__(self, *exc):   # the order has to be taken back before this
+            done.append(("closed", pending[0].finished.is_set()))
+
+    for step in ({"what": "later", "answer": "scheduled"}, {}):    # {} makes settling fail
+        game = Game()
+        pending = stock_controls.order_later(game, 600, "selfdestruct")
+        assert stock_controls.tear_down([(step, pending)], [game], [], []) is None
+        assert done == [("closed", True)], (step, done)
+        done.clear()
 
 
 def test_player_name():
@@ -1273,6 +1338,9 @@ def checks(verdicts, by_scene):
         results.append(got == want)
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
+    test_shared_addresses()
+    test_a_later_order_that_fails()
+    test_a_scene_that_fails_takes_its_later_orders_back()
     test_past_ghosts()
     test_past_returns()
     test_ghost_place()

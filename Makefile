@@ -29,7 +29,10 @@ else
     POSIX_DEFS := -D_DEFAULT_SOURCE
 endif
 
-CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
+# What newer compilers refuse is an error with older ones too.
+REFUSED  := -Werror=implicit-function-declaration -Werror=implicit-int \
+            -Werror=int-conversion -Werror=incompatible-pointer-types
+CFLAGS   := -std=c11 -Wall -Wextra -Wpedantic $(REFUSED) -Wframe-larger-than=1000000 -Iinclude -Isrc -g -O2 $(POSIX_DEFS)
 DEPFLAGS  = -MMD -MP -MF $(@:.o=.d)
 LDFLAGS  :=
 LDLIBS   := -lm
@@ -138,7 +141,7 @@ $(TEST_BIN): $(wildcard tests/*.h) src/bot/world_view.h
 
 # Targets
 .DEFAULT_GOAL := all
-.PHONY: all clean test tests test-fast test-lab server client bot check-client-config
+.PHONY: all clean test tests test-fast test-lab server client bot check-client-config package test-package
 
 all: $(BUILD)/openbc-hash$(EXE) $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-client$(EXE) $(BUILD)/openbc-bot$(EXE) $(BUILD)/openbc-replay$(EXE)
 
@@ -182,6 +185,13 @@ $(BUILD)/openbc-bot$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(BOT_OBJ)
 $(BUILD)/openbc-replay$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(REPLAY_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+
+# --- Why a player's phasers were silent, from their game's own trace (not in "all") ---
+why-silent: $(BUILD)/openbc-why-silent$(EXE)
+$(BUILD)/openbc-why-silent$(EXE): $(SHARED_OBJ) $(BUILD)/tools/why_silent.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+.PHONY: why-silent
 
 # --- Launcher for the stock client (Windows only, like the client itself) ---
 # Its clocks start near zero, so the game stays smooth on a PC that is up for days.
@@ -243,6 +253,14 @@ tests: $(TEST_BIN)
 
 test-fast: tests
 	$(PYTHON) -B tools/run_tests.py --build $(BUILD)
+
+# One archive for this system, with its SHA-256 beside it, in $(BUILD)/package
+package: server bot
+	$(PYTHON) -B tools/package.py --build $(BUILD)
+
+# Unpacks that archive into an empty folder and starts the server from there
+test-package: server bot
+	$(PYTHON) -B tests/test_package.py $(BUILD)
 
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
