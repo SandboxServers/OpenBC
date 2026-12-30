@@ -931,9 +931,37 @@ def test_pack_failed_is_not_done():
         w.pack = pack
         r.submit({})
         w.once()
-        w.running["t-0"]["thread"].join(30)
+        w.running["t-0"]["thread"].join(120)
         said = wire.read_json(w.path("results", "t-0", "pending.json"))
         assert said["rc"] is None and not said["tries"] and "disk full" in said["note"], said
+        # what was flown is kept, where handing over does not clear it away
+        w.deliver()
+        kept = os.listdir(w.path("held"))
+        assert any(n.startswith("t-0-try1-") for n in kept), kept
+
+
+def test_the_note_is_written_when_there_is_room_again():
+    was = wire.write_json
+    fails = [2]
+
+    def full(path, value):
+        if path.endswith("pending.json") and fails[0]:
+            fails[0] -= 1
+            raise OSError("disk full")
+        was(path, value)
+
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        r.submit({})
+        worker.wire.write_json = full
+        try:
+            w.once()
+            w.running["t-0"]["thread"].join(120)
+        finally:
+            worker.wire.write_json = was
+        said = wire.read_json(w.path("results", "t-0", "pending.json"))
+        assert not fails[0] and said["tries"] == [1], (fails, said)
 
 
 def test_this_pc_is_no_newcomer():
