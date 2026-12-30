@@ -13,7 +13,7 @@ RUN gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -o build/openbc-probe depl
 
 FROM ubuntu:24.04
 RUN useradd --uid 10801 --no-create-home --shell /usr/sbin/nologin openbc \
-    && install -d -o openbc -g openbc -m 0750 /var/log/openbc /run/openbc
+    && install -d -o openbc -g openbc -m 0750 /var/log/openbc /run/openbc /var/lib/openbc
 COPY --from=build /src/build/openbc-server /src/build/openbc-bot /src/build/openbc-probe /src/build/openbc-logkeep /opt/openbc/
 COPY --from=build /src/data /opt/openbc/data
 COPY --from=build /src/manifests /opt/openbc/manifests

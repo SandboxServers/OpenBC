@@ -5,6 +5,8 @@
 set -eu
 home=${OPENBC_HOME:-/opt/openbc}
 settings=${OPENBC_SETTINGS_FOLDER:-/var/openbc}
+secret=${OPENBC_SECRET_FOLDER:-/run/openbc-secret}/rcon.secret      # this server's own
+state=${OPENBC_STATE_FOLDER:-/var/lib/openbc}                       # what the server writes
 cd "${OPENBC_RUN_FOLDER:-/run/openbc}"
 ln -sfn "$home/data" data
 ln -sfn "$home/manifests" manifests
@@ -25,11 +27,25 @@ if [ -n "${OPENBC_MAPS:-}" ] && knows --maps; then set -- "$@" --maps "$OPENBC_M
 if [ "${OPENBC_LOG_FLOOD_CAP:-no}" = yes ] && knows --log-flood-cap; then
     set -- "$@" --log-flood-cap
 fi
+# A server without the log cap also lacks the defences that came with it: it is not to be
+# announced to everybody.
+if [ "${OPENBC_PUBLIC:-no}" = yes ]; then
+    case $help in
+        *"--log-flood-cap "*) ;;
+        *) echo "entrypoint: this image's server has no --log-flood-cap: too old to be public" >&2
+           exit 1 ;;
+    esac
+fi
 # Remote administration, where there is a secret for it. It listens on the container's
 # network and compose publishes it to the host's 127.0.0.1 only.
-if [ -s "$settings/rcon.secret" ] && knows --rcon; then
+if [ -s "$secret" ] && knows --rcon; then
     set -- "$@" --rcon 22200 --rcon-bind 0.0.0.0 --rcon-allow-public \
-        --rcon-secret-file "$settings/rcon.secret"
+        --rcon-secret-file "$secret"
+fi
+# The ban list is written by the server (rcon ban), so it lives in its own volume. It starts
+# as a copy of the one in the settings.
+if [ ! -e "$state/banlist.txt" ] && [ -e "$settings/banlist.txt" ]; then
+    cat "$settings/banlist.txt" > "$state/banlist.txt"
 fi
 exec "$home/openbc-logkeep" /var/log/openbc openbc-captains.log -- "$home/openbc-server" \
-    --config "$settings/server.toml" --banlist "$settings/banlist.txt" --no-lan --no-log-file "$@"
+    --config "$settings/server.toml" --banlist "$state/banlist.txt" --no-lan --no-log-file "$@"

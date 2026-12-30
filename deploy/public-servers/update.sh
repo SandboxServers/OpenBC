@@ -4,7 +4,7 @@
 #                                 or nobody is on it
 #   sh update.sh <tag> --anyway   all at once, after a last word to those playing
 # Undone with: sh rollback.sh
-# Telling players needs remote administration (settings/rcon.secret, see README.md), python3
+# Telling players needs remote administration (secrets/<service>/rcon.secret, see README.md), python3
 # and rcon.py here. Without it an update is refused while people are playing.
 # OPENBC_SERVERS in .env names those that are to run ("dm tdm uvn def"); the others are left
 # alone.
@@ -35,7 +35,7 @@ rcon_port() {
 rcon() {
     name=$1
     shift
-    secret=$(docker compose exec -T "$name" cat /var/openbc/rcon.secret 2>/dev/null) || return 1
+    secret=$(docker compose exec -T "$name" cat /run/openbc-secret/rcon.secret 2>/dev/null) || return 1
     [ -n "$secret" ] || return 1
     OPENBC_RCON_SECRET=$secret python3 "$rcon_py" --port "$(rcon_port "$name")" "$@" 2>/dev/null
 }

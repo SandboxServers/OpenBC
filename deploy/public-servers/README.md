@@ -45,7 +45,7 @@ four UDP ports to that address.
 | Where | What |
 |---|---|
 | `settings/server.toml` | Shared by the four: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
-| `settings/banlist.txt` | The ban list, shared |
+| `settings/banlist.txt` | What each server's own ban list starts from; after that `ban` and `unban` change the server's own |
 | `.env` | `OPENBC_SERVERS` (which run: `dm tdm uvn def`), `OPENBC_MAPS` (`1,2,…,7`: a new map each round; empty: one map. 8 and 9 are left out while warping home on Albirea kills a player), `OPENBC_LOG_FLOOD_CAP` (`yes`), `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
 | `telemetry.env` | `OPENBC_TELEMETRY_PASSWORD`, `OPENBC_TELEMETRY_KEY` and the like. Never in the repository |
 
@@ -116,8 +116,20 @@ once. Run it again if it gave up: it takes only the servers still on another ima
 **Telling players needs remote administration**, which needs an image whose server has it,
 `python3` and `rcon.py` (from `tools/`) beside `update.sh`, and a secret:
 
-    openssl rand -hex 32 > settings/rcon.secret
-    chown 10801 settings/rcon.secret && chmod 400 settings/rcon.secret
+    for s in dm tdm uvn def; do                    # one secret for each server, never shown
+        mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
+        sudo chown 10801 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
+    done
+
+Only the server's user can read a secret. `update.sh` and `rcon.sh` read it through the running
+container, which needs no more than the right to use Docker:
+
+    sh rcon.sh dm status
+    sh rcon.sh dm say "Back in a minute"
+
+`shutdown` over remote administration ends the server, and compose starts it again at once: it is
+a restart, and a number of captains or a password set by command is lost with it. To stop a
+server use `docker compose stop dm`.
 
 Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22214
 (`OPENBC_RCON_PORT_DM` and so on). It is not encrypted: reach it through ssh. Without it,
