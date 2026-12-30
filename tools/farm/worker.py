@@ -1063,6 +1063,33 @@ class Worker(lane.WorkerLane):
             except OSError as error:
                 self.say(f"{ident}: left where it is, {old}: {error}")
 
+    def hand_in(self, out):
+        """Where worker.json names the store's settings ("telemetry_store"), what the flight's
+        programs wrote goes there from this machine; it stays in the recording too. The rows
+        counted, for the record and for whoever would load them again; None if not done."""
+        settings = self.config.get("telemetry_store") if hasattr(self, "config") else None
+        files = sorted(f for f in glob.glob(os.path.join(glob.escape(out), "telemetry-*.zst"))
+                       if os.path.getsize(f))
+        if not settings or not files:
+            return None
+        try:
+            beside = os.path.dirname(os.path.abspath(__file__))     # the kit; else the repo
+            sys.path += [beside, os.path.join(beside, "..", "telemetry")]
+            import store
+            who = store.config(settings)
+            run = os.path.basename(out)
+            if run.startswith("try"):       # as the runners name it (bot_fight.run_name)
+                run = os.path.basename(os.path.dirname(os.path.abspath(out))) + "/" + run
+            began = time.time()
+            lines = store.lines_in(who, files)
+            have = store.hand_in(who, files, run, lines, priority=10, max_threads=2)
+            self.log(f"{run}: {have} of {lines} telemetry rows in the store, "
+                     f"{time.time() - began:.0f} s")
+            return {"lines": lines, "stored": have}
+        except (Exception, SystemExit) as error:        # the recording has them all
+            self.log(f"{out}: telemetry not loaded: {str(error)[:300]}")
+            return None
+
     def pack(self, out, began, beside=None, ran=None, programs=""):
         """ran: (the runner's exit code,) for a try that came to an end. programs: the
         folder it flew from, for the record of whether telemetry was asked of it."""
@@ -1082,6 +1109,9 @@ class Worker(lane.WorkerLane):
                 about["server telemetry"] = "asked"
             else:
                 about["server telemetry"] = "no"
+            rows = self.hand_in(out)
+            if rows:
+                about["telemetry rows"] = rows
             held = self.hold(out)
             if held:
                 about["server telemetry held"] = held
