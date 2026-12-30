@@ -1930,6 +1930,9 @@ def TorpedoOut(pObject, pEvent):
     Came("torpedo out", pObject, pEvent)
 
 
+# Calls the game does not come back from.
+PROBE_SKIP = ("GetRelativePositionInfo", "GetRandomPointOnModel")
+
 # With "probenone": "probe", the name, how often it was called, how None's count changed.
 g_iProbed = 0
 
@@ -1974,7 +1977,7 @@ def Sweep(sOf, pObject):
     Log("probe-object", sOf, len(lNames))
     for sName in lNames:
         if string.find(sName, "Next") >= 0 or string.find(sName, "First") >= 0 or \
-           string.find(sName, "Prev") >= 0:
+           string.find(sName, "Prev") >= 0 or sName in PROBE_SKIP:
             continue
         if sName[:3] == "Get" or sName[:2] == "Is" or sName[:3] == "Has":
             Probe(sOf + "." + sName, getattr(pObject, sName))
