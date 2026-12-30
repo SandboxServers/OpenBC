@@ -825,7 +825,7 @@ TEST(a_setting_that_is_no_number_or_out_of_range_is_refused)
     static const struct { const char *args, *says; } wrong[] = {
         { "-p x", "-p wants" },               { "-p 0", "-p wants" },
         { "-p 65536", "-p wants" },           { "--max 0", "--max wants" },
-        { "--max 10", "--max wants" },        { "--max 8x", "--max wants" },
+        { "--max 18", "--max wants" },        { "--max 8x", "--max wants" },
         { "--system 0", "--system wants" },   { "--system 100", "--system wants" },
         { "--system 10", "There is no map 10" },        /* only a mod's data has */
         { "--time-limit 0", "--time-limit wants" },

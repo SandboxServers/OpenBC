@@ -607,7 +607,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
 
     /* [server] */
     cfg->port        = 22101;
-    cfg->max_players = 9;    /* the server's own seat and eight, as the original */
+    cfg->max_players = BC_DEFAULT_SEATS;   /* its own and eight, as the original */
     str_copy(cfg->name,      sizeof(cfg->name),      "OpenBC Server");
     str_copy(cfg->log_level, sizeof(cfg->log_level), "info");
     /* log_file: empty = auto-generate timestamped name */

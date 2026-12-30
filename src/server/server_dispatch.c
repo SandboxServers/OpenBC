@@ -117,11 +117,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
 
 /* --- Static combat/utility helpers --- */
 
-/* Stock BC emits a fixed MissionInit playerLimit byte (0x08).
- * This value is protocol-facing and does not mirror GameSpy maxplayers. */
+/* The player limit MissionInit tells: 8, whatever smaller number the server takes,
+ * or the server's own where it takes more, as the original's host sends its own. */
 static int bc_mission_init_total_slots(void)
 {
-    return BC_MISSION_INIT_PLAYER_LIMIT;
+    return g_info.maxplayers > BC_MISSION_INIT_PLAYER_LIMIT
+        ? g_info.maxplayers : BC_MISSION_INIT_PLAYER_LIMIT;
 }
 
 /* Return a player's name for log output. Falls back to "slot N" if unnamed. */
@@ -3125,7 +3126,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
-         * Byte[1] is stock's fixed player-limit byte (0x08). */
+         * Byte[1] is the player limit. */
         u8 mi[32];
         i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
         int total_slots = bc_mission_init_total_slots();
