@@ -45,7 +45,7 @@ TEST(a_message_held_up_before_it_leaves_is_sent_once)
 }
 
 /* Unless --no-fresh-music, a new ship is followed by "mission started", for nobody in
- * particular, and nothing else is. */
+ * particular, and nothing else is: not a torpedo, which 0x02 brings a newcomer too. */
 TEST(a_new_ship_starts_the_music_afresh)
 {
     ASSERT(a_line_to_a_player());
@@ -63,6 +63,12 @@ TEST(a_new_ship_starts_the_music_afresh)
     ASSERT_EQ_INT(q->count, 4);
     ASSERT(q->last->len >= (int)sizeof(afresh));
     ASSERT(memcmp(q->last->data + q->last->len - sizeof(afresh), afresh, sizeof(afresh)) == 0);
+    const u8 torpedo[8] = { BC_OP_OBJ_CREATE, 0, 0x09, 0x80 };
+    const u8 nobodys[8] = { BC_OP_OBJ_CREATE, 0, 0x08, 0x80 };
+    ASSERT(bc_queue_reliable(2, torpedo, sizeof(torpedo)));
+    ASSERT_EQ_INT(q->count, 5);
+    ASSERT(bc_queue_reliable(2, nobodys, sizeof(nobodys)));
+    ASSERT_EQ_INT(q->count, 7);
     bc_reliable_clear(q);
 }
 
