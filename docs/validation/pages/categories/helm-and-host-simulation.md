@@ -15,5 +15,5 @@
 | [MOTION-06](../checks/MOTION-06.md) | In progress | Recorded notes, no paired runs | Our own test covers reordered heading and position. Speed and a lost full position are not covered. |
 | [MOTION-07](../checks/MOTION-07.md) | In progress | Measured in paired games, not complete | Ships pushed into each other are moved apart as on the original. Thrust, collision and tractor together are not tried. |
 | [MOTION-08](../checks/MOTION-08.md) | In progress | Recorded notes, no paired runs | In-system warp on map 7 puts the ship where the original does, in both views (3 pairs). Interruption, targeting and weapons during it: not tried. |
-| [MOTION-09](../checks/MOTION-09.md) | In progress | Recorded notes, no paired runs | Warp between places matches the original, except: a player joining while a ship is elsewhere sees it in the start place and cannot hit it (3 of 3). |
+| [MOTION-09](../checks/MOTION-09.md) | In progress | Recorded notes, no paired runs | Warp between places matches for those in the same place. A quitter's ship leaves with them; a new round waits for warpers. A player elsewhere holds the warper far off on the original only. |
 | [MOTION-03](../checks/MOTION-03.md) | Open | Not looked at | Run damaged, disabled, starved and boosted engines with tractor load |
