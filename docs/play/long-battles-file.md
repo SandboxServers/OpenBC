@@ -40,8 +40,11 @@ server. We know this from reading the game's scripts and haven't yet seen it hap
 
 On a server with `--torpedo-fix`:
 
-- After your game has had 2,000 of the other ships' torpedoes and pulse shots, you no longer hear new ones fired. You
-  still see them, and they hit as before. [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
+- After your game has had 2,000 shots (torpedoes and pulse shots, your own included), you still hear the other ships'
+  shots that are aimed at you or fired from within 60 units (about 10 km) of you. The rest make no sound. You still see
+  them, and they hit as before.
+- From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
+  [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).
 - At 2,000 and again at 2,600 shots, a line starting with `WARNING:` appears on your screen, three times over: your
   game may close soon. Restart the game then, unless you have since you last played there. The server can't tell a
   restarted game from one that left and joined again.
