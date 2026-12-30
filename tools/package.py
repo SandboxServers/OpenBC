@@ -59,6 +59,8 @@ def which_build(server):
         raise SystemExit(f"{server} --version said no version: {said!r}")
     words = found[2].split()
     commit = words[0] if re.fullmatch(r"[0-9a-f]{6,40}\+?", words[0]) else "unknown"
+    if words[-1].endswith("+") and not commit.endswith("+"):
+        commit += "+"                       # after the date: built with changes of its own
     return found[1], commit
 
 
