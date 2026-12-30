@@ -1060,7 +1060,10 @@ f32 bc_seat_wreck_seconds(int slot)
 void bc_game_clock_restarted(f32 dropped)
 {
     if (dropped <= 0.0f) return;
-    if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+    if (g_round_end_time >= 0.0f && !g_game_ended) {
+        g_round_end_time -= dropped;
+        if (g_round_end_time < 0.0f) g_round_end_time = 0.0f;   /* past already; below 0 is no limit */
+    }
     for (int s = 0; s < BC_SHIP_SLOTS; s++)
         if (g_wrecks[s].object_id) g_wrecks[s].gone -= dropped;
 }
@@ -2308,6 +2311,7 @@ void bc_lose_leaving_ship(int slot)
  * [1f][ship:4][length:4][name of the region, its end counted]. */
 static void tell_arrival(i32 ship_id, const char *region)
 {
+    if (!region[0]) return;         /* past the table of other maps' regions */
     u8 msg[9 + BC_MAP_NAME];
     const i32 n = (i32)strlen(region) + 1;
     msg[0] = BC_OP_ENTER_SET;

@@ -654,6 +654,15 @@ TEST(a_region_of_another_map_is_a_place_of_its_own)
     ASSERT(strcmp(bc_world_place_name(&g_world, BC_PLACE_WARPING), "") == 0);
     ASSERT(!bc_places_meet((u8)old, 0) && bc_places_meet((u8)old, (u8)old));
 
+    char name[] = "Other00";
+    for (int i = 0; i < BC_MAX_ELSEWHERE; i++) {        /* past the table: no other's place */
+        name[5] = (char)('0' + i / 10);
+        name[6] = (char)('0' + i % 10);
+        const int at = bc_world_visit(&g_world, name, 7);
+        ASSERT_EQ_INT(BC_MAX_PLACES + (i + 2 < BC_MAX_ELSEWHERE ? i + 2 : BC_MAX_ELSEWHERE), at);
+    }
+    ASSERT(strcmp(bc_world_place_name(&g_world, BC_MAX_PLACES + BC_MAX_ELSEWHERE), "") == 0);
+
     memset(&g_world, 0, sizeof(g_world));               /* a server without the data */
     ASSERT_EQ_INT(-1, bc_world_visit(&g_world, "Albirea3", 8));
 }

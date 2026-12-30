@@ -670,7 +670,7 @@ static int g_left_shots_next;
 static int left_at(u32 ip)
 {
     for (int i = 0; i < SHOT_ADDRESSES; i++)
-        if (g_left_shots[i].shots && g_left_shots[i].ip == ip) return i;
+        if ((g_left_shots[i].shots || g_left_shots[i].told) && g_left_shots[i].ip == ip) return i;
     return -1;
 }
 
@@ -689,7 +689,7 @@ void bc_shots_join(int slot)
 
 void bc_shots_leave(int slot)
 {
-    if (slot <= 0 || slot >= BC_MAX_PLAYERS || !g_shots[slot]) return;
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS || (!g_shots[slot] && !g_told[slot])) return;
     const u32 ip = g_peers.peers[slot].addr.ip;
     int at = left_at(ip);
     if (at < 0) {
@@ -702,6 +702,7 @@ void bc_shots_leave(int slot)
     if (g_shots[slot] > g_left_shots[at].shots) g_left_shots[at].shots = g_shots[slot];
     if (g_told[slot]) g_left_shots[at].told = true;
     g_shots[slot] = 0;
+    g_told[slot] = false;
 }
 
 /* Whether a game counts: it has a shot to sound or be silent. The captains and our
