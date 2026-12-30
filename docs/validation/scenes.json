@@ -60863,5 +60863,49 @@
    ],
    "menus": true
   }
+ ],
+ "joinleave": [
+  {
+   "version": 1,
+   "about": "Two players join while twelve captains leave, are replaced at once, or blow themselves up, one every 0.6 s: news of a leaver falls into the loading. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "seats": 16,
+    "Alpha": {
+     "ship": 6,
+     "at": "0 700 0",
+     "team": 0,
+     "music": 1,
+     "each": 1
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 60 0",
+     "team": 0,
+     "music": 1
+    },
+    "limits": {},
+    "churn": 12,
+    "patience": 90,
+    "churn leave": true,
+    "churn every": 0.6
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
  ]
 }

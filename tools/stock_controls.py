@@ -732,30 +732,51 @@ def run(a):
 
     def churn(count):
         """Captains who come and go all the time, so that ships appear and vanish while
-        a player loads: one program each, blowing themselves up in turn. Returns
-        what ends the blowing up; the captains stay, and come back."""
+        a player loads: one program each, blowing themselves up in turn. With the
+        setup's "churn leave" every other turn one leaves the game instead and a new
+        one comes at once, who gets the number just given back. Returns what ends the
+        turns; the captains then stay, and come back."""
         import threading
         over = threading.Event()
-        files = [path("churn%d.orders" % (i + 1)) for i in range(count)]
-        for i, orders in enumerate(files):      # a program each: only a lone bot takes orders
-            with open(orders, "w", encoding="utf-8"):
+        files, generation, done = [None] * count, [0] * count, [0] * count
+
+        def captain(i):
+            name = "Kappa%d" % (i + 1)
+            if generation[i]:
+                name += "g%d" % generation[i]
+            files[i] = path(name.lower() + ".orders")
+            done[i] = 0
+            with open(files[i], "w", encoding="utf-8"):
                 pass
-            program("openbc-bot.exe", "--join",
+            program("openbc-bot.exe", "--join",   # a program each: only a lone bot takes orders
                     f"127.0.0.1:{int(os.environ.get('OPENBC_GAME_PORT') or a.port)}",
                     "--data", data,
                     "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
-                    "--from", "127.0.0.%d" % (10 + i), "--name", "Kappa%d" % (i + 1),
+                    "--from", "127.0.%d.%d" % (generation[i] % 250, 10 + i), "--name", name,
                     "--ship", "galaxy", "--pos", "%d,%d,0" % (600 + 40 * (i % 7), 40 * (i // 7)),
                     "--behavior", "idle", "--weapons", "none", "--respawn", "1",
-                    "--duration", "900", "--orders", orders, output="churn%d.out" % (i + 1))
+                    "--duration", "900", "--orders", files[i], output=name.lower() + ".out")
+
+        def say(i, word):
+            done[i] += 1
+            with open(files[i], "a", encoding="utf-8", newline="\n") as f:
+                f.write("%d %s\n" % (done[i], word))
+
+        for i in range(count):
+            captain(i)
 
         def turn():
-            done, at = [0] * count, 0
+            at, turns = 0, 0
             while not over.wait(setup.get("churn every", 0.8)):
-                done[at] += 1
-                with open(files[at], "a", encoding="utf-8", newline="\n") as f:
-                    f.write("%d selfdestruct\n" % done[at])
-                at = (at + 1) % count
+                if setup.get("churn leave") and turns % 2 == 0:
+                    say(at, "quit")
+                    generation[at] += 1
+                    captain(at)
+                else:
+                    say(at, "selfdestruct")
+                turns += 1
+                # an odd count of captains, or one step more, lets each do both
+                at = (at + 1 + (turns % (2 * count) == 0)) % count
         threading.Thread(target=turn, daemon=True).start()
         return over.set
 
