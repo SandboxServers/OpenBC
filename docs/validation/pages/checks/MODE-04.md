@@ -1,0 +1,20 @@
+# MODE-04: Choosing sides in the faction mode has not been run yet; the problem that stopped all team scenes in the lab is worked around.
+
+[All checks](../README.md) > [Rules, social play and mission scripts](../categories/rules-social-play-and-mission-scripts.md) > MODE-04
+
+> [!WARNING]
+> **Inconclusive. This is not final.** Tried, and the evidence does not settle it. What follows is the proof so far.
+
+**How it is known:** Recorded notes, no paired runs.
+
+## What is checked
+
+**Do:** Mission3 faction selection with each side and ship class
+
+**It passes when:** Compare legal hull lists, rejected choices, allegiance, team display, scoring and rejoin restrictions
+
+## Proof
+
+Not run yet. Learned in Mission2: the original's team missions build a score line for the player at the host's own PC. A dedicated host has none, so the script fails when a player joins or leaves. In a window the original then opens a console and stands still until somebody types resume; on a full screen it should go on (from the source, not tried). That stopped every team scene in the lab. The lab's host now steps over the error, and two original clients played a team game to the end of the scene; three pairs of repeats have run since (MODE-03). Found on the way and fixed: a self-destruct gave the other team a kill, and the team choice did not come back to its sender
+
+**Test or tool:** docs/planning/gamemode-system.md

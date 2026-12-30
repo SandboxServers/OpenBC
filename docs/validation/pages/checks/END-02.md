@@ -1,0 +1,36 @@
+# END-02: Deaths by torpedo, phaser and a leaving player's wreck now match. Death by the environment is checked elsewhere.
+
+[All checks](../README.md) > [Death, scoring and next round](../categories/death-scoring-and-next-round.md) > END-02
+
+> [!WARNING]
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
+
+**How it is known:** Measured in paired games, not complete.
+
+## What is checked
+
+**Do:** Kill by each weapon, critical system, collision, self-destruct and environmental hit
+
+**It passes when:** Track lethal event through explosion, debris, hulk removal, kill feed and return
+
+## Proof
+
+The original leaves no hulk or wreck in multiplayer (DamageableObject.cpp#L1108) Torpedoes alone: nine pairs, three drawn, three undrawn, three at 4x (killtorpedo 2, read from the wire): same kill, death and points. Self-destruct and ramming are covered elsewhere (END-06, END-05). Not yet: critical system, environment, the wreck and return timed. Phasers alone: six pairs (killphaser 3: one drawn, three undrawn, two at 4x), same kill and points; in three further flights of 18 the phasers did not finish in time, on either server. A leaver's wreck: the original goes on sending its health for as long as it burns (every 0.1 s in 24 stock flights with packets, 5 to 14 s); ours stopped, so the other screen kept its hull. Fixed (fix/leaver-wreck cbeb244): five leave and rejoin scenes, three pairs each, alike. Death by a critical system: the same systems at zero at death in 17 pairs of kills (gi-, gk-). Environmental hit: CONTACT-05. Caveat (M0, 2026-12-28): the lab's clients join again with the same connect key, a real player with a new one, so results on rejoining are not yet proof of real play.
+
+**Test or tool:** tests/test_networked_battle.c
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-wreck-takeoverfull1-leavers-wreck-takeoverfull"></a>wreck-takeoverfull1-leavers-wreck-takeoverfull<br><a id="run-wreck-takeoverfull2-leavers-wreck-takeoverfull"></a>wreck-takeoverfull2-leavers-wreck-takeoverfull<br><a id="run-wreck-takeoverfull3-leavers-wreck-takeoverfull"></a>wreck-takeoverfull3-leavers-wreck-takeoverfull | 2026-12-28 | leavers-wreck-takeoverfull | takeoverfull 1 e06f1df1 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
+| <a id="run-wreck-takeoverfire1-leavers-wreck-takeoverfire"></a>wreck-takeoverfire1-leavers-wreck-takeoverfire<br><a id="run-wreck-takeoverfire2-leavers-wreck-takeoverfire"></a>wreck-takeoverfire2-leavers-wreck-takeoverfire<br><a id="run-wreck-takeoverfire3-leavers-wreck-takeoverfire"></a>wreck-takeoverfire3-leavers-wreck-takeoverfire | 2026-12-28 | leavers-wreck-takeoverfire | takeoverfire 1 6d35884d | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
+| <a id="run-wreck-takeover1-leavers-wreck-takeover"></a>wreck-takeover1-leavers-wreck-takeover<br><a id="run-wreck-takeover2-leavers-wreck-takeover"></a>wreck-takeover2-leavers-wreck-takeover<br><a id="run-wreck-takeover3-leavers-wreck-takeover"></a>wreck-takeover3-leavers-wreck-takeover | 2026-12-28 | leavers-wreck-takeover | takeover 1 fa8424be | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
+| <a id="run-wreck-leaving1-leavers-wreck-leaving"></a>wreck-leaving1-leavers-wreck-leaving<br><a id="run-wreck-leaving2-leavers-wreck-leaving"></a>wreck-leaving2-leavers-wreck-leaving<br><a id="run-wreck-leaving3-leavers-wreck-leaving"></a>wreck-leaving3-leavers-wreck-leaving | 2026-12-28 | leavers-wreck-leaving | leaving 1 1baad916 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
+| <a id="run-wreck-contribleaves1-leavers-wreck-contribleaves"></a>wreck-contribleaves1-leavers-wreck-contribleaves<br><a id="run-wreck-contribleaves2-leavers-wreck-contribleaves"></a>wreck-contribleaves2-leavers-wreck-contribleaves<br><a id="run-wreck-contribleaves3-leavers-wreck-contribleaves"></a>wreck-contribleaves3-leavers-wreck-contribleaves | 2026-12-28 | leavers-wreck-contribleaves | contribleaves 2 e558f7c1 | 81d884e1922c | cbeb244 leaver-wreck 9201df1490ad | Inconclusive | A leaver's wreck on the other screen: zero hull and the main systems at zero on both (undrawn) |
+| <a id="run-undrawn1-killed-by-torpedoes"></a>undrawn1-killed-by-torpedoes<br><a id="run-undrawn2-killed-by-torpedoes"></a>undrawn2-killed-by-torpedoes<br><a id="run-undrawn3-killed-by-torpedoes"></a>undrawn3-killed-by-torpedoes | 2026-12-28 | killed-by-torpedoes | killtorpedo 2 fba2c63b | 81d884e1922c | a461862 leaver-credit 707011c15474 | Inconclusive | undrawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| <a id="run-phaser-undrawn1-killed-by-phasers"></a>phaser-undrawn1-killed-by-phasers<br><a id="run-phaser-undrawn2-killed-by-phasers"></a>phaser-undrawn2-killed-by-phasers<br><a id="run-phaser-undrawn3-killed-by-phasers"></a>phaser-undrawn3-killed-by-phasers | 2026-12-28 | killed-by-phasers | killphaser 3 ff5497a0 | 81d884e1922c | 46ff965 leaver-credit 707011c15474 | Inconclusive | undrawn: a kill by phasers alone: the same score message (a kill, a death, 435 to 449 points on both) |
+| <a id="run-phaser-fast2-killed-by-phasers"></a>phaser-fast2-killed-by-phasers<br><a id="run-phaser-fast3-killed-by-phasers"></a>phaser-fast3-killed-by-phasers | 2026-12-28 | killed-by-phasers | killphaser 3 ff5497a0 | 81d884e1922c | 46ff965 leaver-credit 707011c15474 | Inconclusive | fast: a kill by phasers alone: the same score message (a kill, a death, 435 to 449 points on both) |
+| <a id="run-phaser-drawn1-killed-by-phasers"></a>phaser-drawn1-killed-by-phasers | 2026-12-28 | killed-by-phasers | killphaser 3 ff5497a0 | 81d884e1922c | 46ff965 leaver-credit 707011c15474 | Inconclusive | drawn: a kill by phasers alone: the same score message (a kill, a death, 435 to 449 points on both) |
+| <a id="run-fast1-killed-by-torpedoes"></a>fast1-killed-by-torpedoes<br><a id="run-fast2-killed-by-torpedoes"></a>fast2-killed-by-torpedoes<br><a id="run-fast3-killed-by-torpedoes"></a>fast3-killed-by-torpedoes | 2026-12-28 | killed-by-torpedoes | killtorpedo 2 fba2c63b | 81d884e1922c | a461862 leaver-credit 707011c15474 | Inconclusive | fast: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
+| <a id="run-drawn1-killed-by-torpedoes"></a>drawn1-killed-by-torpedoes<br><a id="run-drawn2-killed-by-torpedoes"></a>drawn2-killed-by-torpedoes<br><a id="run-drawn3-killed-by-torpedoes"></a>drawn3-killed-by-torpedoes | 2026-12-28 | killed-by-torpedoes | killtorpedo 2 fba2c63b | 81d884e1922c | a461862 leaver-credit 707011c15474 | Inconclusive | drawn: a kill by torpedoes alone: the same score message (a kill, a death, about 406 points, or about 1014 when a system is lost, on both) |
