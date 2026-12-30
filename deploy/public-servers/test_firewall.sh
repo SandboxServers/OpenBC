@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 if [ "${1:-}" != inside ]; then
     image=openbc-firewall-test
-    printf 'FROM ubuntu:24.04\nRUN apt-get update && apt-get install -y --no-install-recommends iptables iproute2 python3\n' |
+    printf 'FROM ubuntu:24.04\nRUN apt-get update && apt-get install -y --no-install-recommends iptables iproute2 python3 systemd\n' |
         docker build -q -t $image - >/dev/null
     tar -cf - firewall.sh test_firewall.sh |
         docker run --rm -i --privileged --network none $image \
@@ -79,18 +79,67 @@ everything open     # without the rules all of it answers: else the test sees no
 try open udp 203.0.113.2 7000
 try open tcp 10.9.9.2 8123
 
-OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 sh /t/firewall.sh apply
-OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 sh /t/firewall.sh apply   # twice does no harm
-everything shut
-try open udp 203.0.113.2 7000       # a master server
-try open tcp 10.9.9.2 8123          # the one way to the telemetry
-# a player who comes in is answered, from the internet and from the house
-for n in inet house; do
-    ns $n python3 /run/ask.py udp 172.31.221.2 7000 || { echo "FAIL: a player from $n is not answered"; bad=1; }
-done
+# no systemd in here: a stand-in that writes down what it was asked
+mkdir /run/bin
+printf '#!/bin/sh\necho "$*" >> /run/systemctl.log\n' > /run/bin/systemctl
+chmod +x /run/bin/systemctl
+export PATH=/run/bin:$PATH OPENBC_INSTALL_DIR=/run/etc OPENBC_SYSTEMD_DIR=/run/units
+apply() { OPENBC_BLOCK=198.51.100.0/24 OPENBC_TELEMETRY=10.9.9.2:8123 sh /t/firewall.sh apply; }
+check() { [ "$1" = yes ] || { echo "FAIL: $2"; bad=1; }; }
+closed() {
+    everything shut
+    try open udp 203.0.113.2 7000       # a master server
+    try open tcp 10.9.9.2 8123          # the one way to the telemetry
+    # a player who comes in is answered, from the internet and from the house
+    for n in inet house; do
+        ns $n python3 /run/ask.py udp 172.31.221.2 7000 || { echo "FAIL: a player from $n is not answered"; bad=1; }
+    done
+}
 
+# rules of somebody else, which have to be there before and after
+iptables -N DOCKER-USER
+iptables -I FORWARD -j DOCKER-USER
+iptables -A DOCKER-USER -s 10.200.0.0/16 -j DROP
+iptables -A INPUT -p tcp --dport 9999 -j ACCEPT
+iptables-save | grep '^-A' | sort > /run/before
+
+apply
+apply                                   # twice does no harm
+closed
+[ "$(iptables -S DOCKER-USER | grep -c OPENBC)" = 1 ] && r=yes || r=no; check $r "the jump is there more than once"
+grep -q 'enable openbc-firewall.service' /run/systemctl.log && r=yes || r=no; check $r "the unit is not enabled"
+grep -q '^Before=docker.service' /run/units/openbc-firewall.service && r=yes || r=no; check $r "the unit is not before Docker"
+systemd-analyze verify /run/units/openbc-firewall.service > /run/verify 2>&1 || true
+! grep -q openbc /run/verify && r=yes || r=no; check $r "systemd finds fault: $(cat /run/verify)"
+
+# a reboot: every rule is gone, then the unit's own command, with nothing in the environment
+iptables -F; iptables -X
+everything open
+env -i PATH=$PATH $(sed -n 's/^ExecStart=//p' /run/units/openbc-firewall.service)
+closed
+
+# a second apply that fails leaves the rules that were there
+OPENBC_BLOCK=not-a-network sh /t/firewall.sh apply 2>/dev/null && r=no || r=yes; check $r "a bad setting was taken"
+closed
+
+# a first apply that fails leaves the containers cut off, not open
 sh /t/firewall.sh remove
 everything open
-[ "$(iptables -S | grep -c OPENBC)" = 0 ] || { echo "FAIL: remove leaves rules"; bad=1; }
+OPENBC_BLOCK=not-a-network sh /t/firewall.sh apply 2>/dev/null && r=no || r=yes; check $r "a bad setting was taken"
+everything shut
+try shut udp 203.0.113.2 7000
+
+# remove: ours gone, theirs as before
+iptables -F; iptables -X
+iptables -N DOCKER-USER; iptables -I FORWARD -j DOCKER-USER
+iptables -A DOCKER-USER -s 10.200.0.0/16 -j DROP
+iptables -A INPUT -p tcp --dport 9999 -j ACCEPT
+apply
+sh /t/firewall.sh remove
+everything open
+iptables-save | grep '^-A' | sort > /run/after
+diff /run/before /run/after && r=yes || r=no; check $r "somebody else's rules are not as before"
+[ ! -e /run/units/openbc-firewall.service ] && r=yes || r=no; check $r "remove leaves the unit"
+
 [ $bad = 0 ] && echo "firewall: all passed"
 exit $bad

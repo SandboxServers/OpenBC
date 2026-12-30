@@ -17,6 +17,6 @@ RUN useradd --uid 10801 --no-create-home --shell /usr/sbin/nologin openbc \
 COPY --from=build /src/build/openbc-server /src/build/openbc-bot /src/build/openbc-probe /src/build/openbc-logkeep /opt/openbc/
 COPY --from=build /src/data /opt/openbc/data
 COPY --from=build /src/manifests /opt/openbc/manifests
-COPY --from=build --chmod=755 /src/deploy/public-servers/entrypoint.sh /opt/openbc/entrypoint.sh
+COPY --from=build --chmod=755 /src/deploy/public-servers/entrypoint.sh /src/deploy/public-servers/health.sh /opt/openbc/
 USER openbc
 ENTRYPOINT ["/opt/openbc/entrypoint.sh"]

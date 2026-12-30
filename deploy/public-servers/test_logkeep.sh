@@ -41,6 +41,15 @@ pid=$!
 sleep 1; kill -TERM $pid; wait $pid || fail "not a clean stop"
 grep -q told-to-stop "$t/log"/openbc-* || fail "SIGTERM did not reach the program"
 
+# An end nobody asked for is counted, a stop on request is not.
+rm -f "$t/log/restarts.txt"
+"$t/keep" "$t/log" "$t/fifo" -- /bin/sh -c 'kill -KILL $$' 2>/dev/null || true
+"$t/keep" "$t/log" "$t/fifo" -- /bin/sh -c 'trap "exit 0" TERM; while :; do sleep 0.1; done' &
+pid=$!
+sleep 1; kill -TERM $pid; wait $pid || fail "not a clean stop"
+[ "$(grep -c ' ended ' "$t/log/restarts.txt")" = 1 ] || fail "ends counted: $(cat "$t/log/restarts.txt")"
+grep -q ' ended 137$' "$t/log/restarts.txt" || fail "the status is not told"
+
 # A setting that is no number stops it, rather than keeping logs without a limit.
 if OPENBC_LOG_DAYS=forever "$t/keep" "$t/log" "$t/fifo" -- /bin/true 2>/dev/null; then fail "took forever"; fi
 echo "logkeep: all passed"

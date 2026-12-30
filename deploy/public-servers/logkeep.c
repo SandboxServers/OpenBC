@@ -8,7 +8,9 @@
  * at a tenth of the size limit. Settings:
  *   OPENBC_LOG_DAYS  a day's files are deleted when the day is this many days back (30)
  *   OPENBC_LOG_MB    all files together; the oldest go first (1024)
- * SIGTERM and SIGINT go on to the program, and this ends with the program's exit status. */
+ * SIGTERM and SIGINT go on to the program, and this ends with the program's exit status.
+ * A program that ends without having been told to is counted: a line in <folder>/restarts.txt,
+ * which holds a time and a status only and is kept. */
 #define _POSIX_C_SOURCE 200809L
 
 #include <dirent.h>
@@ -29,10 +31,11 @@
 #define NAME_LEN 24     /* openbc-YYYYMMDD-NNNN.log */
 #define MOST 4096
 
-static volatile sig_atomic_t g_child;
+static volatile sig_atomic_t g_child, g_told;
 
 static void pass_on(int sig)
 {
+    g_told = 1;
     if (g_child > 0) kill((pid_t)g_child, sig);
 }
 
@@ -96,6 +99,20 @@ static void sweep(const char *folder, long days, long long all, long long room)
         snprintf(path, sizeof(path), "%s/%.*s", folder, NAME_LEN, names[i]);
         if (unlink(path) == 0) total -= size[i];
     }
+}
+
+static void count_the_end(const char *folder, int code)
+{
+    char path[PATH_MAX], when[32];
+    const time_t now = time(NULL);
+    struct tm t;
+    gmtime_r(&now, &t);
+    strftime(when, sizeof(when), "%Y-%m-%dT%H:%M:%SZ", &t);
+    snprintf(path, sizeof(path), "%s/restarts.txt", folder);
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "%s ended %d\n", when, code);
+    fclose(f);
 }
 
 typedef struct {
@@ -218,6 +235,7 @@ int main(int argc, char **argv)
         }
     }
     const int code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+    if (!g_told) count_the_end(k.folder, code);
     if (code) fprintf(stderr, "openbc-logkeep: the server ended with %d; see the log files\n", code);
     return code;
 }

@@ -75,14 +75,21 @@ An ordinary user, a read-only root, no capabilities, no new privileges, 256 MB, 
 processor, 64 processes. Each can write its log volume and 8 MB of memory. The servers are
 on a Docker network of their own and cannot reach each other.
 
-Docker alone does not keep them off the host's networks. **Run as root on the host, and again
-after every reboot:**
+Docker alone does not keep them off the host's networks. **Run as root on the host, once:**
 
     sh firewall.sh apply
 
 It lets them reach the internet and, if set, the telemetry, and nothing on a private network
 or on the host. Set `OPENBC_BLOCK` in `firewall.env` to any public ranges of the same site,
 and `OPENBC_TELEMETRY=<address>:<port>`.
+
+`apply` also installs `openbc-firewall.service`, which sets the rules at every boot before Docker
+starts, from its own copy in `/etc/openbc-firewall`; run `apply` again after changing a setting.
+There is no moment without rules: the new ones replace the old in one step, and what fails on
+the way leaves the containers cut off or with the rules they had. `sh firewall.sh remove` takes
+rules and unit away. It adds two chains, `OPENBC-OUT` and `OPENBC-HOST`, and a jump into each
+for the servers' own subnet; on a host that runs other services, compare `iptables-save` before
+and after.
 
 ## Updating, and going back
 
@@ -96,9 +103,11 @@ and `OPENBC_TELEMETRY=<address>:<port>`.
 
 ## Health
 
-Every 30 s each server is asked what a server browser asks (`openbc-probe`). A server that
-crashes is started again. One that stops answering without ending shows as `unhealthy` and is
-not restarted by itself.
+Every 30 s each server is asked what a server browser asks. A server that crashes is started
+again. One that has not answered three times running is ended by the health check and started
+again, about a minute and a half after it stopped answering.
+
+    sh status.sh      # per server: health, ends nobody asked for, and how many were hangs
 
 ## Tests
 
