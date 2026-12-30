@@ -189,6 +189,15 @@ static void process_data_section(toml_table_t *root, obc_server_cfg_t *cfg)
         free(value.u.s);
     }
 
+    value = toml_table_string(data, "scripts");
+    if (value.ok) {
+        str_copy(cfg->scripts, sizeof(cfg->scripts), value.u.s);
+        free(value.u.s);
+    }
+
+    value = toml_table_bool(data, "allow_unknown_scripts");
+    if (value.ok) cfg->allow_unknown_scripts = value.u.b;
+
     toml_array_t *packs = toml_table_array(data, "mod_packs");
     if (!packs) return;
 
@@ -388,6 +397,7 @@ static const known_key_t KEYS[] = {
     { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
     { "game", "mode_file", KEY_TEXT },
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
+    { "data", "scripts", KEY_TEXT }, { "data", "allow_unknown_scripts", KEY_BOOL },
     { "data", "mod_packs", KEY_LIST },
     { "gamespy", "enabled", KEY_BOOL }, { "gamespy", "lan_discovery", KEY_BOOL },
     { "gamespy", "public", KEY_BOOL },

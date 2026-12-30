@@ -76,6 +76,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `round.end` | server | a round ended | reason |
 | `round.start` | server | the next round began | |
 | `score.part` | server | a player's share of a kill | damage done, score |
+| `script.files` | server | the server began with --scripts | the mod, how many script files were checked, how many are not known |
 | `server.start` | server | the server began | its settings |
 | `server.stop` | server | the server ends | |
 | `shield.absorb` | server | a shield facing took damage | facing, absorbed, left |
