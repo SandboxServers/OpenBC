@@ -37819,6 +37819,9 @@
   "namedpaths": [
    {
     "version": 1,
+   "players": ["Alpha"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is graded.",
     "about": "A third player fires dual and quad volleys past two others at a ship well off its bow: each records where every torpedo is, ten times a second. Not graded.",
     "setup": {
      "mission": "Mission1",
