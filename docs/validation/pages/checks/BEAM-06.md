@@ -1,4 +1,4 @@
-# BEAM-06: Low-power phasers damage an unshielded hull as on the original, aimed at a lone part or the hull too. The expected result fits only a host's own ships.
+# BEAM-06: Low-power phasers damage an unshielded hull as on the original, aimed at a lone part or the hull too. The lone-part and hull pairs were flown undrawn.
 
 [All checks](../README.md) > [Phasers and bank behavior](../categories/phasers-and-bank-behavior.md) > BEAM-06
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 3 of the 12 runs listed here (scene lowalone) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 and 4): at low power the hull of the original loses health all the same (93.3 percent after the burst in both runs where the shields were down), where ours lost none; its host stores a remote player's level and never sets the banks (PhaserSystem.cpp#L462). Ours now spares no hull: three runs gave 93.3 and the engine 73.7, against 93.3 and 73.3 to 74.1. The expected result of this check is what the engine does for the host's own ships, which a dedicated server has none of. To do: a part with nothing else in reach. Scene lowphasers 5, nine pairs on next2 322a169, shields up and down: all matched. To do: the beam aimed at bare hull Scene lowalone (30 December, three pairs, tags UJ, a Sovereign without shields): low-power beams aimed at an aft tractor with no other system in reach, then at the hull; 3 of 3 matched.
+Aimed at the impulse engine of a Sovereign without shields (scene lowphasers 3 and 4): at low power the hull of the original loses health all the same (93.3 percent after the burst in both runs where the shields were down), where ours lost none; its host stores a remote player's level and never sets the banks (PhaserSystem.cpp#L462). Ours now spares no hull: three runs gave 93.3 and the engine 73.7, against 93.3 and 73.3 to 74.1. The expected result of this check was then what the engine does for the host's own ships, which a dedicated server has none of; it has since been rewritten for a dedicated server. To do: a part with nothing else in reach. Scene lowphasers 5, nine pairs on next2 322a169, shields up and down: all matched. To do: the beam aimed at bare hull Scene lowalone (30 December, three pairs, tags UJ, a Sovereign without shields): low-power beams aimed at an aft tractor with no other system in reach, then at the hull; 3 of 3 matched, flown undrawn. In all six runs the burst hit: the aft tractor went to 0 and the hull to about 92 percent.
 
 **Finding:** fixed
 

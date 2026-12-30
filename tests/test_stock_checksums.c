@@ -1,3 +1,4 @@
+/* ports: 29890-29899 */
 /*
  * A stock client's own answers to the script checks, played back to our
  * manifest and to a live server.

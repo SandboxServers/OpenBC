@@ -1,3 +1,4 @@
+/* ports: 22101 */
 /* The launcher for the stock client (tools/steady_clock): a program started by it
  * sees clocks that begin near zero and run at the right speed, and with
  * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's

@@ -864,6 +864,35 @@ class Reading(unittest.TestCase):
         self.assertEqual(flights.next_up(jobs, 0, {}), set())                   # a machine for drawn fights only
         self.assertEqual(len(flights.next_up(jobs, 9, {}, 1)), 4)
 
+    def test_a_flight_that_has_ended_is_not_flying_until_its_recording_is_here(self):
+        now = time.time()
+        told = {'fly': {'stage': 'flying', 'since': now - 9000}, 'pack': {'stage': 'packing', 'since': now - 60},
+                'wait': {'stage': 'waiting', 'since': now - 4000}, 'send': {'stage': 'sending', 'since': now - 60, 'sent': 30, 'bytes': 120},
+                'held': {'stage': 'held', 'why': 'the disk is full'}, 'old': None, 'odd': {'stage': 'dancing'}, 'new': 'flying'}
+        jobs = [{'id': f'{k}-0', 'name': k, 'state': 'leased', 'runner': 'scene', 'scene': 's', 'server': 'ours', 'machine': 'alpha', 'owner': 'me', 'build': 'b',
+                 'submitted': now - 9100, 'started': now - (60 if k == 'new' else 9000), **({'stage': v} if v else {})} for k, v in told.items()]
+        with tempfile.TemporaryDirectory() as d:
+            c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
+            with open(os.path.join(d, 'status.json'), 'w', encoding='utf-8') as f:
+                json.dump({'written': now, 'machines': {'alpha': {'info': {'slots': 4}}}, 'jobs': jobs, 'room': {'drive': 'X:', 'free gb': 9, 'state': 'stop'}}, f)
+            got = flights.Flights(c).look({}, [])
+            farm = machines.farm(c)
+        machine = farm['machines'][0]
+        self.assertIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': farm}, now)])
+        self.assertNotIn('farm:room', [a['key'] for a in alarms.of_machines({'farm': dict(farm, room=None)}, now)])
+        by = {j['name']: j for q in got['queues'] for j in q['jobs']}
+        self.assertEqual({k: j['state'] for k, j in by.items()}, {'fly': 'run', 'pack': 'home', 'wait': 'home', 'send': 'home', 'held': 'home',
+                                                                  'old': 'late', 'odd': 'late', 'new': 'run'})
+        self.assertEqual({k for k, j in by.items() if j.get('stuck')}, {'wait', 'held'})
+        self.assertEqual((by['send']['part'], by['held']['note'], by['held']['here']), (.25, 'the disk is full', None))
+        self.assertAlmostEqual(by['pack']['elapsed'], 8940, delta=2)                # as long as the flight was, not the way home
+        self.assertEqual((machine['flying'], machine['next'], machine['home']), (4, 0, 4))     # those on their way hold no seat
+        self.assertEqual({a['key'] for a in alarms.of_flights({'flights': got, 'farm': {'written': now, 'machines': []}}, now)},
+                         {'stuck:fly', 'stuck:old', 'stuck:odd', 'home:wait', 'home:held'})
+        self.assertNotIn('disk', json.dumps(web.public({'flights': got})))          # a machine's own words are for those signed in
+        self.assertEqual(flights.way_home({'state': 'leased', 'stage': {'stage': 'sending', 'since': 'x', 'sent': 5, 'bytes': 0}}, now),
+                         {'stage': 'sending', 'here': None, 'part': None, 'stuck': False})
+
     def test_a_drawn_fight_takes_no_seat_of_the_others(self):
         jobs = [{'id': i, 'state': 'leased', 'runner': 'scene', 'started': n} for n, i in enumerate('abcd')]
         self.assertEqual(flights.next_up(jobs[:2], 1, {'a': False, 'b': True}), set())      # one of each: both fly
@@ -884,7 +913,7 @@ class Reading(unittest.TestCase):
             c = config.Config({'shared': d, 'farm': d, 'state': d, 'trees': d, 'networks': []})
             os.makedirs(os.path.join(d, 'slots'))
             jobs = [{'id': f'a-{i}', 'name': f'x{i}', 'state': 'leased', 'runner': 'bots' if i > 2 else 'scene', 'scene': 'ram', 'server': 'ours',
-                     'machine': 'this-pc', 'started': i, 'speed': 1} for i in range(5)]
+                     'machine': 'this-pc', 'started': time.time() - 10 + i, 'speed': 1} for i in range(5)]
             for name, what in (('status.json', {'machines': {'this-pc': {'info': {'slots': 2}}}, 'jobs': jobs}),
                                ('queue.json', {j['id']: dict(j, job={'draw': False}) for j in jobs})):
                 with open(os.path.join(d, name), 'w') as f:
@@ -1244,7 +1273,7 @@ class Telemetry(unittest.TestCase):
                 if 'store_forecast' in q or 'lost_by_session' in q:
                     raise urllib.error.HTTPError('http://store.invalid', code, 'no', {}, None)
                 row = {'room_bytes': '5', 'ours_bytes': '99', 'cap_bytes': '100', 'stopped': 1, 'over_cap': 0, 'kept': '0', 'damaged': '0', 'checked': 0}
-                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED, telemetry.TALLY) else [row]}).encode())
+                return io.BytesIO(json.dumps({'data': [] if q in (telemetry.SENDERS, telemetry.FILED, telemetry.TALLY, telemetry.WATCH, telemetry.LACKING) else [row]}).encode())
             return answer
         got = telemetry.look(self.path, ask(404))
         self.assertIsNone(got['hours_left'])
@@ -1262,7 +1291,9 @@ class Telemetry(unittest.TestCase):
         answers = {telemetry.SENDERS: [sender('good'), sender('torn', missing='26'), sender('torn'),
                                        sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
                    telemetry.LOST: [], telemetry.FILED: [], telemetry.GROWTH: [{'ours_bytes': '1', 'days_of_room': None}], telemetry.KEPT: [{'kept': '2', 'damaged': '1', 'checked': 50}],
-                   telemetry.TALLY: [{'state': 4, 'runs': '5700'}, {'state': 1, 'runs': '7'}]}
+                   telemetry.TALLY: [{'state': 4, 'runs': '5700', 'newest': 95}, {'state': 1, 'runs': '7', 'newest': 40}],
+                   telemetry.WATCH: [sender('flying', ended=0, connected=1, missing='3', buffer=0.9), sender('gone', ended=0)],
+                   telemetry.LACKING: [{'run': 'torn', 'source': 'bot', 'told': '200', 'missing': '26', 'lost': '0', 'away': '26', 'last': 90}]}
 
         def ask(request, timeout):
             got = answers[request.data.decode()]
@@ -1278,9 +1309,16 @@ class Telemetry(unittest.TestCase):
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
         self.assertEqual([a['key'] for a in alarms.of_sending({'sending': got}, 9999)], ['sending:kept', 'sending:unchecked', 'sending:buffer'])
         self.assertEqual(list(alarms.of_sending({}, 0)), [])
+        # The list for the page is full of old flights with holes: neither the alarms nor the newest word go by it.
+        answers[telemetry.SENDERS] = [sender(f'old{i}', missing='9', last=5) for i in range(telemetry.SHOWN)]
+        full = telemetry.health(self.path, ask)
+        self.assertEqual([a['key'] for a in alarms.of_sending({'sending': full}, 100)], ['sending:kept', 'sending:silent', 'sending:lost', 'sending:buffer'])
+        self.assertEqual((full['newest'], full['runs'][0]['last']), (95, 5))
+        answers[telemetry.TALLY] = []
+        self.assertIsNone(telemetry.health(self.path, ask)['newest'])
         answers[telemetry.KEPT] = None                                      # one question too big for the store: the rest is told
         got = telemetry.health(self.path, ask)
-        self.assertEqual((got['kept'], got['damaged'], len(got['runs'])), (None, None, 4))
+        self.assertEqual((got['kept'], got['damaged'], len(got['runs'])), (None, None, telemetry.SHOWN))
         self.assertIn('sending:kept', [a['key'] for a in alarms.of_sending({'sending': got}, 100)])
 
     def test_rows_lost_and_rows_not_arrived_are_two_things(self):
@@ -1300,7 +1338,7 @@ class Telemetry(unittest.TestCase):
 
         def keys(now):
             runs = [{'run': p['run'], 'last': p['last'], 'senders': [dict(p, state=telemetry.state_of(p))]} for p in senders]
-            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'lost': telemetry.losses(senders, told)}}, now)]
+            return [a['key'] for a in alarms.of_sending({'sending': {'runs': runs, 'watch': [p for r in runs for p in r['senders']], 'lost': telemetry.losses(senders, told)}}, now)]
         self.assertEqual((keys(100), keys(9999)), (['sending:lost'], []))
         senders[-1]['ahead'] = 4500                                    # it cannot be known whether it still sends
         self.assertEqual(keys(9999), ['sending:clock'])
@@ -1990,8 +2028,10 @@ class Designs(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
-        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ')]
-        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
+        script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
+                                                                                            'const det = ', 'const plural = ', 'const modTag = ', 'const ON_WAY = ', 'const homeOf = ')]
+        script += [text[text.index('const homeLines = '):].split('\n};\n')[0] + '\n};']
+        script += [text[text.index(start):].split('\n}\n')[0] + '\n}' for start in ('function dur(', 'function cells(', 'function seatsOf(', 'function stuckLines(', 'function capPanel(')]
         script.append("""
             const now = () => 1000, spark = () => '', btn = () => '', panel = (a, b, c, body) => body;
             const job = (state, kind, more) => ({name: 'x', state, kind, machine: 'this-pc', ...more});
@@ -2003,10 +2043,17 @@ class Designs(unittest.TestCase):
             show([pc], [job('run', 'drawn'), job('wait', 'headless', {note: 'next there'}), job('wait', 'headless')]);
             show([far], [job('run', 'drawn')]);
             show([far], []);
-            show(null, []);""")
+            show(null, []);
+            const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
+            show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
+            console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
         said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
-        self.assertEqual([x.strip() for x in said.strip().split('\n')],
-                         ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19'])
+        *said, words = said.strip().split('\n')
+        self.assertEqual([x.strip() for x in said],
+                         ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
+                          'alpha 1/10 1 ended, recording on its way, 1 should be over'])       # neither holds a seat as flying
+        self.assertIn('|1|flying|2|ended or overdue, recording not here|', words)
+        self.assertIn('its recording is being sent, 25 % there', words)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_fights_that_cannot_start_are_told_by_cause(self):

@@ -162,12 +162,114 @@ def test_who_is_turned_away():
     assert stock_controls.turned_away({"do": "join Gamma"}, {"answer": "not let in"})
     assert not stock_controls.turned_away(rule, {"answer": "got in"})
     assert not stock_controls.turned_away({"do": "kill Beta"}, {"answer": "not let in"})
-    # A newcomer who never flies is not "joined".
-    housemate = stock_controls.scenes.SCENES["housemate"][0]
-    said = [{"what": r["do"], "answer": r["answer"]} for r in housemate["steps"]]
-    said[1]["answer"] = "not let in"
-    why = stock_controls.invalid(said, housemate)
-    assert not why or "not carried out" not in why, why
+
+
+def test_a_refusal_is_a_run_that_can_be_graded():
+    """A whole run in which somebody is turned away: graded, without a screen for them."""
+    for name, what in (("killback", "return Beta"), ("housemate", "join Gamma")):
+        scene, steps = stock_controls.scenes.SCENES[name][0], play(name)
+        at = next(i for i, r in enumerate(scene["steps"]) if r["do"] == what)
+        steps[at]["answer"] = "not let in"
+        if what == "return Beta":           # no screen of Beta's from then on
+            for step in steps[at:]:
+                step.pop("beta", None)
+        assert stock_controls.invalid(steps, scene) is None, stock_controls.invalid(steps, scene)
+        # without the exemption it is an order gone wrong
+        with mock.patch.object(stock_controls, "turned_away", lambda *a: False):
+            assert stock_controls.invalid(steps, scene)
+
+
+def test_runs_are_compared_by_who_all_of_them_had():
+    scene, let_in = stock_controls.scenes.SCENES["killback"][0], play("killback")
+    refused = copy.deepcopy(let_in)
+    refused[2]["answer"] = "not let in"
+    for step in refused[2:]:
+        step.pop("beta", None)
+    there = stock_controls.compared(scene, [let_in, refused])
+    assert [sorted(t) for t in there] == [["Alpha", "Beta"], ["Alpha"], ["Alpha"], ["Alpha"]]
+    assert all("beta" not in step for step in stock_controls.only(let_in, there)[1:])
+    assert "beta" in let_in[2], "the run itself is not changed"
+
+
+def stopper(on_signal):
+    """A program that stands in for our server: it goes when asked, or does not."""
+    code = ("import signal, sys, time\n"
+            "s = getattr(signal, 'SIGBREAK', signal.SIGTERM)\n"
+            f"signal.signal(s, {on_signal})\n"
+            "print('ready', flush=True)\n"
+            "while True: time.sleep(0.05)\n")
+    # started as the runner starts our server, by the name it gives it
+    program = stock_controls.start_program([sys.executable, "-c", code], "openbc-server.exe",
+                                           stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    assert program.stdout.readline().strip() == b"ready"
+    return program
+
+
+def assert_asked(program):
+    """Gone of its own accord. Under Wine the runner does not ask, and kills."""
+    if stock_controls.under_wine():
+        assert program.how == "killed" and program.poll() is not None, program.how
+    else:
+        assert program.how == "asked" and program.returncode == 0, (program.how,
+                                                                    program.returncode)
+
+
+def test_our_server_goes_when_asked():
+    program = stopper("lambda *a: sys.exit(0)")
+    stock_controls.end(program, 10)
+    program.stdout.close()
+    assert_asked(program)
+
+
+def test_a_server_that_waits_is_asked_again():
+    """As ours does for goodbyes from games that are closed: the second ask ends the wait."""
+    program = stopper("lambda *a, seen=[]: sys.exit(0) if seen else seen.append(1)")
+    stock_controls.end(program, 10)
+    program.stdout.close()
+    assert_asked(program)
+
+
+def test_a_server_that_does_not_go_is_killed():
+    program = stopper("signal.SIG_IGN")
+    stock_controls.end(program, 0.5)
+    program.stdout.close()
+    assert program.how == "killed" and program.poll() is not None, program.how
+
+
+def test_captains_behind_a_launcher():
+    server = [(2, 1, b"openbc-server.exe"), (3, 2, b"openbc-bot.exe")]
+    other = [(8, 7, b"openbc-server.exe"), (9, 8, b"openbc-bot.exe")]
+    assert stock_controls.captains_of(server + other, 2) == [3]     # the server itself
+    assert stock_controls.captains_of(server + other, 1) == [3]     # its launcher
+    assert stock_controls.captains_of(server + other, 5) == []
+
+
+def test_no_list_of_processes_is_no_freeze():
+    import stock_door
+
+    class Kernel:
+        def __init__(self, shot, first):
+            self.shot, self.first, self.closed = shot, first, []
+
+        def CreateToolhelp32Snapshot(self, *a):
+            return self.shot
+
+        def Process32FirstW(self, *a):
+            return self.first
+
+        def Process32NextW(self, *a):
+            return 0
+
+        def CloseHandle(self, h):
+            self.closed.append(h)
+
+    for kernel in (Kernel(None, 1), Kernel(5, 0)):
+        try:
+            stock_door.family(1, kernel)
+        except SystemExit:
+            assert kernel.closed == ([5] if kernel.shot else [])
+        else:
+            raise AssertionError("an unlisted family was taken for whole")
 
 
 def test_the_round_is_on_only_when_flying():
@@ -1438,6 +1540,13 @@ def checks(verdicts, by_scene):
     test_ghost_place()
     test_server_rounds()
     test_who_is_turned_away()
+    test_a_refusal_is_a_run_that_can_be_graded()
+    test_runs_are_compared_by_who_all_of_them_had()
+    test_captains_behind_a_launcher()
+    test_our_server_goes_when_asked()
+    test_a_server_that_waits_is_asked_again()
+    test_a_server_that_does_not_go_is_killed()
+    test_no_list_of_processes_is_no_freeze()
     test_the_round_is_on_only_when_flying()
     test_who_is_killed_is_not_there_until_back()
     test_a_game_is_stopped_whole_or_not_at_all()

@@ -1,3 +1,4 @@
+/* ports: 29980-29981 */
 /* The headless bot: the messages it builds, how it moves, and a live game in
  * which another player rams it. */
 

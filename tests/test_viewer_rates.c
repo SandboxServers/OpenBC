@@ -1,3 +1,4 @@
+/* ports: 29988 */
 /* How often is a player told of a ship, and is what the player then sees right?
  *
  * As on the original server: ten times a second for one's own ship and for ships within
@@ -340,11 +341,134 @@ static bool spawn(int i, int species, f32 x, const char *star_system)
     return len > 0 && test_client_send_reliable(&g_lab.c[i], msg, len);
 }
 
+/* Ten seconds of updates, as the server could send them: a busy build machine stands
+ * still for part of them, and what the server missed it does not send afterwards. Only
+ * its own log excuses that, by the ticks it says came late; ticks under 100 ms apart
+ * miss no tenth of a second. */
+#define VR_WINDOW_MS    10000
+#define VR_STOOD_MOST   (VR_WINDOW_MS / 2)  /* more, and nothing has been measured */
+#define VR_RECORD_MS    500                 /* the server writes of a late tick after it */
+#define VR_TRIES        3
+
+static struct {
+    int  stood_ms;
+    int  updates[VR_CLIENTS][VR_CLIENTS], health[VR_CLIENTS][VR_CLIENTS];
+} g_window;
+
+static long log_length(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    long size = 0;
+    if (!f) return 0;
+    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
+    fclose(f);
+    return size;
+}
+
+/* A line's time on the server's clock, ms since its log began; -1 if it has none. */
+static long stamp_ms(const char *line)
+{
+    unsigned h, m, s, ms;
+    if (sscanf(line, "[%u:%u:%u.%u]", &h, &m, &s, &ms) != 4) return -1;
+    return (long)(((h * 60u + m) * 60u + s) * 1000u + ms);
+}
+
+/* How far this program's clock is ahead of the server's: now, less the last time in its
+ * log. Lines are written a little after their time, so the least seen is the nearest. */
+static long clock_ahead(const char *path)
+{
+    char line[512];
+    long last = -1;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0x7FFFFFFF;
+    if (fseek(f, -65536L, SEEK_END) != 0) fseek(f, 0, SEEK_SET);
+    while (fgets(line, sizeof(line), f))
+        if (stamp_ms(line) >= 0) last = stamp_ms(line);
+    fclose(f);
+    return last < 0 ? 0x7FFFFFFF : (long)bc_ms_now() - last;
+}
+
+/* How long the server says it stood still between two times of its clock: of each late
+ * tick, the part that lies between them. Read from after: the file holds earlier servers'
+ * lines too, whose clocks began at nothing as well. */
+static int stood_still_ms(const char *path, long after, long from, long to)
+{
+    char line[512];
+    int stood = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    if (after > 0) fseek(f, after, SEEK_SET);
+    while (fgets(line, sizeof(line), f)) {
+        const char *said = strstr(line, "Late tick: ");
+        const long at = stamp_ms(line);
+        unsigned ms = 0;
+        if (!said || at < 0 || sscanf(said, "Late tick: %u ms", &ms) != 1) continue;
+        const long began = at - (long)ms > from ? at - (long)ms : from;
+        const long within = (at < to ? at : to) - began - (long)(VR_TICK * 1000.0f);
+        if (within > 0) stood += (int)within;
+    }
+    fclose(f);
+    return stood;
+}
+
+/* Counts ten seconds into g_window, and again if the server stood still for too much
+ * of them to say anything: a burst on a build machine passes. False if none of the
+ * tries says anything. */
+static bool count_ten_seconds(void)
+{
+    char log[64];
+    snprintf(log, sizeof(log), "server_test_%u%s.log", (unsigned)VR_PORT, test_part_tag());
+    for (int try = 0; try < VR_TRIES; try++) {
+        long ahead = clock_ahead(log), seen;
+        memset(g_lab.updates, 0, sizeof(g_lab.updates));
+        memset(g_lab.health, 0, sizeof(g_lab.health));
+        const long after = log_length(log);
+        const long from = (long)bc_ms_now();
+        pump(VR_WINDOW_MS);
+        const long to = (long)bc_ms_now();
+        memcpy(g_window.updates, g_lab.updates, sizeof(g_window.updates));
+        memcpy(g_window.health, g_lab.health, sizeof(g_window.health));
+        if ((seen = clock_ahead(log)) < ahead) ahead = seen;
+        pump(VR_RECORD_MS);             /* a late tick at the end is written after it */
+        if ((seen = clock_ahead(log)) < ahead) ahead = seen;
+        g_window.stood_ms = stood_still_ms(log, after, from - ahead, to - ahead);
+        if (g_window.stood_ms <= VR_STOOD_MOST) return true;
+        printf("\n    the server stood still %d ms of %d\n    ", g_window.stood_ms,
+               VR_WINDOW_MS);
+    }
+    return false;
+}
+
 static bool about(int count, int want)
 {
     int slack = want / 10 + 2;
-    if (abs(count - want) > slack) printf("\n    %d updates, want %d\n    ", count, want);
-    return abs(count - want) <= slack;
+    int ran = VR_WINDOW_MS - (g_window.stood_ms < VR_WINDOW_MS ? g_window.stood_ms
+                                                              : VR_WINDOW_MS);
+    int fewest = want * ran / VR_WINDOW_MS - slack;
+    bool ok = count >= fewest && count <= want + slack;
+    if (!ok)
+        printf("\n    %d updates, want %d to %d (the server stood still %d ms)\n    ",
+               count, fewest, want + slack, g_window.stood_ms);
+    return ok;
+}
+
+/* What excuses a count is only the standing still that lies inside it. */
+TEST(only_the_stalls_inside_the_count_are_excused)
+{
+    static const char log[] = "vr_late_ticks_test.log";
+    FILE *f = fopen(log, "wb");
+    ASSERT(f != NULL);
+    fputs("[00:00:01.000] [DEBUG] [tick] Late tick: 533 ms after the one before\n"  /* before */
+          "[00:00:02.200] [DEBUG] [tick] Late tick: 433 ms after the one before\n"  /* 200 in */
+          "[00:00:05.000] [DEBUG] [tick] Late tick: 1033 ms after the one before\n" /* all in */
+          "[01:00:00.000] [INFO ] [tick] Long tick: 900000 us\n"
+          "[00:00:12.100] [DEBUG] [tick] Late tick: 333 ms after the one before\n"  /* 233 in */
+          "[00:00:12.600] [DEBUG] [tick] Late tick: 433 ms after the one before\n", /* after */
+          f);
+    fclose(f);
+    const int stood = stood_still_ms(log, 0, 2000, 12000);
+    remove(log);
+    ASSERT_EQ_INT(stood, (200 - 33) + 1000 + (233 - 33));
 }
 
 TEST(a_server_keeps_these_rates)
@@ -373,17 +497,15 @@ TEST(a_server_keeps_these_rates)
         for (int s = 1; round > 0 && s < 3; s++)
             CHECK(spawn(s, VR_GALAXY, away[round][s - 1], "Multi1"));
         pump(500);
-        memset(g_lab.updates, 0, sizeof(g_lab.updates));
-        memset(g_lab.health, 0, sizeof(g_lab.health));
-        pump(10000);
-        CHECK(about(g_lab.updates[0][0], 100));
-        CHECK(about(g_lab.updates[0][1], want[round][0]));
-        CHECK(about(g_lab.updates[0][2], want[round][1]));
+        CHECK(count_ten_seconds());
+        CHECK(about(g_window.updates[0][0], 100));
+        CHECK(about(g_window.updates[0][1], want[round][0]));
+        CHECK(about(g_window.updates[0][2], want[round][1]));
         /* As the original's host: health has no pace of its own, another's ship
          * brings it with every update, near or far. */
-        CHECK(memcmp(g_lab.health, g_lab.updates, sizeof(g_lab.health)) == 0);
+        CHECK(memcmp(g_window.health, g_window.updates, sizeof(g_window.health)) == 0);
         /* Bob and Cat are 120 units apart: each hears of the other at the full rate. */
-        CHECK(about(g_lab.updates[1][2], 100) && about(g_lab.updates[2][1], 100));
+        CHECK(about(g_window.updates[1][2], 100) && about(g_window.updates[2][1], 100));
         CHECK(fabsf(rc_find_ship(&g_lab.w[0], ship_of(2))->pos[0] -
                     away[round][1]) < 0.1f);
     }
@@ -424,10 +546,9 @@ TEST(a_server_tells_a_modem_player_less_often)
     for (int i = 0; i < VR_CLIENTS; i++)
         CHECK(spawn(i, VR_GALAXY, 20.0f * (f32)i, "Multi1"));
     pump(500);
-    memset(g_lab.updates, 0, sizeof(g_lab.updates));
-    pump(10000);
-    CHECK(about(g_lab.updates[0][1], 100));
-    CHECK(about(g_lab.updates[modem][1], 80));
+    CHECK(count_ten_seconds());
+    CHECK(about(g_window.updates[0][1], 100));
+    CHECK(about(g_window.updates[modem][1], 80));
 cleanup:
     tc_new_player_bits = 0x20;
     for (int i = 0; i < VR_CLIENTS; i++)
@@ -447,6 +568,7 @@ TEST_MAIN_BEGIN()
     RUN(own_damage_shows_within_a_second);
     RUN(cloak_is_told_again_each_second);
     RUN(a_burning_ship_drifts_on);
+    RUN(only_the_stalls_inside_the_count_are_excused);
     RUN(a_server_keeps_these_rates);
     RUN(a_server_tells_a_modem_player_less_often);
 TEST_MAIN_END()

@@ -534,6 +534,24 @@ TEST(a_bank_recharges_by_the_clock_that_drained_it)
     ASSERT(waited > whole / 4 && waited < whole * 3 / 4);
 }
 
+/* Past the distance that does full damage, the original measures to the bubble the beam
+ * meets, not to the point aimed at inside it, so it does more. */
+TEST(falloff_is_measured_to_what_the_beam_meets)
+{
+    face_off(0, 150, 0);
+    f32 to_aim = fire(3.0f);
+    ASSERT(to_aim > 0.0f);
+    face_off(0, 150, 0);
+    bc_combat_phaser_reaches(&g_shooter, g_galaxy, &g_target, g_galaxy);
+    int bank = 0;
+    while (bank < BC_MAX_PHASER_BANKS && g_shooter.phaser_reach[bank] <= 0.0f) bank++;
+    ASSERT(bank < BC_MAX_PHASER_BANKS);
+    ASSERT(g_shooter.phaser_reach[bank] < 149.0f);
+    f32 to_surface = fire(3.0f);
+    ASSERT(to_surface > to_aim * 1.005f);
+    ASSERT(to_surface < to_aim * 1.15f);
+}
+
 TEST(firing_banks_do_not_recharge)
 {
     face_off(0, 30, 0);
@@ -862,4 +880,5 @@ TEST_MAIN_BEGIN()
     RUN(torpedoes_lead_a_target_that_speeds_up);
     RUN(torpedoes_do_not_fly_for_ever);
     RUN(torpedoes_leave_from_their_tube);
+    RUN(falloff_is_measured_to_what_the_beam_meets);
 TEST_MAIN_END()

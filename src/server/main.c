@@ -751,6 +751,26 @@ int main(int argc, char **argv)
         log_file_path = default_log;
     }
 
+    /* Before anything is loaded, and before the log's first word: a stop asked for
+     * while the server starts ends it as cleanly as any later one. */
+#ifdef _WIN32
+    /* Create shutdown synchronization event (manual reset, initially unsignaled) */
+    g_shutdown_done = CreateEvent(NULL, TRUE, FALSE, NULL);
+
+    /* Register CTRL+C handler */
+    SetConsoleCtrlHandler(console_handler, TRUE);
+#else
+    /* Register POSIX signal handlers */
+    signal(SIGINT,  posix_signal_handler);
+    signal(SIGTERM, posix_signal_handler);
+    /* A terminal that closes ends the server as Ctrl+C does; nohup's ignoring of it
+     * stands. A pipe that closed with the terminal must not end it before that. */
+    struct sigaction hangup;
+    if (sigaction(SIGHUP, NULL, &hangup) == 0 && hangup.sa_handler != SIG_IGN)
+        signal(SIGHUP, posix_signal_handler);
+    signal(SIGPIPE, SIG_IGN);
+#endif
+
     /* Initialize logging (before anything that uses LOG_*) */
     bc_log_init(log_level, log_file_path);
     char started[128];
@@ -1204,24 +1224,6 @@ int main(int argc, char **argv)
     if (unchecked_and_listed)
         LOG_WARN("init", "%s", unchecked_and_listed);
 
-#ifdef _WIN32
-    /* Create shutdown synchronization event (manual reset, initially unsignaled) */
-    g_shutdown_done = CreateEvent(NULL, TRUE, FALSE, NULL);
-
-    /* Register CTRL+C handler */
-    SetConsoleCtrlHandler(console_handler, TRUE);
-#else
-    /* Register POSIX signal handlers */
-    signal(SIGINT,  posix_signal_handler);
-    signal(SIGTERM, posix_signal_handler);
-    /* A terminal that closes ends the server as Ctrl+C does; nohup's ignoring of it
-     * stands. A pipe that closed with the terminal must not end it before that. */
-    struct sigaction hangup;
-    if (sigaction(SIGHUP, NULL, &hangup) == 0 && hangup.sa_handler != SIG_IGN)
-        signal(SIGHUP, posix_signal_handler);
-    signal(SIGPIPE, SIG_IGN);
-#endif
-
     /* Startup banner (raw printf, not a log message) */
     printf("OpenBC Server " SERVER_VERSION " (%s)\n", build_name());
     printf("Listening on port %u (%d max players)\n", port, g_info.maxplayers);
@@ -1289,6 +1291,8 @@ int main(int argc, char **argv)
             bc_peers_remove(&g_peers, i);
         }
     }
+
+    LOG_INFO("init", "Listening on port %u", port);
 
     /* Main loop -- 33ms tick (~30 Hz).
      * Stock BC dedi runs an unbounded busy loop at thousands of FPS.

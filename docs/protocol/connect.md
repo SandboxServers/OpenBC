@@ -112,6 +112,15 @@ new one goes through admission (subject to the 2-second rule, so the second or t
 repeat and is only acknowledged. Tests: `player_who_comes_again_replaces_the_old_one` in
 [`test_server_door.c`](../../tests/test_server_door.c).
 
+A game that is started again comes from a **new port**. Its old seat is its own if it was sent from the same address,
+said the same address of its own, has been silent for 15 seconds and has the **same name**, written the same way (as a kept score is). Then the old
+player leaves as anybody does, before the newcomer is there, and the score goes with the name; the ship doesn't. A
+player who is talking, or has another name, is never touched. The name comes only after the seat, so a full server
+that may be asked this way seats the newcomer one beyond the limit until the name is in, and sends them away as
+"server full" if it is another's. With every seat the server can have taken, it can't, and the old seat's 45 seconds
+run out. Tests: in [`test_server_door.c`](../../tests/test_server_door.c) and
+`a_silent_player_coming_back_leaves_before_they_arrive`.
+
 ## Checks
 
 [JOIN-01](../validation/pages/checks/JOIN-01.md), [JOIN-03](../validation/pages/checks/JOIN-03.md),
