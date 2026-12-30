@@ -21053,5 +21053,433 @@
  "placescaptains9": [{"version": 1, "about": "MOTION-09, ours only: one computer captain fights Alpha, who warps to another place of the system and later comes back. What the captain steers and fires at meanwhile.", "setup": {"mission": "Mission1", "map": 9, "captains": 1, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "limits": {}}, "players": ["Alpha"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "course Poseidon1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}, {"do": "course Poseidon2", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 30, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 30, "answer": "waited", "look": "", "events": []}]}],
  "placesleave": [{"version": 1, "about": "MOTION-09: Beta quits, then loses the connection, in mid-warp and comes back each time; then the round restarts while Beta is in mid-warp. Where the next ship is in each game.", "setup": {"mission": "Mission1", "map": 8, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "leave Beta", "watch": 10, "answer": "left", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "join Beta", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea2", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "drop Beta", "watch": 10, "answer": "gone", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "join Beta", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "beta alert 2", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Albirea1", "watch": 4, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 7, "answer": "done", "look": "", "events": []}, {"do": "restart", "watch": 15, "answer": "sent", "look": "", "events": []}, {"do": "wait", "watch": 25, "answer": "waited", "look": "", "events": []}, {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "fire primary 1", "watch": 6, "answer": "done", "look": "", "events": []}, {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "", "events": []}]}],
  "warpin8": [{"version": 1, "about": "MOTION-08: in-system warp on map 8 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 8, "Alpha": {"ship": 5, "at": "-600 400 -100", "team": 0}, "Beta": {"ship": 5, "at": "420 400 -100", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Albirea 3", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}],
- "warpin9": [{"version": 1, "about": "MOTION-08: in-system warp on map 9 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 9, "Alpha": {"ship": 5, "at": "-300 -1340 0", "team": 0}, "Beta": {"ship": 5, "at": "800 -1340 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Poseidon 2", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}]
+ "warpin9": [{"version": 1, "about": "MOTION-08: in-system warp on map 9 towards a ship beside the planet, the planet in the way; then to the planet itself.", "setup": {"mission": "Mission1", "map": 9, "Alpha": {"ship": 5, "at": "-300 -1340 0", "team": 0}, "Beta": {"ship": 5, "at": "800 -1340 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {"hull": 3.0, "shield": 5.0}, "tolerance_from": "The reading is where each game has the ships, and who is hurt.", "steps": [{"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}, {"do": "warp Beta", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta warp Alpha", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "warp Poseidon 2", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "warp off", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 8, "answer": "waited", "look": "", "events": []}]}],
+ "placesjoinback": [
+  {
+   "version": 1,
+   "about": "MOTION-09: Alpha is away in Albirea 1 when Beta joins; then Alpha comes back to Beta: does the late joiner see the ship rightly, and can both fire.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "join Beta",
+     "watch": 10,
+     "answer": "joined",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Albirea3",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta target Alpha",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta face Alpha",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "face Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ],
+ "placesrotate": [
+  {
+   "version": 1,
+   "about": "MOTION-09, ours only (the original has no rotation): the round ends with a change of map while Beta is in mid-warp, from map 8 to 9 and back.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 8,
+    "maps": "9,8",
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "players": [
+    "Alpha",
+    "Beta"
+   ],
+   "tolerance": {
+    "hull": 3.0,
+    "shield": 5.0
+   },
+   "tolerance_from": "The reading is where each game has the ships, and who is hurt.",
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 7,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 15,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 25,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "face Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Poseidon1",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 7,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 15,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 25,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta alert 2",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "face Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta course Albirea2",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "course Albirea2",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "warpbutton",
+     "watch": 30,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 8,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "target Beta",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "face Beta",
+     "watch": 3,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 6,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 4,
+     "answer": "done",
+     "look": "",
+     "events": []
+    }
+   ]
+  }
+ ]
 }
