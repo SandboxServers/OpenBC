@@ -2893,7 +2893,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
              * when the torpedo was fired as one of a group. */
             const bc_fired_t shot = { .bolt = false, .sounds = (ev.flags & 0x02) != 0,
                                      .weapon = ev.shooter_id,
-                                     .target = ev.has_target ? ev.target_id : 0 };
+                                     .target = ev.has_target ? ev.target_id : 0,
+                                     .at_ms = bc_ms_now() };
             bc_shot_fired(peer_slot, &shot, payload, payload_len);
         }
 
@@ -2978,7 +2979,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         {
             const bc_fired_t shot = { .bolt = true, .sounds = (ev.more_flags & 0x01) != 0,
                                      .weapon = ev.shooter_id,
-                                     .target = ev.has_target ? ev.target_id : 0 };
+                                     .target = ev.has_target ? ev.target_id : 0,
+                                     .at_ms = bc_ms_now() };
             bc_shot_fired(peer_slot, &shot, payload, payload_len);
         }
         if (!g_registry_loaded || !peer->has_ship) break;

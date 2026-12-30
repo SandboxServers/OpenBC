@@ -47,6 +47,7 @@ typedef struct {
     bool sounds;        /* the original's players hear it leave: see above */
     i32  weapon;        /* the cannon or tube */
     i32  target;        /* the ship it is aimed at, 0 = none */
+    u32  at_ms;         /* when it reached us, by bc_ms_now() */
 } bc_fired_t;
 void bc_shot_fired(int shooter_slot, const bc_fired_t *shot, const u8 *payload, int len);
 void bc_shot_over(const u8 *payload, int len);
