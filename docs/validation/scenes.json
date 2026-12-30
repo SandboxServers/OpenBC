@@ -18281,5 +18281,19 @@
     {"do": "join Gamma", "watch": 20, "answer": "not let in", "look": "players", "events": []},
     {"do": "do hold", "watch": 8, "answer": "ordered", "look": "players", "events": []}
    ]
+  }, {
+   "version": 2,
+   "menus": true,
+   "about": "A full server: Beta's game is killed and somebody of another name joins from the same address, 16 s after, so that the old seat is silent. Ours has to refuse by the name: a run in which a repeated connect key has them refused at the door does not count (fly with the games' clocks drawn apart). Nobody may lose a seat for them on ours.",
+   "setup": {"mission": "Mission1", "map": 1, "seats": 2, "gamma_from": "127.0.0.2", "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 40 0", "team": 1}, "Gamma": {"ship": 5, "at": "0 -40 0", "team": 1}, "limits": {}},
+   "players": ["Alpha", "Beta"],
+   "tolerance": {},
+   "tolerance_from": "Nothing is measured but whether they get in and what each is told.",
+   "steps": [
+    {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+    {"do": "kill Beta", "watch": 16, "answer": "killed", "look": "players", "events": []},
+    {"do": "join Gamma", "watch": 20, "answer": "not let in", "ours says": "is not a player of ours coming back", "look": "players", "events": []},
+    {"do": "do hold", "watch": 8, "answer": "ordered", "look": "players", "events": []}
+   ]
   }]
 }
