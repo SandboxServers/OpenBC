@@ -59777,7 +59777,8 @@
      "patience": 90
     },
     "players": [
-     "Alpha"
+     "Alpha",
+     "Beta"
     ],
     "tolerance": {},
     "tolerance_from": "Nothing is graded.",
