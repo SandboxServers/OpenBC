@@ -1589,9 +1589,16 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
         bc_vec3_t aim = shooter->phaser_aim;
         bc_vec3_t from = bc_combat_beam_start(shooter, cls, bank, bc_combat_ship_to_world(
             &g_peers.peers[target_slot].ship, aim));
+        f32 aimed = bc_vec3_dist(from, bc_combat_ship_to_world(
+            &g_peers.peers[target_slot].ship, aim));
         int slot = beam_meets(shooter_slot, target_slot, from, &aim);
+        /* The distance is that to the ship the beam really hurts. */
+        f32 damage = hits[bank];
+        if (slot >= 0 && slot != target_slot)
+            damage = bc_combat_phaser_carried(shooter, cls, bank, damage, aimed,
+                bc_vec3_dist(from, bc_combat_ship_to_world(&g_peers.peers[slot].ship, aim)));
         TEL("phaser.damage", shooter_slot, TEL_OTHER(slot), TEL_N("bank", bank),
-            TEL_N("wanted", target_slot), TEL_N("damage", hits[bank]),
+            TEL_N("wanted", target_slot), TEL_N("damage", damage),
             TEL_N("from_x", from.x), TEL_N("from_y", from.y), TEL_N("from_z", from.z),
             TEL_N("aim_x", aim.x), TEL_N("aim_y", aim.y), TEL_N("aim_z", aim.z),
             TEL_N("missed", slot < 0), TEL_S("why", g_beam_missed),
@@ -1600,7 +1607,7 @@ static void apply_phaser_hits(int shooter_slot, int target_slot,
             TEL_N("max_range", BC_PHASER_MAX_RANGE),
             TEL_N("charge", shooter->phaser_charge[bank]), TEL_N("level", shooter->phaser_level));
         if (slot < 0) continue;
-        apply_weapon_damage(shooter_slot, slot, hits[bank],
+        apply_weapon_damage(shooter_slot, slot, damage,
                             bc_combat_bank_hit_radius(cls, bank), from, aim, WEAPON_PHASERS,
                             past_shields[bank], NULL, 0);
     }

@@ -303,7 +303,6 @@ Transitions use a configurable timer (settable via `SetCloakTime()`). The timer 
 - Visual transparency ramps back
 - After reaching DECLOAKED state, shield re-enable is delayed by ShieldDelay
 - Shields begin recharging from their preserved HP only after re-enabling
-- If shield HP was 0 during cloak, it is reset to 1.0 HP on decloak
 
 ### Cloaking Prerequisites
 

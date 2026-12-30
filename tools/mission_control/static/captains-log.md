@@ -953,7 +953,7 @@ The manual got its first round of red ink, too: 28 corrections, some of them com
 
 > An idea waits for a decision: if your game crashes and you come straight back, a full server could let you in again after 15 seconds. Today it keeps your old seat for 45 and turns you away until then.
 
-## pr 261 | open | 2026-12-30T11:26Z | Read the label
+## pr 261 | merged | 2026-12-30T12:10Z | Read the label
 = Nothing changes in the game. Our test pages now say what they rest on, our tools stopped dropping things, and every command in the manual has been checked.
 
 A sickbay can have the best medicine in the quadrant. If the bottle has no label, nobody should drink it.
@@ -965,3 +965,50 @@ Then we went after the things that fall off the table at night. A test machine w
 Remember the red ink in the manual? We got tired of finding those mistakes by reading. Now a test takes every command the manual shows and checks that the program and its options exist. It found six more on its first day. Humbling, but that's what it's for.
 
 > Mission control had two labels of its own to fix. The page on data delivery said "in the last day" and saw only a small part of it: 135 flights of 5,839. And it now tells you when the newest flights haven't been loaded yet.
+
+## pr 262 | merged | 2026-12-30T13:16Z | Mind the distance
+= Phasers hit at full strength far away again. After a crash you're back in a full server much sooner, and somebody leaving can't trip up a player who is still loading.
+
+A phaser beam has a long way to go, and it gets weaker as it goes. That's as it should be. But how long is the way?
+
+The original measures to where the beam meets something: your shield, or your hull. Ours measured to the point it was aimed at, somewhere inside the ship. That's further, so the beam arrived too weak. At 90 units, about 16 km, it was 6 percent on a Sovereign and 11 on a Warbird. At half that distance there was nothing to notice. It had been like that since February. If your long shots felt a little tired: they were.
+
+Then the door again. Your game crashes in a full server, you start it up as fast as you can, and there's somebody in your chair. It's you. The server kept your old seat for 45 seconds and turned you away until then. Now it lets you back in after about 17, as long as you spell your name the same. Your score stays yours, and your old ship counts as lost. A seat whose player is still talking to the server is never touched. We tried it nine times, also with a stranger at the door and with two games on one computer, and everybody ended up where they belonged.
+
+And one more way to trip at the door. We mended the ships that appeared while you were loading. A player who leaves at that moment sets off the same fault. We first found it by reading the original's scripts. Then we had somebody leave at just the wrong moment, on purpose, again and again. Without the repair, 11 of 14 games froze. With it, none of 16. Now you hear about a leaver once you're in.
+
+If you run a server: a ship file that can't be read now stops the start, and the message says which one and why. Until now the server flew on without it, and that ship's shots reached nobody. And if you stop the server while it's still loading, it goes quietly.
+
+> 11 of 14 isn't how often this happens to you. We aimed for the worst moment. In 9 of the 14 we slowed the connection down to hit it, and all 9 froze. Of the 5 we left alone, 2 did. All of these joins were flown without a picture. We haven't repeated them with games that draw.
+
+> Two small ones about cloaks: coming out of one no longer puts a point on an empty shield, and low power ends a cloak a little earlier, as on the original. With today's numbers you won't notice either.
+
+## milestone big-games | 2026-12-30T13:25Z | A hundred and twenty captains
+= We wanted to know how big a battle the server can carry. With 64 computer captains it held on all three machines we tried, once the third one ran the right version. With 120 it only just missed our limit, and the original game gave in first.
+
+A game of Bridge Commander has sixteen seats. That's plenty for an evening, and nowhere near enough to find out what a server is made of. So in the test yard we took the number off the door.
+
+First came 64 computer captains, for an hour, with two original games watching. Every captain flew, every captain fired, and about six ships a minute went up in smoke. On two machines the server hardly noticed. On a third it fell behind: about one step in nine came late. That machine runs Linux, and we had given it the Windows server and a translator. So we gave it our Linux server instead, and in a quarter of an hour not one step was late.
+
+Then 120. All of them came in and flew. We want fewer than one step in a thousand to be late, and here it was a little over two. Close, but a miss is a miss.
+
+The first to give in was the original game. It went from 52 pictures a second down to 13, stood still for up to ten seconds at a time, and closed after 61 minutes. We can hardly blame it. Nobody in 2002 told it about 120 starships.
+
+> If you host on Linux, use the Linux server. It needed 5 to 6 milliseconds a step where the translated one needed about 14. That comparison was shorter than the big test, and no original game was connected.
+
+> This is a test of strength, not a new game mode. A normal game still holds sixteen, people and computer captains together.
+
+## pr 263 | open | 2026-12-30T13:47Z | The ship in between
+= A phaser beam that hits another ship on the way now loses strength by the distance to that ship. The rest is test records and sturdier tests.
+
+You aim at a Warbird far away, and somebody blunders into your beam. How much does it hurt them? In the original that depends on how far away they are. Ours went by the distance to the Warbird you were aiming at. Now it's the blunderer who counts. You'd only notice at long range, and probably only if you're the blunderer.
+
+The rest was patient work with two servers side by side: ours and the original.
+
+Near the seams of a Warbird's shield, the same side takes the hit on both. Disabled phasers and a disabled shield generator behave alike. A destroyed system stays destroyed, and no repair crew brings it back. And a tractor beam lets go when the sensors go off, and takes hold again when they're back.
+
+None of that closes a check yet. It's still 74 of 347. These flights had no picture, and some checks want more than one look.
+
+> The beam with a ship in between is tested by calculation only. We haven't flown it with three real ships yet.
+
+> Our own tests embarrassed us twice this morning. One lost patience with a slow machine. The other took a stray packet for the server's answer and declared the server broken. The server was fine.

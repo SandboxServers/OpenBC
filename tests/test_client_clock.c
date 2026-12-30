@@ -1,4 +1,4 @@
-/* ports: 22101 */
+/* ports: 22101-22102 */
 /* The launcher for the stock client (tools/steady_clock): a program started by it
  * sees clocks that begin near zero and run at the right speed, and with
  * OPENBC_NO_DRAW a DirectDraw that draws nothing. This program plays the game's
@@ -338,12 +338,12 @@ TEST(game_options_and_exit_code_pass_through)
 
 TEST(the_game_can_have_another_port)
 {
-    SetEnvironmentVariableA("OPENBC_GAME_PORT", "39301");
+    SetEnvironmentVariableA("OPENBC_GAME_PORT", "22102");
     SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", "127.0.0.2");
     int port = launch("", "--as-server");
     SetEnvironmentVariableA("OPENBC_GAME_PORT", NULL);
     SetEnvironmentVariableA("OPENBC_GAME_ADDRESS", NULL);
-    ASSERT_EQ_INT(port, 39301);
+    ASSERT_EQ_INT(port, 22102);
 }
 
 TEST(game_time_can_run_faster_than_real_time)

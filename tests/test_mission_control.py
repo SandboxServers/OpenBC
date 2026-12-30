@@ -6,9 +6,11 @@ import collections
 import concurrent.futures
 import contextlib
 import copy
+import functools
 import gzip
 import http.client
 import http.server
+import importlib.util
 import io
 import ipaddress
 import json
@@ -532,6 +534,27 @@ class Folders(unittest.TestCase):
 
 SECRET = 'the words a session wrote'
 REAL_ROUNDS, auth.ROUNDS = auth.ROUNDS, 1000        # a busy build machine took over ten seconds for the real number
+
+
+NODE_LIMIT = 120        # seconds; its first start on a busy build machine took more than 30
+
+
+@functools.lru_cache(None)
+def node_starts():
+    """Once, with nothing to do: the first start reads Node from the disk. A script that runs out of time after
+    this is itself at fault."""
+    subprocess.run(['node', '-e', '0'], stdin=subprocess.DEVNULL, capture_output=True, timeout=NODE_LIMIT, check=True)
+
+
+def in_node(*lines):
+    """What the page's own lines say in Node. They come by stdin, which ends, and none of them may leave a timer or the like behind."""
+    node_starts()
+    end = """{ const left = process.getActiveResourcesInfo().filter(x => /Timeout|Immediate/.test(x));
+               if (left.length) { console.error('left behind: ' + left); process.exit(3); } }"""
+    got = subprocess.run(['node', '-'], input='\n'.join([*lines, end]), capture_output=True, text=True, encoding='utf-8', timeout=NODE_LIMIT)
+    if got.returncode:
+        raise AssertionError(f'Node ended with {got.returncode}: {got.stderr[-2000:]}')
+    return got.stdout
 
 
 def serve(test, server):
@@ -1431,6 +1454,17 @@ class Build(unittest.TestCase):
                 'telemetry': {'builds': [{'said': 'secret words'}]}}
         self.assertNotIn('secret', json.dumps(web.public(snap)))
 
+    def test_the_way_to_main_is_not_shown_without_sign_in(self):
+        snap = {'alarms': [],
+                'repo': {'local': [{'name': 'security/leak-fix', 'commit': 'abc'}]},
+                'unshipped': [{'name': 'security/leak-fix', 'ahead': 3}],
+                'clashes': [{'branches': ['a', 'b'], 'function': 'bc_secret'}]}
+        out = web.public(snap)
+        self.assertNotIn('repo', out)
+        self.assertNotIn('unshipped', out)
+        self.assertNotIn('clashes', out)
+        self.assertNotIn('security', json.dumps(out))
+
 
 class Campaign(unittest.TestCase):
     TEXT = ('start\tpair\tscene\tverdict\n1\tp1\tkill\tDIFFERENT\n2\tp2\tkill\tNO COMPARISON\n# refused\tp2\n'
@@ -1501,6 +1535,85 @@ class Views(unittest.TestCase):
             os.environ.pop('OPENBC_TELEMETRY_STORE', None)
             if was is not None:
                 os.environ['OPENBC_TELEMETRY_STORE'] = was
+
+
+class RealGames(unittest.TestCase):
+    """tools/real_games: what is said of each original game, from the files its pilot and the server leave."""
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('real_games_view', os.path.join(ROOT, 'tools', 'real_games', 'view.py'))
+        cls.view = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.view)
+
+    def write(self, folder, name, joined, counts, extra=(), handlers=None, frames=()):
+        """A game that begins at 1000, comes in at `joined` and counts every 10 s from then on."""
+        rows = [(1000, 'state', 'started'), (1001, 'nonerefs', 7446), *extra]
+        if joined:
+            rows += [(joined - 1, 'network', 'status 2, host 1'), (joined, 'told', 'Connection completed.  Loading...'), (joined + 1, 'state', 'flying')]
+            rows += [(joined + 2 + 10 * i, 'nonerefs', n, *(() if handlers is None else (handlers, 1))) for i, n in enumerate(counts)]
+            rows += [(joined + 3, 'message', 25, ''), (joined + 4, 'message', 26, ''), (joined + 5, 'message', 26, ''), (joined + 5, 'message', 7, '')]
+        with open(os.path.join(folder, name + '.log'), 'w') as f:
+            f.write(''.join('\t'.join(map(str, (i, *r))) + '\n' for i, r in enumerate(sorted(rows, key=lambda r: r[0]))) + '99\t12')
+        with open(os.path.join(folder, name + '.frames'), 'w') as f:
+            f.write(''.join(f'1000\t60\t0\t60\t0\t900\t{n}\n' for n in frames))
+
+    def record(self, folder, **more):
+        with open(os.path.join(folder, 'run.json'), 'w') as f:
+            json.dump(dict({'scene': 'three 1 abc', 'server': 'ours', 'began': 990, 'ended': 1330, 'openbc_build': 'b1', 'no_draw': '64'}, **more), f)
+
+    def test_three_games_side_by_side(self):
+        with tempfile.TemporaryDirectory() as d:
+            falls = [10000 - 100 * i for i in range(31)]
+            self.write(d, 'alpha', None, (), [(1004, 'network', 'status 2, host 1'), (1005, 'dialog', 'pressed', 'Cancel')], frames=(5000, 4000, 20, 25))
+            self.write(d, 'alpha2', 1020, falls, [(1100, 'state', 'dead'), (1110, 'state', 'flying')], handlers=0, frames=(5000, 4000, 20, 2600, 30))
+            self.write(d, 'beta', 1020, [10459] * 31, [(1005, 'dialog', 'pressed', 'OK')], handlers=4)
+            self.write(d, 'gamma', 1020, [300, 200, 5])
+            open(os.path.join(d, 'gamma.rpt'), 'w').close()
+            with open(os.path.join(d, 'server.log'), 'w') as f:
+                for who, n in (('Alpha', 1), ('Alpha', 3), ('Captain4', 9), ('Beta', 2)):
+                    f.write(f'[1] [INFO ] [net] slot=1 player name: {who}\n' + f'[1] [INFO ] [combat] {who} fired pulse -> Captain7\n' * n)
+                f.write('[1] [INFO ] [combat] Beta fired torpedo (no lock)\n')
+            self.record(d)
+            run = self.view.read(d)
+            refused, falling, kept, gone = run['games']
+            self.assertEqual([g['why'] for g in run['games']], ['refused', 'stayed', 'stayed', 'crashed'])
+            self.assertEqual([g['fix'] for g in run['games']], [None, False, True, None])     # nobody looked: not known
+            self.assertEqual((refused['joined'], refused['line'], refused['seen']), (None, [], None))
+            self.assertEqual(falling['line'][-1][1], 7000)
+            self.assertAlmostEqual(falling['left'], 700, delta=5)                             # 10 a second
+            self.assertEqual((falling['deaths'], falling['stall']), (1, [2.6, 3.0]))           # not the seconds of its start
+            self.assertAlmostEqual(sum(b - a for a, b in falling['aboard']), 291, delta=2)
+            self.assertIsNone(kept['left'])
+            self.assertEqual(gone['line'][-1][1], 5)
+            self.assertEqual(kept['seen'], {'torpedo': 1, 'pulse': 2})
+            self.assertEqual([refused['shots'], falling['shots'], kept['shots'], gone['shots']], [{'torpedo': 0, 'pulse': 1}, {'torpedo': 0, 'pulse': 3}, {'torpedo': 1, 'pulse': 2}, None])
+            self.assertIsNone(run['quiet'])
+            self.record(d, **{'server args': ['--named-shots-after', '2000']})
+            self.assertTrue(self.view.read(d)['quiet'])
+
+    def test_a_recording_is_read_once_and_again_when_it_grew(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, keep = os.path.join(d, 'runs', 'a', 'one'), os.path.join(d, 'state', 'kept.json')
+            os.makedirs(one)
+            self.record(one)
+            runs = self.view.Runs([os.path.join(d, 'runs')], keep)
+            runs.load()
+            self.assertEqual([r for _, r in runs.known.values()], [None])                      # no game in it counted
+            self.write(one, 'beta', 1020, [10459] * 4, handlers=4)
+            runs.load()
+            self.assertEqual(len(runs.known[one][1]['games']), 1)
+            again = self.view.Runs([os.path.join(d, 'runs')], keep)
+            with open(keep) as f:
+                again.known = json.load(f)
+            with unittest.mock.patch.object(self.view, 'read', side_effect=AssertionError('read again')):
+                again.load()
+                self.assertEqual([r['id'] for r in again.look()['runs']], ['a/one'])
+                for _ in range(200):
+                    if not again.busy:
+                        break
+                    time.sleep(.05)
+            self.assertFalse(again.busy)
+            self.assertEqual(len(again.known), 1)
 
 
 class SeenBy(unittest.TestCase):
@@ -2015,13 +2128,22 @@ class Designs(unittest.TestCase):
                     self.assertIn("typeof Dauntless !== 'undefined'", line, name)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_a_script_that_would_not_end_is_named(self):
+        self.assertEqual(in_node("console.log('a');", "console.log('é');"), 'a\né\n')
+        for script, says in (('setInterval(() => {}, 1000);', 'left behind: Timeout'), ("throw new Error('no such line');", 'no such line')):
+            with self.assertRaisesRegex(AssertionError, says):
+                in_node(script)
+        with unittest.mock.patch(f'{__name__}.NODE_LIMIT', 1), self.assertRaises(subprocess.TimeoutExpired):
+            in_node('for (;;) {}')
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_a_name_with_markup_in_it_is_shown_as_text(self):
         """A scene's name is whatever somebody started the server with; the front page and the list of battles show it."""
         def line(name, start):
             return next(x for x in flights.read_text(os.path.join(web.STATIC, name)).split('\n') if x.startswith(start))
         script = '\n'.join([line('app.js', 'const esc = '), line('app.js', 'const det = '), line('designs/dauntless.js', 'const kind = '),
                             'const evil = \'"><b>x</b>\';', "console.log(kind({scene: evil}) + det(evil, 'sess ' + evil, '', ''));"])
-        said = subprocess.run(['node', '-'], input=script, capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        said = in_node(script)
         self.assertIn('&lt;b&gt;x', said)
         self.assertNotIn('<b>', said)
 
@@ -2047,7 +2169,7 @@ class Designs(unittest.TestCase):
             const gone = {machine: 'alpha', scene: 'ram', elapsed: 60};
             show([{...far, home: 1}], [job('run', 'headless', gone), job('late', 'headless', gone), job('home', 'headless', {...gone, stage: 'sending', part: .256, here: 30, stuck: false})]);
             console.log(capPanel().replace(/<[^>]+>/g, '|').replace(/\\s+/g, ' ').replace(/[| ]*[|][| ]*/g, '|'));""")
-        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout
+        said = in_node(*script)
         *said, words = said.strip().split('\n')
         self.assertEqual([x.strip() for x in said],
                          ['here 2/10', 'here 1/10 1 of them drawn, 1 next', 'here 1/19 1 of them drawn; alpha 2/10', 'alpha 2/10', 'here 0/19',
@@ -2066,7 +2188,7 @@ class Designs(unittest.TestCase):
             show(['a', '<i>held</i>', 1]);
             show();
             show(['a', 'refused: its <pilot>', 4], ['b', gone, 1]);"""]
-        said = subprocess.run(['node', '-'], input='\n'.join(script), capture_output=True, text=True, encoding='utf-8', timeout=30, check=True).stdout.split('\n')
+        said = in_node(*script).split('\n')
         self.assertIn("|23 waiting fights can't start right now|9| waiting for proof", said[0])
         self.assertIn('|11| waiting for a machine that is paused or silent|3| no machine takes them as things are|', said[0])
         self.assertIn('not heard from, or paused: 8 of a, 3 of b|', said[0])

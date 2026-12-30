@@ -110,7 +110,8 @@ def tools_files(root):
 def programs_files(folder, need=("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
                                 "openbc-bot.exe")):
     out = under(folder, "*.exe", "*.dll", "data/**", "commit.txt",  # what it was built from
-                "manifests/known-scripts.txt")                      # and a mod's it may run
+                "manifests/known-scripts.txt",      # and a mod's it may run
+                "openbc-server", "openbc-bot")      # the Linux ones, see native_server.py
     for name in need:
         if name not in out:
             raise ValueError(f"{folder} has no {name}")

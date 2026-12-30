@@ -1,14 +1,13 @@
 # Report a sensitive problem
 
-**This repository has no private reporting channel yet, so don't put any details in an issue.** Open an issue that only
-asks for a private contact.
+**Report it privately through GitHub, not in an issue.** Only the project's maintainers and you can see such a report.
 
 ## How to report
 
-1. Open [a new issue](https://github.com/SandboxServers/OpenBC/issues/new/choose). Issues are public.
-2. Title it `Security: please give me a private contact`.
-3. Write nothing about the problem: no steps, no affected part, no log, no file, no proof of concept.
-4. Wait for a maintainer to say how to send the details privately.
+1. Open [a private report](https://github.com/SandboxServers/OpenBC/security/advisories/new). You need a GitHub account.
+2. Say what happens, which version or commit you run, and on which system.
+3. Add the steps, a log or a file if you have them. Take out what you don't want the maintainers to see.
+4. Please keep it to yourself until there's a fix.
 
 We don't promise a response time.
 

@@ -54,14 +54,26 @@ typedef struct {
 /* A guest that is not open yet: closing it does nothing. */
 #define NO_GUEST { { -1 }, 0 }
 
+/* Datagrams the tests have sent to the server, and it has read. A look after a fixed
+ * few milliseconds finds nothing on a machine slow to deliver, so what was said is
+ * waited for, and so is the first packet of an answer. */
+static int g_said, g_read;
+#define HEAR_WAIT_MS 250      /* how long it is listened for one before there is none */
+
 static void take_packets(void)
 {
     u8 buf[2048];
     bc_addr_t from;
     int len;
-    Sleep(5);
-    while ((len = bc_socket_recv(&g_socket, &from, buf, sizeof(buf))) > 0)
-        bc_handle_packet(&from, buf, len);
+    const u32 began = bc_ms_now();
+    do {
+        Sleep(5);
+        while ((len = bc_socket_recv(&g_socket, &from, buf, sizeof(buf))) > 0) {
+            bc_handle_packet(&from, buf, len);
+            g_read++;
+        }
+    } while (g_read < g_said && bc_ms_now() - began < 5000);
+    g_said = g_read;            /* what is lost by now is not waited for again */
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state != PEER_EMPTY) bc_flush_peer(i);
 }
@@ -74,7 +86,19 @@ static void say(guest_t *g, const u8 *msgs, int len, int count)
     pkt[1] = (u8)count;
     memcpy(pkt + 2, msgs, (size_t)len);
     alby_cipher_encrypt(pkt, (size_t)len + 2);
-    bc_socket_send(&g->sock, &server, pkt, len + 2);
+    if (bc_socket_send(&g->sock, &server, pkt, len + 2) == len + 2) g_said++;
+}
+
+static int first_datagram(guest_t *g, u8 *buf, int size)
+{
+    const u32 began = bc_ms_now();
+    bc_addr_t from;
+    int len;
+    do {
+        Sleep(5);
+        len = bc_socket_recv(&g->sock, &from, buf, size);
+    } while (len <= 0 && bc_ms_now() - began < HEAR_WAIT_MS);
+    return len;
 }
 
 /* Everything that has arrived for a client, in order. */
@@ -84,8 +108,8 @@ static void hear(guest_t *g, got_t *got)
     bc_addr_t from;
     int len;
     memset(got, 0, sizeof(*got));
-    Sleep(5);
-    while ((len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) > 0) {
+    for (len = first_datagram(g, buf, sizeof(buf)); len > 0;
+         len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf))) {
         bc_packet_t pkt;
         alby_cipher_decrypt(buf, (size_t)len);
         got->packets++;
@@ -148,7 +172,7 @@ static bool open_server(int seats)
 {
     Sleep(2100);    /* who has just left is not let in again for 2 seconds */
     bc_log_init(LOG_ERROR, NULL);
-    if (!bc_net_init() || !bc_socket_open(&g_socket, SD_PORT)) return false;
+    if (!bc_net_init() || !bc_socket_open_at(&g_socket, htonl(0x7F000001), SD_PORT)) return false;
     bc_peers_init(&g_peers);
     g_peers.peers[0].state = PEER_LOBBY;
     g_peers.count = 1;
@@ -156,6 +180,7 @@ static bool open_server(int seats)
     g_accept_new_players = true;
     g_no_checksum = true;
     memset(&g_player_ids, 0, sizeof(g_player_ids));
+    g_said = g_read = 0;
     return true;
 }
 
@@ -605,29 +630,54 @@ done:
     close_server();
 }
 
-/* Who is never put out: somebody sending from another address, whatever they state,
- * and the same game asking again from another port (the same key). */
-TEST(another_sender_or_the_same_key_puts_nobody_out)
+/* A silent "Beta", and somebody who asks from another port under that name, different
+ * in one thing. seated: given a seat by the connect message; stays: the old Beta is
+ * still there once the name is in. */
+static bool asks_as_beta(int limit, int differs, bool *seated, bool *stays)
 {
     guest_t a;
-    bc_addr_t elsewhere;
-    ASSERT(open_server(4));
-    ASSERT(open_guest(&a));
+    if (!open_server(limit) || !open_guest(&a)) return false;
     ask_in(&a, 1);
+    name_in(&a, "Beta");
     const int seat = seat_of_key(1);
-    CHECK(seat >= 0);
+    if (seat < 0) return false;
     const bc_peer_t *p = &g_peers.peers[seat];
     silent_for(seat, 40000);
-    elsewhere = p->addr;
-    elsewhere.ip ^= 0x01000000u;        /* another sender, the same stated address */
-    bc_handle_connect_said(&elsewhere, 0x01010109u, false, p->said_ip);
-    CHECK(seat_of_key(1) == seat && people() == 2);
-    elsewhere = p->addr;
-    elsewhere.port ^= 0x0100;           /* another port, the same game's key */
-    bc_handle_connect_said(&elsewhere, p->connect_key, false, p->said_ip);
-    CHECK(g_peers.peers[seat].state != PEER_EMPTY && people() == 3);
-done:
+    bc_addr_t from = p->addr;
+    u32 key = 0x01010109u, said = p->said_ip;
+    from.port ^= 0x0100;
+    if (differs == 1) from.ip ^= 0x01000000u;       /* another sender */
+    if (differs == 2) said ^= 0x01000000u;          /* another stated address */
+    if (differs == 3) key = p->connect_key;         /* the same game's key */
+    bc_handle_connect_said(&from, key, false, said);
+    const int slot = bc_peers_find(&g_peers, &from);
+    *seated = slot >= 0;
+    if (slot >= 0) {
+        snprintf(g_peers.peers[slot].name, sizeof(g_peers.peers[slot].name), "Beta");
+        bc_take_own_seat(slot);
+    }
+    *stays = seat_of_key(1) == seat;
     bc_socket_close(&a.sock);
+    close_server();
+    return true;
+}
+
+/* Who is never put out: somebody sending from another address, saying another one, or
+ * with the same game's key. A full server gives them no seat; one with room seats them
+ * and keeps the old player through the name. With none of the three they are the
+ * player coming back, which shows that the cases above can fail. */
+TEST(another_sender_address_or_the_same_key_puts_nobody_out)
+{
+    bool seated = false, stays = false;
+    for (int differs = 1; differs <= 3; differs++) {
+        CHECK(asks_as_beta(1, differs, &seated, &stays));
+        CHECK(!seated && stays);
+        CHECK(asks_as_beta(4, differs, &seated, &stays));
+        CHECK(seated && stays);
+    }
+    CHECK(asks_as_beta(1, 0, &seated, &stays));
+    CHECK(seated && !stays);
+done:
     close_server();
 }
 
@@ -801,10 +851,15 @@ TEST(goodbye_is_repeated_until_answered)
     /* A answers as a stock client does: acknowledged, and its own goodbye */
     ack_system(&a, 1);
     say_goodbye(&a, 2);
-    Sleep(5);
+    /* Nothing is due yet, so this only reads, until A's goodbye is in. */
+    for (const u32 began = bc_ms_now(); bc_ms_now() - began < 5000;) {
+        CHECK(!bc_goodbye_step(now));
+        hear(&a, &got);
+        if (got.packets) break;
+    }
+    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
     CHECK(!bc_goodbye_step(now + 1100));
     hear(&a, &got);
-    CHECK(find_type(&got, BC_TRANSPORT_ACK) >= 0);
     CHECK(find_type(&got, BC_TRANSPORT_CONNECT_ACK) < 0);
     hear(&b, &got);
     i = find_type(&got, BC_TRANSPORT_CONNECT_ACK);
@@ -812,8 +867,12 @@ TEST(goodbye_is_repeated_until_answered)
 
     ack_system(&b, 0);
     ack_system(&b, 1);
-    Sleep(5);
-    CHECK(bc_goodbye_step(now + 1200));
+    bool all = false;
+    for (const u32 began = bc_ms_now(); !all && bc_ms_now() - began < 5000;) {
+        Sleep(5);
+        all = bc_goodbye_step(now + 1200);
+    }
+    CHECK(all);
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
@@ -845,9 +904,7 @@ done:
 static int bytes_heard(guest_t *g)
 {
     u8 buf[2048];
-    bc_addr_t from;
-    Sleep(5);
-    int len = bc_socket_recv(&g->sock, &from, buf, sizeof(buf));
+    int len = first_datagram(g, buf, sizeof(buf));
     return len > 0 ? len : -1;
 }
 
@@ -1115,7 +1172,8 @@ static bool answers_on(u16 port, int tries)
     for (int i = 0; i < tries && !said; i++) {
         bc_socket_send(&s, &at, query, sizeof(query) - 1);
         Sleep(100);
-        said = bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0;
+        while (!said && bc_socket_recv(&s, &from, buf, sizeof(buf)) > 0)
+            said = from.ip == at.ip && from.port == at.port;   /* not a stray packet */
     }
     bc_socket_close(&s);
     return said;
@@ -1509,7 +1567,7 @@ TEST_MAIN_BEGIN()
     RUN(a_living_player_behind_the_same_address_stays);
     RUN(of_two_silent_seats_the_one_of_that_name_goes);
     RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
-    RUN(another_sender_or_the_same_key_puts_nobody_out);
+    RUN(another_sender_address_or_the_same_key_puts_nobody_out);
     RUN(the_returner_keeps_the_score_and_others_keep_theirs);
     RUN(player_who_comes_straight_back_ten_times_leaves_one_entry);
     RUN(long_message_reaches_a_player);

@@ -221,7 +221,8 @@ TEST(smoke_no_modules)
     ASSERT(smoke_wait_for(log, "Listening on port"));
 
     smoke_stop(&proc);
-    ASSERT_EQ_INT(0, smoke_wait(&proc, SMOKE_WAIT_MS));
+    const int ended1 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended1);
 
     smoke_cleanup(toml);
     smoke_cleanup(log);
@@ -301,7 +302,8 @@ TEST(smoke_lua_only_starts)
     ASSERT(smoke_wait_for(log, "Listening on port"));
 
     smoke_stop(&proc);
-    ASSERT_EQ_INT(0, smoke_wait(&proc, SMOKE_WAIT_MS));
+    const int ended2 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended2);
 
     smoke_cleanup(toml);
     smoke_cleanup(log);
@@ -318,7 +320,8 @@ TEST(smoke_no_start_without_the_ban_list_asked_for)
     snprintf(more, sizeof(more), "%s --banlist build/tests/no_such_list.txt", toml);
 
     smoke_proc_t proc;
-    ASSERT_EQ_INT(0, smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6));
+    const int started = smoke_spawn(&proc, more, log, SMOKE_PORT_BASE + 6);
+    ASSERT_EQ_INT(0, started);
     int code = smoke_wait(&proc, 5000);
     ASSERT_EQ_INT(1, code);
     ASSERT(smoke_log_contains(log, "Cannot read the ban list"));
@@ -409,10 +412,12 @@ TEST(smoke_a_stop_while_loading_ends_it_cleanly)
     smoke_cleanup(log);
     ASSERT_EQ_INT(0, smoke_write_file(toml, "[server]\nname = \"x\"\n"));
     smoke_proc_t proc;
-    ASSERT_EQ_INT(0, smoke_spawn(&proc, toml, log, SMOKE_PORT_BASE + 12));
+    const int started = smoke_spawn(&proc, toml, log, SMOKE_PORT_BASE + 12);
+    ASSERT_EQ_INT(0, started);
     ASSERT(smoke_wait_for(log, "OpenBC Server "));
     smoke_stop(&proc);
-    ASSERT_EQ_INT(0, smoke_wait(&proc, SMOKE_WAIT_MS));
+    const int ended3 = smoke_wait(&proc, SMOKE_WAIT_MS);
+    ASSERT_EQ_INT(0, ended3);
     ASSERT(smoke_log_contains(log, "Server stopped."));
     smoke_cleanup(toml);
     smoke_cleanup(log);

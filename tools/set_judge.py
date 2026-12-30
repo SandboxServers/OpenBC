@@ -6,7 +6,7 @@
 
 --pilot-proof asks another thing: does a new pilot leave the original as it was? Both
 sides are then runs of the original, the first with one pilot and the second with
-another; in all else they have to be alike as ever.
+another; in all else they have to be alike as ever, and pilot_proof.py judges them.
 
 One run is held against the original's runs by stock_controls.py: what at least two of
 them showed is within their spread. That alone lets through a thing the original does in
@@ -297,6 +297,11 @@ def main():
         rest, first = rest[:rest.index("--first")], rest[rest.index("--first") + 1:]
         if not first:
             sys.exit(__doc__)
+    if pilot_proof:     # every run goes in, a failed one of the new side tells too
+        word, lines = __import__("pilot_proof").judge(args[:cut], rest)
+        print(*lines, sep="\n")
+        print(f"{word}: pilot proof by shares")
+        return
     originals, ours = good(args[:cut]), good(rest)
     if not originals or not ours:
         sys.exit("no good runs on one side")
