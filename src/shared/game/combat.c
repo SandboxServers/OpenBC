@@ -1204,8 +1204,9 @@ bool bc_cloak_start(bc_ship_state_t *ship, const bc_ship_class_t *cls)
     ship->cloak_state = BC_CLOAK_CLOAKING;
     ship->cloak_began = true;
 
-    /* The shields stop at once: the original switches them off as the cloak starts, and
-     * its ShieldDelay holds back the cloaking itself. They keep their charge. */
+    /* The shields stop at once: the original switches them off as the cloak starts.
+     * Its ShieldDelay holds back only telling the ship that the cloak has begun.
+     * They keep their charge. */
     ship->shield_delay_timer = 0.0f;
     ship->shield_delay_pending = 0;
     ship->shield_active_now = 0;
@@ -1366,13 +1367,9 @@ bool bc_cloak_can_fire(const bc_ship_state_t *ship)
 
 bool bc_cloak_shields_active(const bc_ship_state_t *ship)
 {
-    /* Issue #192: the shield-active state is driven by the deferred
-     * ShieldDelay timer, NOT directly by cloak_state. During the 1.0s window
-     * after a cloak transition the effective state is frozen at
-     * shield_active_now (the OLD state): shields stay up for the first ~1.0s of
-     * cloak-up (vulnerability window) and stay down for the first ~1.0s after
-     * decloak completes (grace window). bc_cloak_tick() flips shield_active_now
-     * to shield_delay_pending once the timer expires. */
+    /* Not told by cloak_state alone: bc_cloak_start() stops the shields at once, and
+     * after a decloak bc_cloak_tick() brings them back only when ShieldDelay is
+     * over. */
     return ship->shield_active_now != 0;
 }
 

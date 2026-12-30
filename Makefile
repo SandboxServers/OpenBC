@@ -181,6 +181,13 @@ $(BUILD)/openbc-replay$(EXE): $(SHARED_OBJ) $(SERVER_NET_OBJ) $(REPLAY_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
 
+# --- Why a player's phasers were silent, from their game's own trace (not in "all") ---
+why-silent: $(BUILD)/openbc-why-silent$(EXE)
+$(BUILD)/openbc-why-silent$(EXE): $(SHARED_OBJ) $(BUILD)/tools/why_silent.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS) $(NET_LIBS)
+.PHONY: why-silent
+
 # --- Launcher for the stock client (Windows only, like the client itself) ---
 # Its clocks start near zero, so the game stays smooth on a PC that is up for days.
 ifeq ($(PLATFORM),Windows)
