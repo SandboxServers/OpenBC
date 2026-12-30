@@ -229,12 +229,127 @@ TEST(a_new_round_waits_for_a_ship_in_warp)
     ASSERT(g_game_ended);
     seconds(30);
     warper(1, 0);
-    seconds(4);
-    ASSERT(g_game_ended);
-    seconds(2);                                 /* after 30 s, 5 will do */
+    seconds(9);
+    ASSERT(g_game_ended);                       /* however long it has waited */
+    seconds(2);
     ASSERT(!g_game_ended);
     memset(&g_world, 0, sizeof(g_world));
     g_system_index = 1;
+}
+
+static void teams(void);
+static void leavers_torpedo(int victim, f32 damage);
+static int told_of(int slot, u8 opcode);
+
+/* How many "game over" (0x38) wait in a seat's game messages. */
+static int ends(int to)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next)
+        if (e->data[5] == BC_MSG_END_GAME) n++;
+    return n;
+}
+
+TEST(who_is_in_warp_hears_of_the_end_afterwards)
+{
+    one_ship();
+    mission1();
+    warper(1, BC_PLACE_WARPING);
+    warper(2, 0);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_end_round(BC_END_REASON_OVER, "test");
+    ASSERT(g_game_ended);
+    ASSERT_EQ(ends(1), 0);
+    ASSERT_EQ(ends(2), 1);
+    seconds(3);
+    warper(1, 0);
+    seconds(9);
+    ASSERT_EQ(ends(1), 0);
+    seconds(2);
+    ASSERT_EQ(ends(1), 1);
+    ASSERT_EQ(ends(2), 1);
+    ASSERT(!bc_restart_round("test"));
+}
+
+/* Where the first message of a kind waits in a seat's game messages, -1 if none does. */
+static int place_of(int to, u8 op)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[to].reliable_out.first; e; e = e->next, n++)
+        if (e->data[5] == op) return n;
+    return -1;
+}
+
+static void end_on_a_warper(void)
+{
+    one_ship();
+    mission1();
+    bc_player_id_take(&g_player_ids, 1, 0);
+    warper(1, BC_PLACE_WARPING);
+    warper(2, 0);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+}
+
+TEST(a_held_end_goes_ahead_of_the_new_round)
+{
+    end_on_a_warper();
+    ASSERT(bc_restart_round("test"));
+    warper(1, 0);
+    seconds(11);                                /* both fall due in the same tick */
+    ASSERT(!g_game_ended);
+    ASSERT_EQ(ends(1), 1);
+    ASSERT(place_of(1, BC_MSG_END_GAME) >= 0);
+    ASSERT(place_of(1, BC_MSG_END_GAME) < place_of(1, BC_MSG_RESTART));
+}
+
+TEST(a_held_end_waits_out_another_warp_and_is_nobody_elses)
+{
+    end_on_a_warper();
+    bc_end_round(BC_END_REASON_OVER, "test");
+    warper(1, 0);
+    seconds(8);
+    warper(1, BC_PLACE_WARPING);                /* again, before they heard */
+    seconds(5);
+    ASSERT_EQ(ends(1), 0);
+    warper(1, 0);
+    seconds(11);
+    ASSERT_EQ(ends(1), 1);
+    ASSERT(!bc_restart_round("test"));
+
+    end_on_a_warper();
+    bc_end_round(BC_END_REASON_OVER, "test");
+    bc_player_id_take(&g_player_ids, 1, 0);     /* the seat changes hands */
+    warper(1, 0);
+    seconds(20);
+    ASSERT_EQ(ends(1), 0);
+    ASSERT(!bc_restart_round("test"));
+}
+
+TEST(what_happens_before_a_held_end_arrives_counts_for_nothing)
+{
+    ASSERT(bc_registry_load_dir(&g_registry, "data/vanilla-1.1"));
+    end_on_a_warper();
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = bc_registry_find_ship_index(&g_registry, 5);
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, p->class_index),
+                 p->class_index, 0x4000000e, 1, 0);
+    teams();
+    g_team_mode = false;
+    g_player_deaths[1] = 0;
+    p->ship.place = BC_PLACE_WARPING;
+    bc_end_round(BC_END_REASON_OVER, "test");
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    leavers_torpedo(1, 1000000.0f);
+    const int deaths = g_player_deaths[1], told = told_of(2, BC_MSG_SCORE_CHANGE);
+    seconds(11);
+    const int heard = ends(1);
+    ASSERT(!bc_restart_round("test"));
+    ASSERT_EQ(deaths, 0);
+    ASSERT_EQ(told, 0);
+    ASSERT_EQ(heard, 1);
+    ASSERT(!p->has_ship);                       /* nothing left for the next round */
 }
 
 TEST(who_warps_on_and_on_is_removed_for_the_new_round)
@@ -249,6 +364,7 @@ TEST(who_warps_on_and_on_is_removed_for_the_new_round)
         if (s == 85) warper(2, BC_PLACE_WARPING);       /* once: not removed */
         seconds(1);
         ASSERT(g_game_ended);
+        ASSERT_EQ(ends(1), 0);
     }
     ASSERT(g_peers.peers[1].state >= PEER_IN_GAME);
     warper(1, BC_PLACE_WARPING);
@@ -257,7 +373,7 @@ TEST(who_warps_on_and_on_is_removed_for_the_new_round)
     ASSERT(g_peers.peers[2].state >= PEER_IN_GAME);
     ASSERT(g_game_ended);                       /* 2 is still on the way */
     warper(2, 0);
-    seconds(6);
+    seconds(11);
     ASSERT(!g_game_ended);
 }
 
@@ -3858,7 +3974,11 @@ TEST(a_limit_that_was_past_stays_one_when_the_clock_starts_over)
 
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
+    RUN(who_is_in_warp_hears_of_the_end_afterwards);
     RUN(who_warps_on_and_on_is_removed_for_the_new_round);
+    RUN(a_held_end_goes_ahead_of_the_new_round);
+    RUN(a_held_end_waits_out_another_warp_and_is_nobody_elses);
+    RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
     RUN(the_second_of_two_kills_at_the_limit_counts_and_says_the_end_again);
     RUN(a_reported_death_gives_a_kill_only_for_a_hit_we_saw);
     RUN(other_capitals_do_not_take_over_a_score);
