@@ -1,11 +1,11 @@
-# POWER-07: Cross each disabled threshold just above, equal and below then repair through it
+# POWER-07: With the phaser banks or the shield generator under the disabled point both servers behave alike: no fire, the same repair, the same hull damage. Just above and exactly at the point are not flown.
 
 [All checks](../README.md) > [Engineering and resource accounting](../categories/engineering-and-resource-accounting.md) > POWER-07
 
 > [!WARNING]
-> **Open. This is not final.** Not looked at yet. What follows is the proof so far.
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Not looked at.
+**How it is known:** Recorded notes, no paired runs.
 
 ## What is checked
 
@@ -15,6 +15,6 @@
 
 ## Proof
 
-None yet.
+30 December, pilot fd340aaedc77 handed in with --new-pilot, 3 pairs each, all flown undrawn. Scene phasersdead version 2 (tags VB4 to VB6): the eight banks of a Sovereign at 71 percent; neither server's client fired, also not after repair had brought three banks over 75 percent while the button had been pressed only once, and after 82 s the banks stood at the same health on both (89.0, 86.3, 84.7 and 71.0 percent, ours within 0.4). Scene generatordead (tags VC): the target's generator at 70 percent: its shields fell to nothing and the beams left the hull at 89.8 percent on both. By the source the rule is alike: own health times the group's, under the disabled share. Version 1 of phasersdead on ours is void: the lab order could not name the group. To do: at and just above the point, tubes, tractor, engines, sensors.
 
 **Test or tool:** tests/test_power_replication.c
