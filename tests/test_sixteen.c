@@ -1,3 +1,4 @@
+/* ports: 29905 */
 /* A server set to the 16 players the original's game holds: they all join, a 17th is
  * turned away, the server list names them, and the last to join gets every ship. */
 
