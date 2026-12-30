@@ -101,7 +101,7 @@ in the folder you start it in.
 | `-vv` | off | Same as `--log-level trace`. |
 | `--log-file <path>` | a new file for each start | Adds the log to the end of this file. Each start begins with a `====` line with the date, time and build. |
 | `--no-log-file` | off | Writes no log file. |
-| `--log-flood-cap` | off | Lets one kind of log line through 512 times at once and then 5 times a second, so that no client can fill the disk. The next line let through says how many were left out. |
+| `--log-flood-cap` | off | Lets one kind of error, warning or info line through 512 times at once and then 5 times a second, so that a client can't flood the log. The next line let through says how many were left out. `debug` and `trace` lines aren't limited. |
 | `--tick-report` | off | Logs once a minute how long the server's ticks took. |
 | `--track <path>` | off | Records every ship's position and health. |
 | `--record <path>` | off | Writes down what players send, for `openbc-replay`. |
