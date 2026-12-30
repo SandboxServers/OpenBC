@@ -369,10 +369,12 @@ class StockGame:
             raise RuntimeError("cannot write orders.cfg")
 
     def give(self, what):
-        """Order one action under the next number, without waiting for it."""
+        """Order one action under the next number, without waiting for it. Gives that
+        number."""
         with self.ordering:
             self.acts += 1
             self.order(act=f"{self.acts} {what}")
+            return self.acts
 
     def act(self, what, seconds=8):
         """Have the pilot do one thing (see Act in Local.py) and say how it went."""
