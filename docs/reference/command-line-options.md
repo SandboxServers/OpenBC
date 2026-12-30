@@ -64,6 +64,10 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--torpedo-fix` | off | Offers stock clients OpenBC's own small script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Their game asks them first, and a player who says Cancel gets in on the next try without it. |
 | `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
+| `--rcon <port>` | off | Takes the same commands over TCP from [`tools/rcon.py`](../guides/remote-administration.md). Needs a secret of 16 bytes or more. |
+| `--rcon-secret-file <path>` | none | File with the secret for `--rcon`. Without it, the server reads `OPENBC_RCON_SECRET`. |
+| `--rcon-bind <address>` | `127.0.0.1` | Address `--rcon` listens on. Other machines reach the default through ssh. |
+| `--rcon-allow-public` | off | Lets `--rcon-bind` name another address. The connection isn't encrypted. |
 
 ### Files and data
 
@@ -197,6 +201,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | Variable | What it does |
 |---|---|
 | `OPENBC_CAPTAIN_SECRET` | Set by a server that runs captains, for its own `openbc-bot` only. You don't set it. |
+| `OPENBC_RCON_SECRET` | Secret for `--rcon`, when no file is named. |
 | `OPENBC_TELEMETRY_PASSWORD` | Password for the telemetry store. |
 | `OPENBC_TELEMETRY_KEY` | Key that names and addresses are hashed with. |
 | `OPENBC_TELEMETRY_RUN` | As `--telemetry-run`. |

@@ -60,11 +60,12 @@ def config_defaults():
     renamed = {"manifest": "manifest_path", "master": "masters", "enabled": "gamespy_enabled",
                "public": "gamespy_public"}
     seats = re.search(r"#define BC_DEFAULT_SEATS\s+(\d+)", read("include", "openbc", "opcodes.h"))[1]
+    fields["map_order"] = '"listed"'                   # maps_shuffled is false from the memset
     fields = {name: seats if value == "BC_DEFAULT_SEATS" else value for name, value in fields.items()}
     empty = {"NUMBER": "0", "TEXT": '""', "BOOL": "false", "LIST": "[]", "TABLE": "{}"}
     out = {}
     for (sect, key), kind in types.items():
-        field = f"telemetry_{key}" if sect == "telemetry" else renamed.get(key, key)
+        field = f"{sect}_{key}" if sect in ("telemetry", "rcon") else renamed.get(key, key)
         if sect == "modules":
             out[sect, key] = empty[kind]
         else:
@@ -159,10 +160,8 @@ class ServerToml(unittest.TestCase):
 
 class Others(unittest.TestCase):
     def test_console_commands(self):
-        source = between(read("src", "server", "server_console.c"),
-                         "bool bc_console_do(", "\n}")
-        done = {a or b.strip() for a, b in re.findall(
-            r'strcmp\(words, "(\w+)"\)|strncmp\(words, "(\w+ )"', source)}
+        source = between(read("src", "server", "server_admin.c"), "} COMMANDS[] = {", "\n};")
+        done = set(re.findall(r'\{ "(\w+)",', source))
         told = {ticked(c[0])[0].split()[0] for c in rows(page("console-commands.md"))}
         self.assertEqual(told, done)
 
@@ -171,7 +170,7 @@ class Others(unittest.TestCase):
                         "g_system_table[SYSTEM_TABLE_SIZE] = {", "};")
         code = dict(re.findall(r'\[(\d+)\] = \{ "(\w+)"', table))
         text = section(page("game-modes-and-scoring.md"), "Star systems")
-        self.assertEqual({ticked(n)[0]: ticked(s)[0] for n, s in rows(text)}, code)
+        self.assertEqual({ticked(c[0])[0]: ticked(c[1])[0] for c in rows(text)}, code)
 
     def test_game_modes(self):
         code = dict(re.findall(r'\{ "(Mission\d)", "(\w+)" \}',

@@ -459,6 +459,8 @@ static const known_key_t KEYS[] = {
     { "gamespy", "public", KEY_BOOL },
     { "gamespy", "master", KEY_LIST },
     { "master", "heartbeat_interval", KEY_NUMBER },
+    { "rcon", "port", KEY_NUMBER }, { "rcon", "secret_file", KEY_TEXT },
+    { "rcon", "bind", KEY_TEXT }, { "rcon", "allow_public", KEY_BOOL },
     { "telemetry", "address", KEY_TEXT }, { "telemetry", "user", KEY_TEXT },
     { "telemetry", "password", KEY_TEXT }, { "telemetry", "key", KEY_TEXT },
     { "telemetry", "run", KEY_TEXT }, { "telemetry", "machine", KEY_TEXT },

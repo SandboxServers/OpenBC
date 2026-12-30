@@ -37,7 +37,7 @@
 |---|---|---|---|---|
 | `map` | `"Multiplayer.Episode.Mission1.Mission1"` | mission name | [Game mode](game-modes-and-scoring.md). | `-m` |
 | `system` | `1` | 1 to 99 (stock: 1 to 9) | [Star system](game-modes-and-scoring.md#star-systems). | `--system` |
-| `maps` | off | list of map numbers | A new map each round, the players staying in the game. Not in the original. | `--maps 1,4,9` |
+| `maps` | `[]` | list of map numbers | A new map each round, the players staying in the game. Empty means the same map always. Not in the original. | `--maps` |
 | `map_order` | `"listed"` | `"listed"`, `"shuffled"` | Shuffled plays each map of `maps` once before any again. | `--maps-shuffled` |
 | `time_limit` | `-1` | 1 to 254, or -1 | Minutes in a round. -1 means none. | `--time-limit` |
 | `restart_after` | `30` | 0 to 86400 | Seconds from the end of a round to the next. 0 means no new round by itself while anyone stays. | `--restart-after` |
@@ -83,6 +83,17 @@ These keys set how the server is found.
 | Key | Default | Values | What it does |
 |---|---|---|---|
 | `heartbeat_interval` | `60` | 10 to 3600 | Not used. Master servers get the original game's timing. |
+
+## `[rcon]`
+
+Remote administration is off without a port and a secret. See [Remote administration](../guides/remote-administration.md).
+
+| Key | Default | Values | What it does | Option |
+|---|---|---|---|---|
+| `port` | `0` | 1 to 65535 | TCP port for the owner's commands. Leave it out for none. | `--rcon` |
+| `secret_file` | `""` | path | File with the secret, 16 bytes or more. Empty means `OPENBC_RCON_SECRET`. | `--rcon-secret-file` |
+| `bind` | `""` | address | Address it listens on. Empty means `127.0.0.1`. | `--rcon-bind` |
+| `allow_public` | `false` | `true`, `false` | Lets `bind` name another address. The connection isn't encrypted. | `--rcon-allow-public` |
 
 ## `[telemetry]`
 
