@@ -1,6 +1,7 @@
 # RFC: OpenBC Standalone Server Architecture
 
 **Status**: Draft
+**Author**: Cadacious / Claude
 **Date**: 2026-02-15
 
 ## 1. Goals
