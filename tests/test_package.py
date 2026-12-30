@@ -68,6 +68,14 @@ def only_what_belongs(tmp):
     assert sum_is_right(archive)
 
 
+def a_changed_build_says_so(_tmp):
+    for said, commit in (("abc1234 2026-01-02", "abc1234"), ("abc1234 2026-01-02+", "abc1234+"),
+                         ("abc1234+", "abc1234+"), ("by hand", "unknown")):
+        done = mock.Mock(stdout=f"OpenBC Server 9.9.9 ({said})\n")
+        with mock.patch.object(package.subprocess, "run", return_value=done):
+            assert package.which_build("openbc-server") == ("9.9.9", commit), said
+
+
 def free_port():
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -123,7 +131,7 @@ def starts_where_it_is_unpacked(tmp):
 
 def main(argv):
     global BUILD
-    tests = [only_what_belongs]
+    tests = [only_what_belongs, a_changed_build_says_so]
     if argv:
         BUILD = argv[0]
         tests.append(starts_where_it_is_unpacked)

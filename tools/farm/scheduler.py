@@ -529,7 +529,8 @@ class Farm(lane.SchedulerLane):
                 f"{why} ({', '.join(names)})" for why, names in reasons.items())
                 or "none has joined")
         if not any(self.alive(n, now) and (n not in self.paused()
-                   or self.paused()[n].get("only") == record.get("owner"))
+                   or record.get("pin") == n
+                   and self.paused()[n].get("only") == record.get("owner"))
                    and not (self.machines[n].get("info") or {}).get("paused") for n in able):
             return f"only {', '.join(able)} could take it: not heard from, or paused"
         return ""

@@ -317,6 +317,15 @@ def main():
             pass
         told = list(stock.rows(folder, species))
         os.remove(os.path.join(folder, "telemetry-server-0.jsonl.zst"))
+        # a campaign names its server's file without a number
+        with open(os.path.join(folder, "telemetry-server.jsonl.zst"), "w"):
+            pass
+        campaign = list(stock.rows(folder, species))
+        os.remove(os.path.join(folder, "telemetry-server.jsonl.zst"))
+        # somebody else on a used number, standing as the last one did
+        with open(os.path.join(folder, "server.tsv"), "a", newline="\n") as f:
+            f.write(track[2].replace("101200", "102000").replace("Alpha", "Bravo") + "\n")
+        second = [r for r in stock.rows(folder, species) if r["event"] == "ship.systems"]
         with open(os.path.join(folder, "server.log"), "w", newline="\n") as f:
             f.write("0\t100.000\tstate\thosting\n")
         original = [r for r in stock.rows(folder, species) if r["source"] == "server track"]
@@ -332,6 +341,9 @@ def main():
                       and [r["seq"] for r in ours] == list(range(1, 9))))
     done.append(check("not one that told its own, nor one the original served",
                       not told and not original))
+    done.append(check("nor a campaign's match that told its own", not campaign))
+    done.append(check("a new player on a used number has its systems told",
+                      [r["s"]["name"] for r in second] == ["Alpha", "Bravo"]))
     # two zstd frames of one raw block each, then one cut off
     one = b"\x28\xb5\x2f\xfd\x20\x03" + (1 | 3 << 3).to_bytes(3, "little") + b"abc"
     two = b"\x28\xb5\x2f\xfd\x20\x02" + (1 | 2 << 3).to_bytes(3, "little") + b"de"
