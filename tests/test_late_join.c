@@ -82,6 +82,20 @@ TEST(ships_in_different_places_do_not_bump)
     g_peers.peers[2].ship.place = 0;
     bc_updates_bounce(0.033f);
     ASSERT(memcmp(&g_peers.peers[1].ship.vel, &before, sizeof(before)) != 0);
+
+    /* Touching, then apart by place, then together again at rest: they are not still
+     * taken to be touching. */
+    g_peers.peers[2].ship.place = 2;
+    bc_updates_bounce(0.033f);
+    for (int i = 1; i <= 2; i++) {
+        bc_ship_state_t *ship = &g_peers.peers[i].ship;
+        ship->speed = 0.0f;
+        ship->vel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    }
+    g_peers.peers[2].ship.place = 0;
+    bc_updates_bounce(0.033f);
+    ASSERT(memcmp(&g_peers.peers[1].ship.vel, &(bc_vec3_t){ 0.0f, 0.0f, 0.0f },
+                  sizeof(bc_vec3_t)) == 0);
 }
 
 /* A warp as a stock client sends it: its own ship, the region's script, where to arrive
@@ -111,6 +125,13 @@ TEST(a_warp_takes_the_ship_to_another_place)
     memcpy(msg + 18 + n + 12, &warp_time, 4);
     bc_handle_payload(1, msg, 34 + n);
     ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
+
+    /* Said again on the way, it arrives no later. */
+    const f32 left = p->ship.warp_left;
+    ASSERT(bc_world_step(1, 3.0f));
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT(p->ship.warp_left < left - 2.0f);
+    p->ship.warp_left = left;
 
     /* The game says where it arrives while the warp is still on: on the planet of the
      * place it left. */

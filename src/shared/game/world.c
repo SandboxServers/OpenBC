@@ -125,7 +125,7 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
     *damaged = false;
 
     /* system-N.json is where players start, system-N-K.json each place besides. */
-    for (int place = 0; place < BC_MAX_PLACES; place++) {
+    for (int place = 0; place <= BC_MAX_PLACES; place++) {
         char path[512];
         if (place)
             snprintf(path, sizeof(path), "%s/maps/system-%d-%d.json", data_dir, system, place);
@@ -134,7 +134,8 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
         bool broken = false;
         json_value_t *root = read_json(path, &broken);
         if (!root && !broken) break;
-        bool ok = root && load_place(world, root, (u8)place);
+        /* One file more than a map can have places is refused, not left out. */
+        bool ok = root && place < BC_MAX_PLACES && load_place(world, root, (u8)place);
         json_free(root);
         if (!ok) {
             memset(world, 0, sizeof(*world));

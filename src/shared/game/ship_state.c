@@ -140,9 +140,13 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
 void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
 {
     if (!(warp_time >= 0.0f && warp_time <= 60.0f)) warp_time = 5.0f;
+    /* The original starts another sequence for a repeat, and the one that runs still
+     * arrives on its time. So a repeat never makes the way longer: else a game that
+     * sends it every few seconds could not be hit at all. */
+    if (ship->place != BC_PLACE_WARPING || warp_time + WARP_BESIDES < ship->warp_left)
+        ship->warp_left = warp_time + WARP_BESIDES;
     ship->place = BC_PLACE_WARPING;
     ship->warp_to = to;
-    ship->warp_left = warp_time + WARP_BESIDES;
 }
 
 bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)

@@ -60,7 +60,7 @@ static void one_sun(void)
 {
     memset(&g_world, 0, sizeof(g_world));
     g_world.body_count = 1;
-    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25 };
+    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25, 0 };
 }
 
 /* The registry and every map. main() calls it, so that each case stands by itself. */
