@@ -3550,6 +3550,59 @@ TEST(told_once_that_distant_shots_are_silent)
     g_named_shots_after = -1;
 }
 
+/* The line stays due until it is really queued: between rounds, and with the player's
+ * queue full, it waits. */
+TEST(the_quiet_line_waits_until_it_can_be_sent)
+{
+    one_ship();
+    g_peers.peers[2].addr.ip = 0x0f000001;
+    g_peers.peers[2].has_ship = true;
+    g_peers.peers[2].ship.pos.x = 500.0f;
+    bc_shots_join(2);
+    g_named_shots_after = 1;
+    const u32 later = bc_ms_now() + 60000;
+    g_game_ended = true;
+    ASSERT(heard_by_seat_2(false, true, 1, g_peers.peers[2].ship.object_id));
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    int count = q->count;
+    bc_client_fix_tick(later);
+    ASSERT_EQ(q->count, count);
+    g_game_ended = false;
+
+    const int bytes = q->bytes;
+    q->bytes = BC_RELIABLE_MAX_BYTES;
+    bc_client_fix_tick(later);
+    ASSERT_EQ(q->count, count);
+    q->bytes = bytes;
+    bc_client_fix_tick(later);
+    bc_client_fix_tick(later + 1000);
+    ASSERT_EQ(q->count, count + 1);
+    ASSERT(last_says(2, "distant shots are now silent"));
+    g_named_shots_after = -1;
+}
+
+/* With the mark at 0 distant shots are silent from the first, and none is counted: the
+ * line is said all the same. */
+TEST(the_quiet_line_is_said_with_the_mark_at_nought)
+{
+    one_ship();
+    g_peers.peers[2].addr.ip = 0x0f000002;
+    g_peers.peers[2].has_ship = true;
+    g_peers.peers[2].ship.pos.x = 500.0f;
+    bc_shots_join(2);
+    g_named_shots_after = 0;
+    const u8 fire[] = { BC_OP_TORPEDO_FIRE, 1, 2, 3 };
+    const bc_fired_t shot = { .sounds = true, .weapon = 1, .at_ms = 9000 };
+    const int before = g_peers.peers[2].reliable_out.count;
+    bc_shot_fired(1, &shot, fire, sizeof(fire));
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, before);     /* kept back */
+    bc_client_fix_tick(bc_ms_now() + 60000);
+    ASSERT_EQ(g_peers.peers[2].reliable_out.count, before + 1);
+    ASSERT(last_says(2, "distant shots are now silent"));
+    bc_shot_over(fire, sizeof(fire));
+    g_named_shots_after = -1;
+}
+
 TEST(named_shots_are_the_ones_nobody_would_hear)
 {
     one_ship();
@@ -3756,6 +3809,8 @@ TEST_MAIN_BEGIN()
     RUN(named_shots_begin_for_each_game_at_the_mark);
     RUN(named_shots_are_the_ones_nobody_would_hear);
     RUN(told_once_that_distant_shots_are_silent);
+    RUN(the_quiet_line_waits_until_it_can_be_sent);
+    RUN(the_quiet_line_is_said_with_the_mark_at_nought);
     RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);
