@@ -245,7 +245,7 @@ def facts(a, data):
     build = digest(os.path.join(a.bin, "openbc-server.exe")) if ours else None
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
             **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
-            **({"scripts": True} if ours and mod_scripts(a) else {}),
+            **({"scripts": bool(mod_scripts(a))} if ours and os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
