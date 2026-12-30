@@ -50116,5 +50116,70 @@
      }
     ]
    }
+  ],
+  "everymessagelast": [
+   {
+    "version": 1,
+    "about": "The last four lines of the table. Not graded.",
+    "setup": {
+     "mission": "Mission1",
+     "map": 3,
+     "seats": 16,
+     "tick report": true,
+     "memory": true,
+     "Alpha": {
+      "ship": 5,
+      "at": "0 700 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "Beta": {
+      "ship": 5,
+      "at": "0 60 0",
+      "team": 0,
+      "music": 1,
+      "keepnone": 1,
+      "view": 1
+     },
+     "limits": {},
+     "stress list": [
+      "@ 60 100",
+      "msg_29 29 {OTHER+0} 24790c2a618d53eb52",
+      "ET_REPAIR_COMPLETED 06 01010000 74008000 {OTHER} {MINE}",
+      "ET_REPAIR_CANNOT_BE_COMPLETED 06 01010000 75008000 {OTHER} {MINE}",
+      "msg_14_gone 14 {OTHER+199}"
+     ]
+    },
+    "players": [
+     "Alpha"
+    ],
+    "tolerance": {},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+     {
+      "do": "join Beta",
+      "watch": 2,
+      "answer": "joined",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     },
+     {
+      "do": "wait",
+      "watch": 300,
+      "answer": "waited",
+      "look": "",
+      "events": []
+     }
+    ]
+   }
   ]
 }
