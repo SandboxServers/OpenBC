@@ -51,6 +51,14 @@ def read_console(pid):
     return "\n".join(lines).strip()
 
 
+def same_file(one, other):
+    """Is it the same file? A drive of a folder's own gives it a second path."""
+    try:
+        return os.path.samefile(one, other)
+    except OSError:
+        return os.path.normcase(one) == os.path.normcase(os.path.abspath(other))
+
+
 def report(exe, folder):
     """Say in the folder where the program at `exe` stands. Returns how many were found."""
     if sys.platform != "win32":
@@ -72,7 +80,7 @@ def report(exe, folder):
                 continue
             name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
             if k.QueryFullProcessImageNameW(wintypes.HANDLE(h), 0, name, ctypes.byref(size)) \
-                    and os.path.normcase(name.value) == os.path.normcase(os.path.abspath(exe)):
+                    and same_file(name.value, exe):
                 yield pid
             k.CloseHandle(h)
 
