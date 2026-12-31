@@ -708,19 +708,23 @@ def read_shapes(folder, ships, jobs, tell):
 
 def points_of(job):
     """The points one ship's systems are hurt at, from its model and voxel file, in a
-    process of its own. What cannot be had is a line that says why."""
+    process of its own, and the name of a voxel file that was not there. What cannot be
+    had is a line that says why."""
     folder, script, parts, station = job
     try:
         model = model_of(folder, script)
         stem, ending = os.path.splitext(os.path.basename(model))
         voxels = Files(os.path.dirname(model)).path(f"{stem}_vox{ending}")
-        if not voxels or not os.path.isfile(voxels):
-            return f"{stem}_vox{ending} is not there"
-        with open(voxels, "rb") as f:
-            read = damage_rule.Voxels(f.read(nif.MOST_BYTES + 1))
+        # Without its voxel file the game takes nothing to be inside, and looks as ever.
+        read = damage_rule.NoVoxels()
+        if voxels and os.path.isfile(voxels):
+            with open(voxels, "rb") as f:
+                read = damage_rule.Voxels(f.read(nif.MOST_BYTES + 1))
         with open(model, "rb") as f:
             drawn = nif.drawn(f.read(nif.MOST_BYTES + 1))
-        return damage_rule.damage_points(parts, nif.triangles_of(drawn), read, station)
+        points = damage_rule.damage_points(parts, nif.triangles_of(drawn), read, station)
+        missing = f"{stem}_vox{ending}" if isinstance(read, damage_rule.NoVoxels) else None
+        return points, missing
     except (Unreadable, nif.NotAModel) as e:
         return str(e)
     except Exception as e:      # pylint: disable=broad-except
@@ -757,6 +761,10 @@ def read_points(folder, ships, stations, jobs, tell):
             tell.odd(name, f"where its systems are hurt is not worked out ({points}); the "
                      "server takes each at its own place, which the game may not")
             continue
+        points, missing = points
+        if missing:
+            tell.odd(name, f"{missing} is not there: its systems' damage points are worked "
+                     "out with nothing inside it, as the game does")
         damage_rule.put(ship["subsystems"], points)
         damage_rule.put(ship["serialization_list"], points)
         done += 1

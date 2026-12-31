@@ -98,6 +98,15 @@ def test_a_part_outside_is_hurt_just_under_the_skin():
     assert list(moved) == [("Gun", (0.0, 4.0, 0.0))], moved
 
 
+def test_beyond_ten_units_the_line_points_outwards():
+    # the same wall as above, and a part so far out that the game looks away from it
+    assert damage_rule.damage_points([part("Out", 11.0)], square(2.0), Outside(), False) == {}
+    # a wall seen from there when looking outwards is found, on its far side of the part
+    beyond = [(a, c, b) for a, b, c in square(12.0)]
+    moved = damage_rule.damage_points([part("Out", 11.0)], beyond, Outside(), False)
+    assert moved == {("Out", (0.0, 11.0, 0.0)): [0.0, 12.05, 0.0]}, moved
+
+
 def test_without_skin_in_the_way_a_part_stays():
     assert damage_rule.damage_points([part("Out", 3.0)], [], Outside(), False) == {}
     # nor where the skin is only seen from behind
