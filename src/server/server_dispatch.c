@@ -3829,6 +3829,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         const bool clock = !bc_rotation_on() && !clock_sent[peer_slot];
         const bool queued = send_mission_init(peer_slot, clock);
         if (queued && clock) clock_sent[peer_slot] = true;
+        /* A clock once started runs on through a repeated "ready", which starts none. */
+        bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
         bc_mission_init_queued(peer_slot, queued);
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 

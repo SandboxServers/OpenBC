@@ -704,6 +704,45 @@ TEST(the_clock_is_kept_for_a_ready_that_finds_room)
     g_time_limit = before;
 }
 
+/* Whether a chat line with this text waits for a seat. */
+static bool line_queued(int slot, const char *text)
+{
+    const int n = (int)strlen(text);
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        for (int at = 0; at + n <= e->len; at++)
+            if (!memcmp(e->data + at, text, (size_t)n)) return true;
+    return false;
+}
+
+/* The minutes left are told in the chat only to who has no clock: a repeated "ready"
+ * takes nobody's clock away. */
+TEST(a_repeated_ready_leaves_the_clock_shown)
+{
+    const int before = g_time_limit;
+    const f32 end = g_round_end_time;
+    seat_3_loading();
+    g_time_limit = 20;
+    bc_peer_t *p = &g_peers.peers[3];
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bool told[2];
+    for (int i = 0; i < 2; i++) {
+        if (i == 1) bc_rotation_clock(3, false);
+        bc_reliable_clear(&p->reliable_out);
+        g_round_end_time = g_game_time + 301.0f;
+        bc_rotation_tick();
+        g_round_end_time = g_game_time + 299.0f;
+        bc_rotation_tick();
+        told[i] = line_queued(3, "5 minutes left");
+    }
+    bc_reliable_clear(&p->reliable_out);
+    g_time_limit = before;
+    g_round_end_time = end;
+    ASSERT(!told[0]);
+    ASSERT(told[1]);
+}
+
 /* No room for MissionInit, or for the notice itself: the notice waits on. */
 TEST(a_leaver_notice_waits_where_there_was_no_room)
 {
@@ -4600,6 +4639,7 @@ TEST_MAIN_BEGIN()
     RUN(a_lost_mission_init_keeps_leaver_notices_back);
     RUN(a_leaver_notice_waits_where_there_was_no_room);
     RUN(the_clock_is_kept_for_a_ready_that_finds_room);
+    RUN(a_repeated_ready_leaves_the_clock_shown);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);

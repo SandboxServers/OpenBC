@@ -20,7 +20,7 @@ STANDS = {'holds', 'ground'}
 ITSELF = {'test', 'our test', 'audit', 'source'}       # shown anew by every run of the tests, or read from the source
 AGAIN = 1800                                            # at most this often, however fast main moves
 MAIN = 'origin/main'
-INPUTS = ('renewals.tsv', 'proven-scenes', 'drawn-flies')     # of the shared folder: what the reckoning reads beside git
+INPUTS = ('renewals.tsv', 'proven-scenes', 'undrawn-scenes', 'drawn-flies')     # of the shared folder: what the reckoning reads beside git
 
 
 def day(at):

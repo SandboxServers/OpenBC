@@ -2544,6 +2544,14 @@ class Public(unittest.TestCase):
         self.send({'kind': 'hold', 'body': {'words': []}})                       # nothing is held: that is an answer
         self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (True, True, 200))
 
+    def test_a_word_held_later_is_gone_from_what_was_sent_before(self):
+        self.send({'kind': 'hold', 'body': {'words': []}},
+                  {'kind': 'state', 'body': {'now': 5, 'alarms': [], 'note': 'harbour', 'events': [{'text': 'harbour'}, {'text': 'x'}]}},
+                  {'kind': 'hold', 'body': {'words': ['harbour']}})
+        self.of.made.clear()
+        self.assertEqual(json.loads(self.ask('/api/state')[1])['note'], 'not shown here')
+        self.assertEqual(json.loads(self.ask('/api/events')[1]), [{'text': 'x'}])
+
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
         snap = copy.deepcopy(self.SNAP)
