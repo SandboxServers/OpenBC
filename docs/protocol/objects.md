@@ -111,9 +111,17 @@ A new ship from the same seat is a new `0x03`, sent by the client.
 
 ## Entering a set
 
-`0x1F` (object ID, set name) has a builder but the server doesn't send it, and a client's is dropped. Whether the
-original sends it in a game is unknown to us; see
-[RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md).
+```text
+[1F][object ID:i32][name length:i32][set name, its ending zero counted]
+```
+
+The server sends `0x1F` when a ship comes out of warp, to say where it came out: a place of a map with several, or,
+with every map at once, another map. It goes reliably to every player in the game, the one who warped included, for
+players' ships and computer captains alike. Nothing is sent for a place the server has no name for.
+
+A client's `0x1F` is dropped with a warning in the log. The server's source says the original's host sends this to
+everybody too; we have no recording that shows it (the last count, 2026-12-28, was made before warp was flown, see
+[RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md)).
 
 ## Checks
 
