@@ -371,6 +371,7 @@ class Watcher:
     def __init__(self, a, path, number=1, lab=None, name="Watcher",
                  address="127.0.0.20", at="0 90 0", copy="client"):
         self.slot = None
+        self.cut = False                        # the run has cut its line
         self.cloaked = False
         self.towing = 0                         # orders the tractor beam stays wanted
         self.heard, self.since = None, None     # the last message from the server, and when
@@ -438,6 +439,11 @@ class Watcher:
         """Its process runs on and has written nothing for a while: it hangs."""
         return self.game.process.poll() is None \
             and time.time() - os.path.getmtime(self.log) > 45
+
+    def stands_still(self):
+        """As frozen(), for a game that writes its clock every second: such a one that
+        is silent has halted, as at a script error in a window."""
+        return bool(self.game.last("clock")) and self.frozen()
 
     def look(self):
         """Take what it reported; False once it is gone."""
@@ -515,7 +521,15 @@ class Watcher:
         try:
             self.game.__exit__()
         finally:
+            self.keep_report()
             self.give_back()
+
+    def keep_report(self):
+        """The game's report beside its log, one per session: the next one writes over it."""
+        folder = getattr(self.game, "folder", None)
+        report = folder and os.path.join(folder, "stbc.RPT")
+        if report and os.path.exists(report):
+            shutil.copy(report, os.path.splitext(self.log)[0] + ".rpt")
 
     def give_back(self):
         """The fight slot, if this client holds one."""
@@ -662,6 +676,12 @@ def run(a):
     def tell(ship, what):
         news.append(f"{time.time() - start:.0f}s {ship} {what}")
 
+    def ended(who, session, how):
+        """FOLDER/cuts.tsv: the run's own hand in a game's end, so that a game that fell
+        silent without one is told apart."""
+        with open(path("cuts.tsv"), "a", encoding="utf-8") as f:
+            f.write(f"{time.time():.3f}\t{who}\t{session}\t{how}\n")
+
     def finished(i, cut):
         """Count how the stay in seat i went."""
         nonlocal failed
@@ -777,11 +797,15 @@ def run(a):
                 second_at = math.inf if a.siege else now + chance.uniform(*SECOND)
                 second.quitting = None
                 tally.hour["second joins"] += 1
-            elif second and (second.game.process.poll() is not None or second.dropped()):
+            elif second and (second.game.process.poll() is not None or second.dropped()
+                             or (second.quitting is None and second.stands_still())):
                 if second.quitting is None:         # nobody asked it to
+                    word = "stands still" if second.game.process.poll() is None \
+                        and second.stands_still() else "its game ended"
                     tally.hour["second lost"] += 1
                     note_lost(path("lost.tsv"), "second", second)
-                    tell("Second", "its game ended")
+                    tell("Second", word)
+                    ended("Second", seconds, "lost: " + word)
                     report = os.path.join(a.second, "client", "stbc.RPT")
                     if os.path.exists(report):
                         shutil.copy(report, path(f"second{seconds}.rpt"))
@@ -789,11 +813,16 @@ def run(a):
                 second, second_at = None, now + max(soon, chance.uniform(*AWAY))
             elif second and second.quitting is None and now >= second_at:
                 if chance.random() < CUT:
+                    ended("Second", seconds, "cut")
+                    second.cut = True
                     second.quitting = now - 60
                 else:
+                    ended("Second", seconds, "told to quit")
                     second.quit()
                     second.quitting = now
             elif second and second.quitting is not None and now - second.quitting >= 30:
+                if not second.cut:
+                    ended("Second", seconds, "would not quit: ended")
                 second.leave()                      # cut, or it would not quit
                 second, second_at = None, now + max(soon, chance.uniform(*AWAY))
             if now >= doom_at and watcher and second and second.quitting is None:
@@ -818,6 +847,7 @@ def run(a):
                 if seats[i]:
                     proc, _, cut_at, _ = seats[i]
                     if proc.poll() is None and cut_at and now >= cut_at:
+                        ended(f"Cap{i + 1}", stays[i], "cut")
                         proc.kill()
                         proc.wait()
                         finished(i, True)
