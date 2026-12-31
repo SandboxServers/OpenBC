@@ -23,7 +23,7 @@ Device at half, set by the original host's pilot, then asked to cloak (scene clo
 
 **Note:** Found by the source audit of 2026-12-27
 
-**Fixed or seen in:** 846a6f8
+**Fixed or seen in:** 846a6f8e
 
 ## Paired runs
 

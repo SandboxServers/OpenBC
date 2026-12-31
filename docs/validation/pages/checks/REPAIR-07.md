@@ -23,7 +23,7 @@ Before bd6f8d6 the hull came before most systems in the list of repairs; nacelle
 
 **Note:** Astra's review of 6683ce6
 
-**Fixed or seen in:** 846a6f8
+**Fixed or seen in:** 846a6f8e
 
 ## Paired runs
 
