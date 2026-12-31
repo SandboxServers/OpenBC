@@ -1416,6 +1416,25 @@ TEST(no_ship_goes_to_a_game_without_its_mission)
     mission1();
 }
 
+/* A repeated MissionInit that is given up unanswered takes nothing either: the game has
+ * said that it got the first. */
+TEST(a_repeat_given_up_leaves_a_player_in_the_game)
+{
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    acknowledge_game(3);
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    const bc_peer_t *p = &g_peers.peers[3];
+    ASSERT(p->reliable_out.first != NULL);
+    bc_resend_overdue(3, p->reliable_out.first->first_ms + BC_RELIABLE_GIVE_UP_MS + 1000);
+    ASSERT(p->reliable_out.first == NULL);
+    ASSERT(!bc_mission_init_missing(3));
+    bc_handle_peer_disconnect(1, false);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);                /* told at once */
+}
+
 /* A "ready" of somebody long in the game that finds no room takes nothing from them. */
 TEST(a_ready_without_room_leaves_a_player_in_the_game)
 {
@@ -4977,6 +4996,7 @@ TEST_MAIN_BEGIN()
     RUN(a_repeated_ready_leaves_the_clock_shown);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_ready_without_room_leaves_a_player_in_the_game);
+    RUN(a_repeat_given_up_leaves_a_player_in_the_game);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);
