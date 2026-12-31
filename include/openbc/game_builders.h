@@ -266,6 +266,11 @@ int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
 
 /* StartFiring (0x07) of a weapon system at a ship, aimed at its middle. */
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id);
+/* The same at a point of its hull */
+int bc_build_start_firing_at(u8 *buf, int buf_size, i32 weapon_id, i32 target_id, bc_hull_point_t aim);
+
+/* TorpTypeChange (0x1B): the ship's torpedo system loads the kind in this slot. */
+int bc_build_torpedo_type(u8 *buf, int buf_size, i32 system_id, u8 slot);
 
 /* Generic event: [opcode][extra_data...]
  * Covers 0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0E,0x0F,0x10,0x11,0x12,0x15,0x1B */

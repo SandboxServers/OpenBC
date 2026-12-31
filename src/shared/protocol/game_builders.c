@@ -276,6 +276,11 @@ int bc_build_system_switch(u8 *buf, int buf_size, i32 system_id, bool on)
 
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id)
 {
+    return bc_build_start_firing_at(buf, buf_size, weapon_id, target_id, (bc_hull_point_t){ 0, 0, 0, 0 });
+}
+
+int bc_build_start_firing_at(u8 *buf, int buf_size, i32 weapon_id, i32 target_id, bc_hull_point_t aim)
+{
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
@@ -285,7 +290,25 @@ int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id)
     if (!bc_buf_write_i32(&b, 0)) return -1;
     if (!bc_buf_write_i32(&b, weapon_id)) return -1;
     if (!bc_buf_write_i32(&b, target_id)) return -1;
-    if (!bc_buf_write_i32(&b, 0)) return -1;     /* no offset from the middle */
+    if (!bc_buf_write_u8(&b, (u8)aim.dir_x)) return -1;
+    if (!bc_buf_write_u8(&b, (u8)aim.dir_y)) return -1;
+    if (!bc_buf_write_u8(&b, (u8)aim.dir_z)) return -1;
+    if (!bc_buf_write_u8(&b, aim.distance)) return -1;
+
+    return (int)b.pos;
+}
+
+int bc_build_torpedo_type(u8 *buf, int buf_size, i32 system_id, u8 slot)
+{
+    bc_buffer_t b;
+    bc_buf_init(&b, buf, (size_t)buf_size);
+
+    if (!bc_buf_write_u8(&b, BC_OP_TORP_TYPE_CHANGE)) return -1;
+    if (!bc_buf_write_i32(&b, BC_FACTORY_CHAR_EVENT)) return -1;
+    if (!bc_buf_write_i32(&b, BC_EVENT_TORP_TYPE_CHANGE)) return -1;
+    if (!bc_buf_write_i32(&b, system_id)) return -1;
+    if (!bc_buf_write_i32(&b, system_id)) return -1;
+    if (!bc_buf_write_u8(&b, slot)) return -1;
 
     return (int)b.pos;
 }
