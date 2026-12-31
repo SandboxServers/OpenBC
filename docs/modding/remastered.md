@@ -22,9 +22,9 @@ repository.
 
 ## Not covered
 
-- The mod's own missions with computer ships, beyond a first state. With `--scripts` the server runs Wave Defense by
-  the mod's own script, and its ships fly and fire. Original games, flown by our test pilot, went through whole rounds;
-  people haven't tried it. AI Deathmatch isn't there.
+- The mod's own missions with computer ships. With `--scripts` the server runs both by the mod's own script, and their
+  ships fly and fire. Wave Defense: original games, flown by our test pilot, went through whole rounds; people haven't
+  tried it. AI Deathmatch: it starts and its ships fight each other; no game has joined it yet.
 - Maps the mod adds, beyond loading the data.
 - Special weapons and other rules run by scripts.
 - Two people playing a whole match.

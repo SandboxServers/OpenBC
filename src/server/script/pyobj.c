@@ -850,3 +850,10 @@ void *py_ctx(const py_vm *vm) { return vm->host.ctx; }
 size_t py_memory(const py_vm *vm) { return vm->bytes; }
 u32 py_steps(const py_vm *vm) { return vm->steps; }
 const char *py_error(const py_vm *vm) { return vm->error; }
+
+py_val py_pairs(py_vm *vm, const py_val *v, int n)
+{
+    py_dict *d = pyi_dict(vm);
+    for (int i = 0; i < n; i++) if (!pyi_put(vm, d, v[2 * i], v[2 * i + 1])) return (py_val){ .kind = PY_NULL };
+    return OBJ(PY_DICT, d);
+}
