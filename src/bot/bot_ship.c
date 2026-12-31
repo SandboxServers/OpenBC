@@ -608,8 +608,32 @@ static void round_bodies(const bot_ship_t *s, bc_vec3_t *aim, f32 *wanted, bool 
         *wanted = s->cls->max_speed;          /* drifting or pushed in: pull clear */
 }
 
+static bool is_place(bc_vec3_t v)
+{
+    return isfinite(v.x) && isfinite(v.y) && isfinite(v.z);
+}
+
+/* A ship whose place is no number stays so: every step is taken from it, the server
+ * drops all it says, and it stands for everyone else until the server takes it. */
+static void keep_a_place(bot_ship_t *s, bc_vec3_t was)
+{
+    if (is_place(s->st.pos) && is_place(s->st.fwd) && is_place(s->st.up) &&
+        is_place(s->push) && is_place(s->apart) && is_place(s->spin) &&
+        isfinite(s->st.speed))
+        return;
+    s->st.pos = is_place(was) ? was : is_place(s->sent_abs) ? s->sent_abs : s->home;
+    if (!is_place(s->st.fwd) || !is_place(s->st.up)) {
+        s->st.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+        s->st.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    }
+    s->push = s->apart = s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    s->st.speed = 0.0f;
+    bc_ship_place(&s->st, s->st.pos.x, s->st.pos.y, s->st.pos.z);
+}
+
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
+    const bc_vec3_t was = s->st.pos;
     /* Each tick is steered once: what the systems get of it is settled here. */
     s->st.cloak_requested = s->cloak_on;
     bc_ship_power_own_tick(&s->st, s->cls, dt);
@@ -639,12 +663,14 @@ void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
     /* The spin of a blow goes on until the helm is used: in the original's runs a rammed
      * ship left alone is still turning half a minute later. */
     size = bc_vec3_len(s->spin);
-    if (size <= 0.0f) return;
-    bc_vec3_t by = bc_vec3_scale(s->spin, dt);
-    s->st.fwd = bc_vec3_normalize(bc_vec3_turned(s->st.fwd, by));
-    s->st.up = bc_vec3_turned(s->st.up, by);
-    s->st.up = bc_vec3_normalize(bc_vec3_sub(
-        s->st.up, bc_vec3_scale(s->st.fwd, bc_vec3_dot(s->st.up, s->st.fwd))));
+    if (size > 0.0f) {
+        bc_vec3_t by = bc_vec3_scale(s->spin, dt);
+        s->st.fwd = bc_vec3_normalize(bc_vec3_turned(s->st.fwd, by));
+        s->st.up = bc_vec3_turned(s->st.up, by);
+        s->st.up = bc_vec3_normalize(bc_vec3_sub(
+            s->st.up, bc_vec3_scale(s->st.fwd, bc_vec3_dot(s->st.up, s->st.fwd))));
+    }
+    keep_a_place(s, was);
 }
 
 typedef enum { APART, BARELY_APART, MEETING } bot_contact_t;
@@ -716,6 +742,7 @@ bool bot_ship_bump(bot_ship_t *s, const bot_obstacle_t *other, bool *touching,
                                     bc_vec3_add(s->push, s->apart));
         change = bc_vec3_scale(bc_vec3_sub(other->vel, vel), share);
     }
+    if (!is_place(change)) return false;    /* the other's figures are no numbers */
     /* The blow is the engines' to take back. The easing apart of two ships that still
      * overlap is not: it is smaller than what they take back each tick, and a ship would
      * stay in the other and be ground to pieces. */

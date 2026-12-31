@@ -362,6 +362,63 @@ TEST(every_ship_spawns_as_from_a_stock_client)
 
 /* A stock server's full update of a ship that can cloak: the cloak bit comes before
  * the health, though its flag is the higher one. */
+/* What a game that joins later is told of a ship under way: its velocity as a direction
+ * in bytes 40-42 and the length after it, as the original writes it and our server
+ * does. Read the other way round the speed could be any number, or none. */
+TEST(a_ship_under_way_is_read_at_its_speed)
+{
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 spawn[256];
+    const f32 speed = 6.3f;
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 3);           /* Galaxy */
+    memset(&w, 0, sizeof(w));
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 30.0f, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Bot", "Multi1", spawn, sizeof(spawn));
+    ASSERT(len > 47);
+    spawn[40] = 0; spawn[41] = 127; spawn[42] = 0;
+    memcpy(spawn + 43, &speed, 4);
+    rc_on_message(&w, spawn, len);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(0));
+    ASSERT(seen != NULL);
+    ASSERT(strcmp(seen->name, "Bot") == 0);
+    ASSERT(seen->speed == speed);
+}
+
+TEST(a_bot_never_loses_its_own_place)
+{
+    static bot_ship_t s;
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 3);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, idx);
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 30.0f, 0.0f, 0.0f });
+
+    /* Against a ship whose speed is no number there is no blow to take. */
+    bot_obstacle_t other = { 0 };
+    other.pos = (bc_vec3_t){ 31.0f, 0.0f, 0.0f };
+    other.vel = (bc_vec3_t){ INFINITY, 0.0f, 0.0f };
+    other.radius = other.size = 4.0f;
+    other.mass = 100.0f;
+    bool touching = false;
+    bot_impact_t hit;
+    ASSERT(!bot_ship_bump(&s, &other, &touching, 0.01f, &hit));
+    ASSERT(isfinite(s.push.x) && isfinite(s.push.y) && isfinite(s.push.z));
+
+    /* And a number gone wrong by any other way is set right at the next step. */
+    s.push.x = NAN;
+    bot_ship_steer(&s, (bc_vec3_t){ 0.0f, 100.0f, 0.0f }, 0.0f, false, 0.1f);
+    ASSERT(isfinite(s.st.pos.x) && fabsf(s.st.pos.x - 30.0f) < 1.0f);
+    ASSERT(isfinite(s.push.x));
+    s.st.pos.y = NAN;
+    bot_ship_steer(&s, (bc_vec3_t){ 0.0f, 100.0f, 0.0f }, 0.0f, false, 0.1f);
+    ASSERT(isfinite(s.st.pos.x) && isfinite(s.st.pos.y) && isfinite(s.st.pos.z));
+}
+
 TEST(cloak_and_health_in_one_update)
 {
     static const u8 msg[] = {
@@ -3135,6 +3192,8 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(a_ship_goes_where_the_map_is);
     RUN(every_ship_spawns_as_from_a_stock_client);
+    RUN(a_ship_under_way_is_read_at_its_speed);
+    RUN(a_bot_never_loses_its_own_place);
     RUN(cloak_and_health_in_one_update);
     RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);

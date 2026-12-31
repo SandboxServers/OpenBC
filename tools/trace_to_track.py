@@ -166,9 +166,10 @@ class World:
             return                      # a torpedo or a map object
         ship_id, species = r.take("I"), r.take("B")
         pos = [r.take("f") for _ in range(3)]
-        for _ in range(5):              # facing and speed
+        for _ in range(4):              # facing
             r.take("f")
-        r.pos += 3
+        r.pos += 3                      # the velocity's direction, then its length
+        speed = r.take("f")
         size = r.take("B")
         name = r.data[r.pos:r.pos + size].decode("latin-1")
         if species not in SHIPS:
@@ -176,7 +177,7 @@ class World:
         layout = SHIPS[species][1]
         self.ships[ship_id] = {
             "name": name, "class": SHIPS[species][0], "layout": layout,
-            "pos": pos, "base": pos, "speed": 0.0, "shields": None,
+            "pos": pos, "base": pos, "speed": speed, "shields": None,
             "parts": [[None] * (1 + int(layout[i + 1]))
                       for i in range(0, len(layout), 2)]}
         self.row(t, "spawn", ship_id)
