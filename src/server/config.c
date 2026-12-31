@@ -199,6 +199,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (value.ok) cfg->fresh_music = value.u.b;
     value = toml_table_bool(game, "all_maps");
     if (value.ok) cfg->all_maps = value.u.b;
+    value = toml_table_bool(game, "all_systems");
+    if (value.ok) cfg->all_systems = value.u.b;
     value = toml_table_bool(game, "torpedo_fix");
     if (value.ok) cfg->torpedo_fix = value.u.b;
 
@@ -447,6 +449,7 @@ static const known_key_t KEYS[] = {
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
     { "game", "maps", KEY_LIST }, { "game", "map_order", KEY_TEXT }, { "game", "all_maps", KEY_BOOL },
+    { "game", "all_systems", KEY_BOOL },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
     { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "friendly_fire", KEY_BOOL },
@@ -700,6 +703,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->clear_wrecks     = true;
     cfg->fresh_music      = true;
     cfg->all_maps         = false;
+    cfg->all_systems      = false;
     cfg->torpedo_fix      = false;
     cfg->friendly_fire    = false;
     str_copy(cfg->friendly_fire_mode, sizeof(cfg->friendly_fire_mode),

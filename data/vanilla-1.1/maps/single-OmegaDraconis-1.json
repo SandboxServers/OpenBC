@@ -1,0 +1,8 @@
+{
+  "name": "OmegaDraconis1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, 1680.0, 0.0], "radius": 360.0, "extent": 545.4882, "atmosphere": 180.0},
+    {"kind": "planet", "name": "Omega Draconis 1", "position": [200.0, -1000.0, -100.0], "radius": 30.0, "extent": 30.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

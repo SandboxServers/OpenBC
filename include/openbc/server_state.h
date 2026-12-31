@@ -98,6 +98,7 @@ extern const char *g_map_name;
 extern int         g_system_index;
 #define BC_STOCK_MAPS 9
 extern bool        g_all_maps;        /* every stock map at once, to warp between */
+extern bool        g_all_systems;     /* and the single-player systems, for who has our file */
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;

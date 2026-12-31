@@ -1,0 +1,9 @@
+{
+  "name": "Geble4",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 1000.0, "extent": 2020.3266, "atmosphere": 1000.0},
+    {"kind": "planet", "name": "Geble 4", "position": [250.20516967773438, -4000.331787109375, 0.6734009981155396], "radius": 120.0, "extent": 120.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 1", "position": [450.6379089355469, -4000.8330078125, 0.3438419997692108], "radius": 50.0, "extent": 50.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

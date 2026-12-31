@@ -6,6 +6,7 @@
 #include "openbc/client_fix.h"
 #include "openbc/handshake.h"
 #include "openbc/inbox.h"
+#include "openbc/world.h"
 
 #define PORT 29731
 #define MANIFEST "manifests/vanilla-1.1.json"
@@ -205,12 +206,47 @@ TEST(off_by_default)
     leave_server(&p);
 }
 
+/* The file and the server must load the same systems, and every map and system must
+ * fit in the server's world together. */
+TEST(the_systems_of_the_file_are_the_servers)
+{
+    static char script[BC_CLIENT_FIX_MAX + 1];
+    static bc_world_t world;
+    memcpy(script, text, (size_t)text_len);
+    script[text_len] = '\0';
+    int systems = 0;
+    for (; bc_single_systems[systems]; systems++) {
+        char entry[64];
+        snprintf(entry, sizeof(entry), "(\"%s\", \"", bc_single_systems[systems]);
+        ASSERT(strstr(script, entry));
+    }
+    const char *list = strstr(script, "for sSystem, sMenu, sFirst in (");
+    ASSERT(list);
+    const char *end = strstr(list, "):\n");
+    ASSERT(end);
+    int entries = 0;
+    for (const char *at = strstr(list, "(\""); at && at < end; at = strstr(at + 1, "(\""))
+        entries++;
+    ASSERT(entries == systems);
+
+    bool damaged = false;
+    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 1, &damaged));
+    for (int map = 2; map <= 9; map++)
+        ASSERT(bc_world_add(&world, "data/vanilla-1.1", map, &damaged));
+    const int maps = world.place_count;
+    ASSERT(bc_world_add(&world, "data/vanilla-1.1", BC_SINGLE_SYSTEMS, &damaged));
+    ASSERT(maps == 12 && world.place_count == 87);
+    ASSERT(bc_world_place(&world, "Riha1", 5) >= maps);
+    ASSERT(bc_world_place(&world, "Yiles4", 6) >= maps);
+}
+
 int main(void)
 {
     printf("test_client_fix\n");
     if (!bc_net_init()) return 1;
     text_len = bc_client_fix_text(text, (int)sizeof(text));
     if (text_len <= 0) return 1;
+    run_test_the_systems_of_the_file_are_the_servers();
 
     g_test_server_args[0] = "--no-checksum";
     g_test_server_args[1] = "--torpedo-fix";

@@ -1,0 +1,8 @@
+{
+  "name": "Nepenthe3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 750.0, "extent": 1515.245, "atmosphere": 750.0},
+    {"kind": "planet", "name": "Nepenthe 3", "position": [0.0, 1000.0, 0.0], "radius": 270.0, "extent": 270.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

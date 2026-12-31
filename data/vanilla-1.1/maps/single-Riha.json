@@ -1,0 +1,8 @@
+{
+  "name": "Riha1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, 70000.0, 0.0], "radius": 6000.0, "extent": 12121.9596, "atmosphere": 6000.0},
+    {"kind": "planet", "name": "Riha 1", "position": [724.8279418945312, 888.8038330078125, 975.455322265625], "radius": 120.0, "extent": 120.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

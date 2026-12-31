@@ -2130,6 +2130,39 @@ TEST(a_mission_is_what_its_data_says)
     ASSERT_EQ(len[0], len[1] + 1);
 }
 
+/* The single-player systems are told as system 0, only on a server that has them on and
+ * only to who can load them. Without it nothing a player is sent changes. */
+TEST(the_single_player_systems_are_told_only_to_who_can_load_them)
+{
+    one_ship();
+    bc_reliable_queue_t *out = &g_peers.peers[1].reliable_out;
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    /* all maps alone; with the systems, a player without the file; a captain */
+    int told[3] = { 0 }, zeros[3] = { 0 }, first[3] = { -1, -1, -1 };
+    g_all_maps = true;
+    for (int k = 0; k < 3; k++) {
+        g_all_systems = k > 0;
+        g_peers.peers[1].captain = k == 2;
+        g_peers.peers[1].state = PEER_LOBBY;
+        bc_reliable_clear(out);
+        bc_handle_payload(1, ready, sizeof(ready));
+        for (const bc_reliable_entry_t *e = out->first; e; e = e->next) {
+            if (e->data[5] != BC_MSG_MISSION_INIT) continue;
+            if (!told[k]++) first[k] = e->data[7];
+            zeros[k] += e->data[7] == 0;
+        }
+    }
+    g_peers.peers[1].captain = false;
+    g_all_maps = g_all_systems = false;
+    ASSERT_EQ_INT(9, told[0]);
+    ASSERT_EQ_INT(0, zeros[0]);
+    ASSERT_EQ_INT(9, told[1]);
+    ASSERT_EQ_INT(0, zeros[1]);
+    ASSERT_EQ_INT(10, told[2]);
+    ASSERT_EQ_INT(1, zeros[2]);
+    ASSERT_EQ_INT(0, first[2]);
+}
+
 /* Create object 0x02, and a 0x03 too short to say what ship it is, are not passed on
  * and leave the sender's ship as it was. */
 TEST(a_client_creates_nothing_but_its_ship)
@@ -4597,6 +4630,7 @@ TEST_MAIN_BEGIN()
     RUN(a_client_fires_no_weapon_its_ship_does_not_have);
     RUN(a_salvo_counts_up_to_what_the_ship_can_fire);
     RUN(a_mission_is_what_its_data_says);
+    RUN(the_single_player_systems_are_told_only_to_who_can_load_them);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);

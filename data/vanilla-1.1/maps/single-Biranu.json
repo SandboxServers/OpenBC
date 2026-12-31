@@ -1,0 +1,9 @@
+{
+  "name": "Biranu2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-30000.0, 60000.0, -10000.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Osa", "position": [-456.1951904296875, -36.53499984741211, 3.7377960681915283], "radius": 160.0, "extent": 160.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon", "position": [-1028.3507080078125, 2736.149169921875, -509.83697509765625], "radius": 80.0, "extent": 80.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

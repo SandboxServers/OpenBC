@@ -1,0 +1,9 @@
+{
+  "name": "Serris2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-20000.0, 65000.0, 10000.0], "radius": 3500.0, "extent": 7071.1431, "atmosphere": 3500.0},
+    {"kind": "planet", "name": "Serris 2", "position": [1184.9134521484375, 1141.1868896484375, 828.265625], "radius": 180.0, "extent": 180.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Serris 2 Moon", "position": [974.4046630859375, 157.94921875, 584.3369750976562], "radius": 70.0, "extent": 70.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

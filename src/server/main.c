@@ -182,6 +182,8 @@ static void usage(const char *prog)
         "  --all-maps         All nine maps at once, for players to warp between. They\n"
         "                     start on the one of --system. Needs --data, not with --maps\n"
         "  --no-all-maps      Only the one map (default)\n"
+        "  --all-systems      --all-maps and the single-player systems, for the players who\n"
+        "                     take our file. Needs --torpedo-fix, which sends it\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -289,6 +291,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--maps", true },
     { "--maps-shuffled", false },
     { "--all-maps", false },
+    { "--all-systems", false },
     { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
@@ -553,6 +556,7 @@ int main(int argc, char **argv)
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
+    g_all_systems    = g_server_cfg.all_systems;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
 
     if (g_server_cfg.manifest_path[0])
@@ -663,6 +667,8 @@ int main(int argc, char **argv)
             maps_list = argv[++i];
         } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
             maps_shuffled = true;
+        } else if (strcmp(argv[i], "--all-systems") == 0) {
+            g_all_systems = true;
         } else if (strcmp(argv[i], "--all-maps") == 0) {
             g_all_maps = true;
         } else if (strcmp(argv[i], "--no-all-maps") == 0) {
@@ -1124,6 +1130,7 @@ int main(int argc, char **argv)
             bc_log_shutdown();
             return 1;
         }
+        g_all_maps = g_all_maps || g_all_systems;
         bool damaged = false;
         if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index, &damaged))
         {
@@ -1135,6 +1142,12 @@ int main(int argc, char **argv)
                     bc_world_add(&g_world, data_path, system, &damaged)) continue;
                 LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
                           "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_all_systems &&
+                !bc_world_add(&g_world, data_path, BC_SINGLE_SYSTEMS, &damaged)) {
+                LOG_ERROR("init", "The single-player systems have no data, or damaged data");
                 bc_log_shutdown();
                 return 1;
             }
@@ -1166,6 +1179,13 @@ int main(int argc, char **argv)
 
     if (!g_system_table[g_system_index].key) {
         LOG_ERROR("init", "There is no map %d", g_system_index);
+        bc_log_shutdown();
+        return 1;
+    }
+
+    if (g_all_systems && !g_torpedo_fix) {
+        LOG_ERROR("init", "--all-systems: needs --torpedo-fix, which sends the file that "
+                  "loads them");
         bc_log_shutdown();
         return 1;
     }

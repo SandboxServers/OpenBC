@@ -753,6 +753,7 @@ def run(a):
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
+                        *(["--all-systems"] if setup.get("all_systems") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),

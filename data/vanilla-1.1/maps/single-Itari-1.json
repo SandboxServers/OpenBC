@@ -1,0 +1,8 @@
+{
+  "name": "Itari1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, 0.0, -70000.0], "radius": 7000.0, "extent": 14142.2862, "atmosphere": 7000.0},
+    {"kind": "planet", "name": "Itari 1", "position": [-1000.0, 1000.0, 1000.0], "radius": 360.0, "extent": 360.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

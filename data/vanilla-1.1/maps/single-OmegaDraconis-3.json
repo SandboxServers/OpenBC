@@ -1,0 +1,8 @@
+{
+  "name": "OmegaDraconis3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 4000.0, "extent": 8081.3064, "atmosphere": 4000.0},
+    {"kind": "planet", "name": "Kessok Colony", "position": [0.0, 1000.0, 0.0], "radius": 100.0, "extent": 100.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

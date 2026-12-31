@@ -125,18 +125,25 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
     return bc_world_add(world, data_dir, system, damaged);
 }
 
-bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged)
+const char *const bc_single_systems[] = {
+    "Alioth", "Artrus", "Ascella", "Beol", "Biranu", "Chambana", "DryDock", "Geble",
+    "Itari", "Nepenthe", "OmegaDraconis", "Ona", "Prendel", "Riha", "Savoy", "Serris",
+    "Tevron", "Tezle", "Voltair", "XiEntrades", "Yiles", NULL
+};
+
+/* <stem>.json is where players start, <stem>-K.json each place besides. */
+static bool add_places(bc_world_t *world, const char *data_dir, const char *stem,
+                       bool *damaged)
 {
     const int before = world->place_count;
     *damaged = false;
 
-    /* system-N.json is where players start, system-N-K.json each place besides. */
     for (int place = 0; before + place <= BC_MAX_PLACES; place++) {
         char path[512];
         if (place)
-            snprintf(path, sizeof(path), "%s/maps/system-%d-%d.json", data_dir, system, place);
+            snprintf(path, sizeof(path), "%s/maps/%s-%d.json", data_dir, stem, place);
         else
-            snprintf(path, sizeof(path), "%s/maps/system-%d.json", data_dir, system);
+            snprintf(path, sizeof(path), "%s/maps/%s.json", data_dir, stem);
         bool broken = false;
         json_value_t *root = read_json(path, &broken);
         if (!root && !broken) break;
@@ -155,6 +162,20 @@ bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *dam
     }
     if (world->place_count == before) return false;
     memcpy(world->name, world->places[0], sizeof(world->name));
+    return true;
+}
+
+bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged)
+{
+    char stem[48];
+    if (system != BC_SINGLE_SYSTEMS) {
+        snprintf(stem, sizeof(stem), "system-%d", system);
+        return add_places(world, data_dir, stem, damaged);
+    }
+    for (int i = 0; bc_single_systems[i]; i++) {
+        snprintf(stem, sizeof(stem), "single-%s", bc_single_systems[i]);
+        if (!add_places(world, data_dir, stem, damaged)) return false;
+    }
     return true;
 }
 
