@@ -1149,6 +1149,12 @@ int main(int argc, char **argv)
             g_registry_loaded = true;
             LOG_INFO("init", "Ship registry loaded: %d ships, %d projectiles from %s",
                      g_registry.ship_count, g_registry.projectile_count, data_path);
+            int models = 0;
+            for (int i = 0; i < g_registry.ship_count; i++)
+                models += g_registry.ships[i].hull.model != NULL;
+            if (models)
+                LOG_INFO("init", "Shots meet the model itself of %d of the %d ships",
+                         models, g_registry.ship_count);
             for (int i = 0; i < g_registry.ship_count; i++)
                 if (!g_registry.ships[i].hull.known && !g_registry.ships[i].server_only)
                     LOG_INFO("init", "The shape of the ship %s is not in the data: shots hit a "

@@ -3,7 +3,7 @@
 The server has no profile ID: which game it's set up for is decided only by the ship data folder and the manifest you
 give it.
 
-This page is what the loaders read at main `1c337a4a`:
+This page is what the loaders read at main `03f857ca`:
 [`ship_data.c`](../../src/shared/game/ship_data.c) (`bc_registry_load_dir`) and
 [`manifest.c`](../../src/shared/checksum/manifest.c) (`bc_manifest_load`). A single named profile is an idea, not
 something the server has.
@@ -42,6 +42,8 @@ The fields of each file are listed in [Ship data](ship-data.md).
 | Nothing usable about the chosen mission | The server doesn't start ([mission files](ship-data.md#mission-files)). |
 | A ship without `hull.json` | It is hit as a ball. |
 | A `hull.json` that is JSON but no hull shape | The server says so and the ship is hit as a ball. |
+| A ship without `hull.model` | Shots meet the cells of `hull.json`. |
+| A `hull.model` that is damaged | The server names it, says what is wrong and doesn't start. |
 
 A ship that the folder's `manifest.json` doesn't list isn't there, and nothing says so: compare the count in
 `Damage authority: server (... ships, ...)` with what you expect.

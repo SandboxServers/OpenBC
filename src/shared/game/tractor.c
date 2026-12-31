@@ -37,8 +37,9 @@ bool bc_tractor_works(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
     int system = find_system(cls);
     if (!ship->alive || system < 0 || !ship->subsys_enabled[system]) return false;
     const bc_ss_entry_t *e = &cls->ser_list.entries[system];
-    const bc_subsystem_def_t *any = &cls->subsystems[e->child_hp_index[0]];
-    if (condition(ship, cls, e->hp_index) < any->disabled_pct) return false;
+    f32 max;
+    const bc_subsystem_def_t *group = bc_ship_part(cls, e->hp_index, &max);
+    if (!group || condition(ship, cls, e->hp_index) < group->disabled_pct) return false;
     for (int i = 0; i < e->child_count; i++) {
         int slot = e->child_hp_index[i];
         if (condition(ship, cls, slot) >= cls->subsystems[slot].disabled_pct) return true;
