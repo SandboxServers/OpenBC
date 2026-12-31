@@ -496,6 +496,8 @@ bool bc_script_worn(const bc_script_ship_t *s, int hp)
     part_t p;
     return !part_at(s, hp, &p) || bc_ship_part_disabled(p.state, p.cls, p.hp);
 }
+/* As in the game the kind is asked of the ship's own systems only, not of what belongs to one: a
+ * script that names CT_PHASER_BANK or CT_WEAPON finds nothing, CT_PHASER_SYSTEM finds its banks. */
 int bc_script_aims(const bc_script_ship_t *s, i32 kind, bool working, u16 *out, int most)
 {
     const bc_ship_class_t *cls;

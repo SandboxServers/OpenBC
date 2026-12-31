@@ -666,6 +666,27 @@ def test_only_a_blast_that_is_sure_is_written():
     report, found = blasts("\tn = kStats['Species']\n" + tell % 60.0, heron='"Kind": 1')
     assert found == [none, (60.0, 40.0)] and "1 Heron: its blast when it dies is not known" in report
 
+    # Each reading asks the script anew: what one did to a list is not there in the next.
+    grows = "\tn = kStats['Blast']\n\tn[0] = n[0] + 1.0\n" + tell % "n[0]"
+    assert blasts(grows, heron='"Species": 1, "Blast": [60.0]')[1][0] == (61.0, 40.0)
+    # Both ways are gone in there too.
+    unsure = '"Species": 1}\n\tif App.Easy():\n\t\tkShipStats["Blast"] = %s\n\tkShipStats["Kind"] = {"A": 1'
+    by_kind = "\tn = 60.0\n\tif kStats.has_key('Blast'):\n\t\tn = kStats['Blast']\n" + tell % "n"
+    assert blasts(by_kind, heron=unsure % 70.0)[1] == [none, (60.0, 40.0)]
+    assert blasts(by_kind, heron=unsure % 60.0)[1] == [(60.0, 40.0)] * 2
+    # Too many ways are refused before they are written out.
+    one_way, most = mod_data.one_way, []
+    def counted(*given):
+        told, taken = one_way(*given)
+        most.append(len(taken))
+        return told, taken
+    with mock.patch.object(mod_data, "one_way", counted):
+        report, found = blasts("\tfor n in range(3000):\n\t\tif App.Easy():\n\t\t\tpass\n" + tell % 60.0)
+        assert found == [none] * 2 and "too much hangs" in report, report
+        report, found = blasts(tell % 60.0 + "\tfor n in range(3000):\n\t\tif App.Easy():\n\t\t\tpass\n")
+        assert found == [none] * 2 and "too much hangs" in report, report
+    assert max(most) <= mod_data.MOST_WAYS, most
+
     # The usual rule for all but one ship: only that one gets a blast of its own.
     usual = "pShip.SetSplashDamage(pShip.GetHull().GetMaxCondition() * 0.1, pShip.GetRadius() * 2.0)\n"
     but_one = "\tif kStats['Name'] == 'Heron':\n\t" + tell % 60.0 + "\telse:\n\t\t" + usual

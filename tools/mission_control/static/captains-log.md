@@ -1426,7 +1426,7 @@ What you can't do yet is dock. The repairs would happen in your own game only, a
 
 The other thing is an old fault of the original. If you play in a window and leave a server with a time limit, the round's clock can tick once more after its display is gone. The game trips over that, opens a console and waits there for good. In our tests it happened about once in 8 to once in 32 leaves, depending on the batch. With the cure, it was none in 48.
 
-> For hosts: `--stations`, together with `--all-systems`. Players need our file for it, and whoever says no can't stay. The cure for the window comes with the part of the file that mends the round clock, so that needs `--clock-fix`.
+> For hosts: `--stations`, together with `--all-systems` and `--torpedo-fix`. Players need our file for it, and whoever says no can't stay. The cure for the window is in every copy of the file.
 
 > For players: if your game already ran an older copy of our file, restart it once. Until then the two systems can be missing from the menu, and the old fault stays. Without the file, the fault is still there. Playing full screen or leaving after the round's end should avoid it, but we haven't tried that.
 

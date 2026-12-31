@@ -4,10 +4,10 @@
 
 /* Python 1.5, the game's: no nested scopes, no "+=". A line each, LF ends: the game
  * reads it as text on any system. */
-/* The torpedo fix alone is byte for byte what version 2 was: who has it is not asked
- * again where only that is offered. */
+/* Where only the torpedo fix is offered, the file has its own head; every file has the
+ * cure for leaving. What earlier files held is in bc_client_fix_earlier(). */
 static const char *const header_v2[] = {
-    "# OpenBC torpedo fix, version 2",
+    "# OpenBC torpedo fix",
     "#",
     "# What it is: the game loses a little of Python's None for every torpedo and",
     "# pulse bolt it sees, and after a long multiplayer battle it crashes. This file",
@@ -36,22 +36,6 @@ static const char *const header_v3[] = {
     "# stops the bridge menus from asking a torpedo for its name, which is where it",
     "# is lost. For the places it can't reach, it also puts None by: four million",
     "# times, which takes about 16 MB of memory until you close the game.",
-    "",
-    "# What a part here fails at is kept in sys.OpenBC_errors, and the game goes on:",
-    "# no fault of this file is to stop it.",
-    "def _Note(sWhere):",
-    "    try:",
-    "        import sys",
-    "        if not sys.__dict__.has_key(\"OpenBC_errors\"):",
-    "            sys.OpenBC_errors = []",
-    "        if len(sys.OpenBC_errors) < 20:",
-    "            sys.OpenBC_errors.append(\"%s: %s %s\" % (sWhere, sys.exc_info()[0],",
-    "                                                  sys.exc_info()[1]))",
-    "    except:",
-    "        pass",
-    "",
-    "import sys",
-    "sys.OpenBC_note = _Note",
 };
 
 static const char *const torpedo[] = {
@@ -114,6 +98,62 @@ static const char *const torpedo[] = {
     "    pass",
 };
 
+/* In every file, whatever the server asked for: it mends a fault of the game that can
+ * stop a player's game, and changes nothing else. */
+static const char *const leaving[] = {
+    "",
+    "# What a part here fails at is kept in sys.OpenBC_errors, and the game goes on:",
+    "# no fault of this file is to stop it.",
+    "def _Note(sWhere):",
+    "    try:",
+    "        import sys",
+    "        if not sys.__dict__.has_key(\"OpenBC_errors\"):",
+    "            sys.OpenBC_errors = []",
+    "        if len(sys.OpenBC_errors) < 20:",
+    "            sys.OpenBC_errors.append(\"%s: %s %s\" % (sWhere, sys.exc_info()[0],",
+    "                                                  sys.exc_info()[1]))",
+    "    except:",
+    "        pass",
+    "",
+    "import sys",
+    "sys.OpenBC_note = _Note",
+    "",
+    "# Leaving a server. The game leaves the countdown of the round running when you",
+    "# leave a game that has a time limit, and a game in a window can stop at an",
+    "# error console over it. The countdown is stopped, and a clock that is gone is",
+    "# not written to.",
+    "_sStop = \"\"\"",
+    "def Terminate(pMission, fOld = Terminate):",
+    "    try:",
+    "        if g_idTimeLeftTimer:",
+    "            App.g_kRealtimeTimerManager.DeleteTimer(g_idTimeLeftTimer)",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"leaving\")",
+    "    return fOld(pMission)",
+    "\"\"\"",
+    "",
+    "_sGone = \"\"\"",
+    "def UpdateTimeLeftDisplay(pTimePane = None, bLayout = 0, fOld = UpdateTimeLeftDisplay):",
+    "    if pTimePane is None and g_pEndTimePane is None:",
+    "        return None",
+    "    return fOld(pTimePane, bLayout)",
+    "\"\"\"",
+    "",
+    "for sModule, sCode in ((\"Multiplayer.MissionShared\", _sStop),",
+    "                       (\"Multiplayer.MissionMenusShared\", _sGone)):",
+    "    try:",
+    "        import sys",
+    "        __import__(sModule)",
+    "        dModule = sys.modules[sModule].__dict__",
+    "        if not dModule.has_key(\"OpenBC_leaving\"):",
+    "            exec sCode in dModule",
+    "            dModule[\"OpenBC_leaving\"] = 1",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"leaving\")",
+};
+
 static const char *const clock[] = {
     "",
     "# The clock. The game starts another countdown of the round's time at every",
@@ -121,10 +161,7 @@ static const char *const clock[] = {
     "# standing on the screen. With this part there is one countdown and one clock.",
     "# The clock. Each time the round's time is started, the countdown before it is",
     "# taken off with its handler, so that one of each is left. Before the menus are",
-    "# built anew, the clock they made last is removed. The game also leaves its",
-    "# countdown running when you leave a server, and a window game can stop at an",
-    "# error console over it: the countdown is now stopped, and a clock that is",
-    "# gone is not written to.",
+    "# built anew, the clock they made last is removed.",
     "_sClock = \"\"\"",
     "def CreateTimeLeftTimer(iTimeLeft, fOld = CreateTimeLeftTimer):",
     "    try:",
@@ -148,15 +185,6 @@ static const char *const clock[] = {
     "    except:",
     "        import sys",
     "        sys.OpenBC_note(\"clock\")",
-    "",
-    "def Terminate(pMission, fOld = Terminate):",
-    "    try:",
-    "        if g_idTimeLeftTimer:",
-    "            App.g_kRealtimeTimerManager.DeleteTimer(g_idTimeLeftTimer)",
-    "    except:",
-    "        import sys",
-    "        sys.OpenBC_note(\"clock\")",
-    "    return fOld(pMission)",
     "\"\"\"",
     "",
     "_sClockPane = \"\"\"",
@@ -171,11 +199,6 @@ static const char *const clock[] = {
     "        import sys",
     "        sys.OpenBC_note(\"clock\")",
     "    return apply(OpenBC_fOldEndWindow, lArgs)",
-    "",
-    "def UpdateTimeLeftDisplay(pTimePane = None, bLayout = 0, fOld = UpdateTimeLeftDisplay):",
-    "    if pTimePane is None and g_pEndTimePane is None:",
-    "        return None",
-    "    return fOld(pTimePane, bLayout)",
     "\"\"\"",
     "",
     "for sModule, sMark, sCode in (",
@@ -355,15 +378,21 @@ static const char *const stations[] = {
 
 u32 bc_client_fix_earlier(u32 content)
 {
-    /* Version 3 as first sent (torpedo with clock, with systems, with both); the
-     * torpedo part alone has not changed since. */
-    static const struct { u32 content, parts; } earlier[] = {
-        { 0xA6EABF9Bu, BC_FIX_TORPEDO | BC_FIX_CLOCK },
-        { 0xAE99FA95u, BC_FIX_TORPEDO | BC_FIX_SYSTEMS },
-        { 0xE6778D42u, BC_FIX_TORPEDO | BC_FIX_CLOCK | BC_FIX_SYSTEMS },
+    /* Every text a server has ever sent, and what it holds, by the game's hash of it.
+     * A change to a part's text adds the new hashes and keeps the old ones:
+     * test_client_fix fails until it has. */
+    static const struct { u32 content, parts; } sent[] = {
+        /* version 2, the torpedo fix alone, and version 3 as first sent */
+        { 0x3D1E6D2Cu, 1 },  { 0xA6EABF9Bu, 3 },  { 0xAE99FA95u, 5 },  { 0xE6778D42u, 7 },
+        /* with the countdown cure in the clock part, and the stations */
+        { 0xF38F1A75u, 3 },  { 0x11D1BC0Fu, 5 },  { 0x678AC1DCu, 7 },  { 0x8E43033Cu, 9 },
+        { 0xAFC132EAu, 11 }, { 0x7C081F15u, 13 }, { 0x2BBA97B4u, 15 },
+        /* with the cure in every file */
+        { 0xB9D6330Fu, 1 },  { 0xCDD4F70Cu, 3 },  { 0x0866AAB1u, 5 },  { 0xC8AD0AA1u, 7 },
+        { 0x5A90421Fu, 9 },  { 0xC074D613u, 11 }, { 0x20236102u, 13 }, { 0xD2D52250u, 15 },
     };
-    for (size_t i = 0; i < sizeof(earlier) / sizeof(earlier[0]); i++)
-        if (earlier[i].content == content) return earlier[i].parts;
+    for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
+        if (sent[i].content == content) return sent[i].parts;
     return 0;
 }
 
@@ -373,6 +402,7 @@ int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
     if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS | BC_FIX_STATIONS)) ADD(header_v3);
     else ADD(header_v2);
     ADD(torpedo);
+    ADD(leaving);
     if (parts & BC_FIX_CLOCK) ADD(clock);
     if (parts & BC_FIX_SYSTEMS) ADD(systems);
     if (parts & BC_FIX_STATIONS) ADD(stations);
