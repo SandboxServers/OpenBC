@@ -229,7 +229,7 @@ static const char *const stations[] = {
     "",
     "_sMore = \"\"\"",
     "def CreateSystemFromSpecies(iSpecies, fOld = CreateSystemFromSpecies):",
-    "    if iSpecies == 10:",
+    "    if iSpecies == 10 and MAX_SYSTEMS <= 10:",
     "        try:",
     "            import sys",
     "            sys.OpenBC_stations = App.Game_GetCurrentGame().GetObjID()",

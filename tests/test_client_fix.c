@@ -298,7 +298,9 @@ TEST(a_game_with_the_stations_part_is_known)
     ASSERT(strstr((const char *)with, "(\"Vesuvi\", \"Vesuvi\", \"Vesuvi6\")"));
     ASSERT(!strstr((const char *)with, "Alioth"));
     char asked[32];
-    snprintf(asked, sizeof(asked), "if iSpecies == %d:", BC_STATIONS_SYSTEM);
+    /* ... and only where the game's own list of systems ends before that number */
+    snprintf(asked, sizeof(asked), "if iSpecies == %d and MAX_SYSTEMS <= %d:",
+             BC_STATIONS_SYSTEM, BC_STATIONS_SYSTEM);
     ASSERT(strstr((const char *)with, asked));
     ASSERT(bc_client_fix_text(BC_FIX_ALL, with, BC_CLIENT_FIX_MAX) > len);
     const int again = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_STATIONS, with,
