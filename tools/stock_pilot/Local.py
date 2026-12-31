@@ -1612,13 +1612,16 @@ class NoMenu:
 #                      of another system by its script ("Systems.Multi1.Multi1")
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
         # be asked again within a few seconds.
         import Multiplayer.MultiplayerMenus
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        if g_sPressed:                  # the next server's box is to be pressed too
+            g_dOrders["dialog"] = g_sPressed
+            g_sPressed = ""
         g_iJoin = 0
         g_iWait = 0
         if lArgs:                       # seconds more at the menu before the first press
