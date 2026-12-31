@@ -634,7 +634,7 @@ def run(a):
         photograph(name.lower(), game, "box")
         for _ in range(60):
             game_clock.sleep(5)
-            with open(path(f"server{again}.log"), encoding="utf-8", errors="replace") as log:
+            with open(path("server.log"), encoding="utf-8", errors="replace") as log:
                 if "did not answer the file box" in log.read():
                     break
         else:
