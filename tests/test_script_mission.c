@@ -1205,6 +1205,37 @@ TEST(a_ship_made_when_another_burns_out_stays)
     ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, now->id);
 }
 
+/* Its blast hurts who is near when it has burned out, and once, whichever of the two clocks
+ * of its explosion is ahead. */
+TEST(a_script_s_ship_ends_in_a_blast)
+{
+    for (int late = 0; late < 2; late++) {
+        ASSERT(round_begins(WAVES));
+        time_goes(5.5f);
+        bc_peer_t *wreck = &g_peers.peers[FIRST], *pilot = &g_peers.peers[1];
+        const bc_script_ship_t *said = bc_script_ship_in(FIRST);
+        ASSERT(said);
+        const i32 id = said->id;
+        bc_ship_class_t *cls = &g_registry.ships[wreck->class_index];
+        cls->blast_known = true;
+        cls->blast_damage = 1200.0f;
+        cls->blast_reach = 80.0f;
+        gets_ship(1);
+        bc_ship_place(&pilot->ship, wreck->ship.pos.x, wreck->ship.pos.y + 40.0f, wreck->ship.pos.z);
+        shoot_down(FIRST, 2, 1e7f);
+        ASSERT(!wreck->has_ship && wreck->ship.dying_time > 0.0f);
+        if (late) wreck->ship.dying_time += 0.55f;
+        const f32 was = pilot->ship.shield_hp[0];
+        while (wreck->ship.object_id == id && wreck->ship.dying_time > 0.15f) {
+            time_goes(0.1f);
+            ASSERT(pilot->ship.shield_hp[0] == was && bc_script_ship_by_id(id));
+        }
+        time_goes(1.0f);
+        ASSERT(fabsf(was - pilot->ship.shield_hp[0] - 100.0f) < 1.0f);
+        ASSERT(!bc_script_ship_by_id(id));
+    }
+}
+
 /* An old wreck that a script still has: another ship has its seat by now. */
 TEST(a_wrecks_end_takes_no_other_ship)
 {
@@ -2089,6 +2120,7 @@ TEST_MAIN_BEGIN()
     RUN(a_copy_of_an_old_message_is_whole);
     RUN(who_has_left_keeps_the_points_that_come_after);
     RUN(a_ship_made_when_another_burns_out_stays);
+    RUN(a_script_s_ship_ends_in_a_blast);
     RUN(a_wrecks_end_takes_no_other_ship);
     RUN(a_refused_ready_changes_nothing_and_the_next_in_the_seat_is_heard);
     RUN(a_new_starbase_is_told_of_once);

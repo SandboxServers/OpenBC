@@ -363,6 +363,30 @@ TEST(one_that_has_burned_out_hurts_who_is_near)
     ASSERT(far_was == far_is);
 }
 
+/* A mod's data may say another blast than the unmodded game's, or none. */
+TEST(the_blast_is_the_one_the_data_says)
+{
+    for (int none = 0; none < 2; none++) {
+        ASSERT(two_players(""));
+        bc_peer_t *station = &g_peers.peers[FIRST], *close = &g_peers.peers[1];
+        bc_ship_class_t *cls = &g_registry.ships[station->class_index];
+        const f32 radius = cls->radius;
+        cls->blast_known = true;
+        cls->blast_damage = none ? 0.0f : 600.0f;
+        cls->blast_reach = none ? 0.0f : 8.0f * radius;
+        bc_ship_place(&close->ship, station->ship.pos.x, station->ship.pos.y + 4.0f * radius,
+                      station->ship.pos.z);
+        const f32 was = close->ship.shield_hp[0];
+        station->has_ship = false;
+        station->ship.dying_time = 1.0f;
+        bc_server_ships_tick(0.1f);
+        station->ship.dying_time = 0.0f;
+        bc_server_ships_tick(0.1f);
+        ASSERT(fabsf(was - close->ship.shield_hp[0] - (none ? 0.0f : 50.0f)) < 0.5f);
+        ASSERT(close->ship.alive);
+    }
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -555,6 +579,7 @@ TEST_MAIN_BEGIN()
     RUN(another_map_has_none_of_them);
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
     RUN(one_that_has_burned_out_hurts_who_is_near);
+    RUN(the_blast_is_the_one_the_data_says);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);

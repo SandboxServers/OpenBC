@@ -608,6 +608,16 @@ static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
         over("torpedo tubes", ship->name, tubes, BC_MAX_TORPEDO_TUBES);
 }
 
+/* Without it the server reckons as the unmodded game's scripts do. */
+static void load_blast(bc_ship_class_t *ship, const json_value_t *obj)
+{
+    const json_value_t *damage = json_get(obj, "blast_damage"),
+                       *reach = json_get(obj, "blast_reach");
+    ship->blast_known = damage && reach;
+    ship->blast_damage = (f32)json_number(damage);
+    ship->blast_reach = (f32)json_number(reach);
+}
+
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
@@ -624,6 +634,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
+    load_blast(ship, obj);
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
@@ -852,6 +863,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
+    load_blast(ship, obj);
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));

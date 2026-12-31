@@ -44,7 +44,8 @@ void bc_set_condition(int slot, int hp_index, f32 value);
 
 /* The blast a ship of a mission's making ends in, when it has burned out: a tenth of its
  * hull, falling to nothing at twice its radius, shared over a ship's six shields first
- * (the original's loadspacehelper and ApplySplashDamage). Players' ships have none. */
+ * (the original's loadspacehelper and ApplySplashDamage); a mod's data may say another
+ * strength and reach. Players' ships have none. */
 void bc_server_blast(int from_slot);
 
 /* Queue systems too damaged to work for repair, and tell the clients. */

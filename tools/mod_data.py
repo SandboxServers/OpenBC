@@ -532,6 +532,111 @@ def models_of(folder, script):
                                                                       ["FilenameHigh"])]
 
 
+# --- the blast a ship ends in ---
+
+class Roots(Anything):
+    """The game's module `math`."""
+    def sqrt(self, value):
+        return math.sqrt(value)
+
+    def pow(self, value, power):
+        return math.pow(value, power)
+
+
+class Blast(Anything):
+    """The ship loadspacehelper makes, as far as its blast goes: it has these figures and
+    is told what it ends in."""
+    def __init__(self, ship):
+        self.ship, self.told = ship, None
+
+    def figure(self, name):
+        if self.ship.get(name) is None:
+            raise Unreadable(f"it asks for the ship's {name}, which is not known")
+        return self.ship[name]
+
+    def GetHull(self):
+        return self
+
+    def GetShipProperty(self):
+        return self
+
+    def GetMaxCondition(self):
+        return self.figure("hull_hp")
+
+    def GetMass(self):
+        return self.figure("mass")
+
+    def GetRadius(self):
+        return self.figure("radius")
+
+    def SetSplashDamage(self, damage, reach):
+        self.told = (damage, reach)
+
+
+class Maker(Anything):
+    """The game's module `App`, where one ship is made."""
+    def __init__(self, blast):
+        self.blast = blast
+
+    def ShipClass_Create(self, *_):
+        return self.blast
+
+
+class Model(Anything):
+    """The script of that ship."""
+    def __init__(self, name):
+        self.name = name
+
+    def GetShipStats(self):
+        return {"Name": self.name, "HardpointFile": self.name, "Species": 1}
+
+
+def blast_of(files, ship):
+    """(damage, reach) of the blast loadspacehelper gives this ship; (0, 0) for none. Where
+    it says so in one place only, what comes after that need not be understood."""
+    name, blast = ship["name"], Blast(ship)
+    reader = Reader(files, {"App": Maker(blast), "math": Roots(), "imp": Anything(),
+                            f"ships.{name}": Model(name)}, ["loadspacehelper"])
+    try:
+        make_ship = reader.attribute(reader.module(["loadspacehelper"]), "CreateShip")
+        reader.call(make_ship, [name, Anything(), "", "", 0, 0], {})
+    except Exception as e:              # pylint: disable=broad-except
+        if not blast.told or files.text("loadspacehelper").count("SetSplashDamage") != 1:
+            raise Unreadable(f"{e}" if isinstance(e, Unreadable) else
+                             f"loadspacehelper: {type(e).__name__} {e}"[:200]) from None
+    damage, reach = blast.told or (0, 0)
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (damage, reach)):
+        raise Unreadable("loadspacehelper: the blast is no number")
+    return max(float(damage), 0.0), max(float(reach), 0.0)
+
+
+def read_blasts(files, ships, tell):
+    """Gives each ship its blast where the mod has another rule than the unmodded game: a
+    tenth of the hull, as far as twice the ship's size, which the server knows itself."""
+    if not files.script("loadspacehelper"):
+        return
+    def usual(ship):
+        return all(math.isclose(a, b, rel_tol=1e-6) for a, b in zip(
+            blast_of(files, ship), (0.1 * ship["hull_hp"], 2.0 * ship["radius"])))
+    try:
+        if all(usual({"name": "Any", "hull_hp": h, "mass": m, "radius": r})
+               for h, m, r in ((1000.0, 90.0, 7.0), (300.0, 2500.0, 1.5))):
+            return
+    except Unreadable as e:
+        tell.odd("the blast of a dying ship", f"{e}; the server takes the unmodded game's")
+        return
+    for ship in ships:
+        try:
+            damage, reach = blast_of(files, ship)
+        except Unreadable as e:
+            tell.odd(f"{ship['species_id']} {ship['name']}",
+                     f"its blast when it dies is not known: {e}; the server takes the "
+                     "unmodded game's")
+            continue
+        ship["blast_damage"], ship["blast_reach"] = round(damage, 4), round(reach, 4)
+    tell.say("The blast of a dying ship is the mod's own, from its loadspacehelper.")
+
+
 def outdated(folder, out):
     """The ships in an earlier OUT whose shape is not that of their model today."""
     found, ships = [], os.path.join(out, "ships")
@@ -1126,6 +1231,7 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, ships, game_dir, out, tell)
     shapes = read_shapes(folder, ships, jobs, tell)
+    read_blasts(files, ships, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
     for name, shape in shapes.items():
         scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)

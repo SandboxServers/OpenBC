@@ -1092,6 +1092,14 @@ void bc_script_mission_begin(void)
     after_a_call();
 }
 
+/* Its explosion goes on: the blast it ends in comes before the script hears that it is gone. */
+static bool burns_still(const bc_script_ship_t *s)
+{
+    const bc_peer_t *p = &g_peers.peers[s->slot];
+    return p->state == PEER_IN_GAME && !p->has_ship && p->ship.object_id == s->id &&
+           p->ship.dying_time > 0.0f;
+}
+
 void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
@@ -1113,7 +1121,9 @@ void bc_script_mission_tick(void)
     bc_script_ship_t *gone = NULL;
     for (int i = 0; i < MANY_SHIPS && !g_m.put_off; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state == BURNING && s->burnt <= g_game_time && (!gone || s->burnt < gone->burnt)) gone = s;
+        if (s->state == BURNING && s->burnt <= g_game_time && !burns_still(s) &&
+            (!gone || s->burnt < gone->burnt))
+            gone = s;
     }
     if (gone) {
         const i32 id = gone->id;

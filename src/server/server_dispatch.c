@@ -4499,7 +4499,9 @@ void bc_server_blast(int from_slot)
     const bc_ship_class_t *from_cls =
         bc_registry_get_ship(&g_registry, from->class_index);
     if (!from_cls) return;
-    const f32 reach = 2.0f * from_cls->radius, most = 0.1f * from_cls->hull_hp;
+    const f32 reach = from_cls->blast_known ? from_cls->blast_reach : 2.0f * from_cls->radius,
+              most = from_cls->blast_known ? from_cls->blast_damage : 0.1f * from_cls->hull_hp;
+    if (!(most > 0.0f && reach > 0.0f)) return;
 
     for (int i = 1; i < bc_ship_slots(); i++) {
         bc_peer_t *p = &g_peers.peers[i];
