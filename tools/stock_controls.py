@@ -831,6 +831,10 @@ def run(a):
                 os.makedirs(path("record"), exist_ok=True)
                 return path("record")
 
+            if "captain_ships" in setup:    # as its owner's server.toml would say it
+                with open(path("captains.toml"), "w", encoding="utf-8") as f:
+                    f.write(f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n")
+
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
                         "--bind", "127.0.0.1", "--data", data,
@@ -846,6 +850,7 @@ def run(a):
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                         # the server's own, as its owner would run them
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
+                        *(["--config", path("captains.toml")] if "captain_ships" in setup else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
