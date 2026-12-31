@@ -357,7 +357,7 @@ TEST(pulse_weapons_have_a_projectile)
             ASSERT(p != NULL && p->damage > 0.0f && p->launch_speed > 0.0f);
             found++;
         }
-    ASSERT_EQ_INT(found, 11);
+    ASSERT_EQ_INT(found, 31);     /* 20 of them on the three Cardassian stations */
     ASSERT(bc_registry_find_projectile(&g_reg, "") == NULL);
 }
 

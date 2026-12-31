@@ -1,0 +1,184 @@
+[
+  {
+    "name": "Hull",
+    "type": "hull",
+    "position": [
+      0.0,
+      0.0,
+      0.15
+    ],
+    "radius": 1.5,
+    "max_condition": 2000.0,
+    "disabled_pct": 0.0,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 3.0,
+    "normal_power": 0.0,
+    "part": 1,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.15
+    ]
+  },
+  {
+    "name": "Shield Generator",
+    "type": "shield",
+    "position": [
+      0.0,
+      0.0,
+      0.1
+    ],
+    "radius": 1.0,
+    "max_condition": 1000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": false,
+    "repair_complexity": 2.0,
+    "normal_power": 1.0,
+    "part": 2,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.1
+    ]
+  },
+  {
+    "name": "Power Plant",
+    "type": "power",
+    "position": [
+      0.0,
+      0.0,
+      -0.9
+    ],
+    "radius": 0.5,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.5,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "power_output": 600.0,
+    "main_battery_limit": 180000.0,
+    "backup_battery_limit": 5000.0,
+    "main_conduit_capacity": 1000.0,
+    "backup_conduit_capacity": 400.0,
+    "part": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.9
+    ]
+  },
+  {
+    "name": "Transmitter",
+    "type": "hull",
+    "position": [
+      0.0,
+      0.0,
+      0.8
+    ],
+    "radius": 0.4,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.0,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "part": 4,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.8
+    ]
+  },
+  {
+    "name": "Receiver 1",
+    "type": "hull",
+    "position": [
+      1.2,
+      0.01,
+      0.15
+    ],
+    "radius": 1.0,
+    "max_condition": 2000.0,
+    "disabled_pct": 0.0,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "part": 5,
+    "damage_point": [
+      1.2,
+      0.01,
+      0.15
+    ]
+  },
+  {
+    "name": "Receiver 2",
+    "type": "hull",
+    "position": [
+      -1.2,
+      0.01,
+      0.15
+    ],
+    "radius": 1.0,
+    "max_condition": 2000.0,
+    "disabled_pct": 0.0,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "part": 6,
+    "damage_point": [
+      -1.2,
+      0.01,
+      0.15
+    ]
+  },
+  {
+    "name": "Impulse Engines",
+    "type": "impulse_engine",
+    "position": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "radius": 0.25,
+    "max_condition": 200.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": false,
+    "repair_complexity": 3.0,
+    "normal_power": 1.0,
+    "part": 7,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "name": "Impulse",
+    "type": "engine",
+    "position": [
+      0.0,
+      0.0,
+      0.15
+    ],
+    "radius": 0.5,
+    "max_condition": 500.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": false,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "ep_type": "EP_IMPULSE",
+    "part": 8,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.15
+    ]
+  }
+]

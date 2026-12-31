@@ -17,7 +17,16 @@
     "kessoklight",
     "shuttle",
     "cardfreighter",
-    "fedstarbase"
+    "fedstarbase",
+    "fedoutpost",
+    "cardstation",
+    "cardstarbase",
+    "cardoutpost",
+    "drydock",
+    "commlight",
+    "commarray",
+    "spacefacility",
+    "biranustation"
   ],
   "projectiles": [
     "disruptor",

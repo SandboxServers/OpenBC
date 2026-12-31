@@ -1,0 +1,35 @@
+[
+  {
+    "format": "base",
+    "name": "Hull",
+    "max_condition": 35000.0,
+    "part": 1
+  },
+  {
+    "format": "base",
+    "name": "Shield Generator",
+    "max_condition": 18000.0,
+    "part": 2
+  },
+  {
+    "format": "powered",
+    "name": "Sensor Array",
+    "max_condition": 16000.0,
+    "normal_power": 100.0,
+    "part": 3
+  },
+  {
+    "format": "power",
+    "name": "Power Plant",
+    "max_condition": 20000.0,
+    "normal_power": 0.0,
+    "part": 4
+  },
+  {
+    "format": "powered",
+    "name": "Engineering",
+    "max_condition": 3000.0,
+    "normal_power": 1.0,
+    "part": 5
+  }
+]
