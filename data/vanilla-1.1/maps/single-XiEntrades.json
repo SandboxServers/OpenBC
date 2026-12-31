@@ -1,0 +1,8 @@
+{
+  "name": "XiEntrades5",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, 0.0, 70000.0], "radius": 750.0, "extent": 1515.245, "atmosphere": 750.0},
+    {"kind": "planet", "name": "Xi Entrades 5", "position": [-1000.0, 1500.0, 0.0], "radius": 250.0, "extent": 250.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

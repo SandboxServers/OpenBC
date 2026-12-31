@@ -1727,6 +1727,16 @@ def Act(pShip, sWhat, lArgs):
         iWere = pShip.GetSensorSubsystem().GetNumProbes()
         Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
         Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
+    elif sWhat == "coursemenu":         # the helm's Set Course list on screen, for a picture
+        pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+        pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+        pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+        pCourse = pHelm.GetSubmenuW(pNames.GetString("Set Course"))
+        App.g_kLocalizationManager.Unload(pNames)
+        import BridgeHandlers
+        BridgeHandlers.TalkToHelm()     # as the key for the helm does it
+        pCourse.Open()
+        Log("course menu open", pCourse.GetNumChildren())
     elif sWhat == "course" or sWhat == "warpbutton":
         pButton = App.SortedRegionMenu_GetWarpButton()
         if sWhat == "course":
