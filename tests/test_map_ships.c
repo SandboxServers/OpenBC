@@ -389,6 +389,30 @@ TEST(one_that_has_burned_out_hurts_who_is_near)
     ASSERT(far_was == far_is);
 }
 
+/* A mod's data may say another blast than the unmodded game's, or none. */
+TEST(the_blast_is_the_one_the_data_says)
+{
+    for (int none = 0; none < 2; none++) {
+        ASSERT(two_players(""));
+        bc_peer_t *station = &g_peers.peers[FIRST], *close = &g_peers.peers[1];
+        bc_ship_class_t *cls = &g_registry.ships[station->class_index];
+        const f32 radius = cls->radius;
+        cls->blast_known = true;
+        cls->blast_damage = none ? 0.0f : 600.0f;
+        cls->blast_reach = none ? 0.0f : 8.0f * radius;
+        bc_ship_place(&close->ship, station->ship.pos.x, station->ship.pos.y + 4.0f * radius,
+                      station->ship.pos.z);
+        const f32 was = close->ship.shield_hp[0];
+        station->has_ship = false;
+        station->ship.dying_time = 1.0f;
+        bc_server_ships_tick(0.1f);
+        station->ship.dying_time = 0.0f;
+        bc_server_ships_tick(0.1f);
+        ASSERT(fabsf(was - close->ship.shield_hp[0] - (none ? 0.0f : 50.0f)) < 0.5f);
+        ASSERT(close->ship.alive);
+    }
+}
+
 /* A station with disruptors fires them: a burst of three from a full cannon, then
  * nothing until it has its charge again. */
 TEST(a_stations_cannons_fire_in_bursts)
@@ -473,6 +497,63 @@ TEST(a_stations_cannons_reach_as_far_as_their_pulse_lives)
             station->ship.subsystem_hp[cls->subsystems[i].parent_idx] = 0.0f;
     for (int i = 0; i < 8; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
     ASSERT_EQ_INT(fired, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+}
+
+/* One whose script aims it has its cannons fired by that script: the list of its beams
+ * fires none, or each would fire twice. */
+TEST(a_list_a_script_aims_fires_no_cannon)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *hunter = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 7);     /* beams and cannons */
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = hunter->ship.object_id;
+    hunter->class_index = idx;
+    bc_ship_place(&target->ship, 0.0f, 100.0f, 0.0f);
+    for (int aimed = 0; aimed < 2; aimed++) {
+        bc_gunnery_t guns = {0};
+        bc_ship_init(&hunter->ship, cls, idx, id, (u8)FIRST, 0);        /* with a full charge */
+        bc_ship_assign_subsystem_ids(&hunter->ship, cls);
+        bc_ship_place(&hunter->ship, 0.0f, 0.0f, 0.0f);
+        forget();
+        if (aimed) bc_gunnery_aim(&guns, FIRST, target->ship.object_id, (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        else bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+        ASSERT_EQ_INT(1, waits(2, BC_OP_START_FIRING, 0, NULL));
+        for (int i = 0; i < 8; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+        ASSERT_EQ_INT(target->ship.object_id, hunter->ship.phaser_target_id);
+        ASSERT((waits(2, BC_OP_PULSE_FIRE, 0, NULL) > 0) == !aimed);
+    }
+}
+
+/* What it cannot see it does not take aim at, so nobody is told so again and again. */
+TEST(nobody_is_told_of_aim_at_a_cloaked_ship)
+{
+    ASSERT(two_players(""));
+    bc_ship_state_t *target = &g_peers.peers[1].ship;
+    bc_gunnery_t guns = {0};
+    for (int cloaked = 1; cloaked >= 0; cloaked--) {
+        target->cloak_state = cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
+        forget();
+        for (int i = 0; i < 4; i++) {
+            bc_gunnery_aim(&guns, FIRST, target->object_id, (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+            bc_gunnery_tick(&guns, FIRST, 0.1f);
+        }
+        ASSERT_EQ_INT(!cloaked, waits(2, BC_OP_START_FIRING, 0, NULL));
+        ASSERT_EQ_INT(!cloaked, guns.count);
+    }
+}
+
+/* A script may reckon with numbers without end; nobody aims there. */
+TEST(nobody_aims_at_a_point_without_end)
+{
+    ASSERT(two_players(""));
+    bc_gunnery_t guns = {0};
+    static const f32 ODD[] = { INFINITY, NAN, 1e30f };
+    forget();
+    for (int i = 0; i < 3; i++)
+        bc_gunnery_aim(&guns, FIRST, g_peers.peers[1].ship.object_id, (bc_vec3_t){ 0.0f, ODD[i], 0.0f });
+    ASSERT_EQ_INT(0, guns.count);
+    ASSERT_EQ_INT(0, waits(2, BC_OP_START_FIRING, 0, NULL));
 }
 
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
@@ -668,8 +749,12 @@ TEST_MAIN_BEGIN()
     RUN(another_map_has_none_of_them);
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
     RUN(one_that_has_burned_out_hurts_who_is_near);
+    RUN(the_blast_is_the_one_the_data_says);
     RUN(a_stations_cannons_fire_in_bursts);
     RUN(a_stations_cannons_reach_as_far_as_their_pulse_lives);
+    RUN(a_list_a_script_aims_fires_no_cannon);
+    RUN(nobody_is_told_of_aim_at_a_cloaked_ship);
+    RUN(nobody_aims_at_a_point_without_end);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);

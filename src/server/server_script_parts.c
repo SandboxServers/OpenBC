@@ -4,6 +4,7 @@
 #include "server_script_inside.h"
 
 #include "openbc/combat.h"
+#include "openbc/hull.h"
 #include "openbc/movement.h"
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
@@ -365,6 +366,8 @@ static f32 charge_of(const part_t *p)
 static int ready_in(const part_t *p)
 {
     const int tube = p->whole ? -1 : count_to(p->cls, p->hp, true);
+    const int loaded = bc_script_guns_ready(p->ship, tube);
+    if (loaded >= 0) return loaded;
     if (tube < 0 || p->state->torpedo_cooldown[tube] > 0.0f) return 0;
     return p->def->max_ready > 1 ? p->def->max_ready : 1;
 }
@@ -417,14 +420,140 @@ FN(weapon_direction)
     return bc_script_point(vm, in_world(p.state, bc_vec3_normalize(v)));
 }
 
-/* Of a weapon system. */
-FN(system_ammo) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, 0); }
+FN(tube_fires_dumb) { WITH_PART; if (!p.whole) bc_script_guns_fire_ahead(p.ship, p.hp); return py_none(); }
+
+/* Of a weapon system. Another player's fires as its player says. */
+static int guns_of(const part_t *p)
+{
+    return !p->whole ? -1 : !strcmp(p->type, "phaser") ? BC_GUNS_PHASERS : !strcmp(p->type, "torpedo_tube") ? BC_GUNS_TUBES
+         : !strcmp(p->type, "pulse_weapon") ? BC_GUNS_CANNONS : -1;
+}
+int bc_script_weapons_of(py_val v, const bc_script_ship_t *s)
+{
+    part_t p;
+    return py_host_type(v) == &PART && py_host_id(v) == s->id && part_at(s, py_host_more(v), &p) ? guns_of(&p) : -1;
+}
+FN(system_ammo) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, p.state->torpedo_type); }
+FN(system_ammo_of) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, whole(arg, n, 0)); }
+FN(system_ammo_number) { WITH_PART; return py_int(p.state->torpedo_type); }
+FN(system_load) { WITH_PART; bc_script_guns_load(p.ship, whole(arg, n, 0), n > 1 && !whole(arg, n, 1)); return py_none(); }
+FN(system_left) { WITH_PART; return py_int(bc_script_guns_left(p.ship, whole(arg, n, 0))); }
+FN(system_ready)
+{
+    WITH_PART;
+    int sum = 0;
+    part_t tube;
+    for (int i = 0; p.whole && i < p.whole->child_count; i++)
+        if (part_at(p.ship, p.whole->child_hp_index[i], &tube)) sum += ready_in(&tube);
+    return py_int(sum);
+}
 FN(system_fires_at)
 {
     WITH_PART;
     const i32 id = n ? py_host_id(arg[0]) : 0;
-    return py_int(id && p.state->phaser_target_id == id && !strcmp(p.type, "phaser"));
+    const int guns = guns_of(&p);
+    return py_int(id && ((guns >= 0 && bc_script_guns_aims_at(p.ship, (bc_guns_t)guns, id)) ||
+                         (p.state->phaser_target_id == id && guns == BC_GUNS_PHASERS)));
 }
+FN(system_tries) { WITH_PART; const int guns = guns_of(&p); return py_int(guns >= 0 && bc_script_guns_aims_at(p.ship, (bc_guns_t)guns, 0)); }
+FN(system_start)                                    /* (target, point in the target's own frame) */
+{
+    WITH_PART;
+    const int guns = guns_of(&p);
+    const bc_vec3_t *at = n > 1 ? bc_script_point_of(arg[1]) : NULL;
+    const bc_script_ship_t *t = n ? bc_script_ship_by_id(py_host_id(arg[0])) : NULL;
+    if (guns >= 0 && t) bc_script_guns_fire_at(p.ship, (bc_guns_t)guns, t->id, at ? *at : (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+    return py_none();
+}
+FN(system_stop) { WITH_PART; const int guns = guns_of(&p); if (guns >= 0) bc_script_guns_cease(p.ship, (bc_guns_t)guns, 0); return py_none(); }
+FN(system_stop_at)
+{
+    WITH_PART;
+    const int guns = guns_of(&p);
+    const i32 id = n ? py_host_id(arg[0]) : 0;
+    if (guns >= 0 && id) bc_script_guns_cease(p.ship, (bc_guns_t)guns, id);
+    return py_none();
+}
+FN(system_level) { WITH_PART; return py_int(p.state->phaser_level); }
+FN(system_set_level)
+{
+    WITH_PART;
+    const i32 level = whole(arg, n, 0);
+    if (is_ours(&p) && guns_of(&p) == BC_GUNS_PHASERS && level >= 0 && level <= 2) p.state->phaser_level = (u8)level;
+    return py_none();
+}
+
+/* --- what of a ship is aimed at --- */
+
+i32 bc_script_kind_number(const char *name)
+{
+    for (size_t i = 0; i < COUNT(CLASSES); i++) if (!strcmp(CLASSES[i].name, name)) return CLASSES[i].number;
+    return 0;
+}
+static bool can_be_aimed_at(const part_t *p) { return p->def && !(p->whole && p->whole->child_count) && p->def->is_targetable; }
+bool bc_script_worn(const bc_script_ship_t *s, int hp)
+{
+    part_t p;
+    return !part_at(s, hp, &p) || bc_ship_part_disabled(p.state, p.cls, p.hp);
+}
+int bc_script_aims(const bc_script_ship_t *s, i32 kind, bool working, u16 *out, int most)
+{
+    const bc_ship_class_t *cls;
+    const bc_ship_state_t *state = bc_script_ship_state(s, &cls);
+    int count = 0;
+    part_t p, part;
+    for (int i = 0; state && i < cls->ser_list.count; i++) {
+        const int hp = cls->ser_list.entries[i].hp_index;
+        if (!part_at(s, hp, &p) || state->subsystem_hp[hp] <= 0.0f || (kind && !part_is(&p, kind)) ||
+            (working && kind && bc_script_worn(s, hp))) continue;
+        if (can_be_aimed_at(&p)) {
+            if (count < most && !(working && bc_script_worn(s, hp))) out[count++] = (u16)hp;
+            continue;
+        }
+        for (int c = 0; c < p.whole->child_count && count < most; c++) {
+            const int its = p.whole->child_hp_index[c];
+            if (!part_at(s, its, &part) || !can_be_aimed_at(&part) || (working && bc_script_worn(s, its))) continue;
+            if (kind || state->subsystem_hp[its] > 0.0f) out[count++] = (u16)its;
+        }
+    }
+    return count;
+}
+bool bc_script_aim_point(const bc_script_ship_t *s, int hp, bc_vec3_t *at)
+{
+    part_t p;
+    if (!part_at(s, hp, &p) || !p.def) return false;
+    *at = p.def->damage_point;
+    return true;
+}
+/* A line from there meets the hull within the system's own size of it. */
+static bool hittable(const part_t *p, bc_vec3_t from)
+{
+    const bc_vec3_t off = bc_vec3_sub(from, p->state->pos);
+    const bc_vec3_t local = { bc_vec3_dot(off, bc_vec3_cross(p->state->fwd, p->state->up)), bc_vec3_dot(off, p->state->fwd),
+                              bc_vec3_dot(off, p->state->up) };
+    bc_vec3_t met;
+    return p->def && p->cls->hull.known && bc_hull_trace(p->cls, local, p->def->position, &met) != BC_HULL_MISS &&
+           bc_vec3_dist(met, p->def->position) < p->def->radius;
+}
+f32 bc_script_aim_worth(const bc_script_ship_t *s, int hp, bc_vec3_t from, bool disable_first)
+{
+    part_t p;
+    f32 most = 0.0f;
+    if (!part_at(s, hp, &p) || !bc_ship_part(p.cls, hp, &most)) return -INFINITY;
+    const f32 now = p.state->subsystem_hp[hp], left = now - p.def->disabled_pct * most;
+    const f32 kind = is_weapon(p.type) || (p.whole && !strcmp(p.type, "shield")) ? 5.0f
+                   : !p.whole ? 0.0f : !strcmp(p.type, "cloak") ? 4.0f : !strcmp(p.type, "impulse_engine") ? 3.0f
+                   : !strcmp(p.type, "hull") ? -200.0f : 0.0f;
+    return (p.def->is_critical ? 6.0f : 0.0f) - (disable_first && bc_script_worn(s, hp) ? 3.0f : 0.0f) -
+           (now + fmaxf(left, 0.0f)) * 0.0005f + (hittable(&p, from) ? 1.0f : 0.0f) + kind;
+}
+FN(part_hittable)
+{
+    WITH_PART;
+    const bc_vec3_t *from = n ? bc_script_point_of(arg[0]) : NULL;
+    return from ? py_int(hittable(&p, *from)) : py_raise(vm, "TypeError", "not a point");
+}
+FN(part_targetable) { WITH_PART; return py_int(can_be_aimed_at(&p)); }
 
 static py_val part_attr(py_vm *vm, py_val self, const char *name)
 {
@@ -438,6 +567,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
         { "GetNumChildSubsystems", part_count }, { "GetChildSubsystem", part_child },
         { "GetParentSubsystem", part_parent }, { "GetWorldLocation", part_place },
         { "IsOn", part_on }, { "TurnOn", part_turn_on }, { "TurnOff", part_turn_off },
+        { "IsHittableFromLocation", part_hittable }, { "IsTargetable", part_targetable },
         { "GetPowerPercentageWanted", part_power }, { "SetPowerPercentageWanted", part_set_power },
     }, ENGINE[] = {
         { "GetMaxSpeed", engine_speed }, { "GetCurMaxSpeed", engine_speed },
@@ -462,10 +592,14 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
         { "GetMinFiringCharge", weapon_charge_least }, { "GetChargeWatcher", weapon_charge_watcher },
         { "CanFire", weapon_may }, { "CanHit", weapon_bears }, { "GetNumReady", weapon_ready },
         { "GetDirection", tube_direction }, { "CalculateRoughDirection", weapon_direction },
-        { "CalculateWeaponAppeal", weapon_appeal },
+        { "CalculateWeaponAppeal", weapon_appeal }, { "FireDumb", tube_fires_dumb },
     }, SYSTEM[] = {
         { "GetCurrentAmmoType", system_ammo }, { "IsInTargetList", system_fires_at },
-        { "IsTryingToFire", not_so }, { "GetMode", not_so },
+        { "IsTryingToFire", system_tries }, { "IsFiring", system_tries }, { "GetMode", not_so }, { "SetMode", none },
+        { "StartFiring", system_start }, { "StopFiring", system_stop }, { "StopFiringAtTarget", system_stop_at },
+        { "GetPowerLevel", system_level }, { "SetPowerLevel", system_set_level }, { "GetNumReady", system_ready },
+        { "SetAmmoType", system_load }, { "GetAmmoTypeNumber", system_ammo_number }, { "GetAmmoType", system_ammo_of },
+        { "GetNumAvailableTorpsToType", system_left },
     };
     py_val v = FIND(LIST);
     part_t p;
@@ -503,7 +637,9 @@ FN(ammo_speed)
     const bc_ship_class_t *cls;
     const bc_script_ship_t *s = bc_script_ship_by_id(py_host_id(self));
     const bc_ship_state_t *state = s ? bc_script_ship_state(s, &cls) : NULL;
-    const bc_projectile_def_t *kind = state ? bc_registry_get_torpedo(&g_registry, cls, state->torpedo_type) : NULL;
+    const i32 slot = py_host_more(self);
+    const bc_projectile_def_t *kind = state && slot >= 0 && slot < BC_MAX_AMMO_TYPES
+                                    ? bc_registry_get_torpedo(&g_registry, cls, (u8)slot) : NULL;
     return py_float(kind ? kind->launch_speed : 0.0f);
 }
 static py_val ammo_attr(py_vm *vm, py_val self, const char *name)
@@ -578,7 +714,12 @@ py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
 
 /* --- what is said of them: looked at each tick, as whoever changes one does not say so --- */
 
-static struct { i32 ship; u8 down[PARTS / 8 + 1]; bool loaded[BC_MAX_TORPEDO_TUBES]; } g_seen[BC_SCRIPT_SHIPS];
+static struct {
+    i32 ship;
+    bool tubes;                                     /* they were looked at */
+    u8 down[PARTS / 8 + 1], loaded[BC_MAX_TORPEDO_TUBES];
+    u32 shots[BC_MAX_TORPEDO_TUBES], loads[BC_MAX_TORPEDO_TUBES];
+} g_seen[BC_SCRIPT_SHIPS];
 
 void bc_script_parts_clear(void) { memset(g_seen, 0, sizeof(g_seen)); g_apart.id = 0; }
 
@@ -608,14 +749,29 @@ void bc_script_parts_look(py_vm *vm)
                                                  a_part(vm, s, hp), bc_script_a_ship(vm, s));
             }
         }
-        for (int hp = 0; hp < cls->subsystem_count; hp++) {
+        const bool tubes = g_seen[i].tubes;
+        g_seen[i].tubes = tubes_heard;
+        for (int hp = 0; tubes_heard && hp < cls->subsystem_count; hp++) {
             const int tube = count_to(cls, hp, true);
             if (tube < 0) continue;
-            const bool loaded = state->torpedo_cooldown[tube] <= 0.0f;
-            if (loaded == g_seen[i].loaded[tube]) continue;
+            const int ready = bc_script_guns_ready(s, tube);
+            const u8 loaded = ready >= 0 ? (u8)ready : state->torpedo_cooldown[tube] <= 0.0f;
+            int has = g_seen[i].loaded[tube];
+            u32 shots = loaded < has, loads = loaded > has, all_shots, all_loads;
+            /* Of the server's own each one counts: it may load and fire between two looks. */
+            if (bc_script_guns_counts(s, tube, &all_shots, &all_loads)) {
+                shots = all_shots - g_seen[i].shots[tube];
+                loads = all_loads - g_seen[i].loads[tube];
+                g_seen[i].shots[tube] = all_shots;
+                g_seen[i].loads[tube] = all_loads;
+            }
             g_seen[i].loaded[tube] = loaded;
-            if (!first) bc_script_event_post(loaded ? "ET_TORPEDO_RELOAD" : "ET_TORPEDO_FIRED",
-                                             bc_script_a_ship(vm, s), a_part(vm, s, hp));
+            while (tubes && (shots || loads)) {
+                const bool fired = shots && (has > 0 || !loads);
+                has += fired ? -1 : 1;
+                *(fired ? &shots : &loads) -= 1;
+                bc_script_event_post(fired ? "ET_TORPEDO_FIRED" : "ET_TORPEDO_RELOAD", bc_script_a_ship(vm, s), a_part(vm, s, hp));
+            }
         }
     }
 }
