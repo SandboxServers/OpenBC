@@ -1009,6 +1009,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
         around[count++] = as_obstacle(b, s, now);
     }
     /* A pilot under orders does not dodge of its own. */
+    b->ship.world = g_orders ? NULL : &g_map;
     if (!g_orders) bot_ship_look_out(&b->ship, around, count);
     if (g_orders) {
         bot_seen_t seen[RC_MAX_SHIPS];

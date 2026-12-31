@@ -14,7 +14,8 @@ HARNESS = {"join": {"joined", "not let in"}, "leave": {"left"}, "drop": {"gone"}
            "query": {"answered"}, "order": {"ordered"},
            "ship": {"ordered"}, "team": {"ordered"}, "knock": {"knocked"}, "wait": {"waited"}, "stall": {"stalled"}, "kill": {"killed"}, "return": {"got in", "not let in"},
            "later": {"scheduled"},
-           "server": {"restarted"}, "picture": {"taken"}}
+           "server": {"restarted"}, "picture": {"taken"},
+           "snap": {"taken"}}
 SENT = {"rejoin", "chat", "teamchat", "restart", "quit"}   # the pilot's "sent", else "done"
 
 

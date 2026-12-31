@@ -93,6 +93,11 @@ void bc_rotation_data(const char *data_dir)
     snprintf(g_data_dir, sizeof(g_data_dir), "%s", data_dir ? data_dir : "");
 }
 
+bool bc_rotation_listed(void)
+{
+    return g_count > 0;
+}
+
 bool bc_rotation_queue(int system)
 {
     if (g_all_maps || !map_exists(system) || !read_name(system)) return false;
@@ -145,6 +150,21 @@ static bool play(int system)
     }
     g_system_index = system;
     snprintf(g_info.system, sizeof(g_info.system), "%s", map->key);
+    return true;
+}
+
+bool bc_rotation_start(void)
+{
+    if (g_count <= 0) return false;
+    const int i = rand() % g_count;
+    if (!play(g_listed[i])) return false;
+    if (g_shuffled) {                   /* it is of the first pass */
+        memcpy(g_left, g_listed, (size_t)g_count * sizeof(g_left[0]));
+        g_left[i] = g_left[g_count - 1];
+        g_left_count_maps = g_count - 1;
+    } else {
+        g_next = (i + 1) % g_count;
+    }
     return true;
 }
 
