@@ -237,6 +237,25 @@ TEST(rate_limit_has_a_global_ceiling)
     ASSERT(allowed == BC_GAMESPY_RATE_GLOBAL);
 }
 
+/* The health check asks from the machine itself: a flood from outside must not starve
+ * it, and it must not eat into what outsiders get. */
+TEST(loopback_is_answered_and_not_counted)
+{
+    static bc_gamespy_rate_t r;
+    memset(&r, 0, sizeof(r));
+    const u32 now = 5000, self = htonl(0x7F000001), other_self = htonl(0x7F151617);
+    for (int i = 0; i < BC_GAMESPY_RATE_GLOBAL * 2; i++)
+        ASSERT(bc_gamespy_rate_allow(&r, self, now));
+    ASSERT(bc_gamespy_rate_allow(&r, other_self, now));
+    int allowed = 0;
+    for (int i = 0; i < BC_GAMESPY_RATE_GLOBAL + 100; i++) {
+        if (bc_gamespy_rate_allow(&r, htonl(0x30000000u + (u32)i), now)) allowed++;
+        ASSERT(bc_gamespy_rate_allow(&r, self, now));
+    }
+    ASSERT(allowed == BC_GAMESPY_RATE_GLOBAL);      /* no more goes outside than before */
+    ASSERT(!bc_gamespy_rate_allow(&r, htonl(0x40000001), now));
+}
+
 TEST(answer_order_is_the_servers_not_the_querys)
 {
     bc_server_info_t info;
@@ -1017,6 +1036,7 @@ TEST_MAIN_BEGIN()
     RUN(rate_limit_allows_a_normal_source_then_caps_a_flood);
     RUN(rate_limit_keeps_sources_independent);
     RUN(rate_limit_has_a_global_ceiling);
+    RUN(loopback_is_answered_and_not_counted);
     RUN(answer_order_is_the_servers_not_the_querys);
     RUN(unknown_and_unclosed_keys_get_only_final);
     RUN(query_number_rises_and_parts_count_from_one);

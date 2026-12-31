@@ -10,21 +10,36 @@ host with Docker and Compose. `compose.yaml` holds two examples to start from.
 - Keeps its log within an age and a size (`OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`). **Logs hold
   players' addresses.**
 - Is checked every half minute; a server that stops answering is restarted.
-- Announces itself to the master servers only with `OPENBC_PUBLIC=yes`. It then refuses to start
-  without the log flood cap, or with unknown scripts allowed.
+- Announces itself to the master servers only with `OPENBC_PUBLIC=yes`. It then refuses an image
+  whose server has no log flood cap, and unknown scripts.
 
 ## Start
+
+Make each server a secret for its administration first: a container started without the folder
+leaves one owned by root behind.
+
+    for s in deathmatch teams; do
+        mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
+        sudo chown 10900 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
+    done
+
+(Started already? `sudo chown -R "$USER" secrets`, then the lines above, then
+`docker compose restart`.)
+
+The ports are published on `127.0.0.1`, and nothing is announced, unless a file `.env` says so.
+To serve others, write it before the first start:
+
+    OPENBC_BIND=<the host's own address to serve on>
+    OPENBC_PUBLIC=yes
+
+Then
 
     sh build.sh <commit>                     # an image of that commit, tagged with its short name
     sh update.sh <tag>                       # starts every server on it
     sh status.sh                             # one line a server
 
-The ports are published on `127.0.0.1` until `.env` says otherwise:
-
-    OPENBC_BIND=<the host's own address to serve on>
-    OPENBC_PUBLIC=yes
-
-Then forward each server's UDP game port to that address.
+and forward each server's UDP game port to that address. After a later change to `.env`, apply it
+with `docker compose up -d`, which restarts the servers it changes.
 
 ## Your servers
 
@@ -51,13 +66,7 @@ In `.env`: `OPENBC_SERVERS` names those the scripts handle (default: all),
 
 ## Administration
 
-Give each server a secret of its own, never shown:
-
-    for s in deathmatch teams; do
-        mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
-        sudo chown 10900 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
-    done
-    docker compose restart
+With the secrets made at the start:
 
     sh rcon.sh deathmatch status
     sh rcon.sh deathmatch say "Back in a minute"
@@ -98,11 +107,13 @@ installs a unit that puts them back before Docker at every start of the host. Se
 environment when applying: `OPENBC_BLOCK` (further networks to keep out of),
 `OPENBC_TELEMETRY=<address>:<port>`, and `OPENBC_KEEP_OUT_UID=<user id>` with
 `OPENBC_RCON_PORTS=<first:last>` (default 23201:23208) to keep that user's programs on the host
-away from the servers and their administration ports.
+away from the servers and their administration ports. Docker on this host does not start
+while the rules cannot be set, other containers included.
 
 ## Tests
 
     sh test_entrypoint.sh     # what the server is started with
+    sh test_probe.sh          # what the health check and the scripts hear (Linux)
     sh test_logkeep.sh        # the log keeper's limits, signals and exit status (Linux)
     sh test_update.sh         # an update tells the players first, or does nothing
     sh test_restart.sh        # who is restarted for age, and when not
