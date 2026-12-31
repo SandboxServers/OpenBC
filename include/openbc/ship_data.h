@@ -190,8 +190,8 @@ typedef struct {
     int     subsystem_count;
     bc_subsystem_def_t subsystems[BC_MAX_SUBSYSTEMS];
 
-    /* Impulse pods and warp nacelles, which are only in the list below. Their
-     * health is kept in slots past the subsystems. */
+    /* Impulse pods, warp nacelles and a mod's weapon groups that can be hit, which are
+     * only in the list below. Their health is kept in slots past the subsystems. */
     int     engine_count;
     int     engine_slot[BC_MAX_ENGINE_PARTS];
     bc_subsystem_def_t engines[BC_MAX_ENGINE_PARTS];
