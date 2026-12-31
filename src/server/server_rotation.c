@@ -211,6 +211,17 @@ void bc_rotation_clock(int seat, bool shown)
     if (seat > 0 && seat < BC_MAX_PLAYERS) g_no_clock[seat] = !shown;
 }
 
+void bc_rotation_say_left(int seat)
+{
+    const float left = seconds_left();
+    if (left < 0.0f) return;
+    const int minutes = (int)((left + 59.0f) / 60.0f);
+    char line[64];
+    snprintf(line, sizeof(line), "%d minute%s left in this round", minutes,
+             minutes == 1 ? "" : "s");
+    bc_server_say(seat, line);
+}
+
 /* To those in the game whose own clock does not show it. */
 static void say_time(const char *line)
 {
