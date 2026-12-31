@@ -42,6 +42,10 @@
  * many at once and then so many a second. Joining takes four of them. */
 #define ASKS         8.0f
 #define ASKS_A_SECOND 2.0f
+/* What a player's game says of its own ship (target, alert, tractor) comes with the keys: it
+ * counts by itself, so that changing targets fast takes no team or ship from that player. */
+#define TELLS        16.0f
+#define TELLS_A_SECOND 8.0f
 #define RESTS        5.0f                           /* seconds of a new game nobody can end */
 
 #define NAME_ROOM    64
@@ -58,6 +62,7 @@ enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_SHIPS = BC_SCRIPT_SHIPS,
 typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
+typedef struct { f32 used, at; } allowance;
 typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
 
 static struct {
@@ -84,7 +89,7 @@ static struct {
 
     f32 began, ticked;
     bool put_off;                               /* the last tick did much and left the rest for this one */
-    struct { f32 used, at; } asks[BC_MAX_PLAYERS];
+    allowance asks[BC_MAX_PLAYERS], tells[BC_MAX_PLAYERS];
     u32 tick_steps;
     bool full_said, refused_said, call_said, asks_said;
     bool told_init;                                 /* what became of the start message */
@@ -905,15 +910,15 @@ static void lets_go(bc_script_ship_t *s)
     if (s->id == id) s->state = FREE;               /* or it is another's now */
 }
 
-/* Whether a player may start the script once more now. */
-static bool may_ask(int slot)
+/* Whether a player may start the script once more now, out of one of the two allowances. */
+static bool within(allowance *all, int slot, f32 most, f32 a_second)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return true;       /* one of the server's */
-    f32 *used = &g_m.asks[slot].used, *at = &g_m.asks[slot].at;
-    *used = fmaxf(0.0f, *used - fmaxf(0.0f, g_game_time - *at) * ASKS_A_SECOND);
-    *at = g_game_time;
-    if (*used + 1.0f <= ASKS) {
-        *used += 1.0f;
+    allowance *a = &all[slot];
+    a->used = fmaxf(0.0f, a->used - fmaxf(0.0f, g_game_time - a->at) * a_second);
+    a->at = g_game_time;
+    if (a->used + 1.0f <= most) {
+        a->used += 1.0f;
         return true;
     }
     if (!g_m.asks_said) LOG_WARN("script", "slot=%d: sends more than a player can mean, and the "
@@ -921,6 +926,7 @@ static bool may_ask(int slot)
     g_m.asks_said = true;
     return false;
 }
+static bool may_ask(int slot) { return within(g_m.asks, slot, ASKS, ASKS_A_SECOND); }
 
 /* A ship's making is an event that waits until the call that made it is over, and nobody
  * hears of the ship before it has its place. A player's waits, too, until that player may
@@ -1276,7 +1282,7 @@ void bc_script_mission_joined(i32 player)
 /* What a player may ask of the script goes with the connection, not to the next one there. */
 void bc_script_mission_seat_free(int slot)
 {
-    if (slot > 0 && slot < BC_MAX_PLAYERS) memset(&g_m.asks[slot], 0, sizeof(g_m.asks[slot]));
+    if (slot > 0 && slot < BC_MAX_PLAYERS) g_m.asks[slot] = g_m.tells[slot] = (allowance){ 0 };
 }
 
 void bc_script_mission_left(i32 player)
@@ -1318,7 +1324,7 @@ bool bc_script_mission_said(int slot, const u8 *payload, int len)
     if (what == SAYS_SCRIPT ? len > 5 + BC_SCRIPT_NAME || memchr(payload + 5, 0, (size_t)len - 5) != payload + len - 1 : len != 9)
         return true;
     if (what == SAYS_ALERT && (long_at(payload + 5) < 0 || long_at(payload + 5) > 2)) return true;
-    if (has_time() && may_ask(slot)) hear(slot, payload, len);
+    if (has_time() && within(g_m.tells, slot, TELLS, TELLS_A_SECOND)) hear(slot, payload, len);
     return true;
 }
 

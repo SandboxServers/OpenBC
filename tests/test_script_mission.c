@@ -2453,6 +2453,31 @@ TEST(a_player_speaks_for_the_own_ship_only)
     ASSERT(!tells(1, 210, g_peers.peers[1].ship.object_id, 1, 9));     /* a mission without them */
 }
 
+/* Who changes targets fast is not heard without end, and loses neither the team nor the ship by it. */
+TEST(changing_targets_takes_nothing_else_from_a_player)
+{
+    ASSERT(fleets_meet("Galaxy", "Warbird"));
+    gets_ship(1);
+    time_goes(10.0f);
+    const i32 own = g_peers.peers[1].ship.object_id;
+    u8 m[9] = { 216 };
+    for (int i = 0; i < 4; i++) m[1 + i] = (u8)((u32)own >> (8 * i));
+    const int before = g_m.made;
+    for (int i = 0; i < 1000; i++) {
+        g_m.tick_steps = 0;
+        ASSERT(bc_script_mission_said(1, m, 9));
+    }
+    const char *said = says("said");
+    int heard = 0;
+    while ((said = strstr(said, "216 Pilot 1")) != NULL) { heard++; said++; }
+    ASSERT_EQ_INT((int)TELLS, heard);
+    ASSERT(g_m.asks_said && g_m.made - before < 100);
+    for (int i = 0; i < (int)ASKS; i++) ASSERT(bc_script_mission_may_ask(1));
+    ASSERT(!bc_script_mission_may_ask(1));
+    bc_script_mission_seat_free(1);                 /* and both begin anew with the next one there */
+    ASSERT(bc_script_mission_may_ask(1) && g_m.tells[1].used == 0.0f);
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -2543,5 +2568,6 @@ TEST_MAIN_BEGIN()
     RUN(a_side_counts_as_who_did_it);
     RUN(a_picked_station_fires_at_the_other_side);
     RUN(a_player_speaks_for_the_own_ship_only);
+    RUN(changing_targets_takes_nothing_else_from_a_player);
     RUN(no_such_mission);
 TEST_MAIN_END()
