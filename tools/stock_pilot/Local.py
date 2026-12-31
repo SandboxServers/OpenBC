@@ -1486,7 +1486,9 @@ def Ships(pShip):
 # On a map whose system has several places: every ship in every one of them, as this
 # game has it, and the ship it targets; the own ship's planets when it changes place.
 PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
-          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7")
+          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7",
+          "Starbase12", "Vesuvi4", "Vesuvi5", "Vesuvi6",
+          "Kerbol1", "Kerbol2", "Kerbol3", "Kerbol4", "Kerbol5", "Kerbol6", "Kerbol7")
 g_sPlace = ""
 
 
