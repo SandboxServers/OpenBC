@@ -2,6 +2,7 @@
 #define OPENBC_SERVER_GUNNERY_H
 
 #include "openbc/opcodes.h"
+#include "openbc/ship_data.h"
 #include "openbc/types.h"
 
 /* The phasers of a ship the server flies, as the original's weapon system holds them: a
@@ -10,6 +11,8 @@
 
 typedef struct {
     i32 targets[BC_MAX_PLAYERS];
+    bc_vec3_t points[BC_MAX_PLAYERS];   /* where on them, in their own frames */
+    f32 told[BC_MAX_PLAYERS];           /* when that was last said */
     int count;
     int at;             /* the one the beams go to */
     f32 idle;           /* how long no bank has reached it */
@@ -17,6 +20,13 @@ typedef struct {
 
 /* Fire at this ship too. Nothing to do if it is on the list. */
 void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id);
+
+/* The same, or at another point of it than before. The original says so each time anew: here
+ * it is said when it is new, and now and then for who has joined since. */
+void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at);
+
+/* No longer at this one. The original tells nobody of that. */
+void bc_gunnery_drop(bc_gunnery_t *g, int slot, i32 target_id);
 
 /* Cease fire: forget them all, and say so. */
 void bc_gunnery_stop(bc_gunnery_t *g, int slot);

@@ -40,6 +40,7 @@ FILES = {
     'src/server/server_script_parts.c': [NOTHING],      # the ships' systems
     'src/server/server_script_helm.c': [NOTHING],       # flying them
     'src/server/server_script_native.c': [NOTHING],     # whom they attack, what they steer clear of
+    'src/server/server_script_guns.c': [NOTHING],       # their weapons
     'src/server/server_script_orders.c': [NOTHING],     # their orders
     'src/server/server_script_ship.c': [NOTHING],       # their ships and groups
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's

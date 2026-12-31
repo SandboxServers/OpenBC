@@ -511,6 +511,11 @@ static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
 }
 FN(mission_enemies) { IDLE; return g_m.enemies; }
 FN(mission_friends) { IDLE; return g_m.friends; }
+py_val bc_script_mission_side(const char *name)
+{
+    return bc_script_group_of(g_m.friends) && bc_script_in_group(g_m.friends, name) ? g_m.friends
+         : bc_script_group_of(g_m.enemies) && bc_script_in_group(g_m.enemies, name) ? g_m.enemies : nothing();
+}
 FN(mission_script) { IDLE; return py_str(vm, g_m.module); }
 FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true) ? py_none() : nothing(); }
 FN(mission_next) { IDLE; g_m.next_wanted = true; return py_none(); }
@@ -962,6 +967,7 @@ static bool load(bool first, char *why, size_t room)
     }
     bc_script_parts_clear();
     bc_script_helm_clear();
+    bc_script_guns_clear();
     py_watch(g_m.vm, held, gone);
     g_m.enemies = bc_script_group(g_m.vm);
     g_m.friends = bc_script_group(g_m.vm);
@@ -1111,6 +1117,7 @@ void bc_script_mission_tick(void)
     bc_script_parts_look(g_m.vm);
     bc_script_torpedoes_look(g_m.vm);
     bc_script_natives_look(g_m.vm);
+    bc_script_guns_tick();
     bc_script_events_tick();
     after_a_call();
     /* A wave has come, say, or a ship is gone: the orders get the time of both next tick. Never

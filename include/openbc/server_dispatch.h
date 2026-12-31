@@ -7,6 +7,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/ship_data.h"
 #include "openbc/combat.h"
+#include "openbc/game_events.h"
 
 /* Handle an incoming game packet (decrypt, parse transport, dispatch). */
 void bc_handle_packet(const bc_addr_t *from, u8 *data, int len);
@@ -64,6 +65,19 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
 /* Turn a ship's held phasers on another target, -1 for none; the damage still due on the
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);
+
+/* A ship the server flies fires a torpedo tube, or a cannon, by its place among the class's
+ * systems: everybody is told, and the shot flies. The target's object number, 0 for none; aim
+ * is a point in the target's own frame, way the cannon's direction in the world. Whether the
+ * weapon is ready is the caller's to know. False: it is no such weapon. */
+bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim);
+bool bc_ship_fires_pulse(int slot, int part, i32 target_id, bc_vec3_t way);
+
+/* Tell everybody that its torpedo system, by its place, loads the kind in this slot. */
+void bc_ship_tells_torpedo_type(int slot, int system, u8 kind);
+
+/* A point of a ship's own frame as the fire messages tell it. */
+bc_hull_point_t bc_hull_point_of(const bc_ship_class_t *cls, bc_vec3_t at);
 
 /* End the phasers and the tractor beam a ship holds: its player is put out, and what
  * they send is no longer heard, their own word to stop included. */

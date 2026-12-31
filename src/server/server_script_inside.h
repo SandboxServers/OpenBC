@@ -106,6 +106,18 @@ bool   bc_script_engines_work(const bc_script_ship_t *s);
 f32    bc_script_engine_power(const bc_script_ship_t *s, f32 want);
 void   bc_script_parts_alert(const bc_script_ship_t *s, int level);  /* 0 green to 2 red: what is on */
 
+/* For who fires. What a script's value stands for among the weapons a ship fires; -1: none. */
+typedef enum { BC_GUNS_PHASERS, BC_GUNS_TUBES, BC_GUNS_CANNONS, BC_GUNS_KINDS } bc_guns_t;
+int    bc_script_weapons_of(py_val v, const bc_script_ship_t *s);
+/* What of a ship can be aimed at, by its place: a system that can, else its parts that can.
+ * Of the kind App.CT_... (0: any), or not worn down only. Returns how many. */
+int    bc_script_aims(const bc_script_ship_t *s, i32 kind, bool working, u16 *out, int most);
+bool   bc_script_aim_point(const bc_script_ship_t *s, int hp, bc_vec3_t *at);       /* in its own frame */
+bool   bc_script_worn(const bc_script_ship_t *s, int hp);
+/* How much it is worth to be fired at from there */
+f32    bc_script_aim_worth(const bc_script_ship_t *s, int hp, bc_vec3_t from, bool disable_first);
+i32    bc_script_kind_number(const char *name);     /* App.CT_...'s */
+
 void   bc_script_parts_clear(void);
 void   bc_script_parts_look(py_vm *vm);             /* each tick: what has failed, works again, ... */
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name);      /* of a ship */
@@ -208,7 +220,23 @@ void   bc_script_natives_look(py_vm *vm);           /* each tick */
 void   bc_script_natives_ship_came(const bc_script_ship_t *s);
 void   bc_script_natives_hurt(i32 ship, i32 by, f32 share);
 
+/* --- server_script_guns.c: the weapons of the ships they fly --- */
+
+void   bc_script_guns_clear(void);
+void   bc_script_guns_tick(void);
+/* A target more on the list of those weapons, or another point of it, in its own frame; one off
+ * it, 0 for all; whether it is on it, 0 for whether any is. */
+void   bc_script_guns_fire_at(const bc_script_ship_t *s, bc_guns_t which, i32 target, bc_vec3_t at);
+void   bc_script_guns_cease(const bc_script_ship_t *s, bc_guns_t which, i32 target);
+bool   bc_script_guns_at(const bc_script_ship_t *s, bc_guns_t which, i32 target);
+int    bc_script_guns_ready(const bc_script_ship_t *s, int tube);  /* torpedoes in it; -1: not the server's */
+i32    bc_script_guns_left(const bc_script_ship_t *s, int kind);   /* torpedoes; below 0: not known */
+void   bc_script_guns_load(const bc_script_ship_t *s, int kind);
+void   bc_script_guns_dumb(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
+
 /* --- server_script_mission.c --- */
+
+py_val bc_script_mission_side(const char *name);    /* the friends or the enemies, whoever name it; without a kind: none do */
 
 int    bc_script_random(int below);                 /* the game's dice */
 
