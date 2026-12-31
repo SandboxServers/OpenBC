@@ -607,6 +607,8 @@ def Pilot():
             Lines()
         elif Order("survey", "0") == "8":
             Facts()
+        elif Order("survey", "0") == "9":
+            MapFacts()
         elif Order("survey", "0") == "7":
             Arcs()
         elif Order("survey", "0") == "5":
@@ -946,6 +948,60 @@ def Facts():
                 PartFacts(iShip, pShip, pChild, "%d.%d %s" % (iPart, i, pChild.GetName()))
         pShip.SetDeleteMe(1)
     except:
+        Error()
+
+
+# survey=9 ships=N: every set of map numbers 1..N, and what stands in each
+g_dSets = {}
+
+
+def MapFacts():
+    global g_iSurveyed
+    if g_iSurveyed >= string.atoi(Order("ships", "9")) or g_iTicks % 10 or g_iTicks < 350:
+        return
+    g_iSurveyed = g_iSurveyed + 1
+    iMap = g_iSurveyed
+    try:
+        import Multiplayer.SpeciesToSystem
+        sScript = Multiplayer.SpeciesToSystem.GetScriptFromSpecies(iMap)
+        if sScript is None:
+            Log("mapset", iMap, "none")
+            return
+        # a set that is there already is not made a second time
+        pFirst = App.g_kSetManager.GetSet(sScript)
+        if pFirst is None or App.IsNull(pFirst):
+            Multiplayer.SpeciesToSystem.CreateSystemFromSpecies(iMap)
+        sBase = sScript
+        while sBase and sBase[-1] in string.digits:
+            sBase = sBase[:-1]
+        lNames = [sScript, sBase]
+        for i in range(1, 9):
+            lNames.append("%s%d" % (sBase, i))
+        for sName in lNames:
+            pSet = App.g_kSetManager.GetSet(sName)
+            if pSet is None or App.IsNull(pSet) or g_dSets.has_key(sName):
+                continue
+            g_dSets[sName] = 1
+            iBodies, dSaid = 0, {}
+            for sKind in ("SUN", "PLANET", "NEBULA", "DAMAGEABLE_OBJECT"):
+                if not hasattr(App, "CT_" + sKind):
+                    continue
+                for pObject in pSet.GetClassObjectList(getattr(App, "CT_" + sKind)):
+                    if dSaid.has_key(pObject.GetName()):
+                        continue
+                    dSaid[pObject.GetName()] = 1
+                    vAt = pObject.GetWorldLocation()
+                    sAir = "-"
+                    pPlanet = App.Planet_Cast(pObject)
+                    if pPlanet is not None and not App.IsNull(pPlanet):
+                        sAir = "%.6g" % pPlanet.GetAtmosphereRadius()
+                    Log("mapbody", sName, sKind, pObject.GetName(),
+                        "%.7g %.7g %.7g" % (vAt.x, vAt.y, vAt.z),
+                        "%.7g" % pObject.GetRadius(), sAir)
+                    iBodies = iBodies + 1
+            Log("mapset", iMap, sName, iBodies)
+    except:
+        Log("mapset", iMap, "failed")
         Error()
 
 

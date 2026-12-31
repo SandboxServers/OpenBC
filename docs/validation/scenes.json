@@ -21632,5 +21632,67 @@
     "Alpha"
    ]
   }
+ ],
+ "modmaps": [
+  {
+   "version": 1,
+   "about": "For games with BC Remastered only. Not graded. The original's host makes every map's sets and logs what stands in each (survey=9).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {
+     "survey": "9",
+     "ships": "16"
+    }
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha"
+   ]
+  }
+ ],
+ "stockmaps": [
+  {
+   "version": 1,
+   "about": "The control for modmaps, without a mod. Not graded. The original's host makes every map's sets and logs what stands in each (survey=9).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {
+     "survey": "9",
+     "ships": "9"
+    }
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha"
+   ]
+  }
  ]
 }
