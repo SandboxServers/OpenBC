@@ -94,3 +94,18 @@ Sound cannot be checked on a farm machine.
 
 Station torpedoes (no station has any), sound, a station that fires on sight, the other seven
 stations, macOS.
+
+## A far target, and damaged cannons (work/review284, bec12708)
+
+Outpost, scenes `gunpostfar` and `gunpostdamaged`; for the second the original's host sets the conditions.
+
+**At 380 units** (only pulses fired 20 s or more after the jump): 22 pulses on both, hits after 8.6 to 8.7 s,
+misses living to 9.9 s, the attacker losing 4426 (original) and 4398 (ours) from its shields. So the
+original's pulse lives 10 s, as ours does since this branch; at 8 s these would have died short. At 500
+units neither fired a pulse. One run a side.
+
+**Damaged cannons** (two that bear; 2 runs a side). With their system at 90 %, a cannon at 80 % stops on the
+original (0.8 x 0.9 = 0.72, under its 75 %) and fires again once the system is whole; a cannon at 90 % fires
+throughout. So the original multiplies the cannon's condition by the system's. **Ours could not be held
+against this:** the lab order refuses a map ship's weapon system by name (`Disruptor_Cannons`), so only the
+cannons were damaged and both kept firing, as they should then.
