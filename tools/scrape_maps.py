@@ -16,7 +16,8 @@ of several places (Albirea, Poseidon) has the one players start in there, and ea
 in maps/system-N-K.json, K counting them from 1 in the order of the map's menu.
 
 The single-player systems that the server can add to the maps have no number in the
-game; they are in maps/single-<Name>.json and maps/single-<Name>-K.json.
+game; they are in maps/single-<Name>.json and maps/single-<Name>-K.json. The two whose
+stations the server owns (STATIONS) are in maps/stations-<Name>.json likewise.
 """
 import argparse
 import json
@@ -72,6 +73,9 @@ class Anything:
     def __call__(self, *args):
         return Anything()
 
+    def __mul__(self, other):
+        return self
+
     def __mod__(self, other):
         return self
 
@@ -96,6 +100,10 @@ class Placed(Anything):
         self.game, self.kind = game, kind
         self.name, self.where = "", None
         self.at = [0.0, 0.0, 0.0]
+        self.turned = None
+
+    def AlignToVectors(self, forward, up):
+        self.turned = (list(forward.at), list(up.at))
 
     def SetTranslate(self, point):
         self.at = list(point.at)
@@ -351,7 +359,17 @@ def asteroid_size(game_dir):
 SINGLE = ("Alioth", "Artrus", "Ascella", "Beol", "Biranu", "Chambana", "DryDock",
           "Geble", "Itari", "Nepenthe", "OmegaDraconis", "Ona", "Prendel", "Riha",
           "Savoy", "Serris", "Tevron", "Tezle", "Voltair", "XiEntrades", "Yiles")
-MENU_SCRIPT = {"DryDock": "DryDockSystem"}     # where it is not the system's name
+MENU_SCRIPT = {"DryDock": "DryDockSystem",     # where it is not the system's name
+               "Starbase12": "Starbase"}
+# The stations that stand in a system in multiplayer, the server's own ships: by place,
+# (name in the game, species, the script's waypoint, the part of its hull it has). The
+# names and places are the scripts' (Vesuvi5_S, Vesuvi6_S; Starbase 12 is put there by
+# the story's missions). Geki station comes damaged.
+STATIONS = {
+    "Starbase12": {"Starbase12": ("Starbase 12", 30, "Starbase12 Location", 1.0)},
+    "Vesuvi": {"Vesuvi5": ("GekiStation", 29, "Station Location", 0.2),
+               "Vesuvi6": ("Facility", 29, "Station Location", 1.0)},
+}
 
 
 def regions_of(folder, script):
@@ -365,6 +383,20 @@ def scrape_region(folder, game_dir, region_script):
     region = Scripts(folder, game).load(*region_script.split("."))
     region.Initialize()
     return region_script.split(".")[-1], game.maps[region.GetSetName()], game.fields
+
+
+def station(found, what):
+    """A station as a map's ship, where its waypoint is."""
+    name, species, waypoint, hull = what
+    spot = found.placements[waypoint]
+    ship = {"name": name, "species": species, "position": spot.at}
+    if spot.turned:
+        ship["forward"], ship["up"] = ([single(v) for v in axis] for axis in spot.turned)
+    if hull < 1.0:
+        ship["hull"] = hull
+    ship["fires"] = "when shot at"
+    ship["new_round"] = True      # it stands again in every round
+    return ship
 
 
 def scrape_map(folder, game_dir, script):
@@ -403,12 +435,15 @@ def main():
     out = os.path.join(args.output, "maps")
     os.makedirs(out, exist_ok=True)
     maps = [(f"system-{n}", s) for n, s in species.kSpeciesTuple if s]
-    for stem, script in maps + [(f"single-{s}", s) for s in SINGLE]:
+    for stem, script in (maps + [(f"single-{s}", s) for s in SINGLE]
+                         + [(f"stations-{s}", s) for s in STATIONS]):
         places = [scrape_map(args.scripts_dir, args.game_dir, script),
                   *other_places(args.scripts_dir, args.game_dir, script)]
         for place, (name, found, fields) in enumerate(places):
             file = f"{stem}-{place}.json" if place else f"{stem}.json"
-            write_map(os.path.join(out, file), name, found)
+            what = STATIONS.get(script, {}).get(name) if stem.startswith("stations-") else None
+            write_map(os.path.join(out, file), name, found,
+                      ships=[station(found, what)] if what else ())
             kinds = [o.kind for o in found.objects]
             print(f"{file} {name}: " + (", ".join(
                 f"{kinds.count(k)} {k}" for k in sorted(set(kinds))) or "nothing"))

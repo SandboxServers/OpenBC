@@ -1290,17 +1290,48 @@ def Ships(pShip):
 # On a map whose system has several places: every ship in every one of them, as this
 # game has it, and the ship it targets; the own ship's planets when it changes place.
 PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
-          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7")
+          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7",
+          "Starbase12", "Vesuvi4", "Vesuvi5", "Vesuvi6")
 g_sPlace = ""
+g_sDock = ""
+
+
+# At Starbase 12: whether the helm's dock button can be pressed, and whether the set of
+# the control room is there, which the game sets up just before it enables the button.
+def Dock(pShip):
+    global g_sDock
+    if pShip is None or App.IsNull(pShip):
+        return
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet) or pSet.GetName() != "Starbase12":
+        return
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    sEnabled = "no button"
+    if pButton is not None and not App.IsNull(pButton):
+        sEnabled = "%d" % pButton.IsEnabled()
+    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
+    bRoom = pRoom is not None and not App.IsNull(pRoom)
+    sNow = "%s %d" % (sEnabled, bRoom)
+    if sNow != g_sDock:
+        g_sDock = sNow
+        Log("dock", sEnabled, bRoom)
 
 
 def Places(pShip):
     global g_sPlace
-    pSet = App.g_kSetManager.GetSet("Albirea1")
-    if pSet is None or App.IsNull(pSet):
-        pSet = App.g_kSetManager.GetSet("Poseidon1")
-        if pSet is None or App.IsNull(pSet):
-            return
+    Dock(pShip)
+    for sSet in ("Albirea1", "Poseidon1", "Starbase12"):
+        pSet = App.g_kSetManager.GetSet(sSet)
+        if pSet is not None and not App.IsNull(pSet):
+            break
+    else:
+        return
     if pShip is not None and not App.IsNull(pShip):
         pSet = pShip.GetContainingSet()
         if pSet is not None and not App.IsNull(pSet) and pSet.GetName() != g_sPlace:
@@ -1580,14 +1611,75 @@ class NoMenu:
 #                      SET one of the system's places ("Albirea1"), else the own one;
 #                      of another system by its script ("Systems.Multi1.Multi1")
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
+# What this game has at Starbase 12 and Vesuvi: the sets loaded by hand where they are
+# not there, the objects in them, and, with no server, what arriving at Starbase 12 does
+# to the dock button. Both as a single player game would run them.
+def Look():
+    import sys
+    Log("look", "multiplayer", App.g_kUtopiaModule.IsMultiplayer())
+    for sModule, sMark in (("Systems.Starbase12.Starbase12_S", "OpenBC_stations"),
+                           ("Systems.Vesuvi.Vesuvi5_S", "OpenBC_stations"),
+                           ("Multiplayer.SpeciesToSystem", "OpenBC_systems")):
+        pModule = sys.modules.get(sModule)
+        Log("look", "module", sModule, pModule is not None,
+            pModule is not None and pModule.__dict__.has_key(sMark))
+    for sSystem, sSet in (("Starbase12", "Starbase12"), ("Vesuvi", "Vesuvi5"),
+                          ("Vesuvi", "Vesuvi6")):
+        pSet = App.g_kSetManager.GetSet(sSet)
+        if pSet is None or App.IsNull(pSet):
+            sRegion = "Systems." + sSystem + "." + sSet
+            __import__(sRegion)
+            sys.modules[sRegion].Initialize()
+            pSet = App.g_kSetManager.GetSet(sSet)
+        lNames = []
+        for pObject in pSet.GetClassObjectList(App.CT_SHIP):
+            lNames.append(pObject.GetName())
+        Log("look", "set", sSet, string.join(lNames, ","))
+    if App.g_kUtopiaModule.IsMultiplayer():
+        return
+    import Systems.Starbase12.Starbase12_S
+    Systems.Starbase12.Starbase12_S.SetupGraffSet()
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    sEnabled = "no button"
+    if pButton is not None and not App.IsNull(pButton):
+        sEnabled = "%d" % pButton.IsEnabled()
+    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
+    Log("look", "dock", sEnabled, "room", pRoom is not None and not App.IsNull(pRoom))
+
+
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    if sWhat == "tomenu":               # out of the server, to stay out
+        import Multiplayer.MultiplayerMenus
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        g_iJoin = 100
+        return "done"
+    if sWhat == "campaign":             # a new single player game, as New Game does
+        sName = App.TGString()
+        sName.SetString("Player")
+        App.g_kUtopiaModule.SetCaptainName(sName)
+        App.Game_SetDifficulty(1)
+        import MainMenu.mainmenu
+        MainMenu.mainmenu.RunOverrideMission("Episode1", "E1M1")
+        return "done"
+    if sWhat == "look":
+        Look()
+        return "done"
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
         # be asked again within a few seconds.
         import Multiplayer.MultiplayerMenus
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        if g_sPressed:                  # the next server's box is to be pressed too
+            g_dOrders["dialog"] = g_sPressed
+            g_sPressed = ""
         g_iJoin = 0
         g_iWait = 0
         if lArgs:                       # seconds more at the menu before the first press

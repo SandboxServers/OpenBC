@@ -75,6 +75,16 @@ bool bot_warp_time_to_go(bot_stay_t *s, bool people_here, int roll, u32 now)
            alone >= s->patience_ms + FIRE_MOST_MS;
 }
 
+bool bot_warp_due(u32 *due_ms, u32 every_ms, int roll, u32 now)
+{
+    const bool due = *due_ms && (i32)(now - *due_ms) >= 0;
+    if (!*due_ms || due) {
+        *due_ms = now + every_ms / 2 + (u32)roll % (every_ms + 1);
+        if (!*due_ms) *due_ms = 1;
+    }
+    return due;
+}
+
 bool bot_warp_able(const bot_ship_t *s)
 {
     if (s->cloak_on || s->st.cloak_state != BC_CLOAK_DECLOAKED) return false;

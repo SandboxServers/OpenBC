@@ -98,10 +98,13 @@ bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *dam
 /* The system number that stands for all the single-player systems together: the game
  * has none with it, and our file in a player's game loads them on it. */
 #define BC_SINGLE_SYSTEMS 0
+/* For bc_world_add too: the systems whose stations are the server's (maps/stations-*). */
+#define BC_STATION_SYSTEMS (-1)
 
 /* Their names, as the game's folders under Systems/ have them; NULL ends the list. The
  * file in the player's game loads the same ones (client_fix.c). */
 extern const char *const bc_single_systems[];
+extern const char *const bc_station_systems[];
 
 /* The planet or sun a ship touches, or NULL. That is the end of the ship. */
 const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,

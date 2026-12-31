@@ -35,6 +35,10 @@ typedef struct {
  * hops from map to map draws all captains behind them. */
 bool bot_warp_time_to_go(bot_stay_t *s, bool people_here, int roll, u32 now);
 
+/* For --warps: true about every every_ms, from half of it to one and a half. *due_ms is
+ * the next time, 0 before the first. */
+bool bot_warp_due(u32 *due_ms, u32 every_ms, int roll, u32 now);
+
 /* Its warp drive works, and it is not cloaked. */
 bool bot_warp_able(const bot_ship_t *s);
 
