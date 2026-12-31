@@ -1305,15 +1305,22 @@ def Dock(pShip):
     pSet = pShip.GetContainingSet()
     if pSet is None or App.IsNull(pSet) or pSet.GetName() != "Starbase12":
         return
-    import Bridge.BridgeUtils
-    pButton = Bridge.BridgeUtils.GetDockButton()
-    if pButton is None:
-        return
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    sEnabled = "no button"
+    if pButton is not None and not App.IsNull(pButton):
+        sEnabled = "%d" % pButton.IsEnabled()
     pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
-    sNow = "%d %d" % (pButton.IsEnabled(), pRoom is not None and not App.IsNull(pRoom))
+    bRoom = pRoom is not None and not App.IsNull(pRoom)
+    sNow = "%s %d" % (sEnabled, bRoom)
     if sNow != g_sDock:
         g_sDock = sNow
-        Log("dock", pButton.IsEnabled(), pRoom is not None and not App.IsNull(pRoom))
+        Log("dock", sEnabled, bRoom)
 
 
 def Places(pShip):
