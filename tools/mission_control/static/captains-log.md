@@ -1205,3 +1205,22 @@ If you run a server and have it record its battles, a recording now stops at 4 G
 > Then we had two games crash at the same moment, eight times. Seven times both got back in. Once, one of the two was turned away, and we don't know why yet.
 
 > For the people who play with mods: some mods put a station into every player's game separately. Our server now tells each game to drop its own copy, so that only the shared one is left. We haven't shown that with an original game yet. And a mod's map that comes out different on every computer is now left out, because you'd each be flying around different planets.
+
+## pr 275 | merged | 2026-12-31T05:32Z | Make an entrance
+= When a ship warps in, you now see it fly in to where it arrives. Before, it stood in the middle of the map for three or four seconds first.
+
+Coming out of warp ought to look like something. A flash, a streak, and there she is. On our server there she was, all right: parked in the exact middle of the map, not moving, for three or four seconds. Then she was suddenly somewhere else.
+
+It wasn't the pilot's fault. While your game flies you in, it doesn't yet say where you are. It sends three zeros, and three zeros happen to be the middle of the map. The original's server knows better. It doesn't pass that on, and flies the ship in by itself until your game has caught up. Ours believed every word, and told everybody.
+
+Now ours does as the original does. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
+
+This was more than an ugly entrance. If somebody's game lost sight of your ship and asked for it in just those seconds, it could be handed your ship right on top of its own. In our test, that cost a ship three times out of three. Now it's three out of three without a scratch.
+
+You'll see it wherever you can warp: with all nine maps open, and between the places of Albirea and Poseidon.
+
+> We flew two warp scenes with original games, three times each. No ship stood in the middle after it arrived, and none collided. These flights came just before the change was joined with the two before it. The joined version has been through all our tests, but hasn't flown them again.
+
+> Two things no flight has shown yet: what somebody sees who joins in the very seconds a ship arrives, and what happens if you shoot at a ship as it comes in. For the first we only have a test of our own.
+
+> And one older fault is still open. If you join while a ship is still in warp, your game is told that it's in the middle of the map.
