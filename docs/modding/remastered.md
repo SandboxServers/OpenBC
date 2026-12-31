@@ -20,7 +20,7 @@ players on one map. Some runs used builds that aren't on the main branch yet.
 
 | Part | What was seen |
 |---|---|
-| Whole Deathmatch rounds, nine pairs | The same deaths, respawns, leaving and coming back. In six, those, the end by score and the restart all matched; in the other three one server fitted in a kill more. Points at the end can differ, mostly by which shield is hit first. |
+| Whole Deathmatch rounds, nine pairs, on earlier builds | The same deaths, respawns, leaving and coming back. In six, those, the end by score and the restart all matched; in the other three one server fitted in a kill more. Points at the end can differ, mostly by which shield is hit first. |
 | Ships | The figures of 99 ships, read off an original server with the mod, match; 96 sizes are exact. |
 | Maps | Besides the one the rounds were flown on: one fight on each server on each of the game's other eight maps and the mod's seven new ones. Hull, shields and kills came out the same, apart from what a ram breaks off. |
 | Team Deathmatch, Federation and Starbase Assault | Three pairs of games each: start, sides, ship list, scores, end of round and restart alike. Compared much less than Deathmatch; what the starbase's guns do wasn't compared. |
