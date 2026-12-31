@@ -1186,3 +1186,22 @@ Something for everybody, mods or not. The original game stops working after a ve
 > The shared count can be fooled. About one restarted game in 17 is taken for the one before it, and then hears fewer distant shots than it could, until you restart it again.
 
 > Nothing of any mod is in our project. The scripts stay on the owner's computer, and ours only knows how to recognize them.
+
+## pr 274 | merged | 2026-12-31T05:18Z | Somebody's in my chair, part two
+= If your game crashes, you now get back in even when every seat on the server is taken, computer captains included. And a map can have stations that everybody sees alike.
+
+We've told you about the chair before. Your game crashes, you hurry back, and the server is keeping your seat for somebody who has gone quiet. That somebody is you. We mended that yesterday morning, and we thought we were done.
+
+We weren't. To find out who was knocking, the server had to offer them a seat first. With eight people and eight computer captains aboard there isn't one left to offer. So on the fullest servers, you still stood outside for 45 seconds.
+
+Now it asks your name at the door. If it's yours, and it's your old seat that has gone quiet, in you come. Spell your name the same as before, and give it a moment: a seat has to be quiet for 15 seconds before the server believes that you're gone. Most games take longer than that to start anyway. Anybody else who knocks meanwhile hears that the server is full, as before.
+
+Next, something for later. A map can now have ships of its own, such as an outpost. The server looks after them, so everybody sees the same one, with the same damage. You can shoot at it and destroy it, but you can't fly off with it. No map uses this yet. The starbase in the original's own mission works as it always has.
+
+If you run a server and have it record its battles, a recording now stops at 4 GB and says so. Until now it went on until the disk was nearly full. You can set another size.
+
+> We tried the door with eight players and eight captains aboard. The crashed game was back after 22, 36 and 44 seconds, on the first try each time.
+
+> Then we had two games crash at the same moment, eight times. Seven times both got back in. Once, one of the two was turned away, and we don't know why yet.
+
+> For the people who play with mods: some mods put a station into every player's game separately. Our server now tells each game to drop its own copy, so that only the shared one is left. We haven't shown that with an original game yet. And a mod's map that comes out different on every computer is now left out, because you'd each be flying around different planets.
