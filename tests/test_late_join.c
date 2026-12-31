@@ -3506,6 +3506,7 @@ TEST(a_wreck_without_room_is_not_removed_under_its_successor)
 static int switches_queued(const bc_reliable_queue_t *q, const bc_ship_state_t *ship,
                            const bc_ship_class_t *cls, const i8 *expected)
 {
+    bool seen[BC_SS_MAX_ENTRIES] = { false };
     int n = 0;
     for (const bc_reliable_entry_t *e = q->first; e; e = e->next) {
         i32 id;
@@ -3514,7 +3515,10 @@ static int switches_queued(const bc_reliable_queue_t *q, const bc_ship_state_t *
             !bc_parse_system_switch(e->data + 5, 18, &id, &on)) continue;
         for (int i = 0; i < cls->ser_list.count; i++)
             if (ship->subsys_obj_id[cls->ser_list.entries[i].hp_index] == id &&
-                expected[i] == (on ? 1 : 0)) n++;
+                expected[i] == (on ? 1 : 0) && !seen[i]) {
+                seen[i] = true;                 /* told twice, it counts once */
+                n++;
+            }
     }
     return n;
 }

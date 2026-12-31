@@ -232,7 +232,7 @@ static void usage(const char *prog)
         "                     right, and start a newcomer while the seat's wreck\n"
         "                     burns, which can crash a stock client looking on\n"
         "  --mend-first-switch  Tell a new ship's owner the state of its systems once, so\n"
-        "                     that its first switch of shields, tractor beam or cloak\n"
+        "                     that its first switch of shields or tractor beam\n"
         "                     is not kept from the others (a defect of the original)\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"

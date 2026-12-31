@@ -12,19 +12,23 @@ u41 to u43 farflight and the view3fiveboth runs of 30 December, only show that t
 script works). Each item is same or different; an item the runs give too little for is
 inconclusive.
 
-  layout    every update about another ship decodes in the order flags, position,
+  layout    every update about another ship (one cut short too) decodes in the order flags, position,
             offset, forward, up, speed, cloak, systems, with no byte missing or (without
             systems) left over; no flag but those, and no hash, on either server
   whole     each viewer gets a whole position in the first
             update more than a second (by the updates' own game times) after the last
             whole one: none sooner, and no other update later than that. At most 1% of
-            updates may break it, on either server (a ship met again starts afresh)
+            updates may break it, on either server (a ship met again starts afresh:
+            after five seconds without an update, when the game's time starts over, when
+            the viewer has a new ship, or the number is another player's)
   error     the position a viewer can work out, against the owner's own reports at that
-            moment: ours' median and 95th percentile are not more than the original's
+            moment (the owner being whoever reports the number then: numbers are used
+            again): ours' median and 95th percentile are not more than the original's
             plus 0.1 units
   baseline  where two viewers of a ship hold different whole positions, each viewer's
-            offset read from that viewer's own agrees with the other viewer to 0.5 units
-            at the 95th percentile, and read from the other's does not, on both servers.
+            offset read from that viewer's own agrees with the other viewer, moved on by
+            what the owner reports for the time between the two, to 0.5 units at the 95th
+            percentile, and read from the other's does not, on both servers.
             Needs runs of three players.
 
 Not judged, but counted: whole positions without forward, up and speed. The original
@@ -52,6 +56,9 @@ WHOLE, OFFSET, FORWARD, UP, SPEED, SYSTEMS, CLOAK = 1, 2, 4, 8, 16, 32, 64
 KNOWN = WHOLE | OFFSET | FORWARD | UP | SPEED | SYSTEMS | CLOAK
 WEAPONS = 128                   # only from a client, at the end
 MOVING = FORWARD | UP | SPEED
+# No update about a ship for this long, and its viewer meets it anew. A distant ship is
+# sent every two seconds at the longest.
+MET_AGAIN = 5.0
 # Fewer of these say nothing.
 ENOUGH_TIMED, ENOUGH_PLACES = 500, 100
 
@@ -76,8 +83,8 @@ def parse(body):
             at += 13 + (2 if found["hash"] else 0)
         if flags & OFFSET:
             x, y, z, length = struct.unpack_from("<3bH", body, at)
-            norm = math.sqrt(x * x + y * y + z * z) or 1.0
-            found["offset"] = tuple(c / norm * cf16(length) for c in (x, y, z))
+            # Only scaled, as the game reads it (bc_buf_read_cv4), not stretched.
+            found["offset"] = tuple(c / 127.0 * cf16(length) for c in (x, y, z))
             at += 5
         # After a whole position the cloak's bit shares the byte with the hash bit.
         for bit, size in ((FORWARD, 3), (UP, 3), (SPEED, 2), (CLOAK, 0 if flags & WHOLE else 1)):
@@ -97,43 +104,59 @@ def plus(a, b):
 
 
 def read(messages):
-    """One run's updates: (reports, told). reports: {ship: (owner, times, positions)},
-    what each owner said; told: [(time, viewer, ship, game time it says, parsed or None)]."""
-    base, reports, told = {}, {}, []
+    """One run's updates: (reports, told). reports: {ship: [(owner, times, positions)]},
+    what each owner said, one for every player who had the number in turn; told: [(time,
+    viewer, ship, game time it says, parsed or None, the viewer's own ship)]."""
+    base, reports, told, own = {}, {}, [], {}
     for t, way, at, _, body in messages:
-        if len(body) < 10 or body[0] != update_rates.UPDATE:
+        if not body or body[0] != update_rates.UPDATE:
             continue
-        ship, found = wire_view.ship_of(body), parse(body)
+        cut = len(body) < 10        # no room for its header: it does not decode
+        ship = wire_view.ship_of(body) if len(body) >= 5 else None
+        found = None if cut else parse(body)
         if way == "C>S":
             if found is None:
                 continue
+            own[at] = ship
             if "whole" in found:
-                base[ship] = found["whole"]
-            if ship in base:
-                position = plus(base[ship], found["offset"]) if "offset" in found \
+                base[at, ship] = found["whole"]
+            if (at, ship) in base:
+                position = plus(base[at, ship], found["offset"]) if "offset" in found \
                     else found.get("whole")
                 if position:
-                    owner = reports.setdefault(ship, (at, [], []))
-                    if owner[0] == at:
-                        owner[1].append(t)
-                        owner[2].append(position)
+                    lives = reports.setdefault(ship, [])
+                    if not lives or lives[-1][0] != at:
+                        lives.append((at, [], []))
+                    lives[-1][1].append(t)
+                    lives[-1][2].append(position)
         else:
-            told.append((t, at, ship, struct.unpack_from("<f", body, 5)[0], found))
+            stamp = None if cut else struct.unpack_from("<f", body, 5)[0]
+            told.append((t, at, ship, stamp, found, own.get(at)))
     # The owner is told of the systems only: that is no view of the ship.
-    return reports, [x for x in told if x[2] not in reports or reports[x[2]][0] != x[1]]
+    return reports, [x for x in told if owner_at(reports, x[2], x[0]) != x[1]]
+
+
+def owner_at(reports, ship, t):
+    """Who reported the number last before t; the first to, before anybody had."""
+    lives = reports.get(ship)
+    if not lives:
+        return None
+    for owner, times, _ in reversed(lives):
+        if times[0] <= t:
+            return owner
+    return lives[0][0]
 
 
 def reported(reports, ship, t):
     """Where the owner's reports put the ship at t; None outside them."""
-    if ship not in reports:
-        return None
-    _, times, places = reports[ship]
-    i = bisect.bisect_left(times, t)
-    if i <= 0 or i >= len(times) or times[i] - times[i - 1] > 1.5:
-        return None
-    span = times[i] - times[i - 1]
-    part = (t - times[i - 1]) / span if span else 0.0
-    return tuple(a + (b - a) * part for a, b in zip(places[i - 1], places[i]))
+    for _, times, places in reports.get(ship, ()):
+        i = bisect.bisect_left(times, t)
+        if i <= 0 or i >= len(times) or times[i] - times[i - 1] > 1.5:
+            continue
+        span = times[i] - times[i - 1]
+        part = (t - times[i - 1]) / span if span else 0.0
+        return tuple(a + (b - a) * part for a, b in zip(places[i - 1], places[i]))
+    return None
 
 
 class Server:
@@ -145,20 +168,27 @@ class Server:
 
     def add(self, messages):
         reports, told = read(messages)
-        held, whole_at, latest = {}, {}, {}
-        for t, viewer, ship, stamp, found in told:
+        held, whole_at, latest, met = {}, {}, {}, {}
+        for t, viewer, ship, stamp, found, mine in told:
             self.updates += 1
             if found is None or found["flags"] & ~KNOWN or found["hash"]:
                 self.bad += 1
                 continue
             flags, key = found["flags"], (viewer, ship)
+            now = (t, stamp, mine, owner_at(reports, ship, t))
+            if key in met:
+                then = met[key]
+                if t - then[0] > MET_AGAIN or stamp < then[1] or now[2:] != then[2:]:
+                    for kept in (held, whole_at, latest):
+                        kept.pop(key, None)
+            met[key] = now
             if flags & WHOLE:
                 self.incomplete += flags & MOVING != MOVING
                 held[key] = found["whole"]
             position = found.get("whole")
             if "offset" in found:
                 position = plus(held[key], found["offset"]) if key in held else None
-            if stamp is not None and key in whole_at:
+            if key in whole_at:
                 since = stamp - whole_at[key]
                 self.timed += 1
                 self.untimely += since < 0.999 if flags & WHOLE else since > 1.001
@@ -172,8 +202,14 @@ class Server:
             if "offset" in found:
                 for (other, about), (then, seen) in latest.items():
                     if about != ship or other == viewer or t - then > 0.05 \
+                            or (other, ship) not in held \
                             or math.dist(held[key], held[other, ship]) < 1.0:
                         continue
+                    # The other's place is of another moment: moved on as the ship was.
+                    was = reported(reports, ship, then)
+                    if not truth or not was:
+                        continue
+                    seen = plus(seen, tuple(a - b for a, b in zip(truth, was)))
                     self.own.append(math.dist(position, seen))
                     self.others.append(
                         math.dist(plus(held[other, ship], found["offset"]), seen))
