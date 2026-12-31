@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Where a lab game that has stopped is standing (Windows).
+
+    stock_hang.report(exe, folder)
+
+Finds the running program at that path and writes into the folder hang.txt, for each
+of its threads where it executes, five times half a second apart, and which addresses
+on its stack lie in a module, each as module+offset; and hang.dmp, a minidump. The
+game is a 32-bit program. Nothing is changed in it: a thread is held only while read.
+"""
+import ctypes
+import os
+import struct
+import sys
+import time
+
+
+def report(exe, folder):
+    """Say in the folder where the program at `exe` stands. Returns how many were found."""
+    if sys.platform != "win32":
+        return 0
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    ps = ctypes.WinDLL("psapi", use_last_error=True)
+    dbg = ctypes.WinDLL("dbghelp", use_last_error=True)
+    k.OpenProcess.restype = k.OpenThread.restype = k.CreateFileW.restype = wintypes.HANDLE
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    def pids():
+        ids, got = (wintypes.DWORD * 4096)(), wintypes.DWORD()
+        ps.EnumProcesses(ids, ctypes.sizeof(ids), ctypes.byref(got))
+        for pid in ids[:got.value // 4]:
+            h = k.OpenProcess(0x1000, False, pid)
+            if not h:
+                continue
+            name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+            if k.QueryFullProcessImageNameW(wintypes.HANDLE(h), 0, name, ctypes.byref(size)) \
+                    and os.path.normcase(name.value) == os.path.normcase(os.path.abspath(exe)):
+                yield pid
+            k.CloseHandle(h)
+
+    def modules(h):
+        class Info(ctypes.Structure):
+            _fields_ = [("base", ctypes.c_void_p), ("size", wintypes.DWORD),
+                        ("entry", ctypes.c_void_p)]
+        found, got = (ctypes.c_void_p * 1024)(), wintypes.DWORD()
+        ps.EnumProcessModulesEx(h, found, ctypes.sizeof(found), ctypes.byref(got), 3)
+        out = []
+        for m in found[:got.value // ctypes.sizeof(ctypes.c_void_p)]:
+            info, name = Info(), ctypes.create_unicode_buffer(1024)
+            ps.GetModuleInformation(h, ctypes.c_void_p(m), ctypes.byref(info),
+                                    ctypes.sizeof(info))
+            ps.GetModuleFileNameExW(h, ctypes.c_void_p(m), name, 1024)
+            out.append((info.base or 0, info.size, os.path.basename(name.value)))
+        return out
+
+    def where(mods, at):
+        for base, size, name in mods:
+            if base <= at < base + size:
+                return f"{name}+{at - base:x}"
+        return None
+
+    def threads(pid):
+        class Entry(ctypes.Structure):
+            _fields_ = [(n, wintypes.DWORD) for n in
+                        ("size", "usage", "tid", "pid", "pri", "delta", "flags")]
+        snap = wintypes.HANDLE(k.CreateToolhelp32Snapshot(4, 0))
+        entry = Entry()
+        entry.size = ctypes.sizeof(entry)
+        more = k.Thread32First(snap, ctypes.byref(entry))
+        while more:
+            if entry.pid == pid:
+                yield entry.tid
+            more = k.Thread32Next(snap, ctypes.byref(entry))
+        k.CloseHandle(snap)
+
+    def context(h, tid):
+        """(eip, esp) of one thread, and the 16 KB of its stack from esp on."""
+        t = wintypes.HANDLE(k.OpenThread(0x004A, False, tid))     # suspend, get, query
+        if not t:
+            return None
+        held = k.Wow64SuspendThread(t) != 0xFFFFFFFF
+        raw = ctypes.create_string_buffer(716)                    # WOW64_CONTEXT
+        struct.pack_into("<I", raw, 0, 0x10001)                   # control registers
+        got = k.Wow64GetThreadContext(t, raw)
+        stack, read = b"", ctypes.c_size_t()
+        eip, esp = struct.unpack_from("<I", raw, 0xB8)[0], struct.unpack_from("<I", raw, 0xC4)[0]
+        if got:
+            for size in (16384, 4096, 1024):
+                data = ctypes.create_string_buffer(size)
+                if k.ReadProcessMemory(h, ctypes.c_void_p(esp), data, ctypes.c_size_t(size),
+                                       ctypes.byref(read)):
+                    stack = data.raw[:read.value]
+                    break
+        if held:
+            k.ResumeThread(t)
+        k.CloseHandle(t)
+        return (eip, esp, stack) if got else None
+
+    count = 0
+    with open(os.path.join(folder, "hang.txt"), "a", encoding="utf-8") as out:
+        for pid in pids():
+            count += 1
+            h = wintypes.HANDLE(k.OpenProcess(0x0450, False, pid))  # query, read, duplicate
+            mods = modules(h)
+            out.write(f"process {pid} {os.path.basename(exe)}, {len(mods)} modules\n")
+            for tid in threads(pid):
+                seen = []
+                for _ in range(5):
+                    at = context(h, tid)
+                    if at:
+                        seen.append(where(mods, at[0]) or f"{at[0]:08x}")
+                    time.sleep(0.5)
+                if not seen:
+                    continue
+                last = context(h, tid)
+                calls = []
+                for (word,) in struct.iter_unpack("<I", last[2][:len(last[2]) // 4 * 4]) \
+                        if last else ():
+                    name = where(mods, word)
+                    if name:
+                        calls.append(name)
+                out.write(f"thread {tid}: {' '.join(seen)}\n  stack: {' '.join(calls[:120])}\n")
+            f = k.CreateFileW(os.path.join(folder, "hang.dmp"), 0x40000000, 0, None, 2, 0x80, None)
+            dbg.MiniDumpWriteDump(h, pid, wintypes.HANDLE(f), 0x1000, None, None, None)
+            k.CloseHandle(wintypes.HANDLE(f))
+            k.CloseHandle(h)
+        out.write(f"{count} found\n")
+    return count
