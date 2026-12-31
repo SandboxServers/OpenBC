@@ -37,6 +37,7 @@ fresh_music       = true           # Keep players' games from freezing in a busy
 torpedo_fix       = false          # Offer players a fix for the crash in long battles
 # shot_record     = ""             # A folder several servers share, so that a game's
 #                                  # count of shots goes with it (see --shot-record)
+# shot_record_key_file = ""        # The key its addresses are hashed with
 # Teammates can always be hurt, as in the original: there is no switch for it.
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
 # friendly_fire_tolerance      = 1000.0

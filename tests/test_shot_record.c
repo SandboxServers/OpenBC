@@ -122,7 +122,7 @@ TEST(a_number_that_says_nothing_fits_no_other)
 
 TEST(in_memory_a_game_has_its_count_back_and_a_new_one_has_none)
 {
-    bc_shot_record_open(NULL);
+    bc_shot_record_open(NULL, NULL);
     const u64 now = bc_wall_ms();
     const u32 a = number_at(500000), later = number_at(520000);
     ASSERT_EQ_INT(0, (int)shots_of(IP, a, now));
@@ -140,7 +140,7 @@ TEST(in_memory_a_game_has_its_count_back_and_a_new_one_has_none)
 
 TEST(two_games_behind_one_address_stay_apart)
 {
-    bc_shot_record_open(NULL);
+    bc_shot_record_open(NULL, NULL);
     const u64 now = bc_wall_ms();
     bc_shot_record_note(IP, number_at(500000), now, 1500, false);
     bc_shot_record_note(IP, number_at(31000), now, 40, false);
@@ -153,10 +153,10 @@ TEST(the_count_goes_through_a_folder_to_the_next_server)
 {
     new_folder("next");
     const u64 now = bc_wall_ms();
-    bc_shot_record_open(g_dir);
+    bc_shot_record_open(g_dir, NULL);
     bc_shot_record_note(IP, number_at(500000), now, 1500, true);
     bc_shot_record_write();
-    bc_shot_record_open(g_dir);
+    bc_shot_record_open(g_dir, NULL);
     u32 shots;
     bool told;
     found(IP, number_at(560000), now + 60000, &shots, &told);
@@ -188,7 +188,7 @@ TEST(no_address_is_written_in_the_clear)
     const u8 plain[4] = { 203, 0, 113, 77 };
     u32 ip;
     memcpy(&ip, plain, 4);
-    bc_shot_record_open(g_dir);
+    bc_shot_record_open(g_dir, NULL);
     bc_shot_record_note(ip, number_at(500000), bc_wall_ms(), 1500, false);
     bc_shot_record_write();
     bool none = true;
@@ -208,20 +208,69 @@ static void ruin(const char *path, void *with)
     fclose(f);
 }
 
+static void write_key(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "wb");
+    ASSERT(f != NULL);
+    fwrite(text, 1, strlen(text), f);
+    fclose(f);
+}
+
+static void holds_no_key(const char *path, void *with)
+{
+    if (strstr(path, "shots.key")) *(bool *)with = false;
+}
+
+TEST(a_named_key_file_is_the_key_and_none_is_made_in_the_folder)
+{
+    new_folder("secret");
+    char key[80], other[80], small[80];
+    snprintf(key, sizeof(key), "%s.key", g_dir);
+    snprintf(other, sizeof(other), "%s.other", g_dir);
+    snprintf(small, sizeof(small), "%s.small", g_dir);
+    write_key(key, "a secret of the test's own\n");
+    write_key(other, "another secret of the test\n");
+    write_key(small, "too short\n");
+    const u64 now = bc_wall_ms();
+    bc_shot_record_open(g_dir, key);
+    bc_shot_record_note(IP, number_at(500000), now, 1500, false);
+    bc_shot_record_write();
+    bool none = true;
+    each_in(holds_no_key, &none);
+    ASSERT(none);
+    bc_shot_record_open(g_dir, key);
+    ASSERT_EQ_INT(1500, (int)shots_of(IP, number_at(560000), now + 60000));
+    bc_shot_record_open(g_dir, other);
+    ASSERT_EQ_INT(0, (int)shots_of(IP, number_at(560000), now + 60000));
+    /* A key that cannot be used keeps the server out of the folder, and its own
+     * count goes on. */
+    bc_shot_record_open(g_dir, small);
+    ASSERT_EQ_INT(0, (int)shots_of(IP, number_at(560000), now + 60000));
+    bc_shot_record_note(IP, number_at(560000), now, 7, false);
+    ASSERT_EQ_INT(7, (int)shots_of(IP, number_at(560000), now));
+    bc_shot_record_open(g_dir, "no/such/file");
+    ASSERT_EQ_INT(0, (int)shots_of(IP, number_at(560000), now + 60000));
+    bc_shot_record_close();
+    each_in(take_away, NULL);
+    remove(key);
+    remove(other);
+    remove(small);
+}
+
 TEST(a_broken_or_missing_folder_counts_from_nothing)
 {
     new_folder("broken");
     const u64 now = bc_wall_ms();
-    bc_shot_record_open(g_dir);
+    bc_shot_record_open(g_dir, NULL);
     bc_shot_record_note(IP, number_at(500000), now, 1500, false);
     bc_shot_record_write();
     const char *const ways[] = { "", "nonsense", "BCSR", "BCSR\1\0\0\0\xff\xff\xff\xff" };
     for (int i = 0; i < 4; i++) {
         each_in(ruin, (void *)ways[i]);
-        bc_shot_record_open(g_dir);
+        bc_shot_record_open(g_dir, NULL);
         ASSERT_EQ_INT(0, (int)shots_of(IP, number_at(560000), now + 60000));
     }
-    bc_shot_record_open("no/such/folder");
+    bc_shot_record_open("no/such/folder", NULL);
     ASSERT_EQ_INT(0, (int)shots_of(IP, number_at(560000), now + 60000));
     bc_shot_record_note(IP, number_at(560000), now, 7, false);
     bc_shot_record_write();
@@ -232,7 +281,7 @@ TEST(a_broken_or_missing_folder_counts_from_nothing)
 
 TEST(one_address_cannot_fill_the_record)
 {
-    bc_shot_record_open(NULL);
+    bc_shot_record_open(NULL, NULL);
     const u64 now = bc_wall_ms();
     bc_shot_record_note(IP2, number_at(500000), now, 900, false);
     for (u32 i = 0; i < 1000; i++)
@@ -248,6 +297,7 @@ TEST_MAIN_BEGIN()
     RUN(two_games_behind_one_address_stay_apart);
     RUN(the_count_goes_through_a_folder_to_the_next_server);
     RUN(no_address_is_written_in_the_clear);
+    RUN(a_named_key_file_is_the_key_and_none_is_made_in_the_folder);
     RUN(a_broken_or_missing_folder_counts_from_nothing);
     RUN(one_address_cannot_fill_the_record);
 TEST_MAIN_END()

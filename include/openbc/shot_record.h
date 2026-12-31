@@ -12,13 +12,16 @@
  * time the game has been running (see bc_shot_record_same_game). A game that was
  * closed and started again does not fit, and starts from nothing.
  *
- * Addresses are kept only as a keyed hash, the key beside the records in the folder.
+ * Addresses are kept only as a keyed hash.
  * Each server writes one file of its own there and reads the others', so nothing is
  * ever locked. A folder that is missing, broken or slow costs only what it would have
  * told. */
 
-/* folder: NULL or "" keeps the record in this server's memory alone. */
-void bc_shot_record_open(const char *folder);
+/* folder: NULL or "" keeps the record in this server's memory alone. key_file: what
+ * the addresses are hashed with, the same for every server of the folder; NULL or ""
+ * makes and uses one in the folder. A named file that cannot be used keeps this
+ * server out of the folder. */
+void bc_shot_record_open(const char *folder, const char *key_file);
 void bc_shot_record_close(void);
 
 /* What this game has behind it: 0 and false if nothing fits. ip as the peer has it,

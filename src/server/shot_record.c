@@ -28,6 +28,8 @@
 #define HEAD_BYTES  12
 #define FILE_BYTES  (HEAD_BYTES + ENTRIES * ENTRY_BYTES)
 #define KEY_BYTES   32
+#define SECRET_MIN  16              /* of a key file, as rcon's secret */
+#define SECRET_MAX  256
 #define SHOTS_MOST  10000000u
 #define PATH_BYTES  512             /* the folder and any name in it */
 #define SLOW_MS     100             /* a folder slower than this is left alone */
@@ -47,7 +49,8 @@ static bool    g_changed;
 static char    g_folder[200];
 static char    g_own[32];           /* the name of this server's file, without ".rec" */
 static u8      g_key[KEY_BYTES];
-static bool    g_have_key;          /* of the folder; without one, of this process */
+static bool    g_have_key;          /* of the key file or the folder; else of this process */
+static bool    g_no_sharing;        /* a key file was named and is not to be had */
 static bool    g_own_key_made;
 static u32     g_left_alone_at;
 static bool    g_left_alone;
@@ -131,10 +134,29 @@ static void make_key_file(const char *path)
 #endif
 }
 
-/* The key of the folder, which every server there uses. */
+/* The key from a file the owner named: what is in it, line ends apart, hashed. */
+static bool key_from(const char *path)
+{
+    u8 secret[SECRET_MAX + 3];
+    int n = read_whole(path, secret, SECRET_MAX + 2);
+    if (n < 0) return false;
+    while (n && (secret[n - 1] == '\n' || secret[n - 1] == '\r')) n--;
+    if (n < SECRET_MIN || n > SECRET_MAX) return false;
+    script_sha256_raw(secret, (size_t)n, g_key);
+    memset(secret, 0, sizeof(secret));
+#ifndef _WIN32
+    struct stat st;
+    if (stat(path, &st) == 0 && (st.st_mode & 077))
+        LOG_WARN("shots", "The key file %s can be read by others than its owner", path);
+#endif
+    g_have_key = true;
+    return true;
+}
+
+/* The key every server of the folder uses: the owner's, or one kept in the folder. */
 static bool folder_key(void)
 {
-    if (!g_folder[0]) return false;
+    if (!g_folder[0] || g_no_sharing) return false;
     if (g_have_key) return true;
     char path[PATH_BYTES];
     path_of(path, sizeof(path), "shots.key");
@@ -151,7 +173,7 @@ static bool folder_key(void)
 
 static bool usable(void)
 {
-    if (!g_folder[0]) return false;
+    if (!g_folder[0] || g_no_sharing) return false;
     if (g_left_alone && bc_ms_now() - g_left_alone_at < LEFT_ALONE_MS) return false;
     g_left_alone = false;
     return true;
@@ -388,7 +410,7 @@ static void sweep(const char *name, void *with)
         remove(path);
 }
 
-void bc_shot_record_open(const char *folder)
+void bc_shot_record_open(const char *folder, const char *key_file)
 {
     bc_shot_record_close();
     if (!folder || !folder[0]) return;
@@ -401,18 +423,31 @@ void bc_shot_record_open(const char *folder)
     if (!bc_random_bytes(id, sizeof(id))) put(id, bc_wall_ms(), 8);
     snprintf(g_own, sizeof(g_own), "shots-%02x%02x%02x%02x%02x%02x%02x%02x",
              id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7]);
-    if (folder_key()) {
-        each_file(sweep, NULL);
-        LOG_INFO("shots", "Shot counts are shared through %s", g_folder);
-    } else {
+    const bool named = key_file && key_file[0];
+    if (named && !key_from(key_file)) {
+        /* Never a key of its own here: the others could not read its entries, and
+         * the owner asked for no key in the folder. */
+        g_no_sharing = true;
+        LOG_WARN("shots", "Cannot use the key file %s (16 to 256 bytes): shot counts "
+                 "stay on this server", key_file);
+    } else if (!folder_key()) {
         LOG_WARN("shots", "Cannot use %s: shot counts stay on this server until it can",
                  g_folder);
+    } else {
+        each_file(sweep, NULL);
+        if (named)
+            LOG_INFO("shots", "Shot counts are shared through %s, addresses hashed with "
+                     "the key from %s", g_folder, key_file);
+        else
+            LOG_INFO("shots", "Shot counts are shared through %s, addresses hashed with "
+                     "a key kept in that folder: whoever can read it can work them out "
+                     "(see --shot-record-key-file)", g_folder);
     }
 }
 
 void bc_shot_record_close(void)
 {
     g_count = 0;
-    g_changed = g_have_key = g_own_key_made = g_left_alone = false;
+    g_changed = g_have_key = g_own_key_made = g_left_alone = g_no_sharing = false;
     g_folder[0] = '\0';
 }

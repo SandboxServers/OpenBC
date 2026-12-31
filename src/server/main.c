@@ -204,7 +204,11 @@ static void usage(const char *prog)
         "                     has its count; one that was restarted starts again\n"
         "  --shot-record <dir>  A folder that several servers share, so that a game's\n"
         "                     count goes with it from one to the next. Local disk\n"
-        "                     only; addresses are in it only as a keyed hash\n");
+        "                     only, never a network folder; addresses are in it only\n"
+        "                     as a keyed hash\n"
+        "  --shot-record-key-file <path>  The key for that hash, 16 to 256 bytes, the\n"
+        "                     same for every server. Without it a key is kept in the\n"
+        "                     folder, where whoever can read the records can read it\n");
     fprintf(stderr,
         "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
         "                     at each new ship. As the original, and a player who keeps\n"
@@ -310,6 +314,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--friendly-fire", false },
     { "--named-shots-after", true },
     { "--shot-record", true },
+    { "--shot-record-key-file", true },
     { "--no-checksum", false },
     { "--log-flood-cap", false },
     { "--no-friendly-fire", false },
@@ -559,6 +564,7 @@ int main(int argc, char **argv)
     g_all_maps       = g_server_cfg.all_maps;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
     const char *shot_record = g_server_cfg.shot_record;
+    const char *shot_record_key = g_server_cfg.shot_record_key_file;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -703,6 +709,8 @@ int main(int argc, char **argv)
             g_torpedo_fix = false;
         } else if (strcmp(argv[i], "--shot-record") == 0 && i + 1 < argc) {
             shot_record = argv[++i];
+        } else if (strcmp(argv[i], "--shot-record-key-file") == 0 && i + 1 < argc) {
+            shot_record_key = argv[++i];
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {
@@ -1221,7 +1229,7 @@ int main(int argc, char **argv)
     if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
         LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");
 
-    bc_shot_record_open(shot_record);
+    bc_shot_record_open(shot_record, shot_record_key);
     if (track_path && !bc_track_open(track_path)) {
         LOG_ERROR("init", "Cannot write track file: %s", track_path);
         bc_log_shutdown();
