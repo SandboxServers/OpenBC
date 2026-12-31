@@ -11,7 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import mod_data                                                 # noqa: E402
 import script_reader                                            # noqa: E402
-from test_nif import GOOD as A_BOX                              # noqa: E402
+from test_nif import GOOD as A_BOX, SIDES, mesh, node, shape    # noqa: E402
+from test_nif import model as nif_model                         # noqa: E402
+from test_damage_rule import voxel_file                         # noqa: E402
 from script_reader import Files, Reader, Unreadable             # noqa: E402
 from test_pyc15 import op, pyc                                  # noqa: E402
 
@@ -538,6 +540,23 @@ def test_a_ship_has_the_hull_of_its_model():
         assert "ships/tower/hull.json" not in found, file
         assert "radius" not in found["ships/tower/ship.json"], file
         assert "from their models: 1 of 2" in report and why in report, (file, report)
+
+
+def test_a_system_outside_the_hull_is_hurt_on_it():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    # every side of the box faces outwards, as the sides of a ship do
+    closed = [s if i in (0, 1, 6, 7, 8, 9) else s[::-1] for i, s in enumerate(SIDES)]
+    box = nif_model(node(1, 2), shape(2, 3), mesh(3, sides=closed))
+    game = {**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": box}
+    report, found = made(game)
+    assert "Heron_vox.nif is not there" in report, report
+    assert "damage_point" not in json.dumps(found["ships/heron/subsystems.json"])
+    report, found = made({**game, "../data/Heron_vox.nif": voxel_file()})
+    assert "Heron 1" in report, report
+    hull = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
+    x, y, z = hull["damage_point"]          # the hull is at (0, 3, 4), over the box
+    assert x == 0 and y < hull["position"][1] and z < 0.5, hull["damage_point"]
 
 
 def test_shapes_of_older_models_are_named():

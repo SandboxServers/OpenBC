@@ -33,6 +33,7 @@ import scrape_bc
 import scrape_maps
 from scrape_maps import Anything
 import mission_script
+import damage_rule
 import nif
 from mission_script import dotted
 from script_reader import Files, Reader, Share, Ship, Unreadable
@@ -425,6 +426,13 @@ class ShipFile:
         return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
                    if thing["kind"] == "ShipProperty" and thing["name"] in self.loads)
 
+    def station(self):
+        """Whether it is of the genus of stations, which changes where its systems are
+        hurt."""
+        return any(thing["set"].get("SetGenus", (0, [0]))[1] in ([2], [".GENUS_STATION"])
+                   for thing in self.made
+                   if thing["kind"] == "ShipProperty" and thing["name"] in self.loads)
+
     def ammunition(self):
         """Slot -> projectile script."""
         return {values[0]: json.loads(values[1]).split(".")[-1]
@@ -477,6 +485,7 @@ def ship_figures(files, script):
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
     data["species"], data["stationary"] = ship.species, ship.stationary()
+    data["station"] = ship.station()
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
@@ -699,6 +708,66 @@ def read_shapes(folder, ships, jobs, tell):
     return shapes
 
 
+def points_of(job):
+    """The points one ship's systems are hurt at, from its model and voxel file, in a
+    process of its own. What cannot be had is a line that says why."""
+    folder, script, parts, station = job
+    try:
+        model = model_of(folder, script)
+        stem, ending = os.path.splitext(os.path.basename(model))
+        voxels = Files(os.path.dirname(model)).path(f"{stem}_vox{ending}")
+        if not voxels or not os.path.isfile(voxels):
+            return f"{stem}_vox{ending} is not there"
+        with open(voxels, "rb") as f:
+            read = damage_rule.Voxels(f.read(nif.MOST_BYTES + 1))
+        with open(model, "rb") as f:
+            drawn = nif.drawn(f.read(nif.MOST_BYTES + 1))
+        return damage_rule.damage_points(parts, nif.triangles_of(drawn), read, station)
+    except (Unreadable, nif.NotAModel) as e:
+        return str(e)
+    except Exception as e:      # pylint: disable=broad-except
+        return f"{type(e).__name__} {e}"[:200]
+
+
+def placed(ship):
+    """The systems of a ship that have a place, engines among them, which are listed only
+    under their group."""
+    found, todo = {}, list(ship["serialization_list"]) + ship["subsystems"]
+    while todo:
+        item = todo.pop()
+        todo += item.get("children", [])
+        if "position" in item:
+            key = item.get("name"), tuple(item["position"])
+            found[key] = {**found.get(key, {}), **item}
+    return [found[key] for key in sorted(found)]
+
+
+def read_points(folder, ships, stations, jobs, tell):
+    """Give the ships' systems the points they are hurt at, where the game takes them to
+    be elsewhere than the hardpoint file says. Says for every ship how many it has."""
+    work = [(folder, ship["name"], placed(ship), ship["species_id"] in stations)
+            for ship in ships]
+    if jobs == 1:
+        found = [points_of(job) for job in work]
+    else:
+        with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+            found = list(pool.map(points_of, work))
+    counts, done = [], 0
+    for ship, points in zip(ships, found):
+        name = f"{ship['species_id']} {ship['name']}"
+        if isinstance(points, str):
+            tell.odd(name, f"where its systems are hurt is not worked out ({points}); the "
+                     "server takes each at its own place, which the game may not")
+            continue
+        damage_rule.put(ship["subsystems"], points)
+        damage_rule.put(ship["serialization_list"], points)
+        done += 1
+        counts.append(f"{ship['name']} {len(points)}")
+    tell.say(f"Ships whose systems' damage points are worked out from their models: {done} "
+             f"of {len(ships)}. Systems of each that are hurt elsewhere than they are: "
+             f"{', '.join(counts) or 'none'}.")
+
+
 def own_folder(name, number, taken):
     """A folder no other ship has, whatever is left of its name on a disk."""
     base = re.sub(r"[^a-z0-9_-]", "", name.lower()) or "ship"
@@ -710,8 +779,9 @@ def own_folder(name, number, taken):
     return folder
 
 
-def read_ships(folder, counted, projectiles, jobs, tell):
-    """Every ship of the list that can be read."""
+def read_ships(folder, counted, projectiles, jobs, tell, stations):
+    """Every ship of the list that can be read. The numbers of those that are stations are
+    put in `stations`."""
     numbers = {p["script"].lower(): p for p in projectiles}
     wanted = []
     for number, row in counted.ships.items():
@@ -745,6 +815,8 @@ def read_ships(folder, counted, projectiles, jobs, tell):
                        "script asks for it do plain damage only")
         if data["stationary"]:
             ship["stationary"] = True
+        if data["station"]:
+            stations.add(number)
         slots = [numbers.get(ammunition.get(slot, "").lower())
                  for slot in range(max(ammunition, default=-1) + 1)]
         ship.pop("torpedo_scripts")
@@ -1221,7 +1293,8 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         tell.odd("the menu", "its list of ships that are not offered cannot be read: the "
                  "computer's captains may take one of them")
     projectiles = read_projectiles(files, counted, tell)
-    ships = read_ships(folder, counted, projectiles, jobs, tell)
+    stations = set()
+    ships = read_ships(folder, counted, projectiles, jobs, tell, stations)
     modes = {m.lower(): mode_data(files, m, teams, counted.ships, tell)
              if calls == known[mission][0] else
              {"id": m.lower(), "name": m, "script": f"Multiplayer.Episode.{m}.{m}",
@@ -1233,6 +1306,7 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     os.makedirs(out, exist_ok=True)
     maps = read_maps(files, counted, ships, game_dir, out, tell)
     shapes = read_shapes(folder, ships, jobs, tell)
+    read_points(folder, ships, stations, jobs, tell)
     read_blasts(files, ships, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
     for name, shape in shapes.items():
