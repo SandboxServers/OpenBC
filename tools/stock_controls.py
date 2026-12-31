@@ -961,13 +961,20 @@ def run(a):
                 on = alpha.wait(lambda f, after=began: round_is_on(f, after), 120)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "on" if on else "never on"
-            elif words[0] == "host" and words[1] == "boot":     # host boot NAME
+            elif words[0] == "host" and words[1] == "boot":     # host boot NAME [pictured]
                 since = game_clock.now()
-                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
+                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:3]))
                 booted = sides.pop(words[2].lower())
                 out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
                                  words[2] not in f[3], 60)
-                watch(5)            # what the booted game says of it
+                if words[3:] == ["pictured"]:   # what its player reads, drawn flights
+                    booted.window.minimize = False
+                    booted.window.bring_up()
+                    for n in range(10):
+                        photograph(words[2], booted, f"booted{at:02d}-{n}")
+                        watch(1)
+                else:
+                    watch(5)        # what the booted game says of it
                 said = [" ".join(f[2:]) for f in list(booted.lines)
                         if f[2] in ("network", "told", "state") and float(f[1]) > since]
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
