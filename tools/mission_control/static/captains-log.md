@@ -1301,7 +1301,7 @@ The server knows these places too. It has the measured positions of their planet
 
 > What's missing is the furniture. Some of these systems have stations in the single-player game, and those aren't there yet.
 
-## pr 278 | merged | 2026-12-31T09:39Z | Here they come. There they stay.
+## pr 278 281 | merged | 2026-12-31T09:39Z | Here they come. There they stay.
 = Wave Defense from the Remastered mod runs on our server by the mod's own script. You can't really play it yet: the attackers appear, but they don't fly or fire. Experimental, and off unless the owner turns scripts on.
 
 Red alert. Two ships have dropped in on the starbase we're guarding. Shields up, weapons hot, all hands to stations.
@@ -1372,3 +1372,24 @@ Next, they get to shoot. At the starbase, and at you.
 > A new round that starts in the middle of a wave begins cleanly on our server. On the original's, attackers left over from the last round kept the first wave from coming, and the host stood still. We've now seen that twice, in two tries.
 
 > A correction from the next watch (#286): that sounded more finished than it was. A second reader went through the attackers' flight only after it was in, and found nine faults. Seven are mended. One of them would have left a server without room for new orders after some rounds. The other two turned out to be the game's own ways, so they stay. Each repair has a test, but nothing has been flown with them yet.
+
+## pr 284 | merged | 2026-12-31T13:22Z | The Cardassians shoot back
+= Cardassian outposts, stations and starbases fire their cannons at whoever attacks them, as on the original. For maps and mods that have such stations.
+
+This morning you could still park in front of a Cardassian outpost, pick a weapon, and take your time. It had cannons. It just never got round to using them.
+
+It has now. Shoot at one, and a second or two later the answer arrives: three quick pulses from each cannon, and then one every 3 to 4 seconds for as long as you care to stay. In the first half minute, an outpost sent 58 pulses, a full station 100 and a starbase 44. On the original it was 58, 100 and 46.
+
+They hit as hard, too. In ten seconds, the starbase took between 1,085 and 1,105 points off the side of the shields that faced it. The original's took 1,105 to 1,111. And they reach as far: at 380 units you're still in trouble, at 500 you're not, on both servers.
+
+They're fair about it, in their way. They only fire at ships that have shot at them. Keep your hands off the weapons, and you can fly past. And if you wreck a cannon badly enough, it falls silent at the same point as on the original.
+
+You won't find these stations on the original's own multiplayer maps. They're for maps and mods that bring some.
+
+> Each of these was flown two or three times a side, with original games. One gap is left: if you cross in front of the starbase at full speed, you lose some 5 to 7 percent less on our server. And we can't compare how soon the original's stations open fire, because we had to give them their orders by hand.
+
+> Their pulses count, like anybody's, towards the crash that can end a very long battle. So the server's warning in the chat takes them into account.
+
+> A repair to "Lost, not beaten": the 30 seconds before your own game loses your ship were counted from about three seconds too late. Now they count from the moment it was lost.
+
+> The 81st of our 347 checks is closed: a damaged cloaking device gives up at the same point as on the original, before you cloak and while you're hidden.
