@@ -60,7 +60,7 @@ class Board:
             ('farm', 'the scheduler', 10, lambda: machines.farm(config), 90),
             ('campaign', 'the campaign', 30, lambda: machines.campaign(config, self.processes), 150),
             ('lanes', 'the build lanes', 10, lambda: machines.lanes(config), 90),
-            ('repo', 'the branches', 60, lambda: repo.look(config), 300),
+            ('repo', 'the branches', 60, repo.Branches(config).look, 300),
             ('pulls', 'the pull requests', 120, lambda: repo.pulls(config), 600),
             ('unshipped', 'the work not in a pull request', 90, self.read_unshipped, 450),
             ('clashes', 'the changes that meet', 120, self.read_clashes, 600),
@@ -108,7 +108,7 @@ class Board:
         branches, listed = self.by_name['repo'].data, self.by_name['pulls'].data
         if not branches or not listed:
             raise NotYet()
-        # A dozen calls of git: only again when a branch or a pull request's head has moved.
+        # Only again when a branch or a pull request's head has moved.
         key = (tuple((b['name'], b['commit']) for b in branches['local']),
                tuple((p['number'], p['state'], p['head']) for p in listed['pulls']), int(time.time() // 3600))
         if key != self.unshipped_of[0]:
