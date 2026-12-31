@@ -10,4 +10,9 @@
 bool bc_script_game_start(const py_host *host, char *why, size_t room);
 void bc_script_game_stop(void);
 
+/* The same for the script of g_map_name, if the mode is a script's (server_script_mission.h):
+ * it is loaded and begun once, so that all it asks for is read while that is allowed. */
+bool bc_script_mission_start(const py_host *host, char *why, size_t room);
+void bc_script_mission_stop(void);
+
 #endif

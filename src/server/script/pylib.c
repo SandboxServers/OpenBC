@@ -715,7 +715,10 @@ static py_val load(py_vm *vm, const char *full, py_val parent)
     MOD(m)->loading = true;
     bool ran = run_module(vm, m, code).kind;
     MOD(m)->loading = false;
-    if (!ran) return NUL;
+    if (!ran) {
+        MOD(m)->failed = true;
+        return NUL;
+    }
     if (parent.kind) pyi_name(vm, MOD(parent)->dict, strrchr(full, '.') + 1, m);
     return m;
 }
@@ -775,20 +778,38 @@ static py_val chain(py_vm *vm, const char *package, const char *name, bool last)
     return last ? parent : first;
 }
 
+/* The package the code of these globals is in: what it imports is looked for there first. */
+void pyi_package(py_vm *vm, py_dict *globals, char package[PY_PACKAGE])
+{
+    const py_val own = pyi_named(vm, globals, "__name__");
+    package[0] = '\0';
+    if (own.kind != PY_STR) return;
+    snprintf(package, PY_PACKAGE, "%.219s", STR(own)->s);
+    if (pyi_named(vm, globals, "__path__").kind) return;
+    char *dot = strrchr(package, '.');
+    if (dot) *dot = '\0'; else package[0] = '\0';
+}
+
 py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last)
 {
-    char package[220] = "";
+    char package[PY_PACKAGE] = "";
+    if (from) pyi_package(vm, from, package);
+    return pyi_import_in(vm, package, name, last);
+}
+py_val pyi_import_in(py_vm *vm, const char *package, const char *name, bool last)
+{
     if (!pyi_is_name(name)) return py_raise(vm, "ImportError", "not a module's name: %.100s", name);
     if (vm->depth >= PY_DEPTH - 20) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
     vm->depth += 3;                                     /* a file in a file costs more */
-    if (from) {
-        py_val own = pyi_named(vm, from, "__name__");
-        if (own.kind == PY_STR) snprintf(package, sizeof(package), "%.219s", STR(own)->s);
-        char *dot = strrchr(package, '.');
-        if (!pyi_named(vm, from, "__path__").kind) { if (dot) *dot = '\0'; else package[0] = '\0'; }
-    }
     py_val m = package[0] ? chain(vm, package, name, last) : NUL;
-    if (!m.kind && !vm->exc.kind) m = chain(vm, "", name, last);
+    if (!m.kind && !vm->exc.kind) {
+        m = chain(vm, "", name, last);
+        if (m.kind && package[0]) {                     /* not looked for beside it again, */
+            char beside[420];                           /* as Python remembers a miss */
+            snprintf(beside, sizeof(beside), "%s.%.*s", package, (int)strcspn(name, "."), name);
+            if (!pyi_named(vm, vm->modules, beside).kind) pyi_name(vm, vm->modules, beside, py_none());
+        }
+    }
     vm->depth -= 3;
     if (!m.kind && !vm->exc.kind) return py_raise(vm, "ImportError", "No module named %.200s", name);
     return m;

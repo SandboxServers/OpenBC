@@ -22,7 +22,8 @@ repository.
 
 ## Not covered
 
-- The mod's own missions with computer ships, which the server doesn't bring.
+- The mod's own missions with computer ships. The server runs Wave Defense by the mod's own script with `--scripts`,
+  but its ships neither fly nor fire yet, and no game with players has been tried. AI Deathmatch isn't there.
 - Maps the mod adds, beyond loading the data.
 - Special weapons and other rules run by scripts.
 - Two people playing a whole match.

@@ -48,6 +48,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_rotation.c | todo | | which map came next |
 | src/server/server_scripts.c | told | which scripts were checked | |
 | src/server/server_script_game.c | told | each call of one, and what it changed on a ship | |
+| src/server/server_script_mission.c | told | each call of a mission's script | which ships it called for |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
 | src/server/script/pylib.c | none | runs a script; who calls it tells | |
 | src/server/script/pyobj.c | none | runs a script; who calls it tells | |

@@ -221,6 +221,40 @@ def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
     in_place(go)
 
 
+def test_a_mission_is_listed_without_what_the_server_gives_it():
+    files = {**FILES, "Multiplayer/__init__.pyc": script(), "Multiplayer/Waves.pyc":
+             script("Orders", "MissionLib", "AI.Compound.BasicAttack", "MainMenu.mainmenu", "Sparks"),
+             "Multiplayer/WavesMenus.pyc": script("Multiplayer.MissionMenusShared"),
+             "Multiplayer/Orders.pyc": script("App"), "Multiplayer/MissionShared.pyc": script(),
+             "Multiplayer/Modifier.pyc": script(), "Multiplayer/SpeciesToShip.pyc": script(),
+             "Multiplayer/MissionMenusShared.pyc": script("Menu"), "MissionLib.pyc": script("Menu"),
+             "AI/__init__.pyc": script(), "AI/Compound/__init__.pyc": script(),
+             "AI/Compound/BasicAttack.pyc": script(), "MainMenu/mainmenu.pyc": script()}
+
+    def check(place):
+        plain = place.paths() if place.add()[0] == 0 else None
+        assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game,
+                         "--start", "Weapons", "--mission", "Multiplayer.Waves")[0] == 0
+        assert sorted(set(place.paths()) - set(plain)) == [
+            "Multiplayer/MissionShared.pyc", "Multiplayer/Modifier.pyc", "Multiplayer/Orders.pyc",
+            "Multiplayer/SpeciesToShip.pyc", "Multiplayer/Waves.pyc", "Multiplayer/WavesMenus.pyc",
+            "Multiplayer/__init__.pyc"], place.paths()
+    with tempfile.TemporaryDirectory() as folder:
+        check(Place(folder, files))
+
+
+def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
+    where = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "server",
+                         "server_script_mission.c")
+    with open(where, encoding="utf-8") as f:
+        text = f.read()
+    rows = re.search(r"MODULES\[\] = \{(.*?)\n\};", text, re.S)[1]
+    given = {n.lower() for n in re.findall(r'\{ "([\w.]+)", &', rows)}
+    assert given == known_scripts.GIVEN | {"app"}, given ^ known_scripts.GIVEN
+    needed = re.search(r"NEEDED\[\] = \{(.*?)\};", text, re.S)[1]
+    assert tuple(re.findall(r'"([\w.]+)"', needed)) == known_scripts.NEEDED
+
+
 def main():
     tests = [f for name, f in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:

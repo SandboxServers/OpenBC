@@ -1,14 +1,16 @@
 # The file a server may offer you
 
 A server can offer your game one small file of OpenBC's own, which puts off a crash in long battles and can also mend
-the round clock. It does so only if its host turned that on. You're asked first, and you can say no and still play.
+the round clock. It does so only if its host turned that on. You're asked first, and you can say no and still play,
+except on a server with the single-player systems, which [can't be played without it](#servers-with-the-single-player-systems).
 
 | Part | What it's against | A host turns it on with |
 |---|---|---|
 | Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
 | Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
+| Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
 
-Both come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
+They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
 
 ## The box you see when you join
 
@@ -18,8 +20,10 @@ it **recommends Cancel**. It also says you can't join without them.
 
 ![The game's warning box about files from the host, over a black screen, with an OK button and a Cancel button](images/long-battles-file-box.png)
 
-**You can join without this file.** Press **Cancel**, then join again with the same name: you're let in and
-aren't offered it.
+**You can join without this file,** unless the server has the single-player systems. Press **Cancel**, then join again
+with the same name: you're let in and aren't offered it.
+
+Where the file is optional:
 
 | You choose | What happens |
 |---|---|
@@ -30,6 +34,16 @@ The server offers you the file once while it runs. It knows you by your address 
 join again with the same name. You aren't asked again until the server is started anew. If you leave the box unanswered
 for two minutes, the server puts you out; join again and you're let in without it. If your game can't write the file,
 you're let in without it.
+
+## Servers with the single-player systems
+
+On a server started with `--all-systems`, you need the file with the systems part. If you don't have it and press
+**Cancel**, or your game can't keep it, you're disconnected, and you're offered it again each time you join. If you have
+that part already and say no to a newer file, for the clock part, you can join again with what you have and aren't asked
+again.
+
+The reason: in our tests, a game without the file, beside one with it that warped from system to system, stopped for
+good in two runs of three. The third showed a ship without a name.
 
 ## The torpedo part
 
@@ -113,4 +127,4 @@ name says torpedo fix also when the file has the clock part.
 - [Is this expected in multiplayer?](unusual-behaviour.md)
 - [Known limitations and faults of the original game](original-game-faults.md)
 
-*Applies to servers run with `--torpedo-fix` or `--clock-fix`, which are off by default. There are no releases yet.*
+*Applies to servers run with `--torpedo-fix`, `--clock-fix` or `--all-systems`, which are off by default. There are no releases yet.*
