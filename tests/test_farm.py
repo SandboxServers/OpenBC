@@ -205,6 +205,30 @@ def test_register():
         assert farm.stale_server(programs, root) is None
         filed(later, says)
         assert raises(farm.stale_server, programs, root)
+        filed(tools, f"{first} 2026-01-01+".encode())      # from changed files
+        assert "CHANGED FILES" in farm.stale_server(programs, root)
+        filed(tools, b"abcdef12 2026-01-01")    # git does not have it: no verdict
+        assert "cannot hold" in farm.stale_server(programs, root)
+
+        filed(tools, says)                      # the Linux server flies, if marked
+        native = os.path.join(programs, "openbc-server")
+        os.makedirs(os.path.join(programs, "data"))
+        open(os.path.join(programs, "data", "server.native"), "w").close()
+        with open(native, "wb") as f:
+            f.write(f"{first} 2026-01-01".encode())
+        assert farm.stale_server(programs, root) is None
+        filed(later, f"{later} 2026-01-01".encode())
+        with open(native, "wb") as f:
+            f.write(says)
+        try:
+            farm.stale_server(programs, root)
+            raise AssertionError("a stale Linux server")
+        except ValueError as refused:
+            assert "openbc-server was built" in str(refused), refused
+        with open(native, "wb") as f:
+            f.write(b"program")
+        os.utime(native, (now + 9000, now + 9000))
+        assert "weak sign" in farm.stale_server(programs, root)
 
 
 def test_batches():
