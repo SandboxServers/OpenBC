@@ -54,7 +54,8 @@ DIRECTIONS = {"SetOrientation": ("Forward", "Up", "Right"), "SetDirection": ("Di
               "SetRight": ("Right",)}
 # What stands in the order a ship's systems are told in, and so not among its parts, or is
 # no system at all; and what a group of weapons is for.
-NO_PART = {"weapon_system", "torpedo_system", "engine", "emitter", "ship"}
+GROUPS = {"weapon_system", "torpedo_system"}
+NO_PART = GROUPS | {"engine", "emitter", "ship"}
 WEAPONS = {"PHASER": "phaser", "PULSE": "pulse_weapon", "TRACTOR": "tractor_beam",
            "TORPEDO": "torpedo_tube"}
 GETTERS = ("GetDamage", "GetLaunchSpeed", "GetPowerCost", "GetGuidanceLifetime",
@@ -442,9 +443,12 @@ class ShipFile:
 
 def settle_groups(data):
     """Everything in one place, as in the data the server is shipped with. A group that has
-    no weapons says what it is for: the game tells of it all the same."""
-    kinds = {}
+    no weapons says what it is for: the game tells of it all the same. A group that can be
+    targeted is hit like any system, so it keeps its place and size; no stock ship has one."""
+    kinds, hit = {}, {}
     for part in data["subsystems"]:
+        if part["type"] in GROUPS and part["is_targetable"] and part["radius"] > 0:
+            hit[part["name"]] = {key: part[key] for key in scrape_bc.ENGINE_CHILD_KEYS}
         if part["type"] == "torpedo_system":
             kinds[part["name"]] = "torpedo_tube"
         elif part["type"] == "weapon_system":
@@ -453,6 +457,7 @@ def settle_groups(data):
     for entry in data["serialization_list"]:
         if not entry.get("children") and kinds.get(entry["name"]):
             entry["weapons"] = kinds[entry["name"]]
+        entry.update(hit.get(entry["name"], {}))
     data["subsystems"] = [p for p in data["subsystems"] if p["type"] not in NO_PART]
 
 
@@ -539,6 +544,22 @@ def models_of(folder, script):
                         Files(folder).text("ships", script), re.M)
     return [model_of(folder, script, level) for level in dict.fromkeys(levels or
                                                                       ["FilenameHigh"])]
+
+
+def knows_inside(folder, script):
+    """The level of a ship's model whose voxel file tells the game what is inside the ship;
+    None if there is none. Its script gives two sizes with each level, that of the damage
+    shown and that of the voxels, and where one of them is 0 the game loads no voxels."""
+    number = r"\s*,\s*(-?[\d.]+(?:[eE][-+]?\d+)?)"
+    for level, *sizes in re.findall(
+            rf"""^[^#\n]*\.AddLOD\s*\(\s*\w+\s*\[\s*["'](Filename\w{{1,20}})["']\s*\]"""
+            rf"""{number}{number}{number}{number}""", Files(folder).text("ships", script), re.M):
+        try:
+            if all(float(size) > 0 for size in sizes[2:]):
+                return level
+        except ValueError:
+            continue
+    return None
 
 
 # --- the blast a ship ends in ---
@@ -800,18 +821,21 @@ def points_of(job):
     had is a line that says why."""
     folder, script, parts, station = job
     try:
-        model = model_of(folder, script)
-        stem, ending = os.path.splitext(os.path.basename(model))
-        voxels = Files(os.path.dirname(model)).path(f"{stem}_vox{ending}")
-        # Without its voxel file the game takes nothing to be inside, and looks as ever.
-        read = damage_rule.NoVoxels()
-        if voxels and os.path.isfile(voxels):
-            with open(voxels, "rb") as f:
-                read = damage_rule.Voxels(f.read(nif.MOST_BYTES + 1))
+        model, level = model_of(folder, script), knows_inside(folder, script)
+        # Without voxels the game takes nothing to be inside, and looks as ever.
+        read, missing = damage_rule.NoVoxels(), None
+        if level:
+            near = model_of(folder, script, level)
+            stem, ending = os.path.splitext(os.path.basename(near))
+            voxels = Files(os.path.dirname(near)).path(f"{stem}_vox{ending}")
+            if voxels and os.path.isfile(voxels):
+                with open(voxels, "rb") as f:
+                    read = damage_rule.Voxels(f.read(nif.MOST_BYTES + 1))
+            else:
+                missing = f"{stem}_vox{ending}"
         with open(model, "rb") as f:
             drawn = nif.drawn(f.read(nif.MOST_BYTES + 1))
         points = damage_rule.damage_points(parts, nif.triangles_of(drawn), read, station)
-        missing = f"{stem}_vox{ending}" if isinstance(read, damage_rule.NoVoxels) else None
         return points, missing
     except (Unreadable, nif.NotAModel) as e:
         return str(e)
@@ -851,8 +875,8 @@ def read_points(folder, ships, stations, jobs, tell):
             continue
         points, missing = points
         if missing:
-            tell.odd(name, f"{missing} is not there: its systems' damage points are worked "
-                     "out with nothing inside it, as the game does")
+            tell.odd(name, f"{missing} is not there, and the game would make it itself: its "
+                     "systems' damage points are worked out with nothing inside it")
         damage_rule.put(ship["subsystems"], points)
         damage_rule.put(ship["serialization_list"], points)
         done += 1
