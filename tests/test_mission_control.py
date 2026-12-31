@@ -870,20 +870,26 @@ class Door(unittest.TestCase):
 
     def test_the_note_of_a_request_without_an_answer(self):
         """The test above failed now and then with one request unanswered, and nothing to say on which side."""
-        held, sides = threading.Event(), BothSides(self.server)
+        came, held, sides = threading.Event(), threading.Event(), BothSides(self.server)
         self.addCleanup(held.set)
         address = self.server.server_address
 
-        def ask(address):
+        def hold(*a, **k):
+            came.set()
+            held.wait(60)
+
+        def ask(address, wait=.5, until=None):
             sides.begin()
             try:
-                with sides.connect(address, timeout=.5) as c:
+                with sides.connect(address, timeout=wait) as c:
                     c.sendall(b'GET /api/me HTTP/1.0\r\nHost: localhost\r\n\r\n')
+                    if until:                                   # only then does the time for the answer run
+                        until.wait(30)
                     return f'answered: {c.recv(100)}'
             except OSError as e:
                 return sides.tell(e)
-        with unittest.mock.patch.object(web.Handler, 'send', lambda *a, **k: held.wait(20)):
-            self.assertRegex(ask(address), r'TimeoutError.* after 0\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
+        with unittest.mock.patch.object(web.Handler, 'send', hold):
+            self.assertRegex(ask(address, until=came), r'TimeoutError.* after \d+\.\d s, .*in ask:.*the server: taken, now in .*do_GET')
         with socket.create_server(('127.0.0.1', 0)) as nobody:      # connected, and never taken
             self.assertRegex(ask(nobody.getsockname()), 'in ask:.*the server: never taken')
         with unittest.mock.patch('socket.socket.connect', side_effect=TimeoutError('no')):
@@ -895,7 +901,7 @@ class Door(unittest.TestCase):
                 raise late.pop()
             return real(c, to)
         with unittest.mock.patch('socket.socket.connect', connect):     # the third time it comes about
-            self.assertRegex(ask(address), 'answered: .* 200 ')
+            self.assertRegex(ask(address, 30), 'answered: .* 200 ')     # a busy machine may take its time
 
     def test_a_body_that_never_comes_holds_nobody_up(self):
         """The server would wait ten minutes for it here, so an answer within two shows that it answers
