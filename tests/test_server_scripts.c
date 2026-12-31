@@ -237,6 +237,130 @@ TEST(what_a_script_asks_for_as_it_starts_is_checked_too)
     for (int i = COUNT(WHERE); i-- > 0;) DROP_DIR(WHERE[i]);
 }
 
+/* A folder that is a link to another: a junction on Windows, which needs no rights */
+static bool link_folder(const char *at, const char *to)
+{
+#ifdef _WIN32
+    char line[300], back[260], there[260];
+    snprintf(back, sizeof(back), "%s", at);
+    snprintf(there, sizeof(there), "%s", to);
+    for (char *p = back; *p; p++) if (*p == '/') *p = '\\';
+    for (char *p = there; *p; p++) if (*p == '/') *p = '\\';
+    snprintf(line, sizeof(line), "mklink /J %.100s %.100s >nul", back, there);
+    return system(line) == 0;
+#else
+    char up[300];                               /* a link's way begins where it lies */
+    snprintf(up, sizeof(up), "../../%s", to);
+    return symlink(up, at) == 0;
+#endif
+}
+static void drop_link(const char *at)
+{
+#ifdef _WIN32
+    _rmdir(at);
+#else
+    unlink(at);
+#endif
+}
+
+/* The files behind it are the known ones, so that nothing but the link is wrong. */
+TEST(a_link_in_the_scripts_is_not_followed)
+{
+    static const char *const WHERE[] = { GAME, GAME "/scripts", GAME "/away", GAME "/away/Extra" };
+    static const char *const MADE[] = { GAME "/scripts/Effects.pyc", GAME "/away/Extra/A15.pyc",
+                                        GAME "/away/A15.pyc" };
+    char hash[65], names[65], end[65], text[1024];
+    for (int i = 0; i < COUNT(WHERE); i++) MAKE_DIR(WHERE[i]);
+    for (int i = 0; i < COUNT(MADE); i++) ASSERT(put(MADE[i], SCRIPT, sizeof(SCRIPT), '\0'));
+    ASSERT(link_folder(GAME "/scripts/More", GAME "/away"));
+    script_sha256("a15.pyc\n", 8, names);
+    script_sha256(SCRIPT, sizeof(SCRIPT), hash);
+    int k = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n"
+                     "file\t%s\t%d\tEffects.pyc\nfile\t%s\t%d\tMore/A15.pyc\nfile\t%s\t%d\tMore/Extra/A15.pyc\n"
+                     "folder\t%s\tmore/extra\n", hash, (int)sizeof(SCRIPT), hash, (int)sizeof(SCRIPT),
+                     hash, (int)sizeof(SCRIPT), names);
+    script_sha256(text, (size_t)k, end);
+    k += snprintf(text + k, sizeof(text) - (size_t)k, "end\t%s\n", end);
+    ASSERT(put(LIST, text, (size_t)k, '\0'));
+
+    for (int any = 0; any < 2; any++) {         /* taking unknown ones does not take links */
+        ASSERT(reopen(any) && !gives("More/A15.pyc") && wrong_with("More/A15.pyc is a link"));
+        ASSERT(reopen(any) && !gives("More/Extra/A15.pyc") && wrong_with("is a link"));
+        ASSERT(reopen(any) && lists("scripts/More/Extra", NULL) && wrong_with("More/Extra is a link"));
+        ASSERT(reopen(any) && lists("scripts/More", NULL) && wrong_with("More is a link"));
+#ifndef _WIN32                                  /* a link of another case, and a file that is one */
+        ASSERT(reopen(any) && !gives("more/A15.pyc") && wrong_with("more/A15.pyc is a link"));
+        ASSERT(symlink("Effects.pyc", GAME "/scripts/One.pyc") == 0);
+        ASSERT(reopen(any) && !gives("One.pyc") && wrong_with("One.pyc is a link"));
+        remove(GAME "/scripts/One.pyc");
+#endif
+        ASSERT(reopen(any) && !gives("Nowhere.pyc") && wrong_with(NULL));
+    }
+    drop_link(GAME "/scripts/More");
+    /* the same files in the folder itself are taken */
+    MAKE_DIR(GAME "/scripts/More");
+    ASSERT(put(GAME "/scripts/More/A15.pyc", SCRIPT, sizeof(SCRIPT), '\0'));
+    ASSERT(reopen(false) && gives("More/A15.pyc") && wrong_with(NULL));
+    remove(GAME "/scripts/More/A15.pyc");
+    DROP_DIR(GAME "/scripts/More");
+
+    script_files_close(g_open);
+    g_open = NULL;
+    remove(LIST);
+    for (int i = 0; i < COUNT(MADE); i++) remove(MADE[i]);
+    for (int i = COUNT(WHERE); i-- > 0;) DROP_DIR(WHERE[i]);
+}
+
+/* Windows opens a device for such a name, whatever folder and ending it has. */
+TEST(no_script_has_the_name_of_a_device)
+{
+    static const char *const NAMES[] = { "aux.pyc", "Con.py", "NUL.pyc", "prn.pyc", "com1.pyc", "LPT9.py" };
+    static const char *const FINE[] = { "auxes.pyc", "comet.pyc", "com.pyc", "lpt12.pyc" };
+    MAKE_DIR(GAME);
+    MAKE_DIR(GAME "/scripts");
+    char path[128], end[65], hash[65], text[512];
+    script_sha256(SCRIPT, sizeof(SCRIPT), hash);
+    ASSERT(put(GAME "/scripts/Effects.pyc", SCRIPT, sizeof(SCRIPT), '\0'));
+#ifndef _WIN32
+    for (int i = 0; i < COUNT(NAMES); i++) {
+        snprintf(path, sizeof(path), GAME "/scripts/%s", NAMES[i]);
+        ASSERT(put(path, SCRIPT, sizeof(SCRIPT), '\0'));
+    }
+#endif
+    for (int i = 0; i < COUNT(FINE); i++) {
+        snprintf(path, sizeof(path), GAME "/scripts/%s", FINE[i]);
+        ASSERT(put(path, SCRIPT, sizeof(SCRIPT), '\0'));
+    }
+    int k = snprintf(text, sizeof(text), "Known\nhashed\tsha256 without the time stamp\nmod\tPebbles 1.0\n"
+                     "file\t%s\t%d\tEffects.pyc\n", hash, (int)sizeof(SCRIPT));
+    script_sha256(text, (size_t)k, end);
+    snprintf(text + k, sizeof(text) - (size_t)k, "end\t%s\n", end);
+    ASSERT(put(LIST, text, strlen(text), '\0'));
+
+    ASSERT(reopen(true));                       /* any script, but not these */
+    for (int i = 0; i < COUNT(NAMES); i++) ASSERT(!gives(NAMES[i]));
+    ASSERT(!gives("Nul/Deep.pyc") && lists("scripts/aux", NULL));
+    for (int i = 0; i < COUNT(FINE); i++) ASSERT(gives(FINE[i]));
+    ASSERT(wrong_with(NULL));
+
+    script_files_close(g_open);
+    g_open = NULL;
+    remove(LIST);
+    remove(GAME "/scripts/Effects.pyc");
+#ifndef _WIN32
+    for (int i = 0; i < COUNT(NAMES); i++) {
+        snprintf(path, sizeof(path), GAME "/scripts/%s", NAMES[i]);
+        remove(path);
+    }
+#endif
+    for (int i = 0; i < COUNT(FINE); i++) {
+        snprintf(path, sizeof(path), GAME "/scripts/%s", FINE[i]);
+        remove(path);
+    }
+    DROP_DIR(GAME "/scripts");
+    DROP_DIR(GAME);
+}
+
 /* Known content in its known place. Every file here has content of its own, all of one size,
  * so that nothing but the hash and the place tells them apart. */
 typedef struct { const char *path; char what; } laid;
@@ -372,6 +496,8 @@ TEST_MAIN_BEGIN()
     RUN(a_known_script_of_another_mod_stops_the_start);
     RUN(what_is_asked_for_as_it_starts_must_be_in_its_place_too);
     RUN(what_a_script_asks_for_as_it_starts_is_checked_too);
+    RUN(a_link_in_the_scripts_is_not_followed);
+    RUN(no_script_has_the_name_of_a_device);
     RUN(a_game_whose_scripts_are_known_starts);
     RUN(one_changed_script_stops_the_start_and_is_named);
     RUN(unknown_scripts_are_taken_only_when_asked_for);

@@ -9,6 +9,9 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #  include <windows.h>
+#  ifndef IO_REPARSE_TAG_SYMLINK
+#    define IO_REPARSE_TAG_SYMLINK 0xA000000Cu
+#  endif
 #else
 #  include <dirent.h>
 #endif
@@ -23,6 +26,7 @@
 #define MOST_FOLDERS 40
 #define NAME_ROOM  224
 #define PUT_BACK   "Put the mod's own files back, or start with --allow-unknown-scripts to "
+#define IS_LINK    "The script %s is a link, or lies behind one. Put the file itself into the mod's folder"
 #define WAY        "sha256 without the time stamp"      /* how the list hashes, said in it */
 
 typedef struct {
@@ -45,6 +49,7 @@ struct script_files {
     struct { char path[NAME_ROOM], *names; } seen[MOST_FOLDERS];
     int folders;
     bool any, fixed;
+    bool link;                                  /* what was asked for last lies behind one */
     char *why, late[500];                       /* late: what is said after the start's check */
     size_t room;
     bool wrong;                                 /* late says why it must not start */
@@ -137,20 +142,67 @@ static one *held(script_files *f, const char *path)
     return NULL;
 }
 
+/* Whether full, or a folder of it below the scripts' own, is a link. One could lead
+ * anywhere on the machine. The scripts' folder itself may be one: its owner named it. */
+static bool is_link(const script_files *f, char *full)
+{
+    for (char *p = full + strlen(f->folder) + 1; *p; ) {
+        p += strcspn(p, "/");
+        const char had = *p;
+        bool link;
+        *p = '\0';
+#ifdef _WIN32
+        WIN32_FIND_DATAA e;
+        HANDLE it = FindFirstFileA(full, &e);
+        link = it != INVALID_HANDLE_VALUE && (e.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+               (e.dwReserved0 == IO_REPARSE_TAG_SYMLINK || e.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT);
+        if (it != INVALID_HANDLE_VALUE) FindClose(it);
+#else
+        struct stat st;
+        link = lstat(full, &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+        *p = had;
+        if (link) return true;
+        if (had) p++;
+    }
+    return false;
+}
+
+/* A name that Windows gives to a device whatever folder and ending it has: no script there
+ * can have it, so none has it here. */
+static bool is_device(const char *path)
+{
+    static const char *const NAME[] = { "con", "prn", "aux", "nul", "com", "lpt" };
+    for (const char *p = path; ; p++) {
+        size_t n = strcspn(p, "./");
+        for (int i = 0; i < 6; i++)
+            if (n == (i < 4 ? 3u : 4u) && same_name(p, NAME[i], 3) &&
+                (n == 3 || isdigit((unsigned char)p[3]))) return true;
+        p += strcspn(p, "/");
+        if (!*p) return false;
+    }
+}
+
+static char *read_own(script_files *f, char *full, size_t *len, u32 *when)
+{
+    if (is_link(f, full)) { f->link = true; return NULL; }
+    return read_all(full, MOST_ONE, len, when);
+}
+
 /* Reads a file whose name may be written otherwise on the disk. at: where the part of full
  * begins that is looked for. The very name first, then the others in the order of their
  * letters, so that it is the same file each time. */
-static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
+static char *read_as_named(script_files *f, char *full, size_t at, size_t *len, u32 *when)
 {
-    char *text = read_all(full, MOST_ONE, len, when);
+    char *text = read_own(f, full, len, when);
 #ifndef _WIN32                                          /* there the system does it */
     size_t n = strcspn(full + at, "/");
     const bool last = !full[at + n];
     char part[NAME_ROOM], tried[NAME_ROOM] = "", best[NAME_ROOM];
-    if (text || !n || n >= sizeof(part)) return text;
+    if (text || f->link || !n || n >= sizeof(part)) return text;
     memcpy(part, full + at, n);
     part[n] = '\0';
-    while (!text) {
+    while (!text && !f->link) {
         full[at - 1] = '\0';
         DIR *folder = opendir(full);
         full[at - 1] = '/';
@@ -164,8 +216,8 @@ static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
         if (!best[0]) break;
         memcpy(tried, best, n + 1);
         memcpy(full + at, best, n);
-        text = last ? read_all(full, MOST_ONE, len, when)
-                    : read_as_named(full, at + n + 1, len, when);
+        text = last ? read_own(f, full, len, when)
+                    : read_as_named(f, full, at + n + 1, len, when);
     }
     memcpy(full + at, part, n);
 #else
@@ -178,14 +230,16 @@ static char *read_as_named(char *full, size_t at, size_t *len, u32 *when)
 static bool take(script_files *f, const char *path)
 {
     char full[600];
-    if (held(f, path) || strlen(path) >= NAME_ROOM) return true;
+    if (held(f, path) || strlen(path) >= NAME_ROOM || is_device(path)) return true;
     if (++f->looks > MOST_LOOKS) return stop(f, "The scripts ask for too many files, at %s", path);
     if (f->count == MOST_FILES) return stop(f, "The scripts use more than %d files", MOST_FILES);
     one *o = &f->file[f->count];
     memset(o, 0, sizeof(*o));
     memcpy(o->path, path, strlen(path) + 1);
     snprintf(full, sizeof(full), "%s/%s", f->folder, path);
-    o->text = read_as_named(full, strlen(f->folder) + 1, &o->len, &o->when);
+    f->link = false;
+    o->text = read_as_named(f, full, strlen(f->folder) + 1, &o->len, &o->when);
+    if (f->link) return stop(f, IS_LINK, path);
     if (!o->text) return true;
     f->count++;
     f->bytes += o->len;
@@ -526,15 +580,20 @@ static char *names_in(void *ctx, const char *path)
 {
     script_files *f = ctx;
     char folder[NAME_ROOM], full[600];
-    if (!below_scripts(path, folder)[0]) return NULL;
+    if (!below_scripts(path, folder)[0] || is_device(folder)) return NULL;
     int at = 0;
     while (at < f->folders && (strlen(f->seen[at].path) != strlen(folder) ||
                                !same_name(f->seen[at].path, folder, strlen(folder)))) at++;
     if (at == f->folders) {
         if (f->fixed || f->folders == MOST_FOLDERS) return NULL;
+        snprintf(full, sizeof(full), "%s/%s", f->folder, folder);
+        if (is_link(f, full)) {
+            if (!f->wrong) stop(f, IS_LINK, folder);
+            f->wrong = true;
+            return NULL;
+        }
         names all = { .name = calloc(MOST_NAMES, sizeof(char *)) };
         if (!all.name) return NULL;
-        snprintf(full, sizeof(full), "%s/%s", f->folder, folder);
         each_name(full, strlen(f->folder) + 1, add_name, &all);
         qsort(all.name, (size_t)all.count, sizeof(char *), by_name);
         if (!all.count) { free(all.name); return NULL; }

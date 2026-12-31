@@ -343,6 +343,7 @@ static py_val to_int(py_vm *vm, py_val v)
         const char *s = STR(v)->s;
         char *end;
         if (STR(v)->len > LONGEST) return py_raise(vm, "ValueError", "int() of a text that long");
+        pyi_work(vm, 256 + (size_t)STR(v)->len * 32);
         while (isspace((unsigned char)*s)) s++;
         double d = strtod(s, &end);
         bool plain = end != s && !memchr(s, '.', (size_t)(end - s)) && isfinite(d);
@@ -365,6 +366,7 @@ static py_val to_float(py_vm *vm, py_val v)
         const char *s = STR(v)->s;
         char *end;
         if (STR(v)->len > LONGEST) return py_raise(vm, "ValueError", "float() of a text that long");
+        pyi_work(vm, 256 + (size_t)STR(v)->len * 32);
         while (isspace((unsigned char)*s)) s++;
         bool number = isdigit((unsigned char)*s) || (*s && strchr("+-.", *s));
         for (const char *p = s; *p; p++) if (strchr("xXnNiIpP", *p)) number = false;
@@ -809,11 +811,15 @@ FN(b_reload)
 
 /* --- string --- */
 
-static bool is_white(char c) { return c && strchr(" \t\n\r\v\f", c); }
+static bool is_white(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+
+/* To look at every letter of a text by itself: 16 of them are a step. */
+static void each_letter(py_vm *vm, size_t letters) { pyi_work(vm, letters * 4); }
 
 static py_val strip(py_vm *vm, py_val v, int sides)
 {
     const char *a = STR(v)->s, *b = a + STR(v)->len;
+    each_letter(vm, STR(v)->len);
     while (sides & 1 && a < b && is_white(*a)) a++;
     while (sides & 2 && b > a && is_white(b[-1])) b--;
     return py_strn(vm, a, (size_t)(b - a));
@@ -824,6 +830,7 @@ FN(s_rstrip) { ARGS(1, 1); WANT(0, PY_STR); return strip(vm, arg[0], 2); }
 
 static py_val changed(py_vm *vm, py_val v, int how)
 {
+    each_letter(vm, STR(v)->len);
     py_string *s = pyi_str(vm, STR(v)->s, STR(v)->len);
     for (u32 i = 0; i < s->len; i++) {
         int c = (u8)s->s[i];
@@ -838,7 +845,7 @@ FN(s_capitalize) { ARGS(1, 1); WANT(0, PY_STR); return changed(vm, arg[0], 2); }
 static int find_from(py_vm *vm, const py_string *s, const py_string *what, int from)
 {
     for (int i = from; i + (int)what->len <= (int)s->len; i++) {
-        if (what->len > 16 || !(i & 63)) pyi_work(vm, what->len);
+        if (what->len > 16 || !(i & 7)) pyi_work(vm, what->len);
         if (!memcmp(s->s + i, what->s, what->len)) return i;
     }
     return -1;
@@ -886,6 +893,7 @@ FN(s_split)
     const py_string *s = STR(arg[0]);
     py_seq *q = pyi_seq(vm, PY_LIST, NULL, 0);
     if (n < 2 || arg[1].kind == PY_NONE) {
+        each_letter(vm, s->len);
         for (u32 i = 0; i < s->len;) {
             while (i < s->len && is_white(s->s[i])) i++;
             u32 from = i;

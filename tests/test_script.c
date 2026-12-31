@@ -791,6 +791,33 @@ TEST(scripts_that_mean_harm)
     ASSERT(g_printed > 0 && g_printed < 20000);
 }
 
+/* What looks at every letter pays for every letter: 16 are a step, nothing found or not. */
+TEST(looking_through_a_text_is_paid_for)
+{
+    static const char *const EACH[] = {
+        "string.strip(s)", "string.lstrip(s)", "string.rstrip(s)", "string.split(s)", "string.lower(s)",
+        "string.upper(s)", "string.capitalize(s)", "string.find(s, 'b')", "string.count(s, 'b')",
+        "string.rfind(s, 'b')", "string.replace(s, 'b', 'c')" };
+    const u32 letters = 160000;
+    for (size_t i = 0; i < sizeof(EACH) / sizeof(EACH[0]); i++) {
+        char text[200];
+        u32 steps[2];
+        for (int with = 0; with < 2; with++) {
+            snprintf(text, sizeof(text), "import string\ns = ' ' * %u\n%s\n", (unsigned)letters,
+                     with ? EACH[i] : "0");
+            g_file_count = 0;
+            has("main.py", text);
+            py_vm *vm = fresh(1000000, 4 * 1024 * 1024);
+            py_val m;
+            ASSERT(py_import(vm, "main", &m));
+            steps[with] = py_steps(vm);
+            py_free(vm);
+        }
+        if (steps[1] - steps[0] < letters / 16) printf("[%s: %u steps] ", EACH[i], (unsigned)(steps[1] - steps[0]));
+        ASSERT(steps[1] - steps[0] >= letters / 16);
+    }
+}
+
 /* Reading a compiled file is paid for like running it: its check needs sixteen times the
  * room of the code, and goes through it. */
 TEST(the_check_of_a_compiled_file_is_paid_for)
@@ -1349,6 +1376,7 @@ TEST_MAIN_BEGIN()
     RUN(a_damaged_list_is_not_used);
     RUN(a_script_ends_at_its_limits);
     RUN(scripts_that_mean_harm);
+    RUN(looking_through_a_text_is_paid_for);
     RUN(the_check_of_a_compiled_file_is_paid_for);
     RUN(no_step_does_much_for_nothing);
     RUN(memory_is_given_back);
