@@ -70,7 +70,7 @@ class Host(Table):
                 a.lab, self.path(f"server{len(self.games)}.log"), a.launcher, self.system,
                 **orders))
         else:
-            words = ([] if defaults else
+            words = ((["--system", str(a.system)] if a.system_named else []) if defaults else
                      ["--system", str(self.system), "-m",
                       "Multiplayer.Episode.Mission1.Mission1", "-n", "My Game"])
             words += ["--max", str(seats + 1)] if seats else []
@@ -382,7 +382,8 @@ def main(argv=None):
     ap.add_argument("--scene", choices=sorted(SCENES))
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--lane", type=int, default=0)
-    ap.add_argument("--system", type=int, default=3)
+    ap.add_argument("--system", type=int,
+                    help="the map, 3 if not named; defaults tells ours only when named")
     ap.add_argument("--seconds", type=float, default=660,
                     help="how long the defaults scene watches")
     ap.add_argument("--alter", choices=("shields", "engine", "battery"),
@@ -401,6 +402,7 @@ def main(argv=None):
         ap.error("states needs --third LAB")
     if status(a.port):
         raise SystemExit(f"something answers on port {a.port} already")
+    a.system_named, a.system = a.system is not None, a.system or 3
     host = Host(a, a.system)
     host.found["scene"] = a.scene
     try:
