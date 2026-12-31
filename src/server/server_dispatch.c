@@ -173,7 +173,8 @@ static const char *peer_name(int slot)
 static const char *object_owner_name(i32 object_id)
 {
     /* Its id would read as the first player's. */
-    if (bc_server_ship_slot(object_id) >= 0) return peer_name(BC_BASE_SLOT);
+    const int own = bc_server_ship_slot(object_id);
+    if (own >= 0) return peer_name(own);
     int game_slot = bc_object_id_to_slot(object_id);
     if (game_slot < 0) return "???";
     int peer_slot = game_slot + 1;
@@ -787,10 +788,16 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
         return;
     }
 
+    /* The original's scripts count players' ships only (IsPlayerShip), and the starbase. */
+    if (victim_slot >= BC_BASE_SLOT && !bc_server_ship_scores(victim_slot)) {
+        clear_target_damage_ledger(victim_slot);
+        return;
+    }
+
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
-    bool base = victim_slot == BC_BASE_SLOT;
-    if (!base && bc_server_ships_dying()) return;
+    const bool base = victim_slot >= BC_BASE_SLOT;      /* or a ship of the map that scores */
+    if (victim_slot != BC_BASE_SLOT && bc_server_ships_dying()) return;
     i32 victim_player_id = base ? 0 : bc_player_id_of(&g_player_ids, victim_slot);
     if (!base && !bc_is_valid_player_id(victim_player_id)) return;
 
@@ -811,7 +818,7 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     }
 
     i32 victim_deaths = base ? ++g_base_deaths : ++g_player_deaths[victim_slot];
-    if (base) g_base_lost = true;
+    if (victim_slot == BC_BASE_SLOT) g_base_lost = true;
     sync_peer_score_slot(victim_slot);
 
     if (gone) {
@@ -1357,7 +1364,7 @@ static void reset_round_for_restart(void)
     }
 
     bc_torpedo_mgr_init(&g_torpedoes);
-    memset(g_holes, 0, sizeof(g_holes));
+    memset(g_holes, 0, (BC_BASE_SLOT + 1) * sizeof(g_holes[0]));    /* the map's ships stay */
     g_base_lost = false;
     g_peers.peers[BC_BASE_SLOT].has_ship = false;
     bc_server_ships_start();
@@ -1510,8 +1517,8 @@ static int send_mission_init(int peer_slot, bool clock)
 {
     bc_rotation_clock(peer_slot, clock);
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
-        if (system != g_system_index && !send_one_mission_init(peer_slot, system, false))
-            return 0;
+        if (system != g_system_index && !bc_rotation_leaves_out(system) &&
+            !send_one_mission_init(peer_slot, system, false)) return 0;
     return send_one_mission_init(peer_slot, g_system_index, clock);
 }
 
@@ -1539,6 +1546,7 @@ static void start_new_round(bool may_change_map)
         return;
     }
     g_round_waits = false;
+    bool map_changed = false;
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (in_the_game(i)) send_owed_end(i);       /* ahead of the restart */
     memset(g_warper, 0, sizeof(g_warper));
@@ -1546,6 +1554,7 @@ static void start_new_round(bool may_change_map)
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
     if (may_change_map && bc_rotation_advance()) {
+        map_changed = true;
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
@@ -1559,15 +1568,10 @@ static void start_new_round(bool may_change_map)
 
     /* Restart game, and then the original takes away its own starbase, burning or not.
      * It says nothing of the players' ships: each client clears those itself. */
-    i32 base = bc_server_ships_object();
     u8 rpkt[4];
     int rlen = bc_build_restart_game(rpkt, sizeof(rpkt));
     if (rlen > 0) bc_send_to_all(rpkt, rlen, true);
-    if (base) {
-        u8 dpkt[8];
-        int dlen = bc_build_destroy_obj(dpkt, sizeof(dpkt), base);
-        if (dlen > 0) bc_send_to_all(dpkt, dlen, true);
-    }
+    bc_server_ships_leave(map_changed);
     reset_round_for_restart();
     /* No player's ship is deleted here. Each client clears its own at the restart
      * message and can keep one anyway, as on the original's server; deleting it after
@@ -3202,6 +3206,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                   peer_slot, opcode);
         return;
     }
+    if (bc_server_ships_built_twice(peer_slot, payload, payload_len)) return;
     if (creates_unreadably(peer_slot, payload, payload_len)) return;
     if (!bc_event_message_is_stock(payload, payload_len) ||
         !bc_message_is_whole(payload, payload_len)) {

@@ -26,8 +26,10 @@
 
 #ifdef _WIN32
 #  include <direct.h>
+#  define make_dir(path) _mkdir(path)
 #else
 #  include <sys/stat.h>
+#  define make_dir(path) mkdir(path, 0755)
 #endif
 
 /*
@@ -4230,6 +4232,34 @@ TEST(captains_alone_wait_where_rounds_cannot_go_on)
 }
 
 /* Every map at once: the rounds go on, on no other map. */
+TEST(a_rotation_goes_without_a_map_that_is_not_fit)
+{
+    char why[128];
+    make_dir("test_rotation_data");
+    make_dir("test_rotation_data/maps");
+    for (int n = 1; n <= 3; n++) {
+        char path[64];
+        snprintf(path, sizeof(path), "test_rotation_data/maps/system-%d.json", n);
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"name\":\"Multi%d\",%s\"bodies\":[],\"nebulae\":[]}", n,
+                n == 2 ? "\"unfit\":\"another each time\"," : "");
+        fclose(f);
+    }
+    bc_rotation_data("test_rotation_data");
+    ASSERT(!bc_rotation_leaves_out(2));
+    ASSERT(bc_rotation_set("1,2,3", false, why, sizeof(why)));
+    ASSERT(bc_rotation_leaves_out(2) && !bc_rotation_leaves_out(1));
+    g_system_index = 1;
+    ASSERT_EQ_INT(3, bc_rotation_next());
+    ASSERT(!bc_rotation_queue(2));
+    ASSERT(bc_rotation_set("1,3,2", false, why, sizeof(why)) && bc_rotation_listed());
+    ASSERT(!bc_rotation_set("2", false, why, sizeof(why)));
+    ASSERT(strstr(why, "none of these maps is fit") && !bc_rotation_listed());
+    bc_rotation_set("", false, why, sizeof(why));
+    bc_rotation_data("");
+}
+
 TEST(captains_alone_with_every_map_end_rounds_too)
 {
     ASSERT(captains_alone_on_maps(""));
@@ -4693,6 +4723,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_alone_rounds_and_maps_go_on);
     RUN(captains_alone_wait_where_rounds_cannot_go_on);
     RUN(captains_alone_with_every_map_end_rounds_too);
+    RUN(a_rotation_goes_without_a_map_that_is_not_fit);
     RUN(a_frag_limit_among_captains_ends_the_round_only_where_rounds_go_on);
     RUN(many_empty_hours_leave_the_game_clock_small_and_rounds_on_time);
     RUN(somebody_joins_the_captains_at_any_point_of_a_round);

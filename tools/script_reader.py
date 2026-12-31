@@ -218,6 +218,12 @@ class Ship(Anything):
         return Ship()
 
 
+class Share(Ship):
+    """So much of a ship's figure as it is when the ship is whole."""
+    def __init__(self, of, share=1.0):
+        self.of, self.share = of, share
+
+
 class Reader:
     """Goes through scripts. `known` are the stand-ins by module name; scripts are read
     in the packages named in `within`, every other module stands for nothing."""
@@ -540,6 +546,10 @@ class Reader:
             return a % many
         if isinstance(a, Anything) and op is ast.Mod:
             return a
+        if op is ast.Mult and isinstance(a, Share) and isinstance(b, (int, float)):
+            return Share(a.of, a.share * b)
+        if op is ast.Mult and isinstance(b, Share) and isinstance(a, (int, float)):
+            return Share(b.of, a * b.share)
         if isinstance(a, Ship) and isinstance(b, (int, float, Ship)) or isinstance(
                 b, Ship) and isinstance(a, (int, float)):
             return Ship()
