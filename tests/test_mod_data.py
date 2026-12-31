@@ -449,6 +449,17 @@ def test_a_map_is_read():
     # The first two numbers of the game's generator from the seed 7.
     assert [first["position"][1], second["position"][1]] == [61 % 50, 17422 % 50], ring
     assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
+    # A host may reckon with a ship's own figures, but nothing is placed by them.
+    at, call = "Systems/Ring/Ring_S.py", 'loadspacehelper.CreateShip("Buoy", pSet, "Buoy 1", "")'
+    assert WRITTEN[at].count(f"\t{call}\n") == 1
+    for more, there in (("\tb.Hurt(b.GetHull().GetMost() * 0.8 + 1)\n", True),
+                        ("\tp = App.Planet_Create(9.0, 'a.nif')\n\tpSet.AddObjectToSet(p, 'Odd')\n"
+                         "\tp.SetTranslateXYZ(b.GetHull().GetMost() * 0.8, 0.0, 0.0)\n", False),
+                        ("\tp = App.Planet_Create(b.GetSize() * 2.0, 'a.nif')\n"
+                         "\tpSet.AddObjectToSet(p, 'Odd')\n", False)):
+        report, found = made({**WRITTEN, at: WRITTEN[at].replace(f"\t{call}\n",
+                                                                 f"\tb = {call}\n{more}")})
+        assert ("maps/system-1.json" in found) is there, (more, report)
 
 
 def test_a_map_has_the_name_the_game_gives_it():
@@ -464,6 +475,25 @@ def test_a_map_has_the_name_the_game_gives_it():
                                  (ring("R\xe9ng"), "more than plain letters"),
                                  (ring(more=planets % 254), "257 planets, suns and asteroids")):
         assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_the_places_one_warps_to_are_read():
+    menu, ring = WRITTEN["Systems/Menu/Menu.py"], WRITTEN["Systems/Ring/Ring.py"]
+    assert menu.count('"Systems.Ring.Far"') == 1
+    menu = menu.replace('"Systems.Ring.Far"', '"Systems.Ring.Far", "Systems.Ring.Gone", '
+                                              '"Systems.Ring.Ring", "Systems.Ring.Farther"')
+    far = ring.replace('"Ring"', '"%s"').replace("Ring_S.Initialize", "None and Ring_S.Initialize")
+    files = {**WRITTEN, "Systems/Menu/Menu.py": menu, "Systems/Ring/Far.py": far.replace("%s", "Far"),
+             "Systems/Ring/Farther.py": far.replace("%s", "Farther")}
+    report, found = made(files)
+    # The one that is not there leaves no gap: the server stops at the first missing number.
+    assert [found[f"maps/system-1{n}.json"]["name"] for n in ("", "-1", "-2")] == [
+        "Ring", "Far", "Farther"]
+    assert "maps/system-1-3.json" not in found and "place 1 Menu, Gone: " in report, report
+    assert "maps: 1 of 1" in report, report
+    # Two places of one name are one to the server.
+    report, found = made({**files, "Systems/Ring/Farther.py": far.replace("%s", "Far")})
+    assert "maps/system-1-2.json" not in found and "has its name" in report
 
 
 def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():

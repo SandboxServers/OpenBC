@@ -28,8 +28,11 @@ def links(*numbers):
     return struct.pack(f"<{len(numbers) + 1}I", len(numbers), *numbers)
 
 
-def placed(place=(0, 0, 0), turn=AS_IT_IS, scale=1.0, properties=()):
-    return (word(b"a part") + struct.pack("<2IH", 0, 0, 0) + struct.pack("<3f", *place)
+PICTURE, IMAGE = 1000, 1001
+
+
+def placed(place=(0, 0, 0), turn=AS_IT_IS, scale=1.0, properties=(), name=b"Scene Root"):
+    return (word(name) + struct.pack("<2IH", 0, 0, 0) + struct.pack("<3f", *place)
             + struct.pack("<9f", *turn) + struct.pack("<f", scale) + struct.pack("<3f", 0, 0, 0)
             + links(*properties) + struct.pack("<I", 0))
 
@@ -42,8 +45,15 @@ def node(number, *inside, **how):
     return block(b"NiNode", number, placed(**how) + links(*inside) + links())
 
 
-def shape(number, mesh, **how):
-    return block(b"NiTriShape", number, placed(**how) + struct.pack("<I", mesh))
+def shape(number, mesh, properties=(PICTURE,), **how):
+    return block(b"NiTriShape", number,
+                 placed(properties=properties, **how) + struct.pack("<I", mesh))
+
+
+def picture(number, name):
+    """A picture and the property that has it."""
+    return (block(b"NiTextureProperty", number, word(b"") + struct.pack("<2IHI", 0, 0, 0, number + 1))
+            + block(b"NiImage", number + 1, b"\1" + word(name) + struct.pack("<If", 7, 128.5)))
 
 
 def mesh(number, corners=CORNERS, sides=SIDES):
@@ -56,12 +66,13 @@ def mesh(number, corners=CORNERS, sides=SIDES):
 
 
 def model(*blocks):
-    return START + word(b"Top Level Object") + b"".join(blocks) + word(b"End Of File")
+    return (START + word(b"Top Level Object") + b"".join(blocks) + picture(PICTURE, b"Hull.tga")
+            + word(b"End Of File"))
 
 
 def refused(data):
     try:
-        nif.triangles_of(data)
+        nif.triangles_of(nif.drawn(data))
     except nif.NotAModel as e:
         assert "\n" not in str(e) and str(e)
         return str(e)
@@ -92,12 +103,66 @@ def test_a_box_is_a_box():
 
 def test_parts_are_put_where_their_nodes_say():
     turned = (0, -1, 0, 1, 0, 0, 0, 0, 1)           # a quarter to the left
-    points = {p for t in nif.triangles_of(model(
-        node(1, 2, place=(1000, 0, 0), turn=turned, scale=2.0),
-        node(2, 4, place=(0, 300, 0)), shape(4, 3, place=(0, 0, 10)), mesh(3))) for p in t}
-    ends = [(round(min(p[a] for p in points), 4), round(max(p[a] for p in points), 4))
-            for a in range(3)]
-    assert ends == [(0.0, 8.0), (-2.0, 2.0), (-0.8, 1.2)], ends
+
+    def ends(**how):
+        points = {p for t in nif.triangles_of(nif.drawn(model(
+            node(1, 2, place=(1000, 0, 0), turn=turned, scale=2.0, **how),
+            node(2, 4, place=(0, 300, 0)), shape(4, 3, place=(0, 0, 10)), mesh(3)))) for p in t}
+        return [(round(min(p[a] for p in points), 4), round(max(p[a] for p in points), 4))
+                for a in range(3)]
+    assert ends() == [(0.0, 8.0), (-2.0, 2.0), (-0.8, 1.2)], ends()
+    # The game goes down to the "Scene Root", and what a node above it says is lost.
+    assert ends(name=b"") == [(-1.0, 1.0), (1.0, 5.0), (-0.4, 0.6)], ends(name=b"")
+
+
+def test_a_part_without_a_picture_is_not_there():
+    far = [(x + 900, y, z) for x, y, z in CORNERS]
+    for properties, high in (((PICTURE,), 10.0), ((), 1.0), ((9,), 1.0)):
+        found = hull(model(node(1, 2, 4), shape(2, 3), mesh(3),
+                           shape(4, 5, properties=properties), mesh(5, far)))
+        assert found["high"][0] == high, (properties, found["high"])
+    assert "nothing to see" in refused_hull(model(node(1, 2), shape(2, 3, properties=()), mesh(3)))
+
+
+def refused_hull(data):
+    try:
+        hull(data)
+    except nif.NotAModel as e:
+        return str(e)
+    raise AssertionError("it was taken")
+
+
+def size(*models):
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, f"{n}.nif") for n in range(len(models))]
+        for path, data in zip(paths, models):
+            with open(path, "wb") as f:
+                f.write(data)
+        return round(nif.size(paths), 4)
+
+
+def test_a_ship_is_as_large_as_the_game_takes_it_to_be():
+    box = 2.2913                                    # half of its diagonal
+    right = [(x + 600, y, z) for x, y, z in CORNERS]
+    assert size(GOOD) == box
+    # Two pictures, two balls: the one around both reaches from the end of one to the other's
+    two = model(node(1, 2, 4), shape(2, 3), mesh(3), shape(4, 5, properties=(6,)), mesh(5, right),
+                picture(6, b"Other.tga"))
+    assert size(two) == round(box + 3, 4)
+    # One picture, however it is written: one ball around the box of all, which is smaller
+    one = model(node(1, 2, 4), shape(2, 3), mesh(3), shape(4, 5, properties=(6,)), mesh(5, right),
+                picture(6, b"HULL.TGA"))
+    assert size(one) == 4.5
+    # A model for far away counts too, and one ball in another adds nothing
+    assert size(GOOD, model(node(1, 2), shape(2, 3), mesh(3, right))) == round(box + 3, 4)
+    assert size(two, GOOD) == size(two)
+    # Each model gets its own ball before they are joined, which is not the same as all in turn
+    up = [(x, y, z + 800) for x, y, z in CORNERS]
+    other = model(node(1, 2, 4), shape(2, 3), mesh(3, up), shape(4, 5, properties=(6,)),
+                  mesh(5, [(x - 900, y, z) for x, y, z in CORNERS]), picture(6, b"Other.tga"))
+    assert (size(two, other), size(other, two)) == (11.0517, 11.0517)
+    small = model(node(1, 2), shape(2, 3, scale=0.25), mesh(3))
+    assert size(small, GOOD) == size(GOOD, small) == box
 
 
 def test_every_cell_a_triangle_touches_is_filled():
@@ -114,6 +179,8 @@ def test_a_broken_model_gives_a_line_and_no_shape():
     assert "corner" in refused(model(node(1, 2), shape(2, 3), mesh(3, sides=[(0, 1, 8)])))
     assert "no mesh" in refused(model(node(1, 2), shape(2, 7), mesh(3)))
     assert "each other" in refused(model(node(1, 2), node(2, 1)))
+    assert "each other" in refused(model(node(1, 2, name=b""), node(2, 1, name=b"")))
+    assert nif.drawn(model(node(1, name=b""))) == [] == nif.drawn(model(node(1, 7, name=b"")))
     assert "one number" in refused(model(node(1), node(1)))
     assert "no number" in refused(model(node(1, 2), shape(2, 3),
                                         mesh(3, [(float("nan"), 0, 0)] * 8)))
@@ -137,7 +204,7 @@ def test_a_cut_or_changed_file_never_does_harm():
         for value in (0, 0x7F, 0xFF):
             data = GOOD[:at] + bytes([value]) + GOOD[at + 1:]
             try:
-                nif.triangles_of(data)
+                nif.triangles_of(nif.drawn(data))
                 taken += 1
             except nif.NotAModel:
                 pass
