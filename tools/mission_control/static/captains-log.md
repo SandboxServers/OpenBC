@@ -1323,3 +1323,20 @@ Next, the attackers learn to fly and fire. Then we'll need those shields.
 > Two repairs came along, and they help without any mod too. If you join in the two seconds while another ship is arriving from warp, you now see it in the right place. Before, it was thrown thousands of units out and came to rest about 300 off. Six flights out of six were right after the change. And no ship is announced any more to a game that hasn't been told its mission yet, because the game's script would stop on that.
 
 > From the library (#281): the guides now cover both the crash and the clock part of our script for players. They also say that joining by address always goes to port 22101, which we read in the game's own code. And 17 checks on single kinds of messages were flown again on a newer version and read by a second reader.
+
+## pr 282 | merged | 2026-12-31T09:50Z | Mind the starbase
+= When a station blows up, it now hurts the ships near it, as on the original. And if you join while somebody is in warp, their ship has its name when it arrives.
+
+A starbase is a very large thing with a very large reactor. When one goes, you want to be somewhere else.
+
+On our server, you could be right beside it. The station went up, and your shields didn't notice. We flew the same thing on the original's server, and there they noticed very much. The blast reaches out to twice the station's radius, and the closer you are, the more it takes. Shields first, if they're up. If they're down, your hull gets all of it.
+
+Now both servers agree. With Starbase 12 at 230 units, each side of the shields lost between 1,330 and 1,338 points, on theirs and on ours. At 450 units it's just a nice view, on both.
+
+You won't meet this on the original's own maps, because none of them has such a station. The starbase you attack or defend in the team mission is another matter: when it falls, the round is over, and there's no blast. This is for maps and mods that bring stations of their own.
+
+The other repair is about names. Join on the original while somebody is in warp, and your game hears of their ship at once. Then it arrives, and it's called "None" for as long as it flies. We tell you a moment later, when the ship comes out of warp, name and all. You couldn't have seen it before that anyway. Six flights out of six showed the right name in the right place.
+
+> Dropping your shields beside a dying starbase is a bad idea on both servers: at 230 units, about a third of the hull is left. But in 2 of 8 flights on the original, the shields took the blast although they'd been switched off. We don't know why.
+
+> The stations were put there for the flights, on both servers. They don't fire back yet, and only two kinds have been blown up so far. One last change to the names, for a seat that somebody else takes, is covered by a test but hasn't been flown.
