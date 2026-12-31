@@ -926,7 +926,7 @@ static void count_shot(int slot)
 #define SALVO_MS 100
 #define SALVO_CANNONS BC_MAX_PHASER_BANKS    /* a mod's ship may have dozens */
 static struct { u32 began_ms; int count; i32 cannon[SALVO_CANNONS]; }
-    g_salvo[BC_MAX_PLAYERS];
+    g_salvo[BC_SHIP_SLOTS];
 
 static bool begins_salvo(int shooter_slot, i32 cannon, u32 now)
 {
@@ -1026,7 +1026,7 @@ void bc_torpedo_launched(int index, int shooter_slot)
     const u8 *system = bc_star_system_of(shooter, &len);
     t->place = shooter->ship.place;
     const i32 number = bc_player_id_of(&g_player_ids, shooter_slot);
-    if (!bc_is_valid_player_id(number)) return;
+    if (shooter_slot < BC_BASE_SLOT && !bc_is_valid_player_id(number)) return;
     t->shooter_number = (u8)number;     /* whose it is, also when they have left */
     if (!system || len > (int)sizeof(t->system)) return;
     memcpy(t->system, system, (size_t)len);

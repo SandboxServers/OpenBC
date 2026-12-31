@@ -99,10 +99,10 @@ stations, macOS.
 
 Outpost, scenes `gunpostfar` and `gunpostdamaged`; for the second the original's host sets the conditions.
 
-**At 380 units** (only pulses fired 20 s or more after the jump): 22 pulses on both, hits after 8.6 to 8.7 s,
-misses living to 9.9 s, the attacker losing 4426 (original) and 4398 (ours) from its shields. So the
-original's pulse lives 10 s, as ours does since this branch; at 8 s these would have died short. At 500
-units neither fired a pulse. One run a side.
+**At 380 units** (only pulses fired 20 s or more after the jump): 22 pulses in every run on both, hits after
+8.6 to 8.8 s, misses living to 9.9 s, the attacker losing 4321 to 4426 from its shields on the original and
+4329 to 4398 on ours. So the original's pulse lives 10 s, as ours does since this branch; at 8 s these would
+have died short. **At 500 units** neither fired a pulse. Three runs a side.
 
 **Damaged cannons** (two that bear; 2 runs a side). With their system at 90 %, a cannon at 80 % stops on the
 original (0.8 x 0.9 = 0.72, under its 75 %) and fires again once the system is whole; a cannon at 90 % fires

@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene recharge) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports 31 December, main 846a6f8e: two drawn tapped pairs (nbt846-2, 3) matched, and the periodic power reports of both viewers tell the same values at the same steps (tools/state_power.py); the third (nbt846-1) was inconclusive after a slow stretch of the original's server. To do still: a third drawn pair and the power demanded.
+Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports 31 December, main 846a6f8e: two tapped pairs (flown undrawn, not drawn as meant) (nbt846-2, 3) matched, and the periodic power reports of both viewers tell the same values at the same steps (tools/state_power.py); the third (nbt846-1) was inconclusive after a slow stretch of the original's server. To do still: three drawn pairs and the power demanded.
 
 **Test or tool:** tests/test_power_replication.c
 

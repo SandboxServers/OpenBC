@@ -4432,19 +4432,23 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
 
 bool bc_server_fire_pulse(int slot, i32 cannon_id, i32 target_id, bc_vec3_t dir)
 {
-    const bc_pulse_event_t ev = { .shooter_id = cannon_id, .dir_x = dir.x, .dir_y = dir.y,
-                                  .dir_z = dir.z, .has_target = true,
-                                  .target_id = target_id };
-    if (!launch_pulse(slot, &ev)) return false;
-
     u8 msg[32];
+    bc_pulse_event_t ev;
     /* The byte after the weapon is the firing player's number: none. */
     const int len = bc_build_pulse_fire(msg, sizeof(msg), cannon_id, 0,
                                         dir.x, dir.y, dir.z, true, target_id);
-    if (len > 9) {
-        msg[9] |= 0x01;                 /* with its sound, as the original sends it */
-        bc_send_to_all(msg, len, true);
-    }
+    if (len <= 9) return false;
+    msg[9] |= 0x01;                     /* with its sound, as the original sends it */
+    if (!bc_parse_pulse_fire(msg, len, &ev)) return false;
+    const bc_subsystem_def_t *cannon = pulse_weapon(&g_peers.peers[slot], cannon_id);
+    if (!cannon || !bc_registry_find_projectile(&g_registry, cannon->projectile)) return false;
+
+    /* The way a player's shot goes: it counts for the games that are shown it. */
+    const bc_fired_t shot = { .bolt = true, .sounds = true, .weapon = cannon_id,
+                             .target = target_id, .at_ms = bc_ms_now() };
+    bc_shot_fired(slot, &shot, msg, len);
+    launch_pulse(slot, &ev);
+    bc_shot_over(msg, len);
     return true;
 }
 
