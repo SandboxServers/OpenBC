@@ -248,10 +248,15 @@ def build_serialization_list(text, name_to_prop):
             "name": name,
             "max_condition": prop.get("max_condition", 0.0),
         }
-        if fmt in ("powered", "power"):
+        # The shields' generator is told of without its power, but draws it all the same.
+        if fmt in ("powered", "power") or type_cat == "shield" and prop.get("normal_power"):
             entry["normal_power"] = prop.get("normal_power", 0.0)
 
         skey = _system_key(type_cat, prop)
+        if fmt == "powered":
+            # Tractor beams draw from the backup battery first, a cloak from it alone.
+            entry["power_mode"] = (1 if skey == "weapon_system_tractor" else
+                                   2 if type_cat == "cloak" else 0)
         if skey:
             parent_idx[skey] = len(ser_list)
         ser_list.append(entry)
