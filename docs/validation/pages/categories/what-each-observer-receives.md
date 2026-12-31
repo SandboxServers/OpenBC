@@ -8,7 +8,7 @@
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
-| [VIEW-01](../checks/VIEW-01.md) | In progress | Measured in paired games, not complete | Ships are reported as often as by the original at every distance and each edge, out and back. Ours is less even in its timing; the original's at a normal frame rate is still to be measured. |
+| [VIEW-01](../checks/VIEW-01.md) | In progress | Measured in paired games, not complete | Ships are reported as often as by the original at every distance and each edge, out and back. Ours is less even in its timing than the original, most on Windows. |
 | [VIEW-02](../checks/VIEW-02.md) | In progress | Measured in paired games, not complete | Own ship, other ships and a chosen target are reported as often on both servers. A player without a ship, and one in another system, are not compared. |
 | [VIEW-03](../checks/VIEW-03.md) | In progress | Measured in paired games, not complete | With one or two players on a modem both servers update alike: 10 a second, 8 to a modem player with five playing. Flown without a drawn screen, so not yet counted as closed. |
 | [VIEW-04](../checks/VIEW-04.md) | In progress | Recorded notes, no paired runs | A distant ship's path looks the same on both. What is sent on the network for it is not checked. |

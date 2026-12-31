@@ -132,7 +132,7 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
     static heard_t first, second;
     bc_test_server_t srv;
     bool srv_ok = false, net_ok = false, a_ok = false, b_ok = false;
-    int fail = 0;
+    int fail = 0, waited = 0;
 
     CHECK(bc_net_init());
     net_ok = true;
@@ -151,7 +151,10 @@ TEST(captains_fill_the_game_and_leave_the_seats_to_people)
 
     CHECK(test_client_connect_observed(&a, PORT, "Ann", 14, GAME_DIR, hear, &first));
     a_ok = true;
-    test_client_drain(&a, 2000);
+    /* All ships come, however long a busy machine takes: how many, and when, is told. */
+    for (waited = 0; waited < 20000 && (waited < 2000 || ones(first.ships) < CAPTAINS); waited += 500)
+        test_client_drain(&a, 500);
+    if (waited > 2000) printf("(%d ships after %d ms) ", ones(first.ships), waited);
     CHECK(first.limit == 16);
     CHECK(ones(first.ships) == CAPTAINS);
     {

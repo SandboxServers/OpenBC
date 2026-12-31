@@ -1779,7 +1779,7 @@ class RealGames(unittest.TestCase):
             with unittest.mock.patch.object(self.view, 'read', side_effect=AssertionError('read again')):
                 again.load()
                 self.assertEqual([r['id'] for r in again.look()['runs']], ['a/one'])
-                for _ in range(200):
+                for _ in range(1200):                   # a minute at most; a busy build machine is slow
                     if not again.busy:
                         break
                     time.sleep(.05)

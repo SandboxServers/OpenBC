@@ -40,17 +40,19 @@ mod. Extra files that you added don't cause a refusal.
 
 ### The server plays with BC Remastered
 
-You need the same version as the server: **BC Remastered 1.2.3** is the one OpenBC knows. With the plain game, or with
+You need the same version as the server. OpenBC has only been tried with **BC Remastered 1.2.3**, and the support is
+[experimental](../modding/remastered.md); ask the host which version the server has. With the plain game, or with
 Remastered in another version, you can be refused.
 
 1. Make a copy of your game folder, so that you keep the plain game for other servers.
-2. Get Bridge Commander: Remastered from its maker's page on Nexus Mods, ModDB or GameFront. Look for 1.2.3 in the
-   file's name.
+2. Get Bridge Commander: Remastered from its maker's page on Nexus Mods, ModDB or GameFront. Look for the host's version
+   number in the file's name.
 3. Install it into the copy as its own instructions say, and start the game from there.
 4. Still refused? Then another mod in that folder may have changed the file that is named. Start again with a fresh copy
    and only Remastered in it.
 
-Only ship, multiplayer and menu files are compared. Getting in therefore doesn't prove that all your files are the same.
+Only the game's two start-up scripts and its ship, menu and multiplayer scripts are compared. Getting in therefore doesn't
+prove that all your files are the same.
 
 The original server can offer you its own copy of a changed multiplayer script. This server has no game files to
 send, so it refuses instead.
