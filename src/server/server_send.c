@@ -251,19 +251,22 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
         name_len = msg[NAME];
         systems = NAME + 1 + name_len;
         if (systems < len) {
-            /* The region it is in now, or is warping to: the message it was made with
-             * names the one it started in. */
-            const u8 place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
+            /* The region it is in now: the message it was made with names the one it
+             * started in. On the way it is in the set "warp", as the original's host tells a
+             * game that joins then; the arrival notice moves it from there. */
+            const bool warping = ship->place == BC_PLACE_WARPING;
+            const u8 place = warping ? ship->warp_to : ship->place;
+            const char *region = warping ? "warp"
+                : place < g_world.place_count ? g_world.places[place] : "";
             const int old = msg[systems];
-            const int now = place < g_world.place_count
-                ? (int)strlen(g_world.places[place]) : 0;
+            const int now = (int)strlen(region);
             const int after = systems + 1 + old;
-            const bool moved = place != 0 ||        /* or back in the first */
+            const bool moved = warping || place != 0 ||     /* or back in the first */
                 (after <= len && bc_world_place(&g_world, (const char *)msg + systems + 1, old) > 0);
             if (moved && now > 0 && after <= len &&
                 len - old + now <= (int)sizeof(msg)) {
                 memmove(msg + systems + 1 + now, msg + after, (size_t)(len - after));
-                memcpy(msg + systems + 1, g_world.places[place], (size_t)now);
+                memcpy(msg + systems + 1, region, (size_t)now);
                 msg[systems] = (u8)now;
                 len += now - old;
             }
