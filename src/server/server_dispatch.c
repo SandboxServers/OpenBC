@@ -393,12 +393,13 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
                                  const bc_ship_class_t *target_cls,
                                  f32 shield_damage, f32 hull_damage)
 {
-    if (attacker_slot <= 0 || attacker_slot >= BC_MAX_PLAYERS) return;
+    if (attacker_slot <= 0 || attacker_slot >= bc_ship_slots()) return;
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
-    if (owes_end(attacker_slot)) return;
-    bc_script_mission_hurt(bc_player_id_of(&g_player_ids, attacker_slot), target_slot,
+    if (attacker_slot < BC_MAX_PLAYERS && owes_end(attacker_slot)) return;
+    bc_script_mission_hurt(bc_player_id_of(&g_player_ids, attacker_slot), attacker_slot, target_slot,
                            shield_damage, hull_damage);
+    if (attacker_slot >= BC_MAX_PLAYERS) return;    /* the server's own ships have no score */
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
     shield_damage *= mod;
@@ -423,7 +424,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
 static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hull)
 {
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
-    bc_script_mission_hurt(number, target_slot, shields, hull);
+    bc_script_mission_hurt(number, 0, target_slot, shields, hull);
     if (g_team_mode && on_ships_team(g_gone_scores[number].team_id, target_slot)) {
         bc_ff_record(shields + hull);
         shields = -shields;

@@ -41,7 +41,9 @@ void bc_script_mission_left(i32 player);
 void bc_script_mission_seat_free(int slot);     /* the connection there is over */
 void bc_script_mission_ship(int slot);
 void bc_script_mission_team(int slot, const u8 *payload, int len);
-void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull);
+/* by: the player's number; from: the seat of the ship that fired, one of the server's has no
+ * player and gives 0 there. */
+void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull);
 void bc_script_mission_lost(i32 by, int slot, f32 burns);
 void bc_script_mission_took_away(int slot);     /* nobody's loss */
 

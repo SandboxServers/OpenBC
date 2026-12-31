@@ -345,7 +345,7 @@ static void work(int i, const bc_script_ship_t *s, bc_guns_t which, bool jumps, 
     }
     for (int k = 0; k < b->count; k++) {
         const bc_script_ship_t *t = bc_script_ship_by_id(b->at[k].id);
-        const bc_ship_state_t *target = t && t->state != FREE ? bc_script_ship_state(t, &its) : NULL;
+        const bc_ship_state_t *target = t && t->state != FREE && t->state != LEAVING ? bc_script_ship_state(t, &its) : NULL;
         if (target && target->cloak_state != BC_CLOAK_CLOAKED && bc_same_place(ship, target)) b->at[kept++] = b->at[k];
     }
     b->count = kept;

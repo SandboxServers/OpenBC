@@ -381,6 +381,14 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, hunts[0], stands))\n"
     "def Spares(): hunts[0].SetTarget('Nobody')\n"
+    /* Its fire is told of the target its order picks, though it began with another. */
+    "def HuntsBoth():\n"
+    "\ts = App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter')\n"
+    "\tstands = plain(s, 'Go')\n"
+    "\tgroup.AddName('Pilot 2')\n"
+    "\tgroup.AddName('Depot')\n"
+    "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.SelectTarget(group), before(s, hunts[-1], stands)))\n"
     "def Behind(): hunts[0].SetTarget('Pilot 2')\n"
     "def Shield(): hunts[0].lTargetSubsystems = [(App.CT_SHIELD_SUBSYSTEM, 1.0)]\n"
     "def Judges():\n"
@@ -1304,9 +1312,9 @@ TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
 {
     ASSERT(round_begins(WAVES));
     gets_ship(1);
-    bc_script_mission_hurt(3, 1, 40.0f, 0.0f);
-    bc_script_mission_hurt(3, 1, 5.0f, 7.0f);
-    bc_script_mission_hurt(0, 1, 5.0f, 7.0f);
+    bc_script_mission_hurt(3, 0, 1, 40.0f, 0.0f);
+    bc_script_mission_hurt(3, 0, 1, 5.0f, 7.0f);
+    bc_script_mission_hurt(0, 0, 1, 5.0f, 7.0f);
     py_val m, hurt, of;
     ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "hurt", &hurt));
     ASSERT(py_get(g_m.vm, hurt, "items", &of) && py_call(g_m.vm, of, NULL, 0, &of));
@@ -1316,11 +1324,11 @@ TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
     ASSERT(py_number(py_at(did, 0), -1.0) == 45.0 && py_number(py_at(did, 1), -1.0) == 7.0);
     for (int i = 0; i < g_m.handler_count; i++) ASSERT(!g_m.handlers[i].said);
     /* A second script's endless loop costs its own call and leaves the game */
-    bc_script_mission_hurt(3, 1, 666.0f, 1.0f);
+    bc_script_mission_hurt(3, 0, 1, 666.0f, 1.0f);
     ASSERT(g_m.tick_steps <= CALL_STEPS + HITS_STEPS);
     time_goes(5.5f);
     ASSERT_EQ_INT(2, g_peers.more_ships);
-    for (int i = 0; i < 20; i++) bc_script_mission_hurt(3, 1, 666.0f, 0.0f);
+    for (int i = 0; i < 20; i++) bc_script_mission_hurt(3, 0, 1, 666.0f, 0.0f);
     ASSERT(g_m.tick_steps <= CALL_STEPS + HITS_STEPS && g_m.full_said);
 }
 
@@ -1865,6 +1873,31 @@ TEST(a_ship_fires_as_its_order_says)
     ASSERT_EQ_INT(0, says_of(ship, BC_OP_STOP_FIRING, NULL));
 }
 
+/* It fires at the one its order picks, not at the first it was told of, and that is who has hurt
+ * it most: a player or a ship of the server's. */
+TEST(a_ship_fires_at_the_target_it_picks)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    const bc_script_ship_t *base = bc_script_ship_in(BC_BASE_SLOT);
+    ASSERT(runs("Fly", "HuntsBoth"));
+    time_goes(4.0f);
+    ASSERT(base);
+    ASSERT_EQ_INT(base->id, ship->phaser_target_id);
+    const int slot = bc_script_ship_named("Hunter")->slot;
+    const f32 hull = bc_registry_get_ship(&g_registry, ship->class_index)->hull_hp;
+    for (int i = 0; i < 2; i++) {
+        const bc_ship_state_t well = *ship;
+        for (int hits = i ? 120 : 60; hits > 0; hits--) {
+            shoot_down(slot, i ? BC_BASE_SLOT : 2, 0.05f * hull);
+            ASSERT(ship->alive);
+            *ship = well;
+        }
+        time_goes(6.0f);
+        ASSERT_EQ_INT(i ? base->id : g_peers.peers[2].ship.object_id, ship->phaser_target_id);
+    }
+}
+
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
 {
     bc_ship_state_t *ship = hunter();
@@ -2028,7 +2061,7 @@ TEST(no_such_mission)
     forget();
     i32 who[2];
     bc_script_mission_tick();
-    bc_script_mission_hurt(2, 1, 1.0f, 1.0f);
+    bc_script_mission_hurt(2, 0, 1, 1.0f, 1.0f);
     bc_script_mission_lost(2, 1, 1.0f);
     bc_script_mission_joined(2);
     bc_script_mission_renew();
@@ -2089,6 +2122,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
+    RUN(a_ship_fires_at_the_target_it_picks);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);

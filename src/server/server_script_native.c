@@ -428,7 +428,7 @@ static bool friend_between(const bc_script_ship_t *own, const bc_ship_state_t *s
     for (int i = 0; side.kind && i < BC_SCRIPT_SHIPS; i++) {
         const bc_script_ship_t *s = &g_script_ships[i];
         const bc_ship_class_t *cls;
-        if (s->state == FREE || s == own || s == target || !bc_script_in_group(side, s->name)) continue;
+        if (s->state == FREE || s->state == LEAVING || s == own || s == target || !bc_script_in_group(side, s->name)) continue;
         const bc_ship_state_t *it = bc_script_ship_state(s, &cls);
         if (!it || !bc_same_place(it, ship)) continue;
         const bc_vec3_t off = bc_vec3_sub(it->pos, ship->pos);
@@ -603,6 +603,23 @@ static void hold_fire(const bc_script_ship_t *own, py_val weapons, i32 target)
         const int which = bc_script_weapons_of(py_at(weapons, i), own);
         if (which >= 0) bc_script_guns_cease(own, (bc_guns_t)which, target);
     }
+}
+
+/* Whoever picks the target tells all below it. What fires here is one of them, and has no function
+ * of a script's that could be called: it ceases, and looks at the new one from the start. */
+bool bc_script_native_at(py_vm *vm, i32 order, py_val name)
+{
+    native *it = native_of(order);
+    const py_val script = bc_script_order_script(order);
+    const bc_script_ship_t *own = bc_script_ship_by_id(bc_order_owner(bc_script_orders(), order));
+    if (!it || it->kind != BC_NATIVE_FIRE || !script.kind || (name.kind != PY_STR && name.kind != PY_NONE)) return true;
+    const bc_script_ship_t *was = bc_script_ship_named(it->name);
+    py_val weapons;
+    if (own && was && py_there(vm, script, "lWeapons", &weapons)) hold_fire(own, weapons, was->id);
+    snprintf(it->name, sizeof(it->name), "%s", name.kind == PY_STR ? py_text(name) : "");
+    it->part = -1;
+    memset(it->rated_in, 0, sizeof(it->rated_in));
+    return py_put(vm, script, "sTarget", name);
 }
 
 /* One of its weapon systems at its target: ready it, and fire or cease */

@@ -1201,15 +1201,15 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
 }
 
 /* A hit is an event for the shields and one for the hull. */
-void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
+void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
 {
     const bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
-    if (!s || !has_time()) return;
+    if (!s) return;
     const bc_ship_class_t *cls;
-    const int from = bc_player_slot_of(&g_player_ids, by);
     const bc_script_ship_t *who = from > 0 ? bc_script_ship_in(from) : NULL;
     if (who && bc_script_ship_state(s, &cls) && cls->hull_hp > 0.0f)
         bc_script_natives_hurt(s->id, who->id, (shields + hull) / cls->hull_hp);
+    if (!has_time()) return;
     event e = about(s->id);
     e.by = by;
     e.damage = shields;

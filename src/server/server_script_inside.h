@@ -215,6 +215,7 @@ void   bc_script_natives_stop(void);
 bc_script_native_t bc_script_native_kind(py_val script);
 bool   bc_script_native_set(py_vm *vm, bc_script_native_t kind, i32 order, py_val script);  /* false: raised */
 void   bc_script_native_gone(i32 order);
+bool   bc_script_native_at(py_vm *vm, i32 order, py_val name);     /* its SetTarget; false: raised */
 py_val bc_script_native_update(py_vm *vm, i32 order, i32 ship, py_val script);
 f32    bc_script_native_again_in(i32 order);
 void   bc_script_natives_look(py_vm *vm);           /* each tick */
