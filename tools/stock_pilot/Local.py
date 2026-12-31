@@ -471,6 +471,21 @@ def Guard(pMenus):
         pMenus.RebuildPlayerList = Guarded(pMenus.RebuildPlayerList)
 
 
+# BC Remastered's AI Deathmatch asks a ship that is gone what it was, whenever the end of a
+# round clears them away: also in the players' games.
+def GuardGone(pMenus):
+    if not hasattr(pMenus, "myObjectDestroyedHandler") or hasattr(pMenus, "g_bPilotGuard"):
+        return
+
+    def Handler(pObject, pEvent, pFunction=pMenus.myObjectDestroyedHandler):
+        try:
+            pFunction(pObject, pEvent)
+        except:
+            Error()
+    pMenus.myObjectDestroyedHandler = Handler
+    pMenus.g_bPilotGuard = 1
+
+
 # After a restart the mission fails at every hit on a ship that was hit before it: it
 # clears the list of who did what damage with zeros where the entries are tables. The
 # game looks its handlers up by name, so this one has to be a function.
@@ -584,6 +599,8 @@ def Pilot():
     if Order("join", "") == "1" and g_iJoin == 6:
         Joined("in")
 
+    if Order("bare", "0") != "1":
+        GuardGone(pMenus)
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
         if Order("bare", "0") != "1":
             Guard(pMenus)
