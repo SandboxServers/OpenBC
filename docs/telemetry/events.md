@@ -39,9 +39,10 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `checksum.response` | server | a checksum answer came | round |
 | `cloak.shields` | server | shields come back after a cloak | active |
 | `cloak.state` | server | a cloak starts, stops or changes | state, why |
-| `clientfix.offered` | server | OpenBC's script is sent to a player's game, which asks them | version |
-| `clientfix.present` | server | a joining game has the script already | version |
-| `clientfix.received` | server | a game answered that the file came | version |
+| `clientfix.offered` | server | OpenBC's script is sent to a player's game, which asks them | parts |
+| `clientfix.present` | server | a joining game has the script already | parts |
+| `clientfix.received` | server | a game answered that the file came | parts |
+| `clientfix.required` | server | a game without a part this server cannot do without is disconnected | parts |
 | `collision.damage` | server | a collision hurt a ship | force, contacts, damage |
 | `collision.report` | server | a client reported a collision | force, contacts, objects |
 | `damage.system` | server | a hit changed a system's health | system, before, after |
