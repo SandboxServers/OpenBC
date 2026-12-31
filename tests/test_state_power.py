@@ -47,4 +47,7 @@ class StatePower(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    ran = unittest.main(exit=False).result
+    bad = len(ran.failures) + len(ran.errors)
+    print(f"{ran.testsRun - bad}/{ran.testsRun} passed")
+    sys.exit(1 if bad else 0)
