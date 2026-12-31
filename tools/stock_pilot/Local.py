@@ -266,10 +266,29 @@ def Hush():
         App.g_kSoundManager.SetMasterVolume(0.0)
 
 
+# A mod can have a settings file for its dedicated host, scripts/DedicatedServer.py, and
+# begin with what stands there before this pilot has a say. So the orders are put there,
+# as the host's owner would. The game itself has no such file.
+def Settings():
+    if not Order("system", ""):
+        return
+    try:
+        import DedicatedServer
+    except ImportError:
+        return
+    for sName, sOrder in (("System", "system"), ("TimeLimit", "time"), ("FragLimit", "frags"),
+                          ("UseScoreLimit", "points"), ("PlayerLimit", "seats")):
+        if Order(sOrder, ""):
+            setattr(DedicatedServer, sName, string.atoi(Order(sOrder, "")))
+    Log("settings", DedicatedServer.System, DedicatedServer.PlayerLimit,
+        DedicatedServer.TimeLimit, DedicatedServer.FragLimit)
+
+
 def Start(pTopWindow):
     global ET_BEGIN, ET_TICK
     Log("state", "started")
     ReadOrders()
+    Settings()
     Hush()
     ET_BEGIN = App.UtopiaModule_GetNextEventType()
     ET_TICK = App.UtopiaModule_GetNextEventType()
