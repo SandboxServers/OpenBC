@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 OWN, OTHER = 22101, 22187
@@ -53,13 +54,18 @@ def main():
     base += ["--data", a.data] if a.data else []
 
     def start(words):
-        return subprocess.Popen(base + words, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                text=True, errors="replace")
+        # Into a file: a server writes before it binds, and with nobody reading a
+        # pipe fills, which on Windows holds it there and makes it look dead.
+        out = tempfile.TemporaryFile()
+        server = subprocess.Popen(base + words, stdout=out, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL)
+        server.out = out
+        return server
 
     def end(server):
         server.kill()
-        server.communicate()
+        server.wait()
+        server.out.close()
 
     for port, words, name in ((OWN, [], "its own port"), (OTHER, ["-p", str(OTHER)],
                                                           "a given port")):
@@ -77,7 +83,10 @@ def main():
             holder.bind(("" if a.wildcard else "127.0.0.1", port))
             server = start(words)
             try:
-                said = server.communicate(timeout=15)[0]
+                server.wait(timeout=15)
+                server.out.seek(0)
+                said = server.out.read().decode(errors="replace")
+                server.out.close()
                 say(f"{name} {port}: taken, exit code {server.returncode}, says "
                     "it cannot bind", server.returncode == 1 and "Failed to bind" in said)
             except subprocess.TimeoutExpired:

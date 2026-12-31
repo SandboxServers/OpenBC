@@ -921,6 +921,18 @@ def case_the_next_batch_is_the_branch_last_committed_to():
     with mock.patch.object(view, "_git", lambda *_: said):
         refs, next_ref = view.branches()
     assert next_ref == "origin/work/pr-22" and refs[0] == ("origin/main", "a"), (refs, next_ref)
+    # two in the same second: pr-9 holds pr-10, so it is the later one
+    said = "origin/work/pr-9 nine 200\norigin/work/pr-10 ten 200\n"
+
+    def git_of(*args):
+        if args[0] != "merge-base":
+            return said
+        if args[2:] != ("ten", "nine"):
+            raise subprocess.CalledProcessError(1, args)
+        return ""
+
+    with mock.patch.object(view, "_git", git_of):
+        assert view.branches()[1] == "origin/work/pr-9"
 
 
 def main():

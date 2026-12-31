@@ -1568,6 +1568,7 @@ def test_watch_join():
         lines = [["0", "1", "told", "Loading..."]]
 
         def in_state(self, name):
+            assert name == "flying", name
             self.looks += 1
             return self.looks == 5
 

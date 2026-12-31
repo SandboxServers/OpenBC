@@ -52,11 +52,11 @@ Docker runs each game server in a sealed box of its own on a Linux computer. The
 started again if it stops answering. It runs with few rights, apart from your other programs.
 
 1. Install Docker with its Compose plugin, and get a copy of OpenBC.
-2. In the folder `deploy/dedicated-server`, run `sh build.sh main`, then `sh update.sh <tag>` with the name that
-   `build.sh` printed.
-3. Until you change it, only that computer itself can reach the servers. Before others can, give the servers your own
-   names in `compose.yaml`, set `OPENBC_BIND=<the computer's address>` in a file called `.env`, and forward each server's
-   UDP port on your router. For the public server lists, also set `OPENBC_PUBLIC=yes` there.
+2. Until you change it, only that computer itself can reach the servers. Before others can, give the servers your own
+   names in `compose.yaml` and set `OPENBC_BIND=<the computer's address>` in a file called `.env`. For the public server
+   lists, also set `OPENBC_PUBLIC=yes` there.
+3. Make the secrets as the folder's README shows, then, in `deploy/dedicated-server`, run `sh build.sh main` and
+   `sh update.sh <tag>` with the name that `build.sh` printed. Forward each server's UDP port on your router.
 
 These containers haven't yet been tried with a stock game. Everything else about them is in the folder's
 [README](../../deploy/dedicated-server/README.md).

@@ -14,11 +14,16 @@ cd "$(dirname "$0")"
 [ $# -ge 1 ] || { echo "usage: update.sh <tag> [--anyway]" >&2; exit 2; }
 new=$1
 anyway=${2:-}
-docker image inspect "openbc-server:$new" >/dev/null 2>&1 || { echo "no image openbc-server:$new: docker load or sh build.sh" >&2; exit 1; }
 [ -f .env ] || : > .env
-old=$(sed -n 's/^OPENBC_TAG=//p' .env)
 . ./common.sh
 lock wait
+# Read only now: another update may have run while this one waited.
+old=$(sed -n 's/^OPENBC_TAG=//p' .env)
+if [ "$new" = --before ]; then          # rollback.sh
+    new=$(sed -n 's/^OPENBC_TAG_BEFORE=//p' .env)
+    [ -n "$new" ] || { echo "nothing to go back to" >&2; exit 1; }
+fi
+docker image inspect "openbc-server:$new" >/dev/null 2>&1 || { echo "no image openbc-server:$new: docker load or sh build.sh" >&2; exit 1; }
 
 move() { OPENBC_TAG=$new docker compose up -d "$1"; }
 remember() {

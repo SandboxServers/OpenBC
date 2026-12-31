@@ -32,4 +32,9 @@ people_on() {       # a number, or ? when the server does not answer
 servers=$(setting OPENBC_SERVERS "")
 servers=${servers#\"}
 servers=${servers%\"}
-[ -n "$servers" ] || servers=$(OPENBC_TAG=${OPENBC_TAG:-none} docker compose config --services | sort)
+# A list that cannot be had stops whatever asked: an empty one would pass for done.
+if [ -z "$servers" ]; then
+    servers=$(OPENBC_TAG=${OPENBC_TAG:-none} docker compose config --services) && [ -n "$servers" ] ||
+        { echo "cannot read the servers from compose.yaml" >&2; exit 1; }
+    servers=$(printf '%s\n' "$servers" | sort)
+fi

@@ -135,6 +135,7 @@ kept_out
 [ "$(iptables -S DOCKER-USER | grep -c OPENBC)" = 1 ] && r=yes || r=no; check $r "the jump is there more than once"
 grep -q 'enable openbc-firewall.service' /run/systemctl.log && r=yes || r=no; check $r "the unit is not enabled"
 grep -q '^Before=docker.service' /run/units/openbc-firewall.service && r=yes || r=no; check $r "the unit is not before Docker"
+! grep -q '^RequiredBy=' /run/units/openbc-firewall.service && r=yes || r=no; check $r "other containers could not start without these rules"
 systemd-analyze verify /run/units/openbc-firewall.service > /run/verify 2>&1 || true
 ! grep -q openbc /run/verify && r=yes || r=no; check $r "systemd finds fault: $(cat /run/verify)"
 
@@ -155,6 +156,14 @@ everything open
 OPENBC_BLOCK=not-a-network sh /t/firewall.sh apply 2>/dev/null && r=no || r=yes; check $r "a bad setting was taken"
 everything shut
 try shut udp 203.0.113.2 7000
+
+# the first DROP that cannot be put in stops the apply and leaves no empty chain behind
+iptables -F; iptables -X
+mkdir /run/broken
+printf '#!/bin/sh\ncase "$*" in *"-A OPENBC-OUT -j DROP"*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v iptables)" > /run/broken/iptables
+chmod +x /run/broken/iptables
+PATH=/run/broken:$PATH sh /t/firewall.sh apply 2>/dev/null && r=no || r=yes; check $r "applied without its first DROP"
+! iptables -S OPENBC-OUT >/dev/null 2>&1 && r=yes || r=no; check $r "an empty chain is left, which a retry would take for a guard"
 
 # remove: ours gone, theirs as before
 iptables -F; iptables -X
