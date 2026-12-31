@@ -28,10 +28,12 @@ def number_of(ref):
 
 
 def newest_ref(config):
-    """The branch the next version comes from: the highest work/pr-N, whichever was written to last."""
+    """The branch the next version comes from: the highest work/pr-N that has main's newest records,
+    whichever was written to last. One left behind, or named after a pull request's number, is passed over."""
     refs = run(['git', 'for-each-ref', '--sort=-committerdate', '--format=%(refname:short)']
                + ['refs/remotes/' + r for r in config.records_refs], config.repo).split()
-    return max(refs, key=number_of, default='origin/main')      # of equals the first, the newest
+    best = sorted((r for r in refs if number_of(r)), key=number_of, reverse=True)       # of equals the first, the newest
+    return next((r for r in best[:8] if leading(config, r) == r), best[0] if best else refs[0] if refs else 'origin/main')
 
 
 def leading(config, ref):
@@ -46,8 +48,8 @@ def leading(config, ref):
 
 def not_uploaded(config, ref):
     """A work/pr-N on this PC that is newer than the one shown and was not pushed yet."""
-    refs = run(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/work/'], config.repo).split()
-    best = max(refs, key=number_of, default='')
+    refs = run(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/work/', 'refs/remotes/origin/work/'], config.repo).split()
+    best = max((r for r in refs if not r.startswith('origin/') and 'origin/' + r not in refs), key=number_of, default='')
     return best if number_of(best) > number_of(ref) else ''
 
 

@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import traceback
+import types
 import unittest
 import unittest.mock
 import urllib.error
@@ -32,7 +33,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -357,13 +358,45 @@ class Folders(unittest.TestCase):
         self.assertIsNone(scoreboard.clients(some[4:]))
 
     def test_the_records_come_from_the_highest_branch(self):
-        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\n'}
-        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: next(v for k, v in said.items() if cmd[-1].startswith(k))):
+        behind = {'origin/work/pr-261'}
+        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/pr-261\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\nwork/pr-261\n'}
+        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: ''.join(v for k, v in said.items() if any(c.startswith(k) for c in cmd))), \
+                unittest.mock.patch.object(records, 'leading', lambda config, ref: ref if ref not in behind else 'origin/main'):
             self.assertEqual(records.newest_ref(self.config), 'origin/work/pr-14')
             self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-14'), 'work/pr-15')
             self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-15'), '')
             said['refs/remotes/'] = ''
             self.assertEqual(records.newest_ref(self.config), 'origin/main')
+
+    def test_what_the_closed_checks_are_worth(self):
+        rows = [{'id': i, 'status': s} for i, s in (('A', 'Proven'), ('B', 'Matched'), ('C', 'Deviation'), ('D', 'Different'), ('E', 'Open'), ('F', 'In progress'), ('G', 'Inconclusive'))]
+        s = standing.split(rows)
+        self.assertEqual({k: ''.join(v) for k, v in s.items()}, {'closed': 'ABC', 'partly': 'FG', 'different': 'D', 'open': 'E', 'approved': 'C'})
+        job = lambda scene, checks, **more: {'scene': scene, 'checks': checks, 'drawn': False, 'also needs': [], 'waits': None, **more}
+        jobs = [job('ram', ['B']), job('tow', ['C'], drawn=True), job('late', ['D'], waits="waits for the scene's proof"), job('turn', ['E'], **{'also needs': ['turn_hits.py']})]
+        old = lambda i, *scenes: {'id': i, 'state': 'old', 'by': 'pairs', 'renew': [{'scene': x} for x in scenes]}
+        self.assertEqual([standing.way(c, jobs) for c in (old('B', 'ram 1 abc'), old('B', 'ram 1 abc', ''), old('C', 'tow 1 x'), old('D', 'late 1 x'), old('E', 'turn 1 x'), old('Z'))],
+                         ['alone', None, 'screen', 'proof', None, None])
+        got = standing.reckon({'made': 5, 'targets': [{'target': 'abc', 'jobs': jobs, 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}, {'id': 'G', 'state': 'ground', 'by': 'statistics'}, old('B', 'ram 1 x')]}]})
+        self.assertEqual({k: (c['stands'], c['way']) for k, c in got['checks'].items()}, {'A': (True, 'itself'), 'G': (True, None), 'B': (False, 'alone')})
+
+    def test_each_day_new_reopened_and_renewed(self):
+        got = standing.by_day([('2026-01-01', {'a', 'b'}), ('2026-01-03', {'b', 'c', 'd'}), ('2026-01-03', {'a', 'b', 'c', 'd'}), ('2026-01-04', {'b', 'c', 'd'})],
+                              {'2026-01-03': {'b': False, 'c': True}, '2026-01-04': {'b': True, 'c': False, 'd': True}}, '2026-01-05')
+        row = lambda d, new, again, reopened, net, renewed=None, grew_old=None: dict(day='2026-01-0' + d, new=new, again=again, reopened=reopened, net=net, renewed=renewed, grew_old=grew_old)
+        self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
+
+    def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
+        report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}]}]}
+        config, asked = types.SimpleNamespace(state=os.path.join(self.dir, 'st'), repo=''), []
+        s = standing.Standing(config, ask=lambda: asked.append(1) or report)
+        s.make()
+        again = standing.Standing(config, ask=lambda: asked.append(1) or 1 / 0)
+        self.assertEqual((again.kept['now']['commit'], list(again.kept['days'].values())), ('abc', [{'A': True}]))
+        again.fresh('abc', 1e9)
+        self.assertEqual((len(asked), again.busy), (1, False))
+        again.make()                                                        # fails: the kept answer stays
+        self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
 
     def test_a_branch_behind_the_records_of_main_is_not_shown(self):
         repo = os.path.join(self.dir, 'behind')
@@ -2424,6 +2457,35 @@ class Public(unittest.TestCase):
         self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
         self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
 
+    def test_what_the_checks_are_worth_is_told_at_home_alone(self):
+        snap = dict(self.SNAP, standing={'closed': 7})
+        self.assertNotIn('standing', public.outside(snap, []))
+        app = types.SimpleNamespace(lock=threading.Lock(), kept={}, board=types.SimpleNamespace(snapshot=lambda: snap))
+        self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'closed': 7})
+
+    def test_what_is_not_announced_yet_stays_at_home(self):
+        """Work that no one may hear of yet, by words of the private configuration: here and in what the page reads itself."""
+        runs = [{'run': 'r1', 'scene': 'harbour2 1', 'senders': [{'build': 'a'}]}, {'run': 'r2', 'scene': 'duel', 'senders': [{'build': 'b Harbour'}]},
+                {'run': 'r3', 'scene': 'duel', 'senders': [{'build': 'b'}, {'build': 'harbour'}]}, {'run': 'r4', 'scene': 'duel', 'senders': []}]
+        got = public.without({'runs': runs, 'last': 'harbour', 'harbour': 1, 'tally': {'whole': 4}}, ['harbou?r', 'pier [0-9]'])
+        self.assertEqual(got, {'runs': [{'run': 'r3', 'scene': 'duel', 'senders': [{'build': 'b'}]}, {'run': 'r4', 'scene': 'duel', 'senders': []}],
+                               'last': 'not shown here', 'tally': {'whole': 4}})
+        self.assertEqual(public.without({'a': 'harbour'}, []), {'a': 'harbour'})
+        self.assertNotIn('harbour', json.dumps(got))
+
+        board = types.SimpleNamespace(snapshot=lambda: dict(self.SNAP, flights={'recent': [{'name': 'x1-harbour'}, {'name': 'x2-duel'}]}),
+                                      history=types.SimpleNamespace(events=lambda n: [{'kind': 'code', 'text': 'Harbour merged'}]),
+                                      evidence=types.SimpleNamespace(data=None))
+        sender, state = public.Sender(board, {'command': [], 'hold': ['harbour']}), {}
+        frames = list(sender.frames(state))
+        self.assertEqual([f['kind'] for f in frames], ['hold', 'state'])        # the words come first
+        self.assertEqual((frames[1]['body']['flights']['recent'], frames[1]['body']['events']), ([{'name': 'x2-duel'}], []))
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
+        self.send(*frames)
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1', 'scene': 'harbour2 1'}, {'run': 'r2', 'scene': 'duel'}]}, None)
+        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2'])
+        self.assertEqual([self.of.listed(r) for r in ('r1', 'r2', 'r3')], [False, True, False])
+
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
         snap = copy.deepcopy(self.SNAP)
@@ -2504,7 +2566,7 @@ class Public(unittest.TestCase):
             evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
             snapshot = staticmethod(lambda: Public.SNAP)
         sender, state = public.Sender(Board, {'command': []}), {}
-        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state', 'evidence'])
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['hold', 'state', 'evidence'])
         self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
 
 

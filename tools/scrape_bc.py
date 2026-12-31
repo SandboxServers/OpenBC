@@ -952,6 +952,14 @@ def file_hash(data):
     return h
 
 
+def listed_maps(output_dir):
+    """The manifest's "maps": the map files that are there, for the server to miss."""
+    folder = os.path.join(output_dir, "maps")
+    if not os.path.isdir(folder):
+        return {}
+    return {"maps": sorted(n[:-5] for n in os.listdir(folder) if n.endswith(".json"))}
+
+
 def scan_manifest(game_dir):
     """Scan .pyc files and build checksum manifest matching openbc-hash.exe."""
     manifest = {"rounds": []}
@@ -1196,6 +1204,8 @@ def split_monolith(monolith_path, output_dir):
         "version": registry.get("version", "vanilla-1.1"),
         "ships": ship_folders,
         "projectiles": proj_files,
+        "gamemodes": list(GAMEMODES),
+        **listed_maps(output_dir),
     }
     write_json(os.path.join(output_dir, "manifest.json"), manifest)
 
@@ -1259,6 +1269,8 @@ def write_registry_dir(ships, projectiles, output_dir, version="vanilla-1.1",
         "version": version,
         "ships": ship_folders,
         "projectiles": proj_files,
+        "gamemodes": list(GAMEMODES if gamemodes is None else gamemodes),
+        **listed_maps(output_dir),
     }
     write_json(os.path.join(output_dir, "manifest.json"), manifest)
 

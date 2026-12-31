@@ -30,12 +30,15 @@ def _git(*args):
 
 
 def branches():
-    """(the refs' commits, the ref of the next batch: the newest pull-request branch)."""
-    found = [line.split() for line in _git('for-each-ref', '--format=%(refname:short) %(objectname)',
-                                           'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
-    batches = sorted((int(name.rsplit('-', 1)[1]), name) for name, _ in found
+    """(the refs' commits, the ref of the next batch: the pull-request branch last committed
+    to). Not the highest number: a branch named after a pull request (work/pr-261) beat
+    the batch branch with it."""
+    lines = [line.split() for line in _git(
+        'for-each-ref', '--format=%(refname:short) %(objectname) %(committerdate:unix)',
+        'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
+    batches = sorted((int(when), name) for name, _, when in lines
                      if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit())
-    return tuple(found), batches[-1][1] if batches else 'origin/main'
+    return tuple((name, at) for name, at, _ in lines), batches[-1][1] if batches else 'origin/main'
 
 
 def _make(next_ref):

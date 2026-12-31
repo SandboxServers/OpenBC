@@ -465,6 +465,32 @@ TEST(hull_hits_are_in_the_middle_of_a_cell)
     ASSERT(fabsf(at.y + 1.5f) < 0.001f);
 }
 
+/* A grid can be very fine along a line. A trace through it stops after a fixed number of
+ * steps, so one shot costs no more than a small bound however many cells the line would
+ * cross: a hull within that reach is still found, one past it is not. */
+TEST(a_trace_through_a_fine_grid_is_bounded)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    cls.hull.known = true;
+    cls.hull.low = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    cls.hull.high = (bc_vec3_t){ 40000.0f, 1.0f, 1.0f };
+    cls.hull.cells[0] = 40000;                 /* 40000 unit cells along x, one each way else */
+    cls.hull.cells[1] = cls.hull.cells[2] = 1;
+    bc_vec3_t from = { 0.0f, 0.5f, 0.5f }, to = { 40000.0f, 0.5f, 0.5f }, at;
+
+    /* The only hull is far down the line, well past the step bound: not reached. */
+    memset(cls.hull.filled, 0, sizeof(cls.hull.filled));
+    cls.hull.filled[20000 / 8] = (u8)(1u << (20000 % 8));
+    ASSERT(!bc_hull_trace(&cls, from, to, &at));
+
+    /* A hull near the start, within the bound: still found, in that cell. */
+    memset(cls.hull.filled, 0, sizeof(cls.hull.filled));
+    cls.hull.filled[100 / 8] = (u8)(1u << (100 % 8));
+    ASSERT(bc_hull_trace(&cls, from, to, &at));
+    ASSERT(at.x >= 99.0f && at.x <= 102.0f);
+}
+
 /* What a lost system had no health for hits the ship once more. */
 TEST(damage_left_over_hits_again)
 {
@@ -932,6 +958,7 @@ TEST_MAIN_BEGIN()
     RUN(shots_stop_at_the_hull);
     RUN(hits_count_with_their_full_strength);
     RUN(hull_hits_are_in_the_middle_of_a_cell);
+    RUN(a_trace_through_a_fine_grid_is_bounded);
     RUN(damage_left_over_hits_again);
     RUN(the_last_blow_counts_whole);
     RUN(damage_left_over_behind_a_shield);

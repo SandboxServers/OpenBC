@@ -17,6 +17,7 @@
 #include "openbc/telemetry.h"
 #ifndef _WIN32
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 #endif
 
@@ -1246,6 +1247,32 @@ static bool refuses(const char *args, const char *says)
     return pclose(p) != 0 && said;
 }
 
+/* HOST-02, kept different on purpose (DIFF-33): with its port taken ours says so and
+ * ends with exit code 1, where the original runs on and can be joined by nobody. */
+TEST(a_taken_port_ends_the_server_with_exit_code_1)
+{
+    bc_socket_t holder;
+    char command[256], line[512];
+    bool said = false;
+    ASSERT(bc_net_init());
+    ASSERT(bc_socket_open_at(&holder, htonl(0x7F000001), SD_PORT));
+    snprintf(command, sizeof(command),
+             SD_SERVER " --no-master --bind 127.0.0.1 --no-lan --no-log-file --no-checksum"
+             " -p %u 2>&1", (unsigned)SD_PORT);
+    FILE *p = popen(command, "r");
+    ASSERT(p != NULL);
+    while (fgets(line, sizeof(line), p))
+        if (strstr(line, "Failed to bind port")) said = true;
+    int status = pclose(p);
+#ifndef _WIN32
+    status = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+#endif
+    bc_socket_close(&holder);
+    bc_net_shutdown();
+    ASSERT(said);
+    ASSERT_EQ_INT(status, 1);
+}
+
 TEST(a_lan_port_that_is_none_is_refused)
 {
     ASSERT(refuses("-p 29989 --lan-port bad", "1 to 65535"));
@@ -1601,6 +1628,7 @@ TEST_MAIN_BEGIN()
     RUN(a_stranger_is_answered_nothing_else);
     RUN(silent_player_is_dropped_after_45_seconds);
     RUN(no_lan_leaves_the_query_port_alone);
+    RUN(a_taken_port_ends_the_server_with_exit_code_1);
     RUN(a_lan_port_that_is_none_is_refused);
     RUN(no_lan_and_the_lan_port_as_game_port_are_refused);
     RUN(a_wrong_number_in_the_file_is_refused);

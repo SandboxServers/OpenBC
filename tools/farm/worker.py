@@ -113,6 +113,13 @@ def startup_movie(rel):
         parts[-1] in [x + ".bik" for x in STARTUP_MOVIES]
 
 
+def unvoice(folder):
+    """Take the videos a game starts with out of the copies in this lab."""
+    for where in glob.glob(os.path.join(glob.escape(folder), "*", "[Dd]ata", "[Mm]ovies", "*")):
+        if startup_movie(os.path.relpath(where, folder).replace(os.sep, "/")):
+            wire.remove(where)
+
+
 def under_wine():
     """Whether this Windows Python runs under Wine or Proton."""
     return os.name == "nt" and hasattr(ctypes.windll.ntdll, "wine_get_version")
@@ -430,7 +437,8 @@ HELD = 1_000_000_000    # bytes: server telemetry larger than this stays on the 
 PART = 500_000_000      # bytes: a recording larger than this goes up in parts
 DEFAULTS = {"lab_roots": [], "start_gap": 0, "slots": None, "ahead": None, "campaign": None, "drawn": 0, "show": 0, "first_lab": 40, "min_free_mem_mb": 1500, "min_free_disk_gb": 5, "min_free_lab_gb": None, "mods": [], "mute": False,
             "idle_minutes": 5, "gate": None, "priority": "below", "max_results_gb": 5,
-            "check_hours": 6}
+            "check_hours": 6,
+            "server_pictures": None}
 
 
 class Seats:
@@ -821,6 +829,8 @@ class Worker(lane.WorkerLane):
                 if key in files:
                     stat = os.stat(os.path.join(folder, game, "masterserver.txt"))
                     made[key] = [stat.st_size, stat.st_mtime_ns]
+        if self.setting("mute", False):
+            unvoice(folder)     # a copy made before the muting still has them
         wire.write_json(known, made)
         wire.write_json(note, mark)
         if time.time() - began > 1:
@@ -870,6 +880,11 @@ class Worker(lane.WorkerLane):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
         if not job["draw"]:
             env["OPENBC_NO_DRAW"] = "64"
+        elif job["runner"] == "check" and not self.config["show"]:
+            env["OPENBC_MINIMIZE"] = "1"    # a fight is told so by --minimize
+        if job["draw"] and self.config.get("server_pictures"):
+            # a machine whose drawn original server would run far faster than elsewhere
+            env["OPENBC_HOST_PICTURES"] = str(int(self.config["server_pictures"]))
         if job.get("mod"):
             env["OPENBC_MOD"] = job["mod"]
         if job["speed"] != 1:
@@ -1104,11 +1119,15 @@ class Worker(lane.WorkerLane):
     def hand_in(self, out):
         """Where worker.json names the store's settings ("telemetry_store"), what the flight's
         programs wrote goes there from this machine; it stays in the recording too. The rows
-        counted, for the record and for whoever would load them again; None if not done."""
+        counted, for the record and for whoever would load them again; None if not done.
+        A modded game's rows are not sent: they may carry the mod's own texts."""
         settings = self.config.get("telemetry_store") if hasattr(self, "config") else None
         files = sorted(f for f in glob.glob(os.path.join(glob.escape(out), "telemetry-*.zst"))
                        if os.path.getsize(f))
         if not settings or not files:
+            return None
+        run = os.path.join(out, "run.json")
+        if os.path.exists(run) and (wire.read_json(run) or {}).get("mod"):
             return None
         try:
             beside = os.path.dirname(os.path.abspath(__file__))     # the kit; else the repo
@@ -1320,6 +1339,20 @@ class Worker(lane.WorkerLane):
                 return "a seat drive cannot be read"
         return None
 
+    def lab_free(self):
+        """{"lab free gb": the least free on a drive of lab_roots}: flights are recorded
+        there, which need not be the drive of the worker's folder. {} without lab_roots,
+        or where one cannot be read: the folder's own figure stands then."""
+        free = []
+        for root in self.roots():
+            while not os.path.exists(root) and os.path.dirname(root) != root:
+                root = os.path.dirname(root)        # not made yet: its drive
+            try:
+                free.append(shutil.disk_usage(root).free)
+            except OSError:
+                return {}
+        return {"lab free gb": round(min(free) / 1e9, 1)} if free else {}
+
     def turn(self, draw):
         """What holds the fights in the air to the seats there are, while more than that
         are being made ready."""
@@ -1404,13 +1437,14 @@ class Worker(lane.WorkerLane):
         free_bots = 0 if why else max(0, min(seats, 20)
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
-                "checks": True, "mods": self.config.get("mods") or [],
+                "checks": True, "drawn checks": True, "mods": self.config.get("mods") or [],
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "stages": {i: self.stages.get(i) or {"stage": "waiting"}
                            for i in [*self.running, *waiting]
                            if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
-                "info": {**machine_info(self.folder), "slots": self.config["slots"],
+                "info": {**machine_info(self.folder), **self.lab_free(),
+                         "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
         for ident in answer["cancel"]:
