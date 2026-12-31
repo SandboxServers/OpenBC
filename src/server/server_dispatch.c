@@ -774,6 +774,7 @@ static struct {
     i32  object_id;
     int  count;                 /* positions in a row that were no number */
     f32  since;                 /* the first of them, or when the player was told */
+    f32  lost;                  /* the first of them: where the place went */
     bool told;
 } g_no_place[BC_MAX_PLAYERS];
 
@@ -2537,6 +2538,7 @@ static void lost_its_place(int slot, bool is_number)
         g_no_place[slot].object_id = peer->ship.object_id;
         g_no_place[slot].count = 0;
         g_no_place[slot].since = g_game_time;
+        g_no_place[slot].lost = g_game_time;
         g_no_place[slot].told = false;
     }
     g_no_place[slot].count++;
@@ -2557,7 +2559,7 @@ static void lost_its_place(int slot, bool is_number)
     /* Who was in a fight is beaten as by the usual rule, so this dodges no loss. A hit
      * long before the warp is no fight left: the warp's end loses the place by itself. */
     const bool hit = anybody_hit(slot) &&
-                     g_no_place[slot].since - g_last_hit_time[slot] <= NO_PLACE_FIGHT_SEC;
+                     g_no_place[slot].lost - g_last_hit_time[slot] <= NO_PLACE_FIGHT_SEC;
     LOG_WARN("game", "slot=%d %s: the ship is still nowhere and is taken (%s)", slot,
              peer_name(slot), hit ? "counts, it had just been hit" : "counts for nobody");
     g_uncounted_loss = !hit;
