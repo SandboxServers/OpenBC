@@ -54,7 +54,8 @@ typedef struct {
 typedef enum {
     BOT_FIX_HAVE,       /* it has the file already */
     BOT_FIX_TAKE,       /* it lacks it, and its player says yes to the box */
-    BOT_FIX_REFUSE      /* it lacks it, and its player says no: the game leaves */
+    BOT_FIX_REFUSE,     /* it lacks it, and its player says no: the game leaves */
+    BOT_FIX_SILENT      /* it lacks it, and nobody answers the box: it stays connected */
 } bot_fix_t;
 
 typedef void (*bot_message_fn)(void *ctx, const u8 *payload, int len);

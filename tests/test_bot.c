@@ -2253,8 +2253,8 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
-/* A server that asks about its own file for players: a bot that has it, one that takes it
- * and one that says no, as an original game answers. */
+/* A server that asks about its own file for players: a bot that has it, one that takes it,
+ * one that says no and one that says nothing, as an original game answers. */
 TEST(bots_answer_about_the_hosts_file)
 {
     static bot_client_t bot;
@@ -2264,10 +2264,11 @@ TEST(bots_answer_about_the_hosts_file)
         { "Has",   BOT_FIX_HAVE,   BOT_IN_GAME, false },
         { "Takes", BOT_FIX_TAKE,   BOT_IN_GAME, true  },
         { "Says",  BOT_FIX_REFUSE, BOT_CLOSED,  false },
+        { "Mute",  BOT_FIX_SILENT, BOT_JOINING, false },     /* the box stays open */
     };
     bc_addr_t addr;
-    bot_state_t reached[3];
-    bool taken[3] = { false, false, false };
+    bot_state_t reached[4];
+    bool taken[4] = { false, false, false, false };
 
     ASSERT(bc_net_init());
     ASSERT(bot_answers_load(&answers, TB_ANSWERS));
@@ -2275,14 +2276,15 @@ TEST(bots_answer_about_the_hosts_file)
     bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
     g_test_server_args[0] = NULL;
     ASSERT(up && at_server(&addr));
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         memset(&bot, 0, sizeof(bot));
         snprintf(bot.name, sizeof(bot.name), "%s", game[i].name);
         bot.answers = &answers;
         bot.fix = game[i].fix;
         bool opened = bot_client_open(&bot, &addr);
         for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
-             bot.state != BOT_CLOSED && bc_ms_now() - start < TB_WAIT_MS; Sleep(5))
+             bot.state != BOT_CLOSED &&
+             bc_ms_now() - start < (game[i].fix == BOT_FIX_SILENT ? 3000u : TB_WAIT_MS); Sleep(5))
             bot_client_update(&bot, bc_ms_now());
         reached[i] = bot.state;
         taken[i] = bot.has_fix;
@@ -2291,7 +2293,7 @@ TEST(bots_answer_about_the_hosts_file)
     }
     test_server_stop(&srv);
     bc_net_shutdown();
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         ASSERT_EQ_INT(reached[i], game[i].end);
         ASSERT(taken[i] == game[i].taken);
     }

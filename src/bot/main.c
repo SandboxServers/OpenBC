@@ -1203,8 +1203,9 @@ static void usage(void)
         "                       (default manifests/vanilla-1.1-answers.txt)\n"
         "  --game-dir DIR       Hash this install's files instead\n"
         "  --fix HOW            Asked about the host's own file for players: have (it has\n"
-        "                       it, the default), take (lacks it, takes it when sent) or\n"
-        "                       refuse (lacks it, leaves when sent)\n"
+        "                       it, the default), take (lacks it, takes it when sent),\n"
+        "                       refuse (lacks it, leaves when sent) or silent (lacks it,\n"
+        "                       never answers the box)\n"
         "  --from ADDRESS       Own address of the first bot; the others use the ones\n"
         "                       after it. The original server takes one player from\n"
         "                       each address: on the same PC, use 127.0.0.2\n"
@@ -1340,8 +1341,10 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--answers") == 0) answers = val;
         else if (strcmp(opt, "--game-dir") == 0) game_dir = val;
         else if (strcmp(opt, "--fix") == 0) {
-            ok = strcmp(val, "have") == 0 || strcmp(val, "take") == 0 || strcmp(val, "refuse") == 0;
-            fix = val[0] == 't' ? BOT_FIX_TAKE : val[0] == 'r' ? BOT_FIX_REFUSE : BOT_FIX_HAVE;
+            ok = strcmp(val, "have") == 0 || strcmp(val, "take") == 0 || strcmp(val, "refuse") == 0
+                 || strcmp(val, "silent") == 0;
+            fix = val[0] == 't' ? BOT_FIX_TAKE : val[0] == 'r' ? BOT_FIX_REFUSE
+                : val[0] == 's' ? BOT_FIX_SILENT : BOT_FIX_HAVE;
         }
         else if (strcmp(opt, "--behavior") == 0) behaviors = val;
         else if (strcmp(opt, "--target") == 0) targets = val;

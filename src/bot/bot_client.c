@@ -419,6 +419,7 @@ static void take_fix(bot_client_t *c, const u8 *p, int len)
     static u8 text[BC_CLIENT_FIX_MAX];
     int want = bc_client_fix_text(text, (int)sizeof(text));
     int path = (int)strlen(BC_CLIENT_FIX_PATH);
+    if (c->fix == BOT_FIX_SILENT) return;
     if (c->fix == BOT_FIX_REFUSE) {
         leave(c, "said no to the host's file");
         return;
