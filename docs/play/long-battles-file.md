@@ -20,8 +20,10 @@ it **recommends Cancel**. It also says you can't join without them.
 
 ![The game's warning box about files from the host, over a black screen, with an OK button and a Cancel button](images/long-battles-file-box.png)
 
-**You can join without this file,** unless the server has the single-player systems. Press **Cancel**, then join again with the same name: you're let in and
-aren't offered it.
+**You can join without this file,** unless the server has the single-player systems. Press **Cancel**, then join again
+with the same name: you're let in and aren't offered it.
+
+Where the file is optional:
 
 | You choose | What happens |
 |---|---|
@@ -35,8 +37,10 @@ you're let in without it.
 
 ## Servers with the single-player systems
 
-On a server started with `--all-systems`, the file is a condition. If you press **Cancel**, or your game can't keep the
-file, you're disconnected. You're offered it again each time you join.
+On a server started with `--all-systems`, you need the file with the systems part. If you don't have it and press
+**Cancel**, or your game can't keep it, you're disconnected, and you're offered it again each time you join. If you have
+that part already and say no to a newer file, for the clock part, you can join again with what you have and aren't asked
+again.
 
 The reason: in our tests, a game without the file, beside one with it that warped from system to system, stopped for
 good in two runs of three. The third showed a ship without a name.
