@@ -3993,6 +3993,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             LOG_WARN("game", "slot=%d non-host restart rejected", peer_slot);
             break;
         }
+        if (bc_script_mission_rests()) {
+            if (first_drop(peer_slot, opcode))
+                LOG_WARN("game", "slot=%d restart so soon after the last, dropped (said once)", peer_slot);
+            break;
+        }
 
         LOG_INFO("game", "slot=%d requested restart", peer_slot);
 

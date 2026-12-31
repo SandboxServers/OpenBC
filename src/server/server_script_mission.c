@@ -26,12 +26,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A call may take, and all hits of one tick; see server_script_game.c for what that is in
- * time. A new game walks its starbase out of the middle step by step, and is no tick's. */
+/* A call may take, and in one tick all that players can cause as often as they like: hits
+ * and choices of a team. See server_script_game.c for what that is in time. A new game walks
+ * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
 #define HITS_STEPS   200000u
 #define BEGIN_STEPS  4000000u
 #define LOAD_STEPS   40000000u
+
+/* What else a player's messages start (being told the rules, coming in, a ship, a team): so
+ * many at once and then so many a second. Joining takes four of them. */
+#define ASKS         8.0f
+#define ASKS_A_SECOND 2.0f
+#define RESTS        5.0f                           /* seconds of a new game nobody can end */
 
 #define NAME_ROOM    64
 #define PATH_ROOM    128
@@ -91,9 +98,10 @@ static struct {
     i32 created[MANY_SHIPS];                        /* to be told to the script */
     int created_count;
 
-    f32 tick;
+    f32 began;
+    struct { f32 used, at; } asks[BC_MAX_PLAYERS];
     u32 tick_steps;
-    bool full_said, refused_said, call_said;
+    bool full_said, refused_said, call_said, asks_said;
     bool told_init;                                 /* what became of the start message */
     int telling;
     u32 dice;
@@ -1068,6 +1076,32 @@ static void after_a_call(void)
     bc_server_ships_tell_new();
 }
 
+/* Whether a player may start the script once more now. */
+static bool may_ask(int slot)
+{
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS) return true;       /* one of the server's */
+    f32 *used = &g_m.asks[slot].used, *at = &g_m.asks[slot].at;
+    *used = fmaxf(0.0f, *used - fmaxf(0.0f, g_game_time - *at) * ASKS_A_SECOND);
+    *at = g_game_time;
+    if (*used + 1.0f <= ASKS) {
+        *used += 1.0f;
+        return true;
+    }
+    if (!g_m.asks_said) LOG_WARN("script", "slot=%d: sends more than a player can mean, and the "
+                                 "mission's script does not hear all of it (said once)", slot);
+    g_m.asks_said = true;
+    return false;
+}
+/* Whether this tick has time left for what comes as often as players like. */
+static bool has_time(void)
+{
+    if (g_m.tick_steps <= HITS_STEPS) return true;
+    if (!g_m.full_said) LOG_WARN("script", "The mission's script has used up its time in this tick: "
+                                 "it does not hear of the hits and teams left in it (said once)");
+    g_m.full_said = true;
+    return false;
+}
+
 /* The windows of the mission's own: they are built and filled for a host without eyes. */
 static const char *const FOR_THE_EYE[] = { "RebuildPlayerList", "RebuildInfoPane", "ResetLimitInfo",
                                            "RebuildShipSelectWindow", "UpdateStartButton" };
@@ -1187,8 +1221,15 @@ void bc_script_mission_renew(void)
         return;
     }
     g_m.on = g_m.begun = g_m.renewed = true;
+    g_m.began = g_game_time;
     initialize();
     py_settle(g_m.vm);
+}
+
+bool bc_script_mission_rests(void)
+{
+    const f32 age = g_game_time - g_m.began;
+    return g_m.begun && age >= 0.0f && age < RESTS;
 }
 
 void bc_script_mission_begin(void)
@@ -1220,7 +1261,7 @@ void bc_script_mission_tick(void)
 bool bc_script_mission_tell(int slot, int system, int player_limit, int time_limit, i32 end_time)
 {
     static const char SHARED[] = "Multiplayer.MissionMenusShared";
-    if (!g_m.begun) return false;
+    if (!g_m.begun || !may_ask(slot)) return false;
     set_in(SHARED, "g_iSystem", py_int(system));
     set_in(SHARED, "g_iPlayerLimit", py_int(player_limit));
     set_in(SHARED, "g_iTimeLimit", py_int(time_limit < 0 ? -1 : time_limit));
@@ -1237,7 +1278,7 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 
 void bc_script_mission_joined(i32 player)
 {
-    if (!g_m.begun) return;
+    if (!g_m.begun || !may_ask(bc_player_slot_of(&g_player_ids, player))) return;
     happens("ET_NEW_PLAYER_IN_GAME", (event){ .player = player, .message = -1 });
     after_a_call();
 }
@@ -1251,19 +1292,19 @@ void bc_script_mission_left(i32 player)
 
 void bc_script_mission_ship(int slot)
 {
-    if (!g_m.begun) return;
+    if (!g_m.begun || !may_ask(slot)) return;
     if (!new_ship(slot)) LOG_WARN("script", "slot=%d: the mission's script cannot be told of this ship", slot);
     after_a_call();
 }
 
 void bc_script_mission_team(int slot, const u8 *payload, int len)
 {
-    (void)slot;
-    if (!g_m.begun || len <= 0 || len > STREAM_ROOM) return;
+    if (!g_m.begun || len <= 0 || len > STREAM_ROOM || !has_time() || !may_ask(slot)) return;
     stream said = { .len = len };
     memcpy(said.data, payload, (size_t)len);
     const py_val m = a_stream(g_m.vm, g_m.messages, &MESSAGE, &said);
-    happens("ET_NETWORK_MESSAGE_EVENT", (event){ .message = py_host_id(m) });
+    happens("ET_NETWORK_MESSAGE_EVENT", (event){ .player = bc_player_id_of(&g_player_ids, slot),
+                                                 .message = py_host_id(m) });
     after_a_call();
 }
 
@@ -1271,13 +1312,7 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
 void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
 {
     const ship *s = g_m.begun ? ship_in(slot) : NULL;
-    if (!s) return;
-    if (g_m.tick_steps > HITS_STEPS) {
-        if (!g_m.full_said) LOG_WARN("script", "The mission's script has used up its time in this tick: "
-                                     "it does not hear of the hits left in it (said once)");
-        g_m.full_said = true;
-        return;
-    }
+    if (!s || !has_time()) return;
     event e = about(s->id);
     e.by = by;
     e.damage = shields;

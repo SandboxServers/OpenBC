@@ -27,7 +27,12 @@ void bc_script_mission_tick(void);
  * bc_queue_reliable() does for the first message. */
 bool bc_script_mission_tell(int slot, int system, int player_limit, int time_limit, i32 end_time);
 
-/* What has happened. A player's number is 0 for nobody, a ship is named by its slot. */
+/* A new game is only seconds old: a player's wish for another is not heard yet, since each
+ * is a lot of work. */
+bool bc_script_mission_rests(void);
+
+/* What has happened. A player's number is 0 for nobody, a ship is named by its slot. A
+ * player who causes this more often than anybody can mean it is not heard each time. */
 void bc_script_mission_joined(i32 player);
 void bc_script_mission_left(i32 player);
 void bc_script_mission_ship(int slot);

@@ -528,6 +528,69 @@ TEST(a_team_is_passed_on_and_half_a_message_is_not)
     ASSERT(bc_script_mission_on() && g_m.vm);
 }
 
+TEST(a_player_cannot_keep_the_script_busy)
+{
+    ASSERT(round_begins(WAVES));
+    const u8 said[6] = { 0x41, 2, 0, 0, 0, 1 };
+    time_goes(4.0f);
+    forget();
+    const int before = g_m.made;
+    for (int i = 0; i < 1000; i++) bc_script_mission_team(1, said, 6);
+    ASSERT_EQ_INT((int)ASKS, waits(2, 0x41, NULL));
+    ASSERT(g_m.asks_said && g_m.made - before < 100);
+    for (int i = 0; i < 100; i++) {                 /* nor by any other way */
+        ASSERT(!bc_script_mission_tell(1, 1, 8, 5, 300));
+        bc_script_mission_joined(2);
+        bc_script_mission_ship(1);
+    }
+    ASSERT(g_m.made - before < 100);
+    bc_script_mission_team(2, (const u8[]){ 0x41, 3, 0, 0, 0, 1 }, 6);      /* the others are heard */
+    ASSERT_EQ_INT((int)ASKS + 1, waits(2, 0x41, NULL));
+    time_goes(1.1f);                                /* and that one again, after a while */
+    for (int i = 0; i < 10; i++) bc_script_mission_team(1, said, 6);
+    ASSERT_EQ_INT((int)(ASKS + ASKS_A_SECOND) + 1, waits(2, 0x41, NULL));
+    /* Nor does a team come through once the tick is used up. */
+    time_goes(5.0f);
+    forget();
+    g_m.tick_steps = HITS_STEPS + 1;
+    bc_script_mission_team(1, said, 6);
+    ASSERT_EQ_INT(0, waits(2, 0x41, NULL));
+    time_goes(0.1f);
+    bc_script_mission_team(1, said, 6);
+    ASSERT_EQ_INT(1, waits(2, 0x41, NULL));
+}
+
+TEST(who_chose_a_team_is_said_by_the_server)
+{
+    ASSERT(round_begins(WAVES));
+    bc_script_mission_team(2, (const u8[]){ 0x41, 9, 0, 0, 0, 1 }, 6);
+    const event *e = &g_m.events[0];
+    for (int i = 0; i < RING; i++) if (g_m.events[i].no > e->no) e = &g_m.events[i];
+    ASSERT_EQ_INT(bc_player_id_of(&g_player_ids, 2), e->player);
+}
+
+TEST(a_new_game_is_left_alone_for_a_while)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(bc_script_mission_rests());
+    time_goes(RESTS + 0.2f);
+    ASSERT(!bc_script_mission_rests());
+    bc_script_mission_renew();
+    ASSERT(bc_script_mission_rests());
+    /* A player's restart as it comes in: at once it changes nothing, later it does. */
+    u8 again[1] = { BC_MSG_RESTART };
+    time_goes(3.0f);
+    f32 began = g_m.began;
+    for (int i = 0; i < 50; i++) bc_handle_payload(1, again, 1);
+    ASSERT(g_m.began == began);
+    time_goes(RESTS - 2.8f);
+    bc_handle_payload(1, again, 1);
+    ASSERT(g_m.began > began);
+    began = g_m.began;
+    for (int i = 0; i < 50; i++) bc_handle_payload(1, again, 1);
+    ASSERT(g_m.began == began && bc_script_mission_on());
+}
+
 TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
 {
     ASSERT(round_begins(WAVES));
@@ -670,6 +733,9 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_begins_with_everything_as_it_was);
     RUN(the_servers_own_limit_goes_before_the_menus);
     RUN(a_team_is_passed_on_and_half_a_message_is_not);
+    RUN(a_player_cannot_keep_the_script_busy);
+    RUN(who_chose_a_team_is_said_by_the_server);
+    RUN(a_new_game_is_left_alone_for_a_while);
     RUN(hits_are_told_apart_and_one_that_hangs_is_ended);
     RUN(its_station_fires_at_whom_the_script_names);
     RUN(a_script_sends_only_scripts_messages);
