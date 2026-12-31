@@ -271,6 +271,7 @@ test-package: server bot
 # Every Python test, and the records in docs/validation. Needs no build.
 test-lab:
 	$(PYTHON) -B tools/test_lab.py
+	$(PYTHON) -B tools/test_roster_table.py
 
 # test_module_loader needs module_loader.o + server_state.o (provides globals)
 # in addition to LIB_OBJ. It also needs DL_LIBS for dlopen/dlclose.

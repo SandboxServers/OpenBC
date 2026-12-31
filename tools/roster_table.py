@@ -8,7 +8,9 @@ ours on the last batch and ours on the new one, three or more of each per scene.
 reading (hull, a shield face, a system's health; at one step) differs when three in four
 of our runs (all of three) lie beyond every one of the original's on the same side: with
 many runs, a difference most of them show is not hidden by one that does not. Each ship's part of a scene is the
-steps during which it is Beta. Exit 1 if any ship is worse or mixed.
+steps during which it is Beta. A ship that has died, or come back under another number
+without the scene asking for it, is not read any further: that it died is a reading of its
+own. Exit 1 if any ship is worse or mixed.
 """
 import argparse
 import json
@@ -24,7 +26,9 @@ NAMES = ["akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey", "
          "kessoklight", "shuttle"]
 # What may lie between the two before it counts: the logs round, and a shield recharges
 # between the ticks two games read it at.
-SLACK = {"hull": 0.5, "part": 0.5, "shield": 1.5}
+SLACK = {"hull": 0.5, "part": 0.5, "shield": 1.5, "died": 0.5}
+# The steps at which a player may come in with a new ship.
+NEW_SHIP = ("ship ", "join ", "leave ", "beta selfdestruct")
 # Where more may lie between them, and why. (scene, step, reading): slack.
 # roster4 step 6: what a held phaser still owes at its release follows the frame rate,
 # three 0.39 steps of the Sovereign's hull (check BEAM-03). The hull is its part 0.0.
@@ -66,7 +70,25 @@ def load(folder):
             ship = step.get(who.lower(), {}).get("ships", {}).get(who, {})
             out.append(last.get(str(ship.get("id"))))
         health[who] = out
-    return {"scene": scene, "about": about, "steps": steps, "health": health, "folder": folder}
+    return {"scene": scene, "about": about, "steps": steps, "health": health, "folder": folder,
+            "died": {who: died(steps, who) for who in ("Alpha", "Beta")}}
+
+
+def died(steps, who):
+    """At each step's end: whether who's ship has died since the scene last gave a new one.
+    A new ship shows at the step that asks for it or the one after."""
+    out, gone, last, asked = [], False, None, False
+    for step in steps:
+        ship = step.get("alpha", {}).get("ships", {}).get(who, {})
+        asks = step.get("what", "").startswith(NEW_SHIP)
+        number_, was = ship.get("id"), last
+        if asks or asked:
+            gone, was = False, None
+        if ship.get("dead") == "1" or (number_ and was and number_ != was):
+            gone = True
+        last, asked = number_ or last, asks
+        out.append(gone)
+    return out
 
 
 def readings(run, i):
@@ -77,6 +99,9 @@ def readings(run, i):
         return out
     for who in ("Alpha", "Beta"):
         ship = run["steps"][i].get("alpha", {}).get("ships", {}).get(who, {})
+        out[who + " died"] = float(run["died"][who][i])
+        if run["died"][who][i]:
+            continue                                # a wreck, or another ship than before
         try:
             out[who + " hull"] = number(ship["hull"])
             for k, v in enumerate(ship["shields"].split(",")):
