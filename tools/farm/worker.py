@@ -878,6 +878,9 @@ class Worker(lane.WorkerLane):
 
     def environment(self, job):
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("OPENBC_")}
+        # No limit on a telemetry file: a flight's is wanted whole, and room is checked here.
+        # Older tools don't set this themselves, older programs don't read it.
+        env["OPENBC_TELEMETRY_MAX_MB"] = "0"
         if not job["draw"]:
             env["OPENBC_NO_DRAW"] = "64"
         elif job["runner"] == "check" and not self.config["show"]:

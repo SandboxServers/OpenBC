@@ -492,6 +492,7 @@ def test_host_held():
         w.config["server_pictures"] = 60
         assert w.environment(job)["OPENBC_HOST_PICTURES"] == "60"
         assert "OPENBC_HOST_PICTURES" not in w.environment({**job, "draw": False})
+        assert w.environment(job)["OPENBC_TELEMETRY_MAX_MB"] == "0", "no file is cut off"
     flown = {"runner": "scene", "speed": 1, "draw": True}
     games = {"alpha": 60.0, "beta": 60.0}
     assert scheduler.too_slow(flown, {"pictures": {**games, "server": 517.0}}) is None
