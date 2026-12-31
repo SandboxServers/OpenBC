@@ -557,6 +557,7 @@ def Pilot():
         Link()
         Told()
         Dialog()
+        DockWatch()
         Nones()
         Clock()
     except:
@@ -1695,6 +1696,30 @@ def DockState(pShip):
         "docked", pShip.IsDocked(), "shown", sShown)
 
 
+# From the press of the Dock button on: what is on the screen and whether the game's own
+# docking has counted itself done, written whenever either changes.
+g_sDockSeen = None
+
+
+def DockWatch():
+    global g_sDockSeen
+    if g_sDockSeen is None:
+        return
+    import sys
+    pShown = App.g_kSetManager.GetRenderedSet()
+    sShown = "-"
+    if pShown is not None and not App.IsNull(pShown):
+        sShown = pShown.GetName()
+    iDone = 0
+    pModule = sys.modules.get("AI.Compound.DockWithStarbase")
+    if pModule is not None:
+        iDone = pModule.__dict__.get("g_bPlayerDockedOnce", 0)
+    sNow = "%s %d" % (sShown, iDone)
+    if sNow != g_sDockSeen:
+        g_sDockSeen = sNow
+        Log("dockmark", "shown", sShown, "done", iDone)
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "tomenu":               # out of the server, to stay out
@@ -1719,6 +1744,9 @@ def Act(pShip, sWhat, lArgs):
             return "no button"
         if not pButton.IsEnabled():
             return "disabled"
+        global g_sDockSeen
+        g_sDockSeen = ""
+        DockWatch()
         pButton.SendActivationEvent()
         return "done"
     if sWhat == "dockstate":
