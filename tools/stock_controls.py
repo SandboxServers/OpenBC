@@ -1835,6 +1835,23 @@ def of_ship(key):
     return name if mark and what.split()[0] in ("hull", "shield", "system", "fallen") else None
 
 
+def another_fight(values, fired_at):
+    """The ships of which the first run of the original has a part or the hull hurt and ours
+    has not, or the other way round, where another run of the original went ours' way: the
+    original does both, so this pair's two runs had different fights and say nothing of
+    each other. Where no run of the original goes ours' way it stays a difference."""
+    out = set()
+    for key, (kind, value, _) in values[-1].items():
+        name = of_ship(key)
+        if not name or name in fired_at or kind not in ("hull", "system") or key not in values[0]:
+            continue
+        hurt = value < 100
+        if (values[0][key][1] < 100) != hurt \
+                and any(key in v and (v[key][1] < 100) == hurt for v in values[1:-1]):
+            out.add(name)
+    return out
+
+
 def near(value, original, untouched, tolerance):
     """Whether a measured value is the original's. The tolerance never takes in half of what
     happened, so a hit that is missing always shows."""
@@ -2356,6 +2373,7 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
     the ships and the evidence that is not there. within counts, by what was read, the
     readings on which the original's runs differ and ours is as one of them."""
     unread = set()      # ships whose condition was only ever read while they were under fire
+    apart = set()       # ships that had another fight in ours than in the original it pairs
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
         fired_at = under_fire(steps, players[i])
@@ -2431,8 +2449,14 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                     numbers[0].append(line)
             values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
+            for name in sorted(another_fight(values, fired_at) - apart):
+                apart.add(name)
+                evidence[1].append(f"insufficient evidence: {side}: {name} was hurt on one side "
+                                   "only, as the original is in some games: another fight")
             for key in dict.fromkeys(k for v in values for k in v):
                 name, mine = of_ship(key), values
+                if name in apart:
+                    continue
                 if name in fired_at:
                     unread.add(name)
                     continue
@@ -3029,6 +3053,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(told) - 1} runs of the original")
         if len(same) == 1:
             return refuse("the original's client did the other thing in every run")
+        if 0 not in same:
+            print(f"note: the original this run is paired with did the other thing and is left "
+                  f"out: {one}. What follows is ours against the other originals, not this "
+                  "pair; do not record it as the pair's")
         runs, names = [runs[i] for i in same], [names[i] for i in same]
         rules, done = [], set()
         for rule in scene["steps"]:
