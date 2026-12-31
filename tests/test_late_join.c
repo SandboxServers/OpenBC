@@ -3502,6 +3502,136 @@ TEST(a_wreck_without_room_is_not_removed_under_its_successor)
     ASSERT_EQ_INT(sent_then, 0);
 }
 
+/* --mend-first-switch. The system numbers the queue switches, 1 bit each way. */
+static int switches_queued(const bc_reliable_queue_t *q, const bc_ship_state_t *ship,
+                           const bc_ship_class_t *cls, const i8 *expected)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next) {
+        i32 id;
+        bool on;
+        if (e->data[5] != BC_OP_SUBSYS_STATUS ||
+            !bc_parse_system_switch(e->data + 5, 18, &id, &on)) continue;
+        for (int i = 0; i < cls->ser_list.count; i++)
+            if (ship->subsys_obj_id[cls->ser_list.entries[i].hp_index] == id &&
+                expected[i] == (on ? 1 : 0)) n++;
+    }
+    return n;
+}
+
+/* A new ship of this kind arrives from seat 1, with its shields off if asked. Returns
+ * how many of the switches its owner is told are those of its own message. */
+static int told_switches(int species, bool mend, bool shields_off, int *should, int *all)
+{
+    static bc_ship_state_t ship;
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    g_game_ended = false;
+    const int idx = bc_registry_find_ship_index(&g_registry, species);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    u8 msg[512];
+    const u8 number = (u8)bc_player_id_take(&g_player_ids, 1, 0);
+    bc_ship_init(&ship, cls, idx, bc_make_ship_id(0), 0, number);
+    bc_ship_assign_subsystem_ids(&ship, cls);
+    for (int i = 0; shields_off && i < cls->ser_list.count; i++)
+        ship.subsys_enabled[i] = false;
+    const int len = bc_ship_build_create(&ship, cls, &ship, true, "New",
+                                         g_system_table[g_system_index].key, msg,
+                                         sizeof(msg));
+    g_peers.peers[1].has_ship = false;
+    g_peers.peers[1].object_id = -1;
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    g_mend_first_switch = mend;
+    bc_handle_payload(1, msg, len);
+    g_mend_first_switch = false;
+
+    i8 expected[BC_SS_MAX_ENTRIES];
+    memset(expected, -1, sizeof(expected));
+    *should = 0;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        const char *type = e->child_count ? "" : cls->subsystems[e->hp_index].type;
+        if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) continue;
+        if (strcmp(type, "cloak") == 0) continue;            /* never told */
+        expected[i] = !shields_off;
+        (*should)++;
+    }
+    const bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
+    *all = 0;
+    for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+        if (e->data[5] == BC_OP_SUBSYS_STATUS) (*all)++;
+    return switches_queued(q, &g_peers.peers[1].ship, cls, expected);
+}
+
+/* Every ship a player can fly: told only when asked, and each switch as it already is. */
+TEST(a_new_ships_owner_is_told_its_switches_only_when_asked)
+{
+    int should, all, ships = 0;
+    for (int species = 1; species <= 45; species++) {
+        g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_registry, species);
+        if (!cls || cls->server_only) continue;
+        ships++;
+        ASSERT_EQ_INT(told_switches(species, false, false, &should, &all), 0);
+        ASSERT_EQ_INT(all, 0);
+        for (int off = 0; off < 2; off++) {
+            const int right = told_switches(species, true, off != 0, &should, &all);
+            if (right != should || all != should || should == 0)
+                printf("\n    species %d off %d: %d of %d right, %d told\n", species, off,
+                       right, should, all);
+            ASSERT(should > 0 && right == should && all == should);
+        }
+    }
+    ASSERT(ships >= 15);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    g_registry_loaded = false;
+}
+
+/* A switch its owner makes while ours are on the way is told back to it; another
+ * ship's system is not, and nothing is without the option. */
+TEST(an_early_switch_is_told_back)
+{
+    /* The cloak is not: it was never told, so ours cannot have undone it. A Bird of
+     * Prey's (species 6). */
+    int cloak_back = 0, told_should, told_all;
+    told_switches(6, true, false, &told_should, &told_all);
+    const bc_ship_class_t *bop = bc_registry_get_ship(&g_registry,
+                                                      g_peers.peers[1].class_index);
+    for (int i = 0; i < bop->subsystem_count; i++) {
+        if (strcmp(bop->subsystems[i].type, "cloak") != 0) continue;
+        bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
+        bc_reliable_clear(q);
+        u8 msg[32];
+        const int len = bc_build_system_switch(msg, sizeof(msg),
+                                               g_peers.peers[1].ship.subsys_obj_id[i], true);
+        bc_handle_payload(1, msg, len);
+        for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+            if (e->data[5] == BC_OP_SUBSYS_STATUS) cloak_back += 1;
+        bc_reliable_clear(q);
+        cloak_back += 100;
+    }
+    ASSERT_EQ_INT(cloak_back, 100);                     /* it has one, told nothing */
+    int should, all, back[3] = { 0 };
+    for (int k = 0; k < 3; k++) {
+        told_switches(1, k < 2, false, &should, &all);
+        bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
+        bc_reliable_clear(q);
+        u8 msg[32];
+        const int len = bc_build_system_switch(msg, sizeof(msg),
+                                               g_peers.peers[1].ship.subsys_obj_id[0] +
+                                                   (k == 1 ? 0x40000 : 0), false);
+        bc_handle_payload(1, msg, len);
+        for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+            if (e->data[5] == BC_OP_SUBSYS_STATUS) back[k]++;
+        bc_reliable_clear(q);
+    }
+    g_registry_loaded = false;
+    ASSERT_EQ_INT(back[0], 1);
+    ASSERT_EQ_INT(back[1], 0);
+    ASSERT_EQ_INT(back[2], 0);
+}
+
 /* Damage done by a player who has left counts when the ship dies, as the original's
  * script has it. */
 TEST(who_has_left_is_still_credited)
@@ -5511,4 +5641,6 @@ TEST_MAIN_BEGIN()
     RUN(a_docked_ship_is_repaired);
     RUN(captains_hold_fire_at_a_docking_ship);
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
+    RUN(a_new_ships_owner_is_told_its_switches_only_when_asked);
+    RUN(an_early_switch_is_told_back);
 TEST_MAIN_END()
