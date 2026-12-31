@@ -29,7 +29,7 @@ static i32 phaser_system(int slot)
 
 static bool can_be_aimed_at(i32 target_id)
 {
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->ship.object_id != target_id) continue;
         /* A dying ship is still aimed at: the original lets go of what is gone. */
@@ -46,7 +46,7 @@ static bool shows(int slot, i32 target_id)
 {
     const bc_peer_t *p = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
-    for (int i = 1; cls && i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; cls && i < bc_ship_slots(); i++) {
         const bc_peer_t *t = &g_peers.peers[i];
         if ((!t->has_ship && t->ship.dying_time <= 0.0f) || t->ship.object_id != target_id)
             continue;

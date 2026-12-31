@@ -50,6 +50,7 @@ static heard_t g_heard;
 static int g_count[256];                /* of each message, all guests together */
 static const bc_ship_class_t *g_cls;
 static bool g_base;                     /* the game with the starbase */
+static bool g_room;                     /* all slots for ships of no player are in use, and empty */
 static long g_step;
 
 static void say_game(int who, const u8 *payload, int len)
@@ -238,6 +239,7 @@ void test_loop_wait(void)
 {
     g_clock += STEP_MS;
     g_step++;
+    if (g_room) g_peers.more_ships = BC_MORE_SHIPS;
     for (int i = 0; i < 2; i++)
         if (g_step == 10 + 40 * i) join(i);
     if (g_base) starbase();
@@ -285,11 +287,11 @@ static int run_session(const char *out)
     return 0;
 }
 
-static bool the_same_twice(const char *game)
+static bool the_same_twice(const char *game, const char *again)
 {
     static u8 first[HEARD_BYTES], second[HEARD_BYTES];
     const bool ran = in_a_process(game, "stock_wire_1.bin") == 0 &&
-                     in_a_process(game, "stock_wire_2.bin") == 0;
+                     in_a_process(again, "stock_wire_2.bin") == 0;
     const long n = contents("stock_wire_1.bin", first, HEARD_BYTES);
     const long m = contents("stock_wire_2.bin", second, HEARD_BYTES);
     remove("stock_wire_1.bin");
@@ -297,19 +299,24 @@ static bool the_same_twice(const char *game)
     return ran && n > 20000 && same_bytes(first, n, second, m);
 }
 
-TEST(a_fight_is_told_the_same_twice) { ASSERT(the_same_twice("fight")); }
-TEST(a_starbase_round_is_told_the_same_twice) { ASSERT(the_same_twice("starbase")); }
+TEST(a_fight_is_told_the_same_twice) { ASSERT(the_same_twice("fight", "fight")); }
+TEST(a_starbase_round_is_told_the_same_twice) { ASSERT(the_same_twice("starbase", "starbase")); }
+TEST(room_for_more_ships_is_not_noticed_in_a_fight) { ASSERT(the_same_twice("fight", "fight+")); }
+TEST(nor_beside_a_starbase) { ASSERT(the_same_twice("starbase", "starbase+")); }
 
 int main(int argc, char **argv)
 {
     if (argc == 3) {
-        g_base = !strcmp(argv[1], "starbase");
+        g_base = !strncmp(argv[1], "starbase", 8);
+        g_room = strchr(argv[1], '+') != NULL;
         return run_session(argv[2]);
     }
     g_self = argv[0];
     printf("Running %s\n", __FILE__);
     RUN(a_fight_is_told_the_same_twice);
     RUN(a_starbase_round_is_told_the_same_twice);
+    RUN(room_for_more_ships_is_not_noticed_in_a_fight);
+    RUN(nor_beside_a_starbase);
     printf("%d/%d tests passed\n", test_pass, test_pass + test_fail);
     /* a filter that chose nothing has tested nothing */
     return test_fail || !(test_pass + test_fail) ? 1 : 0;

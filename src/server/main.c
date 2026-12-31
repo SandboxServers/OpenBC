@@ -1608,7 +1608,7 @@ int main(int argc, char **argv)
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
-                for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+                for (int i = 1; i < bc_ship_slots(); i++) {
                     bc_peer_t *p = &g_peers.peers[i];
                     if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
 

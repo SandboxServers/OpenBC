@@ -167,7 +167,10 @@
 #define BC_DEFAULT_SEATS           9       /* the server's own and eight */
 /* Ships in space: one per seat, and the one the server flies itself (server_ships.h). */
 #define BC_BASE_SLOT               BC_MAX_PLAYERS
-#define BC_SHIP_SLOTS              (BC_MAX_PLAYERS + 1)
+/* Past it is room for more that belong to no player. A stock game has none: how many slots
+ * are in use is bc_ship_slots() (server_state.h), and that is what is gone through. */
+#define BC_MORE_SHIPS              64
+#define BC_SHIP_SLOTS              (BC_BASE_SLOT + 1 + BC_MORE_SHIPS)
 /* MissionInit (0x35) tells the clients the player limit: 8, the original's menu
  * default, or the server's own where it takes more. */
 #define BC_MISSION_INIT_PLAYER_LIMIT 8
