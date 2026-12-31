@@ -2587,13 +2587,9 @@ void bc_lose_leaving_ship(int slot)
 static void tell_arrival(i32 ship_id, const char *region)
 {
     if (!region[0]) return;         /* past the table of other maps' regions */
-    u8 msg[9 + BC_MAP_NAME];
-    const i32 n = (i32)strlen(region) + 1;
-    msg[0] = BC_OP_ENTER_SET;
-    memcpy(msg + 1, &ship_id, 4);
-    memcpy(msg + 5, &n, 4);
-    memcpy(msg + 9, region, (size_t)n);
-    bc_send_to_all(msg, 9 + n, true);
+    u8 msg[10 + BC_MAP_NAME];
+    const int len = bc_build_enter_set(msg, sizeof(msg), ship_id, region);
+    if (len > 0) bc_send_to_all(msg, len, true);
 }
 
 /* With every map at once a warp often comes in through a planet: 44% of arrivals in
@@ -4120,7 +4116,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_ENTER_SET:
-        /* S->C only; clients should never send this (0 C->S in stock trace) */
+        /* Only a host writes this; a client's would move a ship it names. */
         LOG_WARN("game", "slot=%d sent EnterSet (S->C only, dropped)", peer_slot);
         break;
 

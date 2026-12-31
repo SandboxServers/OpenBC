@@ -92,7 +92,7 @@ int bc_build_destroy_obj(u8 *buf, int buf_size, i32 object_id);
 int bc_build_verify_object(u8 *buf, int buf_size, i32 object_id);
 
 /* EnterSet: [0x1F][objectID:i32][nameLength:i32][setName:ascii][null:u8]
- * Total: 10 + nameLength bytes. S->C only. */
+ * nameLength counts the null. Total: 9 + nameLength bytes. S->C only. */
 int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_name);
 
 /* Chat: [0x2C|0x2D][slot:u8][pad:3][len:u16][ascii...]

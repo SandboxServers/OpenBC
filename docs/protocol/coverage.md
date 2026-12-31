@@ -66,8 +66,10 @@ files.
 ## Unresolved
 
 - What `0x28` means is unknown.
-- `0x16` and `0x1F` appear in no recording of either server (their check pages, counted before warp was flown). Next experiment: change the collision
-  option at the original's menu, and fly a warp between systems, while recording.
+- `0x16` appears in no recording of either server (its check page). Next experiment: change the collision option at the
+  original's menu while recording.
+- `0x1F` is in one pair of tapped warp flights, alike on both ([format](../wire-formats/enter-set-wire-format.md)); its
+  checks still need their full pairs.
 - A `0x1E` request hasn't been seen in any recording; a scene that loses a ship's create would provoke one.
 
 ## Applies to

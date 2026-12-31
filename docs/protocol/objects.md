@@ -119,9 +119,9 @@ The server sends `0x1F` when a ship comes out of warp, to say where it came out:
 with every map at once, another map. It goes reliably to every player in the game, the one who warped included, for
 players' ships and computer captains alike. Nothing is sent for a place the server has no name for.
 
-A client's `0x1F` is dropped with a warning in the log. The server's source says the original's host sends this to
-everybody too; we have no recording that shows it (the last count, 2026-12-28, was made before warp was flown, see
-[RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md)).
+A client's `0x1F` is dropped with a warning in the log. The original's host sends the same to everybody, its
+[format](../wire-formats/enter-set-wire-format.md) included: one pair of recordings shows both sending it alike. The
+check still needs its full pairs, see [RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md).
 
 ## Checks
 
