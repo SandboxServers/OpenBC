@@ -8,6 +8,7 @@
 #include "openbc/log.h"
 #include "openbc/opcodes.h"
 #include "openbc/reliable.h"
+#include "openbc/telemetry.h"
 
 #include <string.h>
 
@@ -23,6 +24,21 @@ typedef struct {
 } guest_t;
 
 static guest_t g_guests[MAX_GUESTS];
+
+/* Who is being asked their name. A game says it some hundredths of a second after it has
+ * its number. */
+#define MAX_CALLERS       4
+#define CALL_LIMIT_MS     2000
+
+typedef struct {
+    bool      used;
+    bc_addr_t addr;
+    u32       key, said, since_ms;
+    u8        number;
+    bc_reliable_queue_t out;      /* becomes the seat's, if they get one */
+} caller_t;
+
+static caller_t g_callers[MAX_CALLERS];
 
 /* Messages below 0x32: [flags][number:u16][...]. */
 static bool is_reliable_system(const bc_transport_msg_t *m)
@@ -127,6 +143,125 @@ void bc_refuse_at_door(const bc_addr_t *from, u32 key, u8 reason)
     bc_outbox_flush(&packet, &g_socket, from);
 }
 
+static caller_t *find_caller(const bc_addr_t *addr)
+{
+    for (int i = 0; i < MAX_CALLERS; i++)
+        if (g_callers[i].used && bc_addr_equal(&g_callers[i].addr, addr))
+            return &g_callers[i];
+    return NULL;
+}
+
+static void forget_caller(caller_t *c)
+{
+    g_player_ids.held[c->number] = false;
+    bc_reliable_clear(&c->out);
+    memset(c, 0, sizeof(*c));
+}
+
+bool bc_door_ask_name(const bc_addr_t *from, u32 key, u32 said)
+{
+    caller_t *c = find_caller(from);
+    if (c && c->key == key) return true;       /* asked, and repeated until answered */
+    if (c) forget_caller(c);
+    c = NULL;
+    for (int i = 0; i < MAX_CALLERS; i++) {
+        /* One at a time from an address; another asks again in a second. */
+        if (g_callers[i].used && g_callers[i].addr.ip == from->ip) return true;
+        if (!g_callers[i].used && !c) c = &g_callers[i];
+    }
+    if (!c) return false;
+    const u32 now = bc_ms_now();
+    const u8 number = (u8)bc_player_id_hold(&g_player_ids, now);
+    if (!number) return false;
+    c->used = true;
+    c->addr = *from;
+    c->key = key;
+    c->said = said;
+    c->since_ms = now;
+    c->number = number;
+
+    const bc_reliable_entry_t *welcome =
+        bc_reliable_add(&c->out, BC_TRANSPORT_CONNECT, &c->number, 1, now);
+    bc_outbox_t packet;
+    bc_outbox_init(&packet);
+    bc_outbox_add_ack(&packet, 0, 0x02);
+    if (welcome) bc_outbox_add_message(&packet, welcome->data, welcome->len);
+    bc_outbox_flush(&packet, &g_socket, from);
+    LOG_DEBUG("net", "asking the name of who may be a player of ours coming back");
+    return true;
+}
+
+/* The seats are full and this caller is none of the silent ones: told so, under the
+ * number they have, and seen out like anybody refused. pkt: what they just sent. */
+static void refuse_caller(caller_t *c, const bc_packet_t *pkt)
+{
+    const bc_addr_t from = c->addr;
+    const u8 boot[2] = { BC_BOOT_SERVER_FULL, c->number };
+    g_stats.boots_full++;
+    TEL("player.refused", -1, TEL_S("why", "full"), TEL_N("seats", g_info.maxplayers));
+    LOG_WARN("net", "Server full: who was asked is not a player of ours coming back");
+
+    bc_outbox_t packet;
+    bc_outbox_init(&packet);
+    guest_t *g = new_guest(&from, c->key);
+    if (g) {
+        g->out = c->out;                /* the numbering goes on */
+        memset(&c->out, 0, sizeof(c->out));
+        if (pkt) take_in(pkt, &g->out, &packet);
+        const bc_reliable_entry_t *refusal =
+            bc_reliable_add(&g->out, BC_TRANSPORT_BOOT, boot, (int)sizeof(boot),
+                            bc_ms_now());
+        if (refusal) bc_outbox_add_message(&packet, refusal->data, refusal->len);
+    }
+    bc_outbox_flush(&packet, &g_socket, &from);
+    forget_caller(c);
+}
+
+bool bc_door_caller(const bc_addr_t *from, const bc_packet_t *pkt)
+{
+    caller_t *c = find_caller(from);
+    if (!c) return false;
+    const bc_transport_msg_t *named = NULL;
+    for (int i = 0; i < pkt->msg_count; i++) {
+        const bc_transport_msg_t *m = &pkt->msgs[i];
+        if (m->type == BC_TRANSPORT_CONNECT && bc_connect_key(m) != c->key) {
+            forget_caller(c);           /* started anew */
+            return false;
+        }
+        if (m->type == BC_TRANSPORT_KEEPALIVE && m->payload_len >= 8) named = m;
+    }
+    if (named) {
+        char name[BC_PLAYER_NAME_SIZE];
+        bc_identity_name(named->payload, named->payload_len, name);
+        if (name[0]) {
+            if (!bc_seat_caller(from, c->key, c->said, c->number, name, &c->out)) {
+                refuse_caller(c, pkt);
+                return true;
+            }
+            memset(c, 0, sizeof(*c));   /* the queue is the seat's now */
+            return false;
+        }
+    }
+    bc_outbox_t reply;
+    bc_outbox_init(&reply);
+    const bool goodbye = take_in(pkt, &c->out, &reply);
+    bc_outbox_flush(&reply, &g_socket, from);
+    if (goodbye) forget_caller(c);
+    return true;
+}
+
+void bc_door_hold_numbers(bc_player_ids_t *ids)
+{
+    for (int i = 0; i < MAX_CALLERS; i++)
+        if (g_callers[i].used) ids->held[g_callers[i].number] = true;
+}
+
+void bc_door_forget_callers(void)
+{
+    for (int i = 0; i < MAX_CALLERS; i++)
+        if (g_callers[i].used) forget_caller(&g_callers[i]);
+}
+
 void bc_remember_leaver(const bc_addr_t *addr, u32 key)
 {
     guest_t *g = new_guest(addr, key);
@@ -205,6 +340,18 @@ bool bc_door_goodbye(const bc_addr_t *from, const bc_packet_t *pkt)
 
 void bc_door_tick(u32 now_ms)
 {
+    for (int i = 0; i < MAX_CALLERS; i++) {
+        caller_t *c = &g_callers[i];
+        if (!c->used) continue;
+        if ((i32)(now_ms - c->since_ms) > CALL_LIMIT_MS) {
+            refuse_caller(c, NULL);     /* said no name */
+            continue;
+        }
+        bc_outbox_t packet;
+        bc_outbox_init(&packet);
+        if (bc_put_overdue(&c->out, &packet, now_ms) > 0)
+            bc_outbox_flush(&packet, &g_socket, &c->addr);
+    }
     for (int i = 0; i < MAX_GUESTS; i++) {
         guest_t *g = &g_guests[i];
         if (!g->used) continue;

@@ -1514,13 +1514,12 @@ void bc_keep_empty_server_open(void)
 
 /* What map is played and by what rules. A client that gets it again builds that map
  * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
-static int send_one_mission_init(int peer_slot, int system)
+static int send_one_mission_init(int peer_slot, int system, bool limit)
 {
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
-    /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
-    int time_limit = bc_rotation_on() || g_all_maps ? -1 : g_time_limit;
+    int time_limit = limit ? g_time_limit : -1;    /* see bc_rotation_clock() */
     if (bc_script_mission_on())
         return bc_script_mission_tell(peer_slot, system, total_slots, time_limit, end_time);
     int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
@@ -1534,12 +1533,13 @@ static int send_one_mission_init(int peer_slot, int system)
 
 /* With every map at once, a client gets them all and keeps each in its warp menu; the
  * last is where it starts. */
-static int send_mission_init(int peer_slot)
+static int send_mission_init(int peer_slot, bool clock)
 {
+    bc_rotation_clock(peer_slot, clock);
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !bc_rotation_leaves_out(system) &&
-            !send_one_mission_init(peer_slot, system)) return 0;
-    return send_one_mission_init(peer_slot, g_system_index);
+            !send_one_mission_init(peer_slot, system, false)) return 0;
+    return send_one_mission_init(peer_slot, g_system_index, clock);
 }
 
 /* Take every ship away and send the players back to the choice of ships. */
@@ -1582,7 +1582,7 @@ static void start_new_round(bool may_change_map)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
             if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i)) {
+                !send_mission_init(i, false)) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
@@ -1780,7 +1780,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
             return step_end ? damage : 0.0f;
         /* As a client marks a hit on the hull: twice the blast, half the damage. */
         if (hits.hull > 0.0f)
-            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f, hits.hull * 0.5f);
+            bc_holes_add(target_slot, hits.at, hits.radius * 2.0f,
+                         (hits.hull - hits.again) * 0.5f);
+        /* and the second hit of a lost system's share is a hole of its own */
+        if (hits.again > 0.0f)
+            bc_holes_add(target_slot, hits.at, hits.again_radius * 2.0f, hits.again * 0.5f);
     } else if (kind == WEAPON_TORPEDO)
         again = bc_combat_apply_torpedo(&target->ship, target_cls, damage, damage_radius,
                                         from_dir, local_hit);
@@ -2484,6 +2488,10 @@ static bool tell_no_place(int slot)
     return len > 0 && bc_queue_reliable(slot, chat, len);
 }
 
+/* How far from where it said it would arrive a game's first position out of warp can
+ * be. Its fly-in starts 700 short of there; 30 recorded arrivals stayed within 695. */
+#define FLY_IN_NEAR 1000.0f
+
 /* Called for every whole position a player's game sends of its ship. */
 static void lost_its_place(int slot, bool is_number)
 {
@@ -2697,6 +2705,17 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
+    /* Before the warp time, where to arrive: the exit point, three floats. */
+    bc_vec3_t exit;
+    memcpy(&exit.x, payload + len - 16, sizeof(exit.x));
+    memcpy(&exit.y, payload + len - 12, sizeof(exit.y));
+    memcpy(&exit.z, payload + len - 8, sizeof(exit.z));
+    if (isfinite(exit.x) && isfinite(exit.y) && isfinite(exit.z) &&
+        fabsf(exit.x) < BC_POS_LIMIT && fabsf(exit.y) < BC_POS_LIMIT &&
+        fabsf(exit.z) < BC_POS_LIMIT) {
+        peer->ship.warp_exit = exit;
+        peer->ship.warp_exit_given = true;
+    }
     LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
 }
 
@@ -2948,19 +2967,37 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             /* The server's copy flies after this, see bc_ship_follow_tick() */
             f32 time = su.game_time;
             if (!isfinite(time)) return;
+            /* Just out of warp its game says (0,0,0) for some seconds, or a slow one
+             * still where it was: the server flies the ship in itself until the game
+             * says a whole position where the fly-in can be. Offsets wait for that. */
+            const bool arriving = peer->ship.fly_left > 0.0f;
+            const bool nowhere = arriving &&
+                !((su.dirty & 0x01) &&
+                  (su.pos_x != 0.0f || su.pos_y != 0.0f || su.pos_z != 0.0f) &&
+                  bc_vec3_len(bc_vec3_sub((bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z },
+                                          peer->ship.warp_exit)) <= FLY_IN_NEAR);
             /* A whole position comes every second. If one is lost, the offsets that
              * follow start from about where the ship must have been. */
-            if (!(su.dirty & 0x01) && peer->ship.told.whole_time >= 0.0f &&
+            if (peer->ship.fly_left <= 0.0f &&
+                !(su.dirty & 0x01) && peer->ship.told.whole_time >= 0.0f &&
                 time - peer->ship.told.whole_time > 1.0f + WHOLE_POSITION_SLACK &&
                 time - peer->ship.told.guess_time > 1.0f + WHOLE_POSITION_SLACK) {
                 peer->ship.pos_ref = peer->ship.told.pos;
                 peer->ship.told.guess_time = time;
             }
-            if (su.dirty & 0x01) {
+            if (nowhere) {
+                /* nothing to take over */
+            } else if (su.dirty & 0x01) {
                 if (newer(&peer->ship.told.whole_time, time)) {
                     peer->ship.told.pos_time = time;
                     peer->ship.told.pos = (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z };
                     peer->ship.pos_ref = peer->ship.told.pos;
+                    /* Its game has it flying: from here on the copy is where it is. */
+                    if (peer->ship.fly_left > 0.0f) {
+                        peer->ship.fly_left = 0.0f;
+                        peer->ship.pos = peer->ship.told.pos;
+                        peer->ship.vel = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+                    }
                 }
             } else if ((su.dirty & 0x02) && newer(&peer->ship.told.pos_time, time)) {
                 /* Offset from the last absolute position, not from the last
@@ -3842,17 +3879,36 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
+        /* The original sends two bytes. A third other than a bot's is somebody
+         * playing with another program, which says so. */
+        const bool other = payload_len > 2 && payload[2] != 'B';
+        if (other && !peer->other_game) {
+            LOG_INFO("handshake", "slot=%d plays with another program than the original "
+                     "game (mark 0x%02X)", peer_slot, payload[2]);
+        }
+        peer->other_game = other;
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         if (!peer->captain) g_dedi_listed = false;
-        if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
+        if (first_join) bc_updates_player_ready(peer_slot);
+        /* As the original: every "ready" says again whether the game is on a modem */
+        bc_updates_player_modem(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
-        bc_mission_init_queued(peer_slot, send_mission_init(peer_slot));
-        if (first_join) bc_rotation_joined(peer_slot);
+        /* Where the map stays, one MissionInit of a connection starts the clock: the
+         * first that could be queued, which after a full queue is a later "ready". */
+        static bool clock_sent[BC_MAX_PLAYERS];
+        if (first_join) clock_sent[peer_slot] = false;
+        const bool clock = !bc_rotation_on() && !clock_sent[peer_slot];
+        const bool queued = send_mission_init(peer_slot, clock);
+        if (queued && clock) clock_sent[peer_slot] = true;
+        /* A clock once started runs on through a repeated "ready", which starts none. */
+        bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
+        bc_mission_init_queued(peer_slot, queued);
+        if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
@@ -4102,6 +4158,10 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     bc_log_packet_trace(&pkt, slot, "RECV");
     bc_stel_packet_in(slot, from, &pkt, len);
 
+    if (slot < 0) {
+        if (bc_door_caller(from, &pkt)) return;
+        slot = bc_peers_find(&g_peers, from);   /* their name may have seated them */
+    }
     if (slot < 0 && (bc_door_packet(from, &pkt) || bc_door_goodbye(from, &pkt))) return;
 
     /* Handle connection requests (direction 0xFF) */
@@ -4269,20 +4329,11 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             if (tmsg->payload_len >= 8) {
                 bc_peer_t *peer = &g_peers.peers[slot];
                 if (peer->name[0] == '\0') {
-                    const u8 *name_start = tmsg->payload + 8;
-                    int name_bytes = tmsg->payload_len - 8;
-                    int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
-                        u8 lo = name_start[k];
-                        u8 hi = name_start[k + 1];
-                        if (lo == 0 && hi == 0) break;
-                        peer->name[j++] = (char)(hi == 0 ? lo : '?');
-                    }
-                    peer->name[j] = '\0';
-                    if (j > 0) {
+                    bc_identity_name(tmsg->payload, tmsg->payload_len, peer->name);
+                    if (peer->name[0]) {
                         /* Before the name is compared with the others': the one who
                          * has it may be this player from before. */
-                        if (!bc_take_own_seat(slot)) continue;
+                        bc_take_own_seat(slot);
                         make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);

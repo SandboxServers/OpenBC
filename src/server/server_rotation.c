@@ -22,6 +22,7 @@ static int  g_queued;                   /* 0 = none */
 static int  g_drawn;                    /* the list's next, once asked for; 0 = none */
 static bool g_moved;                    /* the map was changed while running */
 static char g_data_dir[512];
+static bool g_no_clock[BC_MAX_PLAYERS];  /* see bc_rotation_clock() */
 
 static bool map_exists(int system)
 {
@@ -224,15 +225,30 @@ static float seconds_left(void)
     return g_round_end_time - g_game_time;
 }
 
-void bc_rotation_joined(int seat)
+void bc_rotation_clock(int seat, bool shown)
 {
-    float left = seconds_left();
-    if (!(bc_rotation_on() || g_all_maps) || left < 0.0f) return;
-    int minutes = (int)((left + 59.0f) / 60.0f);
+    if (seat > 0 && seat < BC_MAX_PLAYERS) g_no_clock[seat] = !shown;
+}
+
+void bc_rotation_say_left(int seat)
+{
+    const float left = seconds_left();
+    if (left < 0.0f) return;
+    const int minutes = (int)((left + 59.0f) / 60.0f);
     char line[64];
     snprintf(line, sizeof(line), "%d minute%s left in this round", minutes,
              minutes == 1 ? "" : "s");
     bc_server_say(seat, line);
+}
+
+/* To those in the game whose own clock does not show it. */
+static void say_time(const char *line)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        const bc_peer_t *p = &g_peers.peers[i];
+        if (i != BC_BASE_SLOT && g_no_clock[i] && p->state >= PEER_IN_GAME && !p->captain)
+            bc_server_say(i, line);
+    }
 }
 
 void bc_rotation_tick(void)
@@ -240,23 +256,21 @@ void bc_rotation_tick(void)
     static float before = -1.0f;
     static bool ended;
     float left = seconds_left();
-    if (bc_rotation_on() || g_all_maps) {
-        for (size_t i = 0; i < sizeof(WARN_MINUTES) / sizeof(WARN_MINUTES[0]); i++) {
-            float at = (float)WARN_MINUTES[i] * 60.0f;
-            /* Passed just now, in a round longer than that. */
-            if (WARN_MINUTES[i] >= g_time_limit || before <= at || left > at || left < 0.0f)
-                continue;
-            char line[64];
-            snprintf(line, sizeof(line), "%d minute%s left", WARN_MINUTES[i],
-                     WARN_MINUTES[i] == 1 ? "" : "s");
-            bc_server_say(0, line);
-        }
-        if (g_game_ended && !ended && !g_all_maps) {
-            char line[96];
-            snprintf(line, sizeof(line), "Round over. Next map: %s",
-                     g_system_table[bc_rotation_next()].name);
-            bc_server_say(0, line);
-        }
+    for (size_t i = 0; i < sizeof(WARN_MINUTES) / sizeof(WARN_MINUTES[0]); i++) {
+        float at = (float)WARN_MINUTES[i] * 60.0f;
+        /* Passed just now, in a round longer than that. */
+        if (WARN_MINUTES[i] >= g_time_limit || before <= at || left > at || left < 0.0f)
+            continue;
+        char line[64];
+        snprintf(line, sizeof(line), "%d minute%s left", WARN_MINUTES[i],
+                 WARN_MINUTES[i] == 1 ? "" : "s");
+        say_time(line);
+    }
+    if (bc_rotation_on() && g_game_ended && !ended && !g_all_maps) {
+        char line[96];
+        snprintf(line, sizeof(line), "Round over. Next map: %s",
+                 g_system_table[bc_rotation_next()].name);
+        bc_server_say(0, line);
     }
     before = left;
     ended = g_game_ended;

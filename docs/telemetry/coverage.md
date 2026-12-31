@@ -36,13 +36,14 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
-| src/server/server_door.c | todo | | refusals, goodbyes, waiting |
+| src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
 | src/server/server_console.c | todo | | what the owner typed, and whether it was done |
 | src/server/server_lab.c | todo | | the lab's orders, and whether each was done |
 | src/server/server_mode.c | none | what the mission is; the round's own events name it | |
 | src/server/server_random.c | none | random bytes for secrets, which are never told | |
+| src/server/shot_record.c | none | what a game has counted, kept by a hash of the address, which is never told; its folder's troubles go to the log | |
 | src/server/server_rcon.c | todo | | who connected, wrong secrets, orders |
 | src/server/server_rotation.c | todo | | which map came next |
 | src/server/server_scripts.c | told | which scripts were checked | |
@@ -70,6 +71,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
+| src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |
 | src/shared/game/ship_data.c | todo | | each class loaded, with its full health values |
 | src/shared/game/ship_power.c | todo | | each entry's draw and efficiency (engineering's change first) |
 | src/shared/game/ship_state.c | todo | | spawn, dying steps |

@@ -193,6 +193,7 @@ def gather(state, since, now=None):
         out[name] = {
             "system": scrub(info.get("system") or "?"), "cpus": info.get("cpus"),
             "paused": scrub(info.get("paused") or ""),
+            "held": info.get("held gb") or 0,
             "ago": int(now - (machine.get("heard") or 0)),
             "flying": sum(r["state"] == "leased" and r.get("worker") == name
                           for r in queue.values()),
@@ -254,7 +255,8 @@ def text(data):
     out = [f"Fleet report, the last {hours:g} h, written "
            f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(data['now']))}", "", usable(data), ""]
     for name, m in data["machines"].items():
-        out += [f"{name}: {m['system']}, {m['cpus']} threads",
+        out += [f"{name}: {m['system']}, {m['cpus']} threads"
+                + (f", holds {m['held']} GB of telemetry" if m.get("held") else ""),
                 f"  fights: {m['done']} done, {m['failed']} failed, {m['flying']} flying now;"
                 f" trusted: {', '.join(m['trusted']) or 'not yet'}",
                 f"  load: {summary(m['load'])}"]

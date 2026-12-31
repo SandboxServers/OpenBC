@@ -80,7 +80,8 @@ If the seat's last wreck is still burning, these wait until it has gone.
 
 ## Ready
 
-The client answers with `[2A][bit]`. The bit says it is on a modem; a modem player in a game of more than four gets
+The client answers with `[2A][bit]`. A third byte is OpenBC's own: the original sends none. `B` is openbc-bot; any
+other says the player's program is not the original game, which the server logs and shows in `players` as `other`. The bit says it is on a modem; a modem player in a game of more than four gets
 [state updates](state.md#rates) less often. The server answers, in this order:
 
 1. [Match settings](rounds.md#match-settings) (`0x35`)

@@ -611,7 +611,7 @@ def make_bot_jobs(tag, seeds, out, marks, builds, count=4, ships=("galaxy", "war
 
 
 def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours"),
-                    pin=None, owner=None, priority=0):
+                    pin=None, owner=None, priority=0, draw=False):
     """Records for the client checks: each of words ("seats race"), runs times a server,
     the two of a run on one machine. host ports asks Windows, so it flies on this PC."""
     records = []
@@ -622,7 +622,7 @@ def make_check_jobs(tag, words, runs, out, marks, build, servers=("stock", "ours
             for server in servers:
                 job = {"id": f"k{stamp}-{len(records)}", "runner": "check", "scene": "check",
                        "server": server, "other": "client", "speed": 1, "seed": 0,
-                       "minutes": 30, "switches": [], "draw": False, "tap": False,
+                       "minutes": 30, "switches": [], "draw": draw, "tap": False,
                        "link": {}, "session": 0, "mod": "", "mark": word,
                        "build": build.replace("/", "-"), **marks}
                 wire.check_job(job)
@@ -655,7 +655,7 @@ def client_checks(a):
             raise ValueError(f"{a.tools} has no {', '.join(missing)}")
         marks["tools"] = wire.Store(os.path.join(a.state, "store")).add(files)
     records = make_check_jobs(a.tag, a.words, a.runs, a.out, marks, a.build,
-                              a.servers.split(","), a.machine, a.owner, a.priority)
+                              a.servers.split(","), a.machine, a.owner, a.priority, a.drawn)
     hand_in(a.state, records)
     print(f"{len(records)} checks handed in")
     if a.wait:
@@ -821,14 +821,28 @@ def judge(runs, reference, speed=1):
             if verdict == group_judge.NO_COMPARISON and any(
                     "not the same" in x or "both servers" in x for x in said):
                 verdict = None      # not the machine's doing
+            short = verdict == group_judge.TOO_FEW or (
+                verdict == group_judge.NO_COMPARISON and any("no run to judge" in x for x in said))
+            if short and only_hosts_too_fast(found, said):
+                verdict = None      # nor is this: the original ran fast in every try
             verdicts.append(verdict and verdict == group_judge.MATCHED)
             # A new machine has no originals of its own: that it differs from this PC's
             # is what keeps it from being trusted.
             if verdict in (group_judge.DIFFERENT, group_judge.ELSEWHERE):
                 verdicts.append(group_judge.DIFFERENT)
-    if group_judge.DIFFERENT in verdicts:
+    if group_judge.DIFFERENT in verdicts or False in verdicts:     # one that failed decides
         return lines, False
     return lines, None if None in verdicts else all(verdicts)
+
+
+def only_hosts_too_fast(found, said):
+    """Whether a group is short of its runs for nothing but originals' servers that ran too
+    fast to count: enough came back, and every one the grader left out is such a run. A run
+    the machine was too slow for, and one that did not fly, still count against it."""
+    left = [x for x in found if any(line.startswith(f"left out: {x}: ") for line in said)]
+    fast = [x for x in left if str(wire.read_json(os.path.join(x, "run.json"), {}).get(
+        "spoiled", "")).startswith(wire.TOO_FAST)]
+    return bool(left) and fast == left and len(found) >= grader_of_groups().LEAST
 
 
 def campaign(args):
@@ -924,10 +938,25 @@ def qualify(args):
                             why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
-        queue = wait(args.state, [r["job"]["id"] for r in records])
+        ends = {r["job"]["id"]: r["job"]["id"] for r in records}
+        while True:
+            queue = wait(args.state, list(ends.values()))
+            # A run whose original server went too fast says nothing of the machine: the
+            # scheduler hands the job in again, and that one is waited for in its place.
+            again = {}
+            for first, last in ends.items():
+                done = queue[last]
+                if str(done.get("slow") or "").startswith(wire.TOO_FAST):
+                    base = done.get("slow of", last)
+                    new = f"{base}-s{done.get('slow again', 0) + 1}"
+                    if new in queue:
+                        again[first] = new
+            if not again:
+                break
+            ends.update(again)
         runs = {}
         for r in records:
-            done = queue[r["job"]["id"]]
+            done = queue[ends[r["job"]["id"]]]
             # A run that did not fly the first time is what the machine did: a later try
             # that did is not put in its place.
             if done.get("folders"):
@@ -1028,6 +1057,7 @@ def status(state):
                  else "")
               + f", flies {len(flies)}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
+              + (f", holds {info['held gb']} GB of telemetry" if info.get("held gb") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
     for s in wire.read_json(os.path.join(state, "status.json"), {}).get("stuck", []):
@@ -1122,6 +1152,7 @@ def main(argv=None):
             arg("--servers", default="stock,ours"),
             arg("--tools", help="a tree whose tools/ have the checks"),
             arg("--owner"), arg("--priority", type=int, default=0), arg("--machine"),
+            arg("--drawn", action="store_true", help="with pictures; else they draw nothing"),
             arg("--wait", action="store_true"))
     command("bots", state, *flown, arg("tag"),
             arg("--seeds", required=True, help="as 1-12: a fight each"),

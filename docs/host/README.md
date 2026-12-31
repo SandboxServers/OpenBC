@@ -24,6 +24,7 @@ Your friends need no setup. Send them [Join a server](../play/join-a-server.md).
 | change the name, game mode or limits | [Configure your server](configure.md) |
 | plan an evening with more players | [Run a community game night](match-night.md) |
 | have it start with a Linux PC | [Run the server as a service](run-as-a-service.md) |
+| run it in containers, with Docker | [In containers](#in-containers-with-docker) |
 | have it start when you sign in to Windows | [Start on Windows sign-in](windows-sign-in.md) |
 | run two servers on one PC | [Run independent servers on one machine](instances.md) |
 | understand what the server tells you | [Read the log](read-the-log.md) |
@@ -44,5 +45,21 @@ Your friends need no setup. Send them [Join a server](../play/join-a-server.md).
 | tell us about a fault | [Report a bug](report-a-bug.md) |
 
 To build the program yourself, or to try macOS, see [Build from source](build-from-source.md).
+
+## In containers, with Docker
+
+Docker runs each game server in a sealed box of its own on a Linux computer. The server keeps running by itself and is
+started again if it stops answering. It runs with few rights, apart from your other programs.
+
+1. Install Docker with its Compose plugin, and get a copy of OpenBC.
+2. Until you change it, only that computer itself can reach the servers. Before others can, give the servers your own
+   names in `compose.yaml` and set `OPENBC_BIND=<the computer's address>` in the file
+   `deploy/dedicated-server/.env`. For the public server
+   lists, also set `OPENBC_PUBLIC=yes` there.
+3. Make the secrets as the folder's README shows, then, in `deploy/dedicated-server`, run `sh build.sh main` and
+   `sh update.sh <tag>` with the name that `build.sh` printed. Forward each server's UDP port on your router.
+
+These containers haven't yet been tried with a stock game. Everything else about them is in the folder's
+[README](../../deploy/dedicated-server/README.md).
 
 *Applies to the main branch (there are no releases yet), on Windows and Linux.*

@@ -162,7 +162,8 @@ static bool cmd_players(const to_t *to, char *args)
         if (peer->state < PEER_WAITING) continue;
         char shown[sizeof(peer->name)];
         shown_name(peer, shown, sizeof(shown));
-        say(to, "%s %s", peer->captain ? "captain" : "player", shown);
+        say(to, "%s %s", peer->captain ? "captain" : peer->other_game ? "other" : "player",
+            shown);
     }
     return true;
 }

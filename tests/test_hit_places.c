@@ -739,6 +739,19 @@ static void folder(const char *path)
 }
 
 /* A grid of 8 by 4 by 2, so 32 cells a layer */
+/* The files every ship of a set of data has, with nothing in them. */
+static void ship_without_systems(int i)
+{
+    static const struct { const char *file, *text; } EMPTY[] = {
+        { "subsystems", "[]" }, { "serialization", "[]" }, { "power", "{}" },
+    };
+    char path[128];
+    for (int k = 0; k < 3; k++) {
+        snprintf(path, sizeof(path), "build/hulls/ships/h%d/%s.json", i, EMPTY[k].file);
+        put(path, EMPTY[k].text);
+    }
+}
+
 TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
 {
     static const struct { const char *cells, *key, *layers; bool loads; } HULLS[] = {
@@ -765,6 +778,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/ship.json", i);
         snprintf(text, sizeof(text), "{\"name\":\"h%d\",\"species_id\":%d}", i, i + 1);
         put(path, text);
+        ship_without_systems(i);
         snprintf(path, sizeof(path), "build/hulls/ships/h%d/hull.json", i);
         snprintf(text, sizeof(text), "{\"low\":[-1,-2,-1],\"high\":[1,2,1],"
                  "\"cells\":[%s],\"%s\":[%s]}", HULLS[i].cells, HULLS[i].key,
@@ -784,7 +798,7 @@ TEST(a_hull_loads_packed_as_from_digits_and_a_broken_one_is_refused)
     ASSERT_EQ_INT(reg.ships[1].hull.filled[3], 0x80);
 }
 
-/* A file that is there and cannot be used fails the load; one that is not there does not. */
+/* A file that cannot be used fails the load, and so does one that is not there. */
 TEST(a_data_file_that_cannot_be_read_fails_the_load)
 {
     folder("build");
@@ -794,14 +808,16 @@ TEST(a_data_file_that_cannot_be_read_fails_the_load)
     put("build/unread/manifest.json", "{\"ships\":[\"a\"]}");
     put("build/unread/ships/a/ship.json", "{\"name\":\"a\",\"species_id\":1}");
     static bc_game_registry_t reg;
-    remove("build/unread/ships/a/serialization.json");     /* left by a run that stopped here */
+    put("build/unread/ships/a/subsystems.json", "[]");
+    put("build/unread/ships/a/power.json", "{}");
+    put("build/unread/ships/a/serialization.json", "[]");
     ASSERT(bc_registry_load_dir(&reg, "build/unread"));
     put("build/unread/ships/a/serialization.json", "[{\"part\":");
     ASSERT(!bc_registry_load_dir(&reg, "build/unread"));
     put("build/unread/ships/a/serialization.json", "");
     ASSERT(!bc_registry_load_dir(&reg, "build/unread"));
     remove("build/unread/ships/a/serialization.json");
-    ASSERT(bc_registry_load_dir(&reg, "build/unread"));
+    ASSERT(!bc_registry_load_dir(&reg, "build/unread"));
 }
 
 TEST_MAIN_BEGIN()

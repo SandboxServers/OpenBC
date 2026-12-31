@@ -1082,7 +1082,8 @@ def make(game_dir, out, mode="Mission1", jobs=1):
         scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)
     listing = os.path.join(out, "manifest.json")
     with open(listing, encoding="utf-8") as f:
-        scrape_bc.write_json(listing, {**json.load(f), "timings": seconds})
+        scrape_bc.write_json(listing, {**json.load(f), "timings": seconds,
+                                       **scrape_bc.listed_maps(out)})
     scrape_bc.write_json(os.path.join(out, "hashes.json"), checked)
 
     tell.say(f"Ships: {len(ships)} of {len(counted.ships)}, projectiles: {len(projectiles)} "

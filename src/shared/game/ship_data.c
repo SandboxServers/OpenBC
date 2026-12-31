@@ -826,6 +826,10 @@ bool bc_registry_load(bc_game_registry_t *reg, const char *path)
     load_timings(reg, json_get(root, "timings"));
     json_free(root);
     if (s_over || s_unread) return false;
+    if (reg->ship_count == 0) {
+        fprintf(stderr, "ship_data: %s has no ships\n", path);
+        return false;
+    }
     reg->loaded = true;
     return true;
 }
@@ -871,6 +875,52 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->damage_falloff_multiplier = 1.0f;
 }
 
+/* What the data lists and does not have. All of it is named at once, up to here. */
+#define MISSING_NAMED 20
+
+static void look_for(const char *dir, const char *folder, const char *name,
+                     const char *file, int *missing)
+{
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s/%s%s", dir, folder, name, file);
+    FILE *f = fopen(path, "rb");
+    if (f) { fclose(f); return; }
+    if (++*missing <= MISSING_NAMED)
+        fprintf(stderr, "ship_data: %s is listed and cannot be read\n", path);
+}
+
+/* A server that started without one of them would play a smaller game than the data
+ * says, and nobody would be told. A hull's shape alone may be left out. */
+static bool all_there(const char *dir, const json_value_t *manifest)
+{
+    static const struct { const char *list, *folder, *file[4]; } LISTS[] = {
+        { "ships", "ships", { "/ship.json", "/subsystems.json", "/serialization.json",
+                              "/power.json" } },
+        { "projectiles", "projectiles", { ".json" } },
+        { "maps", "maps", { ".json" } },
+        { "gamemodes", "gamemodes", { ".json" } },
+    };
+    int missing = 0;
+    for (size_t l = 0; l < sizeof(LISTS) / sizeof(LISTS[0]); l++) {
+        const json_value_t *list = json_get(manifest, LISTS[l].list);
+        if (!list || list->type != JSON_ARRAY) continue;
+        for (size_t i = 0; i < json_array_len(list); i++) {
+            const char *name = json_string(json_array_get(list, i));
+            if (!name) {
+                if (++missing <= MISSING_NAMED)
+                    fprintf(stderr, "ship_data: %s/manifest.json: entry %d of \"%s\" is no "
+                            "name\n", dir, (int)i + 1, LISTS[l].list);
+                continue;
+            }
+            for (int k = 0; k < 4 && LISTS[l].file[k]; k++)
+                look_for(dir, LISTS[l].folder, name, LISTS[l].file[k], &missing);
+        }
+    }
+    if (missing > MISSING_NAMED)
+        fprintf(stderr, "ship_data: and %d more\n", missing - MISSING_NAMED);
+    return missing == 0;
+}
+
 bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
 {
     bc_registry_free(reg);
@@ -882,6 +932,13 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     snprintf(manifest_path, sizeof(manifest_path), "%s/manifest.json", dir);
     json_value_t *manifest = json_open(manifest_path);
     if (!manifest) return false;
+    if (!all_there(dir, manifest)) {
+        json_free(manifest);
+        return false;
+    }
+
+    const char *version = json_string(json_get(manifest, "version"));
+    reg->modded = version && strcmp(version, "modded") == 0;  /* as tools/mod_data.py says */
 
     /* --- Ships --- */
     json_value_t *ships_arr = json_get(manifest, "ships");
@@ -913,8 +970,10 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
             json_value_t *subs_arr = json_open(path);
             if (subs_arr && subs_arr->type == JSON_ARRAY) {
                 load_subsystems(ship, subs_arr);
-                json_free(subs_arr);
+            } else if (subs_arr) {
+                unread(path, "no list of systems");
             }
+            json_free(subs_arr);
 
             finish_geometry(ship);
     finish_tubes(ship);

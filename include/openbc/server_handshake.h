@@ -4,6 +4,8 @@
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/transport.h"
+#include "openbc/reliable.h"
+#include "openbc/peer.h"
 
 /* Handle a new connection request from a client. key: see bc_connect_key(). */
 void bc_handle_connect(const bc_addr_t *from, u32 key);
@@ -15,16 +17,25 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain);
  * taken to be gone. */
 #define BC_REPLACE_SILENT_MS 15000
 
-/* A player's connect, with the address it says it has. Ours: if a seat from the same
- * sender and the same said address, under another key, has been silent for
- * BC_REPLACE_SILENT_MS, it leaves first, as any player does: the longest silent, if
- * several. A seat that is talking is never touched. */
+/* A player's connect, with the address it says it has. Ours: a seat from the same sender
+ * and the same said address, under another key, silent for BC_REPLACE_SILENT_MS, leaves
+ * when who connects says its name (bc_take_own_seat). On a full server the name is
+ * asked for first, without a seat. A seat that is talking is never touched. */
 void bc_handle_connect_said(const bc_addr_t *from, u32 key, bool captain, u32 said);
 
-/* A first name is here: if a silent seat of the same computer has it, that player leaves
- * and this one takes their place. false: this one was seated beyond the limit for that,
- * the name is another, and they are sent away. */
-bool bc_take_own_seat(int slot);
+/* A first name is here: if a silent seat of the same computer has it, that player leaves,
+ * as any player does, and nobody is one player twice. */
+void bc_take_own_seat(int slot);
+
+/* The name in a first name message (type 0x00 without its first two bytes), "" if none. */
+void bc_identity_name(const u8 *body, int len, char name[BC_PLAYER_NAME_SIZE]);
+
+/* One who was asked their name at the door of a full server has said it (server_door.h).
+ * A silent seat of theirs under that name leaves, and they are seated under the number
+ * they were given, asked: what has been sent to them so far, which becomes the seat's.
+ * False if there is no seat for them; then nothing is changed. */
+bool bc_seat_caller(const bc_addr_t *from, u32 key, u32 said, u8 number,
+                    const char *name, bc_reliable_queue_t *asked);
 
 /* Begin to ask a connected client about its files. */
 void bc_start_checksums(int slot);
@@ -80,6 +91,10 @@ void bc_shot_over(const u8 *payload, int len);
  * for a game that was not restarted still has its own. */
 void bc_shots_join(int slot);
 void bc_shots_leave(int slot);
+
+/* Keep what the games in play have counted, now and then: a server may go without
+ * their leaving. */
+void bc_shots_save(void);
 
 /* Record who a player is, from their identity message (type 0x00 without its
  * first two bytes), or from their address if body is NULL.  The first time,

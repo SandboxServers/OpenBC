@@ -82,13 +82,14 @@ const out = (href, text) => /^https:\/\/github\.com\//.test(href) ? `<a href="${
 
 /* ---- what each level says when it is the innermost one that is open ---- */
 // How many of the closed ones still hold, and as of when.
-function holdWords(t, cells) {
+function holdWords(t, cells, whole) {         // whole: on the page that has today's count above it
   const closed = cells.filter(c => CLOSED.includes(c[2])), n = s => closed.filter(c => c[8] === s).length, still = n('Final') + n('Prefinal');
   if (!t.held || !closed.length) return '';
+  if (whole && !me.public && S.standing?.on) return `<p class="dim">Which squares have to be shown again is as of ${esc(t.held.date)}; the panel above has today’s count.</p>`;
   return `<p class="words"><b>${still} of the ${closed.length} closed checks still hold${still === 1 && closed.length === 1 ? 's' : ''}.</b>${n('To renew') ? ` The other ${n('To renew')} passed once, but have to be shown again: code they rest on has changed, or the proof can't be confirmed on it. That doesn't mean they are wrong.` : ''}${n('Different') ? ` In ${n('Different')} a later flight disagreed.` : ''}</p><p class="dim">Looked at on ${esc(t.held.date)}, for version ${out(`${repoUrl()}/commit/${t.held.commit}`, t.held.commit)}. Later changes are not in it.</p>`;
 }
 function goalCore(t) {
-  return holdWords(t, t.cells) + legend() + S.records.milestones.map(m => group(to([m.id]), `${esc(MILE[m.id]?.[0] || m.title)}`, `${MILE[m.id]?.[1] || (t.done_when[m.id] || '') + '.'}`, t.cells.filter(c => c[1] === m.id))).join('');
+  return holdWords(t, t.cells, true) + legend() + S.records.milestones.map(m => group(to([m.id]), `${esc(MILE[m.id]?.[0] || m.title)}`, `${MILE[m.id]?.[1] || (t.done_when[m.id] || '') + '.'}`, t.cells.filter(c => c[1] === m.id))).join('');
 }
 function mileCore(t, id) {
   const cells = t.cells.filter(c => c[1] === id), areas = [...new Set(cells.map(c => c[5]))];

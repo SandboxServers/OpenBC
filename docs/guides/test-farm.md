@@ -99,6 +99,11 @@ nothing.
 While a root's drive has less than `min_free_lab_gb` free (`min_free_disk_gb` if unsaid),
 the worker takes no new flight or session and says so; what flies ends as planned.
 
+Server telemetry over 1 GB does not travel with a recording: it is moved, never cut, to
+`held/<job>` on the drive the flight was recorded on. It counts in what a flight of that kind
+takes there, `farm.py status` says how much each machine holds, and nothing ever clears it:
+that is for somebody to move or keep.
+
 `caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
 machine to fewer flights at once without touching it; it is read at every poll.
 
@@ -258,6 +263,16 @@ about 28 MB a seat). Cached files are unwritable, and are read again against the
 at start and every `check_hours` while nothing flies; one that changed is fetched again. A
 disk without hard links is refused. Recordings are removed once the scheduler has them; a
 worker takes no more jobs while more than `max_results_gb` wait.
+
+**A drawn machine whose original server runs too fast.** `"server_pictures": 60` in
+`worker.json` has the original's server alone draw into nothing at 60 pictures a second in
+the machine's drawn flights (the worker reads it when it starts). On one laptop the server
+ran at 1,200 to 3,500 and shields often read high; held to 60 they did not. A flight's
+`run.json` says what was asked (`host pictures asked`) and what the server ran at
+(`pictures`, `server`); any drawn flight above 517 does not count and is flown again. The
+link was observed, not forced: the stand-in that holds a pace cannot run faster than about
+510. A qualifying run that stays above 517 in every try leaves the
+machine unjudged, its trust as it was.
 
 ## This PC as a worker
 

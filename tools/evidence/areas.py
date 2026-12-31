@@ -30,6 +30,7 @@ FILES = {
     'src/server/server_admin.c': [NOTHING],     # what an owner types; the original has nothing like it
     'src/server/server_rcon.c': [NOTHING],      # only with --rcon
     'src/server/server_random.c': [NOTHING],
+    'src/server/shot_record.c': [NOTHING],      # our own counting; the original has none
     'src/server/server_rotation.c': [NOTHING],  # only with --maps, but for bc_rotation_name_map
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
@@ -61,6 +62,7 @@ FILES = {
     'src/shared/game/hull.c': ['hits', 'collision'],
     'src/shared/game/movement.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
+    'src/shared/game/script_order.c': ['join'],
     'src/shared/game/ship_power.c': ['power'],
     'src/shared/game/ship_state.c': ['ships'],
     'src/shared/game/torpedo_tracker.c': ['torpedo'],

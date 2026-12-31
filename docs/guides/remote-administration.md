@@ -40,7 +40,7 @@ no answer. It needs Python 3 and nothing else.
 | Command | What it does |
 |---|---|
 | `status` | Build, time up, map, seats taken, round, tick times |
-| `players` | One line each: `player NAME` or `captain NAME` |
+| `players` | One line each: `player NAME`, `captain NAME`, or `other NAME` for a player whose program says it is not the original game |
 | `say TEXT` | A chat line to everybody in the game |
 | `tell NAME TEXT` | A chat line to one player |
 | `kick NAME` | Throws a player or a captain out |

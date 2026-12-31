@@ -46,6 +46,9 @@ SWITCHES = {"clear-wreck": "OPENBC_CLEAR_WRECK", "pilot-trace": "OPENBC_PILOT_TR
 MARK = re.compile(r"[a-z0-9][a-z0-9_-]{0,31} [0-9]{1,3} [0-9a-f]{8}")   # scenes.name_of
 BUNDLES = ("programs", "tools", "game")
 
+# how a run is marked whose original server ran too fast to count (scheduler.too_slow)
+TOO_FAST = "original server too fast"
+
 
 def private(address):
     try:
@@ -588,7 +591,7 @@ def check_job(job):
             raise ValueError("not a job for bot_fight.py")
     elif job["runner"] == "check":
         if job["scene"] != "check" or not CHECK.fullmatch(job["mark"]) or job["speed"] != 1 \
-                or job["draw"] or job["tap"] or job["link"] or job["switches"]:
+                or job["tap"] or job["link"] or job["switches"]:
             raise ValueError("not a job for a client check")
     elif job["runner"] == "world":
         if job["scene"] not in WORLD or job["mark"] or job["speed"] != 1 or job["tap"] \

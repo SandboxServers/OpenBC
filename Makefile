@@ -59,7 +59,7 @@ CHECKSUM_SRC := src/shared/checksum/string_hash.c src/shared/checksum/file_hash.
 PROTOCOL_SRC := src/shared/protocol/cipher.c src/shared/protocol/buffer.c src/shared/protocol/opcodes.c src/shared/protocol/handshake.c src/shared/protocol/game_events.c src/shared/protocol/game_builders.c src/shared/protocol/client_transport.c src/shared/protocol/client_fix.c
 SERVER_NET_SRC := src/server/network/net.c src/server/network/peer.c src/server/network/transport.c src/server/network/gamespy.c src/server/network/reliable.c src/server/network/inbox.c src/server/network/master.c src/server/network/access.c
 JSON_SRC     := src/shared/json/json_parse.c src/shared/text/nearest.c
-GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c
+GAME_SRC     := src/shared/game/ship_data.c src/shared/game/ship_state.c src/shared/game/ship_power.c src/shared/game/movement.c src/shared/game/combat.c src/shared/game/hull.c src/shared/game/collision.c src/shared/game/tractor.c src/shared/game/torpedo_tracker.c src/shared/game/track.c src/shared/game/world.c src/shared/game/viewer_update.c src/shared/game/script_order.c
 MANIFEST_SRC := tools/manifest.c
 TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
@@ -72,7 +72,7 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_script_game.c src/server/server_script_mission.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c src/server/server_script_mission.c \
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
@@ -303,11 +303,14 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
+# Starts the server program itself, on broken data
+$(BUILD)/tests/test_server_start$(EXE): | $(BUILD)/openbc-server$(EXE)
+
 # The server runs the bot program in this one
 $(BUILD)/tests/test_captains$(EXE): | $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-bot$(EXE)
 
 # The server's own code again
-$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_map_ships$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_rcon$(EXE) $(BUILD)/tests/test_send$(EXE) $(BUILD)/tests/test_captain_secret$(EXE) $(BUILD)/tests/test_server_scripts$(EXE) $(BUILD)/tests/test_track_wrecks$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_late_join$(EXE) $(BUILD)/tests/test_relay_shapes$(EXE) $(BUILD)/tests/test_console$(EXE) $(BUILD)/tests/test_rcon$(EXE) $(BUILD)/tests/test_send$(EXE) $(BUILD)/tests/test_captain_secret$(EXE) $(BUILD)/tests/test_server_scripts$(EXE) $(BUILD)/tests/test_track_wrecks$(EXE) $(BUILD)/tests/test_shot_record$(EXE) $(BUILD)/tests/test_map_ships$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(LIB_OBJ) $(filter-out $(BUILD)/src/server/main.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
@@ -326,7 +329,7 @@ $(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
 	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
 $(TICKS)/net.o: src/server/network/net.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv recv_counted,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at open_server close send recv recv_counted,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
 
 # Which ship a hit is for is the server's own to say: the test links the server.

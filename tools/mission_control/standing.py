@@ -1,0 +1,173 @@
+"""What the closed checks are worth today: whether each still holds on main's newest build, how
+many can be renewed by a flight that needs nobody, and what changed each day.
+
+A check is closed on one build. When code it rests on changes, tools/evidence calls it old: not wrong,
+but not confirmed either. That reckoning takes minutes, so it runs in a process of its own, at low
+priority, when main has moved, and its last answer is kept. New and reopened checks are read from the
+history of the tables; renewed ones only from the answers kept here, so not from before the first."""
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+from . import records
+from .repo import run
+
+LOW = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+STANDS = {'holds', 'ground'}
+ITSELF = {'test', 'our test', 'audit', 'source'}       # shown anew by every run of the tests, or read from the source
+AGAIN = 1800                                            # at most this often, however fast main moves
+MAIN = 'origin/main'
+INPUTS = ('renewals.tsv', 'proven-scenes', 'undrawn-scenes', 'drawn-flies')     # of the shared folder: what the reckoning reads beside git
+
+
+def day(at):
+    return time.strftime('%Y-%m-%d', time.localtime(at))
+
+
+def split(rows):
+    """Every check once, by where it stands in the tables."""
+    out = {'closed': [], 'partly': [], 'different': [], 'open': [], 'approved': []}
+    for r in rows:
+        s = r['status']
+        out['closed' if s in records.CLOSED else 'different' if s == 'Different' else 'open' if s == 'Open' else 'partly'].append(r['id'])
+        if s == 'Deviation':
+            out['approved'].append(r['id'])
+    return out
+
+
+def way(check, jobs):
+    """How an old result can be shown again: 'alone' when a scene that needs no other tool renews all of it,
+    'screen' when such a scene has to be drawn, 'proof' when flying it without a picture is not proven to be
+    the same yet, None when no such way is on record."""
+    mine = [j for j in jobs if check['id'] in j['checks']]
+    named = {j['scene'] for j in mine}
+    parts = [str(e.get('scene') or '').split(' ')[0] for e in check.get('renew') or []]
+    if not mine or any(j.get('also needs') for j in mine) or any(p not in named for p in parts):
+        return None
+    return 'screen' if any(j['drawn'] for j in mine) else 'proof' if any('proof' in (j.get('waits') or '') for j in mine) else 'alone'
+
+
+def reckon(report):
+    """What tools/evidence says, one short entry for each check."""
+    t = report['targets'][0]
+    return {'commit': t['target'], 'made': report['made'],
+            'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
+                                 'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
+                       for c in t['checks']}}
+
+
+def by_day(tables, stood, today, days=10):
+    """tables: [(day, ids closed)] of every change of the records, oldest first; stood: {day: {closed check: stands}},
+    as last reckoned that day. Every change counts, also one taken back the same day. -> newest first;
+    renewed and grew_old are None where the reckoning before it is not known."""
+    empty, told, ever, was = {'new': 0, 'again': 0, 'reopened': 0, 'net': 0, 'renewed': None, 'grew_old': None}, {}, set(), set()
+    for d, closed in tables:
+        r = told.setdefault(d, {'day': d, **empty})
+        r['new'] += len(closed - ever)
+        r['again'] += len((closed & ever) - was)
+        r['reopened'] += len(was - closed)
+        r['net'] += len(closed) - len(was)
+        ever, was = ever | closed, closed
+    marks = sorted(stood)
+    for before, d in zip(marks, marks[1:]):
+        a, b = stood[before], stood[d]
+        r = told.setdefault(d, {'day': d, **empty})
+        r['renewed'] = sum(k in a and not a[k] and v for k, v in b.items())
+        r['grew_old'] = sum(k in a and a[k] and not v for k, v in b.items())
+    told.setdefault(today, {'day': today, **empty})
+    return sorted(told.values(), key=lambda r: r['day'], reverse=True)[:days]
+
+
+class Standing:
+    def __init__(self, config, ask=None):
+        self.config, self.ask = config, ask or self.evidence
+        self.path = os.path.join(config.state, 'standing.json')
+        self.tables, self.lock, self.busy, self.error, self.tried = {}, threading.Lock(), False, None, 0
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                self.kept = json.load(f)
+        except (OSError, ValueError):
+            self.kept = {'now': None, 'days': {}}
+
+    def evidence(self):
+        folder = os.path.join(self.config.state, 'evidence')
+        os.makedirs(folder, exist_ok=True)
+        out = os.path.join(folder, 'holds.json')
+        done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', MAIN, '--records', MAIN,
+                               '--shared', self.config.shared, '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,
+                              errors='replace', timeout=3000, creationflags=LOW)
+        if done.returncode:
+            raise RuntimeError((done.stderr.strip().splitlines() or ['failed'])[-1][:200])
+        with open(out, encoding='utf-8') as f:
+            return json.load(f)
+
+    def inputs(self):
+        """The state of the files a renewal is written to: they change without main moving."""
+        out = []
+        for name in INPUTS:
+            try:
+                s = os.stat(os.path.join(self.config.shared, name))
+                out.append([name, s.st_size, s.st_mtime_ns])
+            except OSError:
+                out.append([name, None, None])
+        return out
+
+    def make(self):
+        try:
+            inputs = self.inputs()                              # before it is asked: what comes meanwhile is asked for again
+            got = dict(reckon(self.ask()), inputs=inputs)
+            days = dict(self.kept['days'], **{day(got['made']): {k: c['stands'] for k, c in got['checks'].items() if c['closed']}})
+            kept = {'now': got, 'days': {d: days[d] for d in sorted(days)[-30:]}}
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(self.path + '.new', 'w', encoding='utf-8') as f:
+                json.dump(kept, f)
+            os.replace(self.path + '.new', self.path)
+            self.kept, self.error = kept, None
+        except Exception as e:
+            self.error = f'{type(e).__name__}: {e}'[:200]
+        finally:
+            self.busy = False
+
+    def fresh(self, commit, now):
+        with self.lock:
+            had = self.kept['now'] or {}
+            if self.busy or now - self.tried < AGAIN or (had.get('commit') == commit and had.get('inputs') == self.inputs()):
+                return
+            self.busy, self.tried = True, now
+        threading.Thread(target=self.make, daemon=True).start()
+
+    def changes(self):
+        """[(day, the checks closed)] at every commit of main that changed the tables, oldest first."""
+        out = []
+        for line in run(['git', 'log', MAIN, '--first-parent', '--reverse', '--format=%H %ct', '--', records.PATH], self.config.repo).splitlines():
+            commit, at = line.split()
+            if commit not in self.tables:
+                try:
+                    rows = records.parse(run(['git', 'show', f'{commit}:{records.PATH}'], self.config.repo))
+                    self.tables[commit] = {r['id'] for r in rows if r['status'] in records.CLOSED}
+                except (subprocess.CalledProcessError, KeyError):
+                    continue
+            out.append((day(int(at)), self.tables[commit]))
+        return out
+
+    def look(self):
+        now = time.time()
+        commit = run(['git', 'rev-parse', MAIN], self.config.repo).strip()
+        rows = records.parse(run(['git', 'show', f'{MAIN}:{records.PATH}'], self.config.repo))
+        self.fresh(commit, now)
+        at, s, stood = self.kept['now'], split(rows), self.kept['days']
+        if at and at['commit'] == commit and stood:             # main has not moved since: so it stands today too
+            stood = {**stood, day(now): stood[max(stood)]}
+        out = {'checks': len(rows), 'commit': commit[:8], 'making': self.busy, 'failed': self.error,
+               **{k: len(v) for k, v in s.items()}, 'days': by_day(self.changes(), stood, day(now)), 'on': None}
+        if at:
+            got = at['checks']
+            old = [k for k in s['closed'] if k in got and not got[k]['stands']]
+            out['on'] = {'commit': at['commit'][:8], 'made': at['made'], 'backed': sum(k in got and got[k]['stands'] for k in s['closed']),
+                         'waiting': len(old), 'unsaid': sum(k not in got for k in s['closed']), 'old': old,
+                         'itself': sum(k in got and got[k]['way'] == 'itself' for k in s['closed']),
+                         **{w: sorted(k for k in old if got[k]['way'] == w) for w in ('alone', 'screen', 'proof')}}
+        return out

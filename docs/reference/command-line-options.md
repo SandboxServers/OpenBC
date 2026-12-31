@@ -51,7 +51,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
 | `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
-| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the server tells the time left in chat. Not in the original. |
+| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the players' own clock shows the time left. Not in the original. |
 | `--no-all-maps` | on | Only the one map. It's there to overrule `all_maps = true` in the settings file. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
@@ -64,6 +64,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
 | `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from within 60 units (about 10 km) are always heard, and the player is told once that the rest are silent. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
+| `--shot-record <folder>` | none | A folder that several servers on one machine share, so that [what a player's game has counted](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle) goes with them from one server to the next. Addresses are in it only as a keyed hash, and entries are dropped after 8 hours. About one restarted game in 17 is taken for the one before it: its player then hears fewer distant shots than needed until they restart once more (with `--torpedo-fix`, a player without the file may also be warned early). Use a local disk only, never a network folder: a server reads it while handling a join. Also `shot_record` under `[game]` in the settings file. |
+| `--shot-record-key-file <path>` | none | The key the addresses in that folder are hashed with: 16 to 256 bytes (line ends at its end don't count), the same for every server, kept outside the folder. Without it a server makes a key in the folder; then whoever can read the folder can work the addresses out, which is fine only where one user of one machine owns it all. A named file that can't be read or is too short keeps that server out of the folder. The server says at start which key it uses. Also `shot_record_key_file` under `[game]`. |
 | `--torpedo-fix` | off | Offers stock clients OpenBC's own small script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Their game asks them first, and a player who says Cancel gets in on the next try without it. |
 | `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |
@@ -179,6 +181,7 @@ that isn't an option, or a bad value, stops the program.
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
 | `--game-dir <path>` | none | Takes the answers from an installed game's files instead. |
+| `--fix <have/take/refuse>` | `have` | What the bot says when the server asks about its own file for players (`--torpedo-fix`): `have` it, `take` it when it's sent, or `refuse` it and leave. |
 | `--from <address>` | the PC's own | Own address of the first bot. The next bots count up from it. The original server takes one player from each address. |
 | `--duration <sec>` | until you stop it | Leaves after this long, 1 to 86400. |
 | `--track <path>` | off | Records every ship as the bots are told of it. |
@@ -214,6 +217,7 @@ In the game's chat, any player can type `stop`, `circle`, `ram`, `come` or `atta
 | `OPENBC_TELEMETRY_TAGS` | Tags, used when no `--telemetry-tag` is given. |
 | `OPENBC_TELEMETRY_SPOOL` | File for rows the store doesn't take. |
 | `OPENBC_TELEMETRY_KEEP_FREE_MB` | Disk space to leave free, in MB. 1024 if unset. |
+| `OPENBC_TELEMETRY_MAX_MB` | The most a telemetry file grows to, in MB. 4096 if unset, 0 for no limit. |
 | `OPENBC_TELEMETRY_PLAIN_PASSWORD` | Set to 1 to send the password, unencrypted, to another PC. |
 | `OPENBC_LAB_WARN_AT` | For the project's test lab: the shot counts of the two torpedo warnings, as `4,8`. Read only with `--no-master`. |
 

@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "event_message.h"
+#include "openbc/script_order.h"
 #include "openbc/tick.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
@@ -173,6 +174,39 @@ TEST(a_warp_takes_the_ship_to_another_place)
     for (int i = 0; i + 9 <= heard->first->len; i++)
         if (memcmp(heard->first->data + i, "\x08" "Albirea1", 9) == 0) at = i;
     ASSERT(at > 0);
+
+    /* Whoever asks or joins while its game still says (0,0,0) is given it on its way
+     * in, and then where it was to arrive. */
+    p->ship.told.pos = p->ship.pos_ref = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    const bc_vec3_t exit = { -51.0f, -86.0f, -30.0f };
+    memcpy(msg + 18 + n, &exit, sizeof(exit));
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT(bc_world_step(1, 9.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    ASSERT(p->ship.pos.x == exit.x);
+    ASSERT(p->ship.pos.y < exit.y - 600.0f);
+    ASSERT(p->ship.speed > 300.0f);
+    ASSERT(bc_world_step(1, 1.0f));
+    ASSERT(p->ship.pos.y > exit.y - 400.0f && p->ship.pos.y < exit.y - 300.0f);
+    ASSERT(bc_world_step(1, 2.0f));
+    ASSERT(p->ship.pos.y == exit.y);
+    ASSERT(p->ship.told.pos.y == exit.y);
+    /* A position of (0,0,0), or one far from the fly-in as of a game still where it
+     * was, is not taken; the first one near is, and the server flies it no longer. */
+    u8 update[] = { BC_OP_STATE_UPDATE, 0, 0, 0, 0, 0, 0, 0, 0, 0x01,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    memcpy(update + 1, &p->ship.object_id, 4);
+    f32 when = 100.0f;
+    const bc_vec3_t said[] = { { 0.0f, 0.0f, 0.0f }, { 5000.0f, 4000.0f, 0.0f },
+                               { -51.0f, -500.0f, -30.0f } };
+    for (int i = 0; i < 3; i++) {
+        when += 1.0f;
+        memcpy(update + 5, &when, 4);
+        memcpy(update + 10, &said[i], sizeof(said[i]));
+        bc_handle_payload(1, update, sizeof(update));
+        ASSERT((p->ship.fly_left > 0.0f) == (i < 2));
+        ASSERT(p->ship.pos.y == (i < 2 ? exit.y : -500.0f));
+    }
 
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
@@ -675,6 +709,76 @@ TEST(a_lost_mission_init_keeps_leaver_notices_back)
     ASSERT_EQ_INT(leaver_notices(3, number), 0);
 }
 
+/* The time limit of the last MissionInit queued for a seat; -1 none queued. */
+static int limit_queued(int slot)
+{
+    int limit = -1;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        for (int at = 0; at + 4 <= e->len; at++)
+            if (e->data[at] == BC_MSG_MISSION_INIT) { limit = e->data[at + 3]; break; }
+    return limit;
+}
+
+/* Where the map stays, a "ready" that found no room leaves the clock for the next one;
+ * after that one, none starts it again. */
+TEST(the_clock_is_kept_for_a_ready_that_finds_room)
+{
+    const u8 word[2] = { 0x2C, 0 };
+    const int before = g_time_limit;
+    seat_3_loading();
+    g_time_limit = 20;
+    bc_peer_t *p = &g_peers.peers[3];
+    while (bc_reliable_add(&p->reliable_out, BC_TRANSPORT_RELIABLE, word, 2, bc_ms_now())) {}
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* finds no room */
+    bc_reliable_clear(&p->reliable_out);
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(limit_queued(3), 20);
+    bc_reliable_clear(&p->reliable_out);
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(limit_queued(3), 255);
+    g_time_limit = before;
+}
+
+/* Whether a chat line with this text waits for a seat. */
+static bool line_queued(int slot, const char *text)
+{
+    const int n = (int)strlen(text);
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        for (int at = 0; at + n <= e->len; at++)
+            if (!memcmp(e->data + at, text, (size_t)n)) return true;
+    return false;
+}
+
+/* The minutes left are told in the chat only to who has no clock: a repeated "ready"
+ * takes nobody's clock away. */
+TEST(a_repeated_ready_leaves_the_clock_shown)
+{
+    const int before = g_time_limit;
+    const f32 end = g_round_end_time;
+    seat_3_loading();
+    g_time_limit = 20;
+    bc_peer_t *p = &g_peers.peers[3];
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bool told[2];
+    for (int i = 0; i < 2; i++) {
+        if (i == 1) bc_rotation_clock(3, false);
+        bc_reliable_clear(&p->reliable_out);
+        g_round_end_time = g_game_time + 301.0f;
+        bc_rotation_tick();
+        g_round_end_time = g_game_time + 299.0f;
+        bc_rotation_tick();
+        told[i] = line_queued(3, "5 minutes left");
+    }
+    bc_reliable_clear(&p->reliable_out);
+    g_time_limit = before;
+    g_round_end_time = end;
+    ASSERT(!told[0]);
+    ASSERT(told[1]);
+}
+
 /* No room for MissionInit, or for the notice itself: the notice waits on. */
 TEST(a_leaver_notice_waits_where_there_was_no_room)
 {
@@ -726,7 +830,7 @@ TEST(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in)
         bc_handle_peer_disconnect(seat, false);
     }
     ASSERT(!twice);
-    ASSERT(in > 90 && in < BC_LAST_PLAYER_ID);
+    ASSERT(in > 80 && in < BC_FIRST_CALLER_ID);
     for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].system_out);
     bc_handle_peer_disconnect(3, false);                    /* the last to wait goes */
     const bc_addr_t late = { .ip = 0x0400007F, .port = 9 };
@@ -3598,7 +3702,7 @@ static void a_watcher_and_a_leaver(void)
         p->state = PEER_IN_GAME;
         p->has_ship = true;
         p->spawn_len = 0;
-        bc_updates_player_ready(i, false);
+        bc_updates_player_ready(i);
     }
     bc_handle_peer_disconnect(1, false);
 }
@@ -4562,7 +4666,63 @@ TEST(without_every_map_only_the_originals_two_seconds_hold)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* The players' numbers in the score messages seat 2 is sent, in their order. */
+static int scores_sent(i32 *numbers, int most)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_send_late_join_state(2, true);
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e && n < most; e = e->next) {
+        const u8 *msg = e->data + 5;
+        if (msg[0] != BC_MSG_SCORE) continue;
+        numbers[n++] = (i32)(msg[1] | msg[2] << 8 | msg[3] << 16 | (u32)msg[4] << 24);
+    }
+    bc_reliable_clear(q);
+    return n;
+}
+
+/* The order the original's script walks its dictionary in (JOIN-08): not the order of
+ * joining, and for players who left and came with higher numbers not simply backwards. */
+TEST(the_scores_go_in_the_order_of_the_originals_script)
+{
+    one_ship();
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    for (int i = 1; i <= 4; i++) {
+        bc_player_id_take(&g_player_ids, i, 0);             /* 2, 3, 4, 5 */
+        g_peers.peers[i].state = PEER_IN_GAME;
+    }
+    i32 got[8];
+    ASSERT_EQ(scores_sent(got, 8), 4);
+    ASSERT(got[0] == 5 && got[1] == 4 && got[2] == 3 && got[3] == 2);
+
+    g_peers.peers[3].state = g_peers.peers[4].state = PEER_EMPTY;
+    g_player_ids.of_slot[3] = g_player_ids.of_slot[4] = 0;
+    g_gone_scores[9].listed = true;                         /* one who has left */
+    ASSERT_EQ(scores_sent(got, 8), 3);
+    ASSERT(got[0] == 3 && got[1] == 2 && got[2] == 9);
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+
+    /* Sent so by original servers in recorded games. */
+    i32 two[] = { 2, 4 };
+    bc_script_score_order(two, 2);
+    ASSERT(two[0] == 2 && two[1] == 4);
+    i32 eight[] = { 2, 3, 4, 5, 6, 7, 8, 9 };
+    bc_script_score_order(eight, 8);
+    for (int i = 0; i < 8; i++) ASSERT_EQ(eight[i], 9 - i);
+    i32 seven[] = { 0, 2, 3, 4, 5, 6, 8 };
+    static const i32 walked[] = { 8, 6, 5, 4, 3, 2, 0 };
+    bc_script_score_order(seven, 7);
+    ASSERT(memcmp(seven, walked, sizeof(walked)) == 0);
+
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    ASSERT(teams[0] == 1 && teams[1] == 0);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(a_captain_in_warp_holds_up_no_round);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
@@ -4598,6 +4758,8 @@ TEST_MAIN_BEGIN()
     RUN(a_given_up_introduction_is_made_again_before_the_announcement);
     RUN(a_lost_mission_init_keeps_leaver_notices_back);
     RUN(a_leaver_notice_waits_where_there_was_no_room);
+    RUN(the_clock_is_kept_for_a_ready_that_finds_room);
+    RUN(a_repeated_ready_leaves_the_clock_shown);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);

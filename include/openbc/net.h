@@ -36,6 +36,11 @@ bool bc_socket_open(bc_socket_t *sock, u16 port);
 /* The same on one of this computer's addresses, in network byte order. */
 bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port);
 
+/* The same, for the port a server is found at: nobody else gets it, on any address.
+ * Windows would otherwise let a socket on every address open beside another program's on
+ * one address, which then takes what is sent there; Linux and macOS refuse that anyway. */
+bool bc_socket_open_server(bc_socket_t *sock, u32 ip, u16 port);
+
 /* Close a socket */
 void bc_socket_close(bc_socket_t *sock);
 

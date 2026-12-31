@@ -49,6 +49,14 @@ typedef struct {
     } list[BOT_MAX_ANSWERS];
 } bot_answers_t;
 
+/* What the bot's game answers when the host asks about its own file for players
+ * (openbc/client_fix.h). A bot runs no game scripts: nothing is written to disk. */
+typedef enum {
+    BOT_FIX_HAVE,       /* it has the file already */
+    BOT_FIX_TAKE,       /* it lacks it, and its player says yes to the box */
+    BOT_FIX_REFUSE      /* it lacks it, and its player says no: the game leaves */
+} bot_fix_t;
+
 typedef void (*bot_message_fn)(void *ctx, const u8 *payload, int len);
 
 typedef struct {
@@ -56,6 +64,8 @@ typedef struct {
     char name[32];
     const bot_answers_t *answers;     /* file check answers, or NULL */
     const char *game_dir;             /* folder to hash instead, or NULL */
+    bot_fix_t   fix;
+    bool        has_fix;              /* taken; as a game's disk, kept for joining again */
     u32 from_ip;                      /* own address to use, 0 = any */
     u32 say_key;                      /* for connect_key, 0 = one of its own */
     const char *password;             /* said with the connect, or NULL; ASCII */

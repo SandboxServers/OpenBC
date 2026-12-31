@@ -9,6 +9,7 @@
 #include "openbc/access.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/shot_record.h"
 #include "openbc/server_door.h"
 #include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
@@ -199,9 +200,15 @@ static void usage(const char *prog)
         "                     Once a game has had n shots that used up its count, only\n"
         "                     shots aimed at it or fired within 60 units are heard, and\n"
         "                     its player is told so, once.\n"
-        "                     These and its own still use it up. A game that used up\n"
-        "                     its count at another address, or before the server was\n"
-        "                     started, is not known\n");
+        "                     These and its own still use it up. A game that comes back\n"
+        "                     has its count; one that was restarted starts again\n"
+        "  --shot-record <dir>  A folder that several servers share, so that a game's\n"
+        "                     count goes with it from one to the next. Local disk\n"
+        "                     only, never a network folder; addresses are in it only\n"
+        "                     as a keyed hash\n"
+        "  --shot-record-key-file <path>  The key for that hash, 16 to 256 bytes, the\n"
+        "                     same for every server. Without it a key is kept in the\n"
+        "                     folder, where whoever can read the records can read it\n");
     fprintf(stderr,
         "  --no-fresh-music   Do not have stock clients start their combat music afresh\n"
         "                     at each new ship. As the original, and a player who keeps\n"
@@ -307,6 +314,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
     { "--named-shots-after", true },
+    { "--shot-record", true },
+    { "--shot-record-key-file", true },
     { "--no-checksum", false },
     { "--log-flood-cap", false },
     { "--no-friendly-fire", false },
@@ -555,6 +564,8 @@ int main(int argc, char **argv)
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
+    const char *shot_record = g_server_cfg.shot_record;
+    const char *shot_record_key = g_server_cfg.shot_record_key_file;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -697,6 +708,10 @@ int main(int argc, char **argv)
             g_torpedo_fix = true;
         } else if (strcmp(argv[i], "--no-torpedo-fix") == 0) {
             g_torpedo_fix = false;
+        } else if (strcmp(argv[i], "--shot-record") == 0 && i + 1 < argc) {
+            shot_record = argv[++i];
+        } else if (strcmp(argv[i], "--shot-record-key-file") == 0 && i + 1 < argc) {
+            shot_record_key = argv[++i];
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {
@@ -984,12 +999,6 @@ int main(int argc, char **argv)
     }
 
     const bool no_list = !g_manifest_loaded && !g_no_checksum;
-    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
-        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
-        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
-        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
-        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* Load ship data registry for server-authoritative damage.
      * Accepts both a versioned directory (contains manifest.json) and a
@@ -1194,6 +1203,11 @@ int main(int argc, char **argv)
         }
     } else if (unknown_scripts)
         LOG_WARN("init", "--allow-unknown-scripts does nothing without --scripts");
+    if (scripts_path || g_registry.modded) {
+        bc_first_answer_ms = BC_FIRST_ANSWER_MODDED_MS;
+        LOG_INFO("init", "A mod: a player who joins has %u s for the first answer",
+                 (unsigned)(bc_first_answer_ms / 1000));
+    }
 
     if (!g_system_table[g_system_index].key) {
         LOG_ERROR("init", "There is no map %d", g_system_index);
@@ -1226,11 +1240,19 @@ int main(int argc, char **argv)
     if (captains > 0 && !system_given && bc_rotation_start())
         LOG_INFO("init", "The first map is drawn from the list: %d, %s", g_system_index,
                  g_info.system);
+    /* Here, so that it names the map that is played. */
+    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
+        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
+        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
+        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     g_team_mode = bc_mode()->teams;
     if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
         LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");
 
+    bc_shot_record_open(shot_record, shot_record_key);
     if (track_path && !bc_track_open(track_path)) {
         LOG_ERROR("init", "Cannot write track file: %s", track_path);
         bc_log_shutdown();
@@ -1258,7 +1280,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
+    if (!bc_socket_open_server(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
         bc_log_shutdown();
@@ -1587,7 +1609,8 @@ int main(int argc, char **argv)
                 /* Timeout stale peers (skip slot 0 = dedi) */
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     if (g_peers.peers[i].state == PEER_EMPTY) continue;
-                    if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
+                    if (now - g_peers.peers[i].last_recv_time >
+                        bc_peer_silence_limit_ms(&g_peers.peers[i])) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
@@ -1822,6 +1845,11 @@ int main(int argc, char **argv)
                 bc_resend_overdue(i, now);
             }
             bc_door_tick(now);
+            static u32 shots_saved;
+            if (now - shots_saved >= 5000) {
+                shots_saved = now;
+                bc_shots_save();
+            }
             if (bc_captains_tick(now))
                 for (int i = 1; i < BC_MAX_PLAYERS; i++)
                     if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
@@ -1889,6 +1917,7 @@ int main(int argc, char **argv)
     /* What is written stays queued until the players have been told: they come first. */
     u32 leaving = bc_ms_now();
     LOG_INFO("shutdown", "Shutting down...");
+    bc_shots_save();
 
     /* Shut down modules before network teardown (shutdown callbacks may
      * fire events or send messages that need the network layer alive). */

@@ -64,7 +64,10 @@ What goes to a store is packed (zstd, level 1). So is a file whose name ends in 
 Files from before, `.lz4`, are read as well. If a packed file cannot be written, nothing more is told to it, and the program says so on stderr (not in the server's log file:
 its own thread says it, so that the game never waits for it). A file with something else than
 zstd frames in it gets none added. The same when the disk has less
-than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`); nothing is ever deleted.
+than 1024 MB left (`OPENBC_TELEMETRY_KEEP_FREE_MB`), and when the file has reached 4096 MB
+(`OPENBC_TELEMETRY_MAX_MB`, 0 for no limit), counting what was in it before; nothing is
+ever deleted. A full server writes several GB an hour, most of it a row for every message:
+name a new file, or raise the limit, to keep more. The lab's runners set no limit.
 
 When rows go to a store that does not answer, they are written to the file named in
 `OPENBC_TELEMETRY_SPOOL` (packed, one file for each program), if that is set, and the store

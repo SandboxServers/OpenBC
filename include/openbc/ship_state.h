@@ -47,6 +47,12 @@ typedef struct {
     /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
      * The original's warp engines keep it invincible until then. */
     f32        arriving;         /* seconds */
+    /* Where its game said it would arrive, in the 0x10 that began the warp */
+    bc_vec3_t  warp_exit;
+    bool       warp_exit_given;
+    /* From the arrival: seconds in which the server flies the copy in itself and takes
+     * (0,0,0) from its game for no position. 0: no such time. */
+    f32        fly_left;
     /* With every map at once: how long at most no planet or star takes it, DIFF-30 */
     f32        bodies_spare;     /* seconds left, 0 = they do */
 
@@ -237,17 +243,5 @@ void bc_ship_assign_subsystem_ids(bc_ship_state_t *ship,
 
 /* No system of such a ship has a number further above the ship's own than this. */
 int bc_ship_last_part(const bc_ship_class_t *cls);
-
-/* Serialize ship state into an ObjectCreateTeam ship blob.
- * Returns bytes written, or -1 on error. */
-int bc_ship_serialize(const bc_ship_state_t *ship,
-                      const bc_ship_class_t *cls,
-                      u8 *buf, int buf_size);
-
-/* Build a complete ObjectCreateTeam packet (opcode 0x03 + blob).
- * Returns bytes written, or -1 on error. */
-int bc_ship_build_create_packet(const bc_ship_state_t *ship,
-                                const bc_ship_class_t *cls,
-                                u8 *buf, int buf_size);
 
 #endif /* OPENBC_SHIP_STATE_H */

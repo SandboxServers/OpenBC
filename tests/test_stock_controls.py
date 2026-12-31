@@ -900,7 +900,10 @@ def play(name):
         words = rule["do"].split()
         if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
-        elif words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]:
+        elif words[0] == "leave" and words[1] not in NUMBERS:
+            pass
+        elif (words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]) \
+                and words[-1] in NUMBERS:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:
@@ -1545,6 +1548,41 @@ def test_orders_name_one_system():
                 assert len(words) == 4, f"{name}: {step['do']}"
 
 
+def test_watch_join():
+    """Pictures while joining: only those that differ are kept, until the game flies."""
+    class Window:
+        minimize, shots = True, iter([None, b"menu", b"menu", b"loading", b"space"])
+
+        def bring_up(self):
+            pass
+
+        def photograph(self, path):
+            data = next(self.shots)
+            if data:
+                with open(path, "wb") as f:
+                    f.write(data)
+            return bool(data)
+
+    class Game:
+        window, looks = Window(), 0
+        process = type("P", (), {"poll": lambda self: None})()
+        lines = [["0", "1", "told", "Loading..."]]
+
+        def in_state(self, name):
+            assert name == "flying", name
+            self.looks += 1
+            return self.looks == 5
+
+    with tempfile.TemporaryDirectory() as folder:
+        assert stock_controls.watch_join(Game(), folder, "joining", 60)
+        with open(os.path.join(folder, "joining.tsv"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        assert [x.split("\t")[0] for x in lines] == \
+            ["joining-000.png", "joining-001.png", "joining-002.png"], lines
+        assert lines[0].endswith("told Loading...")
+        assert len([x for x in os.listdir(folder) if x.endswith(".png")]) == 3
+
+
 def main():
     # A hundred scenes and the cases take minutes in a row
     with ProcessPoolExecutor(4) as together:
@@ -1566,6 +1604,7 @@ def checks(verdicts, by_scene):
         print("ok  " if got == want else f"FAIL ({got} instead of {want})", name)
 
     test_shared_addresses()
+    test_watch_join()
     test_a_later_order_that_fails()
     test_a_scene_that_fails_takes_its_later_orders_back()
     test_an_answer_is_waited_for_reading_each_line_once()
