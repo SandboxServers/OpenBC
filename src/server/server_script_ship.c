@@ -17,6 +17,7 @@ void bc_script_ships_clear(bool in_play)
     memset(g_script_ships, 0, sizeof(g_script_ships));
     g_in_play = in_play;
 }
+bool bc_script_ships_in_play(void) { return g_in_play; }
 void bc_script_ships_hold(py_vm *vm)
 {
     for (int i = 0; i < BC_SCRIPT_SHIPS; i++)
@@ -99,6 +100,11 @@ FN(ship_put)
     if (g_in_play && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, *to);
     return py_none();
 }
+FN(ship_attach)                                     /* what looks at who is near it */
+{
+    WITH_SHIP;
+    return n && !bc_script_near_attach(vm, arg[0], s->id) ? nothing() : py_none();
+}
 static py_val ship_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -106,10 +112,11 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "GetNetPlayerID", ship_player }, { "IsPlayerShip", ship_is_players },
         { "GetRadius", ship_radius }, { "IsDying", ship_dying }, { "IsDead", no },
         { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },
-        { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
+        { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
         { "SetAI", no_answer }, { "CallNextHandler", no_answer },
     };
-    return FIND(LIST);
+    const py_val v = FIND(LIST);
+    return v.kind ? v : bc_script_parts_attr(vm, self, name);
 }
 static const py_type SHIP = { "ShipClass", ship_attr };
 
@@ -270,11 +277,30 @@ FN(group_from_module)
     return bc_script_group_of(v) ? v : py_none();
 }
 
+/* The set doesn't matter: there is one. */
+FN(find_by_name) { IDLE; return bc_script_a_ship(vm, n > 1 ? bc_script_ship_named(py_text(arg[1])) : NULL); }
+FN(find_by_id) { IDLE; return bc_script_a_ship(vm, bc_script_ship_by_id(whole(arg, n, 1))); }
+FN(find_any)
+{
+    IDLE;
+    const i32 id = whole(arg, n, 0);
+    const py_val near = bc_script_near_by_id(id);
+    const bc_script_ship_t *s = bc_script_ship_by_id(id);
+    return s ? bc_script_a_ship(vm, s) : near.kind ? near : bc_script_part_by_id(vm, id);
+}
+FN(cast_ship) { IDLE; return n && py_host_type(arg[0]) == &SHIP ? arg[0] : py_none(); }
+
 py_val bc_script_ship_app(py_vm *vm, const char *name)
 {
     static const entry LIST[] = {
         { "ObjectGroupWithInfo", new_group }, { "ObjectGroup_FromModule", group_from_module },
         { "ObjectGroup_ForceToGroup", group_from },
+        { "ShipClass_GetObject", find_by_name }, { "ObjectClass_GetObject", find_by_name },
+        { "ShipClass_GetObjectByID", find_by_id }, { "ObjectClass_GetObjectByID", find_by_id },
+        { "TGObject_GetTGObjectPtr", find_any }, { "SetClass_GetNull", no_answer },
+        { "ShipClass_Cast", cast_ship }, { "ObjectClass_Cast", cast_ship },
+        { "PhysicsObjectClass_Cast", cast_ship }, { "DamageableObject_Cast", cast_ship },
+        { "Planet_Cast", no_answer },
     };
     const py_val self = py_none();
     if (!strcmp(name, "ObjectGroup")) return py_host_obj(vm, &GROUP_CLASS, 0, 0);

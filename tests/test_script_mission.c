@@ -203,6 +203,130 @@ static const char ORDERS[] =
     "\twait.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 7, 0))\n"
     "\treturn wait\n";
 
+/* An object that waits for things, as the conditions of the game's orders do */
+static const char EAR[] =
+    "import App\n"
+    "heard = []\n"
+    "ears = {}\n"
+    "OWN = App.UtopiaModule_GetNextEventType()\n"
+    "LEVEL = App.UtopiaModule_GetNextEventType()\n"
+    "NEAR = App.UtopiaModule_GetNextEventType()\n"
+    "class Ear:\n"
+    "\tdef __init__(self, name):\n"
+    "\t\tself.name = name\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\tdef own(self, how): self.handler.AddPythonMethodHandlerForInstance(OWN, how)\n"
+    "\tdef all(self, kind, how, about = None):\n"
+    "\t\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(kind, self.handler, how, about)\n"
+    "\tdef event(self, kind, number = 0):\n"
+    "\t\tevent = App.TGFloatEvent_Create()\n"
+    "\t\tevent.SetEventType(kind)\n"
+    "\t\tevent.SetDestination(self.handler)\n"
+    "\t\tevent.SetFloat(number)\n"
+    "\t\treturn event\n"
+    "\tdef send(self): App.g_kEventManager.AddEvent(self.event(OWN))\n"
+    "\tdef clock(self, at, every, until):\n"
+    "\t\ttimer = App.TGTimer_Create()\n"
+    "\t\ttimer.SetEvent(self.event(OWN))\n"
+    "\t\ttimer.SetTimerStart(App.g_kUtopiaModule.GetGameTime() + at)\n"
+    "\t\ttimer.SetDelay(every)\n"
+    "\t\ttimer.SetDuration(until)\n"
+    "\t\tApp.g_kTimerManager.AddTimer(timer)\n"
+    "\t\treturn timer.GetObjID()\n"
+    "\tdef look(self, every):\n"
+    "\t\tself.process = App.PythonMethodProcess()\n"
+    "\t\tself.process.SetInstance(self)\n"
+    "\t\tself.process.SetFunction('Look')\n"
+    "\t\tself.process.SetDelay(every)\n"
+    "\t\tself.process.SetPriority(App.TimeSliceProcess.LOW)\n"
+    "\tdef say(self, what): heard.append(self.name + what)\n"
+    "\tdef Look(self, left): self.say(' looks')\n"
+    "\tdef One(self, event): self.say(' one')\n"
+    "\tdef Two(self, event):\n"
+    "\t\tself.say(' two')\n"
+    "\t\tself.handler.CallNextHandler(event)\n"
+    "\tdef Level(self, event): self.say(' %d%%' % int(event.GetFloat() * 100 + 0.5))\n"
+    "\tdef Of(self, event): self.say(' ' + event.GetDestination().GetName())\n"
+    "\tdef Part(self, event): self.say(' %s of %s' % (event.GetSource().GetName(), event.GetDestination().GetName()))\n"
+    "\tdef Near(self, event): self.say(' near ' + event.GetObject().GetName())\n"
+    "";
+static const char EAR_CALLS[] =
+    "def ship(name): return App.ShipClass_GetObject(App.SetClass_GetNull(), name)\n"
+    "def Events():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.own('One')\n"
+    "\ta.own('Two')\n"
+    "\tb = ears['b'] = Ear('b')\n"
+    "\tb.all(OWN, 'One')\n"
+    "\tb.all(OWN, 'Two', b.handler)\n"             /* about another, so never */
+    "\ta.send()\n"
+    "\theard.append('sent')\n"
+    "def Forget():\n"
+    "\tdel ears['b']\n"
+    "\tears['a'].send()\n"
+    "def Clocks():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.own('One')\n"
+    "\ta.clock(1.0, 1.0, -1.0)\n"
+    "\tb = ears['b'] = Ear('b')\n"
+    "\tb.own('One')\n"
+    "\tb.clock(0.5, 0, 0)\n"
+    "\tears['id'] = a.clock(0.7, 0, 0)\n"
+    "\tApp.g_kTimerManager.DeleteTimer(ears['id'])\n"
+    "def Looks():\n"
+    "\tears['a'] = Ear('a')\n"
+    "\tears['a'].look(1.0)\n"
+    "def LooksNoMore(): ears['a'].process = None\n"
+    "def Limits():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.handler.AddPythonMethodHandlerForInstance(LEVEL, 'Level')\n"
+    "\tmain = ship('Pilot 1').GetPowerSubsystem()\n"
+    "\tw = main.GetMainBatteryWatcher()\n"
+    "\tw.AddRangeCheck(0.5, App.FloatRangeWatcher.FRW_BOTH, a.event(LEVEL))\n"
+    "\tw.AddRangeCheck(0.25, App.FloatRangeWatcher.FRW_BELOW, a.event(LEVEL))\n"
+    "\tw.RemoveRangeCheck(w.AddRangeCheck(0.4, App.FloatRangeWatcher.FRW_BOTH, a.event(LEVEL)))\n"
+    "def Parts():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.all(App.ET_SUBSYSTEM_DISABLED, 'Part', ship('Pilot 1'))\n"
+    "\ta.all(App.ET_SUBSYSTEM_OPERATIONAL, 'Part', ship('Pilot 1'))\n"
+    "\ta.all(App.ET_EXITED_SET, 'Of')\n"
+    "def Nears():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.handler.AddPythonMethodHandlerForInstance(NEAR, 'Near')\n"
+    "\tcheck = App.ProximityCheck_Create(NEAR, a.handler)\n"
+    "\tcheck.SetRadius(100.0)\n"
+    "\tcheck.SetIgnoreObjectSize(1)\n"
+    "\tcheck.AddObjectToCheckList(ship('Pilot 2'), App.ProximityCheck.TT_INSIDE)\n"
+    "\tship('Pilot 1').AttachObject(check)\n"
+    "\tears['check'] = check\n"
+    "def Ask():\n"
+    "\ts = ship('Pilot 1')\n"
+    "\theard.append('%d' % s.GetShipProperty().GetSpecies())\n"
+    "\tit = s.StartGetSubsystemMatch(App.CT_WEAPON_SYSTEM)\n"
+    "\tone = s.GetNextSubsystemMatch(it)\n"
+    "\twhile one:\n"
+    "\t\theard.append('%s %d' % (one.GetName(), one.GetNumChildSubsystems()))\n"
+    "\t\tif App.PhaserBank_Cast(one): heard.append('wrong')\n"
+    "\t\tchild = one.GetChildSubsystem(0)\n"
+    "\t\tif not App.Weapon_Cast(child) or App.WeaponSystem_Cast(child): heard.append('wrong')\n"
+    "\t\tif child.GetParentSubsystem().GetObjID() != one.GetObjID(): heard.append('wrong')\n"
+    "\t\tif App.TGObject_GetTGObjectPtr(child.GetObjID()).GetName() != child.GetName(): heard.append('wrong')\n"
+    "\t\tone = s.GetNextSubsystemMatch(it)\n"
+    "\tif s.GetCloakingSubsystem(): heard.append('wrong')\n"
+    "\tahead = App.TGPoint3()\n"
+    "\tahead.SetXYZ(0.0, 700.0, 0.0)\n"
+    "\tbanks = s.GetPhaserSystem()\n"
+    "\tn = 0\n"
+    "\tfor i in range(banks.GetNumChildSubsystems()):\n"
+    "\t\tbank = banks.GetChildSubsystem(i)\n"
+    "\t\tif bank.CanFire() and bank.CanHit(ahead): n = n + 1\n"
+    "\theard.append('%d' % n)\n"
+    "\ttube = s.GetTorpedoSystem().GetChildSubsystem(0)\n"
+    "\theard.append('%d %d' % (tube.GetNumReady(), tube.CalculateRoughDirection().GetY()))\n"
+    "\theard.append('%d%%' % int(100 * s.GetShields().GetShieldPercentage()))\n";
+
+static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
 static bool g_shut;                 /* the server is up: only what was read then */
@@ -220,6 +344,7 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     else if (!strcmp(in, "Waves.py")) text = g_mission;
     else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
+    else if (!strcmp(path, "Ear.py")) text = LISTENS;
     else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
     else if (!strcmp(path, "Later.py") || !strcmp(path, "Last.py")) {
         text = "x = 'late'\n";
@@ -342,13 +467,13 @@ static int waits(int slot, u8 opcode, const u8 **last)
     return n;
 }
 
-/* What an expression of the mission's comes to, as text */
-static const char *says(const char *name)
+/* What a name of a script's stands for, as text */
+static const char *says_in(const char *module, const char *name)
 {
     static char text_of_it[400];
     py_val m, v, str, out;
     text_of_it[0] = '\0';
-    if (py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, name, &v)) {
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, name, &v)) {
         py_keep(g_m.vm, "asked", v);
         if (v.kind == PY_INT) snprintf(text_of_it, sizeof(text_of_it), "%d", (int)v.u.i);
         else if (py_import(g_m.vm, "string", &m) && py_get(g_m.vm, m, "join", &str)) {
@@ -359,6 +484,26 @@ static const char *says(const char *name)
     }
     return text_of_it;
 }
+
+static const char *says(const char *name) { return says_in("Multiplayer.Episode.Waves.Waves", name); }
+
+/* The other script's: one of its functions, and what it has heard since the last time */
+static bool ear(const char *function_)
+{
+    py_val m, fn, out;
+    if (py_import(g_m.vm, "Ear", &m) && py_get(g_m.vm, m, function_, &fn) && py_call(g_m.vm, fn, NULL, 0, &out)) return true;
+    printf("[%s] ", py_error(g_m.vm));
+    return false;
+}
+static const char *heard(void)
+{
+    static char text_of_it[400];
+    py_val m, v;
+    snprintf(text_of_it, sizeof(text_of_it), "%s", says_in("Ear", "heard"));
+    if (py_import(g_m.vm, "Ear", &m) && py_get(g_m.vm, m, "heard", &v)) py_cut(v, 0);
+    return text_of_it;
+}
+#define HEARS(words) do { const char *h = heard(); if (strcmp(h, words)) { printf("[%s] ", h); ASSERT(false); } } while (0)
 
 static void shoot_down(int slot, int by, f32 damage)
 {
@@ -708,6 +853,110 @@ TEST(what_a_handler_imports_is_read_at_the_start)
     ASSERT(!strcmp(says("seen"), "Depot, late"));
 }
 
+/* What is sent comes when the script is through: to the one it is for, the newest handler
+ * first, then to all who wait for such a one. Whoever is gone hears nothing. */
+TEST(an_object_of_a_script_hears_of_events)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Events"));
+    HEARS("sent");
+    bc_script_events_deliver();
+    HEARS("a two, a one, b one");
+    ASSERT(ear("Forget"));
+    py_settle(g_m.vm);
+    bc_script_events_deliver();
+    HEARS("a two, a one");
+}
+
+TEST(its_clocks_ring_and_what_it_looks_at_is_looked_at)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Clocks"));
+    time_goes(3.2f);
+    HEARS("b one, a one, a one, a one");
+    ASSERT(ear("Looks"));
+    time_goes(2.5f);
+    HEARS("a looks, a one, a looks, a one, a looks");
+}
+
+TEST(what_a_script_lets_go_of_is_over_at_once)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Looks"));
+    time_goes(0.2f);
+    HEARS("a looks");
+    ASSERT(ear("LooksNoMore"));
+    time_goes(3.0f);
+    HEARS("");
+}
+
+TEST(a_figure_that_crosses_a_limit_is_told_of)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    ASSERT(ear("Limits"));
+    bc_ship_state_t *ship = &g_peers.peers[1].ship;
+    const f32 full = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index)->main_battery_limit;
+    time_goes(0.2f);
+    HEARS("");
+    ship->main_battery = full * 0.45f;
+    time_goes(0.2f);
+    HEARS("a 45%");
+    ship->main_battery = full * 0.1f;
+    time_goes(0.2f);
+    HEARS("a 10%");
+    ship->main_battery = full * 0.9f;               /* the lower one only tells of the way down */
+    time_goes(0.2f);
+    HEARS("a 90%");
+}
+
+TEST(a_system_that_fails_is_told_of_and_a_ship_that_goes)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    gets_ship(2);
+    ASSERT(ear("Parts"));
+    time_goes(0.2f);
+    HEARS("");
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index);
+    int sensors = 0;
+    while (strcmp(cls->subsystems[sensors].type, "sensor")) sensors++;
+    for (int i = 1; i <= 2; i++) g_peers.peers[i].ship.subsystem_hp[sensors] = 1.0f;
+    time_goes(0.2f);
+    HEARS("a Sensor Array of Pilot 1");
+    g_peers.peers[1].ship.subsystem_hp[sensors] = cls->subsystems[sensors].max_condition;
+    time_goes(0.2f);
+    HEARS("a Sensor Array of Pilot 1");
+    bc_script_mission_took_away(2);
+    HEARS("a Pilot 2");
+}
+
+TEST(who_comes_near_is_told_of)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    gets_ship(2);
+    ASSERT(ear("Nears"));
+    time_goes(0.3f);
+    HEARS("");
+    g_peers.peers[2].ship.pos = g_peers.peers[1].ship.pos;
+    g_peers.peers[2].ship.pos.x += 99.0f;
+    time_goes(0.1f);
+    HEARS("a near Pilot 2");
+    bc_script_mission_took_away(1);
+    time_goes(0.2f);
+    HEARS("");
+}
+
+TEST(a_ship_is_asked_about_its_systems)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    ASSERT(ear("Ask"));
+    /* The stock data names no species; ahead bear four of the eight banks. */
+    HEARS("0, torpedo_tube 6, phaser 8, tractor_beam 4, 4, 1 1, 100%");
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -724,6 +973,7 @@ TEST(no_such_mission)
 
 TEST_MAIN_BEGIN()
     snprintf(WAVES, sizeof(WAVES), "%s%s", FIRST_HALF, OTHER_HALF);
+    snprintf(LISTENS, sizeof(LISTENS), "%s%s", EAR, EAR_CALLS);
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
     RUN(its_waves_come_when_it_says);
@@ -743,5 +993,12 @@ TEST_MAIN_BEGIN()
     RUN(one_that_does_not_run_stops_the_start);
     RUN(who_is_called_for_an_event);
     RUN(what_a_handler_imports_is_read_at_the_start);
+    RUN(an_object_of_a_script_hears_of_events);
+    RUN(its_clocks_ring_and_what_it_looks_at_is_looked_at);
+    RUN(what_a_script_lets_go_of_is_over_at_once);
+    RUN(a_figure_that_crosses_a_limit_is_told_of);
+    RUN(a_system_that_fails_is_told_of_and_a_ship_that_goes);
+    RUN(who_comes_near_is_told_of);
+    RUN(a_ship_is_asked_about_its_systems);
     RUN(no_such_mission);
 TEST_MAIN_END()

@@ -47,7 +47,7 @@
 #define EPISODE_EVENTS 100000                       /* MakeEpisodeEventType(n) is this and n */
 #define MISSION_EVENTS 50000                        /* GetNextEventType() counts from here */
 
-enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_KINDS = 96, MANY_SHIPS = BC_SCRIPT_SHIPS,
+enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_SHIPS = BC_SCRIPT_SHIPS,
        /* made by scripts and soon let go; the oldest is used again, and one kept too long
         * is no longer what it was, which its number shows */
        RING = 32, STREAM_ROOM = 1024 };
@@ -69,8 +69,7 @@ static struct {
     bool next_wanted;                               /* CallNextHandler was called */
     timer timers[MANY_TIMERS];
     py_val enemies, friends;                        /* the mission's own groups */
-    char kinds[MANY_KINDS][40];                     /* App.ET_...: its place here is its number */
-    int kind_count, next_event;
+    int next_event;
 
     stream streams[RING], messages[RING];
     event events[RING];
@@ -568,7 +567,12 @@ FN(create_timer)
 FN(delete_timer)
 {
     IDLE;
-    for (int i = 0; i < MANY_TIMERS; i++) if (g_m.timers[i].id == whole(arg, n, 0)) g_m.timers[i].on = false;
+    for (int i = 0; i < MANY_TIMERS; i++) {
+        if (!g_m.timers[i].on || g_m.timers[i].id != whole(arg, n, 0)) continue;
+        g_m.timers[i].on = false;
+        return py_none();
+    }
+    bc_script_clock_stop(whole(arg, n, 0));
     return py_none();
 }
 FN(get_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
@@ -622,11 +626,12 @@ static py_val manager_attr(py_vm *vm, py_val self, const char *name)
         { "GetGameTime", game_time }, { "GetRealTime", game_time }, { "GetTestMenuState", no },
         { "SetFriendlyFireWarningPoints", no_answer },
         { "GetRandomNumber", random_number }, { "MakeEpisodeEventType", episode_event },
-        { "AddBroadcastPythonFuncHandler", add_broadcast }, { "RemoveBroadcastHandler", no_answer },
-        { "AddEvent", no_answer }, { "Load", load_database }, { "Unload", no_answer },
+        { "AddBroadcastPythonFuncHandler", add_broadcast },
+        { "Load", load_database }, { "Unload", no_answer },
         { "DeleteTimer", delete_timer },
     };
-    return FIND(LIST);
+    const py_val v = FIND(LIST);
+    return v.kind ? v : bc_script_events_manager(vm, name);
 }
 static const py_type MANAGER = { "Manager", manager_attr };
 
@@ -642,15 +647,6 @@ static bool finishes(const char *s, const char *with)
 {
     const size_t a = strlen(s), b = strlen(with);
     return a >= b && !strcmp(s + a - b, with);
-}
-
-static int event_kind(const char *name)
-{
-    int i = 0;
-    while (i < g_m.kind_count && strcmp(g_m.kinds[i], name)) i++;
-    if (i == MANY_KINDS) return -1;
-    if (i == g_m.kind_count) snprintf(g_m.kinds[g_m.kind_count++], sizeof(g_m.kinds[0]), "%.39s", name);
-    return i + 1;
 }
 
 static py_val app_attr(py_vm *vm, py_val self, const char *name)
@@ -678,8 +674,9 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
     py_val its = bc_script_math(vm, name);
     if (!its.kind) its = bc_script_ship_app(vm, name);
+    if (!its.kind) its = bc_script_parts_app(vm, name);
+    if (!its.kind) its = bc_script_events_app(vm, name);
     if (its.kind) return its;
-    if (begins(name, "ET_") && event_kind(name) > 0) return py_int(event_kind(name));
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
     if (finishes(name, "AI_Create") || !strcmp(name, "TGSequence_Create") ||
@@ -817,12 +814,8 @@ static bool fire(event e)
 }
 static void happens(const char *kind, event e)
 {
-    for (int i = 0; i < g_m.kind_count; i++)
-        if (!strcmp(g_m.kinds[i], kind)) {
-            e.type = i + 1;
-            fire(e);
-            return;
-        }
+    e.type = bc_script_event_known(kind);
+    if (e.type) fire(e);
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
 
@@ -830,9 +823,23 @@ static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1
  * hears of the ship before it has its place. */
 static void after_a_call(void)
 {
-    for (int i = 0; i < g_m.created_count; i++) happens("ET_OBJECT_CREATED_NOTIFY", about(g_m.created[i]));
+    for (int i = 0; i < g_m.created_count; i++) {
+        const bc_script_ship_t *s = bc_script_ship_by_id(g_m.created[i]);
+        if (s) bc_script_ship_came(s);
+        happens("ET_OBJECT_CREATED_NOTIFY", about(g_m.created[i]));
+    }
     g_m.created_count = 0;
+    bc_script_events_deliver();
+    g_m.tick_steps += bc_script_events_steps();
     bc_server_ships_tell_new();
+}
+
+/* It is out of the game: whoever waits for that hears of it while its row is still there. */
+static void lets_go(bc_script_ship_t *s)
+{
+    bc_script_ship_goes(s);
+    bc_script_events_deliver();
+    s->state = FREE;
 }
 
 /* Whether a player may start the script once more now. */
@@ -870,6 +877,7 @@ static void held(py_vm *vm)
     py_hold(vm, g_m.enemies);
     py_hold(vm, g_m.friends);
     bc_script_ships_hold(vm);
+    bc_script_events_hold(vm);
 }
 
 static bool load(bool first, char *why, size_t room)
@@ -894,11 +902,12 @@ static bool load(bool first, char *why, size_t room)
     g_m.telling = -1;
     g_m.made = RING * 4;                            /* no number is one of an empty place */
     g_m.vm = py_new(&g_m.host);
-    if (!g_m.vm) {
+    if (!g_m.vm || !bc_script_events_start(g_m.vm)) {
         snprintf(why, room, "there is no memory for the scripts");
         return false;
     }
-    py_watch(g_m.vm, held, NULL);
+    bc_script_parts_clear();
+    py_watch(g_m.vm, held, bc_script_events_gone);
     g_m.enemies = bc_script_group(g_m.vm);
     g_m.friends = bc_script_group(g_m.vm);
     bool good = our_modules() && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
@@ -976,6 +985,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
 
 void bc_script_mission_stop(void)
 {
+    bc_script_events_stop();
     py_free(g_m.vm);
     memset(&g_m, 0, sizeof(g_m));
 }
@@ -1023,8 +1033,10 @@ void bc_script_mission_tick(void)
         bc_script_ship_t *s = &g_script_ships[i];
         if (s->state != BURNING || s->burnt > g_game_time) continue;
         happens("ET_OBJECT_DESTROYED", about(s->id));
-        s->state = FREE;
+        lets_go(s);
     }
+    bc_script_parts_look(g_m.vm);
+    bc_script_events_tick();
     after_a_call();
 }
 
@@ -1107,7 +1119,7 @@ void bc_script_mission_lost(i32 by, int slot, f32 burns)
 void bc_script_mission_took_away(int slot)
 {
     bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
-    if (s) s->state = FREE;
+    if (s) lets_go(s);
 }
 
 int bc_script_mission_enemies(i32 id, i32 *out, int room)

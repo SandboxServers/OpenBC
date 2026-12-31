@@ -83,6 +83,11 @@ static bool weapon_disabled(const bc_ship_state_t *ship,
     return health <= 0.0f || health < cls->subsystems[ss_idx].disabled_pct;
 }
 
+bool bc_combat_weapon_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp)
+{
+    return hp < 0 || hp >= cls->subsystem_count || weapon_disabled(ship, cls, hp);
+}
+
 /* --- Charge / Cooldown ticks --- */
 
 /* steps: phasers are charged for the time they have rested, and dt is for cannons only */
@@ -412,6 +417,13 @@ static bc_vec3_t aim_from(const bc_ship_state_t *ship, const bc_ship_state_t *ta
 {
     bc_vec3_t at = bc_combat_ship_to_world(target, ship->phaser_aim);
     return world_to_ship(ship, bc_vec3_sub(at, ship->pos));
+}
+
+bool bc_combat_weapon_bears(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp,
+                            bc_vec3_t at)
+{
+    return hp >= 0 && hp < cls->subsystem_count &&
+           phaser_bears(&cls->subsystems[hp], world_to_ship(ship, bc_vec3_sub(at, ship->pos)), NULL);
 }
 
 void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS])

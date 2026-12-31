@@ -5,6 +5,9 @@
  * is written, and who has which part of it. One script's game at a time. */
 
 #include "server_script_math.h"
+#include "openbc/helm.h"
+#include "openbc/opcodes.h"
+#include "openbc/ship_state.h"
 #include "openbc/types.h"
 
 #include <math.h>
@@ -63,6 +66,7 @@ extern bc_script_ship_t g_script_ships[BC_SCRIPT_SHIPS];
 /* All of them away. In play what a script does to a ship is done to the server's. */
 void bc_script_ships_clear(bool in_play);
 void bc_script_ships_hold(py_vm *vm);               /* for py_watch() */
+bool bc_script_ships_in_play(void);
 bc_script_ship_t *bc_script_ship_new(void);         /* NULL: there are too many */
 bc_script_ship_t *bc_script_ship_by_id(i32 id);
 bc_script_ship_t *bc_script_ship_in(int slot);      /* the one that is no wreck */
@@ -77,7 +81,56 @@ py_val bc_script_group(py_vm *vm);
 bc_script_group_t *bc_script_group_of(py_val v);    /* NULL: it is none */
 bool   bc_script_in_group(py_val group, const char *name);
 
-/* What App has of these; without a kind if it is something else. */
+/* What App has of these; without a kind if it is something else. So for all below. */
 py_val bc_script_ship_app(py_vm *vm, const char *name);
+
+/* --- server_script_parts.c: a ship's systems --- */
+
+/* A figure a script watches, as a share of the most it can be */
+enum { BC_FIGURE_CONDITION, BC_FIGURE_SHIELD, BC_FIGURE_BATTERY, BC_FIGURE_RESERVE, BC_FIGURE_CHARGE };
+typedef struct { u8 what; u16 part; } bc_script_figure_t;
+int    bc_script_figure_number(bc_script_figure_t f);
+bc_script_figure_t bc_script_figure(int number);
+f32    bc_script_figure_now(const bc_script_ship_t *s, bc_script_figure_t f);
+
+/* The ship itself, and its class. One that is only tried has a whole one of its own, one whose
+ * wreck is gone already a lost one. NULL: the data has no such ship. */
+bc_ship_state_t *bc_script_ship_state(const bc_script_ship_t *s, const bc_ship_class_t **cls);
+
+void   bc_script_parts_clear(void);
+void   bc_script_parts_look(py_vm *vm);             /* each tick: what has failed, works again, ... */
+py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name);      /* of a ship */
+py_val bc_script_part_by_id(py_vm *vm, i32 id);     /* None: there is none */
+py_val bc_script_parts_app(py_vm *vm, const char *name);
+
+/* --- server_script_events.c: who hears of what, clocks, limits, who is near whom --- */
+
+bool   bc_script_events_start(py_vm *vm);           /* false: no memory */
+void   bc_script_events_stop(void);
+void   bc_script_events_hold(py_vm *vm);            /* these two for py_watch() */
+void   bc_script_events_gone(py_val v);
+void   bc_script_events_tick(void);
+void   bc_script_events_deliver(void);              /* what waits, after a call from outside */
+u32    bc_script_events_steps(void);                /* its calls took, since it was asked last */
+
+int    bc_script_event_kind(const char *name);      /* App.ET_...'s number; -1: too many */
+int    bc_script_event_known(const char *name);     /* 0: no script has asked for it */
+bool   bc_script_clock_stop(i32 id);                /* false: there is none */
+bool   bc_script_event_heard(const char *kind);
+void   bc_script_event_post(const char *kind, py_val from, py_val to);
+void   bc_script_ship_came(const bc_script_ship_t *ship);
+void   bc_script_ship_goes(const bc_script_ship_t *ship);   /* while it is still there */
+
+py_val bc_script_watcher(py_vm *vm, i32 ship, bc_script_figure_t figure);
+bool   bc_script_near_attach(py_vm *vm, py_val v, i32 ship);        /* false: raised */
+py_val bc_script_near_by_id(i32 id);                /* without a kind: there is none */
+void   bc_script_forget_instance(py_val instance);  /* nothing reaches this object any more */
+
+/* A script's method, called from outside. *said: its own error has been told of. */
+bool   bc_script_call_method(py_val instance, const char *method, const py_val *arg, int n,
+                             py_val *result, bool *said);
+
+py_val bc_script_events_manager(py_vm *vm, const char *name);       /* of App.g_k... */
+py_val bc_script_events_app(py_vm *vm, const char *name);
 
 #endif
