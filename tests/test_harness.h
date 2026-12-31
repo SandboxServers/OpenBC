@@ -406,6 +406,8 @@ static void tc_keep_line_alive(bc_test_client_t *c)
 
 /* The bits a client's NewPlayerInGame says; 0x21 is a player on a modem. */
 static u8 tc_new_player_bits = 0x20;
+/* A third byte after them, as a program that is not the original adds; 0: none. */
+static u8 tc_ready_mark = 0;
 
 /* Internal: receive and decrypt a packet from the server. Returns length, 0 if none.
  * What others send to this port is not for this client. */
@@ -784,10 +786,11 @@ static bool tc_connect(bc_test_client_t *c, u16 port,
     }
 
     /* 6. Send NewPlayerInGame (client -> server) */
-    u8 npig[2] = { BC_OP_NEW_PLAYER_IN_GAME, tc_new_player_bits };
+    u8 npig[3] = { BC_OP_NEW_PLAYER_IN_GAME, tc_new_player_bits, tc_ready_mark };
     u8 npig_pkt[64];
     int npig_len = bc_client_build_reliable(npig_pkt, sizeof(npig_pkt), slot,
-                                              npig, 2, c->seq_out++);
+                                              npig, tc_ready_mark ? 3 : 2,
+                                              c->seq_out++);
     if (npig_len > 0) tc_send_raw(c, npig_pkt, npig_len);
 
     /* 7. Wait for MissionInit (0x35) response */

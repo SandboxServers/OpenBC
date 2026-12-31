@@ -3822,6 +3822,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         LOG_INFO("handshake", "slot=%d sent NewPlayerInGame", peer_slot);
         bool first_join = peer->state < PEER_IN_GAME;
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
+        /* The original sends two bytes. A third other than a bot's is somebody
+         * playing with another program, which says so. */
+        const bool other = payload_len > 2 && payload[2] != 'B';
+        if (other && !peer->other_game) {
+            LOG_INFO("handshake", "slot=%d plays with another program than the original "
+                     "game (mark 0x%02X)", peer_slot, payload[2]);
+        }
+        peer->other_game = other;
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         if (!peer->captain) g_dedi_listed = false;
