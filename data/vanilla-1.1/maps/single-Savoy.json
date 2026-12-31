@@ -1,0 +1,8 @@
+{
+  "name": "Savoy3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 1000.0, "extent": 2020.3266, "atmosphere": 1000.0},
+    {"kind": "planet", "name": "Savoy 3", "position": [290.0196533203125, 576.257568359375, 0.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

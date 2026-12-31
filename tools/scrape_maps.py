@@ -14,6 +14,9 @@ what they place. It does run them: only point it at scripts you trust.
 Writes maps/system-N.json, N being the number of the map in SpeciesToSystem.py. A map
 of several places (Albirea, Poseidon) has the one players start in there, and each other
 in maps/system-N-K.json, K counting them from 1 in the order of the map's menu.
+
+The single-player systems that the server can add to the maps have no number in the
+game; they are in maps/single-<Name>.json and maps/single-<Name>-K.json.
 """
 import argparse
 import json
@@ -342,9 +345,19 @@ def asteroid_size(game_dir):
     return surface * MODEL_SCALE, radius * MODEL_SCALE
 
 
+# The single-player systems that hold the same for every player's game. Left out:
+# those that make ships or stations on the player's own machine, or need the story
+# (Vesuvi, Starbase12, Belaruz, Cebalrai, QuickBattle), and DeepSpace.
+SINGLE = ("Alioth", "Artrus", "Ascella", "Beol", "Biranu", "Chambana", "DryDock",
+          "Geble", "Itari", "Nepenthe", "OmegaDraconis", "Ona", "Prendel", "Riha",
+          "Savoy", "Serris", "Tevron", "Tezle", "Voltair", "XiEntrades", "Yiles")
+MENU_SCRIPT = {"DryDock": "DryDockSystem"}     # where it is not the system's name
+
+
 def regions_of(folder, script):
     """The places of a map as its menu has them: the one players start in, then all."""
-    return Scripts(folder, Anything()).load("Systems", script, script).CreateMenus()
+    menu = MENU_SCRIPT.get(script, script)
+    return Scripts(folder, Anything()).load("Systems", script, menu).CreateMenus()
 
 
 def scrape_region(folder, game_dir, region_script):
@@ -389,13 +402,12 @@ def main():
     species = Scripts(args.scripts_dir, Anything()).load("Multiplayer", "SpeciesToSystem")
     out = os.path.join(args.output, "maps")
     os.makedirs(out, exist_ok=True)
-    for number, script in species.kSpeciesTuple:
-        if not script:
-            continue
+    maps = [(f"system-{n}", s) for n, s in species.kSpeciesTuple if s]
+    for stem, script in maps + [(f"single-{s}", s) for s in SINGLE]:
         places = [scrape_map(args.scripts_dir, args.game_dir, script),
                   *other_places(args.scripts_dir, args.game_dir, script)]
         for place, (name, found, fields) in enumerate(places):
-            file = f"system-{number}-{place}.json" if place else f"system-{number}.json"
+            file = f"{stem}-{place}.json" if place else f"{stem}.json"
             write_map(os.path.join(out, file), name, found)
             kinds = [o.kind for o in found.objects]
             print(f"{file} {name}: " + (", ".join(

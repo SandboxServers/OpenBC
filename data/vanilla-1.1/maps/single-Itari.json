@@ -1,0 +1,10 @@
+{
+  "name": "Itari8",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 500.0, "extent": 1010.1633, "atmosphere": 500.0},
+    {"kind": "planet", "name": "Itari 8", "position": [-1000.0, 1500.0, 0.0], "radius": 360.0, "extent": 360.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 1", "position": [-1000.0, 1500.0, 500.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 2", "position": [-800.0, 1000.0, 0.0], "radius": 15.0, "extent": 15.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

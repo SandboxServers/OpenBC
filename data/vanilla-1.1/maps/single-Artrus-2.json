@@ -1,0 +1,8 @@
+{
+  "name": "Artrus2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-58500.0, -14000.0, -28000.0], "radius": 3000.0, "extent": 6060.9798, "atmosphere": 3000.0},
+    {"kind": "planet", "name": "Artrus 2", "position": [475.5275573730469, 494.70819091796875, -52.2280158996582], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

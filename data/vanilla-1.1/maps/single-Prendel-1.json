@@ -1,0 +1,8 @@
+{
+  "name": "Prendel1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 4000.0, "extent": 8081.3064, "atmosphere": 4000.0},
+    {"kind": "planet", "name": "Prendel 1", "position": [-1100.0, 1000.0, 0.0], "radius": 180.0, "extent": 180.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}
