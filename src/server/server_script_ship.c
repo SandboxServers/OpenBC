@@ -294,9 +294,9 @@ FN(find_any)
 {
     IDLE;
     const i32 id = whole(arg, n, 0);
-    const py_val near = bc_script_near_by_id(id);
+    const py_val close = bc_script_near_by_id(id);
     const bc_script_ship_t *s = bc_script_ship_by_id(id);
-    return s ? bc_script_a_ship(vm, s) : near.kind ? near : bc_script_part_by_id(vm, id);
+    return s ? bc_script_a_ship(vm, s) : close.kind ? close : bc_script_part_by_id(vm, id);
 }
 FN(cast_ship) { IDLE; return n && py_host_type(arg[0]) == &SHIP ? arg[0] : py_none(); }
 FN(cast_object) { IDLE; return n && (py_host_type(arg[0]) == &SHIP || bc_script_is_thing(arg[0])) ? arg[0] : py_none(); }

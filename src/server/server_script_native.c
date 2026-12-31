@@ -123,7 +123,7 @@ static f32 rating(py_vm *vm, const native *it, py_val script, const bc_script_sh
                   const bc_script_ship_t *s, const bc_ship_state_t *state)
 {
     const bc_vec3_t off = bc_vec3_sub(state->pos, ship->pos);
-    const f32 far = bc_vec3_len(off);
+    const f32 away = bc_vec3_len(off);
     const bool sets = says(vm, script, "bSetShipTarget", 1.0) != 0.0;
     const bool has = sets ? bc_script_flight(own)->target == s->id : !strcmp(it->name, s->name);
     f32 hurt = 0.0f, wanted = 0.0f, sum = 0.0f;
@@ -132,9 +132,9 @@ static f32 rating(py_vm *vm, const native *it, py_val script, const bc_script_sh
         const bc_script_ship_t *o = &g_script_ships[i];
         if (o->state != FREE && o->id != own->id && bc_script_flight(o)->target == s->id) wanted += 1.0f;
     }
-    if (far > 0.0f) {
-        sum += fminf(1.0f, NEAR_ENOUGH / far) * (f32)says(vm, script, "fDistanceFactor", 1.0);
-        sum += bc_vec3_dot(ship->fwd, off) / far * (f32)says(vm, script, "fInFrontFactor", 0.2);
+    if (away > 0.0f) {
+        sum += fminf(1.0f, NEAR_ENOUGH / away) * (f32)says(vm, script, "fDistanceFactor", 1.0);
+        sum += bc_vec3_dot(ship->fwd, off) / away * (f32)says(vm, script, "fInFrontFactor", 0.2);
     }
     if (has) sum += (f32)says(vm, script, "fIsTargetFactor", 1.0);
     sum += bc_script_figure_now(s, (bc_script_figure_t){ BC_FIGURE_SHIELD, BC_MAX_SHIELD_FACINGS }) *
@@ -267,10 +267,10 @@ static void steer_clear(const bc_script_ship_t *own, const bc_ship_state_t *ship
     bool safe = true;
     for (int i = 0; i < count; i++) {
         const bc_vec3_t off = bc_vec3_sub(things[i]->pos, ship->pos);
-        const f32 far = bc_vec3_len(off), reach = things[i]->radius + own->radius;
-        if (far <= 0.0f) continue;
-        d[dangers++] = (danger){ .dir = bc_vec3_scale(off, 1.0f / far), .vel = things[i]->vel, .against = -50.0f / far,
-                                 .blocked = far <= reach ? 0.0f : sqrtf(far * far - reach * reach) / far };
+        const f32 away = bc_vec3_len(off), reach = things[i]->radius + own->radius;
+        if (away <= 0.0f) continue;
+        d[dangers++] = (danger){ .dir = bc_vec3_scale(off, 1.0f / away), .vel = things[i]->vel, .against = -50.0f / away,
+                                 .blocked = away <= reach ? 0.0f : sqrtf(away * away - reach * reach) / away };
     }
     for (int i = 0; i < dangers; i++) {
         const bc_vec3_t away = bc_vec3_scale(d[i].dir, -1.0f);
@@ -290,7 +290,7 @@ static void steer_clear(const bc_script_ship_t *own, const bc_ship_state_t *ship
 
 static py_val avoid(native *it, const bc_script_ship_t *own)
 {
-    static bc_script_thing_t near[THINGS_NEAR];     /* too much for the stack */
+    static bc_script_thing_t close[THINGS_NEAR];     /* too much for the stack */
     const bc_script_thing_t *found[IN_THE_WAY];
     int count = 0;
     const bc_ship_class_t *cls;
@@ -302,14 +302,15 @@ static py_val avoid(native *it, const bc_script_ship_t *own)
     const f32 room = own->radius * often;
     const bc_vec3_t then = bc_predicted(ship->pos, ship->vel, ship->accel, LOOKS_AHEAD);
     const f32 look = fmaxf(225.0f, room + bc_vec3_len(bc_vec3_sub(then, ship->pos)));
-    const int things = bc_script_things_near(own, near, THINGS_NEAR);
+    const int things = bc_script_things_near(own, close, THINGS_NEAR);
     for (int i = 0; i < things && count < IN_THE_WAY; i++) {
         int k = 0;
-        while (k < it->ways && it->way[k].id != near[i].id) k++;
-        const bool so = bc_vec3_len(bc_vec3_sub(near[i].pos, then)) - near[i].radius <= look && in_the_way(ship, room, &near[i]);
-        if (so && k == it->ways && k < IN_THE_WAY) it->way[it->ways++].id = near[i].id;
+        while (k < it->ways && it->way[k].id != close[i].id) k++;
+        const bool so = bc_vec3_len(bc_vec3_sub(close[i].pos, then)) - close[i].radius <= look
+                        && in_the_way(ship, room, &close[i]);
+        if (so && k == it->ways && k < IN_THE_WAY) it->way[it->ways++].id = close[i].id;
         if (so && k < IN_THE_WAY) it->way[k].at = g_game_time;
-        if (so || (k < it->ways && g_game_time - it->way[k].at <= REMEMBERED)) found[count++] = &near[i];
+        if (so || (k < it->ways && g_game_time - it->way[k].at <= REMEMBERED)) found[count++] = &close[i];
     }
     for (int k = it->ways - 1; k >= 0; k--) if (g_game_time - it->way[k].at > REMEMBERED) it->way[k] = it->way[--it->ways];
     if (!count) {

@@ -1361,11 +1361,11 @@ TEST(a_ship_flies_as_its_order_says)
     const bc_vec3_t stood = ship->pos;
     time_goes(5.0f);
     ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);    /* without one it stands */
-    const f32 far = to_depot(ship);
+    const f32 away = to_depot(ship);
     ASSERT(runs("Fly", "Goes"));
     time_goes(20.0f);
     LOGS("Raider 1 to Depot, active");
-    ASSERT(to_depot(ship) < far - 20.0f);
+    ASSERT(to_depot(ship) < away - 20.0f);
     const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
     ASSERT(bc_vec3_dot(ship->fwd, way) > 0.99f);
     ASSERT(bc_vec3_len(bc_vec3_sub(ship->told.pos, ship->pos)) < 0.001f);
@@ -1375,14 +1375,14 @@ TEST(an_order_waits_for_its_condition)
 {
     const bc_ship_state_t *ship = raider();
     ASSERT(ship);
-    const f32 far = to_depot(ship);
+    const f32 away = to_depot(ship);
     ASSERT(runs("Fly", "Waits"));
     time_goes(2.5f);
     LOGS("Raider 1 to Depot");
-    ASSERT(fabsf(to_depot(ship) - far) < 0.001f);
+    ASSERT(fabsf(to_depot(ship) - away) < 0.001f);
     time_goes(10.0f);
     LOGS("active");
-    ASSERT(to_depot(ship) < far - 5.0f);
+    ASSERT(to_depot(ship) < away - 5.0f);
 }
 
 /* A condition goes with its ship at once: that of the first hears of its own ship and no more,
@@ -1402,11 +1402,11 @@ TEST(an_order_is_built_of_its_blocks)
 {
     const bc_ship_state_t *ship = raider();
     ASSERT(ship);
-    const f32 far = to_depot(ship);
+    const f32 away = to_depot(ship);
     ASSERT(runs("Fly", "Builds"));
     time_goes(15.0f);
     LOGS("Raider 1 to Depot, built, active");
-    ASSERT(to_depot(ship) < far - 10.0f);
+    ASSERT(to_depot(ship) < away - 10.0f);
 }
 
 /* The nearer one of two alike; the other once that has gone; and none when both have. */

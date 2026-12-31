@@ -42,7 +42,7 @@ static struct {
     py_vm *vm;
     handler *handlers;                              /* MANY_HANDLERS */
     int handler_count;
-    py_val clocks[MANY_CLOCKS], checks[MANY_CHECKS], near[MANY_NEAR];
+    py_val clocks[MANY_CLOCKS], checks[MANY_CHECKS], close[MANY_NEAR];
     int clock_count, check_count, near_count, near_next;
     limit limits[MANY_LIMITS];
     int limit_count, limit_id;
@@ -55,7 +55,7 @@ static struct {
     u32 tick;
 } g_e;
 
-static const py_type EVENT, LISTENER, CLOCK, CHECK, NEAR, WATCHER;
+static const py_type EVENT, LISTENER, CLOCK, CHECK, CLOSE_BY, WATCHER;
 
 /* --- numbers of events --- */
 
@@ -341,15 +341,15 @@ void bc_script_ship_goes(const bc_script_ship_t *ship)
     tell_groups("ET_OBJECT_GROUP_OBJECT_EXITED_SET", BC_GROUP_EXITED, ship);
     post("ET_DELETE_OBJECT_PUBLIC", py_none(), it, py_none(), NULL);
     for (int i = g_e.near_count - 1; i >= 0; i--) {
-        near_data *near = py_data(g_e.near[i], &NEAR);
-        if (near->ship == ship->id) {
-            near->listed = false;
-            post("ET_DELETE_OBJECT_PUBLIC", py_none(), g_e.near[i], py_none(), NULL);
-            g_e.near[i] = g_e.near[--g_e.near_count];
+        near_data *close = py_data(g_e.close[i], &CLOSE_BY);
+        if (close->ship == ship->id) {
+            close->listed = false;
+            post("ET_DELETE_OBJECT_PUBLIC", py_none(), g_e.close[i], py_none(), NULL);
+            g_e.close[i] = g_e.close[--g_e.near_count];
             continue;
         }
-        for (int k = near->count - 1; k >= 0; k--)
-            if (near->on[k].ship == ship->id) near->on[k] = near->on[--near->count];
+        for (int k = close->count - 1; k >= 0; k--)
+            if (close->on[k].ship == ship->id) close->on[k] = close->on[--close->count];
     }
     for (int i = g_e.limit_count - 1; i >= 0; i--)
         if (g_e.limits[i].ship == ship->id) g_e.limits[i] = g_e.limits[--g_e.limit_count];
@@ -538,7 +538,7 @@ static void check_limits(void)
 
 /* --- who comes near whom --- */
 
-#define WITH_NEAR near_data *c = py_data(self, &NEAR); IDLE; \
+#define WITH_NEAR near_data *c = py_data(self, &CLOSE_BY); IDLE; \
     if (!c) return py_raise(vm, "TypeError", "not a proximity check")
 FN(near_new)                                        /* ProximityCheck_Create(type, whom it tells) */
 {
@@ -546,7 +546,7 @@ FN(near_new)                                        /* ProximityCheck_Create(typ
     static near_data c;                             /* too much for the stack */
     memset(&c, 0, sizeof(c));
     c.type = whole(arg, n, 0);
-    const py_val v = py_host_data(vm, &NEAR, &c, sizeof(c));
+    const py_val v = py_host_data(vm, &CLOSE_BY, &c, sizeof(c));
     py_tie(v, n > 1 ? arg[1] : py_none());
     return v;
 }
@@ -558,7 +558,7 @@ static int near_place(const near_data *c, i32 ship)
 static void near_unlist(py_val v)
 {
     for (int i = 0; i < g_e.near_count; i++)
-        if (py_same(g_e.near[i], v)) { g_e.near[i] = g_e.near[--g_e.near_count]; break; }
+        if (py_same(g_e.close[i], v)) { g_e.close[i] = g_e.close[--g_e.near_count]; break; }
 }
 FN(near_size) { WITH_NEAR; c->radius = real(arg, n, 0); return py_none(); }
 FN(near_own_size) { WITH_NEAR; c->own_size = whole(arg, n, 0) != 0; return py_none(); }
@@ -590,7 +590,7 @@ FN(near_set_when)
 }
 static void look_at(py_val v, int i)
 {
-    const near_data *c = py_data(v, &NEAR);
+    const near_data *c = py_data(v, &CLOSE_BY);
     const bc_script_ship_t *own = bc_script_ship_by_id(c->ship), *s = bc_script_ship_by_id(c->on[i].ship);
     if (!own || !s) return;
     const bc_ship_state_t *a = &g_peers.peers[own->slot].ship, *b = &g_peers.peers[s->slot].ship;
@@ -626,22 +626,22 @@ static py_val near_attr(py_vm *vm, py_val self, const char *name)
     };
     return FIND(LIST);
 }
-static const py_type NEAR = { "ProximityCheck", near_attr };
+static const py_type CLOSE_BY = { "ProximityCheck", near_attr };
 
 py_val bc_script_near_by_id(i32 id)
 {
-    for (int i = 0; i < g_e.near_count; i++) if (py_host_id(g_e.near[i]) == id) return g_e.near[i];
+    for (int i = 0; i < g_e.near_count; i++) if (py_host_id(g_e.close[i]) == id) return g_e.close[i];
     return nothing();
 }
 bool bc_script_near_attach(py_vm *vm, py_val v, i32 ship)
 {
-    near_data *c = py_data(v, &NEAR);
+    near_data *c = py_data(v, &CLOSE_BY);
     if (!c) return true;                            /* something for the eye */
     c->ship = ship;
     if (c->listed) return true;
     if (too_many(vm, g_e.near_count, MANY_NEAR, "proximity checks")) return false;
     c->listed = true;
-    g_e.near[g_e.near_count++] = v;
+    g_e.close[g_e.near_count++] = v;
     return true;
 }
 /* So many a tick, in turn. */
@@ -650,8 +650,8 @@ static void look_around(void)
     const int count = g_e.near_count;
     for (int k = 0; k < count && k < CHECKS_A_TICK; k++) {
         const int at = g_e.near_next++ % count;
-        const near_data *c = py_data(g_e.near[at], &NEAR);
-        for (int i = 0; i < c->count; i++) look_at(g_e.near[at], i);
+        const near_data *c = py_data(g_e.close[at], &CLOSE_BY);
+        for (int i = 0; i < c->count; i++) look_at(g_e.close[at], i);
     }
 }
 
@@ -670,8 +670,8 @@ static bool drop_from(py_val *list, int *count, py_val v)
 void bc_script_events_gone(py_val v)
 {
     if (py_data(v, &CHECK)) { drop_from(g_e.checks, &g_e.check_count, v); return; }
-    if (py_data(v, &NEAR)) drop_from(g_e.near, &g_e.near_count, v);
-    if (!py_data(v, &NEAR) && !py_data(v, &LISTENER) && !bc_script_group_of(v)) return;
+    if (py_data(v, &CLOSE_BY)) drop_from(g_e.close, &g_e.near_count, v);
+    if (!py_data(v, &CLOSE_BY) && !py_data(v, &LISTENER) && !bc_script_group_of(v)) return;
     for (int i = 0; i < g_e.handler_count; i++)
         if (py_same(g_e.handlers[i].who, v) || (g_e.handlers[i].about.kind && py_same(g_e.handlers[i].about, v)))
             drop_handler(&g_e.handlers[i]);
@@ -695,7 +695,7 @@ void bc_script_forget_instance(py_val instance)
     for (int i = g_e.limit_count - 1; i >= 0; i--)
         if (py_same(py_tied(py_at(py_tied(g_e.limits[i].event), TO)), instance)) g_e.limits[i] = g_e.limits[--g_e.limit_count];
     for (int i = g_e.near_count - 1; i >= 0; i--)
-        if (py_same(py_tied(py_tied(g_e.near[i])), instance)) g_e.near[i] = g_e.near[--g_e.near_count];
+        if (py_same(py_tied(py_tied(g_e.close[i])), instance)) g_e.close[i] = g_e.close[--g_e.near_count];
 }
 
 bool bc_script_events_start(py_vm *vm)

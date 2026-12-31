@@ -91,10 +91,10 @@ void bc_script_impulse(const bc_script_ship_t *s, f32 impulse, bc_vec3_t along, 
 
 /* --- where things are --- */
 
-static bc_vec3_t radial(bc_vec3_t from, bc_vec3_t to, f32 *far)
+static bc_vec3_t radial(bc_vec3_t from, bc_vec3_t to, f32 *away)
 {
     const bc_vec3_t v = bc_vec3_sub(to, from);
-    *far = bc_vec3_len(v);
+    *away = bc_vec3_len(v);
     return bc_vec3_normalize(v);
 }
 static int place_of(const bc_script_ship_t *s)
@@ -197,25 +197,25 @@ static f32 free_way(bc_vec3_t at, bc_vec3_t to, bc_vec3_t centre, f32 radius)
  * the way: the ship turns, and goes in a straight line as soon as it looks there. */
 static bool jump(const bc_script_ship_t *s, i32 to, f32 distance)
 {
-    static bc_script_thing_t near[IN_REACH];
+    static bc_script_thing_t close[IN_REACH];
     bc_script_flight_t *f;
     bc_ship_state_t *ship;
     bc_helm_limits_t can;
     bc_vec3_t at, goal;
-    f32 radius, far, way = 1.0f;
+    f32 radius, away, way = 1.0f;
     if (!course_of(s, &f, &ship, &can) || !where_is(to, &at, &radius) || can.accel <= 0.0f) {
         end_jump(s);
         return false;
     }
-    bc_vec3_t dir = radial(ship->pos, at, &far);
-    if (far <= JUMP_CLEAR || far <= radius + distance) {
+    bc_vec3_t dir = radial(ship->pos, at, &away);
+    if (away <= JUMP_CLEAR || away <= radius + distance) {
         end_jump(s);
         return false;
     }
-    goal = bc_vec3_add(ship->pos, bc_vec3_scale(dir, far - radius - distance));
-    const int count = bc_script_things_near(s, near, IN_REACH);
+    goal = bc_vec3_add(ship->pos, bc_vec3_scale(dir, away - radius - distance));
+    const int count = bc_script_things_near(s, close, IN_REACH);
     for (int i = 0; i < count; i++) {
-        const f32 t = free_way(ship->pos, goal, near[i].pos, near[i].radius + JUMP_CLEAR);
+        const f32 t = free_way(ship->pos, goal, close[i].pos, close[i].radius + JUMP_CLEAR);
         if (t < 0.0f) {
             end_jump(s);
             return false;
@@ -223,7 +223,7 @@ static bool jump(const bc_script_ship_t *s, i32 to, f32 distance)
         way = fminf(way, t);
     }
     goal = bc_vec3_add(ship->pos, bc_vec3_scale(bc_vec3_sub(goal, ship->pos), way));
-    dir = radial(ship->pos, goal, &far);
+    dir = radial(ship->pos, goal, &away);
     f->jumps = true;
     f->jump_to = to;
     f->jump_near = distance;
@@ -287,10 +287,10 @@ FN(ship_relative)                                   /* (the way there, how far, 
 {
     WITH_STATE;
     const bc_vec3_t *to = A_POINT(0);
-    f32 far;
+    f32 away;
     if (!to) return no_point(vm);
-    const bc_vec3_t dir = radial(ship->pos, *to, &far);
-    const py_val four[4] = { bc_script_point(vm, bc_vec3_sub(*to, ship->pos)), py_float(far), bc_script_point(vm, dir),
+    const bc_vec3_t dir = radial(ship->pos, *to, &away);
+    const py_val four[4] = { bc_script_point(vm, bc_vec3_sub(*to, ship->pos)), py_float(away), bc_script_point(vm, dir),
                              py_float(acosf(fmaxf(-1.0f, fminf(1.0f, bc_vec3_dot(ship->fwd, dir))))) };
     return py_tuple(vm, four, 4);
 }
@@ -466,8 +466,8 @@ typedef struct { int count, at; i32 id[IN_REACH]; } near_list;
 static py_val list_near(py_vm *vm, bc_vec3_t from, bc_vec3_t to, f32 radius, bool with_air)
 {
     static near_list l;
-    f32 far;
-    const bc_vec3_t dir = radial(from, to, &far);
+    f32 away;
+    const bc_vec3_t dir = radial(from, to, &away);
     memset(&l, 0, sizeof(l));
     for (int i = 0; i < BC_SCRIPT_SHIPS + g_world.body_count && l.count < IN_REACH; i++) {
         const bool ship = i < BC_SCRIPT_SHIPS;
@@ -478,7 +478,7 @@ static py_val list_near(py_vm *vm, bc_vec3_t from, bc_vec3_t to, f32 radius, boo
         const bc_ship_state_t *state = ship ? bc_script_ship_state(s, &cls) : NULL;
         if (ship && !state) continue;
         const bc_vec3_t at = ship ? state->pos : b->pos;
-        const f32 along = fmaxf(0.0f, fminf(far, bc_vec3_dot(dir, bc_vec3_sub(at, from))));
+        const f32 along = fmaxf(0.0f, fminf(away, bc_vec3_dot(dir, bc_vec3_sub(at, from))));
         const f32 reach = radius + (ship ? s->radius : b->extent + (with_air ? b->atmosphere : 0.0f));
         if (bc_vec3_len(bc_vec3_sub(at, bc_vec3_add(from, bc_vec3_scale(dir, along)))) <= reach)
             l.id[l.count++] = ship ? s->id : BODIES + i - BC_SCRIPT_SHIPS;

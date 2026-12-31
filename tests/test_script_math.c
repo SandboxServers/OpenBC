@@ -219,7 +219,7 @@ TEST(what_is_wrong_is_the_scripts_error)
 }
 
 TEST_MAIN_BEGIN()
-    const py_host host = { read_file, no_list, say, NULL, 0, 0 };
+    const py_host host = { .read = read_file, .list = no_list, .say = say };
     g_vm = py_new(&host);
     g_vm->compile = pyi_compile;
     py_keep(g_vm, "app", py_module(g_vm, "App", &APP));
