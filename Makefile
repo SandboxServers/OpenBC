@@ -356,7 +356,11 @@ $(BUILD)/tests/test_script_mission$(EXE): tests/test_script_mission.c tests/scri
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
-# The script runner stands by itself.
+# The script runner stands by itself, and so do the orders of computer ships.
+$(BUILD)/tests/test_orders$(EXE): tests/test_orders.c $(BUILD)/src/server/script/orders.o
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS)
+
 $(BUILD)/tests/test_script$(EXE): tests/test_script.c tests/script_compiler.c tests/script_compiler.h tests/script_maker.c tests/script_maker.h $(SCRIPT_OBJ)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS)
