@@ -924,13 +924,11 @@ class Worker(lane.WorkerLane):
             return not job["mark"].startswith("join ")
         if job["runner"] != "scene" or job["other"] != "client":
             return False
-        scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
-        return wire.needs_third(((scenes or {}).get(job["scene"]) or [{}])[-1])
+        return wire.needs_third((wire.scene_versions(tools, job["scene"]) or [{}])[-1])
 
     def check_mark(self, job, tools):
         """The tools have the very version of the scene the job is for."""
-        scenes = wire.read_json(os.path.join(tools, "docs", "validation", "scenes.json"))
-        versions = scenes.get(job["scene"]) or []
+        versions = wire.scene_versions(tools, job["scene"])
         have = None
         if versions:
             text = json.dumps(versions[-1], sort_keys=True).encode()
