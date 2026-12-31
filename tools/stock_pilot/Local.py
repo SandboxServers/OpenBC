@@ -1751,8 +1751,47 @@ def FileErrors():
         g_iFileErrors = g_iFileErrors + 1
 
 
+# Kept, so that the game does not take the condition away again.
+g_lGone = []
+
+
+class GoneCode:
+    def SetStatus(self, iStatus):
+        self.iStatus = iStatus
+
+    def GetStatus(self):
+        return self.iStatus
+
+    def GetObjID(self):
+        return 0
+
+
+# A condition of the game's own, sent the notice that an object of its group left
+# a set, with no object in it: as when the object was deleted before the notice
+# arrived. It goes through the game's events, so that an error in the handler is
+# the game's to show. Logged first: a game that stops says nothing after it.
+def Gone(pShip):
+    import Conditions.ConditionInRange
+    pModule = Conditions.ConditionInRange
+    pCondition = pModule.ConditionInRange(GoneCode(), 400, pShip.GetName(), "OpenBC nobody")
+    g_lGone.append(pCondition)
+    pEvent = App.TGObjPtrEvent_Create()
+    pEvent.SetEventType(App.ET_OBJECT_GROUP_OBJECT_EXITED_SET)
+    pEvent.SetDestination(pCondition.pObjects)
+    Log("gone", "sending", pModule.__dict__.has_key("OpenBC_near"))
+    App.g_kEventManager.AddEvent(pEvent)
+    return "done"
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
+    if sWhat == "gone":                 # the distance check, told of a ship that is no more
+        return Gone(pShip)
+    if sWhat == "musicstate":           # whether the combat music hears an enemy near
+        import DynamicMusic
+        pMachine = DynamicMusic.pStateMachine
+        Log("musicstate", pMachine.sCurrentState, pMachine.pEnemiesInRange.GetStatus())
+        return "done"
     if sWhat == "tomenu":               # out of the server, to stay out
         import Multiplayer.MultiplayerMenus
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)

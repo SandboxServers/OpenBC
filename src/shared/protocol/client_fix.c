@@ -161,6 +161,29 @@ static const char *const leaving[] = {
     "    except:",
     "        import sys",
     "        sys.OpenBC_note(\"leaving\")",
+    "",
+    "# A ship that is gone. The game checks who is near a ship, for the combat music",
+    "# among others. A ship can be deleted before that check hears it has left, and a",
+    "# game in a window then stops at an error console. Such a notice is passed on.",
+    "_sNear = \"\"\"",
+    "def OpenBC_ExitedSet(self, pObjectEvent, fOld = ConditionInRange.ExitedSet):",
+    "    if App.ObjectClass_Cast(pObjectEvent.GetObjPtr()) is None:",
+    "        self.pEventHandler.CallNextHandler(pObjectEvent)",
+    "        return None",
+    "    return fOld(self, pObjectEvent)",
+    "ConditionInRange.ExitedSet = OpenBC_ExitedSet",
+    "\"\"\"",
+    "",
+    "try:",
+    "    import sys",
+    "    __import__(\"Conditions.ConditionInRange\")",
+    "    dModule = sys.modules[\"Conditions.ConditionInRange\"].__dict__",
+    "    if not dModule.has_key(\"OpenBC_near\"):",
+    "        exec _sNear in dModule",
+    "        dModule[\"OpenBC_near\"] = 1",
+    "except:",
+    "    import sys",
+    "    sys.OpenBC_note(\"near\")",
 };
 
 static const char *const clock[] = {
@@ -797,6 +820,9 @@ u32 bc_client_fix_earlier(u32 content)
         { 0x91E3CCFDu, 1 }, { 0x39D1B5CFu, 3 }, { 0xA6786B6Bu, 5 }, { 0xEA80E447u, 7 },
         /* with docking in the stations part */
         { 0x4AE202D3u, 9 }, { 0x2609A6F8u, 11 }, { 0x67B54424u, 13 }, { 0xD8FE5A96u, 15 },
+        /* with the cure for the distance check in every file */
+        { 0xB60E8234u, 1 }, { 0xAC9BC19Bu, 3 }, { 0xA5E79751u, 5 }, { 0x84E21020u, 7 },
+        { 0x834E8192u, 9 }, { 0x947883F1u, 11 }, { 0xC16EE120u, 13 }, { 0x972D7D64u, 15 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
