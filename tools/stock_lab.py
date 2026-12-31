@@ -171,6 +171,11 @@ def clock_start(launcher, game):
     return at
 
 
+# What a game reports every second or oftener, and how many lines are held whole
+BULK = ("ship", "parts", "message", "gear", "nonerefs", "radius", "shot")
+KEPT = 50000
+FORGOTTEN = ("", "0", "", "")
+
 class StockGame:
     """One running copy of the game."""
 
@@ -431,7 +436,19 @@ class StockGame:
         self.log.flush()
         self.track.flush()
         self.lines += new
+        self.forget()
         return new
+
+    def forget(self):
+        """Let go of what was reported long ago and comes by the thousand: the log file has
+        it all, and a lab that held it all ended an eight-hour flight at seven. A forgotten
+        line keeps its place, as the places are counted, and says nothing."""
+        at = getattr(self, "forgotten", 0)
+        while at < len(self.lines) - KEPT:
+            if self.lines[at][2] in BULK:
+                self.lines[at] = FORGOTTEN
+            at += 1
+        self.forgotten = at
 
     def wait(self, test, seconds, clock=game_clock.now):
         """Wait for a reported line that passes a test, for so much of the games' time."""
