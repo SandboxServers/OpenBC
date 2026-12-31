@@ -345,6 +345,9 @@ ASK_WAIT = 8
 # Then it is asked a second time, which leaves its players untold: by now their games are
 # closed and answer no goodbye, for which it would wait 15 s.
 ASK_AGAIN = 1.5
+# Where the Ctrl+Break does not reach it (under_wine), it is told on its console instead,
+# which can be said only once: long enough for the whole of the 15 s goodbye.
+CONSOLE_WAIT = 20
 
 
 def under_wine():
@@ -397,6 +400,26 @@ def ask(program, seconds, behind=None):
     return "killed"
 
 
+def console_reaches(exe):
+    """Whether this server is to be told to stop on its console: where no Ctrl+Break
+    reaches it, and only one that has --console, which it would else refuse."""
+    if not under_wine() or game_clock.SPEED != 1:   # behind the launcher the pipe is its
+        return False
+    with open(exe, "rb") as f:
+        return b"--console" in f.read()
+
+
+def tell_console(program, seconds=CONSOLE_WAIT):
+    """Our server's own "shutdown", as its owner would type it: "asked" if it went."""
+    try:
+        program.stdin.write(b"shutdown 0\n")
+        program.stdin.close()
+        program.wait(seconds)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return "killed"
+    return "asked"
+
+
 def start_program(command, name, **how):
     """Start one of our programs. Our server is asked to stop at the end, which takes a
     group of its own."""
@@ -412,7 +435,9 @@ def end(program, seconds=ASK_WAIT):
         program.how = program.stop(seconds)
         return
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
-    if getattr(program, "asked_to_stop", False) and program.poll() is None:
+    if getattr(program, "console", False) and program.poll() is None:
+        program.how = tell_console(program)
+    elif getattr(program, "asked_to_stop", False) and program.poll() is None:
         behind = behind_launcher(program.pid) if launched else None
         if (behind or not launched) and not under_wine():
             program.how = ask(program, seconds, behind)
@@ -571,9 +596,13 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
+        console = name == "openbc-server.exe" and console_reaches(exe)
+        if console:
+            options = [*options, "--console"]
         programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
                                       stdout=out, stderr=subprocess.STDOUT,
-                                      stdin=subprocess.DEVNULL))
+                                      stdin=subprocess.PIPE if console else subprocess.DEVNULL))
+        programs[-1].console = console
         return programs[-1]
 
     def watch(seconds):
