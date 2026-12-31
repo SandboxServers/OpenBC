@@ -320,3 +320,10 @@ A first draft from what we know so far. The checks named should confirm it.
   without a network.
 - An issue is for something somebody has to do: a confirmed difference, or a decision.
   Its number goes in the `issue` column. Checks that are only open do not get one.
+
+## Keeping the flights behind a result
+
+The telemetry store thins old flights. When a check is closed, list its flights and have them
+marked to keep, each with its telemetry file on disk:
+
+    python tools/flights_behind.py <recording folders> --queue <farm queue.json> --case ID --out list.csv
