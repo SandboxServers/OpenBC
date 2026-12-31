@@ -1796,6 +1796,45 @@ def measured(step, side, look):
     return out
 
 
+def under_fire(steps, players):
+    """The ships somebody is firing phasers at as one of these runs reads a step: their
+    hull, shields and systems are still changing, so a reading of them says when it was
+    taken, not what the fire did. Only a ship's own screen names its target; a ship that
+    fires at nobody named may hit any other one."""
+    out = set()
+    for step in steps:
+        firing, target = set(), {}
+        for side in [x for x in SCREENS if step.get(x)]:
+            for name, ship in step[side]["ships"].items():
+                for word in (ship.get("gear") or "").split():
+                    key, _, value = word.partition("=")
+                    if key == "phasers" and value.endswith("/1"):
+                        firing.add(name)
+                    elif key == "target":
+                        target[name] = value
+        for name in firing:
+            out |= {target[name]} if name in target else set(players) - {name}
+    return out
+
+
+def life(run, i, side, name):
+    """Which life of a ship a screen shows at a step: how many ships of that name it has
+    had, and whether this one is dead. None if the ship is not there."""
+    seen_ids = []
+    for step in run[:i + 1]:
+        ship = ((step.get(side) or {}).get("ships") or {}).get(name)
+        if ship and ship.get("id") not in seen_ids:
+            seen_ids.append(ship.get("id"))
+    ship = run[i][side]["ships"].get(name)
+    return (len(seen_ids), ship.get("dead")) if ship else None
+
+
+def of_ship(key):
+    """The ship a reading is of, None for one that is not a ship's condition."""
+    name, mark, what = key.partition("'s ")
+    return name if mark and what.split()[0] in ("hull", "shield", "system", "fallen") else None
+
+
 def near(value, original, untouched, tolerance):
     """Whether a measured value is the original's. The tolerance never takes in half of what
     happened, so a hit that is missing always shows."""
@@ -2316,8 +2355,10 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
     each step, as (what is wrong, what is unclear), the events, the numbers, the paths of
     the ships and the evidence that is not there. within counts, by what was read, the
     readings on which the original's runs differ and ours is as one of them."""
+    unread = set()      # ships whose condition was only ever read while they were under fire
     for i, rule in enumerate(rules):
         steps = [run[i] for run in runs]
+        fired_at = under_fire(steps, players[i])
         events, numbers, path, evidence = ([], []), ([], []), ([], []), ([], [])
         lacking = missing(rules, players, runs, i)
         for (side, name, field), who in sorted(lacking.items()):
@@ -2373,6 +2414,8 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                                     run[i - 1] if i else None), side, lacking)
                       for step, run in zip(steps, runs)]
             for key in dict.fromkeys(k for v in values for k in v):
+                if of_ship(key) in fired_at:
+                    continue
                 *known, ours = [v.get(key) for v in values]
                 line = f"{side} sees {key}: original {either(known)} | ours {ours}"
                 if any(k != known[0] for k in known):
@@ -2389,14 +2432,28 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
             values = [known_of(measured(without(run, i, side, rule), side, look),
                                side, lacking) for run in runs]
             for key in dict.fromkeys(k for v in values for k in v):
-                have = [key in v for v in values]
+                name, mine = of_ship(key), values
+                if name in fired_at:
+                    unread.add(name)
+                    continue
+                if name:        # held only against runs that show the same life of the ship
+                    lives = [life(run, i, side, name) for run in runs]
+                    mine = [v for v, x in zip(values[:-1], lives) if x == lives[-1]]
+                    if not mine:
+                        line = f"{side}: {name} is not the same life on ours and on any original"
+                        if line not in numbers[1]:
+                            numbers[1].append(line)
+                        continue
+                    mine.append(values[-1])
+                    unread.discard(name)
+                have = [key in v for v in mine]
                 if not all(have):
                     if "points" not in key:     # who has points is compared above
                         numbers[any(h != have[0] for h in have[:-1])].append(
                             f"{side} does not see {key} in every run")
                     continue
-                kind, ours, _ = values[-1][key]
-                known = [v[key][1:] for v in values[:-1]]
+                kind, ours, _ = mine[-1][key]
+                known = [v[key][1:] for v in mine[:-1]]
                 room = tolerance.get(kind, tolerance.get("hull", 0) if kind == "system" else 0)
                 amounts = [x for x, _ in known]
                 line = f"{side} sees {key}: original {either(amounts)} | ours {ours}"
@@ -2420,6 +2477,9 @@ def grade(rules, tolerance, runs, players, names, seen_in_groups, within, differ
                         within[key] += 1
                     else:
                         numbers[1].append("seen once on the original: " + line)
+        if i == len(rules) - 1:
+            evidence[1].extend(f"insufficient evidence: {name}'s condition was never read with "
+                               "nobody firing at it" for name in sorted(unread))
         yield events, numbers, path, evidence
 
 
