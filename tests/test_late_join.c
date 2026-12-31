@@ -1122,9 +1122,20 @@ TEST(a_ship_that_was_hit_is_lost_as_any_other)
 {
     flier();
     g_damage_ledger[1][2].hull_damage = 50.0f;
+    g_last_hit_time[1] = 80.0f;             /* 20 s before the place goes */
     says_nothing(100.0f, 24);
     ASSERT(!g_peers.peers[1].has_ship);
     ASSERT_EQ_INT(g_player_deaths[1], 1);
+}
+
+TEST(a_ship_hit_long_before_counts_for_nobody)
+{
+    flier();
+    g_damage_ledger[1][2].hull_damage = 50.0f;
+    g_last_hit_time[1] = 60.0f;
+    says_nothing(100.0f, 24);
+    ASSERT(!g_peers.peers[1].has_ship);
+    ASSERT_EQ_INT(g_player_deaths[1], 0);
 }
 
 TEST(a_place_that_comes_back_or_a_warp_keeps_the_ship)
@@ -4932,6 +4943,7 @@ TEST_MAIN_BEGIN()
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
     RUN(a_ship_whose_place_stays_no_number_is_told_then_taken_and_counts_for_nobody);
     RUN(a_ship_that_was_hit_is_lost_as_any_other);
+    RUN(a_ship_hit_long_before_counts_for_nobody);
     RUN(a_place_that_comes_back_or_a_warp_keeps_the_ship);
     RUN(who_takes_the_seat_is_told_before_a_ship_without_a_place_is_taken);
     RUN(no_ship_is_taken_from_a_player_who_could_not_be_told);
