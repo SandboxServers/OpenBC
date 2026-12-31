@@ -106,6 +106,7 @@ units neither fired a pulse. One run a side.
 
 **Damaged cannons** (two that bear; 2 runs a side). With their system at 90 %, a cannon at 80 % stops on the
 original (0.8 x 0.9 = 0.72, under its 75 %) and fires again once the system is whole; a cannon at 90 % fires
-throughout. So the original multiplies the cannon's condition by the system's. **Ours could not be held
-against this:** the lab order refuses a map ship's weapon system by name (`Disruptor_Cannons`), so only the
-cannons were damaged and both kept firing, as they should then.
+throughout. So the original multiplies the cannon's condition by the system's. **Ours does the same** (since
+f0a727a3, whose lab order names a system as `system_of_Cannon_1`; scene `gunpostdamagedours`, 2 runs): the
+same 4 and 7 pulses from the one working cannon (original 4 and 7), the facing losing 877 to 883 and 2462 to
+2582 (original 882 to 889 and 2486 to 2599), and both cannons again once the system is whole.
