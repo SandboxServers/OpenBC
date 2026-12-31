@@ -52,7 +52,7 @@ ET_BEGIN = None
 ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
-LINES = 200
+LINES = 2000
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock")
@@ -605,6 +605,8 @@ def Pilot():
             Bodies()
         elif Order("survey", "0") == "6":
             Lines()
+        elif Order("survey", "0") == "8":
+            Facts()
         elif Order("survey", "0") == "7":
             Arcs()
         elif Order("survey", "0") == "5":
@@ -816,6 +818,120 @@ def Power(pShip):
     Log("power", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShip.GetName(),
         "%.1f" % pPower.GetMainBatteryPower(), "%.1f" % pPower.GetBackupBatteryPower(),
         "%.1f" % pPower.GetPowerOutput(), "%.1f" % pPower.GetPowerDispensed())
+
+
+# Every number the game holds of every ship, for holding a mod's ships against our data.
+# survey=8 ships=N: one ship number every third tick; "fact" number part "name=value;...".
+FACTS = (
+    ("ShipSubsystem", "MaxCondition DisabledPercentage RepairComplexity Radius"),
+    ("PoweredSubsystem", "NormalPowerWanted"),
+    ("PowerSubsystem", "PowerOutput MainBatteryLimit BackupBatteryLimit MainConduitCapacity "
+                       "BackupConduitCapacity"),
+    ("SensorSubsystem", "BaseSensorRange NumProbes"),
+    ("ImpulseEngineSubsystem", "MaxSpeed MaxAccel MaxAngularAccel MaxAngularVelocity"),
+    ("PhaserBank", "MaxCharge MaxDamage MaxDamageDistance MinFiringCharge "
+                   "NormalDischargeRate RechargeRate ArcWidthAngleMin ArcWidthAngleMax "
+                   "ArcHeightAngleMin ArcHeightAngleMax Length Width"),
+    ("PulseWeapon", "MaxCharge MaxDamage MaxDamageDistance MinFiringCharge "
+                    "NormalDischargeRate RechargeRate CooldownTime ArcWidthAngleMin "
+                    "ArcWidthAngleMax ArcHeightAngleMin ArcHeightAngleMax"),
+    ("TorpedoTube", "MaxReady ReloadDelay ImmediateDelay"),
+    ("CloakingSubsystem", "CloakTime ShieldDelay"),
+    ("WeaponSystem", "NumFiringChains"),
+)
+
+
+def Said(x):
+    if type(x) == type(1.0):
+        return "%.7g" % x
+    return str(x)
+
+
+def Fact(iShip, sPart, lSaid):
+    sLine = ""
+    for s in lSaid:
+        if len(sLine) + len(s) > 150:
+            Log("fact", iShip, sPart, sLine)
+            sLine = ""
+        sLine = sLine + s + ";"
+    Log("fact", iShip, sPart, sLine)
+
+
+def PartFacts(iShip, pShip, pPart, sPart):
+    vAt = pPart.GetPosition()
+    lSaid = ["at=%.5g %.5g %.5g" % (vAt.x, vAt.y, vAt.z),
+             "critical=%d" % pPart.IsCritical(), "targetable=%d" % pPart.IsTargetable()]
+    dSaid = {}
+    for sClass, sNames in FACTS:
+        if sClass == "ShipSubsystem":
+            pAs = pPart
+        else:
+            pAs = getattr(App, sClass + "_Cast")(pPart)
+        if pAs is None or App.IsNull(pAs):
+            continue
+        lSaid.append("is=" + sClass)
+        for sName in string.split(sNames):
+            if dSaid.has_key(sName) or not hasattr(pAs, "Get" + sName):
+                continue
+            dSaid[sName] = 1
+            lSaid.append("%s=%s" % (sName, Said(getattr(pAs, "Get" + sName)())))
+    pTorps = App.TorpedoSystem_Cast(pPart)
+    if pTorps is not None and not App.IsNull(pTorps):
+        for i in range(pTorps.GetNumAmmoTypes()):
+            pType = pTorps.GetAmmoType(i)
+            lSaid.append("ammo%d=%s,%s" % (i, pType.GetAmmoName(), pType.GetMaxTorpedoes()))
+    Fact(iShip, sPart, lSaid)
+
+
+def Facts():
+    global g_iSurveyed
+    if g_iSurveyed >= string.atoi(Order("ships", "16")):
+        if g_iSurveyed == string.atoi(Order("ships", "16")):
+            Log("facts", g_iSurveyed)
+            g_iSurveyed = g_iSurveyed + 1
+        return
+    if g_iTicks % 3:
+        return
+    g_iSurveyed = g_iSurveyed + 1
+    iShip = g_iSurveyed
+    try:
+        import Multiplayer.SpeciesToShip
+        pShip = Multiplayer.SpeciesToShip.CreateShip(iShip)
+        if pShip is None or App.IsNull(pShip):
+            Log("fact", iShip, "none", "")
+            return
+        Fact(iShip, "ship", [
+            "script=" + str(Multiplayer.SpeciesToShip.GetScriptFromSpecies(iShip)),
+            "radius=%.7g" % pShip.GetRadius(), "mass=%.7g" % pShip.GetMass(),
+            "inertia=%.7g" % pShip.GetRotationalInertia()])
+        pShields = pShip.GetShields()
+        if pShields is not None and not App.IsNull(pShields):
+            lMax, lCharge = [], []
+            for i in range(6):
+                lMax.append(Said(pShields.GetMaxShields(i)))
+                lCharge.append(Said(pShields.GetShieldChargePerSecond(i)))
+            Fact(iShip, "shields", ["max=" + string.join(lMax, ","),
+                                    "charge=" + string.join(lCharge, ",")])
+        pRepair = pShip.GetRepairSubsystem()
+        if pRepair is not None and not App.IsNull(pRepair):
+            pProp = pRepair.GetProperty()
+            Fact(iShip, "repair", ["points=" + Said(pProp.GetMaxRepairPoints()),
+                                   "teams=" + Said(pProp.GetNumRepairTeams())])
+        lAll = [pShip.GetHull()]
+        for pSystem in pShip.GetSubsystems():
+            lAll.append(pSystem)
+        iPart = 0
+        for pSystem in lAll:
+            if pSystem is None or App.IsNull(pSystem):
+                continue
+            iPart = iPart + 1
+            PartFacts(iShip, pShip, pSystem, "%d %s" % (iPart, pSystem.GetName()))
+            for i in range(pSystem.GetNumChildSubsystems()):
+                pChild = pSystem.GetChildSubsystem(i)
+                PartFacts(iShip, pShip, pChild, "%d.%d %s" % (iPart, i, pChild.GetName()))
+        pShip.SetDeleteMe(1)
+    except:
+        Error()
 
 
 # Make one of each ship, outside the game's world, and measure it. One a tick.
