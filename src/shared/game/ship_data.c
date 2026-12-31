@@ -136,6 +136,8 @@ static bool load_subsystem(bc_subsystem_def_t *ss, const json_value_t *obj)
     ss->max_ready = json_int(json_get(obj, "max_ready"));
     ss->immediate_delay = (f32)json_number(json_get(obj, "immediate_delay"));
     ss->direction = read_vec3(json_get(obj, "direction"));
+    if (!strcmp(ss->type, "torpedo_tube") && bc_vec3_len(ss->direction) < 0.5f)
+        ss->direction = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };        /* as the game has a tube that says none */
     ss->right = read_vec3(json_get(obj, "right"));
 
     /* Tractor */

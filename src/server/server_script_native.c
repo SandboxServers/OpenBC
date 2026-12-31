@@ -604,7 +604,8 @@ static void hold_fire(const bc_script_ship_t *own, py_val weapons, i32 target)
 }
 
 /* Whoever picks the target tells all below it. What fires here is one of them, and has no function
- * of a script's that could be called: it ceases, and looks at the new one from the start. */
+ * of a script's that could be called: it ceases, and forgets which system it was at. As in the game
+ * it goes on with the step it was at, whether it sees the new one it asks when it comes round. */
 bool bc_script_native_at(py_vm *vm, i32 order, py_val name)
 {
     native *it = native_of(order);
