@@ -27,8 +27,10 @@
 #define BC_FIX_ALL      15u
 
 /* The system number a server with its own stations sends a game that holds the
- * stations part: that part acts in that game alone. The game has no system of it. */
-#define BC_STATIONS_SYSTEM  10
+ * stations part: that part acts in that game alone, and takes no other number. The
+ * game reads it as a byte; its own list ends at 9 and mods' lists go well past 10
+ * (BC Remastered's to 16), so this is one no list reaches. */
+#define BC_STATIONS_SYSTEM  250
 
 /* The content with these parts. Returns its length, or -1 when buf is too small. */
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size);
