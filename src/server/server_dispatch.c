@@ -8,6 +8,7 @@
 #include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_dock.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
 #include "server_script_mission.h"
@@ -3542,6 +3543,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     /* --- Weapon/combat events: relay to all others (reliable) --- */
     case BC_OP_START_FIRING:
+        bc_dock_shot(peer_slot);
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_start_firing(peer_slot, payload, payload_len);
         break;
@@ -3646,6 +3648,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     case BC_OP_TORPEDO_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
+        bc_dock_shot(peer_slot);
         bc_torpedo_event_t ev;
         if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
@@ -3711,6 +3714,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
     case BC_OP_PULSE_FIRE: {
         if (fire_flood_drops(peer_slot)) break;
+        bc_dock_shot(peer_slot);
         bc_pulse_event_t ev;
         if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);

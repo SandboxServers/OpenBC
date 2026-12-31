@@ -106,6 +106,7 @@ extern int         g_system_index;
 #define BC_STOCK_MAPS 9
 extern bool        g_all_maps;        /* every stock map at once, to warp between */
 extern bool        g_all_systems;     /* and the single-player systems, for who has our file */
+extern bool        g_dock_repair;     /* repair at Starbase 12 (server_dock.h) */
 extern bool        g_stations;        /* and Starbase 12 and Vesuvi with their stations */
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */

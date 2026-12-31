@@ -8,6 +8,7 @@
 #include <math.h>
 #include "openbc/game_builders.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_dock.h"
 #include "openbc/server_door.h"
 #include "openbc/server_handshake.h"
 #include "openbc/server_mode.h"
@@ -4155,6 +4156,78 @@ static bool last_says(int slot, const char *words)
     return false;
 }
 
+/* --dock-repair: stopped near Starbase 12, unhurt and not firing, a ship is made whole in
+ * half a minute; a hit, a shot or leaving stops it. */
+TEST(a_ship_at_the_starbase_is_repaired)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_peer_t *p = &g_peers.peers[1], *base = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&p->ship, cls, 0, 0x3fffffff, 1, 0);
+    p->class_index = 0;
+    base->has_ship = true;
+    base->ship.alive = true;
+    snprintf(base->name, sizeof(base->name), "%s", BC_DOCK_STATION);
+    p->ship.pos.x = 100.0f;
+    g_dock_repair = true;
+    g_game_ended = false;
+    bc_dock_reset();
+
+    const int hull = bc_ship_hull_index(cls);
+    const f32 full = p->ship.subsystem_hp[hull], shield = cls->shield_hp[0];
+    int sensor = 0;
+    while (sensor == hull) sensor++;
+    const f32 sensor_full = p->ship.subsystem_hp[sensor];
+    p->ship.subsystem_hp[hull] = p->ship.hull_hp = 1.0f;
+    p->ship.subsystem_hp[sensor] = 0.0f;        /* destroyed: the station brings it back */
+    p->ship.shield_hp[0] = 0.0f;
+
+    for (int i = 0; i < 99; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp == 1.0f);            /* not yet ten seconds */
+    for (int i = 0; i < 3; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp > 1.0f);
+    ASSERT(last_says(1, "repairs started"));
+
+    p->ship.subsystem_hp[hull] -= 5.0f;         /* hit */
+    p->ship.hull_hp -= 5.0f;
+    bc_dock_tick(0.1f);
+    ASSERT(last_says(1, "repairs stopped"));
+    const f32 hurt = p->ship.hull_hp;
+    for (int i = 0; i < 290; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp == hurt);            /* half a minute of quiet first */
+    for (int i = 0; i < 20; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp > hurt);
+
+    bc_dock_shot(1);                            /* and its own fire */
+    bc_dock_tick(0.1f);
+    ASSERT(last_says(1, "repairs stopped"));
+    for (int i = 0; i < 620; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp == full && p->ship.subsystem_hp[hull] == full);
+    ASSERT(p->ship.subsystem_hp[sensor] == sensor_full);
+    ASSERT(p->ship.shield_hp[0] == shield);
+    ASSERT(last_says(1, "repairs complete"));
+
+    p->ship.shield_hp[1] = 0.0f;                /* hurt again, and away it goes */
+    bc_dock_reset();
+    p->ship.pos.x = BC_DOCK_REACH + 1.0f;
+    for (int i = 0; i < 400; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.shield_hp[1] == 0.0f);
+    p->ship.pos.x = 100.0f;
+    p->ship.speed = 2.0f;                       /* passing is not stopping */
+    for (int i = 0; i < 400; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.shield_hp[1] == 0.0f);
+    p->ship.speed = 0.0f;
+    base->ship.alive = false;                   /* a lost station repairs nobody */
+    for (int i = 0; i < 400; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.shield_hp[1] == 0.0f);
+    base->ship.alive = true;
+    g_dock_repair = false;                      /* and without the option, nothing */
+    for (int i = 0; i < 400; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.shield_hp[1] == 0.0f);
+}
+
 /* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
  * times over, five seconds apart, and none of it while a kill's line is up. */
 /* A game's answer about our file that says it has none. */
@@ -5247,5 +5320,6 @@ TEST_MAIN_BEGIN()
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
     RUN(who_came_with_an_older_file_is_told_to_restart);
+    RUN(a_ship_at_the_starbase_is_repaired);
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
 TEST_MAIN_END()

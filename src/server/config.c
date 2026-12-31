@@ -203,6 +203,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (value.ok) cfg->all_systems = value.u.b;
     value = toml_table_bool(game, "stations");
     if (value.ok) cfg->stations = value.u.b;
+    value = toml_table_bool(game, "dock_repair");
+    if (value.ok) cfg->dock_repair = value.u.b;
     value = toml_table_bool(game, "torpedo_fix");
     if (value.ok) cfg->torpedo_fix = value.u.b;
     value = toml_table_string(game, "shot_record");
@@ -463,7 +465,7 @@ static const known_key_t KEYS[] = {
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
     { "game", "maps", KEY_LIST }, { "game", "map_order", KEY_TEXT }, { "game", "all_maps", KEY_BOOL },
-    { "game", "all_systems", KEY_BOOL }, { "game", "stations", KEY_BOOL },
+    { "game", "all_systems", KEY_BOOL }, { "game", "stations", KEY_BOOL }, { "game", "dock_repair", KEY_BOOL },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
     { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "clock_fix", KEY_BOOL }, { "game", "shot_record", KEY_TEXT }, { "game", "shot_record_key_file", KEY_TEXT }, { "game", "friendly_fire", KEY_BOOL },
@@ -719,6 +721,7 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->all_maps         = false;
     cfg->all_systems      = false;
     cfg->stations         = false;
+    cfg->dock_repair      = false;
     cfg->torpedo_fix      = false;
     cfg->shot_record[0]   = '\0';
     cfg->shot_record_key_file[0] = '\0';
