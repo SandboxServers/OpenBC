@@ -2469,6 +2469,17 @@ static bool tell_no_place(int slot)
  * be. Its fly-in starts 700 short of there; 30 recorded arrivals stayed within 695. */
 #define FLY_IN_NEAR 1000.0f
 
+/* A game's ship out of warp is still coming in: behind where it is to arrive, on the line
+ * there. Ours has flown in already and rests there meanwhile, so that the others see it
+ * arrive once; one that turns off the line is taken where it is. */
+static bool still_coming_in(const bc_ship_state_t *ship, bc_vec3_t pos)
+{
+    const bc_vec3_t to = bc_vec3_sub(pos, ship->warp_exit);
+    const f32 along = bc_vec3_dot(to, ship->fwd);
+    return along < -30.0f &&
+           bc_vec3_len(bc_vec3_sub(to, bc_vec3_scale(ship->fwd, along))) < 100.0f;
+}
+
 /* Called for every whole position a player's game sends of its ship. */
 static void lost_its_place(int slot, bool is_number)
 {
@@ -2946,13 +2957,16 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
             if (!isfinite(time)) return;
             /* Just out of warp its game says (0,0,0) for some seconds, or a slow one
              * still where it was: the server flies the ship in itself until the game
-             * says a whole position where the fly-in can be. Offsets wait for that. */
+             * says a whole position where the fly-in can be, at its end or off its line.
+             * Offsets wait for that. */
             const bool arriving = peer->ship.fly_left > 0.0f;
             const bool nowhere = arriving &&
                 !((su.dirty & 0x01) &&
                   (su.pos_x != 0.0f || su.pos_y != 0.0f || su.pos_z != 0.0f) &&
                   bc_vec3_len(bc_vec3_sub((bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z },
-                                          peer->ship.warp_exit)) <= FLY_IN_NEAR);
+                                          peer->ship.warp_exit)) <= FLY_IN_NEAR &&
+                  !still_coming_in(&peer->ship,
+                                   (bc_vec3_t){ su.pos_x, su.pos_y, su.pos_z }));
             /* A whole position comes every second. If one is lost, the offsets that
              * follow start from about where the ship must have been. */
             if (peer->ship.fly_left <= 0.0f &&
