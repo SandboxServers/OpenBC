@@ -1057,6 +1057,7 @@ def status(state):
                  else "")
               + f", flies {len(flies)}/{info.get('slots', '?')}"
               + (f", waits: {info['paused']}" if info.get("paused") else "")
+              + (f", holds {info['held gb']} GB of telemetry" if info.get("held gb") else "")
               + (f", trusted: {', '.join(trusted)}" if trusted else
                  ", not yet trusted"))
     for s in wire.read_json(os.path.join(state, "status.json"), {}).get("stuck", []):

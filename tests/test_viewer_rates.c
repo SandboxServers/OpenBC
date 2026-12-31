@@ -553,6 +553,16 @@ TEST(a_server_tells_a_modem_player_less_often)
     CHECK(count_ten_seconds());
     CHECK(about(g_window.updates[0][1], 100));
     CHECK(about(g_window.updates[modem][1], 80));
+
+    /* As the original's host takes it from every "ready", not the first alone. */
+    for (int again = 0; again < 2; again++) {
+        u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, again ? 0x21 : 0x20 };
+        CHECK(test_client_send_reliable(&g_lab.c[modem], ready, 2));
+        pump(500);
+        CHECK(count_ten_seconds());
+        CHECK(about(g_window.updates[0][1], 100));
+        CHECK(about(g_window.updates[modem][1], again ? 80 : 100));
+    }
 cleanup:
     tc_new_player_bits = 0x20;
     for (int i = 0; i < VR_CLIENTS; i++)

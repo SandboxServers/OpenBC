@@ -4,6 +4,7 @@
 #include "openbc/types.h"
 #include "openbc/net.h"
 #include "openbc/transport.h"
+#include "openbc/player_ids.h"
 
 /*
  * Coming and going: who is told to leave and why, who has to wait for the next round,
@@ -40,6 +41,21 @@ int bc_seat_by_name(const char *name);
 
 /* Somebody has left: go on acknowledging their goodbye, in case an answer is lost. */
 void bc_remember_leaver(const bc_addr_t *addr, u32 key);
+
+/* A full server has a seat that has been silent, and this may be who had it, come back:
+ * the game is given a number and nothing else, and says its name. No seat, no file check,
+ * nobody is told. False if too many are being asked already, and the answer is "full". */
+bool bc_door_ask_name(const bc_addr_t *from, u32 key, u32 said);
+
+/* A packet from who is being asked. True if it is dealt with here; false if it is none of
+ * theirs, or if it named them and they now have a seat, where it goes on as any other. */
+bool bc_door_caller(const bc_addr_t *from, const bc_packet_t *pkt);
+
+/* The numbers of those being asked are nobody else's. */
+void bc_door_hold_numbers(bc_player_ids_t *ids);
+
+/* Forget who is being asked, without a word to them. */
+void bc_door_forget_callers(void);
 
 /* A packet from an address without a seat. True if it is dealt with; false if it is
  * from a stranger or a new attempt to connect. */

@@ -100,6 +100,16 @@ def too_slow(job, about):
     return f"machine too slow: pictures a second {', '.join(sorted(low))}" if low else None
 
 
+def held_bytes(run):
+    """The bytes of telemetry a worker held back, as a try's run.json says them."""
+    try:
+        about = wire.read_json(run, {})
+        held = about.get("server telemetry held") if isinstance(about, dict) else None
+        return sum(int(x) for x in held.values()) if isinstance(held, dict) else 0
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
 class Farm(lane.SchedulerLane):
     def __init__(self, folder, log=print):
         self.folder = os.path.abspath(folder)
@@ -712,34 +722,38 @@ class Farm(lane.SchedulerLane):
             most.append(QUIET_BESIDE)
         return most
 
-    def recording_size(self, job):
+    def recording_size(self, job, sent=False):
         """What a flight's recording will take: the largest of the last five of its kind
-        that are still here, RECORDING if none is. A campaign's session never less."""
+        that are still here, RECORDING if none is. A campaign's session never less. That
+        counts the telemetry the worker held back; sent: only what travels here."""
         def kind(j):
             return tuple(j.get(k) for k in ("runner", "scene", "server", "draw"))
 
-        when, size = self.sizes.get(kind(job), (0, 0))
+        when, size, travels = self.sizes.get(kind(job), (0, 0, 0))
         if time.time() - when < MEASURED:
-            return size
+            return travels if sent else size
         found = []
         done = [r for r in self.queue.values()
                 if r["state"] != "queued" and r.get("ended") and kind(r["job"]) == kind(job)]
         for r in sorted(done, key=lambda r: -r["ended"]):
+            total, held = 0, 0
             try:
-                total = sum(os.path.getsize(os.path.join(at, name)) for at, _, names
-                            in os.walk(os.path.join(str(r.get("out")), r["name"]))
-                            for name in names)
+                for at, _, names in os.walk(os.path.join(str(r.get("out")), r["name"])):
+                    total += sum(os.path.getsize(os.path.join(at, name)) for name in names)
+                    if "run.json" in names:
+                        held += held_bytes(os.path.join(at, "run.json"))
             except OSError:     # one being moved away
                 continue
             if total:
-                found.append(total)
+                found.append((total + held, total))
             if len(found) == 5:
                 break
-        size = max(found, default=RECORDING)
+        size = max((all_ for all_, _ in found), default=RECORDING)
+        travels = max((one for _, one in found), default=RECORDING)
         if job.get("runner") == "campaign":
-            size = max(size, RECORDING)
-        self.sizes[kind(job)] = (time.time(), size)
-        return size
+            size, travels = max(size, RECORDING), max(travels, RECORDING)
+        self.sizes[kind(job)] = (time.time(), size, travels)
+        return travels if sent else size
 
     def disk_short(self, worker, job):
         """Why this machine's disk cannot take the flight's recording beside those of what
@@ -758,7 +772,7 @@ class Farm(lane.SchedulerLane):
             home = info.get("disk free gb")
             if "lab free gb" not in info or not isinstance(home, (int, float)):
                 return None
-            zipped = self.recording_size(job)
+            zipped = self.recording_size(job, sent=True)    # held telemetry stays beside the lab
             if home * 1e9 - zipped >= WORKER_FLOOR:
                 return None
             return f"{worker} has {home:.1f} GB free where results go, {zipped / 1e9:.1f} GB" \

@@ -26,6 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mods                                                       # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The lab keeps its flights whole; a server otherwise stops its telemetry file at 4 GB.
+os.environ.setdefault("OPENBC_TELEMETRY_MAX_MB", "0")
 SHIPS = "galaxy,warbird,sovereign,vorcha"
 SETTLE = 2          # seconds the server has before the bots ask to join
 SPARE = 60          # seconds past their duration the bots may take to leave

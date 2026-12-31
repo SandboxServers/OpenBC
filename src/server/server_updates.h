@@ -8,7 +8,10 @@
 const u8 *bc_star_system_of(const bc_peer_t *p, int *len);
 
 /* A player is ready to play: nobody knows anything about them, nor they about others. */
-void bc_updates_player_ready(int slot, bool on_modem);
+void bc_updates_player_ready(int slot);
+
+/* Their game says whether it is on a modem, with every "ready". */
+void bc_updates_player_modem(int slot, bool on_modem);
 
 /* A player has a new ship. */
 void bc_updates_new_ship(int slot);
