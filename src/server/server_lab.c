@@ -91,9 +91,12 @@ static bool do_order(const char *words)
         bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
     if (!cls) return false;
     int part = hull ? bc_ship_hull_index(cls) : -1;
+    /* "system_of_PART" is the system the part belongs to, which has no name here. */
+    const bool group = !hull && strncmp(system, "system_of_", 10) == 0;
+    const char *wanted = group ? system + 10 : system;
     for (int i = 0; !hull && i < BC_MAX_SUBSYSTEMS && part < 0; i++) {
         const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
-        if (ss && named(ss->name, system)) part = i;
+        if (ss && named(ss->name, wanted)) part = group ? ss->parent_idx : i;
     }
     if (part < 0) return false;
     bc_set_condition(slot, part, to);
