@@ -45,6 +45,7 @@ static void two_players(void)
 {
     bc_reliable_clear(&g_peers.peers[1].reliable_out);
     bc_reliable_clear(&g_peers.peers[2].reliable_out);
+    bc_reliable_clear(&g_peers.peers[3].reliable_out);
     memset(&g_peers, 0, sizeof(g_peers));
     g_peers.peers[1].state = PEER_IN_GAME;
     g_peers.peers[2].state = PEER_IN_GAME;
@@ -575,7 +576,97 @@ TEST(a_ship_whose_numbers_are_not_known_fires_as_before)
     g_registry_loaded = false;
 }
 
+/* A third player as well: what "everybody" means needs more than one other. */
+static void three_players(void)
+{
+    two_players();
+    g_peers.peers[3].state = PEER_IN_GAME;
+    g_peers.peers[3].object_id = bc_make_ship_id(2);
+    for (int slot = 1; slot <= 3; slot++)       /* the numbers the seats have */
+        bc_player_id_sit(&g_player_ids, slot, slot + 1, 0);
+}
+
+/* Whether a player's queue holds exactly these messages, in this order. */
+static bool holds(int slot, const sample_t *msgs, int count)
+{
+    const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first;
+    for (int i = 0; i < count; i++, e = e->next)
+        if (!e || e->len != msgs[i].len + 5 ||
+            memcmp(e->data + 5, msgs[i].msg, (size_t)msgs[i].len) != 0) return false;
+    return e == NULL;
+}
+
+/* What player 1 sends in a row, handled from a copy. */
+static void says(const sample_t *msgs, int count)
+{
+    u8 copy[64];
+    three_players();
+    for (int i = 0; i < count; i++) {
+        memcpy(copy, msgs[i].msg, (size_t)msgs[i].len);
+        bc_handle_payload(1, copy, msgs[i].len);
+    }
+}
+
+TEST(a_shot_or_an_order_reaches_every_other_player_in_order_and_not_its_sender)
+{
+    u8 torpedo[sizeof(TORPEDO_SHOT)];
+    u8 pulse[10] = { 0x1A, 0x06,0,0,0x40, 0, 0,0,0x7F, 0x00 };
+    memcpy(torpedo, TORPEDO_SHOT, sizeof(torpedo));
+    three_players();
+    torpedo[5] = pulse[5] = (u8)bc_player_id_of(&g_player_ids, 1);
+    const sample_t sent[] = { SAMPLE(START), SAMPLE(torpedo), SAMPLE(pulse), SAMPLE(STOP),
+                              SAMPLE(PRIORITY), SAMPLE(PHASERS), SAMPLE(TORPEDOES) };
+    says(sent, 7);
+    ASSERT(holds(2, sent, 7));
+    ASSERT(holds(3, sent, 7));
+    ASSERT(holds(1, sent, 0));
+}
+
+TEST(chat_and_a_team_choice_reach_everybody_the_sender_too)
+{
+    u8 chat[10] = { 0x2C, 0,0,0,0, 3,0, 'h','i','!' };
+    u8 team[6] = { 0x41, 0,0,0,0, 1 };
+    three_players();
+    chat[1] = team[1] = (u8)bc_player_id_of(&g_player_ids, 1);
+    const sample_t sent[] = { SAMPLE(chat), SAMPLE(team) };
+    says(sent, 2);
+    for (int slot = 1; slot <= 3; slot++) ASSERT(holds(slot, sent, 2));
+}
+
+TEST(team_chat_reaches_the_sender_and_their_side_only)
+{
+    u8 chat[10] = { 0x2D, 0,0,0,0, 3,0, 'h','i','!' };
+    three_players();
+    chat[1] = (u8)bc_player_id_of(&g_player_ids, 1);
+    const bool mode = g_team_mode;
+    g_team_mode = true;
+    for (int slot = 1; slot <= 3; slot++) {
+        g_peers.peers[slot].has_ship = true;
+        g_peers.peers[slot].ship.team_id = g_player_teams[slot] = slot == 3;
+    }
+    bc_handle_payload(1, chat, (int)sizeof(chat));
+    g_team_mode = mode;
+    const sample_t sent[] = { SAMPLE(chat) };
+    ASSERT(holds(1, sent, 1));
+    ASSERT(holds(2, sent, 1));
+    ASSERT(holds(3, sent, 0));
+}
+
+TEST(a_clients_end_of_the_game_reaches_nobody)
+{
+    u8 end[8];
+    int len = bc_build_end_game(end, (int)sizeof(end), 0);
+    ASSERT_EQ_INT(len, 5);
+    const sample_t sent[] = { { end, len } };
+    says(sent, 1);
+    for (int slot = 1; slot <= 3; slot++) ASSERT(holds(slot, sent, 0));
+}
+
 TEST_MAIN_BEGIN()
+    RUN(a_shot_or_an_order_reaches_every_other_player_in_order_and_not_its_sender);
+    RUN(chat_and_a_team_choice_reach_everybody_the_sender_too);
+    RUN(a_clients_end_of_the_game_reaches_nobody);
+    RUN(team_chat_reaches_the_sender_and_their_side_only);
     RUN(a_ship_whose_numbers_are_not_known_fires_as_before);
     RUN(a_shot_of_a_ship_lost_or_left_passes);
     RUN(every_ships_weapons_may_be_fired);
