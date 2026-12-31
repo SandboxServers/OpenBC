@@ -140,6 +140,21 @@ TEST(a_warp_takes_the_ship_to_another_place)
     ASSERT(p->ship.warp_left < left - 2.0f);
     p->ship.warp_left = left;
 
+    /* Whoever joins on the way is not told of it, nor of anything that names it. */
+    u8 create[512];
+    int len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, 0), NULL, true,
+                                   "Mine", "Albirea3", create, sizeof(create));
+    ASSERT(len > 0);
+    memcpy(p->spawn_payload, create, (size_t)len);
+    p->spawn_len = len;
+    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(heard);
+    ASSERT(!bc_send_ship_as_it_is(2, 1));
+    u8 about[5] = { BC_OP_DESTROY_OBJ };
+    memcpy(about + 1, &p->ship.object_id, 4);
+    bc_queue_reliable(2, about, sizeof(about));
+    ASSERT(heard->first == NULL);
+
     /* The game says where it arrives while the warp is still on: on the planet of the
      * place it left. */
     const bc_body_t *planet = NULL;
@@ -151,11 +166,22 @@ TEST(a_warp_takes_the_ship_to_another_place)
     p->ship.pos = planet->pos;
     ASSERT(bc_world_step(1, 8.0f));
     ASSERT_EQ_INT(BC_PLACE_WARPING, p->ship.place);
-    bc_reliable_queue_t *heard = &g_peers.peers[2].reliable_out;
     bc_reliable_clear(heard);
     ASSERT(bc_world_step(1, 1.0f));
     ASSERT_EQ_INT(1, p->ship.place);
     ASSERT(p->ship.alive);
+    /* Who joined on the way gets the ship now, by name, in place of the notice. */
+    int named = 0;
+    for (int i = 0; heard->first && i + 5 <= heard->first->len; i++)
+        if (memcmp(heard->first->data + i, "\x04" "Mine", 5) == 0) named = i;
+    ASSERT(named > 0);
+    for (const bc_reliable_entry_t *e = heard->first; e; e = e->next)
+        ASSERT(e->len < 6 || e->data[5] != BC_OP_ENTER_SET);
+    bc_forget_unseen(2);
+    bc_reliable_clear(heard);
+    p->ship.place = BC_PLACE_WARPING;
+    p->ship.warp_left = 0.5f;
+    ASSERT(bc_world_step(1, 1.0f));
     /* Everybody is told, as the original's host says it. */
     static const u8 arrival[] = { 0x1f, 0xff, 0xff, 0xff, 0x3f, 9, 0, 0, 0,
                                   'A', 'l', 'b', 'i', 'r', 'e', 'a', '1', 0 };
@@ -164,14 +190,13 @@ TEST(a_warp_takes_the_ship_to_another_place)
     ASSERT(memcmp(heard->first->data + 5, arrival, sizeof(arrival)) == 0);
 
     /* Whoever joins now is told the ship where it is, not where it began. */
-    u8 create[512];
-    int len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, 0), NULL, true,
-                                   "Mine", "Albirea3", create, sizeof(create));
+    len = bc_ship_build_create(&p->ship, bc_registry_get_ship(&g_registry, 0), NULL, true,
+                               "Mine", "Albirea3", create, sizeof(create));
     ASSERT(len > 0);
     memcpy(p->spawn_payload, create, (size_t)len);
     p->spawn_len = len;
     bc_reliable_clear(heard);
-    bc_send_ship_as_it_is(2, 1);
+    ASSERT(bc_send_ship_as_it_is(2, 1));
     ASSERT(heard->first != NULL);
     int at = 0;
     for (int i = 0; i + 9 <= heard->first->len; i++)
@@ -226,6 +251,24 @@ TEST(a_warp_takes_the_ship_to_another_place)
     memcpy(update + 10, &off, sizeof(off));
     bc_handle_payload(1, update, sizeof(update));
     ASSERT(p->ship.fly_left == 0.0f && p->ship.pos.x == off.x);
+
+    /* A ship that leaves or dies in warp is never shown, and nothing that names it
+     * arrives. A new ship of the seat's under the same number is seen. */
+    p->ship.place = BC_PLACE_WARPING;
+    bc_reliable_clear(heard);
+    ASSERT(!bc_send_ship_as_it_is(2, 1));
+    bc_queue_reliable(2, about, sizeof(about));
+    ASSERT(heard->first == NULL);
+    p->has_ship = false;                        /* its player is gone */
+    p->spawn_len = 0;
+    bc_ship_state_t next;
+    bc_ship_init(&next, bc_registry_get_ship(&g_registry, 0), 0, p->ship.object_id, 0, 0);
+    len = bc_ship_build_create(&next, bc_registry_get_ship(&g_registry, 0), NULL, true,
+                               "Next", "Albirea3", create, sizeof(create));
+    ASSERT(len > 0);
+    bc_handle_payload(1, create, len);
+    bc_queue_reliable(2, about, sizeof(about));
+    ASSERT(heard->first != NULL);
 
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
