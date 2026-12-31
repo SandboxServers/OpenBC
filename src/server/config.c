@@ -80,10 +80,11 @@ static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
 static void take_team_ships(obc_server_cfg_t *cfg, const toml_table_t *game)
 {
     static const char *const SIDES[2] = { "team1_ships", "team2_ships" };
+    toml_array_t *lists[2] = { toml_table_array(game, "team1_ships"), toml_table_array(game, "team2_ships") };
     for (int side = 0; side < 2; side++) {
         char *out = cfg->team_ships[side];
         const size_t room = sizeof(cfg->team_ships[side]);
-        toml_array_t *ships = toml_table_array(game, SIDES[side]);
+        toml_array_t *ships = lists[side];
         size_t used = 0;
         if (!ships) continue;
         out[0] = '\0';
