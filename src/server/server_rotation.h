@@ -19,6 +19,13 @@ void bc_rotation_name_map(int system, const char *region);
 /* Where the maps' data is, "" when there is none. */
 void bc_rotation_data(const char *data_dir);
 
+/* Whether a list of maps was given. */
+bool bc_rotation_listed(void);
+
+/* Draw the map to begin on from the list, so that a server started again does not
+ * always begin on the same one. False without a list. */
+bool bc_rotation_start(void);
+
 /* The map of the round to come, ahead of the list; the list then goes on. Not with
  * --all-maps. */
 bool bc_rotation_queue(int system);

@@ -453,7 +453,6 @@ static void end_or_say_again(i32 reason, const char *why)
     LOG_INFO("game", "EndGame again: reason=%d (%s)", (int)reason, why);
 }
 
-/* Captains with no person among them: no limit ends their round. */
 /* In the game, the server's captains not counted: an hour of them alone would otherwise
  * hand the next person a game time of days. */
 int bc_people_present(void)
@@ -470,6 +469,17 @@ bool bc_captains_alone(void)
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state != PEER_EMPTY && !g_peers.peers[i].captain) return false;
     return true;
+}
+
+bool bc_rounds_run_alone(void)
+{
+    return bc_captains_seats() > 0 && (bc_rotation_listed() || g_all_maps) &&
+           g_restart_after > 0;
+}
+
+bool bc_round_waits_for_people(void)
+{
+    return bc_captains_alone() && !bc_rounds_run_alone();
 }
 
 /* People who have left during this round, by address: it is still theirs when they are
@@ -511,10 +521,11 @@ i32 bc_next_ship_number(int seat)
            (seat >= 0 && seat < SEATS_NUMBERED ? g_seat_next[seat] : 0);
 }
 
-/* The round's time stands still while the captains are alone in it. */
+/* Where rounds do not run on without people, the round's time stands still while the
+ * captains are alone in it. */
 void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
 {
-    if (bc_captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
+    if (bc_round_waits_for_people() && !g_game_ended && g_round_end_time >= 0.0f)
         g_round_end_time += now - before + dropped;     /* the time that went by */
 }
 
@@ -542,7 +553,7 @@ void bc_restart_captains(void)
 
 void bc_check_time_limit(void)
 {
-    if (bc_captains_alone()) return;
+    if (bc_round_waits_for_people()) return;
     if (g_game_ended || g_round_end_time < 0.0f || g_game_time < g_round_end_time) return;
     if (bc_server_ships_dying()) return;
     end_game_locked(BC_END_REASON_TIME_UP, "time_limit");
@@ -617,7 +628,8 @@ bool bc_mission_limit_rules(void)
 
 static void check_limit_after_kill(void)
 {
-    if (g_frag_limit <= 0 || bc_server_ships_dying() || bc_captains_alone()) return;
+    if (g_frag_limit <= 0 || bc_server_ships_dying() || bc_round_waits_for_people())
+        return;
 
     /* Each mission's script has its own rule. Mission5's ends on the defenders' kills
      * only: it has no score limit, and nothing of the attackers counts. */
@@ -1555,11 +1567,13 @@ bool bc_restart_round(const char *why)
     return g_round_waits;
 }
 
-/* The first person finds a whole round, not what the captains have used up of one;
- * one who was in this round finds it as it is. Called before that person has a seat. */
+/* Where the round waited for people, the first one finds a whole round, not what the
+ * captains have used up of one; one who was in this round finds it as it is. Where
+ * rounds run on by themselves, everybody finds them as they are. Called before that
+ * person has a seat. */
 void bc_round_for_first_person(u32 ip)
 {
-    if (!bc_captains_alone()) return;
+    if (!bc_round_waits_for_people()) return;
     /* A round that has ended, or lost its starbase, is over for a person, whoever was
      * in it before. */
     if (g_game_ended || g_base_lost ||

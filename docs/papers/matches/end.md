@@ -46,7 +46,9 @@ flight on the original.
 ## Empty server and restart
 
 If everyone leaves after a round has ended, the server resets at once. If everyone leaves during a timed round, the
-clock is held at its full length (with computer captains on, what is left stays) ([`bc_keep_empty_server_open`](../../../src/server/server_dispatch.c)). The original
+clock is held at its full length (with computer captains on and one map, what is left stays; with captains and a list of maps, or every map at once,
+rounds end and begin with nobody there, as long as `restart_after` is above 0)
+([`bc_keep_empty_server_open`](../../../src/server/server_dispatch.c)). The original
 stays locked until restarted, so this is a deliberate difference
 ([END-09](../../validation/pages/checks/END-09.md), [END-17](../../validation/pages/checks/END-17.md)). Ours also
 starts the first round's clock when the first player joins, not at server start
