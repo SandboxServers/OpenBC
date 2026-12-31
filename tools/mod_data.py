@@ -750,8 +750,8 @@ def outdated(folder, out):
 
 
 def shape_of(job):
-    """(hull, size) of one ship from its models, in a process of its own. What cannot be
-    had is a line that says why."""
+    """(hull, size, hull.model) of one ship from its models, in a process of its own. What
+    cannot be had is a line that says why."""
     folder, script = job
 
     def tried(work):
@@ -762,13 +762,14 @@ def shape_of(job):
         except Exception as e:      # pylint: disable=broad-except
             return f"its model was not read: {type(e).__name__} {e}"[:200]
     return (tried(lambda: nif.hull(model_of(folder, script))),
-            tried(lambda: nif.size(models_of(folder, script))))
+            tried(lambda: nif.size(models_of(folder, script))),
+            tried(lambda: nif.model_file(model_of(folder, script))))
 
 
 def read_shapes(folder, ships, jobs, tell):
-    """{a ship's folder: its hull}. A ship gets its size from its models too. Where one for
-    a distance cannot be read it is half the diagonal of the box around the hull, which for
-    the stock ships is at most 14 % off what the game says."""
+    """{a ship's folder: (its hull, its hull.model or None)}. A ship gets its size from its
+    models too. Where one for a distance cannot be read it is half the diagonal of the box
+    around the hull, which for the stock ships is at most 14 % off what the game says."""
     work = [(folder, ship["name"]) for ship in ships]
     if jobs == 1:
         found = [shape_of(job) for job in work]
@@ -776,12 +777,16 @@ def read_shapes(folder, ships, jobs, tell):
         with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
             found = list(pool.map(shape_of, work))
     shapes = {}
-    for ship, (shape, size) in zip(ships, found):
+    for ship, (shape, size, model) in zip(ships, found):
         if isinstance(shape, str):
             tell.odd(f"{ship['species_id']} {ship['name']}", f"{shape}; the server takes a box "
                      "around its systems for its hull")
             continue
-        shapes[ship["folder"]] = shape
+        if not isinstance(model, bytes):
+            tell.odd(f"{ship['species_id']} {ship['name']}", "its model has more in it than the "
+                     "server takes: where shots meet its hull is less exact")
+            model = None
+        shapes[ship["folder"]] = shape, model
         if isinstance(size, str):
             tell.odd(f"{ship['species_id']} {ship['name']}", f"its size is a guess: {size}")
             size = math.dist(shape["low"], shape["high"]) / 2
@@ -1398,8 +1403,11 @@ def make(game_dir, out, mode="Mission1", jobs=1):
     read_points(folder, ships, stations, jobs, tell)
     read_blasts(files, ships, tell)
     scrape_bc.write_registry_dir(ships, projectiles, out, "modded", modes)
-    for name, shape in shapes.items():
+    for name, (shape, model) in shapes.items():
         scrape_bc.write_json(os.path.join(out, "ships", name, "hull.json"), shape)
+        if model:
+            with open(os.path.join(out, "ships", name, "hull.model"), "wb") as f:
+                f.write(model)
     listing = os.path.join(out, "manifest.json")
     with open(listing, encoding="utf-8") as f:
         scrape_bc.write_json(listing, {**json.load(f), "timings": seconds,

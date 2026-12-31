@@ -2,6 +2,7 @@
 #include "openbc/json_parse.h"
 #include "openbc/movement.h"
 #include "openbc/hull.h"
+#include "openbc/hull_model.h"
 #include "openbc/combat.h"
 #include <errno.h>
 #include <errno.h>
@@ -765,9 +766,36 @@ static void *make_room(size_t n, size_t size, int limit, const char *what)
 
 void bc_registry_free(bc_game_registry_t *reg)
 {
+    for (int i = 0; i < reg->ship_count; i++) bc_hull_model_free(reg->ships[i].hull.model);
     free(reg->ships);
     free(reg->projectiles);
     memset(reg, 0, sizeof(*reg));
+}
+
+/* A modded ship's hull.model, if it has one. One that is no good stops the load. */
+static struct bc_hull_model *load_hull_model(const char *path, const bc_hull_shape_t *h,
+                                             size_t *left)
+{
+    enum { MOST = 16 + 12 * (int)(BC_HULL_MODEL_POINTS + BC_HULL_MODEL_TRIANGLES) };
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        if (errno != ENOENT) unread(path, strerror(errno));
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    const char *why = "empty, or larger than any hull model";
+    struct bc_hull_model *model = NULL;
+    u8 *data = size > 0 && size <= MOST ? malloc((size_t)size) : NULL;
+    if (data) {
+        size_t got = fread(data, 1, (size_t)size, f);
+        model = bc_hull_model_read(data, got, h->low, h->high, left, &why);
+        free(data);
+    }
+    fclose(f);
+    if (!model) unread(path, why);
+    return model;
 }
 
 /* What a mod's scripts change for all ships alike. Without it, or without one of them,
@@ -965,6 +993,7 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     reg->modded = version && strcmp(version, "modded") == 0;  /* as tools/mod_data.py says */
 
     /* --- Ships --- */
+    size_t models_left = BC_HULL_MODELS_BYTES;
     json_value_t *ships_arr = json_get(manifest, "ships");
     if (ships_arr && ships_arr->type == JSON_ARRAY) {
         size_t n = json_array_len(ships_arr);
@@ -1046,6 +1075,12 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
                 ship->backup_conduit_capacity =
                     (f32)json_number(json_get(pow_obj, "backup_conduit_capacity"));
                 json_free(pow_obj);
+            }
+
+            /* Last, as only a ship that counts gives its model back. */
+            if (reg->modded && ship->hull.known) {
+                snprintf(path, sizeof(path), "%s/ships/%s/hull.model", dir, folder);
+                ship->hull.model = load_hull_model(path, &ship->hull, &models_left);
             }
 
             reg->ship_count++;
