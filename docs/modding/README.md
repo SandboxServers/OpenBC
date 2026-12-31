@@ -34,6 +34,9 @@ mission you play. Ships get no measured size or shape ([model limits](geometry.m
 files: keep it on your own machine. This section is written from the code and its
 [test](../../tests/test_mod_data.py); the tool wasn't run on a mod for this page.
 
+With a mod (`--data` made by the tool, or `--scripts`) a joining player has 60 seconds instead of 30 for the first
+answer, since their game reads the mod's scripts then.
+
 Not there yet: what a mod's special weapons do beyond their plain damage, and missions with ships the computer flies.
 
 ## Keep a way back

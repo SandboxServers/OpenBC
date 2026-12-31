@@ -1163,6 +1163,11 @@ int main(int argc, char **argv)
         }
     } else if (unknown_scripts)
         LOG_WARN("init", "--allow-unknown-scripts does nothing without --scripts");
+    if (scripts_path || g_registry.modded) {
+        bc_first_answer_ms = BC_FIRST_ANSWER_MODDED_MS;
+        LOG_INFO("init", "A mod: a player who joins has %u s for the first answer",
+                 (unsigned)(bc_first_answer_ms / 1000));
+    }
 
     if (!g_system_table[g_system_index].key) {
         LOG_ERROR("init", "There is no map %d", g_system_index);
@@ -1569,7 +1574,8 @@ int main(int argc, char **argv)
                 /* Timeout stale peers (skip slot 0 = dedi) */
                 for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                     if (g_peers.peers[i].state == PEER_EMPTY) continue;
-                    if (now - g_peers.peers[i].last_recv_time > BC_SILENCE_LIMIT_MS) {
+                    if (now - g_peers.peers[i].last_recv_time >
+                        bc_peer_silence_limit_ms(&g_peers.peers[i])) {
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);

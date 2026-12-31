@@ -877,6 +877,9 @@ bool bc_registry_load_dir(bc_game_registry_t *reg, const char *dir)
     json_value_t *manifest = json_open(manifest_path);
     if (!manifest) return false;
 
+    const char *version = json_string(json_get(manifest, "version"));
+    reg->modded = version && strcmp(version, "modded") == 0;  /* as tools/mod_data.py says */
+
     /* --- Ships --- */
     json_value_t *ships_arr = json_get(manifest, "ships");
     if (ships_arr && ships_arr->type == JSON_ARRAY) {

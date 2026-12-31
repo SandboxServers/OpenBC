@@ -234,6 +234,7 @@ typedef struct {
     f32                 burn_least;     /* seconds a wreck burns: from this up to */
     f32                 burn_more;      /* this much longer */
     bool                loaded;
+    bool                modded;         /* the data says it is a mod's */
 } bc_game_registry_t;
 
 /* Load registry from JSON file (monolith format). Returns true on success. */
