@@ -61,7 +61,6 @@ typedef struct {
     u32               connect_time;    /* GetTickCount() when peer connected */
     u32               connect_key;     /* The client's random number for this attempt */
     u32               said_ip;         /* the address its connect said it has */
-    bool              one_over;        /* seated beyond the limit until its name is known */
     u32               state_time;      /* When it began to wait, or was refused */
     u32               join_start;      /* When the file-check rounds really began (for
                                           the join-progress deadline); its own stamp so

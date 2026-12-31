@@ -724,7 +724,7 @@ TEST(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in)
         bc_handle_peer_disconnect(seat, false);
     }
     ASSERT(!twice);
-    ASSERT(in > 90 && in < BC_LAST_PLAYER_ID);
+    ASSERT(in > 80 && in < BC_FIRST_CALLER_ID);
     for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].system_out);
     bc_handle_peer_disconnect(3, false);                    /* the last to wait goes */
     const bc_addr_t late = { .ip = 0x0400007F, .port = 9 };

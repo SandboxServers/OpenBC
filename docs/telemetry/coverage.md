@@ -36,7 +36,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_admin.c | todo | | what the owner ordered, and whether it was done |
 | src/server/server_captains.c | told | the captains' program started, ended, started again | |
 | src/server/server_dispatch.c | told | every game message handled and its time, hits, damage, kills, score, phasers, tractor, collisions, rounds, repairs | wrecks, object numbers, cloak orders, system switches, chat, friendly fire, firing orders |
-| src/server/server_door.c | todo | | refusals, goodbyes, waiting |
+| src/server/server_door.c | told | refusal of a caller asked their name | other refusals, goodbyes, waiting |
 | src/server/server_gunnery.c | todo | | the server's own ships' fire |
 | src/server/server_handshake.c | told | connect, leave, refusal, checksum | each checksum round's result, settings, late join state |
 | src/server/server_console.c | todo | | what the owner typed, and whether it was done |

@@ -30,7 +30,7 @@ TEST(a_number_comes_round_again_last)
     ASSERT_EQ_INT(bc_player_id_take(&ids, 2, 60000), 4);
 
     /* Round to the start: 2 is still taken, 3 is free again */
-    for (int id = 5; id <= BC_LAST_PLAYER_ID; id++)
+    for (int id = 5; id <= (BC_FIRST_CALLER_ID - 1); id++)
         if (id != BC_UNUSED_PLAYER_ID) ASSERT_EQ_INT((int)bc_player_id_take(&ids, 2, 60000), id);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 2, 60000), 3);
 }
@@ -41,13 +41,13 @@ TEST(a_number_rests_before_it_is_used_again)
     bc_player_ids_t ids;
     memset(&ids, 0, sizeof(ids));
     u32 now = 0xFFFFF000u;                  /* the clock wraps meanwhile */
-    for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
+    for (int id = BC_FIRST_PLAYER_ID; id <= (BC_FIRST_CALLER_ID - 1); id++)
         if (id != BC_UNUSED_PLAYER_ID)
             ASSERT_EQ_INT((int)bc_player_id_take(&ids, 1, now + (id > 2 ? 10000 : 0)), id);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now + 10000 + BC_PLAYER_ID_REST_MS + 1), 2);
     /* All rest: the one that has waited longest in turn is taken all the same */
     memset(&ids, 0, sizeof(ids));
-    for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
+    for (int id = BC_FIRST_PLAYER_ID; id <= (BC_FIRST_CALLER_ID - 1); id++)
         if (id != BC_UNUSED_PLAYER_ID) bc_player_id_take(&ids, 1, now);
     ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now), 2);
 }
@@ -63,7 +63,7 @@ TEST(numbers_go_round_without_92_and_those_in_use)
         now += BC_PLAYER_ID_REST_MS + 1;
         const i32 id = bc_player_id_take(&ids, 2, now);
         ASSERT(id != BC_UNUSED_PLAYER_ID && id != 2);
-        ASSERT(id >= BC_FIRST_PLAYER_ID && id <= BC_LAST_PLAYER_ID);
+        ASSERT(id >= BC_FIRST_PLAYER_ID && id < BC_FIRST_CALLER_ID);
     }
 }
 
@@ -80,7 +80,7 @@ TEST(a_number_that_holds_a_score_is_passed_over)
         ASSERT((int)bc_player_id_take(&ids, 1, now) != 2);
     }
     /* Every number holds one: they are given again in turn all the same */
-    for (int id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++)
+    for (int id = BC_FIRST_PLAYER_ID; id <= (BC_FIRST_CALLER_ID - 1); id++)
         bc_player_id_keep(&ids, id);
     const i32 first = bc_player_id_take(&ids, 1, now + BC_PLAYER_ID_REST_MS + 1);
     ASSERT(first >= BC_FIRST_PLAYER_ID && first != BC_UNUSED_PLAYER_ID);
@@ -103,6 +103,29 @@ TEST(nobody_and_out_of_range)
     ASSERT(!bc_is_valid_player_id(BC_FIRST_GUEST_ID));
 }
 
+/* Who is asked their name at the door of a full server takes none of a join's numbers,
+ * and none that somebody has. */
+TEST(callers_have_numbers_of_their_own)
+{
+    bc_player_ids_t ids;
+    memset(&ids, 0, sizeof(ids));
+    u32 now = 100000;
+    const int first = bc_player_id_hold(&ids, now);
+    ASSERT_EQ_INT(first, BC_FIRST_CALLER_ID);
+    ASSERT_EQ_INT(bc_player_id_take(&ids, 1, now), 2);
+    bc_player_id_sit(&ids, 2, first, now);
+    ASSERT(!ids.held[first]);
+    ASSERT_EQ_INT(bc_player_id_of(&ids, 2), first);
+    for (int i = 0; i < 100; i++) {             /* round and round, never that one */
+        const int held = bc_player_id_hold(&ids, now);
+        ASSERT(held > first && held <= BC_LAST_PLAYER_ID);
+        ids.held[held] = false;
+    }
+    for (int i = BC_FIRST_CALLER_ID; i <= BC_LAST_PLAYER_ID; i++) ids.held[i] = true;
+    ASSERT_EQ_INT(bc_player_id_hold(&ids, now), 0);
+    ASSERT(bc_player_id_any_free(&ids));        /* and a join is not touched */
+}
+
 /* The number begins every packet its holder sends, and the server takes a packet for
  * the server list's query by its first byte before it asks who sent it. */
 TEST(no_number_given_out_makes_a_packet_a_query)
@@ -111,7 +134,7 @@ TEST(no_number_given_out_makes_a_packet_a_query)
     memset(&ids, 0, sizeof(ids));
     u8 seen[256] = { 0 };
     int given = 0;
-    const int numbers = BC_LAST_PLAYER_ID - BC_FIRST_PLAYER_ID;     /* all but one */
+    const int numbers = (BC_FIRST_CALLER_ID - 1) - BC_FIRST_PLAYER_ID;     /* all but one */
     for (u32 i = 0; i < (u32)numbers; i++) {
         const u8 packet[2] = { (u8)bc_player_id_take(&ids, 1, i * 20000u), 1 };
         ASSERT(!bc_gamespy_is_query(packet, sizeof(packet)));
@@ -128,6 +151,7 @@ TEST(no_number_given_out_makes_a_packet_a_query)
 
 TEST_MAIN_BEGIN()
     RUN(numbers_of_a_fresh_server);
+    RUN(callers_have_numbers_of_their_own);
     RUN(a_number_comes_round_again_last);
     RUN(a_number_rests_before_it_is_used_again);
     RUN(numbers_go_round_without_92_and_those_in_use);
