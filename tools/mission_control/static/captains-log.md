@@ -1424,13 +1424,13 @@ You can destroy them, if you must. A station that's gone is gone for everybody, 
 
 What you can't do yet is dock. The repairs would happen in your own game only, and nobody else would know about them. So the Dock button stays off at Starbase 12, and you'll have to live with the scratches.
 
-The other thing is an old fault of the original. If you play in a window and leave a server with a time limit, the round's clock can tick once more after its display is gone. The game trips over that, opens a console and waits there for good. In our tests it happened about once in 8 to once in 32 leaves, depending on the batch. With the cure, it was none in 48.
+The other thing is an old fault of the original. If you play in a window and leave a server with a time limit, the round's clock can tick once more after its display is gone. The game trips over that, opens a console and waits there for good. On the one test computer where we saw it, it happened in 6 of 108 leaves. With the cure, it was none in 48.
 
 > For hosts: `--stations`, together with `--all-systems` and `--torpedo-fix`. Players need our file for it, and whoever says no can't stay. The cure for the window is in every copy of the file.
 
 > For players: if your game already ran an older copy of our file, restart it once. Until then the two systems can be missing from the menu, and the old fault stays. Without the file, the fault is still there. Playing full screen or leaving after the round's end should avoid it, but we haven't tried that.
 
-> The stations were flown with original games: joining, leaving, coming back, blowing them up and starting a new round, twice each. The campaign was the same afterwards, docking included. We haven't compared how these stations take fire with the original's server. The computer captains don't fly there.
+> The stations were flown with original games: joining, leaving, coming back, blowing them up and starting a new round, twice each. The campaign was the same afterwards, docking included. We haven't compared how these stations take fire with the original's server. The computer captains didn't fly there yet. Since #291 they do.
 
 > Also in: the tool that reads mods now works out the right spots on stations and a few very large ships too. An owner who serves such a mod should make its data once more. And the 82nd of our 347 checks is closed: with the shields down, phasers hurt the hull and everything in reach at every power level, as on the original. At medium and full power, ours may take a little more.
 
@@ -1456,3 +1456,22 @@ And the console that waits for you when you leave a server in a window: the cure
 > The repair to ramming changes the aim points in every fight, also without mods. Ordinary fights of the plain game came out the same with it and without it.
 
 > Also in: somebody joins while a ship is fading out or coming back, three flights on each server, and the newcomer sees the same on both. And thirteen checks on single kinds of messages were flown again.
+
+## pr 291 | merged | 2026-12-31T17:54Z | Small ships, honest shields
+= A fast shot no longer slips past the far shield of a small ship, so small ships aren't tougher than they should be. And the computer captains now follow you to Starbase 12 and Vesuvi.
+
+Fly a Bird of Prey, let somebody shoot your rear shield away, and the next shot comes in through the hole. If it misses the hull, it should run into your front shield from the inside. That's how the original does it. It isn't fair, but it's the rule.
+
+On our server, fast shots didn't always bother. It looked at each shot about 30 times a second, and on a ship that small, a shot could be in at the back and out at the front between two looks. The front shield never heard about it. Good news for the Bird of Prey, bad news for whoever was shooting.
+
+Now the server follows each shot in smaller steps, about 64 a second. We flew it with a Sovereign from the Remastered mod behind a Bird of Prey. The front shield ended at 22 and 25 percent, and at 22 and 23 on the original's server. Before the repair, it was 69.
+
+The other news is about company. Since earlier today, a host can open Starbase 12 and Vesuvi, but the computer captains stayed at home. Nobody had told them the place existed, and they'd have asked for it by the wrong name. Now they come after you. In two flights with two original games each, captains warped in, both games saw them arrive, and later saw them come back.
+
+> Without mods it takes a rarer moment for a shot to slip through like that. We could show it in a test there, but not in a flight. In the plain fights we compared, ordinary hits came out as before.
+
+> The closer look costs a full server a little: a step now takes 0.95 thousandths of a second on average, and took 0.79 before. It has 33 for each.
+
+> Still open: when a Vor'cha attacks a Bird of Prey from behind, the Bird of Prey goes one volley sooner on our server. On the original it gets through that volley with about 1 percent of its hull left, in all four flights. On ours, it doesn't. A Sovereign under the same attack comes out alike on both.
+
+> A figure set right: this log said that leaving in a window went wrong about once in 8 to once in 32 times. We've added up all our tests. On one computer it was 6 of 108, and on two others it never happened, in 46.
