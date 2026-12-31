@@ -44,6 +44,11 @@ typedef struct {
     u8         place;
     u8         warp_to;          /* where it will be, while place is BC_PLACE_WARPING */
     f32        warp_left;        /* seconds */
+    /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
+     * The original's warp engines keep it invincible until then. */
+    f32        arriving;         /* seconds */
+    /* With every map at once: how long at most no planet or star takes it, DIFF-30 */
+    f32        bodies_spare;     /* seconds left, 0 = they do */
 
     /* Transform */
     bc_vec3_t  pos;              /* to teleport, use bc_ship_place() */

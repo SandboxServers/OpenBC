@@ -59,13 +59,10 @@ static void send_answer(void *ctx, const u8 *data, int len)
     if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
-void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
-                       const u8 *data, int len)
+/* What the server says of itself as things stand. People only are counted and named:
+ * the original's list reads one name more than the count, and showed a captain. */
+void bc_refresh_query_info(void)
 {
-    char addr_str[32];
-    bc_addr_to_string(from, addr_str, sizeof(addr_str));
-    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
-
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
     /* People only: the captains take no seat anybody could have had. */
@@ -75,6 +72,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
             g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
+
+    /* The map of now, for list sites */
+    snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+             g_all_maps ? "All maps" :
+             g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
+             g_system_table[g_system_index].name ? g_system_table[g_system_index].name : "");
 
     /* The players by number, which is the order they came in. The server's own
      * entry is listed only until the first of them has got in, as by the original. */
@@ -89,7 +92,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
             if (g_peers.peers[i].state == PEER_EMPTY ||
-                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
+                g_peers.peers[i].state == PEER_WAITING || g_peers.peers[i].captain ||
+                its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
@@ -97,6 +101,16 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         snprintf(g_info.player_names[g_info.player_count++],
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
+}
+
+void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
+                       const u8 *data, int len)
+{
+    char addr_str[32];
+    bc_addr_to_string(from, addr_str, sizeof(addr_str));
+    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
+
+    bc_refresh_query_info();
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
@@ -2392,6 +2406,14 @@ static void tell_arrival(i32 ship_id, const char *region)
     bc_send_to_all(msg, 9 + n, true);
 }
 
+/* With every map at once a warp often comes in through a planet: 44% of arrivals in
+ * Multi2, computed for a ship coming in northward, as 861 of 866 recorded ones did. So
+ * bodies take no ship while its player's own game is still flying it in, which the
+ * recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then no longer
+ * than it is still inside one, and never past the limit. DIFF-30 */
+#define ARRIVAL_FLOWN 8.0f
+#define ARRIVAL_LIMIT 20.0f
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
@@ -2402,6 +2424,9 @@ bool bc_world_step(int slot, f32 dt)
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
         tell_arrival(ship->object_id, region);
+        if (g_all_maps) ship->bodies_spare = ARRIVAL_LIMIT;
+    } else if (ship->bodies_spare > 0.0f) {
+        ship->bodies_spare -= dt;
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -2409,7 +2434,10 @@ bool bc_world_step(int slot, f32 dt)
 
     /* Nobody gets points for this, and it does not matter whether collisions hurt. */
     const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
-    if (body) {
+    if (!body && ship->bodies_spare <= ARRIVAL_LIMIT - ARRIVAL_FLOWN)
+        ship->bodies_spare = 0.0f;      /* flown in, and clear */
+    const bool spared = ship->bodies_spare > 0.0f;
+    if (body && !spared && ship->arriving <= 0.0f) {
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
@@ -2420,7 +2448,9 @@ bool bc_world_step(int slot, f32 dt)
     bool hurt = false;
     for (int i = 0; i < bc_world_sources(&g_world); i++) {
         f32 shields, hull;
-        if (bc_world_burn(&g_world, i, ship, cls, &shields, &hull) &&
+        const bool burns = bc_world_burn(&g_world, i, ship, cls, &shields, &hull);
+        if (spared && i < g_world.body_count) hull = 0.0f;     /* shields only */
+        if (burns &&
             bc_combat_apply_burn(ship, cls, shields * dt, hull * dt)) hurt = true;
     }
     if (ship->alive) {
@@ -3663,7 +3693,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
-        g_dedi_listed = false;
+        if (!peer->captain) g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);

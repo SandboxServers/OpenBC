@@ -123,7 +123,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_ship_sees', 'tractor ai'),
     # server_dispatch.c, which does everything
     (r'bc_handle_payload|bc_handle_packet|handle_game_message|peer_name|object_owner_name|find_peer_by_object', SHARED),
-    (r'send_answer|bc_handle_gamespy', 'browser'),
+    (r'send_answer|bc_handle_gamespy|bc_refresh_query_info', 'browser'),
     (r'may_join|name_taken|make_name_unique|bc_mission_init_total_slots|host_slot', 'join'),
     (r'.*cloak.*', 'cloak'),
     (r'.*tractor.*', 'tractor'),
