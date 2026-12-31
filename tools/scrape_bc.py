@@ -236,6 +236,7 @@ def build_serialization_list(text, name_to_prop):
         r'FindByName\s*\(\s*"([^"]+)"\s*,\s*App\.TGModelPropertyManager\.LOCAL_TEMPLATES',
         lps_text,
     )
+    ordered_names = list(dict.fromkeys(ordered_names))   # a child loads some again
 
     # Separate top-level from children (preserving order within each group)
     top_level = []   # [(name, prop)]
@@ -373,10 +374,28 @@ def hardpoint_text(filepath):
     found = [name for name in os.listdir(folder) if name.lower() == wanted]
     if not found:
         raise FileNotFoundError(f"{filepath} builds on {wanted}, which is not there")
-    below = hardpoint_text(os.path.join(folder, found[0]))
-    for var in re.findall(r'^(\w+)\s*=\s*App\.\w+_Create\s*\(', text, re.M):
-        below = re.sub(rf"^{var}\b.*$", "", below, flags=re.M)
-    return below + "\n" + text
+    return built_on(hardpoint_text(os.path.join(folder, found[0])), text)
+
+
+LOADS = re.compile(r"^def LoadPropertySet\b[^\n]*\n(?:(?!def ).*\n?)*", re.M)
+
+
+def built_on(parent, child):
+    """One text of both: what the child sets replaces what its parent set under that
+    name, and one LoadPropertySet has what the game loads, the parent's first where
+    the child's calls it."""
+    for var in re.findall(r"^(\w+)\s*=", child, re.M):
+        # A replaced property takes none of the old one's directions.
+        made = re.search(rf"^{var}\s*=\s*App\.\w+_Create\s*\(", child, re.M)
+        helpers = "(?:Forward|Up|Right)?" if made else ""
+        parent = re.sub(rf"^{var}{helpers}\b.*$", "", parent, flags=re.M)
+    above, below = LOADS.search(parent), LOADS.search(child)
+    if not above or not below:
+        return parent + "\n" + child
+    header, body = below.group(0).split("\n", 1)
+    if "ParentModule.LoadPropertySet(" in body:
+        body = above.group(0).split("\n", 1)[1].rstrip() + "\n" + body
+    return "\n".join((LOADS.sub("", parent), LOADS.sub("", child), header, body))
 
 
 def scrape_hardpoint(filepath):
