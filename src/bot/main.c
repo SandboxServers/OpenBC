@@ -20,6 +20,7 @@
 #include "openbc/movement.h"
 #include "openbc/opcodes.h"
 #include "openbc/ship_data.h"
+#include "openbc/client_fix.h"
 #include "openbc/track.h"
 #include "openbc/telemetry.h"
 #include "openbc/world.h"
@@ -447,7 +448,9 @@ static void load_maps(const bot_t *b, int system)
     bool damaged;                       /* it is empty then, as without data */
     if (!bc_world_load(&g_map, g_data, system, &damaged)) return;
     for (int i = 0; i < b->system_count; i++)
-        if (b->systems[i] != system && !bc_world_add(&g_map, g_data, b->systems[i], &damaged) &&
+        if (b->systems[i] != system &&
+            !bc_world_add(&g_map, g_data, b->systems[i] == BC_STATIONS_SYSTEM
+                          ? BC_STATION_SYSTEMS : b->systems[i], &damaged) &&
             damaged) {
             bc_world_load(&g_map, g_data, system, &damaged);    /* then only its own */
             return;
