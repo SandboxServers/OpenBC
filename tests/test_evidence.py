@@ -933,6 +933,18 @@ def case_the_next_batch_is_the_branch_last_committed_to():
 
     with mock.patch.object(view, "_git", git_of):
         assert view.branches()[1] == "origin/work/pr-9"
+    # two pairs in the same second, 11 within 10 and 12 within 9: neither 11 nor 12
+    said = "".join(f"origin/work/pr-{n} c{n} 200\n" for n in (9, 10, 11, 12))
+
+    def git_of_four(*args):
+        if args[0] != "merge-base":
+            return said
+        if args[2:] not in (("c11", "c10"), ("c12", "c9")):
+            raise subprocess.CalledProcessError(1, args)
+        return ""
+
+    with mock.patch.object(view, "_git", git_of_four):
+        assert view.branches()[1] == "origin/work/pr-10"
 
 
 def main():

@@ -819,14 +819,16 @@ def judge(runs, reference, speed=1):
             if verdict == group_judge.NO_COMPARISON and any(
                     "not the same" in x or "both servers" in x for x in said):
                 verdict = None      # not the machine's doing
-            if verdict == group_judge.TOO_FEW and only_hosts_too_fast(found, said):
+            short = verdict == group_judge.TOO_FEW or (
+                verdict == group_judge.NO_COMPARISON and any("no run to judge" in x for x in said))
+            if short and only_hosts_too_fast(found, said):
                 verdict = None      # nor is this: the original ran fast in every try
             verdicts.append(verdict and verdict == group_judge.MATCHED)
             # A new machine has no originals of its own: that it differs from this PC's
             # is what keeps it from being trusted.
             if verdict in (group_judge.DIFFERENT, group_judge.ELSEWHERE):
                 verdicts.append(group_judge.DIFFERENT)
-    if group_judge.DIFFERENT in verdicts:
+    if group_judge.DIFFERENT in verdicts or False in verdicts:     # one that failed decides
         return lines, False
     return lines, None if None in verdicts else all(verdicts)
 

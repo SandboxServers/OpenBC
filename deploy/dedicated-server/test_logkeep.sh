@@ -42,6 +42,12 @@ head -c 2000000 /dev/zero > "$t/log/openbc-$(day 1)-9000.log"
 OPENBC_LOG_MB=1 "$t/keep" "$t/log" "$t/fifo" -- /bin/true
 [ "$(total)" -le 1048576 ] || fail "files past 4096 are not counted: $(total)"
 
+# With a day's last number taken the server still starts, and its log goes on in that file.
+echo full > "$t/log/openbc-$(day 0)-9999.log"
+"$t/keep" "$t/log" "$t/fifo" -- /bin/echo after-the-last || fail "no start after number 9999"
+grep -q after-the-last "$t/log/openbc-$(day 0)-9999.log" || fail "the last file does not go on"
+rm "$t/log/openbc-$(day 0)-9999.log"
+
 # What is written into the fifo is kept too.
 "$t/keep" "$t/log" "$t/fifo" -- /bin/sh -c "echo from-a-captain > '$t/fifo'; sleep 1"
 grep -q from-a-captain "$t/log"/openbc-* || fail "the fifo is not read"
