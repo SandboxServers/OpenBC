@@ -11,7 +11,8 @@ except on a server with the single-player systems, which [can't be played withou
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
 | Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations. | `--stations`, with `--all-systems` |
 
-They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
+They come in the same file and the same box, so you're asked once. With BC Remastered and Orion Delta, the torpedo part has been tried once each
+and helped; the round clock part hasn't been tried with a mod.
 
 ## The box you see when you join
 
