@@ -47,6 +47,8 @@
 | `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
 | `fresh_music` | `true` | `true`, `false` | Keeps stock games from [freezing in a long fight](../play/unusual-behaviour.md#the-game-that-stands-still). `false` does what `--no-fresh-music` does. | `--fresh-music`, `--no-fresh-music` |
 | `torpedo_fix` | `false` | `true`, `false` | Offers stock clients a script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle), as `--torpedo-fix` does. |
+| `shot_record` | `""` | a folder | Several servers on one machine share what each player's game has counted through it, as `--shot-record` does. Use a local disk only, never a network folder. | `--shot-record` |
+| `shot_record_key_file` | `""` | a file | The key for the addresses in that folder, 16 to 256 bytes, the same for every server. Without it one is kept in the folder, where whoever reads the records can read it too. | `--shot-record-key-file` |
 | `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. | `--friendly-fire` |
 | `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. | none |
 | `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. | none |
@@ -61,8 +63,8 @@
 |---|---|---|---|---|
 | `registry` | `""` | path | [Ship data](ship-data.md) folder or file. Empty means the one in `data/`. | `--data` |
 | `manifest` | `""` | path | Manifest of the game files players must have. Empty means the one in `manifests/`. | `--manifest` |
-| `scripts` | `""` | path | Folder of a modded game: the scripts of its weapons are checked at the start. None is run yet. | `--scripts` |
-| `allow_unknown_scripts` | `false` | true or false | Also takes scripts that aren't on the list of known ones. | `--allow-unknown-scripts` |
+| `scripts` | `""` | path | Folder of a modded game: the scripts of its weapons are run, but only known content in its known place. Otherwise the server doesn't start and names the file. Experimental. | `--scripts` |
+| `allow_unknown_scripts` | `false` | true or false | Also takes scripts that aren't on the list of known ones, or lie elsewhere than it says. | `--allow-unknown-scripts` |
 | `mod_packs` | `[]` | list of paths, up to 8 | Not used yet. | none |
 
 ## `[gamespy]`

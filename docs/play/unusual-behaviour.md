@@ -74,9 +74,12 @@ host gives it, or turns on `--torpedo-fix` (then for players without the file on
 | After your game has had `<n>` shots that used up its count, your own included | Only shots aimed at you, or fired from within 60 units (about 10 km). You hear these to the end. Your screen says so once: `Long battle: distant shots are now silent to keep your game from closing.` |
 
 - Your own shots and the ones you still hear go on using up the count, so a long enough battle still ends in the crash.
-- Restarting your game starts its count again. Leaving to the menu doesn't.
-- The server counts by your address and isn't told of a restart. After one, you can still hear fewer shots than you
-  need to, until the host restarts the server.
+- Restarting your game starts its count again, and you hear everything again. Leaving to the menu doesn't.
+- The server knows a game that's still running from the number it sends when it joins, which follows from how long it
+  has run. So it can tell a restarted game from one that only left, and two players at one address apart.
+- A host with several servers on one machine can let them share the count (`--shot-record`), so that it goes with you
+  from one to the next. Addresses are kept only as a keyed hash, and dropped after 8 hours.
+- What your game heard anywhere else isn't known. If it has been running a while, restart it before a long session.
 
 **Measured** in test games with computer captains and two players, in a Bird of Prey and a Sovereign, who fired all the
 time:

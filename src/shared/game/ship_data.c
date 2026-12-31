@@ -618,6 +618,9 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     const json_value_t *listed = json_get(obj, "in_menu");
     ship->off_menu = listed && !json_bool(listed);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
+    ship->species_known = json_get(obj, "species") != NULL;
+    ship->species = json_int(json_get(obj, "species"));
+    ship->stationary = json_bool(json_get(obj, "stationary"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
@@ -843,6 +846,9 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     const json_value_t *listed = json_get(obj, "in_menu");
     ship->off_menu = listed && !json_bool(listed);
     copy_str(ship->faction, sizeof(ship->faction), json_get(obj, "faction"));
+    ship->species_known = json_get(obj, "species") != NULL;
+    ship->species = json_int(json_get(obj, "species"));
+    ship->stationary = json_bool(json_get(obj, "stationary"));
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));

@@ -689,6 +689,105 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
     return g_clock;
 }
 
+/* Where a fast torpedo that steers for a moment only comes in on a ship ahead and to the
+ * side: how far aside of the ship's middle, for this length of a tick. */
+static f32 g_aside, g_longest;
+
+static bool meet_line(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+                      void *user)
+{
+    bc_vec3_t ship = *(bc_vec3_t *)user, way = bc_vec3_sub(to, from);
+    f32 long_ = bc_vec3_len(way);
+    (void)slot;
+    if (long_ > g_longest) g_longest = long_;
+    for (int i = 0; i <= 200; i++) {
+        *point = bc_vec3_add(from, bc_vec3_scale(way, (f32)i / 200.0f));
+        if (bc_vec3_dist(*point, ship) < 3.0f) {
+            *id = 2;
+            g_aside = point->x - ship.x;
+            return true;
+        }
+    }
+    return false;
+}
+
+static f32 brief_aside(f32 tick, f32 steers)
+{
+    static bc_torpedo_mgr_t mgr;
+    bc_vec3_t at = { -12, 18, 0 };
+    bc_projectile_def_t kind;
+    bc_torpedo_target_t target = { at, { 0, 0, 0 }, { 0, 0, 0 }, false };
+    memset(&kind, 0, sizeof(kind));
+    kind.damage = 100.0f;
+    kind.guidance_lifetime = steers;
+    kind.max_angular_accel = 12.0f;
+    g_ship_vel = g_ship_accel = (bc_vec3_t){ 0, 0, 0 };
+    g_cloaked = false;
+    g_clock = g_longest = g_left = 0.0f;
+    g_hits = 0;
+    g_aside = -99.0f;
+    bc_torpedo_mgr_init(&mgr);
+    bc_torpedo_spawn(&mgr, &kind, 0, 2, (bc_vec3_t){ 0, 0, 0 }, &target,
+                     (bc_vec3_t){ 0, 0, 0 }, (bc_vec3_t){ 0, 1, 0 }, 120.0f);
+    for (int i = 0; i < 4000 && mgr.count > 0; i++)
+        bc_torpedo_tick(&mgr, tick, find_target, meet_line, on_hit, &at);
+    return g_aside;
+}
+
+/* It flies along the nose for a bit before it has turned, and so comes in from further
+ * aside than one that turns at once; and how long a tick is makes no difference. */
+TEST(a_brief_torpedo_is_steered_in_fine_steps)
+{
+    static const f32 ticks[] = { 0.004f, 0.01f, 1.0f / 64.0f, 1.0f / 30.0f, 0.05f, 0.1f };
+    f32 turned_at_once = 3.0f * 12.0f / bc_vec3_len((bc_vec3_t){ 12, 18, 0 });
+    f32 fine = brief_aside(0.033f, 0.12f);
+    ASSERT_EQ_INT(g_hits, 1);
+    ASSERT(fine > turned_at_once + 0.06f);
+    for (size_t i = 0; i < sizeof(ticks) / sizeof(ticks[0]); i++) {
+        ASSERT(near(brief_aside(ticks[i], 0.12f), fine, 0.01f));
+        ASSERT_EQ_INT(g_hits, 1);
+    }
+    /* One the size of the game's own is moved a tick at a time, as ever. */
+    brief_aside(0.033f, 6.0f);
+    ASSERT(near(g_longest, 120.0f * 0.033f, 0.001f));
+}
+
+/* Every step is looked along: a small ship in the way of the first moments is met. */
+TEST(a_brief_torpedo_meets_what_is_on_its_way)
+{
+    static bc_torpedo_mgr_t mgr;
+    bc_vec3_t near_by = { 0, 3.2f, 0 };
+    bc_projectile_def_t kind;
+    bc_torpedo_target_t target = { near_by, { 0, 0, 0 }, { 0, 0, 0 }, false };
+    memset(&kind, 0, sizeof(kind));
+    kind.damage = 100.0f;
+    kind.guidance_lifetime = 0.12f;
+    kind.max_angular_accel = 9.0f;
+    bc_torpedo_mgr_init(&mgr);
+    bc_torpedo_spawn(&mgr, &kind, 0, 2, (bc_vec3_t){ 0, 0, 0 }, &target,
+                     (bc_vec3_t){ 0, -20, 0 }, (bc_vec3_t){ 0, 1, 0 }, 800.0f);
+    g_hits = 0;
+    bc_torpedo_tick(&mgr, 0.033f, find_target, meet_line, on_hit, &near_by);
+    ASSERT_EQ_INT(g_hits, 1);       /* 26 on in the tick, and past it by the end */
+    ASSERT(g_longest > 12.0f);
+    ASSERT_EQ_INT(mgr.count, 0);
+}
+
+/* None of the game's own torpedoes takes the fine steps. */
+TEST(no_torpedo_of_the_game_is_brief)
+{
+    static bc_game_registry_t reg;
+    int guided = 0;
+    ASSERT(bc_registry_load_dir(&reg, "data/vanilla-1.1"));
+    ASSERT(reg.projectile_count > 0);
+    for (int i = 0; i < reg.projectile_count; i++) {
+        const bc_projectile_def_t *kind = &reg.projectiles[i];
+        guided += kind->guidance_lifetime > 0.0f && kind->max_angular_accel > 0.0f;
+        ASSERT(!bc_torpedo_is_brief(kind));
+    }
+    ASSERT(guided > 0);
+}
+
 /* What gets through a shield is carried on: the torpedo hits again, its blast
  * smaller by the same share as its damage. */
 TEST(torpedo_with_damage_left_flies_on)
@@ -813,6 +912,9 @@ TEST_MAIN_BEGIN()
     RUN(torpedo_with_damage_left_flies_on);
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
+    RUN(a_brief_torpedo_is_steered_in_fine_steps);
+    RUN(a_brief_torpedo_meets_what_is_on_its_way);
+    RUN(no_torpedo_of_the_game_is_brief);
     RUN(a_torpedo_does_not_steer_into_another_place);
     RUN(torpedoes_lead_a_moving_target);
     RUN(torpedoes_lead_a_target_that_speeds_up);

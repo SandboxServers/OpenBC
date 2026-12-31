@@ -41,7 +41,7 @@ enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
 
 struct py_vm {
     py_host host;
-    py_obj *all;
+    py_obj *all, *lasting;
     py_obj **grey;                              /* to be looked at while marking */
     int greys, grey_cap;
     size_t bytes, collect_at;
@@ -49,6 +49,7 @@ struct py_vm {
     py_dict *modules, *builtins, *kept;
     py_val *stack;
     int top, depth, nesting;
+    py_dict *globals;                           /* of the code that is running, or NULL */
     py_val exc, exc_value;                      /* PY_NULL: none */
     py_val caught, caught_value;                /* what a bare raise raises again */
     char trace[512];                            /* where the exception came through */

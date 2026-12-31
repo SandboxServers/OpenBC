@@ -64,6 +64,9 @@ extern bc_socket_t         g_socket;
 extern bc_socket_t         g_query_socket;
 extern bool                g_query_socket_open;
 extern bc_peer_mgr_t       g_peers;
+/* The ships there can be: the players', the starbase, and more of the server's own. */
+static inline int bc_ship_slots(void) { return BC_BASE_SLOT + 1 + g_peers.more_ships; }
+
 extern bc_server_info_t    g_info;
 
 extern bc_game_registry_t  g_registry;

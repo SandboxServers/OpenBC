@@ -7,7 +7,7 @@ The server cannot read a ship's model. Without a measured hull shape it treats y
 | Data | What it is for | If it is missing |
 |---|---|---|
 | `hull.json` | where shots meet the hull, and ship-to-ship contact | the ship is a ball |
-| `radius` | size of the ball and of the ship in general | stock values were measured in a running game; scripts don't give it, so for a mod the server guesses from how far the systems reach |
+| `radius` | size of the ball and of the ship in general | the server guesses from how far the systems reach. `tools/mod_data.py` works it out from the ship's models as the game does: exact for the 16 stock ships measured and for 96 of 99 of BC Remastered's. The other three are asteroids that share one name, and the game gives all of them the size of whichever it loads first |
 | system positions | which system a hit hurts | from the ship's scripts |
 
 The file format is in [ship data](../reference/ship-data.md). Stock shapes were measured on a running original with

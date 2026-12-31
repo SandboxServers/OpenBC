@@ -42,6 +42,8 @@ collision_damage = true     # Enable collision damage
 clear_wrecks = true         # See --keep-wrecks
 fresh_music = true          # See --no-fresh-music
 torpedo_fix = false         # See --torpedo-fix
+shot_record = ""            # See --shot-record
+shot_record_key_file = ""   # See --shot-record-key-file
 friendly_fire = false       # No effect: teammates can always be hurt, as in the original
 # What hurting teammates costs:
 #   "permissive" = no tracking, no warnings (default)
@@ -57,10 +59,11 @@ mode_file = ""              # Optional game mode TOML file
 [data]
 registry = "data/vanilla-1.1/"    # Base ship data directory
 manifest = "manifests/vanilla-1.1.json"   # Checksum manifest
-scripts = ""                # Folder of a modded game: the scripts of its weapons are
-                            # checked at the start; none of them is run yet
+scripts = ""                # Folder of a modded game: what its weapons' own scripts do
+                            # to a ship when they hit counts. Only known content
+                            # in its known place is run; else the server does not start
 allow_unknown_scripts = false   # true: also take scripts that are not on the list of
-                            # known ones, manifests/known-scripts.txt
+                            # known ones, manifests/known-scripts.txt, or lie elsewhere
 mod_packs = []              # Additional data pack directories
 
 [gamespy]

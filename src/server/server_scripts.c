@@ -3,6 +3,7 @@
 #include "openbc/server_state.h"
 #include "openbc/telemetry.h"
 #include "script/script_files.h"
+#include "server_script_game.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +47,17 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
     free(modules);
     if (!g_files) return false;
 
+    /* Loaded and tried now, while what they ask for is still read and checked. */
+    py_host host = { 0 };
+    script_files_host(g_files, &host);
+    const bool runs = bc_script_game_start(&host, why, room);
+    const char *wrong = script_files_fix(g_files);
+    if (wrong) snprintf(why, room, "%s", wrong);
+    if (wrong || !runs) {
+        bc_scripts_close();
+        return false;
+    }
+
     int unknown = script_files_unknown(g_files);
     const char *mod = script_files_name(g_files);
     LOG_INFO("init", "Scripts: %d files checked, %d of them known (%s)",
@@ -64,6 +76,7 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
 
 void bc_scripts_close(void)
 {
+    bc_script_game_stop();                      /* it reads through the files */
     script_files_close(g_files);
     g_files = NULL;
 }
