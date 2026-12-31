@@ -492,6 +492,7 @@ def test_host_held():
         w.config["server_pictures"] = 60
         assert w.environment(job)["OPENBC_HOST_PICTURES"] == "60"
         assert "OPENBC_HOST_PICTURES" not in w.environment({**job, "draw": False})
+        assert w.environment(job)["OPENBC_TELEMETRY_MAX_MB"] == "0", "no file is cut off"
     flown = {"runner": "scene", "speed": 1, "draw": True}
     games = {"alpha": 60.0, "beta": 60.0}
     assert scheduler.too_slow(flown, {"pictures": {**games, "server": 517.0}}) is None
@@ -545,6 +546,45 @@ def test_disk_room():
         assert "11.0 GB free where results go" in r.farm.disk_short("kitchen", job)
         r.farm.machines["kitchen"]["info"] = {"disk free gb": 100.0, "lab free gb": 1.0}
         assert "1.0 GB free" in r.farm.disk_short("kitchen", job)
+
+
+def test_held_telemetry_is_counted():
+    """What a worker holds back stays on the drive it flew on, is said, and counts in what
+    a flight of its kind takes there, not in what travels."""
+    was = worker.HELD
+    worker.HELD = 100
+    try:
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            root = os.path.join(r.tmp, "seats")
+            w.config["lab_roots"] = [root]
+            assert w.held_gb() == {}
+            out = os.path.join(root, "out", "t-0", "try1")
+            os.makedirs(out)
+            with open(os.path.join(out, "telemetry-server-0.jsonl.zst"), "wb") as f:
+                f.write(b"x" * 101)
+            assert w.hold(out) == {"telemetry-server-0.jsonl.zst": 101}
+            kept = os.path.join(root, "held", "t-0", "try1-telemetry-server-0.jsonl.zst")
+            assert os.path.getsize(kept) == 101 and not os.path.exists(w.path("held"))
+            os.truncate(kept, 2 * 10 ** 8)          # sparse: a size to be said
+            assert w.held_gb() == {"held gb": 0.2}, w.held_gb()
+            job = {"runner": "scene", "scene": "long", "server": "ours", "draw": False}
+            done = os.path.join(r.tmp, "out", "old")
+            os.makedirs(done)
+            wire.write_json(os.path.join(done, "run.json"),
+                            {"server telemetry held": {"telemetry-server-0.jsonl.zst": 5 * 10 ** 9}})
+            r.farm.queue["old"] = {"job": job, "name": "old", "out": os.path.dirname(done),
+                                   "state": "done", "owner": "t", "ended": 1, "worker": "attic"}
+            sent = os.path.getsize(os.path.join(done, "run.json"))
+            assert r.farm.recording_size(job) == 5 * 10 ** 9 + sent
+            assert r.farm.recording_size(job, sent=True) == sent
+            r.farm.machines["kitchen"]["info"] = {"disk free gb": 11.0, "lab free gb": 14.0}
+            assert "5.0 GB of recordings" in r.farm.disk_short("kitchen", job)
+            r.farm.machines["kitchen"]["info"]["lab free gb"] = 16.0
+            assert r.farm.disk_short("kitchen", job) is None, "the zip alone goes home"
+    finally:
+        worker.HELD = was
 
 
 def test_lab_free():
