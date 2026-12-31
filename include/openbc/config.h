@@ -71,6 +71,7 @@ typedef struct {
     bool maps_shuffled;       /* shuffled rather than in the list's order */
     bool all_maps;            /* see --all-maps */
     bool all_systems;         /* see --all-systems */
+    bool stations;            /* see --stations */
     int  time_limit;          /* Minutes; -1 = no limit */
     int  restart_after;       /* Seconds from a round to the next; 0 = never */
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
