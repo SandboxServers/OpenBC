@@ -179,6 +179,7 @@ that isn't an option, or a bad value, stops the program.
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
 | `--game-dir <path>` | none | Takes the answers from an installed game's files instead. |
+| `--fix <have/take/refuse>` | `have` | What the bot says when the server asks about its own file for players (`--torpedo-fix`): `have` it, `take` it when it's sent, or `refuse` it and leave. |
 | `--from <address>` | the PC's own | Own address of the first bot. The next bots count up from it. The original server takes one player from each address. |
 | `--duration <sec>` | until you stop it | Leaves after this long, 1 to 86400. |
 | `--track <path>` | off | Records every ship as the bots are told of it. |
