@@ -627,19 +627,22 @@ TEST(a_start_without_room_is_made_good)
 {
     u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 1 };
     const u8 chat[4] = { 0x2C, 0, 0, 0 };
-    ASSERT(round_begins(WAVES));
+    static char counts[sizeof(WAVES) + 200];
+    snprintf(counts, sizeof(counts), "%stold = 0\nTells = InitNetwork\n"
+             "def InitNetwork(who):\n\tglobal told\n\ttold = told + 1\n\tTells(who)\n", WAVES);
+    ASSERT(round_begins(counts));
     forget();
     g_peers.peers[1].state = PEER_LOBBY;
     while (bc_reliable_add(&g_peers.peers[1].reliable_out, BC_TRANSPORT_RELIABLE, chat, 4, 0)) {}
     bc_handle_payload(1, ready, 2);
     ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));
-    const int made = g_m.made;
-    for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);     /* still none: not asked for */
-    ASSERT(g_m.made == made && !waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!strcmp(says("told"), "1"));
+    for (int i = 0; i < 3; i++) bc_handle_payload(1, ready, 2);     /* still none: not run for it */
+    ASSERT(!strcmp(says("told"), "1") && !waits(1, BC_MSG_MISSION_INIT, NULL));
     time_goes(4.0f);
     forget();
     for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);
-    ASSERT_EQ_INT(1, waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!strcmp(says("told"), "2") && waits(1, BC_MSG_MISSION_INIT, NULL) == 1);
 }
 
 /* A message is copied whole, also into the place it is in itself. */
