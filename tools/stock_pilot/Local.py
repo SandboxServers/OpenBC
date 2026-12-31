@@ -15,6 +15,8 @@
 #   frags=N       kills that end the round, when hosting
 #   points=1|0    the limit is of points (frags times 10000) or of kills; the
 #                 game's own choice is points
+#   team1ships=N,N  the ships nobody flies on the first side, when hosting a mod's game
+#   team2ships=N,N  that has them (BC Remastered's AI Deathmatch), and on the second
 #   team=N        0 or 1, in a team game
 #   at=X Y Z      where to put the ship when it appears
 #   face=random   which way the game turned it; else along the map's Y axis
@@ -1240,6 +1242,17 @@ def PlaceShip(pSet, fRadius):
     return kPos
 
 
+# A mod's menu that takes a list of maps, and ships nobody flies for each side: chosen as
+# its host would by its buttons. They are used up when the round's ships are made.
+def Computers(pMenus):
+    pMenus.SelectSystem(string.atoi(Order("system", "1")), 1)
+    for sOrder, kGroup in (("team1ships", pMenus.groupTeam1), ("team2ships", pMenus.groupTeam2)):
+        if Order(sOrder, ""):
+            for sShip in string.split(Order(sOrder, ""), ","):
+                kGroup[len(kGroup)] = string.atoi(sShip)
+    Log("computers", len(pMenus.groupTeam1), len(pMenus.groupTeam2))
+
+
 def Finish(pMenus, iShip):
     global g_kFindLocation, g_kCreateShip
     import Multiplayer.MissionMenusShared
@@ -1250,7 +1263,10 @@ def Finish(pMenus, iShip):
         pShared.FindGoodLocation = PlaceShip
         pShared.CreateShip = NewShip
     if App.g_kUtopiaModule.IsHost():
-        pShared.SelectSystem(string.atoi(Order("system", "1")))
+        if hasattr(pMenus, "groupTeam1"):
+            Computers(pMenus)
+        else:
+            pShared.SelectSystem(string.atoi(Order("system", "1")))
         pShared.g_iTimeLimit = string.atoi(Order("time", "-1"))
         pShared.g_iFragLimit = string.atoi(Order("frags", "-1"))
         if Order("points", ""):
@@ -1262,7 +1278,10 @@ def Finish(pMenus, iShip):
     pTop = App.TopWindow_GetTopWindow()
     pWindow = App.MultiplayerWindow_Cast(pTop.FindMainWindow(App.MWT_MULTIPLAYER))
     pWindow.GetMissionPane().SetNotVisible()
-    pMenus.StartMission(iShip, pShared.g_iSystem)
+    if hasattr(pMenus, "groupTeam1"):
+        pMenus.StartMission(iShip, pMenus.g_iSystem)
+    else:
+        pMenus.StartMission(iShip, pShared.g_iSystem)
     if App.g_kUtopiaModule.IsHost() and not App.g_kUtopiaModule.IsClient():
         # The game's own button leaves a dedicated host in the options, which show the
         # scores.

@@ -505,6 +505,34 @@ def switching(game, what, every, first):
                          f"{type(wrong[0]).__name__} {wrong[0]}") from wrong[0]
 
 
+def ship_names(numbers, data):
+    """What the ship data in this folder calls the ships of these numbers."""
+    names = {}
+    for file in glob.glob(os.path.join(data, "ships", "*", "ship.json")):
+        with open(file, encoding="utf-8") as f:
+            ship = json.load(f)
+        names[ship["species_id"]] = ship["name"]
+    return [names[n] for n in numbers]
+
+
+def own_settings(setup, data):
+    """What our server's owner would write in server.toml for this scene, or ""."""
+    said = ""
+    if "captain_ships" in setup:
+        said += f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n"
+    if "computer_ships" in setup:       # the numbers of the ships nobody flies, by side
+        said += "[game]\n" + "".join(
+            f"team{side}_ships = {json.dumps(ship_names(numbers, data))}\n"
+            for side, numbers in enumerate(setup["computer_ships"], 1))
+    return said
+
+
+def computer_ships(setup):
+    """The same for an original server: the pilot's orders."""
+    return {f"team{side}ships": ",".join(map(str, numbers))
+            for side, numbers in enumerate(setup.get("computer_ships", []), 1)}
+
+
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -831,9 +859,10 @@ def run(a):
                 os.makedirs(path("record"), exist_ok=True)
                 return path("record")
 
-            if "captain_ships" in setup:    # as its owner's server.toml would say it
-                with open(path("captains.toml"), "w", encoding="utf-8") as f:
-                    f.write(f"[server]\ncaptain_ships = {json.dumps(setup['captain_ships'])}\n")
+            told = own_settings(setup, data)
+            if told:
+                with open(path("own.toml"), "w", encoding="utf-8") as f:
+                    f.write(told)
 
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
@@ -850,7 +879,7 @@ def run(a):
                         *(["--max", str(setup["seats"] + 1)] if "seats" in setup else []),
                         # the server's own, as its owner would run them
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
-                        *(["--config", path("captains.toml")] if "captain_ships" in setup else []),
+                        *(["--config", path("own.toml")] if told else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
@@ -881,7 +910,7 @@ def run(a):
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
-                                        mission=mission, **limits))
+                                        mission=mission, **limits, **computer_ships(setup)))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
