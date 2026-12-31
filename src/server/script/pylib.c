@@ -628,8 +628,11 @@ FN(b_import)
 {
     ARGS(1, 4);
     WANT(0, PY_STR);
-    bool last = n < 4 || py_true(vm, arg[3]);   /* the game's own scripts count on the last */
-    py_val m = pyi_import(vm, STR(arg[0])->s, n > 1 && arg[1].kind == PY_DICT ? DICT(arg[1]) : NULL, last);
+    /* The game's own scripts count on the last of a dotted name, and on being looked for beside
+     * the one that asks: its Python does both if it is told nothing else. */
+    bool last = n < 4 || py_true(vm, arg[3]);
+    py_dict *from = n < 2 ? vm->globals : arg[1].kind == PY_DICT ? DICT(arg[1]) : NULL;
+    py_val m = pyi_import(vm, STR(arg[0])->s, from, last);
     for (int i = 0; m.kind && n > 3 && i < py_len(arg[3]); i++)
         if (!pyi_submodule(vm, m, SEQ(arg[3])->v[i])) return NUL;
     return m;
