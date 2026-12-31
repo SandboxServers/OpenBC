@@ -91,14 +91,76 @@ static bool load_nebula(bc_nebula_t *n, const json_value_t *obj)
     return true;
 }
 
-/* The bodies and nebulae of one place, added to what the world holds. */
+/* A truth value if there is one; anything else in its place is a damaged map. */
+static bool read_flag(const json_value_t *obj, const char *key, bool *out)
+{
+    const json_value_t *v = json_get(obj, key);
+    if (v && v->type != JSON_BOOL) return false;
+    *out = v && json_bool(v);
+    return true;
+}
+
+/* A number of at least low if there is one, else what it is without. */
+static bool read_least(const json_value_t *obj, const char *key, f32 without, f32 low, f32 *out)
+{
+    const json_value_t *v = json_get(obj, key);
+    *out = without;
+    if (!v) return true;
+    if (v->type != JSON_NUMBER) return false;
+    *out = (f32)json_number(v);
+    return isfinite(*out) && *out >= low;
+}
+
+static bool load_ship(bc_map_ship_t *s, const json_value_t *obj)
+{
+    static const char *const fires[] = { "never", "when shot at", "on sight" };
+    const char *name = json_string(json_get(obj, "name"));
+    const json_value_t *fire = json_get(obj, "fires");
+    f32 at[3], fwd[3] = { 0.0f, 1.0f, 0.0f }, up[3] = { 0.0f, 0.0f, 1.0f }, species, team;
+
+    memset(s, 0, sizeof(*s));
+    if (!name || !*name || strlen(name) >= sizeof(s->name) ||
+        !read_least(obj, "species", 0.0f, 1.0f, &species) || !(species >= 1.0f) ||
+        species > 255.0f || !read_floats(json_get(obj, "position"), at, 3) ||
+        (json_get(obj, "forward") && !read_floats(json_get(obj, "forward"), fwd, 3)) ||
+        (json_get(obj, "up") && !read_floats(json_get(obj, "up"), up, 3)) ||
+        !read_least(obj, "hull", 1.0f, 0.0f, &s->hull) || !(s->hull > 0.0f && s->hull <= 1.0f) ||
+        !read_least(obj, "team", (f32)BC_NO_TEAM, 0.0f, &team) ||
+        !read_least(obj, "fires_after", 0.0f, 0.0f, &s->fires_after) ||
+        !read_least(obj, "fires_within", 0.0f, 0.0f, &s->fires_within) ||
+        !read_flag(obj, "new_round", &s->new_round) ||
+        !read_flag(obj, "ends_round", &s->ends_round) || !read_flag(obj, "scores", &s->scores))
+        return false;
+    if (json_get(obj, "team") && team != 0.0f && team != 1.0f) return false;
+    if (fire) {
+        const char *how = json_string(fire);
+        int k = 0;
+        while (k < 3 && (!how || strcmp(how, fires[k]) != 0)) k++;
+        if (k == 3) return false;
+        s->fires = (bc_fires_t)k;
+    }
+    memcpy(s->name, name, strlen(name) + 1);
+    s->species = (u16)species;
+    s->team = (u8)team;
+    s->pos = (bc_vec3_t){ at[0], at[1], at[2] };
+    s->fwd = bc_vec3_normalize((bc_vec3_t){ fwd[0], fwd[1], fwd[2] });
+    s->up = bc_vec3_normalize((bc_vec3_t){ up[0], up[1], up[2] });
+    /* Gone for good it would end every round there is. */
+    if (s->ends_round) s->new_round = true;
+    return bc_vec3_len(bc_vec3_cross(s->fwd, s->up)) > 0.9f;      /* across each other */
+}
+
+/* The bodies, nebulae and ships of one place, added to what the world holds. */
 static bool load_place(bc_world_t *world, const json_value_t *root, u8 place)
 {
     const json_value_t *bodies = json_get(root, "bodies");
     const json_value_t *nebulae = json_get(root, "nebulae");
     size_t body_count = json_array_len(bodies), nebula_count = json_array_len(nebulae);
+    const json_value_t *ships = json_get(root, "ships");
+    size_t ship_count = json_array_len(ships);
     const char *name = json_string(json_get(root, "name"));
     if (!name || !*name || strlen(name) >= sizeof(world->name) ||
+        ship_count > (size_t)(BC_MAX_MAP_SHIPS - world->ship_count) ||
         body_count > (size_t)(BC_MAX_BODIES - world->body_count) ||
         nebula_count > (size_t)(BC_MAX_NEBULAE - world->nebula_count))
         return false;
@@ -114,6 +176,12 @@ static bool load_place(bc_world_t *world, const json_value_t *root, u8 place)
         if (!load_nebula(n, json_array_get(nebulae, i))) return false;
         n->place = place;
         world->nebula_count++;
+    }
+    for (size_t i = 0; i < ship_count; i++) {
+        bc_map_ship_t *s = &world->ships[world->ship_count];
+        if (!load_ship(s, json_array_get(ships, i))) return false;
+        s->place = place;
+        world->ship_count++;
     }
     memcpy(world->places[place], name, strlen(name) + 1);
     return true;

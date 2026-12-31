@@ -145,6 +145,29 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | `name` | The system's name. |
 | `bodies` | Suns, planets and asteroids, each with `kind`, `name`, `position`, `radius`, `extent`, `atmosphere`, `shield_damage` and `hull_damage`. |
 | `nebulae` | Each with `spheres`, `shield_damage`, `hull_damage` and `sensors`, the part (0 to 1) of their range sensors keep on a ship inside; 1 if absent. |
+| `ships` | Ships and stations of the map that belong to no player, [below](#ships-of-a-map). The stock maps have none. |
+
+### Ships of a map
+
+The server makes these ships and tells every player of them. Up to 64 fit in one map with all its places. Each has:
+
+| Key | What it says | Without it |
+|---|---|---|
+| `name` | Its name, up to 31 letters. | Must be there. |
+| `species` | Which ship it is, a `species_id` of the ship data. | Must be there. |
+| `position` | Where it stands: x, y, z. | Must be there. |
+| `forward`, `up` | Which way it points and which way is up for it. | Along y, z is up. |
+| `hull` | The part of its hull it starts with, above 0 up to 1. | 1 |
+| `team` | Its side, 0 or 1. | None |
+| `fires` | `never`, `when shot at` or `on sight`. It fires its phasers, at ships that aren't of its side. | `never` |
+| `fires_after` | Seconds until it may fire. | 0 |
+| `fires_within` | How near a ship must be. 0 is any distance. | 0 |
+| `new_round` | `true`: each round starts with a new one. `false`: a damaged or lost one stays so until the map changes. | `false` |
+| `ends_round` | `true`: the round ends when it is lost. It then comes back with each round. | `false` |
+| `scores` | `true`: hurting and destroying it gives points, as with the starbase. | `false` |
+
+These ships stand still. If a player's game builds the same ship from its own map script, the server tells that game to
+remove its copy, so everybody has the same one. On the original each copy stays.
 
 ## Mission files
 

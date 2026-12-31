@@ -55,7 +55,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/script/script_files.c | none | says which files may run; who calls it tells | |
 | src/server/script/sha256.c | none | a hash | |
 | src/server/server_send.c | told | queued, sent, resent, given up, dropped | |
-| src/server/server_ships.c | todo | | the starbase: placing, repairs, death |
+| src/server/server_ships.c | todo | | the starbase and a map's own ships: placing, repairs, death |
 | src/server/server_state.c | none | holds the values; who changes them tells | |
 | src/server/server_stats.c | todo | | the session's summary as an event |
 | src/server/server_tel.c | told | packets, acks, ticks, ships and every system, the process | |

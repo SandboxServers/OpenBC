@@ -50,7 +50,7 @@ ship data doesn't start.
 |---|---|
 | `ships/` | For each ship: hull, shields, speed, weapons, systems, power and the shape of its hull |
 | `projectiles/` | Torpedoes and pulse shots: speed, damage, guidance |
-| `maps/` | Planets, suns, asteroids and nebulae |
+| `maps/` | Planets, suns, asteroids and nebulae, and ships that belong to no player |
 | `gamemodes/` | The missions of a data set: teams, a starbase, the server list name |
 
 Scripts in `tools/` read most figures from an installed game's scripts. Some figures aren't in any script, such as a

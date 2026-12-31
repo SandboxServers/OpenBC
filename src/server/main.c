@@ -1435,6 +1435,7 @@ int main(int argc, char **argv)
     fflush(stdout);     /* only bc_log() does it by itself */
 
     bc_server_ships_start();
+    bc_server_ships_tell_all();         /* nobody is there yet */
     /* Initialize event bus and load modules */
     obc_event_bus_init();
     if (g_server_cfg.module_count > 0) {
@@ -1628,7 +1629,7 @@ int main(int argc, char **argv)
                     /* The copy that shots hit and the other players see */
                     bc_ship_follow_tick(&p->ship, cls,
                                         bc_ship_engine_power(&p->ship, cls), dt);
-                    if (i != BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
+                    if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */
                     bc_combat_shield_tick(&p->ship, cls, 1.0f, dt);

@@ -15,6 +15,7 @@
 #define BC_MAP_NAME             64      /* with its end; a longer one is refused */
 #define BC_MAX_PLACES           16      /* stock maps have three at most, all together twelve */
 #define BC_MAX_ELSEWHERE        16      /* regions of other maps, kept by name */
+#define BC_MAX_MAP_SHIPS        64      /* as BC_MORE_SHIPS, which has their slots */
 
 typedef enum { BC_BODY_PLANET, BC_BODY_SUN, BC_BODY_ASTEROID } bc_body_kind_t;
 
@@ -40,6 +41,27 @@ typedef struct {
     f32       sensors;          /* what a way through it counts to sensors: 1 is as it is */
 } bc_nebula_t;
 
+typedef enum { BC_FIRES_NEVER, BC_FIRES_WHEN_SHOT_AT, BC_FIRES_ON_SIGHT } bc_fires_t;
+
+/* A ship or station that belongs to no player and that the map has from the start. Unlike
+ * the bodies it is the server's: every client is told of it (server_ships.h). */
+typedef struct {
+    char       name[32];
+    u16        species;
+    u8         place;
+    bc_vec3_t  pos, fwd, up;
+    f32        hull;            /* what it starts with, 1 is whole */
+    u8         team;            /* 0, 1 or BC_NO_TEAM */
+    bc_fires_t fires;           /* on ships that are not of its team, with its phasers */
+    f32        fires_after;     /* seconds until it does */
+    f32        fires_within;    /* only on ships this near; 0 is at any distance */
+    bool       new_round;       /* whole again with each round; else it stays as it is */
+    bool       ends_round;      /* the round ends when it has burned out */
+    bool       scores;          /* hurting and killing it gives points */
+} bc_map_ship_t;
+
+#define BC_NO_TEAM 0xFF
+
 /* A map is one place, or several that ships warp between (Albirea, Poseidon): what is in
  * one is nothing to a ship in another. All are loaded together, each body and nebula with
  * the number of its place, and a ship says where it is in bc_ship_state_t.place. 0 is the
@@ -57,6 +79,8 @@ typedef struct {
     int         body_count;
     bc_nebula_t nebulae[BC_MAX_NEBULAE];
     int         nebula_count;
+    bc_map_ship_t ships[BC_MAX_MAP_SHIPS];
+    int         ship_count;
 } bc_world_t;
 
 /* Load the map with this number. Without data for it the map has nothing in it, and

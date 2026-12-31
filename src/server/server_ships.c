@@ -15,6 +15,7 @@
 #include "openbc/server_state.h"
 #include "openbc/ship_power.h"
 #include "openbc/ship_state.h"
+#include "openbc/world.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -38,6 +39,24 @@ static int g_made;
 static bc_gunnery_t g_guns;
 static f32 g_wait;          /* until it looks again */
 static bool g_end_said;     /* of the starbase's loss */
+
+/* The map's ships, each in the slot after the one before, from the starbase's on. */
+static struct {
+    bc_gunnery_t guns;
+    f32 wait;               /* until it looks again */
+    bool untold;            /* nobody has been told of it */
+} g_map_ship[BC_MORE_SHIPS];
+
+/* Their numbers are from the far end of the seats' own, which no game counts up to: a player
+ * takes some hundred with each ship and one with each torpedo. A client gives a ship's parts
+ * the numbers after the ship's, unless that is past those of the seat the message names. So
+ * it names the last seat, and the numbers are of the seats up to the 14th; the last two have
+ * late torpedoes there (bc_late_torpedo_ids). Whose seat is named goes on counting after the
+ * ship, so for the player of the last one it is the one before (bc_send_ship_as_it_is). */
+#define MAP_SHIPS_SEATS (BC_CLIENT_SEATS - 2)
+#define MAP_SHIPS_STEP  0x100           /* BC_MAX_SUBSYSTEMS parts and more */
+#define MAP_SHIPS_EACH  ((0x40000 - BC_SHIP_NUMBERS_END) / MAP_SHIPS_STEP)
+static int g_map_ships_made;
 
 static f32 between(f32 low, f32 high)
 {
@@ -68,7 +87,7 @@ bc_vec3_t bc_server_starbase_place(void)
     return at;
 }
 
-void bc_server_ships_start(void)
+static void start_starbase(void)
 {
     g_end_said = false;
     const int species = bc_mode()->starbase;
@@ -109,16 +128,107 @@ void bc_server_ships_start(void)
              (double)p->ship.pos.y, (double)p->ship.pos.z);
 }
 
-void bc_server_ships_tell_all(void)
+static const bc_map_ship_t *map_ship(int slot)
 {
-    if (!g_peers.peers[BC_BASE_SLOT].has_ship) return;
+    const int k = slot - BC_BASE_SLOT - 1;
+    return k >= 0 && k < g_world.ship_count && slot < bc_ship_slots() ? &g_world.ships[k] : NULL;
+}
+
+static void make_map_ship(int slot)
+{
+    const bc_map_ship_t *def = map_ship(slot);
+    bc_peer_t *p = &g_peers.peers[slot];
+    const int idx = bc_registry_find_ship_index(&g_registry, def->species);
+    if (idx < 0) {
+        LOG_WARN("game", "%s is not in this game: the data has no ship %d", def->name,
+                 def->species);
+        return;
+    }
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+
+    const int n = g_map_ships_made++ % (MAP_SHIPS_SEATS * MAP_SHIPS_EACH);
+    const i32 id = bc_make_ship_id(n / MAP_SHIPS_EACH) + BC_SHIP_NUMBERS_END +
+                   n % MAP_SHIPS_EACH * MAP_SHIPS_STEP;
+    bc_ship_init(&p->ship, cls, idx, id, 0, def->team);
+    bc_tel_ship(slot, p->ship.instance);
+    p->ship.owner_slot = BC_CLIENT_SEATS - 1;
+    bc_ship_assign_subsystem_ids(&p->ship, cls);
+    bc_ship_shuffle_clocks(&p->ship);
+    bc_ship_set_hull_hp(&p->ship, cls, cls->hull_hp * def->hull);
+    p->ship.fwd = def->fwd;
+    p->ship.up = def->up;
+    p->ship.place = def->place;
+    bc_ship_place(&p->ship, def->pos.x, def->pos.y, def->pos.z);
+
+    p->class_index = idx;
+    p->has_ship = true;
+    p->object_id = p->ship.object_id;
+    p->state = PEER_IN_GAME;
+    snprintf(p->name, sizeof(p->name), "%s", def->name);
+    bc_updates_new_ship(slot);
+    memset(&g_map_ship[slot - BC_BASE_SLOT - 1], 0, sizeof(g_map_ship[0]));
+    g_map_ship[slot - BC_BASE_SLOT - 1].wait = def->fires_after;
+    g_map_ship[slot - BC_BASE_SLOT - 1].untold = true;
+    /* Named after the place the players start in: bc_send_ship_as_it_is() puts its own. */
+    const int len = bc_ship_build_create(&p->ship, cls, &p->ship, false, p->name,
+                                         g_world.name, p->spawn_payload,
+                                         (int)sizeof(p->spawn_payload));
+    p->spawn_len = len > 0 ? len : 0;
+    LOG_INFO("game", "%s in %s at %.0f %.0f %.0f", p->name, g_world.places[def->place],
+             (double)def->pos.x, (double)def->pos.y, (double)def->pos.z);
+}
+
+void bc_server_ships_start(void)
+{
+    start_starbase();
+    g_peers.more_ships = g_registry_loaded ? g_world.ship_count : 0;
+    /* One that does not come with the round stays as it was: damaged, or gone. */
+    for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++)
+        if (g_peers.peers[s].state != PEER_IN_GAME) make_map_ship(s);
+}
+
+static void take_away(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    if (p->state != PEER_IN_GAME || (!p->has_ship && p->ship.dying_time <= 0.0f)) return;
+    u8 msg[8];
+    const int len = bc_build_destroy_obj(msg, sizeof(msg), p->ship.object_id);
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+void bc_server_ships_leave(bool map_changed)
+{
+    take_away(BC_BASE_SLOT);
+    for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++) {
+        const bc_map_ship_t *def = map_ship(s);
+        if (!map_changed && def && !def->new_round) continue;
+        take_away(s);
+        bc_peer_t *p = &g_peers.peers[s];
+        p->state = PEER_EMPTY;
+        p->has_ship = false;
+        p->ship.dying_time = 0.0f;
+        p->spawn_len = 0;
+    }
+}
+
+static void tell_of(int slot)
+{
     for (int i = 1; i < BC_MAX_PLAYERS; i++)
         if (g_peers.peers[i].state >= PEER_IN_GAME)
         {
             bc_stel_why("server's own ship");
-            bc_send_ship_as_it_is(i, BC_BASE_SLOT);
+            bc_send_ship_as_it_is(i, slot);
             bc_stel_why(NULL);
         }
+}
+
+void bc_server_ships_tell_all(void)
+{
+    if (g_peers.peers[BC_BASE_SLOT].has_ship) tell_of(BC_BASE_SLOT);
+    for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++) {
+        if (g_map_ship[s - BC_BASE_SLOT - 1].untold && g_peers.peers[s].has_ship) tell_of(s);
+        g_map_ship[s - BC_BASE_SLOT - 1].untold = false;
+    }
 }
 
 /* The attackers are team 0's ships. One already fired at stays a target whatever team its
@@ -146,8 +256,95 @@ static void defend(bc_peer_t *p, f32 dt)
     bc_gunnery_tick(&g_guns, BC_BASE_SLOT, dt);
 }
 
+/* A map's ship fires as the starbase does, on whom its map says. Whoever shot at it is known
+ * by the damage done, and forgotten with the ship that did it. */
+static void defend_map_ship(int slot, const bc_map_ship_t *def, f32 dt)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+    bc_gunnery_t *guns = &g_map_ship[slot - BC_BASE_SLOT - 1].guns;
+    f32 *wait = &g_map_ship[slot - BC_BASE_SLOT - 1].wait;
+    *wait -= dt;
+    if (cls && !bc_ship_sees(&p->ship, cls)) {
+        bc_gunnery_stop(guns, slot);
+        if (*wait < 0.0f) *wait = 0.0f;
+        return;
+    }
+    if (*wait <= 0.0f) {
+        *wait += STARBASE_LOOKS_SEC;
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            const bc_peer_t *t = &g_peers.peers[i];
+            bc_damage_ledger_entry_t *did = &g_damage_ledger[slot][i];
+            if (t->state < PEER_IN_GAME || !t->has_ship || !t->ship.alive) {
+                if (!def->scores) memset(did, 0, sizeof(*did));
+                continue;
+            }
+            if (!bc_same_place(&p->ship, &t->ship)) continue;
+            if (def->fires == BC_FIRES_WHEN_SHOT_AT) {
+                if (did->shield_damage + did->hull_damage <= 0.0f) continue;
+            } else if ((def->team != BC_NO_TEAM && g_player_teams[i] == def->team) ||
+                       (def->fires_within > 0.0f &&
+                        bc_vec3_len(bc_vec3_sub(t->ship.pos, p->ship.pos)) > def->fires_within))
+                continue;
+            bc_gunnery_add(guns, slot, t->ship.object_id);
+        }
+    }
+    bc_gunnery_tick(guns, slot, dt);
+}
+
+static void map_ships_tick(f32 dt)
+{
+    for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++) {
+        const bc_map_ship_t *def = map_ship(s);
+        const bc_peer_t *p = &g_peers.peers[s];
+        if (!def || p->state != PEER_IN_GAME) continue;
+        if (p->has_ship) {
+            if (def->fires != BC_FIRES_NEVER && !g_game_ended) defend_map_ship(s, def, dt);
+            continue;
+        }
+        bc_gunnery_stop(&g_map_ship[s - BC_BASE_SLOT - 1].guns, s);
+        if (def->ends_round && p->ship.dying_time <= 0.0f && !g_game_ended &&
+            !bc_round_waits_for_people())
+            bc_end_round(BC_END_REASON_OVER, "map_ship_dead");
+    }
+}
+
+bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
+{
+    /* [02][seat][class:4][number:4][species][33 bytes][speed:f][name][region], as in
+     * bc_ship_build_create(), each text with its length first */
+    const int NUMBER = 6, SPECIES = 10, NAME = 46;
+    if (len <= NAME || payload[0] != BC_OP_OBJ_CREATE) return false;
+    const int name_len = payload[NAME], region = NAME + 1 + name_len;
+    if (region >= len || region + 1 + payload[region] > len) return false;
+    const int place = bc_world_place(&g_world, (const char *)payload + region + 1,
+                                     payload[region]);
+    for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++) {
+        const bc_map_ship_t *def = map_ship(s);
+        if (!def || def->place != place || def->species != payload[SPECIES] ||
+            strlen(def->name) != (size_t)name_len ||
+            memcmp(def->name, payload + NAME + 1, (size_t)name_len) != 0) continue;
+        i32 id;
+        memcpy(&id, payload + NUMBER, sizeof(id));
+        u8 msg[8];
+        const int n = id == g_peers.peers[s].ship.object_id
+            ? 0 : bc_build_destroy_obj(msg, sizeof(msg), id);
+        if (n > 0) bc_queue_reliable(from, msg, n);
+        LOG_DEBUG("game", "slot=%d built %s itself, told to drop it", from, def->name);
+        return true;
+    }
+    return false;
+}
+
+bool bc_server_ship_scores(int slot)
+{
+    const bc_map_ship_t *def = map_ship(slot);
+    return slot == BC_BASE_SLOT || (def && def->scores);
+}
+
 void bc_server_ships_tick(f32 dt)
 {
+    map_ships_tick(dt);
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (p->state != PEER_IN_GAME) return;
     if (p->has_ship) {
@@ -179,11 +376,14 @@ bool bc_server_ships_dying(void)
 
 bool bc_server_ships_owns(i32 id)
 {
-    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
-    if (p->state != PEER_IN_GAME || id == 0) return false;
-    if (p->ship.object_id == id) return true;
-    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
-        if (p->ship.subsys_obj_id[i] == id) return true;
+    if (id == 0) return false;
+    for (int s = BC_BASE_SLOT; s < bc_ship_slots(); s++) {
+        const bc_peer_t *p = &g_peers.peers[s];
+        if (p->state != PEER_IN_GAME) continue;
+        if (p->ship.object_id == id) return true;
+        for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+            if (p->ship.subsys_obj_id[i] == id) return true;
+    }
     return false;
 }
 
@@ -213,6 +413,7 @@ bool bc_server_ships_spoken_for(const u8 *payload, int len)
 
 int bc_server_ship_slot(i32 object_id)
 {
-    const bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
-    return p->has_ship && p->ship.object_id == object_id ? BC_BASE_SLOT : -1;
+    for (int s = BC_BASE_SLOT; s < bc_ship_slots(); s++)
+        if (g_peers.peers[s].has_ship && g_peers.peers[s].ship.object_id == object_id) return s;
+    return -1;
 }

@@ -21,7 +21,7 @@ On a narrow screen, scroll the table sideways.
 A [computer captain](bots.md), including one the server runs itself, is on the player's side of this table: it
 proposes, and the server decides. The one difference is that the server's own captains skip the file check.
 
-In the starbase mission, the server also flies the starbase and fires its phasers.
+In the starbase mission, the server also flies the starbase and fires its phasers. The same goes for ships that a map has of its own ([map files](../reference/ship-data.md#ships-of-a-map)).
 [Where each decision is made](../papers/authority.md) names the responsible code for each.
 
 ## A reported death
