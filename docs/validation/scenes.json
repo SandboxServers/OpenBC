@@ -21476,5 +21476,2533 @@
  "quietline": [{"version": 1, "menus": true, "about": "The line about distant shots in an original game: Alpha fires its own torpedoes until its count reaches a mark of 6, and is told; Beta, who fires nothing, is not.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 -150 0", "team": 0}, "limits": {}, "named_after": 6}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: each game's chat lines and the pictures are looked at.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "fire secondary 1", "watch": 1, "answer": "done", "look": "", "events": []}, {"do": "picture quiet 1", "watch": 5, "answer": "taken", "look": "", "events": []}, {"do": "fire secondary 0", "watch": 15, "answer": "done", "look": "", "events": []}]}],
  "quietnones8": [{"version": 1, "menus": true, "about": "Do the shots past the mark still sound at 8 km: Beta, 8 km behind Alpha, fires pulse bolts at Gamma past Alpha, with a mark of 6. Alpha's count of None is written down: it falls with each bolt that sounds, and not with a silent one.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1"}, "Beta": {"ship": 6, "at": "0 -46 0", "team": 0}, "Gamma": {"ship": 5, "at": "0 10 0", "team": 0}, "limits": {}, "named_after": 6}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: Alpha's count of None and the server's hits are read.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "beta target Gamma", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta alert 2", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 15, "answer": "done", "look": "", "events": []}]}],
  "quietnones12": [{"version": 1, "menus": true, "about": "Do the shots past the mark still sound at 12 km: Beta, 12 km behind Alpha, fires pulse bolts at Gamma past Alpha, with a mark of 6. Alpha's count of None is written down: it falls with each bolt that sounds, and not with a silent one.", "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0, "nones": "1"}, "Beta": {"ship": 6, "at": "0 -69 0", "team": 0}, "Gamma": {"ship": 5, "at": "0 10 0", "team": 0}, "limits": {}, "named_after": 6}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is compared: Alpha's count of None and the server's hits are read.", "steps": [{"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []}, {"do": "join Gamma", "watch": 10, "answer": "joined", "look": "", "events": []}, {"do": "beta target Gamma", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta alert 2", "watch": 5, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 1", "watch": 40, "answer": "done", "look": "", "events": []}, {"do": "beta fire primary 0", "watch": 15, "answer": "done", "look": "", "events": []}]}],
-  "combinedaim": [{"version": 1, "about": "DIFF-30, every stock map at once: warp arrivals aimed through a body. Alpha faces west and warps into Multi7, whose sun then lies on every way in; Beta keeps the heading north and warps into Multi2, where Planet 6 lies on about 4 ways in 10; both by way of Multi1, four times. Read: whether a ship flies through a body in its own game and whether it lives. Our server only.", "setup": {"mission": "Mission1", "map": 3, "all_maps": true, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 1, "at": "-300 0 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is graded.", "steps": [{"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}, {"do": "order alpha hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "order beta hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}]}]
+  "combinedaim": [{"version": 1, "about": "DIFF-30, every stock map at once: warp arrivals aimed through a body. Alpha faces west and warps into Multi7, whose sun then lies on every way in; Beta keeps the heading north and warps into Multi2, where Planet 6 lies on about 4 ways in 10; both by way of Multi1, four times. Read: whether a ship flies through a body in its own game and whether it lives. Our server only.", "setup": {"mission": "Mission1", "map": 3, "all_maps": true, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 1, "at": "-300 0 0", "team": 0}, "limits": {}}, "players": ["Alpha", "Beta"], "tolerance": {}, "tolerance_from": "Nothing is graded.", "steps": [{"do": "wait", "watch": 15, "answer": "waited", "look": "", "events": []}, {"do": "order alpha hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "order beta hold", "watch": 1, "answer": "ordered", "look": "", "events": []}, {"do": "face Beta", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi7.Multi7", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi2.Multi2", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}, {"do": "course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "beta course Systems.Multi1.Multi1", "watch": 3, "answer": "done", "look": "", "events": []}, {"do": "beta warpbutton", "watch": 2, "answer": "done", "look": "", "events": []}, {"do": "wait", "watch": 24, "answer": "waited", "look": "", "events": []}]}],
+ "public1a": [
+  {
+   "version": 1,
+   "about": "The public game Mission1 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 1,
+    "maps": "1,2,3,4,5",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public1b": [
+  {
+   "version": 1,
+   "about": "The public game Mission1 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission1",
+    "map": 6,
+    "maps": "6,7,8,9,1",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 0
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public2a": [
+  {
+   "version": 1,
+   "about": "The public game Mission2 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission2",
+    "map": 1,
+    "maps": "1,2,3,4,5",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public2b": [
+  {
+   "version": 1,
+   "about": "The public game Mission2 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission2",
+    "map": 6,
+    "maps": "6,7,8,9,1",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public3a": [
+  {
+   "version": 1,
+   "about": "The public game Mission3 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission3",
+    "map": 1,
+    "maps": "1,2,3,4,5",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 6,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public3b": [
+  {
+   "version": 1,
+   "about": "The public game Mission3 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission3",
+    "map": 6,
+    "maps": "6,7,8,9,1",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 6,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public5a": [
+  {
+   "version": 1,
+   "about": "The public game Mission5 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission5",
+    "map": 1,
+    "maps": "1,2,3,4,5",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ],
+ "public5b": [
+  {
+   "version": 1,
+   "about": "The public game Mission5 as the live servers run it: 8 captains, two players, a new map each round; does anything get worse on a new build?",
+   "setup": {
+    "mission": "Mission5",
+    "map": 6,
+    "maps": "6,7,8,9,1",
+    "captains": 8,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "Beta": {
+     "ship": 5,
+     "at": "0 40 0",
+     "team": 1
+    },
+    "limits": {}
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 15,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "restart",
+     "watch": 25,
+     "answer": "sent",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta cycle nearest",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 1",
+     "watch": 2,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire secondary 1",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 45,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "beta fire primary 0",
+     "watch": 1,
+     "answer": "done",
+     "look": "",
+     "events": []
+    },
+    {
+     "do": "wait",
+     "watch": 10,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha",
+    "Beta"
+   ]
+  }
+ ]
 }
