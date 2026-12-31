@@ -113,6 +113,13 @@ int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
     return -1;
 }
 
+bool bc_torpedo_has_room(const bc_torpedo_mgr_t *mgr)
+{
+    for (int i = 0; i < BC_MAX_TORPEDOES; i++)
+        if (!mgr->torpedoes[i].active) return true;
+    return false;
+}
+
 static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
                   void *user_data)
 {
