@@ -15,7 +15,9 @@
 
 ## Proof
 
-Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports
+**Undrawn, not proven the same as drawn:** 6 of the 9 runs listed here (scene recharge) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
+
+Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports 31 December, main 846a6f8e: two drawn tapped pairs (nbt846-2, 3) matched, and the periodic power reports of both viewers tell the same values at the same steps (tools/state_power.py); the third (nbt846-1) was inconclusive after a slow stretch of the original's server. To do still: a third drawn pair and the power demanded.
 
 **Test or tool:** tests/test_power_replication.c
 
@@ -23,4 +25,7 @@ Shields switched off at 75 percent, set to 50 while off, somebody joins, switche
 
 | Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
 |---|---|---|---|---|---|---|---|
+| <a id="run-nbt846-2"></a>nbt846-2<br><a id="run-nbt846-3"></a>nbt846-3 | 2026-12-31 | shields off at 75, set to 50 while off, drawn and tapped | recharge 5 aa3fcaf1 | original 1.1 dedicated server 81d884e1922c | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
+| <a id="run-nbt846-1"></a>nbt846-1 | 2026-12-31 | shields off at 75, set to 50 while off, drawn and tapped | recharge 5 aa3fcaf1 | original 1.1 dedicated server 81d884e1922c | 846a6f8e | Inconclusive | newcomer shield reading seen only once on the original (a slow stretch of its server) |
+| <a id="run-na846-re-1"></a>na846-re-1<br><a id="run-na846-re-2"></a>na846-re-2<br><a id="run-na846-re-3"></a>na846-re-3 | 2026-12-31 | shields off at 75, set to 50 while off | recharge 5 aa3fcaf1 | original 1.1 dedicated server 81d884e1922c | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
 | <a id="run-rf1-recharge"></a>rf1-recharge<br><a id="run-rf2-recharge"></a>rf2-recharge<br><a id="run-rf3-recharge"></a>rf3-recharge | 2026-12-28 | shields switched off at 75 percent, set to 50 while off, somebody joins, switched on | recharge 4 3802d644 | original 1.1 dedicated server 81d884e1922c | work/combat-damage b26517d (combat10) 40ef107ce37b | Matched | Switch state and settings the same on both screens, the newcomer's too; raising sets 100 |
