@@ -1300,3 +1300,26 @@ The server knows these places too. It has the measured positions of their planet
 > Flown with original games: three said no and were disconnected. Three said yes and warped eight times each, and arrived every time. One never answered, was let go, came back, said yes and flew.
 
 > What's missing is the furniture. Some of these systems have stations in the single-player game, and those aren't there yet.
+
+## pr 278 | merged | 2026-12-31T09:39Z | Here they come. There they stay.
+= Wave Defense from the Remastered mod runs on our server by the mod's own script. You can't really play it yet: the attackers appear, but they don't fly or fire. Experimental, and off unless the owner turns scripts on.
+
+Red alert. Two ships have dropped in on the starbase we're guarding. Shields up, weapons hot, all hands to stations.
+
+They haven't moved.
+
+We checked the sensors. They're real. They have names, they're on everybody's screen, and they count if you shoot them down. They just don't do anything. It's the politest invasion in the history of the quadrant.
+
+What does work is everything around them. In Wave Defense, ships attack a starbase in wave after wave, and the mod's own script decides when they come, how many, what they're worth and when it's all over. We didn't rewrite those rules. Our server now runs that script itself, and it does so only with files it knows by their fingerprint.
+
+Two original games flew a whole round of it: the first wave, the fall of the starbase, the end, and a new round with its first wave. No crash, and no script error. The first ships came 12.6 seconds after the starbase. On the original's server it's 12.5.
+
+Next, the attackers learn to fly and fire. Then we'll need those shields.
+
+> Nobody shot the poor things in those flights, so with original games we've only seen the first wave on our server. The later waves have run in our own tests, with the mod's real script. There were two flights, on a version just before the last small changes, so this shows that it works, not that it's the same every time.
+
+> One thing we do differently on purpose. When a new round starts, we take away the attackers left from the last one. On the original's server they stayed, the new round's first wave never came, and the host stood still. We saw that once.
+
+> Two repairs came along, and they help without any mod too. If you join in the two seconds while another ship is arriving from warp, you now see it in the right place. Before, it was thrown thousands of units out and came to rest about 300 off. Six flights out of six were right after the change. And no ship is announced any more to a game that hasn't been told its mission yet, because the game's script would stop on that.
+
+> From the library (#281): the guides now cover both the crash and the clock part of our script for players. They also say that joining by address always goes to port 22101, which we read in the game's own code. And 17 checks on single kinds of messages were flown again on a newer version and read by a second reader.
