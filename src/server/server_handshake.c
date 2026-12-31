@@ -256,8 +256,6 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 {
     static bc_checksum_resp_t resp;     /* 266 KB */
     static u8 text[BC_CLIENT_FIX_MAX];
-    static const u32 VARIANTS[] = { BC_FIX_TORPEDO, BC_FIX_TORPEDO | BC_FIX_CLOCK,
-                                    BC_FIX_TORPEDO | BC_FIX_SYSTEMS, BC_FIX_ALL };
     if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
         LOG_WARN("handshake", "slot=%d unreadable answer about %s", slot,
                  BC_CLIENT_FIX_NAME);
@@ -267,13 +265,14 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     }
     u32 name = string_hash(BC_CLIENT_FIX_NAME);
     u32 held = 0;
-    for (size_t v = 0; v < sizeof(VARIANTS) / sizeof(VARIANTS[0]) && !held; v++) {
-        int len = bc_client_fix_text(VARIANTS[v], text, (int)sizeof(text));
+    /* Which of the files a server could have sent: every one holds the torpedo fix */
+    for (u32 v = BC_FIX_TORPEDO; v <= BC_FIX_ALL && !held; v += 2) {
+        int len = bc_client_fix_text(v, text, (int)sizeof(text));
         if (len < 0) continue;
         u32 content = file_hash(text, (size_t)len);
         for (int i = 0; i < resp.file_count; i++)
             if (resp.files[i].name_hash == name && resp.files[i].content_hash == content)
-                held = VARIANTS[v];
+                held = v;
     }
     const u32 want = offered_parts();
     g_parts[slot] = (u8)held;
