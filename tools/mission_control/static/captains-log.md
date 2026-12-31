@@ -1150,7 +1150,7 @@ And we need to talk about the captains. In the long flight with every map open, 
 > Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
 
 ## pr 272 | merged | 2026-12-31T04:58Z | Time, on screen
-= The time left in the round now stands in the corner of your screen, in the game's own clock. And if files are missing from the list a server's data comes with, it says which ones, instead of starting anyway.
+= The time left in the round now stands in the corner of your screen, in the game's own clock. And a server checks its data against the data's own list. If a file is missing, it names it instead of starting anyway.
 
 "How long have we got?" is a fair question on any bridge. The game you already have can answer it: there's a clock for it in the top right corner, and in a match hosted by the original, it runs. Ours never started it. We told you the time in the chat, where it scrolled away between two insults.
 
