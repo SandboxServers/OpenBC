@@ -4082,6 +4082,10 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     bc_log_packet_trace(&pkt, slot, "RECV");
     bc_stel_packet_in(slot, from, &pkt, len);
 
+    if (slot < 0) {
+        if (bc_door_caller(from, &pkt)) return;
+        slot = bc_peers_find(&g_peers, from);   /* their name may have seated them */
+    }
     if (slot < 0 && (bc_door_packet(from, &pkt) || bc_door_goodbye(from, &pkt))) return;
 
     /* Handle connection requests (direction 0xFF) */
@@ -4249,20 +4253,11 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
             if (tmsg->payload_len >= 8) {
                 bc_peer_t *peer = &g_peers.peers[slot];
                 if (peer->name[0] == '\0') {
-                    const u8 *name_start = tmsg->payload + 8;
-                    int name_bytes = tmsg->payload_len - 8;
-                    int j = 0;
-                    for (int k = 0; k + 1 < name_bytes && j < (int)sizeof(peer->name) - 2; k += 2) {
-                        u8 lo = name_start[k];
-                        u8 hi = name_start[k + 1];
-                        if (lo == 0 && hi == 0) break;
-                        peer->name[j++] = (char)(hi == 0 ? lo : '?');
-                    }
-                    peer->name[j] = '\0';
-                    if (j > 0) {
+                    bc_identity_name(tmsg->payload, tmsg->payload_len, peer->name);
+                    if (peer->name[0]) {
                         /* Before the name is compared with the others': the one who
                          * has it may be this player from before. */
-                        if (!bc_take_own_seat(slot)) continue;
+                        bc_take_own_seat(slot);
                         make_name_unique(slot);
                         LOG_INFO("net", "slot=%d player name: %s", slot, peer->name);
                         bc_try_restore_reconnect_score(slot, peer->name);
