@@ -15,6 +15,7 @@
 #include "openbc/server_state.h"
 #include "openbc/client_transport.h"
 #include "openbc/client_fix.h"
+#include "openbc/checksum.h"
 #include "openbc/server_send.h"
 #include "openbc/log.h"
 #include "server_captains.h"
@@ -4033,6 +4034,51 @@ static void says_it_has_no_file(int slot)
     bc_handle_checksum_response(slot, &msg);
 }
 
+/* Where maps change, a game with our clock part has a clock all the same: it is not
+ * also told the minutes left in the chat. */
+TEST(a_holder_of_the_clock_part_is_not_told_the_time_in_chat)
+{
+    static u8 file[BC_CLIENT_FIX_MAX];
+    const int len = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_CLOCK, file, sizeof(file));
+    const int before = g_time_limit;
+    const f32 end = g_round_end_time;
+    char why[64];
+    ASSERT(len > 0);
+    one_ship();
+    g_clock_fix = true;
+    g_peers.peers[3].state = PEER_CONNECTING;
+    g_peers.peers[3].addr.ip = 0x0900007f;
+    bc_start_checksums(3);
+    u8 resp[64];
+    bc_client_file_hash_t held = { string_hash(BC_CLIENT_FIX_NAME),
+                                   file_hash(file, (size_t)len) };
+    bc_transport_msg_t msg = { 0 };
+    msg.payload = resp;
+    msg.payload_len = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND,
+                                                    0, 1, &held, 1);
+    bc_handle_checksum_response(3, &msg);
+    ASSERT(bc_client_has_part(3, BC_FIX_CLOCK));
+
+    seat_3_loading();
+    ASSERT(bc_rotation_set("8,1,9", false, why, sizeof(why)));
+    g_time_limit = 20;
+    bc_peer_t *p = &g_peers.peers[3];
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    bc_reliable_clear(&p->reliable_out);
+    g_round_end_time = g_game_time + 301.0f;
+    bc_rotation_tick();
+    g_round_end_time = g_game_time + 299.0f;
+    bc_rotation_tick();
+    const bool told = line_queued(3, "5 minutes left");
+    bc_reliable_clear(&p->reliable_out);
+    bc_rotation_set("", false, why, sizeof(why));
+    g_clock_fix = false;
+    g_time_limit = before;
+    g_round_end_time = end;
+    ASSERT(!told);
+}
+
 /* Where the server cannot do without a part (the single-player systems), who says no,
  * or cannot keep the file, is disconnected before a ship; and is offered it again. */
 TEST(a_part_the_server_needs_is_a_condition)
@@ -4962,6 +5008,7 @@ TEST_MAIN_BEGIN()
     RUN(told_once_that_distant_shots_are_silent);
     RUN(the_quiet_line_waits_until_it_can_be_sent);
     RUN(the_quiet_line_is_said_with_the_mark_at_nought);
+    RUN(a_holder_of_the_clock_part_is_not_told_the_time_in_chat);
     RUN(a_part_the_server_needs_is_a_condition);
     RUN(only_the_file_box_rests_the_first_answer_limit);
     RUN(warned_before_the_game_may_close);
