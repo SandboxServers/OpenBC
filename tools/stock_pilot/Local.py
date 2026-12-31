@@ -1752,6 +1752,16 @@ def Act(pShip, sWhat, lArgs):
     if sWhat == "dockstate":
         DockState(pShip)
         return "done"
+    if sWhat == "latetick":             # the countdown's redraw, once the menus are gone
+        import Multiplayer.MissionMenusShared
+        pShared = Multiplayer.MissionMenusShared
+        try:
+            pShared.UpdateTimeLeftDisplay(None, 1)
+            Log("latetick", "fine", "pane", pShared.g_pEndTimePane is not None)
+        except:
+            import sys
+            Log("latetick", "error", "%s" % sys.exc_info()[1])
+        return "done"
     if sWhat == "alive":              # answered only by a game that still runs
         return "done"
     if sWhat == "look":
