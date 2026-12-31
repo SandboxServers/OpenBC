@@ -28,12 +28,20 @@ void bc_lab_orders_start(const char *path)
         LOG_WARN("lab", "lab orders are read from %s: they change ships' health and end rounds", path);
 }
 
+/* A name in an order has no spaces: "_" there stands for one. */
+static bool is_called(const char *name, const char *word)
+{
+    for (; *name && *word; name++, word++)
+        if (*name != *word && !(*name == ' ' && *word == '_')) return false;
+    return !*name && !*word;
+}
+
 /* The player or starbase of this name who has a ship that lives, or -1. */
 static int slot_of(const char *name)
 {
     for (int i = 0; i < bc_ship_slots(); i++) {         /* the starbase sits past the players */
         const bc_peer_t *p = &g_peers.peers[i];
-        if (p->has_ship && p->ship.alive && strcmp(p->name, name) == 0) return i;
+        if (p->has_ship && p->ship.alive && is_called(p->name, name)) return i;
     }
     return -1;
 }
