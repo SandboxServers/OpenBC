@@ -1,10 +1,10 @@
 # Every check, and its proof
 
-**This is not an all-clear:** 262 of 347 checks are not closed.
+**This is not an all-clear:** 265 of 347 checks are not closed.
 
-0 are final and 28 are ready for the next release.
+0 are final and 25 are ready for the next release.
 
-Of those ready, **2 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 16 are out of reach in multiplayer.
+Of those ready, **2 match the original in paired games**, 10 are shown another way, 0 differ on purpose and 13 are out of reach in multiplayer.
 
 Whether a result still holds is a **snapshot** of commit a40c3b59 of 2026-12-29, not of today. Code changed since then is not in it until `tools/validation.py standing` runs again.
 
@@ -49,10 +49,10 @@ A result seen without a drawn screen closes no check unless its scene is proven 
 | [Dedicated policies and deployment](categories/dedicated-policies-and-deployment.md) |  |  |  |  |  | 2 | 5 | 7 |
 | [Full match acceptance](categories/full-match-acceptance.md) |  |  |  |  |  | 1 | 5 | 6 |
 | [Coverage reconciliation](categories/coverage-reconciliation.md) |  | 3 |  |  |  |  | 4 | 7 |
-| [Ship roster](categories/ship-roster.md) |  | 1 |  |  |  | 15 |  | 16 |
-| [Projectile inventory](categories/projectile-inventory.md) |  | 2 |  |  |  | 13 |  | 15 |
+| [Ship roster](categories/ship-roster.md) |  |  |  |  |  | 16 |  | 16 |
+| [Projectile inventory](categories/projectile-inventory.md) |  |  |  |  |  | 15 |  | 15 |
 | [System inventory](categories/system-inventory.md) |  |  |  |  |  | 9 |  | 9 |
 | [Reference dispatcher](categories/reference-dispatcher.md) |  | 4 | 12 |  |  | 16 |  | 32 |
 | [OpenBC wire inventory](categories/openbc-wire-inventory.md) |  | 6 | 18 |  |  | 21 |  | 45 |
 | [Interactions](categories/interactions.md) |  |  |  |  |  | 1 | 5 | 6 |
-| **All** |  | 28 | 57 | 4 | 1 | 202 | 55 | 347 |
+| **All** |  | 25 | 57 | 4 | 1 | 205 | 55 | 347 |

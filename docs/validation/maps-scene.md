@@ -5,9 +5,11 @@ landmarks, die, respawn and rejoin; match label, index, set, placement, hazards,
 environment and restart. What exists: one pair per map in Mission1 (`map1` to `map9`: join,
 chat, one death), on an old build.
 
-## One scene a map: `tour1` to `tour9`
+## One tour through all nine
 
-Two stock clients, the original and ours, three pairs, on the freeze commit.
+Start with one run on each server: one scene a map, `tour1` to `tour9`, flown once by two stock
+clients, the original and ours, on the freeze commit (18 flights). Pairs are added only for a map
+where something differs, or where a limit needs the original's own spread.
 
 | Part | Steps | Read from |
 |---|---|---|
@@ -41,4 +43,5 @@ servers, one answer a map, no game needed.
 ## Not decided
 
 Whether a hazard flight may be undrawn (none of the tours is proven undrawn: they would be drawn).
-Order of size: 9 maps x 3 pairs x 2 servers = 54 flights for Mission1 alone.
+A map that agrees once is seen, not closed: a check closes on three pairs (Matched) or on an
+audit, which evidence engineering decides row by row.
