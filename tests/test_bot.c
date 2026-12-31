@@ -25,6 +25,11 @@
 #include "openbc/telemetry.h"
 #include <math.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#   include <direct.h>
+#else
+#   include <sys/stat.h>
+#endif
 
 #ifndef TB_FIRST_PORT  /* set apart to run several copies at once */
 #define TB_FIRST_PORT 29980
@@ -2387,6 +2392,99 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+static void folder(const char *path)
+{
+#ifdef _WIN32
+    _mkdir(path);
+#else
+    mkdir(path, 0755);
+#endif
+}
+
+/* The data of the plain game's Galaxy as a mod's might be: with one more system in front of
+ * all others, so that nothing a ship tells of its health is where a stock ship has it. */
+static bool copy_with(const char *from, const char *to, const char *front)
+{
+    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
+    char part[4096];
+    size_t n = 0;
+    bool ok = in && out;
+    if (ok && front) ok = fgetc(in) == '[' && fputs(front, out) >= 0;
+    while (ok && (n = fread(part, 1, sizeof(part), in)) > 0) ok = fwrite(part, 1, n, out) == n;
+    if (in) fclose(in);
+    if (out) ok = fclose(out) == 0 && ok;
+    return ok;
+}
+
+static bool write_mods_data(const char *dir)
+{
+    static const char *const FILES[] = { "hull", "power", "serialization", "ship", "subsystems" };
+    static const char *const SUB[] = { "", "/ships", "/ships/galaxy", "/projectiles",
+                                       "/gamemodes" };
+    char from[160], to[160];
+    folder("build");
+    for (int i = 0; i < 5; i++) {
+        snprintf(to, sizeof(to), "%s%s", dir, SUB[i]);
+        folder(to);
+    }
+    for (int i = 0; i < 5; i++) {
+        snprintf(from, sizeof(from), "data/vanilla-1.1/ships/galaxy/%s.json", FILES[i]);
+        snprintf(to, sizeof(to), "%s/ships/galaxy/%s.json", dir, FILES[i]);
+        if (!copy_with(from, to, strcmp(FILES[i], "serialization") ? NULL :
+                       "[{\"format\":\"powered\",\"name\":\"Mod\",\"max_condition\":100,"
+                       "\"normal_power\":0,\"power_mode\":0},")) return false;
+    }
+    snprintf(to, sizeof(to), "%s/projectiles/photontorpedo.json", dir);
+    if (!copy_with("data/vanilla-1.1/projectiles/photontorpedo.json", to, NULL)) return false;
+    snprintf(to, sizeof(to), "%s/gamemodes/mission1.json", dir);
+    if (!copy_with("data/vanilla-1.1/gamemodes/deathmatch.json", to, NULL)) return false;
+    snprintf(to, sizeof(to), "%s/manifest.json", dir);
+    FILE *f = fopen(to, "w");
+    if (!f) return false;
+    fputs("{\"version\":\"modded\",\"ships\":[\"galaxy\"],"
+          "\"projectiles\":[\"photontorpedo\"]}", f);
+    return fclose(f) == 0;
+}
+
+/* Bots read a mod's ships by the mod's data from their first join on. They once did so only
+ * after they had joined a second time, and understood no ship's health until then. */
+TEST(bots_read_a_mods_ships_from_their_first_join)
+{
+    static bc_test_server_t srv;
+    char dir[64], log[64], command[512], line[512];
+    snprintf(dir, sizeof(dir), "build/bots_mod%s", test_part_tag());
+    snprintf(log, sizeof(log), "build/bots_mod%s.log", test_part_tag());
+    ASSERT(write_mods_data(dir));
+    remove(log);
+    ASSERT(bc_net_init());
+    g_test_server_args[0] = "--data";
+    g_test_server_args[1] = dir;
+    bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
+    g_test_server_args[0] = g_test_server_args[1] = NULL;
+    snprintf(command, sizeof(command),
+#ifdef _WIN32
+             "build\\openbc-bot.exe"
+#else
+             "build/openbc-bot"
+#endif
+             " --join 127.0.0.1:%d --count 2 --ship Galaxy --duration 12 --data %s"
+             " --answers " TB_ANSWERS " --log-file %s", TB_PORT, dir, log);
+    if (up) (void)!system(command);
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(up);
+    FILE *f = fopen(log, "r");
+    ASSERT(f != NULL);
+    int in_game = 0, not_read = 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (strstr(line, "in game")) in_game++;
+        if (strstr(line, "could not decode")) { not_read++; printf("\n    %s", line); }
+    }
+    fclose(f);
+    ASSERT(in_game >= 2);
+    ASSERT_EQ_INT(not_read, 0);
+}
+
 /* A server that asks about its own file for players: a bot that has it, one that takes it
  * and one that says no, as an original game answers. */
 TEST(bots_answer_about_the_hosts_file)
@@ -3342,6 +3440,7 @@ TEST_MAIN_BEGIN()
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(bots_read_a_mods_ships_from_their_first_join);
     RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
