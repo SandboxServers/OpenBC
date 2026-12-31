@@ -42,6 +42,8 @@ The fields of each file are listed in [Ship data](ship-data.md).
 | Nothing usable about the chosen mission | The server doesn't start ([mission files](ship-data.md#mission-files)). |
 | A ship without `hull.json` | It is hit as a ball. |
 | A `hull.json` that isn't a hull shape | The server says so and the ship is hit as a ball. |
+| A ship without `hull.model` | Shots meet the cells of `hull.json`. |
+| A `hull.model` that is damaged | The server names it, says what is wrong and doesn't start. |
 
 Because a missing ship is skipped silently, compare the count in `Damage authority: server (... ships, ...)` with what
 you expect.
