@@ -697,6 +697,42 @@ TEST(a_ship_made_when_another_burns_out_stays)
     ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, now->id);
 }
 
+/* An old wreck that a script still has: another ship has its seat by now. */
+TEST(a_wrecks_end_takes_no_other_ship)
+{
+    ASSERT(round_begins(WAVES));
+    time_goes(5.5f);
+    ship *wreck = ship_in(FIRST), *other = ship_in(FIRST + 1);
+    ASSERT(wreck && other);
+    wreck->state = BURNING;
+    wreck->slot = FIRST + 1;
+    const py_val which = a_ship(g_m.vm, wreck);
+    game_delete(g_m.vm, py_none(), &which, 1);
+    ASSERT(wreck->state == FREE && other->state == HERE && g_peers.peers[FIRST + 1].has_ship);
+}
+
+/* A player in the game who asks too much keeps what they have: news of a leaver goes to them
+ * at once. And whoever takes the seat next may ask as anybody. */
+TEST(a_refused_ready_changes_nothing_and_the_next_in_the_seat_is_heard)
+{
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    ASSERT(round_begins(WAVES));
+    forget();
+    g_peers.peers[1].state = PEER_LOBBY;
+    bc_handle_payload(1, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(1, waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!bc_mission_init_missing(1));
+    forget();
+    while (bc_script_mission_may_ask(1)) {}
+    g_peers.peers[1].state_sent_ms = bc_ms_now() - 60000;       /* long ago */
+    bc_handle_payload(1, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));      /* refused */
+    ASSERT(!bc_mission_init_missing(1));
+
+    bc_handle_peer_disconnect(1, false);
+    ASSERT(bc_script_mission_may_ask(1));
+}
+
 TEST(a_new_starbase_is_told_of_once)
 {
     ASSERT(round_begins(WAVES));
@@ -916,6 +952,8 @@ TEST_MAIN_BEGIN()
     RUN(a_copy_of_an_old_message_is_whole);
     RUN(who_has_left_keeps_the_points_that_come_after);
     RUN(a_ship_made_when_another_burns_out_stays);
+    RUN(a_wrecks_end_takes_no_other_ship);
+    RUN(a_refused_ready_changes_nothing_and_the_next_in_the_seat_is_heard);
     RUN(a_new_starbase_is_told_of_once);
     RUN(after_the_round_its_station_takes_no_new_target);
     RUN(who_chose_a_team_is_said_by_the_server);
