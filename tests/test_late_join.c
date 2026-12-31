@@ -271,7 +271,11 @@ TEST(a_captain_in_warp_holds_up_no_round)
     ASSERT_EQ_INT(1, ends(1));
     ASSERT(!bc_restart_round("test"));
     ASSERT(!g_game_ended);
-    for (int i = 3; i <= 4; i++) memset(&g_peers.peers[i], 0, sizeof(g_peers.peers[i]));
+    for (int i = 3; i <= 4; i++) {
+        bc_reliable_clear(&g_peers.peers[i].reliable_out);
+        bc_reliable_clear(&g_peers.peers[i].system_out);
+        memset(&g_peers.peers[i], 0, sizeof(g_peers.peers[i]));
+    }
 }
 
 TEST(who_is_in_warp_hears_of_the_end_afterwards)

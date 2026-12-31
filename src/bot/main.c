@@ -24,6 +24,7 @@
 #include "openbc/telemetry.h"
 #include "openbc/world.h"
 
+#include <math.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -495,6 +496,14 @@ static bot_crowd_t crowd_without(const bot_t *me, bool bound)
     return crowd;
 }
 
+/* Whether a ship can be there: the server refuses one that is not. False for what is no
+ * number as well. */
+static bool in_bounds(bc_vec3_t at)
+{
+    return fabsf(at.x) < BC_POS_LIMIT && fabsf(at.y) < BC_POS_LIMIT &&
+           fabsf(at.z) < BC_POS_LIMIT;
+}
+
 /* A free spot near one of the people in a place. */
 static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t *spot)
 {
@@ -513,7 +522,8 @@ static bool spot_near(bot_t *b, const bc_ship_class_t *cls, int place, bc_vec3_t
         const f32 away = (f32)(NEAR_LEAST + bot_mind_roll(&b->mind, NEAR_MOST - NEAR_LEAST));
         *spot = bc_vec3_add((bc_vec3_t){ at[0], at[1], at[2] },
                             bc_vec3_scale(bc_vec3_normalize(way), away));
-        if (bc_world_is_free(&g_map, (u8)place, *spot, cls->radius)) return true;
+        if (in_bounds(*spot) && bc_world_is_free(&g_map, (u8)place, *spot, cls->radius))
+            return true;
     }
     return false;
 }
