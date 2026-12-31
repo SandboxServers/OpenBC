@@ -2253,6 +2253,50 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* A server that asks about its own file for players: a bot that has it, one that takes it
+ * and one that says no, as an original game answers. */
+TEST(bots_answer_about_the_hosts_file)
+{
+    static bot_client_t bot;
+    static bot_answers_t answers;
+    static bc_test_server_t srv;
+    static const struct { const char *name; bot_fix_t fix; bot_state_t end; bool taken; } game[] = {
+        { "Has",   BOT_FIX_HAVE,   BOT_IN_GAME, false },
+        { "Takes", BOT_FIX_TAKE,   BOT_IN_GAME, true  },
+        { "Says",  BOT_FIX_REFUSE, BOT_CLOSED,  false },
+    };
+    bc_addr_t addr;
+    bot_state_t reached[3];
+    bool taken[3] = { false, false, false };
+
+    ASSERT(bc_net_init());
+    ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    g_test_server_args[0] = "--torpedo-fix";
+    bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
+    g_test_server_args[0] = NULL;
+    ASSERT(up && at_server(&addr));
+    for (int i = 0; i < 3; i++) {
+        memset(&bot, 0, sizeof(bot));
+        snprintf(bot.name, sizeof(bot.name), "%s", game[i].name);
+        bot.answers = &answers;
+        bot.fix = game[i].fix;
+        bool opened = bot_client_open(&bot, &addr);
+        for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
+             bot.state != BOT_CLOSED && bc_ms_now() - start < TB_WAIT_MS; Sleep(5))
+            bot_client_update(&bot, bc_ms_now());
+        reached[i] = bot.state;
+        taken[i] = bot.has_fix;
+        if (reached[i] != game[i].end) printf("\n    %s: %s\n", game[i].name, bot.reason);
+        bot_client_leave(&bot);
+    }
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    for (int i = 0; i < 3; i++) {
+        ASSERT_EQ_INT(reached[i], game[i].end);
+        ASSERT(taken[i] == game[i].taken);
+    }
+}
+
 /* Damage and the slider limit a bot's flying as they do a player's. */
 TEST(worn_engines_fly_the_bot_slower)
 {
@@ -3138,6 +3182,7 @@ TEST_MAIN_BEGIN()
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(a_captain_finishes_a_target_before_the_next);

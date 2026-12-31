@@ -394,6 +394,46 @@ static const char *boot_reason(int reason)
 
 /* --- Joining --- */
 
+/* The host asks about its own file: the folder's files, ours among them or not. An
+ * original game lists the others too, which the host passes over. */
+static void answer_fix_check(bot_client_t *c)
+{
+    static u8 text[BC_CLIENT_FIX_MAX];
+    int len = bc_client_fix_text(text, (int)sizeof(text));
+    bool has = c->fix == BOT_FIX_HAVE || c->has_fix;
+    bc_client_file_hash_t file = { 0, 0 };
+    if (has && len >= 0) {
+        file.name_hash = string_hash(BC_CLIENT_FIX_NAME);
+        file.content_hash = file_hash(text, (size_t)len);
+    }
+    u8 resp[64];
+    int n = bc_client_build_checksum_resp(resp, (int)sizeof(resp), BC_CLIENT_FIX_ROUND,
+                                          0, 0, &file, has ? 1 : 0);
+    if (len < 0 || n <= 0 || !bot_client_send(c, resp, n, true))
+        close_client(c, "this bot cannot answer about the host's file");
+}
+
+/* The host sends its file: [opcode][path length:u16][path][content]. */
+static void take_fix(bot_client_t *c, const u8 *p, int len)
+{
+    static u8 text[BC_CLIENT_FIX_MAX];
+    int want = bc_client_fix_text(text, (int)sizeof(text));
+    int path = (int)strlen(BC_CLIENT_FIX_PATH);
+    if (c->fix == BOT_FIX_REFUSE) {
+        leave(c, "said no to the host's file");
+        return;
+    }
+    if (want < 0 || len != 3 + path + want || p[1] + (p[2] << 8) != path ||
+        memcmp(p + 3, BC_CLIENT_FIX_PATH, (size_t)path) != 0 ||
+        memcmp(p + 3 + path, text, (size_t)want) != 0) {
+        leave(c, "the host sent a file this bot does not know");
+        return;
+    }
+    c->has_fix = true;
+    const u8 got = BC_OP_FILE_TRANSFER_ACK;
+    bot_client_send(c, &got, 1, true);
+}
+
 /* Hash an install's files, for games whose files are not the original ones.
  * Returns the answer's length, or -1. */
 static int hash_game_files(bot_client_t *c, const u8 *payload, int len,
@@ -403,17 +443,6 @@ static int hash_game_files(bot_client_t *c, const u8 *payload, int len,
     static bc_client_dir_scan_t scan;
     bc_checksum_request_t req;
     if (!bc_client_parse_checksum_request(payload, len, &req)) return -1;
-
-    /* A server asking for its own file: a bot runs no game scripts, and says it has
-     * it, so none is sent. */
-    if (req.round == BC_CLIENT_FIX_ROUND) {
-        static u8 text[BC_CLIENT_FIX_MAX];
-        int len = bc_client_fix_text(text, (int)sizeof(text));
-        if (len < 0) return -1;
-        const bc_client_file_hash_t file = { string_hash(BC_CLIENT_FIX_NAME),
-                                             file_hash(text, (size_t)len) };
-        return bc_client_build_checksum_resp(resp, size, req.round, 0, 0, &file, 1);
-    }
 
     memset(&scan, 0, sizeof(scan));
     bool found = req.round == 0xFF
@@ -441,6 +470,10 @@ static void answer_checksum(bot_client_t *c, const u8 *payload, int len)
     const u8 *answer = NULL;
     int n = -1;
 
+    if (len >= 2 && payload[1] == BC_CLIENT_FIX_ROUND) {
+        answer_fix_check(c);
+        return;
+    }
     if (c->game_dir) {
         answer = hashed;
         n = hash_game_files(c, payload, len, hashed, (int)sizeof(hashed));
@@ -465,6 +498,9 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
     switch (p[0]) {
     case BC_OP_CHECKSUM_REQ:
         answer_checksum(c, p, len);
+        return;
+    case BC_OP_FILE_TRANSFER:
+        take_fix(c, p, len);
         return;
     case BC_OP_VERSION_MISMATCH:
     case BC_OP_SYS_CHECKSUM_FAIL: {
