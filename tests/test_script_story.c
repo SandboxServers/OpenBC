@@ -95,6 +95,17 @@ static const char *const SOURCE =
     "\tat.SetTranslateXYZ(1.5, 2, 3)\n"
     "\tat.SetSpeed(25.0)\n"
     "\tApp.Waypoint_Create('Start', 'Away', None).SetTranslateXYZ(7, 8, 9)\n"
+    "def lacking_with_events():\n"
+    "\ts = App.TGSequence_Create()\n"
+    "\tfirst = App.TGScriptAction_Create('MissionLib', 'GameOver')\n"
+    "\tfirst.AddCompletedEvent('over')\n"
+    "\ts.AddAction(first)\n"
+    "\ts.AddAction(script('due with it'))\n"
+    "\ts.Play()\n"
+    "def too_many_events():\n"
+    "\ta = App.TGSequence_Create()\n"
+    "\tfor i in range(70):\n"
+    "\t\ta.AddCompletedEvent('over')\n"
     "def many():\n"
     "\tfor i in range(1100):\n"
     "\t\tApp.TGSequence_Create().Play()\n";
@@ -211,11 +222,13 @@ TEST(queued_sequences_play_one_after_another)
 TEST(there_is_a_most_and_what_is_over_makes_room)
 {
     ASSERT(start("Story.Made.Up"));
-    ASSERT(run("many"));                            /* more than there is room for: no error */
+    ASSERT(run("many"));                            /* more than there is room for */
     pass_seconds(10.0f);
+    ASSERT(strstr(g_told, "actions") != NULL);      /* said, and the round is over */
+    ASSERT_EQ_INT(1, g_ended);
     ASSERT(run("play"));
     pass_seconds(0.5f);
-    ASSERT(seen_is("first;"));
+    ASSERT(seen_is(""));
     stop();
 }
 
@@ -279,6 +292,22 @@ TEST(places_are_kept_by_region_and_name)
     stop();
 }
 
+TEST(nothing_goes_on_from_a_step_that_ended_the_story)
+{
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("lacking_with_events"));
+    pass_seconds(2.0f);
+    ASSERT(!g_events[0]);               /* the step did not happen */
+    ASSERT(seen_is(""));                /* nor did another one that was due with it */
+    ASSERT_EQ_INT(1, g_ended);
+    stop();
+    ASSERT(start("Story.Made.Up"));
+    ASSERT(run("too_many_events"));
+    ASSERT(strstr(g_told, "events") != NULL);
+    ASSERT_EQ_INT(1, g_ended);
+    stop();
+}
+
 TEST(a_multiplayer_mission_has_none_of_it)
 {
     ASSERT(start("Multiplayer.Episode.Mission1.Mission1"));
@@ -297,6 +326,7 @@ int main(void)
     run_test_the_player_is_the_lead_captain_and_there_is_always_one();
     run_test_a_story_that_lacks_something_stops_and_says_what();
     run_test_places_are_kept_by_region_and_name();
+    run_test_nothing_goes_on_from_a_step_that_ended_the_story();
     run_test_a_multiplayer_mission_has_none_of_it();
     printf("%d/%d passed\n", test_pass, test_count);
     return test_fail ? 1 : 0;

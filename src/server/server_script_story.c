@@ -47,7 +47,7 @@ static struct {
     char names[MANY_NAMES][32];
     char databases[MANY_DATABASES][96];
     waiting_event events[MANY_EVENTS];
-    bool full_said, broken;
+    bool broken;
     i32 lead;                       /* the player whose ship is "the player" */
 } g_s;
 
@@ -155,9 +155,7 @@ static action *new_action(kind_t kind)
         a->number = number;
         return a;
     }
-    if (!g_s.full_said) LOG_WARN("script", "The mission has made %d actions that are not over; "
-                                 "what it makes beyond that does not happen", MANY_ACTIONS);
-    g_s.full_said = true;
+    bc_script_story_failed("room for more actions that are not over");
     return NULL;
 }
 
@@ -205,11 +203,12 @@ FN(completed)
 FN(add_completed_event)
 {
     const action *a = self_of(self);
-    for (int i = 0; a && n && i < MANY_EVENTS; i++) {
-        if (g_s.events[i].action) continue;
+    int i = 0;
+    while (i < MANY_EVENTS && g_s.events[i].action) i++;
+    if (a && n && i < MANY_EVENTS)
         g_s.events[i] = (waiting_event){ .action = a->number, .event = arg[0] };
-        break;
-    }
+    else if (a && n)
+        bc_script_story_failed("room for more events that wait for an action");
     (void)vm;
     return py_none();
 }
@@ -259,6 +258,7 @@ static int name_number(char *list, int many, size_t room, const char *name)
         if (!*at) snprintf(at, room, "%s", name);
         if (!strncmp(at, name, room - 1)) return i;
     }
+    bc_script_story_failed("room for more speakers or text files");
     return -1;
 }
 
@@ -433,7 +433,7 @@ void bc_script_story_tick(void)
     g_s.steps = 0;
     for (bool moved = true; moved && !g_s.broken;) {
         moved = false;
-        for (int i = 0; i < MANY_ACTIONS; i++) {
+        for (int i = 0; i < MANY_ACTIONS && !g_s.broken; i++) {
             action *a = &g_s.actions[i];
             const action *after;
             const state_t was = (state_t)a->state;
@@ -459,7 +459,8 @@ void bc_script_story_tick(void)
             }
             if (a->state != was) {
                 moved = true;
-                if (a->state == DONE) said_done(a);
+                /* A step that ended the story is not one that happened. */
+                if (a->state == DONE && !g_s.broken) said_done(a);
             }
         }
     }
