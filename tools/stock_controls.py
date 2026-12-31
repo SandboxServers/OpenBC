@@ -592,12 +592,13 @@ def run(a):
         if not menus:
             return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
         name = orders.pop("name")
+        join = orders.pop("join", "1")
         if stock_lab.SHOWN:                 # the host has to be up to be found
             for game in games:
                 if game.role == "dedi":
                     game.window.bring_up()
         return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
-                                   a.launcher, join="1", **orders)
+                                   a.launcher, join=join, **orders)
 
     def in_now(game):
         """A menu join is through: the windows go away again, as in any other run."""
@@ -694,6 +695,13 @@ def run(a):
         leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
 
     def join_alpha():
+        if setup.get("solo"):       # a game that joins nobody and stays at its menu
+            alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, join="0",
+                                 **pilot("Alpha")))
+            if not alpha.state("no game", patience):
+                raise SystemExit("Alpha did not come up")
+            watch(15)
+            return alpha
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))

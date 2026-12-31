@@ -1653,6 +1653,48 @@ def Look():
     Log("look", "dock", sEnabled, "room", pRoom is not None and not App.IsNull(pRoom))
 
 
+# The helm menu's Dock button, or None.
+def DockButton():
+    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
+    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
+    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
+    pButton = None
+    if pHelm is not None:
+        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
+    App.g_kLocalizationManager.Unload(pNames)
+    if pButton is None or App.IsNull(pButton):
+        return None
+    return pButton
+
+
+# How a docking stands: the button, where the ship is and how far from Starbase 12,
+# whether an AI flies it, whether it is docked, which set is on the screen.
+def DockState(pShip):
+    pButton = DockButton()
+    sButton = "no button"
+    if pButton is not None:
+        sButton = "%d" % pButton.IsEnabled()
+    pShown = App.g_kSetManager.GetRenderedSet()
+    sShown = "-"
+    if pShown is not None and not App.IsNull(pShown):
+        sShown = pShown.GetName()
+    if pShip is None or App.IsNull(pShip):
+        Log("dockstate", sButton, "no ship", sShown)
+        return
+    sSet, sFar = "-", "-"
+    pSet = pShip.GetContainingSet()
+    if pSet is not None and not App.IsNull(pSet):
+        sSet = pSet.GetName()
+        pBase = pSet.GetObject("Starbase 12")
+        if pBase is not None and not App.IsNull(pBase):
+            vAt, v = pShip.GetWorldLocation(), pBase.GetWorldLocation()
+            x, y, z = v.x - vAt.x, v.y - vAt.y, v.z - vAt.z
+            sFar = "%.1f" % ((x * x + y * y + z * z) ** 0.5)
+    pAI = pShip.GetAI()
+    Log("dockstate", sButton, sSet, sFar, "ai", pAI is not None and not App.IsNull(pAI),
+        "docked", pShip.IsDocked(), "shown", sShown)
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "tomenu":               # out of the server, to stay out
@@ -1666,7 +1708,21 @@ def Act(pShip, sWhat, lArgs):
         App.g_kUtopiaModule.SetCaptainName(sName)
         App.Game_SetDifficulty(1)
         import MainMenu.mainmenu
-        MainMenu.mainmenu.RunOverrideMission("Episode1", "E1M1")
+        sMission = "E1M1"
+        if lArgs:
+            sMission = lArgs[0]
+        MainMenu.mainmenu.RunOverrideMission("Episode" + sMission[1], sMission)
+        return "done"
+    if sWhat == "dockbutton":           # the helm's Dock button, as a click
+        pButton = DockButton()
+        if pButton is None:
+            return "no button"
+        if not pButton.IsEnabled():
+            return "disabled"
+        pButton.SendActivationEvent()
+        return "done"
+    if sWhat == "dockstate":
+        DockState(pShip)
         return "done"
     if sWhat == "look":
         Look()
