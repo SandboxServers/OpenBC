@@ -234,6 +234,13 @@ def test_register():
         os.utime(native, (now + 9000, now + 9000))
         assert "weak sign" in farm.stale_server(programs, root)
 
+        os.remove(os.path.join(programs, "data", "server.native"))
+        filed(later, says)                      # no commit.txt: the job's build instead
+        os.remove(os.path.join(programs, "commit.txt"))
+        assert raises(lambda p, r: farm.stale_server(p, r, later), programs, root)
+        for build in (first, tools, "", "trial with " + later, "abcdef12"):
+            assert "no commit.txt" in farm.stale_server(programs, root, build), build
+
 
 def test_batches():
     sizes = {c * 64: wire.BATCH // 2 for c in "abc"}
