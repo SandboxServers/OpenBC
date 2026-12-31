@@ -448,11 +448,24 @@ static bool introduction_unacknowledged(int to, int about)
  * until MissionInit, and what went before it, is acknowledged. */
 #define LEFT 1
 static struct { u8 how, seat; } g_held[BC_MAX_PLAYERS][BC_LAST_PLAYER_ID + 1];
-/* lost: MissionInit found no room or was given up unanswered, so the game never had it. */
-static struct { bool pending, lost, had; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+/* lost: MissionInit found no room or was given up unanswered, so the game never had it.
+ * had: one was sent. acked: the game has said it got one, which no repeat takes back. */
+static struct { bool pending, lost, had, acked; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+
+static bool mission_init_waits(int to);
+
+/* Whether the last MissionInit has been acknowledged by now. */
+static void note_mission_init(int to)
+{
+    if (g_mission_init[to].pending && !g_mission_init[to].lost && !mission_init_waits(to)) {
+        g_mission_init[to].pending = false;
+        g_mission_init[to].acked = true;
+    }
+}
 
 void bc_mission_init_queued(int to, bool queued)
 {
+    note_mission_init(to);
     /* A repeated "ready" that gets none, for want of room or as it was refused, takes
      * nothing from a game that has one, or has one on its way. */
     if (!queued && g_mission_init[to].had) return;
@@ -478,10 +491,8 @@ static bool mission_init_waits(int to)
 static bool loading(int to)
 {
     if (g_peers.peers[to].state < PEER_IN_GAME) return true;
-    if (!g_mission_init[to].pending) return false;
-    if (g_mission_init[to].lost || mission_init_waits(to)) return true;
-    g_mission_init[to].pending = false;
-    return false;
+    note_mission_init(to);
+    return g_mission_init[to].pending;
 }
 
 static bool send_leaver(int to, u8 id, int how, int seat)
@@ -688,8 +699,11 @@ void bc_announce_give_up(int to)
 {
     /* Given up, not acknowledged: the next acknowledgement must not open the gate. */
     if (g_mission_init[to].pending && !mission_init_waits(to)) {
-        g_mission_init[to].lost = true;
-        g_mission_init[to].had = false;
+        /* A repeat only: the game has its mission from before. */
+        const bool again = g_mission_init[to].acked;
+        g_mission_init[to].pending = !again;
+        g_mission_init[to].lost = !again;
+        g_mission_init[to].had = again;
     }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (introduction_unacknowledged(to, i)) continue;
@@ -706,7 +720,7 @@ static void forget_announcements(int slot)
         g_intro[slot][i] = g_intro[i][slot] = INTRO_NONE;
     }
     memset(g_held[slot], 0, sizeof(g_held[slot]));
-    g_mission_init[slot].pending = g_mission_init[slot].had = false;
+    memset(&g_mission_init[slot], 0, sizeof(g_mission_init[slot]));
 }
 
 static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
