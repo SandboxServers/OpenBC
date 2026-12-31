@@ -217,6 +217,9 @@ static void usage(const char *prog)
         "  --torpedo-fix      Offer stock clients our own script against the crash\n"
         "                     in long games. Their game asks them first\n"
         "  --no-torpedo-fix   Do not (default)\n"
+        "  --clock-fix        Offer it with the part against the round clock that\n"
+        "                     runs ever faster, too. One question for both\n"
+        "  --no-clock-fix     Do not (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -309,6 +312,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--clock-fix", false },
+    { "--no-clock-fix", false },
     { "--torpedo-fix", false },
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
@@ -565,6 +570,7 @@ int main(int argc, char **argv)
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
     const char *shot_record = g_server_cfg.shot_record;
     const char *shot_record_key = g_server_cfg.shot_record_key_file;
+    g_clock_fix      = g_server_cfg.clock_fix;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -711,6 +717,10 @@ int main(int argc, char **argv)
             shot_record = argv[++i];
         } else if (strcmp(argv[i], "--shot-record-key-file") == 0 && i + 1 < argc) {
             shot_record_key = argv[++i];
+        } else if (strcmp(argv[i], "--clock-fix") == 0) {
+            g_clock_fix = true;
+        } else if (strcmp(argv[i], "--no-clock-fix") == 0) {
+            g_clock_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {
@@ -1825,9 +1835,11 @@ int main(int argc, char **argv)
             bc_stel_part("us.respawn");
 
             /* A line that has been quiet gets the original's "nothing"; a busy one
-             * gets nothing extra. A player's identity is told once, when it is learnt. */
+             * gets nothing extra. A player's identity is told once, when it is learnt.
+             * Those still joining too: at the box for our file a game hears nothing
+             * else, and it leaves a server that is silent for 45 s. */
             for (int i = 1; i < BC_MAX_PLAYERS; i++)
-                if (g_peers.peers[i].state >= PEER_LOBBY)
+                if (g_peers.peers[i].state >= PEER_CHECKSUMMING)
                     bc_keep_line_alive(i, bc_ms_now());
 
             /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
