@@ -544,7 +544,7 @@ FN(condition_set)
     bc_condition_set(g_o->orders, id, now);
     if (was == now) return py_none();
     for (int i = 0; i < g_o->tell_count; i++)
-        if (g_o->tells[i].condition == id) bc_script_event_again(vm, py_tied(g_o->tells[i].creator));
+        if (g_o->tells[i].condition == id && g_o->tells[i].creator.kind) bc_script_event_again(vm, py_tied(g_o->tells[i].creator));
     return py_none();
 }
 FN(condition_status) { WITH_CONDITION; return py_int(bc_condition_status(g_o->orders, id)); }
@@ -572,9 +572,12 @@ FN(make_condition)                                  /* (module, class, what the 
     its[0] = py_host_obj(vm, &CONDITION, id, 0);
     for (int i = 2; i < n; i++) its[i - 1] = arg[i];
     snprintf(module, sizeof(module), "%s", py_text(arg[0]));
-    if (!py_import(vm, module, &m) || !py_get(vm, m, py_text(arg[1]), &cls)) return nothing();
-    const py_val script = py_apply(vm, cls, its, n - 1);
-    if (!script.kind) return nothing();
+    const py_val script = py_import(vm, module, &m) && py_get(vm, m, py_text(arg[1]), &cls)
+                        ? py_apply(vm, cls, its, n - 1) : nothing();
+    if (!script.kind) {
+        bc_condition_drop(g_o->orders, id);
+        return nothing();
+    }
     row *r = row_of(id);
     if (r) has_script(r, script);
     return its[0];
@@ -593,8 +596,11 @@ FN(creator_add)
     IDLE;
     if (!n || py_host_type(arg[0]) != &CONDITION) return py_raise(vm, "TypeError", "which condition");
     if (g_o->tell_count == MANY_CREATORS) return py_raise(vm, "MemoryError", "too many conditions of conditions");
+    const i32 condition = py_host_id(arg[0]);
+    if (!bc_condition_there(g_o->orders, condition)) return py_raise(vm, "RuntimeError", "that condition is gone");
     g_o->tells[g_o->tell_count].creator = self;
-    g_o->tells[g_o->tell_count++].condition = py_host_id(arg[0]);
+    g_o->tells[g_o->tell_count++].condition = condition;
+    bc_condition_used(g_o->orders, condition, true);
     return py_none();
 }
 static py_val creator_attr(py_vm *vm, py_val self, const char *name)
@@ -623,16 +629,17 @@ FN(fuzzy_new)
 FN(fuzzy_most)
 {
     WITH_FUZZY;
-    f->most = whole(arg, n, 0);
+    const i32 most = whole(arg, n, 0);
+    if (most > MANY_RULES) return py_raise(vm, "MemoryError", "too many rules");
+    f->most = most;
     f->rules = 0;
-    if (f->most <= MANY_RULES) return py_none();
-    return py_raise(vm, "MemoryError", "too many rules");
+    return py_none();
 }
 FN(fuzzy_rule)
 {
     WITH_FUZZY;
     const int in = whole(arg, n, 0);
-    if (f->rules >= f->most || in < 0 || in >= MANY_SETS) return py_int(-1);
+    if (f->rules >= f->most || f->rules >= MANY_RULES || in < 0 || in >= MANY_SETS) return py_int(-1);
     f->rule[f->rules].if_in = in;
     f->rule[f->rules].then = whole(arg, n, 1);
     f->rule[f->rules].surely = n > 2 ? real(arg, n, 2) : 1.0f;
@@ -734,9 +741,21 @@ void bc_script_orders_give(i32 ship, py_val order)
     g_o->given[g_o->given_count++].order = order.kind == PY_NONE ? 0 : py_host_id(order);
 }
 
+/* A condition nobody else has goes with who waited for it. */
+static void forget_creators(void)
+{
+    for (int i = 0; i < g_o->tell_count;) {
+        if (g_o->tells[i].creator.kind) { i++; continue; }
+        const i32 condition = g_o->tells[i].condition;
+        g_o->tells[i] = g_o->tells[--g_o->tell_count];
+        bc_condition_used(g_o->orders, condition, false);     /* which may take others out of the list */
+        i = 0;
+    }
+}
 void bc_script_orders_settle(void)
 {
     if (!g_o) return;
+    forget_creators();
     for (int turn = 0; (g_o->given_count || g_o->bury_count) && turn < 1000; turn++) {
         if (g_o->given_count) {
             const i32 ship = g_o->given[0].ship, id = g_o->given[0].order;
@@ -793,8 +812,9 @@ void bc_script_orders_hold(py_vm *vm)
 void bc_script_orders_gone(py_val v)
 {
     if (!g_o || !py_data(v, &CREATOR)) return;
-    for (int i = g_o->tell_count - 1; i >= 0; i--)
-        if (py_same(g_o->tells[i].creator, v)) g_o->tells[i] = g_o->tells[--g_o->tell_count];
+    /* In the middle of tidying up: what else is over may be half gone. See forget_creators(). */
+    for (int i = 0; i < g_o->tell_count; i++)
+        if (g_o->tells[i].creator.kind && py_same(g_o->tells[i].creator, v)) g_o->tells[i].creator = nothing();
 }
 
 bool bc_script_orders_start(py_vm *vm)
