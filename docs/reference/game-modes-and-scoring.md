@@ -5,7 +5,8 @@ This page says which game modes the server runs, how players score and when a ro
 ## Game modes
 
 Set the mode with `-m` or `map` in [server.toml](server-toml.md#game). Give the whole mission name. These four are the
-stock ones; a mod's missions come from its [data](ship-data.md#folder-layout) and are experimental.
+stock ones; a mod's missions come from its [data](ship-data.md#folder-layout)
+([which mods work](../modding/README.md)).
 
 | Mission name | Mode | In the server browser | Teams |
 |---|---|---|---|
@@ -42,6 +43,7 @@ data ([`--system`](command-line-options.md)).
   Otherwise the death counts and nobody gets the kill
   ([`server_dispatch.c`](../../src/server/server_dispatch.c), `g_damage_ledger`).
 - **A death** is counted for each ship a player loses.
+- **The server's own ships**, such as the starbase, have no score.
 - **Collisions, planets and suns** give nobody points or a kill for the harm they do.
 - **Leaving** while you have a ship counts as losing it.
 - **In team modes**, damage to a teammate takes points away from you and your team, and destroying a teammate is not

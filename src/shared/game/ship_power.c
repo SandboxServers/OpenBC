@@ -449,9 +449,8 @@ static bool slot_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cl
 static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                            const bc_ss_entry_t *e)
 {
-    if (e->hp_index >= 0 && e->hp_index < cls->subsystem_count &&
-        part_disabled(ship, cls, e->hp_index)) return true;
-    /* A weapon group has no condition of its own, only its weapons'. */
+    if (slot_disabled(ship, cls, e->hp_index)) return true;
+    /* A weapon group that cannot be hit has no condition of its own, only its weapons'. */
     for (int c = 0; c < e->child_count; c++) {
         if (!slot_disabled(ship, cls, e->child_hp_index[c])) return false;
     }

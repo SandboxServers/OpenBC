@@ -1,7 +1,8 @@
 # How openbc-server is put together
 
 openbc-server is a single program that does the job of the host in a Bridge Commander multiplayer game, without the
-game. Unchanged Bridge Commander 1.1 games join it over the network, and it needs no game installed.
+game. Unchanged Bridge Commander 1.1 games join it over the network, and it needs no game installed, unless you have it
+run a mod's scripts.
 
 ![Stock games and openbc-bot talk to openbc-server over UDP. On the server computer, the network part, the simulation with the starbase and the sending part work in turn; the server reads its files, writes logs and, only if asked, sends telemetry. Master servers are optional.](images/server-architecture.drawio.svg)
 
@@ -12,7 +13,8 @@ game. Unchanged Bridge Commander 1.1 games join it over the network, and it need
 | A player's game | On the player's computer. It flies the player's ship. |
 | openbc-server | On one computer. It keeps the shared copy of every ship. |
 | A [bot](bots.md) | A separate program, `openbc-bot`, that joins over the network like a player. |
-| The starbase in the starbase mission | Inside the server. It has no computer or connection of its own. |
+| The server's own ships: the starbase, and stations if asked for | Inside the server. They have no computer or connection of their own. |
+| [Computer captains](bots.md#captains-the-server-runs-itself), if asked for | `openbc-bot` programs that the server starts beside itself. |
 | Master servers | Elsewhere on the internet. Optional: `--no-master` keeps you off them. |
 | Telemetry collector | Wherever you point it. Off unless you name one. |
 
@@ -62,6 +64,7 @@ gets the points. See [Who decides what](who-decides-what.md), and
 |---|---|
 | UDP 22101 | The game, server browser questions, and messages to the master servers. You can change it with `-p`. |
 | UDP 6500 | An extra port for local search questions. `--no-lan` closes it; the game port still answers. |
+| TCP, your choice | [Remote administration](../guides/remote-administration.md). Off unless you ask for it. |
 
 By default the server registers with public master servers, so it appears in the public server list. To stay off the
 list, start it with `--no-master` or set `public = false` in `server.toml`.
