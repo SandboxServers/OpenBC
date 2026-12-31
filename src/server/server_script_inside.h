@@ -58,6 +58,7 @@ typedef struct {
     i32  id, player;
     int  slot, species;
     char name[BC_SCRIPT_NAME];
+    char script[BC_SCRIPT_NAME];                    /* a player's, as that player's game named it */
     f32  radius, burnt;                             /* game time at which it has burned out */
     bool station;                                   /* it fires at the ships of targets */
     py_val targets;

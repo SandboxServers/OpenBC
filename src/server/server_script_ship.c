@@ -94,9 +94,16 @@ FN(ship_script)
     WITH_SHIP;
     char name[80];
     const bc_ship_class_t *cls;
+    if (s->script[0]) return py_str(vm, s->script);
     if (s->slot < BC_BASE_SLOT || !bc_script_ship_state(s, &cls)) return py_none();     /* a player's comes without */
     snprintf(name, sizeof(name), "ships.%s", cls->name);
     return py_str(vm, name);
+}
+FN(ship_set_script)
+{
+    WITH_SHIP;
+    snprintf(s->script, sizeof(s->script), "%s", n ? py_text(arg[0]) : "");
+    return py_none();
 }
 /* -1 and -2 are the sides of ships nobody flies; whose a player's is, the server knows. */
 FN(ship_set_player)
@@ -129,7 +136,7 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "GetObjID", ship_id }, { "GetName", ship_name }, { "GetNetType", ship_kind },
         { "GetNetPlayerID", ship_player }, { "SetNetPlayerID", ship_set_player }, { "IsPlayerShip", ship_is_players },
-        { "GetScript", ship_script }, { "SetCollisionsOn", no_answer }, { "SetTargetable", no_answer },
+        { "GetScript", ship_script }, { "SetScript", ship_set_script }, { "SetCollisionsOn", no_answer }, { "SetTargetable", no_answer },
         { "GetRadius", ship_radius }, { "GetClonedModelRadius", ship_radius },
         { "IsDying", ship_dying }, { "IsDead", no },
         { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },

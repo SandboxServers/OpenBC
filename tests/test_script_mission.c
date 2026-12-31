@@ -1178,10 +1178,10 @@ TEST(who_has_left_keeps_the_points_that_come_after)
     bc_player_id_leave(&g_player_ids, 1, 0);
     g_peers.peers[1].state = PEER_EMPTY;
     memset(g_gone_scores, 0, sizeof(g_gone_scores));
-    bc_script_mission_lost(who, FIRST, 1.0f);
+    bc_script_mission_lost(who, 0, FIRST, 1.0f);
     ASSERT(!g_gone_scores[who].kills);              /* on no list: of nobody */
     g_gone_scores[who] = (bc_gone_score_t){ .listed = true, .kills = 1, .deaths = 3, .score = 100 };
-    bc_script_mission_lost(who, FIRST + 1, 1.0f);
+    bc_script_mission_lost(who, 0, FIRST + 1, 1.0f);
     ASSERT(g_gone_scores[who].kills == 2 && g_gone_scores[who].score == 200 && g_gone_scores[who].deaths == 3);
     ASSERT(!g_player_kills[1] && !g_player_scores[1]);
     memset(g_gone_scores, 0, sizeof(g_gone_scores));
@@ -2093,7 +2093,7 @@ TEST(no_such_mission)
     i32 who[2];
     bc_script_mission_tick();
     bc_script_mission_hurt(2, 0, 1, 1.0f, 1.0f);
-    bc_script_mission_lost(2, 1, 1.0f);
+    bc_script_mission_lost(2, 0, 1, 1.0f);
     bc_script_mission_joined(2);
     bc_script_mission_renew();
     ASSERT(!bc_script_mission_on() && !bc_script_mission_enemies(1, who, 2) && !g_m.vm);

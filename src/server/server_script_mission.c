@@ -64,6 +64,7 @@ static struct {
     py_vm *vm;
     py_host host;
     bool on, begun, renewed;
+    bool picks;                                     /* its host picks ships, see pick_ships() */
     char module[PATH_ROOM];                         /* Multiplayer.Episode.Mission6.Mission6 */
     char menus[PATH_ROOM + 8];
 
@@ -1088,7 +1089,8 @@ static bool make_ships(void)
     bool said = false;
     py_val m, fn;
     const bool starbase = py_import(g_m.vm, g_m.module, &m) && py_get(g_m.vm, m, "CreateStarbase", &fn);
-    if (!starbase) pick_ships();
+    g_m.picks = !starbase;
+    if (g_m.picks) pick_ships();
     snprintf(path, sizeof(path), "%.*s.%s", PATH_ROOM, g_m.module, starbase ? "CreateStarbase" : "CreateShips");
     return call(path, NULL, 0, &said);
 }
@@ -1281,9 +1283,32 @@ void bc_script_mission_ship(int slot)
     after_a_call();
 }
 
+/* What a game with the mod says to its host in a mission with ships that were picked. */
+enum { SAYS_SIDE = 66, SAYS_CONDITION = 194, SAYS_SCRIPT = 196, SAYS_ALERT = 210, SAYS_TRACTOR = 215, SAYS_TARGET = 216 };
+static void hear(int slot, const u8 *payload, int len);
+
+bool bc_script_mission_said(int slot, const u8 *payload, int len)
+{
+    if (!g_m.begun || !g_m.picks || len < 1) return false;
+    const u8 what = payload[0];
+    if (what == SAYS_SIDE || what == SAYS_CONDITION) return true;   /* the server knows both better */
+    if (what != SAYS_SCRIPT && what != SAYS_ALERT && what != SAYS_TRACTOR && what != SAYS_TARGET) return false;
+    const bc_script_ship_t *own = bc_script_ship_in(slot);
+    if (len < 6 || !own || long_at(payload + 1) != own->id) return true;    /* each game tells of every ship it sees */
+    if (what == SAYS_SCRIPT ? len > 5 + BC_SCRIPT_NAME || memchr(payload + 5, 0, (size_t)len - 5) != payload + len - 1 : len != 9)
+        return true;
+    if (what == SAYS_ALERT && (long_at(payload + 5) < 0 || long_at(payload + 5) > 2)) return true;
+    if (has_time() && may_ask(slot)) hear(slot, payload, len);
+    return true;
+}
+
 void bc_script_mission_team(int slot, const u8 *payload, int len)
 {
     if (!g_m.begun || len <= 0 || len > STREAM_ROOM || !has_time() || !may_ask(slot)) return;
+    hear(slot, payload, len);
+}
+static void hear(int slot, const u8 *payload, int len)
+{
     stream said = { .len = len };
     memcpy(said.data, payload, (size_t)len);
     const py_val m = a_stream(g_m.vm, g_m.messages, &MESSAGE, &said);
@@ -1291,6 +1316,9 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
                                                  .message = py_host_id(m) });
     after_a_call();
 }
+
+/* Whom the script holds for the one who did it: ships nobody flies have the number of their side. */
+static i32 who_did_it(i32 by, const bc_script_ship_t *who) { return !by && who && who->player < 0 ? who->player : by; }
 
 /* A hit is an event for the shields and one for the hull. */
 void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
@@ -1303,7 +1331,7 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
         bc_script_natives_hurt(s->id, who->id, (shields + hull) / cls->hull_hp);
     if (!has_time()) return;
     event e = about(s->id);
-    e.by = by;
+    e.by = who_did_it(by, who);
     e.damage = shields;
     if (shields > 0.0f) happens("ET_WEAPON_HIT", e);
     e.damage = hull;
@@ -1311,14 +1339,14 @@ void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
     if (hull > 0.0f) happens("ET_WEAPON_HIT", e);
 }
 
-void bc_script_mission_lost(i32 by, int slot, f32 burns)
+void bc_script_mission_lost(i32 by, int from, int slot, f32 burns)
 {
     bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (!s) return;
     s->state = BURNING;
     s->burnt = g_game_time + burns;
     event e = about(s->id);
-    e.by = by;
+    e.by = who_did_it(by, from > 0 ? bc_script_ship_in(from) : NULL);
     happens("ET_OBJECT_EXPLODING", e);
     after_a_call();
 }
@@ -1327,6 +1355,12 @@ void bc_script_mission_took_away(int slot)
 {
     bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (s) lets_go(s);
+}
+
+bool bc_script_mission_station(int slot)
+{
+    const bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
+    return s && s->station;
 }
 
 int bc_script_mission_enemies(i32 id, i32 *out, int room)
