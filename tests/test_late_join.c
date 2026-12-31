@@ -175,6 +175,39 @@ TEST(a_warp_takes_the_ship_to_another_place)
         if (memcmp(heard->first->data + i, "\x08" "Albirea1", 9) == 0) at = i;
     ASSERT(at > 0);
 
+    /* Whoever asks or joins while its game still says (0,0,0) is given it on its way
+     * in, and then where it was to arrive. */
+    p->ship.told.pos = p->ship.pos_ref = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    const bc_vec3_t exit = { -51.0f, -86.0f, -30.0f };
+    memcpy(msg + 18 + n, &exit, sizeof(exit));
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT(bc_world_step(1, 9.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    ASSERT(p->ship.pos.x == exit.x);
+    ASSERT(p->ship.pos.y < exit.y - 600.0f);
+    ASSERT(p->ship.speed > 300.0f);
+    ASSERT(bc_world_step(1, 1.0f));
+    ASSERT(p->ship.pos.y > exit.y - 400.0f && p->ship.pos.y < exit.y - 300.0f);
+    ASSERT(bc_world_step(1, 2.0f));
+    ASSERT(p->ship.pos.y == exit.y);
+    ASSERT(p->ship.told.pos.y == exit.y);
+    /* A position of (0,0,0), or one far from the fly-in as of a game still where it
+     * was, is not taken; the first one near is, and the server flies it no longer. */
+    u8 update[] = { BC_OP_STATE_UPDATE, 0, 0, 0, 0, 0, 0, 0, 0, 0x01,
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    memcpy(update + 1, &p->ship.object_id, 4);
+    f32 when = 100.0f;
+    const bc_vec3_t said[] = { { 0.0f, 0.0f, 0.0f }, { 5000.0f, 4000.0f, 0.0f },
+                               { -51.0f, -500.0f, -30.0f } };
+    for (int i = 0; i < 3; i++) {
+        when += 1.0f;
+        memcpy(update + 5, &when, 4);
+        memcpy(update + 10, &said[i], sizeof(said[i]));
+        bc_handle_payload(1, update, sizeof(update));
+        ASSERT((p->ship.fly_left > 0.0f) == (i < 2));
+        ASSERT(p->ship.pos.y == (i < 2 ? exit.y : -500.0f));
+    }
+
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
     bc_reliable_clear(heard);
