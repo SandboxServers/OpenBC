@@ -1786,6 +1786,8 @@ def Gone(pShip):
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "gone":                 # the distance check, told of a ship that is no more
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
         return Gone(pShip)
     if sWhat == "musicstate":           # whether the combat music hears an enemy near
         import DynamicMusic
@@ -1820,6 +1822,8 @@ def Act(pShip, sWhat, lArgs):
         pButton.SendActivationEvent()
         return "done"
     if sWhat == "dockstate":
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
         DockState(pShip)
         return "done"
     if sWhat == "latetick":             # the countdown's redraw, once the menus are gone
@@ -1860,6 +1864,8 @@ def Act(pShip, sWhat, lArgs):
         g_iJoin = 100
         return "done"
     if sWhat == "atstarbase":         # put beside Starbase 12 and stopped
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
         pStarbase = App.ShipClass_GetObject(pShip.GetContainingSet(), "Starbase 12")
         if pStarbase is None:
             return "no Starbase 12 here"
@@ -1870,6 +1876,8 @@ def Act(pShip, sWhat, lArgs):
         pShip.UpdateNodeOnly()
         return "done"
     if sWhat == "systems":            # each system's health, and whether the game has it working
+        if pShip is None or App.IsNull(pShip):
+            return "no ship"
         pIterator = pShip.StartGetSubsystemMatch(App.CT_SHIP_SUBSYSTEM)
         pSystem = pShip.GetNextSubsystemMatch(pIterator)
         while pSystem is not None:
