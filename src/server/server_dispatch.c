@@ -4428,6 +4428,24 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     }
 }
 
+bool bc_server_fire_pulse(int slot, i32 cannon_id, i32 target_id, bc_vec3_t dir)
+{
+    const bc_pulse_event_t ev = { .shooter_id = cannon_id, .dir_x = dir.x, .dir_y = dir.y,
+                                  .dir_z = dir.z, .has_target = true,
+                                  .target_id = target_id };
+    if (!launch_pulse(slot, &ev)) return false;
+
+    u8 msg[32];
+    /* The byte after the weapon is the firing player's number: none. */
+    const int len = bc_build_pulse_fire(msg, sizeof(msg), cannon_id, 0,
+                                        dir.x, dir.y, dir.z, true, target_id);
+    if (len > 9) {
+        msg[9] |= 0x01;                 /* with its sound, as the original sends it */
+        bc_send_to_all(msg, len, true);
+    }
+    return true;
+}
+
 void bc_server_blast(int from_slot)
 {
     const bc_peer_t *from = &g_peers.peers[from_slot];
