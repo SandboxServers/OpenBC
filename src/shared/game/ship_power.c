@@ -458,6 +458,20 @@ static bool entry_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *c
     return e->child_count > 0;
 }
 
+bool bc_ship_part_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp)
+{
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        f32 most = 0.0f;
+        if (e->hp_index != hp) continue;
+        /* A group of weapons fails as its weapons do, which name the threshold. */
+        const bc_subsystem_def_t *part = bc_ship_part(cls, hp, &most);
+        return entry_disabled(ship, cls, e) ||
+               (part && most > 0.0f && ship->subsystem_hp[hp] < most * part->disabled_pct);
+    }
+    return slot_disabled(ship, cls, hp);
+}
+
 f32 bc_ship_power_made(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
 {
     const bc_ss_list_t *sl = &cls->ser_list;
