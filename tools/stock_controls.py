@@ -238,7 +238,9 @@ def mod_scripts(a):
 def mod_checks(a):
     """In a mod's flight a bot answers the file checks from the mod's game, as a player's
     would: the answers it carries are the original's and are refused."""
-    return ["--game-dir", os.path.join(a.lab, "client2")] if os.environ.get("OPENBC_MOD") else []
+    own = getattr(a, "bot_own_files", False)       # a scene may want it refused
+    return ["--game-dir", os.path.join(a.lab, "client2")] \
+        if os.environ.get("OPENBC_MOD") and not own else []
 
 
 def facts(a, data):
@@ -746,6 +748,7 @@ def run(a):
         games.remove(gamma)
         return None
 
+    a.bot_own_files = setup.get("bot files") == "stock"
     crowds, bots = [], []   # bots: who sat in Beta's seat, the last one now
     try:
         if a.server == "ours":
