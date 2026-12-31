@@ -3929,6 +3929,39 @@ TEST(a_part_the_server_needs_is_a_condition)
     g_required_parts = 0;
 }
 
+/* Signs of life and no answer: the seat is taken back after the first answer's limit,
+ * whatever the server is waiting to hear about its file, except at the box, which the
+ * player answers and which has a limit of its own. */
+TEST(only_the_file_box_rests_the_first_answer_limit)
+{
+    bc_peer_t *p = &g_peers.peers[2];
+    one_ship();
+    g_torpedo_fix = true;
+    p->state = PEER_CONNECTING;
+    p->addr.ip = 0x0700007f;
+    bc_start_checksums(2);                                              /* asked */
+    ASSERT(!bc_join_first_answer_overdue(2, p->join_start + BC_FIRST_ANSWER_MS - 1000));
+    ASSERT(bc_join_first_answer_overdue(2, p->join_start + BC_FIRST_ANSWER_MS + 1000));
+
+    says_it_has_no_file(2);                                             /* offered */
+    ASSERT(!bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS + 1000));
+    bc_client_fix_tick(bc_ms_now() + 119000);
+    ASSERT(p->state == PEER_CHECKSUMMING);
+    p->join_start = bc_ms_now() - 2 * BC_FIRST_ANSWER_MS;              /* a slow reader */
+    bc_handle_file_received(2);                                         /* sent */
+    ASSERT(!bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS - 1000));
+    ASSERT(bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS + 1000));
+
+    one_ship();                                         /* a box nobody answers */
+    p->state = PEER_CONNECTING;
+    p->addr.ip = 0x0800007f;
+    bc_start_checksums(2);
+    says_it_has_no_file(2);
+    bc_client_fix_tick(bc_ms_now() + 121000);
+    ASSERT(p->state != PEER_CHECKSUMMING);
+    g_torpedo_fix = false;
+}
+
 TEST(warned_before_the_game_may_close)
 {
     one_ship();
@@ -4720,6 +4753,7 @@ TEST_MAIN_BEGIN()
     RUN(the_quiet_line_waits_until_it_can_be_sent);
     RUN(the_quiet_line_is_said_with_the_mark_at_nought);
     RUN(a_part_the_server_needs_is_a_condition);
+    RUN(only_the_file_box_rests_the_first_answer_limit);
     RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);
