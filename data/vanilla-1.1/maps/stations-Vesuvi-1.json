@@ -1,0 +1,7 @@
+{
+  "name": "Vesuvi4",
+  "bodies": [],
+  "nebulae": [
+    {"name": "my foggy new nebula", "spheres": [[0.0, 1500.0, 0.0, 1500.0]], "sensors": 10.5, "shield_damage": 20.0, "hull_damage": 150.0}
+  ]
+}

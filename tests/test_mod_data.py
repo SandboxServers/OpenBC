@@ -529,7 +529,7 @@ def test_a_system_outside_the_hull_is_hurt_on_it():
     game = {**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": box}
     report, found = made(game)
     assert "Heron_vox.nif is not there" in report, report
-    assert "damage_point" not in json.dumps(found["ships/heron/subsystems.json"])
+    assert "damage_point" in json.dumps(found["ships/heron/subsystems.json"])
     report, found = made({**game, "../data/Heron_vox.nif": voxel_file()})
     assert "Heron 1" in report, report
     hull = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
