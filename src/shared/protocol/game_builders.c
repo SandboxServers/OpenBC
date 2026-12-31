@@ -137,7 +137,7 @@ int bc_build_verify_object(u8 *buf, int buf_size, i32 object_id)
 
 int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_name)
 {
-    /* Wire: [0x1F][obj:i32][len:i32][name:bytes][0x00] */
+    /* Wire: [0x1F][obj:i32][len:i32][name:bytes][0x00], len with the 0x00 counted */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
 
@@ -145,7 +145,7 @@ int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_nam
 
     if (!bc_buf_write_u8(&b, BC_OP_ENTER_SET)) return -1;
     if (!bc_buf_write_i32(&b, object_id)) return -1;
-    if (!bc_buf_write_i32(&b, (i32)name_len)) return -1;
+    if (!bc_buf_write_i32(&b, (i32)name_len + 1)) return -1;
     if (name_len > 0) {
         if (!bc_buf_write_bytes(&b, (const u8 *)set_name, (size_t)name_len))
             return -1;

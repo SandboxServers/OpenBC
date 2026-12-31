@@ -111,8 +111,8 @@ A new ship from the same seat is a new `0x03`, sent by the client.
 
 ## Entering a set
 
-`0x1F` (object ID, set name) has a builder but the server doesn't send it, and a client's is dropped. Whether the
-original sends it in a game is unknown to us; see
+When a ship comes out of warp the server sends everybody `0x1F` (object ID, set name), as the original's host does:
+[format](../wire-formats/enter-set-wire-format.md). A client's `0x1F` is dropped. No paired recording has one yet; see
 [RX-VERIFY_EXITED_WARP](../validation/pages/checks/RX-VERIFY_EXITED_WARP.md).
 
 ## Checks
