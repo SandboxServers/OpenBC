@@ -59,13 +59,18 @@ that arrangement and say nothing about a stock mission.
 | What | Original | Ours |
 |---|---|---|
 | First pulse after the hit that wakes it | 0 to 0.3 s (the AI was just given) | 1.2 to 1.7 s |
-| **Rhythm of a cannon** | three pulses about 0.35 s apart, then single ones every 3 to 4 s | **three at once, then about 9 to 11 s of nothing** |
-| Pulses in the first 30 s: outpost, station, starbase | 58, 100, 46 | 54, 96, 42 |
-| Lost by the facing toward the outpost in 30 s | 3149 to 3494 | 3143 to 3149 (and 770 on a second facing) |
-| Lost by the facing toward the station | 7586 to 7592 | 8060 to 8153 |
-| Lost by the facing toward the starbase | 3796 | 3962 to 4091 |
-| Attacker crossing in front at full impulse, 25 s, all shield loss: outpost, station, starbase | 3130 to 3300, 5340 to 5500, 4930 to 4970 | 2870 to 2960, 5170 to 5220, 4020 to 4270 |
+| Rhythm of a cannon (since 1dc6f82c) | three pulses about 0.35 s apart, then single ones every 3 to 4 s | the same, shot for shot |
+| Pulses in the first 30 s: outpost, station, starbase | 58, 100, 46 | 58, 100, 44 |
+| Lost by the facing toward the outpost in 30 s | 3149 to 3494 | **4005 to 4227** |
+| Lost by the facing toward the station | 7586 to 7592 | **8498** |
+| Lost by the facing toward the starbase | 3796 | **4270** |
+| Attacker crossing in front at full impulse, 25 s, all shield loss: outpost, station, starbase | 3130 to 3300, 5340 to 5500, 4930 to 4970 | 2930 to 3170, 5090 to 5240, 4600 to 4690 |
 | Pulses on the attacker's screen | shown | shown |
+
+The pulses are the same on both: as many, at the same moments, the same time in flight, all arriving, and a
+pulse on its own takes the same from the facing. What ours takes more in 30 s is therefore from the
+station's other weapon, its phasers; this has not been measured by itself. The two-attacker runs were flown
+before 1dc6f82c.
 
 With two attackers (one run a side and station): ours fires on nobody who has not shot at it, and on both
 once both have. The original, with both names on its list, fires at both from the start; at the station it
