@@ -612,7 +612,14 @@ static const char *const stations[] = {
     "def FinishedUndocking(pShip, sStarbase, bBridge, bTactical, fOld = FinishedUndocking):",
     "    if OpenBC_Here():",
     "        try:",
+    "            import sys",
+    "            tDock = sys.__dict__.get(\"OpenBC_docking\")",
+    "            if tDock and tDock[0] != pShip.GetObjID():",
+    "                return None",
     "            OpenBC_Unwatch()",
+    "            pSet = pShip.GetContainingSet()",
+    "            if pSet and not pSet.GetCamera(\"DockingCam\"):",
+    "                return None",
     "        except:",
     "            import sys",
     "            sys.OpenBC_note(\"dock\")",
@@ -675,7 +682,7 @@ u32 bc_client_fix_earlier(u32 content)
         /* docking as first flown: its button never came on, so it counts as none */
         { 0x91E3CCFDu, 1 }, { 0x39D1B5CFu, 3 }, { 0xA6786B6Bu, 5 }, { 0xEA80E447u, 7 },
         /* with docking in the stations part */
-        { 0x5E7C6A4Eu, 9 }, { 0x06163A9Au, 11 }, { 0xF4E9F9C2u, 13 }, { 0x823BD58Du, 15 },
+        { 0xCFE257F3u, 9 }, { 0xF54B1DF8u, 11 }, { 0x98A9392Cu, 13 }, { 0x2EDD7E74u, 15 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
