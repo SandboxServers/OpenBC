@@ -99,7 +99,7 @@ static const char FIRST_HALF[] =
     "\tcome = []\n"
     "\tids = []\n"
     "\tfor i in range(wave + 1):\n"
-    "\t\tship = loadspacehelper.CreateShip('Galor', shared.g_pStartingSet, 'Raider %d' % (i + 1), '')\n"
+    "\t\tship = loadspacehelper.CreateShip('Galor', shared.g_pStartingSet, 'Raider %d' % (i + wave * wave), '')\n"
     "\t\traiders.AddName(ship.GetName())\n"
     "\t\tcome.append(ship)\n"
     "\t\tids.append(ship.GetObjID())\n"
@@ -330,6 +330,11 @@ static const char FLY[] =
     "def Shares():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(before(s, AI.Preprocessors.ManagePower(0), plain(s, 'Go', 'Depot')))\n"
+    "def Twice():\n"
+    "\timport loadspacehelper\n"
+    "\tfor name in ('Raider 1', 'Alpha', 'Raider 9'):\n"
+    "\t\tif loadspacehelper.CreateShip('Galor', None, name, ''): log.append('made ' + name)\n"
+    "\t\telse: log.append('no ' + name)\n"
     "def Jumps():\n"
     "\ts = ship('Raider 1')\n"
     "\ts.SetAI(plain(s, 'Jump'))\n"
@@ -1481,6 +1486,18 @@ TEST(a_ship_shares_out_its_power)
     ASSERT(given(ship, "impulse_engine") > engine * 2.0f && given(ship, NULL) > cls->power_output);
 }
 
+/* As in the game a name is there once; what a player is called stops no wave */
+TEST(a_name_is_given_once)
+{
+    ASSERT(raider());
+    snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Alpha");
+    gets_ship(1);
+    const int before = g_peers.more_ships;
+    ASSERT(runs("Fly", "Twice"));
+    LOGS("no Raider 1, made Alpha, made Raider 9");
+    ASSERT_EQ_INT(before + 2, g_peers.more_ships);
+}
+
 TEST(a_ship_jumps_within_its_place)
 {
     bc_ship_state_t *ship = raider();
@@ -1582,6 +1599,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_picks_its_target);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
+    RUN(a_name_is_given_once);
     RUN(a_ship_jumps_within_its_place);
     RUN(an_order_that_fails_does_no_harm);
     RUN(no_such_mission);

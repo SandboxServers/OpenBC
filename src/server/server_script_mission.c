@@ -182,6 +182,9 @@ FN(create_ship)
     while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
     if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx]));
+    /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
+    const bc_script_ship_t *has = name[0] ? bc_script_ship_named(name) : NULL;
+    if (has && !has->player) return py_none();
     const int slot = bc_server_ships_call(g_registry.ships[idx].species_id, name);
     bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
