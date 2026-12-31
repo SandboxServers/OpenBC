@@ -18,6 +18,7 @@
 #include "openbc/handshake.h"
 #include "openbc/gamespy.h"
 #include "openbc/game_events.h"
+#include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_data.h"
@@ -1725,10 +1726,9 @@ static void square_axes(bc_vec3_t *ahead, bc_vec3_t *above)
 /* A point a client gave on a ship's hull, in game units. */
 static bc_vec3_t hull_point(const bc_ship_class_t *cls, const bc_hull_point_t *p)
 {
-    f32 scale = cls->radius * ((f32)p->distance / 255.0f) / 127.0f;
-    bc_vec3_t point = { (f32)p->dir_x * scale, (f32)p->dir_y * scale,
-                        (f32)p->dir_z * scale };
-    return point;
+    bc_vec3_t way;
+    bc_expand_direction((i8)p->dir_x, (i8)p->dir_y, (i8)p->dir_z, &way.x, &way.y, &way.z);
+    return bc_vec3_scale(way, cls->radius * ((f32)p->distance / 255.0f));
 }
 
 /* What a player's torpedo tubes are loaded with. */

@@ -299,8 +299,18 @@ bool bc_buf_read_cf16(bc_buffer_t *buf, f32 *out)
 /* --- CompressedVector3 (direction only, 3 bytes) ---
  *
  * Each component = ftol(component / magnitude * 127.0)
- * Stored as 3 signed bytes. Decode: byte / 127.0f.
+ * Stored as 3 signed bytes. Decode: byte / 127.0f, then back to length 1.
  */
+
+void bc_expand_direction(i8 dx, i8 dy, i8 dz, f32 *x, f32 *y, f32 *z)
+{
+    f32 fx = (f32)dx / 127.0f, fy = (f32)dy / 127.0f, fz = (f32)dz / 127.0f;
+    f32 len = sqrtf(fx * fx + fy * fy + fz * fz);
+    f32 stretch = len > 0.0f ? 1.0f / len : 0.0f;
+    *x = fx * stretch;
+    *y = fy * stretch;
+    *z = fz * stretch;
+}
 
 bool bc_buf_write_cv3(bc_buffer_t *buf, f32 x, f32 y, f32 z)
 {
@@ -325,9 +335,7 @@ bool bc_buf_read_cv3(bc_buffer_t *buf, f32 *x, f32 *y, f32 *z)
     if (!bc_buf_read_u8(buf, &raw_x)) return false;
     if (!bc_buf_read_u8(buf, &raw_y)) return false;
     if (!bc_buf_read_u8(buf, &raw_z)) return false;
-    *x = (f32)(i8)raw_x / 127.0f;
-    *y = (f32)(i8)raw_y / 127.0f;
-    *z = (f32)(i8)raw_z / 127.0f;
+    bc_expand_direction((i8)raw_x, (i8)raw_y, (i8)raw_z, x, y, z);
     return true;
 }
 
@@ -364,8 +372,9 @@ bool bc_buf_read_cv4(bc_buffer_t *buf, f32 *x, f32 *y, f32 *z)
     if (!bc_buf_read_u8(buf, &raw_z)) return false;
     f32 mag;
     if (!bc_buf_read_cf16(buf, &mag)) return false;
-    *x = (f32)(i8)raw_x / 127.0f * mag;
-    *y = (f32)(i8)raw_y / 127.0f * mag;
-    *z = (f32)(i8)raw_z / 127.0f * mag;
+    bc_expand_direction((i8)raw_x, (i8)raw_y, (i8)raw_z, x, y, z);
+    *x *= mag;
+    *y *= mag;
+    *z *= mag;
     return true;
 }

@@ -486,6 +486,16 @@ TEST(cv3_zero_vector)
 
 /* === CompressedVector4 tests === */
 
+TEST(cv3_is_stretched_back_to_length_one)
+{
+    /* What a ram on the bow reports: a little to one side. In 127ths the three are
+     * 0.993 long; the game makes them 1, which puts the point further out. */
+    f32 x, y, z;
+    bc_expand_direction(4, 126, 1, &x, &y, &z);
+    ASSERT(fabsf(x * x + y * y + z * z - 1.0f) < 0.00001f);
+    ASSERT(fabsf(x - 4.0f / 126.067442f) < 0.00001f);
+}
+
 TEST(cv4_simple)
 {
     u8 mem[16];
@@ -1867,6 +1877,7 @@ TEST_MAIN_BEGIN()
     RUN(cv3_zero_vector);
 
     /* CompressedVector4 */
+    RUN(cv3_is_stretched_back_to_length_one);
     RUN(cv4_simple);
     RUN(cv4_diagonal);
     RUN(cv4_zero);
