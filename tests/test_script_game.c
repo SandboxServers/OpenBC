@@ -35,7 +35,7 @@ static const char HEAD[] =
     "\telif d == 30.0: shields = ship.GetShields(); shields.SetCurShields(0, 1e30 * 1e30 - 1e30 * 1e30)\n"
     "\telif d == 25.0:\n"
     "\t\tdrain(ship, 100.0)\n"
-    "\t\tship.GetHull().SetCondition(0)\n"
+    "\t\tship.GetWarpCore().Eject()\n"
     "\telif d == 40.0:\n"
     "\t\tkept.append(ship)\n"
     "\t\tkept[0].GetShields().SetCurShields(1, 5000)\n"
@@ -53,11 +53,38 @@ static const char HEAD[] =
     "\telif d == 70.0:\n"                              /* these act on some hits only */
     "\t\tif App.g_kSystemWrapper.GetRandomNumber(1000) == 999: ship.GetShields().SetCurShields(2, 7)\n"
     "\telif d == 80.0:\n"
-    "\t\tif event.GetRadius() < 0.1: ship.GetHull()\n"
+    "\t\tif event.GetRadius() < 0.1: ship.GetWarpCore()\n"
     "\telif d == 90.0:\n"
-    "\t\tif ship.GetShields().GetCurShields(4) == 0: ship.GetHull()\n"
+    "\t\tif ship.GetShields().GetCurShields(4) == 0: ship.GetWarpCore()\n"
     "\telif d == 95.0:\n"
-    "\t\tif ship.GetShipProperty().GetSpecies() == 105: ship.GetHull()\n"
+    "\t\tif ship.GetShipProperty().GetSpecies() == 105: ship.GetWarpCore()\n"
+    "\telif d == 17.0:\n"                              /* half the reactor, not on a station */
+    "\t\tkind = ship.GetShipProperty()\n"
+    "\t\tif kind.IsStationary() != 1 and 100 <= kind.GetSpecies() <= 199:\n"
+    "\t\t\tcore = ship.GetPowerSubsystem()\n"
+    "\t\t\tif core.GetCondition() > core.GetMaxCondition() * 0.5:\n"
+    "\t\t\t\tcore.SetCondition(core.GetMaxCondition() * 0.5)\n"
+    "\telif d == 18.0:\n"                              /* 900 of the hull */
+    "\t\thull = ship.GetHull()\n"
+    "\t\tif hull.GetCondition() > 900: hull.SetCondition(hull.GetCondition() - 900)\n"
+    "\t\telse: hull.SetCondition(0)\n"
+    "\telif d == 19.0:\n"                              /* begins, and never comes to its end */
+    "\t\tship.GetHull().SetCondition(5)\n"
+    "\t\tship.GetPowerSubsystem().SetConditionPercentage(0.1)\n"
+    "\t\tif ship.GetRadius() == 2.0:\n"
+    "\t\t\twhile 1: pass\n"
+    "\telif d == 21.0:\n"                              /* no number, and more than there can be */
+    "\t\tship.GetPowerSubsystem().SetCondition(1e30 * 1e30 - 1e30 * 1e30)\n"
+    "\t\tship.GetHull().SetConditionPercentage(3)\n"
+    "\telif d == 23.0:\n"                              /* does its work, then a long show */
+    "\t\tdrain(ship, 100.0)\n"
+    "\t\tship.GetHull().SetCondition(9)\n"
+    "\t\tfor i in range(9999): App.TGSequence_Create().Play(ship.GetRadius(), i, i, i, i)\n"
+    "\telif d == 24.0:\n"                              /* the show first */
+    "\t\tfor i in range(9999): App.TGSequence_Create().Play(ship.GetRadius(), i, i, i, i)\n"
+    "\t\tdrain(ship, 100.0)\n"
+    "\telif d == 22.0:\n"                              /* a system this ship has not */
+    "\t\tif ship.GetImpulseEngineSubsystem() == None: ship.GetHull().SetCondition(77)\n"
     "def TorpedoHullHit(it, event):\n"
     "\tif event.GetDamage() == 15.0: drain(App.ShipClass_Cast(it), 200.0)\n";
 static const char *g_text;
@@ -75,24 +102,37 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 }
 
 static bc_ship_class_t g_class;
-enum { SHOTS = 12 };
+static bc_ship_class_t g_kinds[3];              /* ours, a station and one of another people */
+enum { SHOTS = 19 };
 static bc_projectile_def_t g_shots[SHOTS];
 
 static bool begin(const char *text)
 {
-    static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95, 65 };
+    static const f32 DAMAGE[SHOTS] = { 15, 25, 30, 40, 50, 60, 500, 70, 80, 90, 95, 65,
+                                      17, 18, 19, 21, 22, 23, 24 };
     static char why[600];
     memset(&g_class, 0, sizeof(g_class));
     memset(g_shots, 0, sizeof(g_shots));
     g_class.radius = 2.0f;
     g_class.hull_hp = 4000.0f;
     for (int i = 0; i < 6; i++) g_class.shield_hp[i] = 1000.0f;
+    g_class.species_known = true;
+    g_class.species = 105;
+    g_class.subsystem_count = 2;
+    strcpy(g_class.subsystems[0].type, "hull");
+    strcpy(g_class.subsystems[0].name, "Hull");
+    strcpy(g_class.subsystems[1].type, "power");
+    g_class.subsystems[0].max_condition = 4000.0f;
+    g_class.subsystems[1].max_condition = 600.0f;
+    for (int i = 0; i < 3; i++) g_kinds[i] = g_class;
+    g_kinds[1].stationary = true;
+    g_kinds[2].species = 300;
     for (int i = 0; i < SHOTS; i++) {
         g_shots[i].damage = DAMAGE[i];
         snprintf(g_shots[i].script, sizeof(g_shots[i].script), "Pebble%d", i);
     }
-    g_registry.ships = &g_class;
-    g_registry.ship_count = 1;
+    g_registry.ships = g_kinds;
+    g_registry.ship_count = 3;
     g_registry.projectiles = g_shots;
     g_registry.projectile_count = SHOTS;
     for (int s = 1; s < 4; s++) {
@@ -101,7 +141,8 @@ static bool begin(const char *text)
         p->class_index = 0;
         p->has_ship = p->ship.alive = true;
         p->ship.object_id = 1000 * s;
-        p->ship.hull_hp = 4000.0f;
+        p->ship.hull_hp = p->ship.subsystem_hp[0] = 4000.0f;
+        p->ship.subsystem_hp[1] = 600.0f;
         p->ship.shields_seen = true;
         for (int i = 0; i < 6; i++) p->ship.shield_hp[i] = 1000.0f;
     }
@@ -166,7 +207,7 @@ TEST(a_torpedo_that_hits_does_its_damage_and_calls_the_script)
 TEST(a_plain_projectile_calls_nothing)
 {
     ASSERT(begin(HEAD));
-    ASSERT(g_run.kinds == 8);                   /* 15 twice, 30, 40, 50, 60, 65, 70 */
+    ASSERT(g_run.kinds == 14);                  /* 15 twice, 17 to 23, 30, 40, 50, 60, 65, 70 */
     const u32 before = g_run.tick_steps;
     bc_scripts_torpedo_hit(1, 500.0f, 0.1f, false);
     bc_scripts_torpedo_hit(1, 14.0f, 0.1f, false);
@@ -302,6 +343,93 @@ TEST(twenty_hits_in_one_tick)
     end();
 }
 
+static bool health(int slot, f32 hull, f32 core)
+{
+    const bc_ship_state_t *s = &g_peers.peers[slot].ship;
+    if (s->hull_hp == hull && s->subsystem_hp[0] == hull && s->subsystem_hp[1] == core) return true;
+    printf("[%g %g %g] ", (double)s->hull_hp, (double)s->subsystem_hp[0], (double)s->subsystem_hp[1]);
+    return false;
+}
+
+/* By what kind of ship it is: ours loses half its reactor, a station and another's do not. */
+TEST(a_weapon_halves_the_reactor_of_some_ships)
+{
+    ASSERT(begin(HEAD));
+    g_peers.peers[2].class_index = 1;
+    g_peers.peers[3].class_index = 2;
+    for (int s = 1; s < 4; s++) bc_scripts_torpedo_hit(s, 17.0f, 0.1f, false);
+    ASSERT(health(1, 4000, 300) && health(2, 4000, 600) && health(3, 4000, 600));
+    bc_ship_state_t *ship = &g_peers.peers[1].ship;
+    ASSERT(ship->repair_count == 1 && ship->repair_queue[0] == 1);  /* and it is to be repaired */
+    ship->subsystem_hp[1] = 200.0f;
+    bc_scripts_torpedo_hit(1, 17.0f, 0.1f, false);
+    ASSERT(health(1, 4000, 200) && ship->repair_count == 1);
+    end();
+}
+
+/* Nothing left of the hull, and it still flies: as in the game, the next hit ends it, and
+ * whoever that was has the kill. */
+TEST(a_script_takes_the_hull_and_the_next_hit_the_ship)
+{
+    ASSERT(begin(HEAD));
+    bc_ship_state_t *ship = &g_peers.peers[1].ship;
+    bc_scripts_torpedo_hit(1, 18.0f, 0.1f, false);
+    ASSERT(health(1, 3100, 600) && ship->repair_count == 1 && ship->repair_queue[0] == 0);
+    for (int i = 0; i < 4; i++) bc_scripts_torpedo_hit(1, 18.0f, 0.1f, false);
+    ASSERT(health(1, 0, 600) && ship->alive);
+    for (int i = 0; i < 6; i++) ship->shield_hp[i] = 0.0f;
+    bc_torpedo_t t = { .active = true, .shooter_slot = 2, .target_id = 1000, .damage = 1.0f };
+    bc_torpedo_hit(&t, 1000, (bc_vec3_t){ 0.0f, 2.0f, 0.0f }, NULL);
+    ASSERT(!ship->alive);
+    end();
+}
+
+TEST(health_is_from_nothing_to_all_there_can_be)
+{
+    ASSERT(begin(HEAD));
+    g_peers.peers[1].ship.hull_hp = g_peers.peers[1].ship.subsystem_hp[0] = 100.0f;
+    bc_scripts_torpedo_hit(1, 21.0f, 0.1f, false);
+    ASSERT(health(1, 4000, 0));
+    bc_scripts_torpedo_hit(1, 22.0f, 0.1f, false);
+    ASSERT(health(1, 77, 0));
+    end();
+}
+
+/* What it does to the ship is done, and the server does not wait for the rest of the show.
+ * One that does it after the show would be cut off before, so it is not called at all. */
+TEST(a_long_show_after_the_work_is_cut_short)
+{
+    ASSERT(begin(HEAD));
+    ASSERT(is_called(23.0f) && !is_called(24.0f));
+    for (int i = 1; i < 4; i++) {
+        bc_scripts_torpedo_hit(1, 23.0f, 0.1f, false);
+        ASSERT(health(1, 9, 600) && g_peers.peers[1].ship.shield_hp[5] == 1000.0f - 100.0f * (f32)i);
+        ASSERT(!is_off(23.0f) && g_run.tick_steps < 5000u * (u32)i);
+    }
+    end();
+}
+
+TEST(health_is_given_back_when_a_script_is_stopped)
+{
+    ASSERT(begin(HEAD));
+    bc_scripts_torpedo_hit(1, 19.0f, 0.1f, false);
+    ASSERT(is_off(19.0f) && health(1, 4000, 600) && g_peers.peers[1].ship.repair_count == 0);
+    end();
+}
+
+/* Data made before the tool wrote down what a ship is: such a weapon does plain damage. */
+TEST(data_that_does_not_say_what_a_ship_is)
+{
+    ASSERT(begin(HEAD) && is_called(17.0f) && !g_run.never_said);
+    bc_script_game_stop();
+    for (int i = 0; i < 3; i++) g_kinds[i].species_known = false;
+    const py_host host = { .read = read_text };
+    char why[300];
+    ASSERT(bc_script_game_start(&host, why, sizeof(why)));
+    ASSERT(!is_called(17.0f) && is_called(18.0f) && g_run.never_said);
+    end();
+}
+
 TEST(scripts_that_do_not_load_or_have_no_hits)
 {
     ASSERT(!begin("import App\nx = App.Nothing\n"));
@@ -325,5 +453,11 @@ TEST_MAIN_BEGIN()
     RUN(a_tick_has_only_so_much_time_for_scripts);
     RUN(one_that_is_stopped_halfway_leaves_nothing);
     RUN(twenty_hits_in_one_tick);
+    RUN(a_weapon_halves_the_reactor_of_some_ships);
+    RUN(a_script_takes_the_hull_and_the_next_hit_the_ship);
+    RUN(health_is_from_nothing_to_all_there_can_be);
+    RUN(a_long_show_after_the_work_is_cut_short);
+    RUN(health_is_given_back_when_a_script_is_stopped);
+    RUN(data_that_does_not_say_what_a_ship_is);
     RUN(scripts_that_do_not_load_or_have_no_hits);
 TEST_MAIN_END()

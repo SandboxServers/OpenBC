@@ -19,7 +19,7 @@ LOAD = ('\tprop = App.g_kModelPropertyManager.FindByName("%s", '
         '\tif (prop != None):\n\t\tpObj.AddToSet("Scene Root", prop)\n')
 
 
-def ship_file(hull, before=""):
+def ship_file(hull, before="", species="305"):
     """A ship with a gun in each of two systems whose names end alike. One name of a
     variable is used twice, and what is no system stands between the systems."""
     made = f"""import App
@@ -27,6 +27,9 @@ import GlobalPropertyTemplates
 {before}Hull = App.HullProperty_Create("Hull")
 Hull.SetMaxCondition({hull}.000000)
 Hull.SetPosition(0.0, 3.0, 4.0)
+Kind = App.ShipProperty_Create("Kind")
+Kind.SetStationary({int(hull == 900)})
+Kind.SetSpecies({species})
 App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
 Marker = App.PositionOrientationProperty_Create("Marker")
 SmallGuns = App.WeaponSystemProperty_Create("Small Guns")
@@ -52,7 +55,7 @@ Tubes.SetMaxTorpedoes(1, 5)
 Tubes.SetTorpedoScript(1, "Tactical.Projectiles.Lost")
 """
     return made + "def LoadPropertySet(pObj):\n\t\"Text.\"\n" + "".join(
-        LOAD % name for name in ("Hull", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
+        LOAD % name for name in ("Hull", "Kind", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
                                  "Tubes"))
 
 
@@ -154,6 +157,7 @@ WRITTEN = {
     "Choices.py": 'sBase = "T"\nsOther = "X"\n',
     "Multiplayer/SpeciesToShip.py": '''import App
 UNKNOWN = 0
+TOWER = 419
 MAX_FLYABLE_SHIPS = 3
 kSpeciesTuple = ((None, 0, "Neutral", 0), ("Heron", App.SPECIES_X, "Blue", 1),
 	("Absent", 2, "Red", 1), ("Copycat", 3, "Red", 1), ("Tower", 4, "Red", 1))
@@ -175,7 +179,9 @@ kSpeciesTuple = ((0, None), (PEBBLE, "Pebble"), (DART, "Dart"), (WISP, "Wisp"))
     "ships/Hardpoints/HeronHP.py": ship_file(500),
     "ships/Hardpoints/copycathp.py": ship_file(
         1, 'if not "x" in dir(App):\n\tParentModule = __import__("ships.Hardpoints.heronhp")\n'),
-    "ships/Hardpoints/towerhp.py": ship_file(900),
+    "ships/Hardpoints/towerhp.py": ship_file(
+        900, "Path = \"Multiplayer.SpeciesToShip\"\nThere = __import__(Path)\n"
+        "Species = There.TOWER\n", "Species"),
     "Tactical/Projectiles/Pebble.py": projectile("50.0", "PEBBLE"),
     "Tactical/Projectiles/Dart.py": projectile("5.0", "DART"),
     "Tactical/Projectiles/Wisp.py": projectile("App.Luck()", "WISP"),
@@ -281,6 +287,9 @@ def test_a_list_written_out():
     assert (heron["species_id"], heron["faction"], heron["hull_hp"]) == (1, "Blue", 500.0)
     assert tower["species_id"] == 4 and tower["flyable"] is False and "flyable" not in heron
     assert "data_checksum" not in heron and "radius" not in heron
+    # What the game's scripts ask a ship for: a number, or its name in the mod's own list.
+    assert heron["species"] == 305 and "stationary" not in heron
+    assert tower["species"] == 419 and tower["stationary"] is True
     # Slot 1 has a projectile that is not there.
     assert heron["torpedo_types"] == [1, 0] and heron["torpedo_store"] == [30, 5]
     assert heron["pulses_single"] and not heron["phasers_single"]

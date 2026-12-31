@@ -2,10 +2,10 @@
  *
  * So far that is one thing: a torpedo hits a ship, and Effects.TorpedoShieldHit or
  * TorpedoHullHit is called as the game calls them, after the plain damage is done. What can
- * change on the server is in the table SHIELDS below and nowhere else: the shields of the
- * ship that was hit. Everything for the eye and the ear is there to be asked for and does
- * nothing. Whatever else a script wants it does not get: the call ends there, and the hit
- * stays the plain one it was. */
+ * change on the server is in the tables SHIELDS and SYSTEM below and nowhere else: the shields
+ * of the ship that was hit, and the health of its hull, reactor and impulse engines.
+ * Everything for the eye and the ear is there to be asked for and does nothing. Whatever else
+ * a script wants it does not get: the call ends there, and the hit stays the plain one it was. */
 #include "openbc/log.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_scripts.h"
@@ -20,18 +20,24 @@
 
 /* What one call may take, and all calls of one tick together: 200,000 steps are 1 to 9 ms of
  * a tick's 33 on a processor of 2012, whatever the script does. A mod's special torpedo
- * takes 1,500 to 2,700. */
+ * takes 1,500 to 2,700. One that goes on for longer with what is only for the eye, a thousand
+ * sparks one by one, is let go to its end in the trial only: that shows after how many steps
+ * it changes nothing more, and there it ends in play. */
 #define CALL_STEPS  100000u
 #define TICK_STEPS  200000u
+#define TRIAL_STEPS 1000000u
 #define START_STEPS 40000000u                   /* loading them, once */
 #define MOST_KINDS  256
 
 enum { SHIELD_HIT, HULL_HIT, HOOKS };
 static const char *const HOOK[HOOKS] = { "TorpedoShieldHit", "TorpedoHullHit" };
 
+/* The systems a script can have of a ship */
+enum { HULL, REACTOR, ENGINES, SYSTEMS };
+
 /* A kind of hit whose script does more to the ship than a picture and a sound. The game's
  * scripts know a projectile by nothing but its damage. */
-typedef struct { f32 damage; int hook; bool off, said; u32 dearest; } special;
+typedef struct { f32 damage; int hook; bool off, said; u32 dearest, ends; } special;  /* ends: 0, by itself */
 
 static struct {
     py_vm *vm;
@@ -42,12 +48,17 @@ static struct {
     i32 ship;
     f32 damage, radius;
     bool asked;                                 /* it went for the ship itself */
-    f32 trial[BC_MAX_SHIELD_FACINGS], trial_most, trial_radius;
+    bool asked_kind, never_said;                /* what kind of ship it is; the data has no word on it */
+    u8 changed[SYSTEMS];                        /* systems it left damaged, in that order */
+    int changes;
+    const bc_ship_class_t *trial_class;         /* NULL: no ship is known at all */
+    f32 trial[BC_MAX_SHIELD_FACINGS], trial_system[SYSTEMS], trial_most, trial_radius;
     f32 tick;                                   /* game time of the last call */
     u32 tick_steps;
     bool tick_said;
     u32 dice;
     u32 dearest;                                /* steps of the trial's longest call */
+    u32 acted, settled;                         /* steps at its last change: this call, the trial's latest */
     int loaded;                                 /* the trial's dice: 1 all lowest, 2 all highest */
 } g_run;
 
@@ -125,6 +136,7 @@ static py_val set_cur_shields(py_vm *vm, py_val self, const py_val *arg, int n)
     const bc_ship_class_t *cls;
     if (!facing_of(vm, arg, n, 2, &i) || !ship_is_there(vm, self, &ship, &cls)) return nothing();
     if (arg[1].kind != PY_INT && arg[1].kind != PY_FLOAT) return py_raise(vm, "TypeError", "not a number");
+    g_run.acted = py_steps(vm);
     const f32 most = cls ? cls->shield_hp[i] : g_run.trial_most;
     const double want = py_number(arg[1], 0.0);
     const f32 now = !(want > 0.0) ? 0.0f : want > (double)most ? most : (f32)want;
@@ -142,7 +154,7 @@ static py_val set_cur_shields(py_vm *vm, py_val self, const py_val *arg, int n)
 
 typedef struct { const char *name; py_fn fn; } entry;
 
-/* The one thing of the server's that a script can change. */
+/* What a script can change on the server: this, and SYSTEM below. */
 static const entry SHIELDS[] = {
     { "GetCurShields", get_cur_shields }, { "GetMaxShields", get_max_shields },
     { "SetCurShields", set_cur_shields },
@@ -164,6 +176,156 @@ static py_val get_shields(py_vm *vm, py_val self, const py_val *arg, int n)
     (void)arg; (void)n;
     return py_host_obj(vm, &SHIELDS_TYPE, py_host_id(self), 0);
 }
+
+/* --- its systems --- */
+
+static int find_system(const bc_ship_class_t *cls, int which)
+{
+    if (which == HULL) return bc_ship_hull_index(cls);
+    for (int i = 0; i < cls->subsystem_count && i < BC_MAX_SUBSYSTEMS; i++)
+        if (!strcmp(cls->subsystems[i].type, which == REACTOR ? "power" : "impulse_engine")) return i;
+    return -1;
+}
+static const py_type SYSTEM_PART;
+static py_val a_system(py_vm *vm, py_val self, int which)
+{
+    bc_ship_state_t *ship;
+    const bc_ship_class_t *cls;
+    if (!ship_is_there(vm, self, &ship, &cls)) return nothing();
+    if (cls && find_system(cls, which) < 0) return py_none();    /* the game has none either */
+    return py_host_obj(vm, &SYSTEM_PART, py_host_id(self), which);
+}
+static py_val get_hull(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)arg; (void)n;
+    return a_system(vm, self, HULL);
+}
+static py_val get_reactor(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)arg; (void)n;
+    return a_system(vm, self, REACTOR);
+}
+static py_val get_engines(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)arg; (void)n;
+    return a_system(vm, self, ENGINES);
+}
+
+/* The health of the system a script holds, and where the ship keeps it: at is -1 in the trial. */
+typedef struct { bc_ship_state_t *ship; const bc_ship_class_t *cls; int at; f32 now, most; } system_state;
+static bool look_up(py_vm *vm, py_val self, system_state *s)
+{
+    const int which = py_host_more(self);
+    if (!ship_is_there(vm, self, &s->ship, &s->cls)) return false;
+    s->at = -1;
+    s->now = g_run.trial_system[which];
+    s->most = g_run.trial_most;
+    if (!s->ship) return true;
+    s->at = find_system(s->cls, which);
+    if (s->at < 0 || !bc_ship_part(s->cls, s->at, &s->most)) {
+        py_raise(vm, "RuntimeError", "the ship has no such system");
+        return false;
+    }
+    s->now = s->ship->subsystem_hp[s->at];
+    return true;
+}
+static py_val get_condition(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    system_state s;
+    (void)arg; (void)n;
+    return look_up(vm, self, &s) ? py_float(s.now) : nothing();
+}
+static py_val get_max_condition(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    system_state s;
+    (void)arg; (void)n;
+    return look_up(vm, self, &s) ? py_float(s.most) : nothing();
+}
+static py_val get_condition_percentage(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    system_state s;
+    (void)arg; (void)n;
+    if (!look_up(vm, self, &s)) return nothing();
+    return py_float(s.most > 0.0f ? s.now / s.most : 0.0f);
+}
+/* As ShipSubsystem::SetCondition: no more than all there can be, and what is left damaged goes
+ * on the repair list. Nothing more: a hull at 0 does not end the ship, the next hit that gets
+ * to it does. */
+static py_val change(py_vm *vm, py_val self, const py_val *arg, int n, bool share)
+{
+    system_state s;
+    if (!look_up(vm, self, &s)) return nothing();
+    if (n != 1 || (arg[0].kind != PY_INT && arg[0].kind != PY_FLOAT)) return py_raise(vm, "TypeError", "not a number");
+    const double want = py_number(arg[0], 0.0) * (share ? (double)s.most : 1.0);
+    const f32 now = !(want > 0.0) ? 0.0f : want > (double)s.most ? s.most : (f32)want;
+    const int which = py_host_more(self);
+    g_run.acted = py_steps(vm);
+    if (!s.ship) {
+        g_run.trial_system[which] = now;
+        return py_none();
+    }
+    TEL("script.system", g_run.slot, TEL_N("index", s.at), TEL_N("before", s.now), TEL_N("after", now));
+    if (which == HULL) bc_ship_set_hull_hp(s.ship, s.cls, now);
+    else s.ship->subsystem_hp[s.at] = now;
+    int k = 0;
+    while (k < g_run.changes && g_run.changed[k] != s.at) k++;
+    if (k == g_run.changes && now < s.most) g_run.changed[g_run.changes++] = (u8)s.at;
+    return py_none();
+}
+static py_val set_condition(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    return change(vm, self, arg, n, false);
+}
+static py_val set_condition_percentage(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    return change(vm, self, arg, n, true);
+}
+static const entry SYSTEM[] = {
+    { "GetCondition", get_condition }, { "GetMaxCondition", get_max_condition },
+    { "GetConditionPercentage", get_condition_percentage },
+    { "SetCondition", set_condition }, { "SetConditionPercentage", set_condition_percentage },
+};
+static py_val system_part_attr(py_vm *vm, py_val self, const char *name) { return FIND(SYSTEM, name, self); }
+static const py_type SYSTEM_PART = { "ShipSubsystem", system_part_attr };
+
+/* --- what kind of ship it is --- */
+
+static const bc_ship_class_t *kind_of_ship(py_vm *vm, py_val self)
+{
+    bc_ship_state_t *ship;
+    const bc_ship_class_t *cls;
+    if (!ship_is_there(vm, self, &ship, &cls)) return NULL;
+    g_run.asked_kind = true;
+    if (!cls) cls = g_run.trial_class;
+    if (cls && cls->species_known) return cls;
+    g_run.never_said = true;
+    py_raise(vm, "RuntimeError", "the ship data does not say what species a ship is");
+    return NULL;
+}
+static py_val get_species(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    const bc_ship_class_t *cls = kind_of_ship(vm, self);
+    (void)arg; (void)n;
+    return cls ? py_int(cls->species) : nothing();
+}
+static py_val is_stationary(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    const bc_ship_class_t *cls = kind_of_ship(vm, self);
+    (void)arg; (void)n;
+    return cls ? py_int(cls->stationary) : nothing();
+}
+static py_val property_attr(py_vm *vm, py_val self, const char *name)
+{
+    static const entry PROPERTY[] = { { "GetSpecies", get_species }, { "IsStationary", is_stationary } };
+    return FIND(PROPERTY, name, self);
+}
+static const py_type PROPERTY_TYPE = { "ShipProperty", property_attr };
+static py_val get_property(py_vm *vm, py_val self, const py_val *arg, int n)
+{
+    (void)arg; (void)n;
+    return py_host_obj(vm, &PROPERTY_TYPE, py_host_id(self), 0);
+}
+
 static py_val get_radius(py_vm *vm, py_val self, const py_val *arg, int n)
 {
     bc_ship_state_t *ship;
@@ -178,7 +340,11 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
         { "GetContainingSet", a_thing }, { "GetNode", a_thing }, { "GetRandomPointOnModel", a_thing },
         { "CallNextHandler", no_answer },
     };
-    static const entry SHIP[] = { { "GetShields", get_shields }, { "GetRadius", get_radius } };
+    static const entry SHIP[] = {
+        { "GetShields", get_shields }, { "GetRadius", get_radius }, { "GetHull", get_hull },
+        { "GetPowerSubsystem", get_reactor }, { "GetImpulseEngineSubsystem", get_engines },
+        { "GetShipProperty", get_property },
+    };
     py_val v = FIND(LOOKS, name, self);
     if (v.kind || name[0] == '_') return v;
     g_run.asked = true;
@@ -231,8 +397,8 @@ static py_val zero(py_vm *vm, py_val self, const py_val *arg, int n)
 }
 static py_val system_attr(py_vm *vm, py_val self, const char *name)
 {
-    static const entry SYSTEM[] = { { "GetRandomNumber", get_random_number } };
-    return FIND(SYSTEM, name, self);
+    static const entry WRAPPER[] = { { "GetRandomNumber", get_random_number } };
+    return FIND(WRAPPER, name, self);
 }
 static const py_type SYSTEM_TYPE = { "SystemWrapper", system_attr };
 
@@ -292,8 +458,9 @@ static const char *why_not(void)
            !strncmp(e, "AttributeError", 14) ? "refused" : "error";
 }
 
-/* Calls it for the hit that is set in g_run. */
-static bool call(int hook, u32 steps)
+/* Calls it for the hit that is set in g_run. With `looks`, what is left of it after these
+ * steps is only for the eye, and it may end there. */
+static bool call(int hook, u32 steps, bool looks)
 {
     py_vm *vm = g_run.vm;
     py_val effects, fn, result;
@@ -303,41 +470,62 @@ static bool call(int hook, u32 steps)
     py_keep(vm, "ship", arg[0]);
     py_keep(vm, "event", arg[1]);
     const u64 began = bc_us_now();
-    const bool ok = py_get(vm, effects, HOOK[hook], &fn) && py_call(vm, fn, arg, 2, &result);
+    g_run.acted = 0;
+    const bool whole = py_get(vm, effects, HOOK[hook], &fn) && py_call(vm, fn, arg, 2, &result);
+    const bool ok = whole || (looks && !strcmp(why_not(), "steps"));
     TEL("script.call", g_run.slot ? g_run.slot : -1, TEL_S("hook", HOOK[hook]),
         TEL_N("us", bc_us_now() - began), TEL_N("steps", py_steps(vm)), TEL_N("memory", py_memory(vm)),
-        TEL_N("ok", ok), TEL_N("trial", !g_run.slot), TEL_S("why", ok ? "" : why_not()));
+        TEL_N("ok", ok), TEL_N("trial", !g_run.slot), TEL_S("why", whole ? "" : ok ? "looks" : why_not()));
     return ok;
 }
 
-/* One kind of hit on ships that are not there: with shields from none to more than any ship
- * has, small and large, with a small and a large blast, and with the lowest, the highest and
- * other dice. All of them each time: a script that did nothing to the first ship may be one
- * that waits for another. True: the script never failed.
+static const f32 MOST[] = { 1.0f, 100.0f, 500.0f, 1000.0f, 3000.0f, 10000.0f, 200000.0f };
+static const f32 FULL[] = { 1.0f, 0.5f, 0.05f, 0.0f };
+
+static bool try_once(int hook, f32 damage, int m, int part, const bc_ship_class_t *cls, bool *asked)
+{
+    g_run.trial_class = cls;
+    g_run.trial_most = MOST[m];
+    g_run.trial_radius = m % 2 ? 0.2f : 20.0f;
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) g_run.trial[i] = MOST[m] * FULL[part];
+    for (int i = 0; i < SYSTEMS; i++) g_run.trial_system[i] = MOST[m] * FULL[part];
+    g_run.slot = g_run.ship = 0;
+    g_run.damage = damage;
+    g_run.radius = part % 2 ? 0.01f : 5.0f;
+    g_run.loaded = (m + part) % 4;
+    if (g_run.loaded == 3) g_run.loaded = 0;
+    g_run.asked = false;
+    const bool good = call(hook, TRIAL_STEPS, false);
+    *asked |= g_run.asked;
+    if (py_steps(g_run.vm) > g_run.dearest) g_run.dearest = py_steps(g_run.vm);
+    if (g_run.acted > g_run.settled) g_run.settled = g_run.acted;
+    return good;
+}
+
+/* One kind of hit on ships that are not there: with shields and systems from none to more than
+ * any ship has, small and large, with a small and a large blast, and with the lowest, the
+ * highest and other dice. All of them each time: a script that did nothing to the first ship
+ * may be one that waits for another. One that asks what kind of ship it is gets every kind the
+ * data has. True: the script never failed.
  * asked: it wanted to know or change something of the ship, on any of them. */
 static bool try_hit(int hook, f32 damage, bool *asked)
 {
-    static const f32 MOST[] = { 1.0f, 100.0f, 500.0f, 1000.0f, 3000.0f, 10000.0f, 200000.0f };
-    static const f32 FULL[] = { 1.0f, 0.5f, 0.05f, 0.0f };
+    const bc_ship_class_t *ships = g_registry.ships;
+    const int count = g_registry.ship_count;
     bool good = true;
-    *asked = false;
-    g_run.dearest = 0;
-    for (int m = 0; m < 7 && good; m++)
-        for (int part = 0; part < 4 && good; part++) {
-            g_run.trial_most = MOST[m];
-            g_run.trial_radius = m % 2 ? 0.2f : 20.0f;
-            for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) g_run.trial[i] = MOST[m] * FULL[part];
-            g_run.slot = g_run.ship = 0;
-            g_run.damage = damage;
-            g_run.radius = part % 2 ? 0.01f : 5.0f;
-            g_run.loaded = (m + part) % 4;
-            if (g_run.loaded == 3) g_run.loaded = 0;
-            g_run.asked = false;
-            good = call(hook, CALL_STEPS);
-            *asked |= g_run.asked;
-            if (py_steps(g_run.vm) > g_run.dearest) g_run.dearest = py_steps(g_run.vm);
-        }
+    *asked = g_run.asked_kind = false;
+    g_run.dearest = g_run.settled = 0;
+    for (int k = 0; k < 28 && good; k++)
+        good = try_once(hook, damage, k / 4, k % 4, count ? &ships[k % count] : NULL, asked);
+    for (int s = 0; s < count && good && g_run.asked_kind; s++) {
+        int same = 0;
+        while (ships[same].species != ships[s].species || ships[same].stationary != ships[s].stationary ||
+               ships[same].species_known != ships[s].species_known) same++;
+        for (int part = 0; same == s && part < 4 && good; part += 2)
+            good = try_once(hook, damage, 3 + part, part, &ships[s], asked);
+    }
     g_run.loaded = 0;
+    g_run.trial_class = NULL;
     return good;
 }
 
@@ -351,13 +539,17 @@ static void try_kind(const char *name, f32 damage, int *told)
         bool asked;
         const bool ok = try_hit(hook, damage, &asked);
         if (ok && !asked) continue;
-        if (!ok) {
-            LOG_DEBUG("init", "%s for %s: %s", HOOK[hook], name, py_error(g_run.vm));
+        /* Twice what was seen, for the ship that takes it another way round. */
+        const u32 ends = g_run.dearest > CALL_STEPS ? g_run.settled * 2 + 1000 : 0;
+        if (!ok || ends > CALL_STEPS) {
+            LOG_DEBUG("init", "%s for %s: %s", HOOK[hook], name,
+                      ok ? "it takes too long to change the ship" : py_error(g_run.vm));
             lacking = true;
             continue;
         }
         if (g_run.kinds == MOST_KINDS) return;
-        g_run.kind[g_run.kinds++] = (special){ .damage = damage, .hook = hook, .dearest = g_run.dearest };
+        g_run.kind[g_run.kinds++] = (special){ .damage = damage, .hook = hook, .ends = ends,
+                                                .dearest = ends ? ends : g_run.dearest };
         special_one = true;
     }
     if (lacking) LOG_WARN("init", "  %s (damage %g): not all its script does to a ship is possible here yet, "
@@ -407,6 +599,9 @@ bool bc_script_game_start(const py_host *host, char *why, size_t room)
             break;
         }
     }
+    if (g_run.never_said)
+        LOG_WARN("init", "The ship data was made by an older tools/mod_data.py and does not say what species "
+                 "a ship is, which weapons' scripts ask for: make it again");
     py_settle(g_run.vm);
     LOG_INFO("init", "Scripts: %d of %d projectiles do more than plain damage", told, g_registry.projectile_count);
     return true;
@@ -448,16 +643,20 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
     g_run.damage = damage;
     g_run.radius = radius;
     bc_ship_state_t *ship = &g_peers.peers[slot].ship;
-    f32 had[BC_MAX_SHIELD_FACINGS], drained[BC_MAX_SHIELD_FACINGS];
+    f32 had[BC_MAX_SHIELD_FACINGS], drained[BC_MAX_SHIELD_FACINGS], health[BC_MAX_SUBSYSTEMS];
+    const f32 hull_had = ship->hull_hp;
+    memcpy(health, ship->subsystem_hp, sizeof(health));
+    g_run.changes = 0;
     memcpy(had, ship->shield_hp, sizeof(had));
     memcpy(drained, ship->shield_drained, sizeof(drained));
     const u64 began = bc_us_now();
-    const bool ok = call(k->hook, left < CALL_STEPS ? left : CALL_STEPS);
+    const bool ok = call(k->hook, k->ends ? k->ends : left < CALL_STEPS ? left : CALL_STEPS, k->ends != 0);
     const u32 took = py_steps(g_run.vm);
     g_run.slot = g_run.ship = 0;
     g_run.tick_steps += took < left ? took : left;
     if (took > k->dearest) k->dearest = took;
     if (ok) {
+        for (int i = 0; i < g_run.changes; i++) bc_announce_damage(slot, g_run.changed[i]);
         LOG_DEBUG("script", "%s, damage %g, on slot %d: %u steps, %u us", HOOK[k->hook], (double)damage, slot,
                   (unsigned)took, (unsigned)(bc_us_now() - began));
         return;
@@ -469,6 +668,10 @@ void bc_scripts_torpedo_hit(int slot, f32 damage, f32 radius, bool hull)
     if (stopped) {
         memcpy(ship->shield_hp, had, sizeof(had));
         memcpy(ship->shield_drained, drained, sizeof(drained));
+        memcpy(ship->subsystem_hp, health, sizeof(health));
+        ship->hull_hp = hull_had;
+    } else {
+        for (int i = 0; i < g_run.changes; i++) bc_announce_damage(slot, g_run.changed[i]);
     }
     if (left < CALL_STEPS && !strcmp(why, "steps")) {   /* the tick's end, not its own */
         tick_is_full();

@@ -150,6 +150,9 @@ typedef struct {
     bool    server_only;       /* no player may choose it: the server flies it */
     bool    off_menu;          /* the original's ship menu does not list it */
     char    faction[32];
+    bool    species_known;     /* the data says what the next two are; only scripts ask */
+    bool    stationary;        /* a station, as the ship's own hardpoint file has it */
+    i32     species;           /* the hardpoint file's number, another than species_id */
     f32     hull_hp;
     f32     mass;
     f32     rotational_inertia;

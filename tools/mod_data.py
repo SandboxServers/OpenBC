@@ -88,6 +88,7 @@ class Counted:
             files.listed.clear()                # what it makes unasked is replaced
             reader.ask(*module, call=name)
         self.ships, self.ship_rule, names = self.table(reader, "SpeciesToShip", 0)
+        self.types = names              # what the ships' own files call their species
         self.most_flown = names.get("MAX_FLYABLE_SHIPS")
         self.kept_off = self.exclusions(reader)
         self.projectiles, self.projectile_rule, self.kinds = self.table(
@@ -237,7 +238,9 @@ class ShipFile:
     takes of it. Anything but plain settings makes it Unreadable."""
     def __init__(self, tree):
         self.made, self.now, self.points, self.loads = [], {}, {}, []
-        self.elsewhere = set()          # names for what other scripts hold
+        self.elsewhere = {}             # names for what other scripts hold
+        self.species = None             # what the game's scripts ask a ship for: a number,
+                                        # or its name in SpeciesToShip
         for node in tree.body:
             if isinstance(node, ast.FunctionDef):
                 if node.name == "LoadPropertySet":
@@ -281,7 +284,7 @@ class ShipFile:
         elif len(called) == 2 and called[0] == "App":
             self.points[name] = None            # a direction or a colour, given next
         elif called == ["__import__"] or isinstance(value, ast.Attribute):
-            self.elsewhere.add(name)
+            self.elsewhere[name] = value.attr if isinstance(value, ast.Attribute) else None
         elif not isinstance(value, ast.Constant):
             self.unknown(node)
 
@@ -298,7 +301,11 @@ class ShipFile:
             return
         if name not in self.now:
             self.unknown(node)
-        if method == "SetSpecies":              # the list has it, and holds
+        if method == "SetSpecies":
+            given = call.args[0] if len(call.args) == 1 else None
+            self.species = (self.elsewhere.get(given.id) if isinstance(given, ast.Name)
+                            else given.attr if isinstance(given, ast.Attribute)
+                            else plain_number(given) if given else None)
             return
         values = []
         for a in call.args:
@@ -371,6 +378,10 @@ class ShipFile:
                         isinstance(values[-1], int) and 0 <= values[-1] <= MOST_CARRIED):
                     raise Unreadable(f"{thing['name']} holds {values[-1]} torpedoes")
 
+    def stationary(self):
+        return any(thing["set"].get("SetStationary", (0, [0]))[1] == [1] for thing in self.made
+                   if thing["kind"] == "ShipProperty")
+
     def ammunition(self):
         """Slot -> projectile script."""
         return {values[0]: json.loads(values[1]).split(".")[-1]
@@ -407,6 +418,7 @@ def ship_figures(files, script):
     warned = io.StringIO()
     with contextlib.redirect_stderr(warned):
         data = scrape_bc.read_hardpoint(ship.text())
+    data["species"], data["stationary"] = ship.species, ship.stationary()
     parts = ship.parts()
     scrape_bc.number_parts(data["subsystems"], parts)
     scrape_bc.number_parts(data["serialization_list"], parts)
@@ -544,6 +556,14 @@ def read_ships(folder, counted, projectiles, jobs, tell):
             name, number, row[2] if len(row) > 2 and isinstance(row[2], str) else "", data,
             flyable=not isinstance(most, int) or number <= most,
             in_menu=counted.on_menu(number, name))
+        species = counted.types.get(data["species"], data["species"])
+        if isinstance(species, int):
+            ship["species"] = species
+        else:
+            odd.append("its hardpoint file gives no species that could be read: weapons whose "
+                       "script asks for it do plain damage only")
+        if data["stationary"]:
+            ship["stationary"] = True
         slots = [numbers.get(ammunition.get(slot, "").lower())
                  for slot in range(max(ammunition, default=-1) + 1)]
         ship.pop("torpedo_scripts")

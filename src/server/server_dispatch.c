@@ -278,10 +278,24 @@ void bc_queue_repairs(int slot)
         send_repair_added(ship, ship->repair_queue[i]);
 }
 
-/* Announce every system that lost health since hp_before, the hull too, unless it is
- * on the repair list already, and put it there. A destroyed one is announced all the
- * same, but there is nothing to repair. The hull comes last. Of a ship that was lost
- * only those are: the original announced none of the systems that were merely damaged. */
+/* A system was damaged: unless it is on the repair list already, it is announced and put
+ * there. A destroyed one is announced all the same, but there is nothing to repair. */
+static void announce_damage(bc_ship_state_t *ship, int i)
+{
+    if (bc_repair_listed(ship, (u8)i)) return;
+    if (ship->subsystem_hp[i] > 0.0f) bc_repair_add(ship, (u8)i);
+    send_repair_added(ship, i);
+}
+
+void bc_announce_damage(int slot, int hp_index)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (ship->alive) announce_damage(ship, hp_index);
+}
+
+/* Announce every system that lost health since hp_before, the hull too. The hull comes last.
+ * Of a ship that was lost only the destroyed ones are: the original announced none of the
+ * systems that were merely damaged. */
 static void generate_damage_events(int target_slot, const f32 *hp_before,
                                    const bc_ship_class_t *cls)
 {
@@ -295,9 +309,7 @@ static void generate_damage_events(int target_slot, const f32 *hp_before,
         if (!bc_ship_part(cls, i, &max) || max <= 0.0f) continue;
         if (ship->subsystem_hp[i] >= hp_before[i]) continue;
         if (!ship->alive && ship->subsystem_hp[i] > 0.0f) continue;
-        if (bc_repair_listed(ship, (u8)i)) continue;
-        if (ship->subsystem_hp[i] > 0.0f) bc_repair_add(ship, (u8)i);
-        send_repair_added(ship, i);
+        announce_damage(ship, i);
     }
 }
 
@@ -1753,11 +1765,6 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
         }
     }
 
-    /* The mod's own script for a hit, as the game calls it: nothing without --scripts */
-    if (kind == WEAPON_TORPEDO && !wreck)
-        bc_scripts_torpedo_hit(target_slot, damage, damage_radius,
-                               target_cls->hull.known ? hits.facing < 0 : hits.shields <= 0.0f);
-
     LOG_DEBUG("combat", "%s counts: %s -> %s, shields %.1f, hull %.1f", weapon,
               hitter, peer_name(target_slot), hits.shields, hits.hull);
     if (target_cls->hull.known)     /* as the original's pilot writes a hit down */
@@ -1777,6 +1784,11 @@ static f32 apply_weapon_damage(int shooter_slot, int target_slot,
     /* A lost ship gets its events below, after the explosion and the score. */
     if (target->ship.alive)
         generate_damage_events(target_slot, hp_snap, target_cls);
+
+    /* The mod's own script for a hit, as the game calls it: nothing without --scripts */
+    if (kind == WEAPON_TORPEDO)
+        bc_scripts_torpedo_hit(target_slot, damage, damage_radius,
+                               target_cls->hull.known ? hits.facing < 0 : hits.shields <= 0.0f);
 
     if (!steady) {
         /* The health updates show it, each system when its turn comes.

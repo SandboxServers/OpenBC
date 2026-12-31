@@ -219,7 +219,7 @@ static void usage(const char *prog)
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --scripts <path>   Folder of a modded game: what its weapons' own scripts do to\n"
-        "                     a ship's shields counts\n"
+        "                     a ship counts, its shields and its systems\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"

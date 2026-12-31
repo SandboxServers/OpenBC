@@ -26,6 +26,10 @@ int find_peer_by_object(i32 object_id);
  * number, or -1. */
 int find_hit_ship(i32 object_id);
 
+/* A system of a living ship was left damaged by something other than the hit itself: it goes
+ * on the repair list and everybody is told, as after a hit. */
+void bc_announce_damage(int slot, int hp_index);
+
 /* Find the minimum efficiency among Powered ser_list entries whose children
  * include subsystems of the given type. Returns 1.0f if none found.
  * Used by the simulation tick in the main loop. */
