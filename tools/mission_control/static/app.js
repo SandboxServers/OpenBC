@@ -338,30 +338,42 @@ function progressPanel(full) {
   return panel('p-prog', 'Toward parity', 'records', body);
 }
 // What the closed checks are worth: on the frozen build if there is one, with main's newest small beside it. Only at home.
+// The words for each answer of tools/evidence, as agreed with the session that keeps it: [state, counts as holding, name, what it means].
+const HOLD_WORDS = [
+  ['holds', true, 'still hold', 'The code the result rests on is the same on this build as on the build it was shown on. Excluded checks and those shown by a test or an audit don’t age and are always counted here.'],
+  ['ground', true, 'hold, with common changes', 'Only common code differs: the code every game runs through or every flight needs. Counted as holding.'],
+  ['old', false, 'need another look', 'The code it judges differs between the build it was shown on and this one. That doesn’t mean it’s broken. It just hasn’t been confirmed on this build.'],
+  ['differs', false, 'no longer match', 'Flown again on this build, and it no longer matches the original.'],
+  ['unknown', false, 'can’t be told', 'The record doesn’t say which build it was shown on.'],
+  ['unsaid', false, 'not worked out yet', 'Closed since the last reckoning.']];
+let buildShown = '';
 function standingPanel() {
-  const r = S.standing, o = r?.on; if (me.public || !S.sources.standing) return '';
-  if (!r) return panel('', 'Are the closed checks still backed?', 'standing', '<p class="quiet">Not read yet.</p>');
-  const links = l => l.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', '), sure = n => n == null ? '<span class="faint">not known</span>' : n;
-  const parts = [...(o ? [[o.backed, 'closed, and backed for this version'], [o.waiting, 'closed, but waiting for renewal'], ...(o.unsaid ? [[o.unsaid, 'closed, not worked out yet']] : [])] : [[r.closed, 'closed; how many are still backed is being worked out']]),
-    [r.partly, 'partly shown'], [r.different, 'known to differ from the original'], [r.open, 'not looked at yet']];
-  const later = o && o.screen.length + o.proof.length, auto = o && o.itself + o.alone.length + later, today = r.days[0], want = r.frozen || r.commit, old = o && o.commit !== want, main = r.frozen && o && r.newest;
-  const signed = n => n > 0 ? '+' + n : String(n);
-  const four = [[today.new, 'newly closed'], [today.renewed, 'renewed'], [today.reopened, 'reopened'], [o && o.backed, 'current']];
-  return panel('', 'Are the closed checks still backed?', 'standing', `<p>${o ? `<b>${o.backed} of the ${r.closed} closed checks</b> are backed by evidence for ${old ? 'version ' + esc(o.commit) : r.frozen ? `the frozen build ${esc(r.frozen)}` : 'today’s version'}.${o.waiting ? ` ${o.unsaid ? '' : 'The other '}${o.waiting} ${o.waiting === 1 ? 'has' : 'have'} to be shown again, because code they rest on has changed since. That doesn’t make them wrong.` : ''}${o.unsaid ? ` ${o.unsaid} ${o.unsaid === 1 ? 'is' : 'are'} not worked out yet.` : ''}` : `${r.closed} of ${r.checks} checks are closed. How many are still backed is being worked out; that takes some minutes.`}</p>
-    ${main ? `<p class="faint">${main.commit === o.commit ? 'Main’s newest version is the same one.' : `On main’s newest version, ${esc(main.commit)}, it’s ${main.backed} of ${r.closed}.`} The frozen build is the one the checks are being renewed on.</p>` : ''}${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this counts for main’s newest version.</p>` : ''}
-    <div class="sum">${four.map(([n, what]) => `<div class="stat"><b class="num">${sure(n)}</b><span>${what}</span></div>`).join('')}</div>
-    <p class="dim">The first three are today’s, up to main’s newest version. ${today.again ? `Another ${today.again} ${today.again === 1 ? 'was' : 'were'} closed again after being reopened. ` : ''}“Current” are all that are closed and backed${o ? ` for ${esc(o.commit)}` : ''}.</p>
-    ${det('st:all', 'fold', `All ${r.checks} checks`, `<table><tbody>${parts.map(p => `<tr><td class="num"><b>${p[0]}</b></td><td>${p[1]}</td></tr>`).join('')}</tbody></table>
-    <p class="dim">${r.approved} of the closed ones are differences we keep on purpose.${o ? ` ${auto} of the ${r.closed} (${pct(auto, r.closed)}) can be renewed without a person, as far as is on record${later ? `; ${later} of them first need a drawn screen or a proof` : ''}.` : ''}</p>`)}
+  const r = S.standing, o = r?.on, title = 'Do the closed checks still hold?'; if (me.public || !S.sources.standing) return '';
+  if (!r) return panel('', title, 'standing', '<p class="quiet">Not read yet.</p>');
+  const links = l => l.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', '), sure = n => n == null ? '<span class="faint">not known</span>' : n, signed = n => n > 0 ? '+' + n : String(n);
+  const builds = r.builds || [], b = builds.find(x => x.commit === buildShown) || builds[0], today = r.days[0], want = r.frozen || r.commit, old = o && o.commit !== want;
+  const name = x => x.frozen ? 'the frozen build' : x.main ? 'main’s newest version' : x.pr ? `main after change #${x.pr}` : `version ${esc(x.commit)}`;
+  const short = x => x.frozen ? 'Frozen build' : x.main ? 'Newest' : x.pr ? '#' + x.pr : esc(x.commit);
+  const later = o && o.screen.length + o.proof.length, auto = o && o.itself + o.alone.length + later;
+  const look = b && [b.old && `${b.old} ${b.old === 1 ? 'needs' : 'need'} another look, because code ${b.old === 1 ? 'it judges' : 'they judge'} is different there. That doesn’t mean ${b.old === 1 ? 'it’s' : 'they’re'} broken.`,
+    b.differs && `<b class="warn">${b.differs} no longer ${b.differs === 1 ? 'matches' : 'match'} the original.</b>`, b.unknown && `For ${b.unknown}, the record names no build.`, b.unsaid && `${b.unsaid} ${b.unsaid === 1 ? 'is' : 'are'} not worked out yet.`].filter(Boolean).join(' ');
+  return panel('', title, 'standing', `<p>${b ? `<b>${r.closed} of ${r.checks} checks have been shown once. ${b.holding} of them still ${b.holding === 1 ? 'holds' : 'hold'} for ${name(b)}.</b> ${look}` : `<b>${r.closed} of ${r.checks} checks have been shown once.</b> How many still hold is being worked out; that takes some minutes.`}</p>
+    ${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this starts with main’s newest version.</p>` : ''}
+    <div class="sum"><div class="stat"><b class="num">${r.closed}</b><span>shown once, on some build</span></div><div class="stat"><b class="num">${b ? b.holding : sure(null)}</b><span>still hold for this build</span></div></div>
+    ${builds.length > 1 ? `<div class="pick" role="group" aria-label="Which build?"><span class="dim">Which build?</span>${builds.map(x => `<button type="button" data-build="${esc(x.commit)}" data-f="build:${esc(x.commit)}" aria-pressed="${x === b}"${x.title ? ` title="${esc(x.title)}"` : ''}>${short(x)}</button>`).join('')}</div>` : ''}
+    ${b ? `<p class="dim">${esc(b.commit)}${b.pr ? `, main right after change #${b.pr}${b.title ? `: ${esc(b.title)}` : ''}` : ''}.${b.frozen ? ' This is the build the checks are being renewed on.' : b.main ? '' : ' An older build’s number is today’s records held against that build, not what this board showed back then.'}</p>
+    ${det('st:words', 'fold', `What the ${r.closed} are made of`, `<table><tbody>${HOLD_WORDS.filter(h => b[h[0]] || h[0] === 'holds' || h[0] === 'old').map(([k, , word, means]) => `<tr><td class="num"><b>${b[k]}</b></td><td><b>${word}</b><br>${means}${b.which[k]?.length ? `<br>${links(b.which[k])}` : ''}</td></tr>`).join('')}</tbody></table>`)}` : ''}
+    <p class="dim">Today: ${sure(today.new)} newly closed, ${sure(today.renewed)} renewed, ${sure(today.reopened)} reopened${today.again ? `, ${today.again} closed again` : ''}.</p>
     ${det('st:days', 'fold', 'Each day', `<div class="scroll"><table><thead><tr><th>Day</th><th>New</th><th>Reopened</th><th>Closed again</th><th>Net</th><th>Renewed</th><th>Grew old</th></tr></thead><tbody>${r.days.map(d => `<tr><td>${esc(d.day)}</td><td class="num">${d.new}</td><td class="num">${d.reopened}</td><td class="num">${d.again}</td><td class="num">${signed(d.net)}</td><td class="num">${sure(d.renewed)}</td><td class="num">${sure(d.grew_old)}</td></tr>`).join('')}</tbody></table></div><p class="faint">Counted at every change of the records in main. Renewed: closed all along, and shown again for a newer version; grew old: the reverse. Both are known only from the second day this board has kept count.</p>`)}
-    ${o ? det('st:renew', 'fold', 'How they can be renewed', `<table><tbody>
+    ${det('st:all', 'fold', `All ${r.checks} checks`, `<table><tbody>${[[r.closed, 'closed'], [r.partly, 'partly shown'], [r.different, 'known to differ from the original'], [r.open, 'not looked at yet']].map(p => `<tr><td class="num"><b>${p[0]}</b></td><td>${p[1]}</td></tr>`).join('')}</tbody></table>
+    <p class="dim">${r.approved} of the closed ones are differences we keep on purpose.${o ? ` ${auto} of the ${r.closed} (${pct(auto, r.closed)}) can be renewed without a person, as far as is on record${later ? `; ${later} of them first need a drawn screen or a proof` : ''}.` : ''}</p>`)}
+    ${o ? det('st:renew', 'fold', `How they can be renewed on ${r.frozen ? 'the frozen build' : 'main’s newest version'}`, `<table><tbody>
       <tr><td class="num">${o.itself}</td><td>renew themselves: a test, an audit or the original’s source shows them</td></tr>
       <tr><td class="num">${o.alone.length}</td><td>by a test flight nobody has to watch${o.alone.length ? ': ' + links(o.alone) : ''}</td></tr>
       <tr><td class="num">${o.screen.length}</td><td>by a flight that needs a drawn screen${o.screen.length ? ': ' + links(o.screen) : ''}</td></tr>
       <tr><td class="num">${o.proof.length}</td><td>by a flight, once flying it without a picture is proven to be the same${o.proof.length ? ': ' + links(o.proof) : ''}</td></tr>
       <tr><td class="num">${o.waiting - o.alone.length - o.screen.length - o.proof.length}</td><td>no automatic way on record; many can be flown unattended, but not judged and written down by one command</td></tr></tbody></table>`) : ''}
-    ${o && o.old.length ? det('st:old', 'fold', `The ${o.old.length} that wait`, `<p>${links(o.old)}</p>`) : ''}
-    <p class="faint">Worked out ${o ? `${age(o.made)} ago for version ${esc(o.commit)}` : 'not yet'}${old ? `; ${r.frozen ? 'the frozen build' : 'main'} is ${esc(want)} by now` : ''}${main && main.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
+    <p class="faint">Worked out ${o ? `${age(o.made)} ago` : 'not yet'}${old ? `, when ${r.frozen ? 'the frozen build' : 'main'} was ${esc(o.commit)}; it’s ${esc(want)} by now` : r.newest && r.newest.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'
@@ -745,6 +757,7 @@ document.addEventListener('click', async e => {
   if (!b) return;
   if (b.dataset.view) location.hash = b.dataset.view;
   else if (b.dataset.act) act(...JSON.parse(b.dataset.act));
+  else if (b.dataset.build) { buildShown = b.dataset.build; draw(); }
   else if (b.dataset.stage) { stageShown = b.dataset.stage; if (view() === 'progress') draw(); else location.hash = 'progress'; }
   else if (b.dataset.own) {
     const text = await ask('Your answer to ' + b.dataset.own, true);
