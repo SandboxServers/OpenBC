@@ -63,6 +63,7 @@ bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result);
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
+void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
 const char *py_error(const py_vm *vm);
 size_t py_memory(const py_vm *vm);
 u32    py_steps(const py_vm *vm);               /* the last call took */

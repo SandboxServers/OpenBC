@@ -74,6 +74,7 @@ static bool guarded(py_vm *vm, py_val what, const char *name, const py_val *arg,
     vm->said = 0;
     vm->top = vm->depth = vm->nesting = 0;
     vm->exc = vm->exc_value = vm->caught = vm->caught_value = NUL;
+    vm->globals = NULL;
     if (setjmp(vm->out)) {
         vm->inside = false;
         pyi_free_files(vm);

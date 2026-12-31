@@ -105,7 +105,8 @@ typedef struct {
 } bc_peer_t;
 
 typedef struct {
-    bc_peer_t peers[BC_SHIP_SLOTS];    /* the last is no connection, see BC_BASE_SLOT */
+    bc_peer_t peers[BC_SHIP_SLOTS];    /* no connections from BC_BASE_SLOT on */
+    int       more_ships;              /* slots in use past BC_BASE_SLOT, set at start */
     int       count;  /* Number of non-empty peers */
     /* Seats left by somebody who had flown, and when, see bc_peers_add_player(). */
     bool      vacated[BC_MAX_PLAYERS];
@@ -119,7 +120,7 @@ typedef struct {
  * seen to stay 5 to 16 s. */
 #define BC_SEAT_REST_MS 20000
 
-/* Initialize peer manager (all slots empty) */
+/* Initialize peer manager (all slots empty; more_ships stays) */
 void bc_peers_init(bc_peer_mgr_t *mgr);
 
 /* Find a peer by address. Returns slot index, or -1 if not found. */

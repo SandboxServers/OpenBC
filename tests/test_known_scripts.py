@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """tools/known_scripts.py on an archive and a game folder made up here."""
 import contextlib
+import hashlib
 import io
 import os
+import re
 import struct
 import sys
 import tempfile
@@ -101,12 +103,15 @@ def test_a_changed_script_is_named_and_another_time_stamp_is_not():
 def test_a_source_counts_as_the_game_compiled_it():
     def go(folder):
         place = Place(folder, {**FILES, "Sparks.py": b"pass\n"})
-        result, _ = place.add()
-        assert "Sparks.py" in str(result) and "not used" in str(result), result
-        assert not os.path.exists(place.list)
+        result, said = place.add()                  # only imported: left out, and said
+        assert result == 0 and "Left out" in said and "  Sparks.py\n" in said, (result, said)
+        assert not {"Sparks.py", "Sparks.pyc"} & set(place.paths())
         place.put("Sparks.pyc", script("Menu", when=WHEN))      # now the game has used it
         assert place.add()[0] == 0
         assert {"Sparks.py", "Sparks.pyc", "Menu.pyc"} < set(place.paths())
+        place.put("Sparks.pyc", script(when=5))                 # the archive's, from before
+        result, said = place.run("--check", place.game)
+        assert result == 0 and "has not used 1 scripts" in said, said
         with open(place.list, encoding="utf-8") as f:
             assert f.read().count("from\twritten by the original game") == 1
     in_place(go)
@@ -161,6 +166,43 @@ def test_the_mod_that_is_all_there_is_named():
         assert place.add()[0] == 0
         result, said = place.run("--check", place.game)
         assert result == 0 and said.startswith("Pebbles 1.0: "), said
+    in_place(go)
+
+
+def test_the_list_that_is_shipped_is_whole_and_holds_checksums_only():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "manifests",
+                        "known-scripts.txt")
+    with open(path, encoding="utf-8", newline="") as f:
+        text = f.read()
+    body, _, last = text.rpartition("end\t")
+    assert last == hashlib.sha256(body.encode()).hexdigest() + "\n", "changed by hand"
+    mods = known_scripts.read_list(path)
+    assert set(mods) == {"BC Remastered 1.2.3", "BC Remastered 1.2.3 with Orion Delta RC4.1"}
+    for line in body.split("hashed\t")[1].splitlines()[1:]:
+        assert re.fullmatch(r"mod\t[\w. ]+|archive\t[0-9a-f]{64}|from\t[\w ]+|"
+                            r"folder\t[0-9a-f]{64}\t[\w/ -]+|file\t[0-9a-f]{64}\t\d+\t[\w./ -]+\.pyc?", line, re.A), line
+
+
+def test_the_names_in_a_folder_a_script_looks_into_are_listed():
+    def go(folder):
+        looks = pyc([op(100, 0), op(83)], (None, b"scripts\\more/Extra/", b"scripts/../Menu"), ())
+        place = Place(folder, {**FILES, "Sparks.pyc": looks, "More/Extra/15.pyc": script("Menu"),
+                               "More/Extra/Deep/16.pyc": script(), "More/Other.pyc": script()})
+        assert place.add()[0] == 0
+        assert "More/Extra/15.pyc" not in place.paths(), place.paths()
+        with open(place.list, encoding="utf-8") as f:
+            assert [line.split("\t")[2] for line in f if line.startswith("folder")] == ["more/extra\n"]
+        assert place.run("--check", place.game)[0] == 0
+        place.put("More/Extra/99.pyc", script())
+        result, said = place.run("--check", place.game)
+        assert result == 1 and "more/extra has other files" in said, said
+        os.remove(os.path.join(place.game, "scripts", "More", "Extra", "99.pyc"))
+        place.put("More/Extra/15.py", b"")                  # compiled beside its source: another
+        assert place.run("--check", place.game)[0] == 1
+        # and named as well: the scripts in it, and what they import
+        assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game,
+                         "--start", "Weapons", "--start", "More.Extra")[0] == 0
+        assert {"More/Extra/15.pyc", "Menu.pyc"} < set(place.paths())
     in_place(go)
 
 

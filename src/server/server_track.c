@@ -86,7 +86,7 @@ void bc_track_peer(int slot, const char *kind, const char *detail)
 {
     static f32 systems[BC_SS_MAX_ENTRIES][1 + BC_SS_MAX_CHILDREN];
     f32 shields[BC_MAX_SHIELD_FACINGS];
-    if (!bc_track_active() || slot < 0 || slot >= BC_SHIP_SLOTS) return;
+    if (!bc_track_active() || slot < 0 || slot >= bc_ship_slots()) return;
 
     const bc_peer_t *p = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
@@ -128,7 +128,7 @@ void bc_track_all_peers(void)
 
     /* The starbase of Mission5 too, in the slot past the players: the original's
      * record has it. */
-    for (int i = 0; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 0; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         i32 id = p->state != PEER_EMPTY && p->has_ship && p->ship.alive
                ? p->ship.object_id : 0;

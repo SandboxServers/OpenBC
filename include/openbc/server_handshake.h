@@ -81,6 +81,10 @@ void bc_shot_over(const u8 *payload, int len);
 void bc_shots_join(int slot);
 void bc_shots_leave(int slot);
 
+/* Keep what the games in play have counted, now and then: a server may go without
+ * their leaving. */
+void bc_shots_save(void);
+
 /* Record who a player is, from their identity message (type 0x00 without its
  * first two bytes), or from their address if body is NULL.  The first time,
  * introduce them and every other known player to each other. */

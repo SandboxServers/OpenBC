@@ -27,7 +27,7 @@ static int g_left_next;                 /* the one given up when all are taken *
 
 void bc_updates_new_ship(int slot)
 {
-    if (slot < 0 || slot >= BC_SHIP_SLOTS) return;
+    if (slot < 0 || slot >= bc_ship_slots()) return;
     g_holes[slot] = (bc_holes_t){0};
     for (int i = 0; i < BC_MAX_PLAYERS; i++)
         memset(&g_told[i][slot], 0, sizeof(g_told[i][slot]));
@@ -217,7 +217,7 @@ void bc_updates_tick(void)
         /* Somebody without a ship is nowhere, and is told nothing. */
         if (!in_space(&g_peers.peers[viewer])) continue;
         f32 base = bc_viewer_base_interval(players, g_on_modem[viewer]);
-        for (int owner = 1; owner < BC_SHIP_SLOTS; owner++)
+        for (int owner = 1; owner < bc_ship_slots(); owner++)
             send_if_due(viewer, owner, base);
         for (int w = 0; w < LEFT_WRECKS; w++)
             send_wreck_if_due(viewer, w, base);

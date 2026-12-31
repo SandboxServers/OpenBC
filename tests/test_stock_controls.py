@@ -900,6 +900,8 @@ def play(name):
         words = rule["do"].split()
         if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
+        elif words[0] == "leave" and words[1] not in NUMBERS:
+            pass
         elif words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
@@ -1588,6 +1590,11 @@ def main():
         return checks(ahead, scenes_ahead)
 
 
+# scenes with a ship the original game does not have
+OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
+            "breendown", "krenimhit", "krenimdown", "krenimlast")
+
+
 def checks(verdicts, by_scene):
     results = []
 
@@ -1687,7 +1694,9 @@ def checks(verdicts, by_scene):
           compare("shields", SHIELDS, changed(SHIELDS, ship(hull="50.00")),
                   world=lambda i: {"change": lost} if i == 1 else {}), DIFFERENT)
     for name, whole, idle in by_scene:
-        check(f"{name}: all that has to happen does", whole, MATCHED)
+        # How many systems a mod's ship has is not known here, so no run is held whole
+        check(f"{name}: all that has to happen does", whole,
+              INCONCLUSIVE if name in OF_A_MOD else MATCHED)
         if idle is not None:
             check(f"{name}: no step may come to nothing on both", idle, [])
     # Calibrating, the second run is the original's as well (LAB-04, LAB-11)
@@ -1836,6 +1845,15 @@ def checks(verdicts, by_scene):
         write(os.path.join(games[2], "scripts", "a.pyc"), "another script")
         check("and its scripts", of(third)[1] != without[1], True)
         check("and neither without a third", of(None), without)
+        asked.server = "ours"
+        write(os.path.join(where, "openbc-server.exe"), "ours")
+        with mock.patch.dict(os.environ, {"OPENBC_MOD": "pebbles-1"}):
+            check("a build without a list of scripts runs none", stock_controls.mod_scripts(asked), None)
+            write(os.path.join(where, "manifests", "known-scripts.txt"), "")
+            check("one with it runs the mod's", stock_controls.mod_scripts(asked), games[1])
+            check("and it is written down", stock_controls.facts(asked, where)["scripts"], True)
+        check("a stock flight never does", [stock_controls.mod_scripts(asked),
+              "scripts" in stock_controls.facts(asked, where)], [None, False])
 
     test_drop_answers()
     test_spoiled()

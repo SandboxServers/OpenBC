@@ -24,7 +24,9 @@ void pyi_work(py_vm *vm, size_t bytes)
 
 void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
 {
-    pyi_work(vm, want + 256);                   /* asking for it costs more than filling it */
+    /* Asking for it costs more than filling it, and a big block is new to the system too:
+     * on a processor of 2012 its pages take some 5 ns a byte. */
+    pyi_work(vm, 256 + (want > 4096 ? want * 10 : want));
     if (vm->inside && want > had && vm->bytes + (want - had) > vm->host.memory)
         pyi_stop(vm, "stopped: the scripts use too much memory");
     void *q = realloc(p, want ? want : 1);
@@ -287,6 +289,8 @@ void pyi_name(py_vm *vm, py_dict *d, const char *name, py_val value)
 /* --- giving back what nobody holds. Only between calls from outside, so that nothing in
  * the middle of a script has to say what it holds --- */
 
+enum { LASTS = 2 };                             /* a mark that stays */
+
 static void grey(py_vm *vm, py_obj *o)
 {
     if (!o || o->mark) return;
@@ -369,7 +373,49 @@ void pyi_collect(py_vm *vm, py_val result)
         if (o->mark) { o->mark = 0; at = &o->next; }
         else { *at = o->next; free_obj(vm, o); }
     }
-    vm->collect_at = vm->bytes + vm->bytes / 2 + 256 * 1024;
+    size_t more = vm->bytes / 2;
+    if (vm->lasting && more > 1024 * 1024) more = 1024 * 1024;      /* in play: often and short */
+    vm->collect_at = vm->bytes + more + 256 * 1024;
+}
+
+/* Text, code, and tuples of nothing else never change, so none of them can come to hold
+ * something newer: what is there of them now is kept for good and not looked into again. */
+static bool lasts(const py_obj *o)
+{
+    if (o->kind == PY_STR) return true;
+    if (o->kind == PY_CODE) {
+        const py_code *c = (const py_code *)o;
+        return c->code->h.mark == LASTS && c->file->h.mark == LASTS && c->name->h.mark == LASTS &&
+               c->consts->h.mark == LASTS && c->names->h.mark == LASTS && c->vars->h.mark == LASTS;
+    }
+    if (o->kind != PY_TUPLE) return false;
+    for (int i = 0; i < ((const py_seq *)o)->n; i++) {
+        const py_val v = ((const py_seq *)o)->v[i];
+        if (v.kind >= PY_STR && v.u.o->mark != LASTS) return false;
+    }
+    return true;
+}
+
+void py_settle(py_vm *vm)
+{
+    if (vm->inside) return;
+    vm->collect_at = 0;
+    pyi_collect(vm, NUL);
+    bool more = true;
+    for (int deep = 0; more && deep < 20; deep++) {     /* what they hold first, then they */
+        more = false;
+        for (py_obj **at = &vm->all; *at;) {
+            py_obj *o = *at;
+            if (!lasts(o)) { at = &o->next; continue; }
+            *at = o->next;
+            o->mark = LASTS;
+            o->next = vm->lasting;
+            vm->lasting = o;
+            more = true;
+        }
+    }
+    vm->collect_at = 0;                         /* and from now on as in play */
+    pyi_collect(vm, NUL);
 }
 
 void pyi_free_files(py_vm *vm)
@@ -387,6 +433,11 @@ void pyi_free_all(py_vm *vm)
     while (vm->all) {
         py_obj *o = vm->all;
         vm->all = o->next;
+        free_obj(vm, o);
+    }
+    while (vm->lasting) {
+        py_obj *o = vm->lasting;
+        vm->lasting = o->next;
         free_obj(vm, o);
     }
     free(vm->grey);
