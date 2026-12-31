@@ -68,6 +68,8 @@ def test_switching_that_fails_ends_the_run():
             raise ValueError("nobody came in")
     except ValueError as e:
         assert "nobody" in str(e)
+    else:
+        raise AssertionError("the block's own failure was lost")
 
 
 def test_shared_addresses():

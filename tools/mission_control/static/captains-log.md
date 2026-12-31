@@ -1412,3 +1412,24 @@ Now the tool that reads a mod works them out from the ship's shape, by the game'
 > We flew the Defiant again with the new data, three times on each server, and all three pairs match. Every time we looked, the same parts were hurt. After 90 seconds the hull stood at 47.5, 47.5 and 45.1 percent on ours, and at 49.4, 47.5 and 45.1 on the original's.
 
 > Also in: three pairs of flights with a cloaking device that's damaged while the ship is hidden. On both servers the ship shows itself at once, can't cloak again, and hides by itself when the device is mended.
+
+## pr 287 | merged | 2026-12-31T15:13Z | Starbase 12, this is a friendly
+= A host can add Starbase 12 and Vesuvi to the systems you can warp to, with their stations. It's off unless the host turns it on. And our file for players has a cure for a game in a window that stops when you leave.
+
+If you've played the campaign, you know the place. You've docked there, you've been told off there, and you've probably scratched the paint on the way out. In multiplayer, it was never on the map.
+
+Now it can be. Open Set Course and there's Starbase 12, and Vesuvi with two stations of its own. Everybody sees the same ones, because they belong to the server and not to each player's game. They mind their own business until somebody shoots at them. Then they shoot back.
+
+You can destroy them, if you must. A station that's gone is gone for everybody, also for whoever leaves and comes back. In the next round, it stands there again as if nothing had happened.
+
+What you can't do yet is dock. The repairs would happen in your own game only, and nobody else would know about them. So the Dock button stays off at Starbase 12, and you'll have to live with the scratches.
+
+The other thing is an old fault of the original. If you play in a window and leave a server with a time limit, the round's clock can tick once more after its display is gone. The game trips over that, opens a console and waits there for good. In our tests it happened about once in 8 to once in 32 leaves, depending on the batch. With the cure, it was none in 48.
+
+> For hosts: `--stations`, together with `--all-systems` and `--torpedo-fix`. Players need our file for it, and whoever says no can't stay. The cure for the window is in every copy of the file.
+
+> For players: if your game already ran an older copy of our file, restart it once. Until then the two systems can be missing from the menu, and the old fault stays. Without the file, the fault is still there. Playing full screen or leaving after the round's end should avoid it, but we haven't tried that.
+
+> The stations were flown with original games: joining, leaving, coming back, blowing them up and starting a new round, twice each. The campaign was the same afterwards, docking included. We haven't compared how these stations take fire with the original's server. The computer captains don't fly there.
+
+> Also in: the tool that reads mods now works out the right spots on stations and a few very large ships too. An owner who serves such a mod should make its data once more. And the 82nd of our 347 checks is closed: with the shields down, phasers hurt the hull and everything in reach at every power level, as on the original. At medium and full power, ours may take a little more.

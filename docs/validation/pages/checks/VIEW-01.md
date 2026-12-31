@@ -1,11 +1,11 @@
-# VIEW-01: How often ships are reported at each distance now matches the original. The exact distance edges are not tested.
+# VIEW-01: Ships are reported as often as by the original at every distance and each edge, out and back. Ours is less even in its timing; the original's at a normal frame rate is still to be measured.
 
 [All checks](../README.md) > [What each observer receives](../categories/what-each-observer-receives.md) > VIEW-01
 
 > [!WARNING]
 > **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Recorded notes, no paired runs.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. The exact edges are not tested (samples within 5 units of one are left out). To do: flights just below, at and above 170, 228 and 343, both ways across
+Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. Edges (scene viewedges 1, build 846a6f8e, drawn, 3 pairs): a ship put at 169, 170, 171, 227, 228, 229, 342, 343, 344 and back gives the same interval on both at every step, the value at an edge depending on the side it came from. Jitter: intervals at 100 ms run 97 to 110 ms on the original (about 360 pictures a second) and 62 to 149 on ours; means alike. To do: originals held at 60 to compare the jitter
 
 **Finding:** fixed
 
@@ -26,3 +26,9 @@ Ours sent ten updates a second at every distance until 6b8203d. Now held against
 **Issue:** 210
 
 **Fixed or seen in:** 6b8203d
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-vw1-viewedges"></a>vw1-viewedges<br><a id="run-vw2-viewedges"></a>vw2-viewedges<br><a id="run-vw3-viewedges"></a>vw3-viewedges | 2026-12-31 | each edge from just below, at and above, out and back | viewedges 1 bbc172ab | original 1.1 dedicated server 81d884e1922c | 846a6f8e 6c9a9e88218e | Matched | update intervals per step alike (tools/update_rates.py --steps): 100, 200, 500, 1000 ms, changing at the same distance out and back; ours jitters about 35 ms either way, the original at about 360 pictures a second 3 ms |

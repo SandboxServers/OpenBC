@@ -2218,6 +2218,17 @@ TEST(a_ship_aims_at_a_system)
     bc_firing_event_t told;
     ASSERT(says_of(ship, BC_OP_START_FIRING, &msg) && bc_parse_start_firing(msg, 25, &told));
     ASSERT_EQ_INT(pilot->object_id, told.target_id);
+    /* As in the game a kind is looked for among the ship's own systems, not in them. */
+    static const struct { const char *kind; bool there; } KINDS[] = {
+        { "CT_PHASER_SYSTEM", true }, { "CT_WEAPON_SYSTEM", true }, { "CT_TORPEDO_SYSTEM", true },
+        { "CT_PHASER_BANK", false }, { "CT_WEAPON", false }, { "CT_TORPEDO_TUBE", false },
+    };
+    u16 parts[BC_MAX_SUBSYSTEMS];
+    for (int i = 0; i < 6; i++) {
+        const i32 kind = bc_script_kind_number(KINDS[i].kind);
+        ASSERT(kind > 0);
+        ASSERT((bc_script_aims(bc_script_ship_by_id(pilot->object_id), kind, false, parts, BC_MAX_SUBSYSTEMS) > 0) == KINDS[i].there);
+    }
     /* Left to itself it takes a system that matters, and never the hull. */
     ASSERT(runs("Fly", "Judges"));
     time_goes(12.0f);
