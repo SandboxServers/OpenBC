@@ -61,6 +61,11 @@ bc_vec3_t bc_vec3_turned(bc_vec3_t v, bc_vec3_t by);
 
 /* Rotation (w, x, y, z) taking a ship's own axes, forward +Y and up +Z, to these. */
 void bc_axes_to_quat(bc_vec3_t fwd, bc_vec3_t up, f32 q[4]);
+
+/* The original's RandomOrientation for a new object, from what it draws: three numbers
+ * of 0 to 1999 and an angle. It takes 1000 from each and converts the result as
+ * unsigned, so a part below zero comes out near 2^32 and outweighs the others. */
+void bc_random_orientation(const u32 drawn[3], f32 angle, bc_vec3_t *fwd, bc_vec3_t *up);
 bc_vec3_t bc_vec3_sub(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_add(bc_vec3_t a, bc_vec3_t b);
 bc_vec3_t bc_vec3_scale(bc_vec3_t v, f32 s);

@@ -95,7 +95,7 @@ void bc_rotation_data(const char *data_dir)
 
 bool bc_rotation_queue(int system)
 {
-    if (!map_exists(system) || !read_name(system)) return false;
+    if (g_all_maps || !map_exists(system) || !read_name(system)) return false;
     g_queued = system;
     return true;
 }
@@ -188,7 +188,7 @@ static float seconds_left(void)
 void bc_rotation_joined(int seat)
 {
     float left = seconds_left();
-    if (!bc_rotation_on() || left < 0.0f) return;
+    if (!(bc_rotation_on() || g_all_maps) || left < 0.0f) return;
     int minutes = (int)((left + 59.0f) / 60.0f);
     char line[64];
     snprintf(line, sizeof(line), "%d minute%s left in this round", minutes,
@@ -201,7 +201,7 @@ void bc_rotation_tick(void)
     static float before = -1.0f;
     static bool ended;
     float left = seconds_left();
-    if (bc_rotation_on()) {
+    if (bc_rotation_on() || g_all_maps) {
         for (size_t i = 0; i < sizeof(WARN_MINUTES) / sizeof(WARN_MINUTES[0]); i++) {
             float at = (float)WARN_MINUTES[i] * 60.0f;
             /* Passed just now, in a round longer than that. */
@@ -212,7 +212,7 @@ void bc_rotation_tick(void)
                      WARN_MINUTES[i] == 1 ? "" : "s");
             bc_server_say(0, line);
         }
-        if (g_game_ended && !ended) {
+        if (g_game_ended && !ended && !g_all_maps) {
             char line[96];
             snprintf(line, sizeof(line), "Round over. Next map: %s",
                      g_system_table[bc_rotation_next()].name);

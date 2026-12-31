@@ -107,7 +107,8 @@ static bool gs_is(const gs_got_t *got, int which, const char *expected)
 #define GS_BASIC "\\gamename\\bcommander\\gamever\\60\\location\\1"
 #define GS_RULES "\\timelimit\\15\\fraglimit\\25\\system\\DeepSpace9\\password\\0"
 #define GS_INFO "\\hostname\\Test\\missionscript\\Multi1\\mapname\\DM" \
-                "\\numplayers\\1\\maxplayers\\8\\gamemode\\openplaying"
+                "\\numplayers\\1\\maxplayers\\8\\gamemode\\openplaying" \
+                "\\gametype\\Deathmatch"
 
 static void gs_full(bc_server_info_t *info)
 {
@@ -116,6 +117,33 @@ static void gs_full(bc_server_info_t *info)
     info->fraglimit = 25;
     info->player_count = 1;
     snprintf(info->player_names[0], sizeof(info->player_names[0]), "Alpha");
+}
+
+TEST(list_sites_are_told_the_mode_in_words_and_the_map_by_name)
+{
+    static const char *const modes[][2] = {
+        { "DM", "Deathmatch" }, { "TDM", "Team Deathmatch" },
+        { "UVN", "UFP vs Non-UFP" }, { "DEF", "Defend the Starbase" },
+        { "CTF", "CTF" },                          /* a mod's: as it calls itself */
+    };
+    static const char *const asked[] = { "\\info\\", "\\status\\" };
+    bc_server_info_t info;
+    gs_got_t got;
+    for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++)
+        for (size_t q = 0; q < 2; q++) {
+            char want[96];
+            gs_test_info(&info, "Test", modes[i][0], 1, 8);
+            snprintf(info.maptitle, sizeof(info.maptitle), "Aster\\oids");
+            ASSERT(gs_ask(&info, asked[q], &got) == 1);
+            snprintf(want, sizeof(want), "\\gametype\\%s\\maptitle\\Asteroids\\",
+                     modes[i][1]);
+            ASSERT(strstr(got.data[0], want) != NULL);
+            /* What the original's list shows as the type stays */
+            snprintf(want, sizeof(want), "\\mapname\\%s\\", modes[i][0]);
+            ASSERT(strstr(got.data[0], want) != NULL);
+        }
+    ASSERT(gs_ask(&info, "\\basic\\", &got) == 1);
+    ASSERT(strstr(got.data[0], "gametype") == NULL && strstr(got.data[0], "maptitle") == NULL);
 }
 
 TEST(answer_holds_only_what_was_asked)
@@ -982,6 +1010,7 @@ TEST_MAIN_BEGIN()
     RUN(an_unanswered_challenge_leaves_the_master_unverified);
 
     /* Unit tests: response building */
+    RUN(list_sites_are_told_the_mode_in_words_and_the_map_by_name);
     RUN(answer_holds_only_what_was_asked);
     RUN(a_player_name_cannot_forge_reply_fields);
     RUN(an_ordinary_name_reaches_the_reply_byte_for_byte);

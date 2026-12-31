@@ -36,6 +36,8 @@ def possible(do):
         words = words[1:]
     elif words[0] in ("beta", "gamma"):
         words = words[1:]
+    if words[0] == "warpbutton":            # greyed out, where that is what the scene shows
+        return {"done", "disabled"}
     return {"sent"} if words[0] in SENT else {"done"}
 
 

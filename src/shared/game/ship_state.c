@@ -136,6 +136,8 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
 /* The original's host lets a ship out of warp the warp time and this much after its
  * game began it: 8.55 to 8.59 s at a warp time of 5, measured on a stock server. */
 #define WARP_BESIDES 3.55f
+/* From there the original's arrival takes this much more: twice the warp effect's second. */
+#define WARP_ARRIVAL 2.0f
 
 void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
 {
@@ -147,14 +149,19 @@ void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
         ship->warp_left = warp_time + WARP_BESIDES;
     ship->place = BC_PLACE_WARPING;
     ship->warp_to = to;
+    ship->arriving = ship->bodies_spare = 0.0f;
 }
 
 bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)
 {
-    if (ship->place != BC_PLACE_WARPING) return false;
+    if (ship->place != BC_PLACE_WARPING) {
+        if (ship->arriving > 0.0f) ship->arriving -= dt;
+        return false;
+    }
     ship->warp_left -= dt;
     if (ship->warp_left > 0.0f) return false;
     ship->place = ship->warp_to;
+    ship->arriving = WARP_ARRIVAL;
     const bc_vec3_t ref = ship->pos_ref;
     ship->fwd = ship->told.fwd;
     ship->up = ship->told.up;
