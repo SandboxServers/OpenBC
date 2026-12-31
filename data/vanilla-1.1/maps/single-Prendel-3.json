@@ -1,0 +1,10 @@
+{
+  "name": "Prendel3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Prendel 3", "position": [-1000.0, 1500.0, 0.0], "radius": 360.0, "extent": 360.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 1", "position": [-5000.0, 0.0, 0.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 2", "position": [400.0, 5000.0, 0.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

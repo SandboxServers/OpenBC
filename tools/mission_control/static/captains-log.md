@@ -1279,3 +1279,24 @@ And there's news about the clock. On servers that change maps, the time left com
 > The clock was flown with original games through ten changes of map: with the script accepted, refused and already there.
 
 > Also from the lab: a shield that's shot down stays at about 10 percent on both servers, and further hits go through to the ship. Somebody who joins just then is told the right value. Three pairs of flights, all alike.
+
+## pr 280 | merged | 2026-12-31T07:36Z | Seventy-five new places
+= An owner can now open 21 systems from the single-player game to everybody: 75 more places to warp to, in one match. On such a server you have to accept our small script, or you can't play there. It's off unless the owner turns it on.
+
+If you've played the campaign, you know these stars. Biranu. Tezle. Riha. Omega Draconis. You went there once, alone, because the story sent you. Then the story moved on, and nobody has fought there since.
+
+Now you can go back, and bring company. The new systems stand in your warp menu beside all nine multiplayer maps, in the same match. The files have been on your disk since the day you installed the game. It just never loads them when you play with others.
+
+That's what the script is for, the same one we offer against the crash in long battles. A server asks your game, and your game asks you. Here, for once, a no has a price: you're disconnected, and your game says "Disconnected." without telling you why. Come back, and you're asked again. If you don't answer at all, you're let go after two minutes.
+
+We don't like turning people away at the door, so here's why we do. We let a game without the script into such a match, next to one that had it. In two of three tries, that game stopped for good. In the third, it showed a ship without a name.
+
+On every other server nothing changes. There you can say no, and you play anyway.
+
+The server knows these places too. It has the measured positions of their planets and suns, so you can be hit, lose your ship and get a new one there as on any other map.
+
+> When you join such a server, your game stands still once for about three seconds. It's loading all 21 systems. It hasn't crashed.
+
+> Flown with original games: three said no and were disconnected. Three said yes and warped eight times each, and arrived every time. One never answered, was let go, came back, said yes and flew.
+
+> What's missing is the furniture. Some of these systems have stations in the single-player game, and those aren't there yet.

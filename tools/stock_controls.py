@@ -620,6 +620,8 @@ def run(a):
         if not game.wait(lambda f: f[2] == "dialog" and f[3] == "pressed", patience):
             raise SystemExit(f"{name} did not press Cancel")
         game_clock.sleep(5)
+        game.window.update()
+        photograph(name.lower(), game, "refused")      # what the player is left with
         game.act("quit", 3)
         try:
             game.process.wait(20)
@@ -808,6 +810,7 @@ def run(a):
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
+                        *(["--all-systems"] if setup.get("all_systems") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]

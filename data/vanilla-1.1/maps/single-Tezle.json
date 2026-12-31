@@ -1,0 +1,9 @@
+{
+  "name": "Tezle2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-65000.0, 15000.0, 3000.0], "radius": 3000.0, "extent": 6060.9798, "atmosphere": 3000.0},
+    {"kind": "planet", "name": "Tezle 2", "position": [-908.9981689453125, -501.12237548828125, -214.939208984375], "radius": 125.0, "extent": 125.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon", "position": [-552.4650268554688, -1111.3170166015625, -965.7588500976562], "radius": 80.0, "extent": 80.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}
