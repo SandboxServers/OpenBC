@@ -95,7 +95,7 @@ static struct {
 bool bc_script_mission_on(void) { return g_m.on; }
 
 /* The ships nobody flies on each side, for a mission whose host picks them. */
-static struct { int count; u16 species[BC_SCRIPT_PICKED]; } g_picked[2];
+static struct { int count; u16 species[BC_SCRIPT_PICKED]; bool asked; } g_picked[2];
 /* On the original the list is used up by the first round, as its host picks anew in the menus. A
  * server has nobody there to pick, so each round gets them; 0 leaves the later ones without. */
 enum { SHIPS_EACH_ROUND = 1 };
@@ -106,6 +106,7 @@ bool bc_script_mission_pick(int side, const char *names, char *why, size_t room)
     const bool asked = names && names[0];
     if (!asked) names = USUAL[side];
     g_picked[side].count = 0;
+    g_picked[side].asked = asked;
     while (*names) {
         const size_t len = strcspn(names, ",");
         int idx = 0;
@@ -996,6 +997,8 @@ static void load_ship_list(void)
 {
     py_val list, fill, result;
     if (!py_import(g_m.vm, "Foundation", &list)) {
+        if (!strstr(py_error(g_m.vm), "No module named Foundation"))
+            LOG_WARN("script", "The mod's list of ships does not run here, so what it adds is missing: %s", py_error(g_m.vm));
         list = py_module(g_m.vm, "Foundation", &WINDOWS);
         py_keep(g_m.vm, "Foundation", list);
         return;
@@ -1133,6 +1136,8 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
+    if (!g_m.picks && (g_picked[0].asked || g_picked[1].asked))
+        LOG_WARN("script", "team1_ships and team2_ships are not used: %s makes its own ships", g_m.module);
     g_m.on = true;
     LOG_INFO("init", "The rules of this mission are run from the script %s", g_m.module);
     return true;
@@ -1289,9 +1294,18 @@ void bc_script_mission_ship(int slot)
     after_a_call();
 }
 
+static void hear(int slot, const u8 *payload, int len)
+{
+    stream said = { .len = len };
+    memcpy(said.data, payload, (size_t)len);
+    const py_val m = a_stream(g_m.vm, g_m.messages, &MESSAGE, &said);
+    happens("ET_NETWORK_MESSAGE_EVENT", (event){ .player = bc_player_id_of(&g_player_ids, slot),
+                                                 .message = py_host_id(m) });
+    after_a_call();
+}
+
 /* What a game with the mod says to its host in a mission with ships that were picked. */
 enum { SAYS_SIDE = 66, SAYS_CONDITION = 194, SAYS_SCRIPT = 196, SAYS_ALERT = 210, SAYS_TRACTOR = 215, SAYS_TARGET = 216 };
-static void hear(int slot, const u8 *payload, int len);
 
 bool bc_script_mission_said(int slot, const u8 *payload, int len)
 {
@@ -1312,15 +1326,6 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
 {
     if (!g_m.begun || len <= 0 || len > STREAM_ROOM || !has_time() || !may_ask(slot)) return;
     hear(slot, payload, len);
-}
-static void hear(int slot, const u8 *payload, int len)
-{
-    stream said = { .len = len };
-    memcpy(said.data, payload, (size_t)len);
-    const py_val m = a_stream(g_m.vm, g_m.messages, &MESSAGE, &said);
-    happens("ET_NETWORK_MESSAGE_EVENT", (event){ .player = bc_player_id_of(&g_player_ids, slot),
-                                                 .message = py_host_id(m) });
-    after_a_call();
 }
 
 /* Whom the script holds for the one who did it: ships nobody flies have the number of their side. */
