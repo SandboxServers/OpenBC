@@ -186,6 +186,8 @@ static void usage(const char *prog)
         "  --no-all-maps      Only the one map (default)\n"
         "  --all-systems      --all-maps and the single-player systems, for the players who\n"
         "                     take our file. Needs --torpedo-fix, which sends it\n"
+        "  --stations         With --all-systems: Starbase 12 and Vesuvi, their stations\n"
+        "                     the server's ships\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -303,6 +305,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--maps-shuffled", false },
     { "--all-maps", false },
     { "--all-systems", false },
+    { "--stations", false },
     { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
@@ -572,6 +575,7 @@ int main(int argc, char **argv)
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
+    g_stations       = g_server_cfg.stations;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
     const char *shot_record = g_server_cfg.shot_record;
     const char *shot_record_key = g_server_cfg.shot_record_key_file;
@@ -687,6 +691,8 @@ int main(int argc, char **argv)
             maps_shuffled = true;
         } else if (strcmp(argv[i], "--all-systems") == 0) {
             g_all_systems = true;
+        } else if (strcmp(argv[i], "--stations") == 0) {
+            g_stations = true;
         } else if (strcmp(argv[i], "--all-maps") == 0) {
             g_all_maps = true;
         } else if (strcmp(argv[i], "--no-all-maps") == 0) {
@@ -1175,6 +1181,12 @@ int main(int argc, char **argv)
                 bc_log_shutdown();
                 return 1;
             }
+            if (g_stations && g_all_systems &&
+                !bc_world_add(&g_world, data_path, BC_STATION_SYSTEMS, &damaged)) {
+                LOG_ERROR("init", "The stations' systems have no data, or damaged data");
+                bc_log_shutdown();
+                return 1;
+            }
             if (g_all_maps)
                 LOG_INFO("init", "With every map: %d places, %d bodies, %d nebulae",
                          g_world.place_count, g_world.body_count, g_world.nebula_count);
@@ -1226,6 +1238,12 @@ int main(int argc, char **argv)
     }
     /* With the systems the file is a condition: who has it not is not let in. */
     if (g_all_systems) g_required_parts |= BC_FIX_SYSTEMS;
+    if (g_stations && !g_all_systems) {
+        LOG_ERROR("init", "--stations: needs --all-systems");
+        bc_log_shutdown();
+        return 1;
+    }
+    if (g_stations) g_required_parts |= BC_FIX_STATIONS;
 
     if (g_all_maps) {
         const char *listed = maps_list ? maps_list : g_server_cfg.maps;
