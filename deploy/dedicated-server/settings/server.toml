@@ -1,0 +1,5 @@
+# Shared by every server here; the mode, name, port and seats are in compose.yaml.
+# See docs/reference/server-toml.md.
+[game]
+time_limit    = 20     # minutes a round
+restart_after = 30     # seconds until the next one
