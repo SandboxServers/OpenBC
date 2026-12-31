@@ -15,11 +15,17 @@
 
 ## Proof
 
-Shown by `packets`: A client's 1 per run, 21 bytes, the same bytes on both servers, passed on unchanged and reliably to the other player and not back to the sender. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. Scene controls, 3 tapped runs on each server, build 92db09c (tap, flown by ship sweeps, compared 2026-12-28).
+Shown by `packets`: A client's 1 per run, 21 bytes, the same bytes on both servers, passed on unchanged and reliably to the other player and not back to the sender. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. Scene controls, 3 tapped runs on each server, build 92db09c (tap, flown by ship sweeps, compared 2026-12-28). Renewed 30 December on main 48482009 from 6 recordings of each server flown on that build (scenes controls and cloakorder, 3 pairs each, two stock clients; message_audit.py, listing in packets-audit.txt): this message goes the same way on both. Held in our suite by tests/test_relay_shapes.c. To fly again after a change to how this message is passed on.
 
-A client's 1 per run, 21 bytes, the same bytes on both servers, passed on unchanged and reliably to the other player and not back to the sender. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. Scene controls, 3 tapped runs on each server, build 92db09c (tap, flown by ship sweeps, compared 2026-12-28).
+A client's 1 per run, 21 bytes, the same bytes on both servers, passed on unchanged and reliably to the other player and not back to the sender. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. Scene controls, 3 tapped runs on each server, build 92db09c (tap, flown by ship sweeps, compared 2026-12-28). Renewed 30 December on main 48482009 from 6 recordings of each server flown on that build (scenes controls and cloakorder, 3 pairs each, two stock clients; message_audit.py, listing in packets-audit.txt): this message goes the same way on both. Held in our suite by tests/test_relay_shapes.c. To fly again after a change to how this message is passed on.
 
 **Test or tool:** docs/protocol/protocol-reference.md
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-jw-48-1"></a>jw-48-1<br><a id="run-jw-48-2"></a>jw-48-2<br><a id="run-jw-48-3"></a>jw-48-3 | 2026-12-30 | packets | controls 2 d438f5d5 | original 1.1 dedicated server 81d884e1922c | 48482009 | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 
 ## What changed since
 
