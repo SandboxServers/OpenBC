@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import struct
 import sys
 import tempfile
 import time
@@ -11,6 +12,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 import mod_data                                                 # noqa: E402
+import nif                                                      # noqa: E402
 import script_reader                                            # noqa: E402
 from test_nif import GOOD as A_BOX, SIDES, mesh, node, shape    # noqa: E402
 from test_nif import model as nif_model                         # noqa: E402
@@ -519,6 +521,38 @@ def test_a_ship_has_the_hull_of_its_model():
         assert "ships/tower/hull.json" not in found, file
         assert "radius" not in found["ships/tower/ship.json"], file
         assert "from their models: 1 of 2" in report and why in report, (file, report)
+
+
+def test_a_ship_has_the_triangles_of_its_model():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    with tempfile.TemporaryDirectory() as folder:
+        game, out = os.path.join(folder, "game"), os.path.join(folder, "out")
+        write(game, {**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": A_BOX})
+        report = mod_data.make(game, out)
+        with open(os.path.join(out, "ships", "heron", "hull.model"), "rb") as f:
+            made_of = f.read()
+        assert not os.path.exists(os.path.join(out, "ships", "tower", "hull.model"))
+        assert "less exact" not in report, report
+    assert made_of[:8] == b"OBCHULL1"
+    points, triangles = struct.unpack_from("<2I", made_of, 8)
+    assert (points, triangles) == (8, 12), (points, triangles)      # a box, each corner once
+    assert len(made_of) == 16 + 12 * (points + triangles)
+    corners = set(struct.iter_unpack("<3f", made_of[16:16 + 12 * points]))
+    assert corners == {(x, y, z) for x in (-1, 1) for y in (-2, 2) for z in (-0.5, 0.5)}
+    assert max(max(t) for t in struct.iter_unpack("<3I", made_of[16 + 12 * points:])) == 7
+
+
+def test_a_model_the_server_has_no_room_for_is_said():
+    ship = model("Heron").replace('"HardpointFile"',
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+    room, nif.MOST_IN_MODEL = nif.MOST_IN_MODEL, 11
+    try:
+        report, found = made({**WRITTEN, "ships/Heron.py": ship, "../data/Heron.nif": A_BOX})
+    finally:
+        nif.MOST_IN_MODEL = room
+    assert "Heron: its model has more in it than the server takes" in report, report
+    assert "ships/heron/hull.json" in found
 
 
 def test_a_system_outside_the_hull_is_hurt_on_it():

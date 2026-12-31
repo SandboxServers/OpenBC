@@ -120,6 +120,7 @@ typedef struct {
 #define BC_HULL_MAX_CELLS (96 * 160 * 192)
 #define BC_SOLID_MAX_CELLS (1 << 18)
 #define BC_HULL_MAX_POINTS (1 << 17)
+struct bc_hull_model;
 typedef struct {
     bool      known;
     bc_vec3_t low, high;
@@ -141,6 +142,9 @@ typedef struct {
     int       solid_cells[3];
     f32       solid_cube;           /* the side of one */
     u8        solid[BC_SOLID_MAX_CELLS / 8];
+    /* The hull as its model has it, which shots meet instead of the grid (hull_model.h).
+     * Only a modded ship's; NULL if there is none. The registry gives it back. */
+    struct bc_hull_model *model;
 } bc_hull_shape_t;
 
 typedef struct {
