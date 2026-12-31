@@ -124,7 +124,7 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | `max_condition`, `normal_power`, `power_mode` | Strength, power draw and which battery it draws from. |
 | `part` | The number the game gives the system within its ship. |
 | `weapons` | For a weapon group with no weapons in it, what it is for. |
-| `position` | Where an engine pod or nacelle is. |
+| `position`, `damage_point`, `radius`, `disabled_pct`, `is_targetable`, `repair_complexity` | Of a pod or nacelle; of a weapon group only where a mod made it one that can be hit. |
 
 ## power.json
 

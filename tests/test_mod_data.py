@@ -411,6 +411,29 @@ def test_systems_get_their_own_settings_and_numbers():
         None, "torpedo_tube"]
 
 
+def test_a_group_that_can_be_hit_keeps_its_place():
+    """Some mods let a group of weapons be targeted, and the game then hurts it as any
+    system. One without a size is never touched, and one that is no target neither."""
+    place = "{0}.SetPosition(0.0, -0.25, 0.5)\n{0}.SetTargetable({1})\n{0}.SetRadius({2})\n"
+    files = dict(WRITTEN)
+    name = next(n for n in files if n.lower().endswith("heronhp.py"))
+    files[name] = files[name].replace(
+        "Veil = App.", place.format("Tow", 1, 0.25) + "Tow.SetDisabledPercentage(0.5)\n"
+        + place.format("Guns", 1, 0.0) + place.format("SmallGuns", 0, 0.25)
+        + place.format("Tubes", 1, 0.125) + "Veil = App.", 1)
+    _, found = made(files)
+    order = {e["name"]: e for e in found["ships/heron/serialization.json"]}
+    assert {n: e["radius"] for n, e in order.items() if "position" in e} == {
+        "Tow": 0.25, "Tubes": 0.125}, order
+    tow = order["Tow"]
+    assert (tow["position"], tow["disabled_pct"], tow["is_targetable"]) == (
+        [0.0, -0.25, 0.5], 0.5, True) and "repair_complexity" in tow
+    # It stays out of the systems: the server counts those and their weapons by number.
+    assert "Tow" not in {s["name"] for s in found["ships/heron/subsystems.json"]}
+    _, plain = made(WRITTEN)
+    assert not any("position" in e for e in plain["ships/heron/serialization.json"])
+
+
 def test_what_a_system_draws_and_from_where():
     """The shields' generator is told of without its power; it draws it all the same. Tractor
     beams draw from the backup battery first (1), a cloak from it alone (2)."""
@@ -555,9 +578,13 @@ def test_a_model_the_server_has_no_room_for_is_said():
     assert "ships/heron/hull.json" in found
 
 
+LEVEL = '\ndef LoadModel():\n\tpLODModel.AddLOD(pStats["FilenameHigh"], 10, 200.0, %s, 200, 900)\n'
+
+
 def test_a_system_outside_the_hull_is_hurt_on_it():
     ship = model("Heron").replace('"HardpointFile"',
-                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"')
+                                  '"FilenameHigh": "data/Heron.nif", "HardpointFile"'
+                                  ) + LEVEL % "15.0, 15.0"
     # every side of the box faces outwards, as the sides of a ship do
     closed = [s if i in (0, 1, 6, 7, 8, 9) else s[::-1] for i, s in enumerate(SIDES)]
     box = nif_model(node(1, 2), shape(2, 3), mesh(3, sides=closed))
@@ -570,6 +597,29 @@ def test_a_system_outside_the_hull_is_hurt_on_it():
     hull = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
     x, y, z = hull["damage_point"]          # the hull is at (0, 3, 4), over the box
     assert x == 0 and y < hull["position"][1] and z < 0.5, hull["damage_point"]
+    # With either size at 0 the game does not even open the voxel file: nothing is inside.
+    for sizes in ("15.0, 0.0", "0.0, 2.0"):
+        script = ship.replace("15.0, 15.0", sizes)
+        report, found = made({**game, "ships/Heron.py": script,
+                              "../data/Heron_vox.nif": b"no voxels"})
+        assert "Heron 1" in report and "Heron_vox" not in report, report
+        again = next(p for p in found["ships/heron/subsystems.json"] if p["name"] == "Hull")
+        assert again["damage_point"] == hull["damage_point"]
+
+
+def test_the_level_that_says_what_is_inside():
+    """The first one with both sizes; a line that is only a remark counts for nothing."""
+    line = '\tpLOD.AddLOD(pStats["%s"], 10, 9.0, %s, 200)\n'
+    with tempfile.TemporaryDirectory() as folder:
+        for text, level in ((line % ("FilenameHigh", "15.0, 15.0"), "FilenameHigh"),
+                            (line % ("FilenameHigh", "15.0, 0.0"), None),
+                            (line % ("FilenameHigh", "0.0, 0") + line % ("FilenameMed", "7, 7.5"),
+                             "FilenameMed"),
+                            ("#" + line % ("FilenameHigh", "15.0, 15.0"), None),
+                            (line % ("FilenameHigh", "1.2.3, 4"), None), ("", None)):
+            write(folder, {"ships/Heron.py": text})
+            assert mod_data.knows_inside(
+                os.path.join(folder, "scripts"), "Heron") == level, text
 
 
 def test_shapes_of_older_models_are_named():
