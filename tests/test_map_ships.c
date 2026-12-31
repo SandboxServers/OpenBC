@@ -391,9 +391,29 @@ TEST(a_players_own_copy_is_dropped_and_told_to_nobody)
     ASSERT_EQ_INT(0, waits(1, BC_OP_DESTROY_OBJ, 0, NULL));
     ASSERT(g_peers.peers[2].has_ship && g_peers.peers[FIRST + 1].has_ship);
 
+    /* The game has renamed it by then: two of one name can't be in one place. */
+    static const char *const SAID_AS[] = { "Far 1 - D1", "Far 1 - D12" };
+    int n;
+    for (int i = 0; i < 2; i++) {
+        forget();
+        n = bc_ship_build_create(&copy, cls, &copy, false, SAID_AS[i], "There", msg,
+                                 (int)sizeof(msg));
+        bc_handle_payload(2, msg, n);
+        ASSERT_EQ_INT(1, waits(2, BC_OP_DESTROY_OBJ, 1, &dropped));
+        ASSERT_EQ_INT(copy.object_id, dropped);
+        ASSERT_EQ_INT(0, waits(1, BC_OP_OBJ_CREATE, 0, NULL));
+    }
+    static const char *const OTHERS[] = { "Far 1 - D", "Far 1 - Dx", "Far 1 - ", "Far 1x",
+                                          "Far 1 - D1x", "Far" };
+    for (int i = 0; i < 6; i++) {
+        n = bc_ship_build_create(&copy, cls, &copy, false, OTHERS[i], "There", msg,
+                                 (int)sizeof(msg));
+        ASSERT(!bc_server_ships_built_twice(2, msg, n));
+    }
+
     /* Not one of the map's: another name, another place, or cut short. */
     forget();
-    int n = bc_ship_build_create(&copy, cls, &copy, false, "Far 3", "There", msg, (int)sizeof(msg));
+    n = bc_ship_build_create(&copy, cls, &copy, false, "Far 3", "There", msg, (int)sizeof(msg));
     ASSERT(!bc_server_ships_built_twice(2, msg, n));
     n = bc_ship_build_create(&copy, cls, &copy, false, "Far 1", "Here", msg, (int)sizeof(msg));
     ASSERT(!bc_server_ships_built_twice(2, msg, n));

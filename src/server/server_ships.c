@@ -309,6 +309,20 @@ static void map_ships_tick(f32 dt)
     }
 }
 
+/* Whether a player's game calls its copy by this name: as the map's script does, or, once
+ * the server's ship of that name has come in, with " - D" and a number after it. */
+static bool copy_of(const char *name, const char *said, int len)
+{
+    static const char MARK[] = " - D";
+    const int own = (int)strlen(name), mark = (int)sizeof(MARK) - 1;
+    if (len < own || memcmp(said, name, (size_t)own) != 0) return false;
+    if (len == own) return true;
+    if (len <= own + mark || memcmp(said + own, MARK, (size_t)mark) != 0) return false;
+    for (int i = own + mark; i < len; i++)
+        if (said[i] < '0' || said[i] > '9') return false;
+    return true;
+}
+
 bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
 {
     /* [02][seat][class:4][number:4][species][33 bytes][speed:f][name][region], as in
@@ -322,8 +336,7 @@ bool bc_server_ships_built_twice(int from, const u8 *payload, int len)
     for (int s = BC_BASE_SLOT + 1; s < bc_ship_slots(); s++) {
         const bc_map_ship_t *def = map_ship(s);
         if (!def || def->place != place || def->species != payload[SPECIES] ||
-            strlen(def->name) != (size_t)name_len ||
-            memcmp(def->name, payload + NAME + 1, (size_t)name_len) != 0) continue;
+            !copy_of(def->name, (const char *)payload + NAME + 1, name_len)) continue;
         i32 id;
         memcpy(&id, payload + NUMBER, sizeof(id));
         u8 msg[8];
