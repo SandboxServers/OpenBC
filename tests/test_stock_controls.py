@@ -902,7 +902,8 @@ def play(name):
             there.append(words[1])
         elif words[0] == "leave" and words[1] not in NUMBERS:
             pass
-        elif words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]:
+        elif (words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]) \
+                and words[-1] in NUMBERS:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
         for event in rule["events"]:

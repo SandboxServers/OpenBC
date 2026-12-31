@@ -1,5 +1,6 @@
 #include "test_util.h"
 #include "event_message.h"
+#include "openbc/script_order.h"
 #include "openbc/tick.h"
 #include "openbc/opcodes.h"
 #include "openbc/hull.h"
@@ -26,8 +27,10 @@
 
 #ifdef _WIN32
 #  include <direct.h>
+#  define make_dir(path) _mkdir(path)
 #else
 #  include <sys/stat.h>
+#  define make_dir(path) mkdir(path, 0755)
 #endif
 
 /*
@@ -794,7 +797,7 @@ TEST(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in)
         bc_handle_peer_disconnect(seat, false);
     }
     ASSERT(!twice);
-    ASSERT(in > 90 && in < BC_LAST_PLAYER_ID);
+    ASSERT(in > 80 && in < BC_FIRST_CALLER_ID);
     for (int i = 0; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].system_out);
     bc_handle_peer_disconnect(3, false);                    /* the last to wait goes */
     const bc_addr_t late = { .ip = 0x0400007F, .port = 9 };
@@ -3666,7 +3669,7 @@ static void a_watcher_and_a_leaver(void)
         p->state = PEER_IN_GAME;
         p->has_ship = true;
         p->spawn_len = 0;
-        bc_updates_player_ready(i, false);
+        bc_updates_player_ready(i);
     }
     bc_handle_peer_disconnect(1, false);
 }
@@ -4269,6 +4272,34 @@ TEST(captains_alone_wait_where_rounds_cannot_go_on)
 }
 
 /* Every map at once: the rounds go on, on no other map. */
+TEST(a_rotation_goes_without_a_map_that_is_not_fit)
+{
+    char why[128];
+    make_dir("test_rotation_data");
+    make_dir("test_rotation_data/maps");
+    for (int n = 1; n <= 3; n++) {
+        char path[64];
+        snprintf(path, sizeof(path), "test_rotation_data/maps/system-%d.json", n);
+        FILE *f = fopen(path, "w");
+        ASSERT(f != NULL);
+        fprintf(f, "{\"name\":\"Multi%d\",%s\"bodies\":[],\"nebulae\":[]}", n,
+                n == 2 ? "\"unfit\":\"another each time\"," : "");
+        fclose(f);
+    }
+    bc_rotation_data("test_rotation_data");
+    ASSERT(!bc_rotation_leaves_out(2));
+    ASSERT(bc_rotation_set("1,2,3", false, why, sizeof(why)));
+    ASSERT(bc_rotation_leaves_out(2) && !bc_rotation_leaves_out(1));
+    g_system_index = 1;
+    ASSERT_EQ_INT(3, bc_rotation_next());
+    ASSERT(!bc_rotation_queue(2));
+    ASSERT(bc_rotation_set("1,3,2", false, why, sizeof(why)) && bc_rotation_listed());
+    ASSERT(!bc_rotation_set("2", false, why, sizeof(why)));
+    ASSERT(strstr(why, "none of these maps is fit") && !bc_rotation_listed());
+    bc_rotation_set("", false, why, sizeof(why));
+    bc_rotation_data("");
+}
+
 TEST(captains_alone_with_every_map_end_rounds_too)
 {
     ASSERT(captains_alone_on_maps(""));
@@ -4602,7 +4633,63 @@ TEST(without_every_map_only_the_originals_two_seconds_hold)
     memset(&g_world, 0, sizeof(g_world));
 }
 
+/* The players' numbers in the score messages seat 2 is sent, in their order. */
+static int scores_sent(i32 *numbers, int most)
+{
+    bc_reliable_queue_t *q = &g_peers.peers[2].reliable_out;
+    bc_reliable_clear(q);
+    bc_send_late_join_state(2, true);
+    int n = 0;
+    for (const bc_reliable_entry_t *e = q->first; e && n < most; e = e->next) {
+        const u8 *msg = e->data + 5;
+        if (msg[0] != BC_MSG_SCORE) continue;
+        numbers[n++] = (i32)(msg[1] | msg[2] << 8 | msg[3] << 16 | (u32)msg[4] << 24);
+    }
+    bc_reliable_clear(q);
+    return n;
+}
+
+/* The order the original's script walks its dictionary in (JOIN-08): not the order of
+ * joining, and for players who left and came with higher numbers not simply backwards. */
+TEST(the_scores_go_in_the_order_of_the_originals_script)
+{
+    one_ship();
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    for (int i = 1; i <= 4; i++) {
+        bc_player_id_take(&g_player_ids, i, 0);             /* 2, 3, 4, 5 */
+        g_peers.peers[i].state = PEER_IN_GAME;
+    }
+    i32 got[8];
+    ASSERT_EQ(scores_sent(got, 8), 4);
+    ASSERT(got[0] == 5 && got[1] == 4 && got[2] == 3 && got[3] == 2);
+
+    g_peers.peers[3].state = g_peers.peers[4].state = PEER_EMPTY;
+    g_player_ids.of_slot[3] = g_player_ids.of_slot[4] = 0;
+    g_gone_scores[9].listed = true;                         /* one who has left */
+    ASSERT_EQ(scores_sent(got, 8), 3);
+    ASSERT(got[0] == 3 && got[1] == 2 && got[2] == 9);
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+
+    /* Sent so by original servers in recorded games. */
+    i32 two[] = { 2, 4 };
+    bc_script_score_order(two, 2);
+    ASSERT(two[0] == 2 && two[1] == 4);
+    i32 eight[] = { 2, 3, 4, 5, 6, 7, 8, 9 };
+    bc_script_score_order(eight, 8);
+    for (int i = 0; i < 8; i++) ASSERT_EQ(eight[i], 9 - i);
+    i32 seven[] = { 0, 2, 3, 4, 5, 6, 8 };
+    static const i32 walked[] = { 8, 6, 5, 4, 3, 2, 0 };
+    bc_script_score_order(seven, 7);
+    ASSERT(memcmp(seven, walked, sizeof(walked)) == 0);
+
+    i32 teams[2] = { 0, 1 };
+    bc_script_score_order(teams, 2);
+    ASSERT(teams[0] == 1 && teams[1] == 0);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(the_scores_go_in_the_order_of_the_originals_script);
     RUN(a_new_round_waits_for_a_ship_in_warp);
     RUN(a_captain_in_warp_holds_up_no_round);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
@@ -4733,6 +4820,7 @@ TEST_MAIN_BEGIN()
     RUN(captains_alone_rounds_and_maps_go_on);
     RUN(captains_alone_wait_where_rounds_cannot_go_on);
     RUN(captains_alone_with_every_map_end_rounds_too);
+    RUN(a_rotation_goes_without_a_map_that_is_not_fit);
     RUN(a_frag_limit_among_captains_ends_the_round_only_where_rounds_go_on);
     RUN(many_empty_hours_leave_the_game_clock_small_and_rounds_on_time);
     RUN(somebody_joins_the_captains_at_any_point_of_a_round);

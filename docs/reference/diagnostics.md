@@ -49,6 +49,8 @@ log.
 | `Failed to load ship registry: ...` | init | The ship data can't be loaded. | Check the folder. See [Profile metadata](profile-format.md). |
 | `No data for map` | init | The star system's map is missing. Ships and shots pass through what's on it. | Use a data folder with `maps/`. |
 | `The data of map ... is damaged or more than the server takes: ...` | init | The map's file can't be used, and the server doesn't start. | Choose another map with `--system`, or make the data again. |
+| `Map ... is not fit for multiplayer: ...` | init | The data says that this map can't be the same for all players; the text gives the reason. The server doesn't start on it. | Choose another map with `--system`. |
+| `Map ... is left out, it is not fit for multiplayer: ...` | init | The same for a map from the list or from `--all-maps`. The other maps are played. | Nothing. |
 | `There is no map ...` | init | No stock system has that number and the data has no map for it. | Correct `--system`. |
 | `Cannot play ...: ...` | (none) | The server knows nothing usable about the mission; the text gives the reason. | Choose another mission with `-m`, or data that has it; see `report.txt` of `tools/mod_data.py`. |
 | `This mission has no score limit: ...` | init | A starbase mission counts the defenders' kills, not points. | Nothing. |

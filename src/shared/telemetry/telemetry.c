@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
+#  include <sys/stat.h>
 #  include <sys/statvfs.h>
 #endif
 #include <time.h>
@@ -95,7 +96,7 @@ static u64    g_root_pending;
 static struct { u64 trace, seq; } g_roots[ROOTS];
 static int    g_shot_slot = -1;
 static u32    g_shot_ship;
-#define SLOTS 32
+#define SLOTS 96                /* past every ship there can be */
 static u32    g_ship_of[SLOTS], g_next_ship, g_next_shot, g_shot;
 static char   g_tags[512];
 
@@ -118,6 +119,8 @@ static ZSTD_CCtx *g_zstd;       /* the sender's, used again for every batch */
 static bool g_file_broken;      /* nothing more goes to it: see deliver */
 static char g_file_path[512];
 static u64  g_keep_free;        /* bytes the file's disk is left with */
+static u64  g_file_most;        /* bytes the file may grow to, 0 = no limit */
+static u64  g_file_size;        /* what it holds: what was there and what was added */
 /* For a store: where rows go while it does not answer (OPENBC_TELEMETRY_SPOOL). Its name
  * is in g_file_path, and the two above count for it as for a file. */
 static FILE *g_spool;
@@ -730,6 +733,19 @@ static u64 room_for_file(void)
 #endif
 }
 
+/* What a file holds already; nothing if there is none. */
+static u64 size_of(const char *path)
+{
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA file;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &file)) return 0;
+    return (u64)file.nFileSizeHigh << 32 | file.nFileSizeLow;
+#else
+    struct stat file;
+    return stat(path, &file) == 0 ? (u64)file.st_size : 0;
+#endif
+}
+
 /* What the sender has to say, on its own thread and to stderr. Not through bc_log(): that
  * is the telling thread's, which a full pipe or a slow disk would then stop for the sake of
  * telemetry, and its file is closed under a sender that is still running. */
@@ -752,6 +768,17 @@ static bool broken(void)
     return false;
 }
 
+/* Whether the file may take this many bytes more; said once if not. */
+static bool within_size(size_t more)
+{
+    if (!g_file_most || g_file_size + more <= g_file_most) return true;
+    g_file_broken = true;
+    say("TELEMETRY STOPPED: %s has reached %llu MB, the most it may grow to "
+        "(OPENBC_TELEMETRY_MAX_MB, 0 for no limit); nothing is deleted", g_file_path,
+        (unsigned long long)(g_file_most >> 20));
+    return false;
+}
+
 static bool write_batch(FILE *f, const buf_t *b, bool packed)
 {
     if (g_file_broken) return false;
@@ -762,13 +789,17 @@ static bool write_batch(FILE *f, const buf_t *b, bool packed)
         return false;
     }
     if (!packed) {
+        if (!within_size(b->len)) return false;
         bool ok = fwrite(b->data, 1, b->len, f) == b->len;
+        g_file_size += b->len;
         return fflush(f) == 0 && ok;
     }
     size_t len = 0;
     const char *frame = pack(b, &len);
     if (!frame) return broken();
+    if (!within_size(len)) return false;
     bool ok = fwrite(frame, 1, len, f) == len;
+    g_file_size += len;
     if (fflush(f) == 0 && ok) return true;
     return broken();
 }
@@ -791,6 +822,7 @@ static bool spool(const buf_t *b)
     if (g_file || !g_file_path[0]) return false;
     if (!g_spool && !g_file_broken) {
         if (!may_add_frames(g_file_path)) return broken();
+        g_file_size = size_of(g_file_path);
         g_spool = fopen(g_file_path, "ab");
     }
     if (!g_spool || !write_batch(g_spool, b, true)) return false;
@@ -977,6 +1009,9 @@ static bool open_sink(const char *sink)
     atomic_store(&g_silent_since, 0);
     const char *floor_mb = getenv("OPENBC_TELEMETRY_KEEP_FREE_MB");
     g_keep_free = (u64)(floor_mb ? strtoull(floor_mb, NULL, 10) : 1024u) << 20;
+    const char *most_mb = getenv("OPENBC_TELEMETRY_MAX_MB");
+    g_file_most = (u64)(most_mb && most_mb[0] ? strtoull(most_mb, NULL, 10) : 4096u) << 20;
+    g_file_size = 0;
     if (strncmp(sink, "file:", 5) == 0) {
         const size_t n = strlen(sink);
         /* .lz4: runners from before zstd; the loader tells a file by its content. */
@@ -987,6 +1022,7 @@ static bool open_sink(const char *sink)
                       sink + 5);
             return false;
         }
+        g_file_size = size_of(sink + 5);
         g_file = fopen(sink + 5, "ab");
         if (!g_file) LOG_ERROR("telemetry", "Cannot write %s", sink + 5);
         return g_file != NULL;

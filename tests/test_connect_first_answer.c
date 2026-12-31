@@ -81,7 +81,33 @@ TEST(unfinished_seats_are_counted_per_address)
     ASSERT_EQ_INT(0, bc_unfinished_from_addr(&mgr, 0x04040404u));
 }
 
+/* With a mod the game reads the mod's scripts as it joins and may say nothing while it
+ * does: it has 60 s, for the answer and for silence alike, and only until it has answered. */
+TEST(with_a_mod_the_first_answer_has_longer)
+{
+    bc_peer_t p;
+    memset(&p, 0, sizeof(p));
+    p.state          = PEER_CHECKSUMMING;
+    p.join_start     = NOW - 40000u;
+    ASSERT_EQ_INT(1, (int)bc_peer_first_answer_overdue(&p, NOW));
+    ASSERT_EQ_INT(BC_SILENCE_LIMIT_MS, (int)bc_peer_silence_limit_ms(&p));
+
+    bc_first_answer_ms = BC_FIRST_ANSWER_MODDED_MS;
+    ASSERT_EQ_INT(0, (int)bc_peer_first_answer_overdue(&p, NOW));
+    ASSERT_EQ_INT(60000, (int)bc_peer_silence_limit_ms(&p));
+    p.join_start = NOW - 61000u;
+    ASSERT_EQ_INT(1, (int)bc_peer_first_answer_overdue(&p, NOW));
+
+    p.checksum_round = 1;
+    ASSERT_EQ_INT(BC_SILENCE_LIMIT_MS, (int)bc_peer_silence_limit_ms(&p));
+    p.checksum_round = 0;
+    p.state = PEER_IN_GAME;
+    ASSERT_EQ_INT(BC_SILENCE_LIMIT_MS, (int)bc_peer_silence_limit_ms(&p));
+    bc_first_answer_ms = BC_FIRST_ANSWER_MS;
+}
+
 TEST_MAIN_BEGIN()
+    RUN(with_a_mod_the_first_answer_has_longer);
     RUN(no_first_answer_in_time_is_overdue);
     RUN(within_the_deadline_is_not_overdue);
     RUN(a_peer_that_has_answered_is_left_alone);

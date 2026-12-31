@@ -12,13 +12,26 @@ bool bc_peer_join_overdue(const bc_peer_t *p, u32 now_ms)
     return (i32)(now_ms - p->join_start) > BC_JOIN_LIMIT_MS;
 }
 
+u32 bc_first_answer_ms = BC_FIRST_ANSWER_MS;
+
+/* A later state means a round has validated. */
+static bool no_answer_yet(const bc_peer_t *p)
+{
+    return p->state == PEER_CHECKSUMMING && p->checksum_round == 0;
+}
+
+u32 bc_peer_silence_limit_ms(const bc_peer_t *p)
+{
+    return no_answer_yet(p) && bc_first_answer_ms > BC_SILENCE_LIMIT_MS
+         ? bc_first_answer_ms : BC_SILENCE_LIMIT_MS;
+}
+
 bool bc_peer_first_answer_overdue(const bc_peer_t *p, u32 now_ms)
 {
     if (p->captain) return false;
-    if (p->state != PEER_CHECKSUMMING) return false;  /* a later state means a round validated */
-    if (p->checksum_round > 0) return false;           /* the first round has validated */
+    if (!no_answer_yet(p)) return false;
     /* Signed: join_start may be a touch newer than now_ms (read in bc_waiting_tick). */
-    return (i32)(now_ms - p->join_start) > BC_FIRST_ANSWER_MS;
+    return (i32)(now_ms - p->join_start) > (i32)bc_first_answer_ms;
 }
 
 int bc_unfinished_from_addr(const bc_peer_mgr_t *mgr, u32 ip)

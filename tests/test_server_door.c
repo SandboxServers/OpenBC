@@ -188,6 +188,7 @@ static bool open_server(int seats)
                (unsigned)SD_PORT);
         return false;
     }
+    bc_door_forget_callers();
     bc_peers_init(&g_peers);
     g_peers.peers[0].state = PEER_LOBBY;
     g_peers.count = 1;
@@ -516,6 +517,23 @@ static bool sent_away(u8 key)
     return seat >= 0 && g_peers.peers[seat].state == PEER_REFUSED;
 }
 
+/* The number a guest was given with the answer to its connect, 0 if it was not. */
+static int number_given(const got_t *got)
+{
+    const int i = find_type(got, BC_TRANSPORT_CONNECT);
+    return i < 0 || got->m[i].len < 4 ? 0 : got->m[i].body[3];
+}
+
+/* Told "server full" under that number. */
+static bool told_full(guest_t *g, int number)
+{
+    static got_t got;
+    hear(g, &got);
+    const int i = find_type(&got, BC_TRANSPORT_BOOT);
+    return i >= 0 && got.m[i].len == 5 && got.m[i].body[3] == BC_BOOT_SERVER_FULL &&
+           got.m[i].body[4] == number;
+}
+
 /* A game that crashed comes back from the same computer with a new port and key, under
  * its name, to a server full with its own old seat. */
 TEST(a_silent_seat_is_given_to_its_owner_coming_back)
@@ -529,11 +547,11 @@ TEST(a_silent_seat_is_given_to_its_owner_coming_back)
     ask_in(&b, 2);                      /* not silent long enough: full */
     CHECK(seat_of_key(1) >= 0 && seat_of_key(2) < 0);
     silent_for(seat_of_key(1), BC_REPLACE_SILENT_MS + 1);
-    ask_in(&c, 3);                      /* seated beyond the limit, to be named */
-    CHECK(seat_of_key(1) >= 0 && seat_of_key(3) >= 0 && people() == 2);
+    ask_in(&c, 3);                      /* asked its name, without a seat */
+    CHECK(seat_of_key(1) >= 0 && seat_of_key(3) < 0 && people() == 1);
     name_in(&c, "Beta");
     CHECK(seat_of_key(1) < 0 && people() == 1);
-    CHECK(seat_of_key(3) >= 0 && !sent_away(3) && !g_peers.peers[seat_of_key(3)].one_over);
+    CHECK(seat_of_key(3) >= 0 && !sent_away(3));
     CHECK(strcmp(g_peers.peers[seat_of_key(3)].name, "Beta") == 0);     /* no number */
 done:
     bc_socket_close(&a.sock);
@@ -546,6 +564,7 @@ done:
  * and a full server sends them away. Likewise who gives no name. */
 TEST(another_name_puts_nobody_out)
 {
+    static got_t got;
     guest_t a, b, c;
     ASSERT(open_server(1));
     ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c));
@@ -553,20 +572,115 @@ TEST(another_name_puts_nobody_out)
     name_in(&a, "Beta");
     silent_for(seat_of_key(1), 30000);
     ask_in(&b, 2);
+    hear(&b, &got);
+    int number = number_given(&got);
+    CHECK(number >= BC_FIRST_CALLER_ID);
     name_in(&b, "Gamma");
-    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(2));
-    bc_peers_remove(&g_peers, seat_of_key(2));
+    CHECK(told_full(&b, number));
+    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && seat_of_key(2) < 0);
     ask_in(&c, 3);
-    name_in(&c, "");
-    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(3));
-    bc_peers_remove(&g_peers, seat_of_key(3));
-    ask_in(&b, 4);
-    name_in(&b, "beta");    /* other capitals: a kept score would not be theirs either */
-    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && sent_away(4));
+    hear(&c, &got);
+    number = number_given(&got);
+    name_in(&c, "beta");    /* other capitals: a kept score would not be theirs either */
+    CHECK(told_full(&c, number));
+    CHECK(seat_of_key(1) >= 0 && !sent_away(1) && people() == 1);
 done:
     bc_socket_close(&a.sock);
     bc_socket_close(&b.sock);
     bc_socket_close(&c.sock);
+    close_server();
+}
+
+/* Asked at the door: a number and nothing else. No seat, no file check, and the others
+ * hear nothing; with the name, the join goes on as any other. */
+TEST(a_caller_gets_a_number_and_nothing_else_until_it_is_named)
+{
+    static got_t got;
+    guest_t a, b;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    silent_for(seat_of_key(1), 30000);
+    hear(&a, &got);
+    ask_in(&b, 2);
+    hear(&b, &got);
+    const int number = number_given(&got);
+    CHECK(number >= BC_FIRST_CALLER_ID);
+    CHECK(find_type(&got, BC_TRANSPORT_RELIABLE) < 0);
+    CHECK(find_type(&got, BC_TRANSPORT_BOOT) < 0);
+    CHECK(seat_of_key(2) < 0 && people() == 1);
+    CHECK(from_server(&a, (u8[64]){ 0 }, 64) <= 0);
+    ask_in(&b, 2);                      /* asked again, as a game does */
+    hear(&b, &got);
+    CHECK(seat_of_key(2) < 0 && find_type(&got, BC_TRANSPORT_BOOT) < 0);
+    name_in(&b, "Beta");
+    hear(&b, &got);
+    const int seat = seat_of_key(2);
+    CHECK(seat >= 0 && seat_of_key(1) < 0 && people() == 1);
+    CHECK(bc_player_id_of(&g_player_ids, seat) == number);
+    CHECK(g_peers.peers[seat].state == PEER_CHECKSUMMING);
+    CHECK(strcmp(g_peers.peers[seat].name, "Beta") == 0);
+    const int asked = find_type(&got, BC_TRANSPORT_RELIABLE);
+    CHECK(asked >= 0 && got.m[asked].body[0] == BC_OP_CHECKSUM_REQ);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+TEST(a_caller_that_says_no_name_is_told_full_within_seconds)
+{
+    static got_t got;
+    guest_t a, b;
+    ASSERT(open_server(1));
+    ASSERT(open_guest(&a) && open_guest(&b));
+    ask_in(&a, 1);
+    name_in(&a, "Beta");
+    silent_for(seat_of_key(1), 30000);
+    ask_in(&b, 2);
+    hear(&b, &got);
+    const int number = number_given(&got);
+    bc_door_tick(bc_ms_now() + 1500);
+    CHECK(!g_player_ids.resting[number] && g_player_ids.held[number]);
+    bc_door_tick(bc_ms_now() + 2500);
+    CHECK(told_full(&b, number));
+    CHECK(!g_player_ids.held[number] && seat_of_key(1) >= 0);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    close_server();
+}
+
+/* Two games lost behind one address: one is asked at a time, and both get back. */
+TEST(two_lost_at_once_both_get_their_seats)
+{
+    static got_t got;
+    guest_t a, b, c, d;
+    ASSERT(open_server(2));
+    ASSERT(open_guest(&a) && open_guest(&b) && open_guest(&c) && open_guest(&d));
+    ask_in(&a, 1);
+    name_in(&a, "Alpha");
+    ask_in(&b, 2);
+    name_in(&b, "Beta");
+    silent_for(seat_of_key(1), 30000);
+    silent_for(seat_of_key(2), 30000);
+    ask_in(&c, 3);
+    ask_in(&d, 4);                      /* waits its turn: told nothing */
+    CHECK(from_server(&d, (u8[64]){ 0 }, 64) <= 0);
+    name_in(&c, "Beta");
+    CHECK(seat_of_key(3) >= 0 && seat_of_key(2) < 0 && seat_of_key(1) >= 0);
+    Sleep(2100);                        /* somebody has just left that address */
+    ask_in(&d, 4);                      /* a game asks every second */
+    hear(&d, &got);
+    CHECK(number_given(&got) >= BC_FIRST_CALLER_ID);
+    name_in(&d, "Alpha");
+    CHECK(seat_of_key(4) >= 0 && seat_of_key(1) < 0 && people() == 2);
+done:
+    bc_socket_close(&a.sock);
+    bc_socket_close(&b.sock);
+    bc_socket_close(&c.sock);
+    bc_socket_close(&d.sock);
     close_server();
 }
 
@@ -673,6 +787,18 @@ static bool asks_as_beta(int limit, int differs, bool *seated, bool *stays)
     if (differs == 2) said ^= 0x01000000u;          /* another stated address */
     if (differs == 3) key = p->connect_key;         /* the same game's key */
     bc_handle_connect_said(&from, key, false, said);
+    /* On a full server it is asked its name first, without a seat. */
+    if (bc_peers_find(&g_peers, &from) < 0) {
+        static const u8 says[] = { 0xC0, 1, 0, BC_FIRST_CALLER_ID, 127, 0, 0, 1,
+                                   'B', 0, 'e', 0, 't', 0, 'a', 0, 0, 0 };
+        static bc_packet_t pkt;
+        memset(&pkt, 0, sizeof(pkt));
+        pkt.msg_count = 1;
+        pkt.msgs[0].type = BC_TRANSPORT_KEEPALIVE;
+        pkt.msgs[0].payload = (u8 *)says;
+        pkt.msgs[0].payload_len = (int)sizeof(says);
+        bc_door_caller(&from, &pkt);
+    }
     const int slot = bc_peers_find(&g_peers, &from);
     *seated = slot >= 0;
     if (slot >= 0) {
@@ -1615,6 +1741,9 @@ TEST_MAIN_BEGIN()
     RUN(another_name_puts_nobody_out);
     RUN(a_living_player_behind_the_same_address_stays);
     RUN(of_two_silent_seats_the_one_of_that_name_goes);
+    RUN(a_caller_gets_a_number_and_nothing_else_until_it_is_named);
+    RUN(a_caller_that_says_no_name_is_told_full_within_seconds);
+    RUN(two_lost_at_once_both_get_their_seats);
     RUN(a_late_player_stays_until_15_seconds_and_harms_nobody_after);
     RUN(another_sender_address_or_the_same_key_puts_nobody_out);
     RUN(the_returner_keeps_the_score_and_others_keep_theirs);
