@@ -396,6 +396,24 @@
       {"do": "restart", "watch": 25, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]}
     ]
   }],
+  "wavedefense": [{
+    "version": 1,
+    "about": "Wave Defense of BC Remastered as two defenders see it: which ships come, when and where, what they do, what the players are told, the starbase's end. For games with that mod only. Not graded: a first look at the original.",
+    "setup": {"mission": "Mission6", "map": 3, "Alpha": {"apart": 10, "ship": 17, "team": 1}, "Beta": {"apart": 10, "ship": 17, "team": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 60, "answer": "ordered", "look": "gear hurt lost scores players messages", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "gear hurt lost scores players", "events": ["Beta here"]},
+      {"do": "place 700 100 100", "watch": 5, "answer": "done", "look": "place lost", "events": []},
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
+      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost scores players", "events": ["Beta here"]},
+      {"do": "host hull Starbase 100", "watch": 60, "answer": "done", "look": "hurt lost scores messages round", "events": []}
+    ]
+  }],
   "outpostwhole": [{
     "version": 1,
     "about": "The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with BC Remastered only. Not graded.",
