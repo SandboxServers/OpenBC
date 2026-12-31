@@ -182,7 +182,10 @@ In order of weight:
   does it. It keeps a check at `In progress`.
 - Run the original against itself first: its own scatter sets the tolerance.
   `stock_controls.py --compare ORIGINAL OURS --scatter ORIGINAL2 ORIGINAL3` does that.
-  What each scene does, must bring about and may differ by is in [scenes.json](scenes.json).
+  What each scene does, must bring about and may differ by is in [scenes.json](scenes.json),
+  and for newer scenes in a file each, `scenes/<name>.json`, holding the list of its versions.
+  A new scene gets such a file, so that two branches do not collide; `check` reports a name
+  that is in both.
   `make test-lab` tests the tools themselves.
 - The event has to have happened. Two runs in which nothing was hit, nobody died or the
   round never ended prove nothing, however alike they are.
