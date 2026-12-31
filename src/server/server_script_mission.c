@@ -148,7 +148,7 @@ static bc_script_ship_t *new_ship(int slot)
     const bc_peer_t *p = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
     bc_script_ship_t *s = cls ? bc_script_ship_in(slot) : NULL;
-    if (s) s->state = FREE;                         /* it has another now */
+    if (s) s->state = LEAVING;                      /* it has another now */
     s = cls ? bc_script_ship_new() : NULL;
     if (!s) return NULL;
     s->id = p->ship.object_id;
@@ -472,7 +472,7 @@ FN(game_delete)
     if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
         bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
-    s->state = FREE;
+    s->state = g_m.begun ? LEAVING : FREE;          /* and see after_a_call() */
     return py_none();
 }
 FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
@@ -876,9 +876,14 @@ static bool may_ask(int slot)
 /* A ship's making is an event that waits until the call that made it is over, and nobody
  * hears of the ship before it has its place. A player's waits, too, until that player may
  * start the script again; what happens to the ship meanwhile is told all the same. */
+static void let_go_who_leaves(void)
+{
+    for (int i = 0; i < MANY_SHIPS; i++) if (g_script_ships[i].state == LEAVING) lets_go(&g_script_ships[i]);
+}
 static void after_a_call(void)
 {
     int kept = 0;
+    let_go_who_leaves();
     for (int i = 0; i < g_m.created_count; i++) {
         const i32 id = g_m.created[i];
         const bc_script_ship_t *s = bc_script_ship_by_id(id);
@@ -894,6 +899,7 @@ static void after_a_call(void)
     g_m.created_count = kept;
     bc_script_events_deliver();
     bc_script_orders_settle();
+    let_go_who_leaves();
     g_m.tick_steps += bc_script_events_steps();
     bc_server_ships_tell_new();
 }
@@ -1171,6 +1177,7 @@ void bc_script_mission_left(i32 player)
 void bc_script_mission_ship(int slot)
 {
     if (!g_m.begun) return;
+    bc_script_mission_took_away(slot);              /* the one before it; most are gone already */
     if (!new_ship(slot)) LOG_WARN("script", "slot=%d: the mission's script cannot be told of this ship", slot);
     after_a_call();
 }

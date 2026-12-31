@@ -60,6 +60,10 @@ void         bc_orders_free(bc_orders_t *o);
 i32  bc_order_make(bc_orders_t *o, bc_order_kind_t kind, i32 owner);
 i32  bc_condition_make(bc_orders_t *o, i32 owner);
 void bc_orders_forget(bc_orders_t *o, i32 owner);
+/* Somebody but an order has it too, or no longer: it goes with the last who does. One nobody
+ * ever had stays, as in the game, until it is dropped. */
+void bc_condition_used(bc_orders_t *o, i32 id, bool more);
+void bc_condition_drop(bc_orders_t *o, i32 id);
 
 bc_order_kind_t bc_order_kind(const bc_orders_t *o, i32 id);       /* NONE: there is no such */
 i32  bc_order_owner(const bc_orders_t *o, i32 id);
