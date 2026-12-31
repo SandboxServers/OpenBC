@@ -419,6 +419,59 @@ TEST(a_bot_never_loses_its_own_place)
     ASSERT(isfinite(s.st.pos.x) && isfinite(s.st.pos.y) && isfinite(s.st.pos.z));
 }
 
+/* The layouts written from the wire notes, and those a mod's ships get from their data. */
+TEST(a_ships_data_says_how_it_tells_its_health)
+{
+    ASSERT(load_ships());
+    int same = 0;
+    for (int i = 0; i < g_reg.ship_count; i++) {
+        const bc_ship_class_t *cls = &g_reg.ships[i];
+        const char *noted = rc_layout((u8)cls->species_id);
+        char layout[2 * BC_SS_MAX_ENTRIES + 1];
+        if (!noted) continue;
+        ASSERT(bot_health_layout(cls, layout, sizeof(layout)));
+        if (strcmp(layout, noted) != 0) printf("%s: %s, noted %s\n", cls->name, layout, noted);
+        ASSERT(strcmp(layout, noted) == 0);
+        same++;
+        ASSERT(!bot_health_layout(cls, layout, strlen(noted)));     /* no room for its end */
+    }
+    ASSERT(same >= 15);
+    char none[8];
+    ASSERT(!bot_health_layout(NULL, none, sizeof(none)));
+}
+
+/* A hull, and a group with more parts than any stock ship has. */
+static const char *many_parts(u8 species) { (void)species; return "B0B@S0"; }    /* '0' + 16 */
+
+TEST(a_mods_ship_with_many_parts_is_read)
+{
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 spawn[256], msg[64] = { 0x1C, 0xFF, 0xFF, 0xFF, 0x3F, 0, 0, 0, 0, 0x20, 0 };
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 6);
+    memset(&w, 0, sizeof(w));
+    memset(&s, 0, sizeof(s));
+    w.layout = many_parts;
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Bot", "Multi1", spawn, sizeof(spawn));
+    ASSERT(len > 0);
+    rc_on_message(&w, spawn, len);
+    int n = 11;
+    msg[n++] = 200;                                     /* the hull */
+    for (int i = 0; i < 17; i++) msg[n++] = (u8)(100 + i);     /* the group and its parts */
+    rc_on_message(&w, msg, n);
+    ASSERT_EQ_INT(0, w.malformed);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(0));
+    ASSERT(seen && seen->entry_seen[1] && !seen->entry_seen[2]);
+    ASSERT_EQ_INT(200, seen->entry_cond[0][0]);
+    ASSERT_EQ_INT(100, seen->entry_cond[1][0]);
+    ASSERT_EQ_INT(116, seen->entry_cond[1][16]);
+    rc_on_message(&w, msg, n - 1);                      /* one part short */
+    ASSERT_EQ_INT(1, w.malformed);
+}
+
 TEST(cloak_and_health_in_one_update)
 {
     static const u8 msg[] = {
@@ -3239,6 +3292,8 @@ TEST_MAIN_BEGIN()
     RUN(every_ship_spawns_as_from_a_stock_client);
     RUN(a_ship_under_way_is_read_at_its_speed);
     RUN(a_bot_never_loses_its_own_place);
+    RUN(a_ships_data_says_how_it_tells_its_health);
+    RUN(a_mods_ship_with_many_parts_is_read);
     RUN(cloak_and_health_in_one_update);
     RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);
