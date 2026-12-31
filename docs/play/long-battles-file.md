@@ -51,8 +51,9 @@ good in two runs of three. The third showed a ship without a name.
 On a server with stations, you can dock at Starbase 12 to be repaired and restocked. It's the single-player game's own
 docking.
 
-*Flown with two stock games. Not yet tried: your ship destroyed or the round ending while you dock, a destroyed station,
-damaged engines, and two ships docking at once. What this section says about those comes from reading the code.*
+*Flown with stock games: docking, being refused under fire, your ship destroyed or the round ending while you dock, a
+destroyed station, damaged side impulse engines, two ships at once, and a poor connection. Not yet flown: computer captains
+holding fire.*
 
 1. Choose Starbase 12 under **Set Course** and go there.
 2. At the helm menu, choose **Dock**. You don't need to be near the station or on a certain side.
@@ -70,18 +71,25 @@ on your own screen while it's inside.
 Your crew isn't restored.
 
 **You aren't repaired while you're under fire.** If your hull, a system or a shield was hurt, or you fired, in the 10
-seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Your torpedoes
-are still filled. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the
+seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Graff still
+greets you, your torpedoes are still filled, and you leave unrepaired. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the
 repair happens, the chat says `Starbase 12: your ship is repaired`.
 
 The station fires back at a ship that has shot at it, also one that wants to dock. You aren't repaired until 10 seconds
 after its last hit.
 
+[Computer captains](../how-it-works/bots.md#captains-the-server-runs-itself), where the host runs them, can shoot at you
+while you fly in. From the moment you're at the dock, they leave your ship alone if it hasn't been hit and you haven't
+fired for 10 seconds, until you leave or fire, for at most 90 seconds a visit. Other players can always fire.
+
+If your ship is destroyed, or the round ends, while you dock, your next ship starts as usual and can dock again.
+
 Other players see your ship jump, fly in and fly out, and their displays show it whole again. Holes in your hull stay on
 their screens until your next ship. Someone who joins later doesn't see them.
 
 Two ships can dock at once, and ships don't collide at the dock. The station belongs to no side. If it's destroyed, it
-repairs nobody until the next round.
+repairs nobody until the next round. If that happens just before you choose **Dock**, you still get the docking flight
+and your torpedoes, but no repair.
 
 If your game has an older copy of the file, take the new one and restart your game once.
 
