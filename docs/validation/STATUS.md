@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**80 of 347 checks are closed.** 1257 runs are on record.
+**80 of 347 checks are closed.** 1266 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 36 |  | 16 | 11 |  | 3 |  |  | 6 |
 | M2 World consistency | 102 | 4 | 57 | 1 | 30 |  |  | 10 |  |
-| M3 Ship simulation | 38 | 3 | 32 | 2 |  |  |  | 1 |  |
+| M3 Ship simulation | 38 | 2 | 33 | 2 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 58 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 30 | 7 |  |  |  |  |  |  |
-| **All** | **347** | **57** | **205** | **17** | **42** | **4** | **1** | **13** | **8** |
+| **All** | **347** | **56** | **206** | **17** | **42** | **4** | **1** | **13** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -177,6 +177,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SENSE-04 | Cycle nearest, next, previous, friendly, hostile, clear and switch while holding fire | Scene targetkeys 1, three pairs (fights-sweeps tk1 to tk3, build 22db5c8e, three clients, team game, enemy 300 and friend 600 ahead): next, previous, nearest, clear, naming a ship, switching with phasers held: Alpha's target the same after every key. Updates counted from Alpha's packets: 2.0 a second about the ship at 300, 1.1 about the one at 600, targeted or not, though IsUpdateDue reads as if the target got the full rate (inferred: the host is not told the target). Ours spaces the 2 a second updates less evenly (484 to 515 ms, one early at a target change); rate alike. Not tried: friendly and hostile keys, target loss, selected bank |  |
 | SENSE-05 | Aim hull, child system, damaged and destroyed part then switch hulls | 30 December, found by the ship sweeps (scene aimparts) and repeated with the original host's own hit log (scene aimcore, tags VQ, 3 pairs, flown undrawn): a Sovereign at 15 60 0 aims at sensors, port warp engine and warp core. The aim point sent is the same. Sensor and port warp volleys hurt the same systems (hits within 0.04). Core volleys land at 0.035 0.398 0.000 on the original and at 0.102 0.663 0.001 on ours, which hurts the forward torpedo tube instead of core, sensors and cloak; hull loss 25.5/25.0/25.5 percent against 23.9/24.7/24.3. Cause: the beam passes a thin ledge of the neck by less than a cell of our measured hull grid. Of 870 line traces of the original in tests/fixtures/hull_lines.txt, 6 are met by one side only and 9 of 804 hits are over 0.2 off. The same day, 6000 lines picked to graze (400 a ship, work/hull-survey, scene givenlines, tag VT1) answered by the original's host: ours meets a hull the original misses on 1599, the other way round on 2; every ship but the shuttle. These lines were chosen to be hard. Mends tried offline on the present survey opened holes or did not reach the warp core case. To do: a finer survey and a mend graded by these lines, after the player evening. The first sweep, scene aimparts 5 (three pairs, fights-sweeps aq81 to aq83), had the same aim, fire messages and positions on both. Its versions 1 to 4 had shields up and measured nothing. Not tried: a destroyed part, range and line of sight. |  |
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides Scenes alerts 1 and 2, three pairs each (build 9d74301): levels while idle, firing and cloaked read the same, except after a decloak and alert green. In this scene (Warbird) the original host sent no shield switch in 6 of 6 and others see the shields on for at least 65 s; ours always sends it, as the original does in other recordings (CLOAK-03, original-defects.md); deliberate, no code change. To do: manual overrides |  |
+| SENSE-07 | Compare manual flight with tactical or helm orders, attack, evade, intercept, hold and cancel where available | lab: fights-sweeps/sx1-orders7-stock-client, sx1-orders7-ours-client (and sx2, sx3, sy4 to sy9) |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
 | POWER-05 | Switch off at 75 percent, change allocation while off, then restore and join | Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports |  |
@@ -376,15 +377,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| dl-race3 | JOIN-02 | 2026-12-30 | 32c00b3e | Matched | one gets the last seat, the other is told Too many players |
-| dl-halfway | JOIN-02 | 2026-12-30 | 32c00b3e | Matched | the seat is still held 5 s later and free a minute later |
-| dl-twice | JOIN-02 | 2026-12-30 | 32c00b3e | Matched | Beta quits and Gamma takes the seat |
-| dl-names1 | JOIN-04 | 2026-12-30 | 32c00b3e | Matched | Rook, Rook1, rook2; the death is counted on the line of rook2; all three are told the same |
-| dl-names2 | JOIN-04 | 2026-12-30 | 32c00b3e | Matched | Rook, Rook1, rook2; the death is counted on the line of rook2; all three are told the same |
-| dl-names3 | JOIN-04 | 2026-12-30 | 32c00b3e | Matched | Rook, Rook1, rook2; the death is counted on the line of rook2; all three are told the same |
-| dl-host1 | HOST-06 | 2026-12-30 | 32c00b3e | Matched | same count, names and order up to the round end, after a respawn too; what differs after the restart is HOST-09 |
-| dl-host2 | HOST-06 | 2026-12-30 | 32c00b3e | Matched | same count, names and order up to the round end, after a respawn too; what differs after the restart is HOST-09 |
-| dl-host3 | HOST-06 | 2026-12-30 | 32c00b3e | Matched | same count, names and order up to the round end, after a respawn too; what differs after the restart is HOST-09 |
 | dl-th1 | MOTION-04 | 2026-12-30 | 32c00b3e | Matched | A shot on the circling ship lands on its nose of 4.0 s before on the original, 4.0 s on ours (tools/turn_hits.py, phaser hits; over the three pairs ours 4.05 s, original 4.0, 4.1, 4.0 s; inside the tool's limit of 3.85 to 4.30 s) |
 | dl-th2 | MOTION-04 | 2026-12-30 | 32c00b3e | Matched | A shot on the circling ship lands on its nose of 4.1 s before on the original, 4.1 s on ours (tools/turn_hits.py, phaser hits; over the three pairs ours 4.05 s, original 4.0, 4.1, 4.0 s; inside the tool's limit of 3.85 to 4.30 s) |
 | dl-th3 | MOTION-04 | 2026-12-30 | 32c00b3e | Matched | A shot on the circling ship lands on its nose of 4.0 s before on the original, 4.1 s on ours (tools/turn_hits.py, phaser hits; over the three pairs ours 4.05 s, original 4.0, 4.1, 4.0 s; inside the tool's limit of 3.85 to 4.30 s) |
@@ -396,3 +388,12 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | dl-wp1 | MOTION-09 | 2026-12-30 | d68e70d0 | Different | Places, events and numbers alike; while one warps away or home and the other stays, the one who stays has the warper 14,000 to 41,000 out in the warper's new place on the original, near the middle on ours (tools/places_compare.py, 27 readings over the three pairs) |
 | dl-wp2 | MOTION-09 | 2026-12-30 | d68e70d0 | Different | Places, events and numbers alike; while one warps away or home and the other stays, the one who stays has the warper 14,000 to 41,000 out in the warper's new place on the original, near the middle on ours (tools/places_compare.py, 27 readings over the three pairs) |
 | dl-wp3 | MOTION-09 | 2026-12-30 | d68e70d0 | Different | Places, events and numbers alike; while one warps away or home and the other stays, the one who stays has the warper 14,000 to 41,000 out in the warper's new place on the original, near the middle on ours (tools/places_compare.py, 27 readings over the three pairs) |
+| sx1-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sx2-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sx3-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy4-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy5-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy6-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy7-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy8-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
+| sy9-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |

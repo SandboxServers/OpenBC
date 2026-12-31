@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| Sensors, tactical selection and automation |  |  |  |  |  | 6 | 1 | 7 |
+| Sensors, tactical selection and automation |  |  |  |  |  | 7 |  | 7 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -14,4 +14,4 @@
 | [SENSE-04](../checks/SENSE-04.md) | In progress | Measured in paired games, not complete | The target keys pick the same ships on both servers, and neither updates a ship more often for being targeted. Friend and enemy keys and losing a target are not yet tried. |
 | [SENSE-05](../checks/SENSE-05.md) | In progress | Measured in paired games, not complete | Shots that just miss a hull on the original may hit it on ours; so a phaser aimed at a Bird-of-Prey's warp core hurts other systems. Open difference. Other aim points are not tried. |
 | [SENSE-06](../checks/SENSE-06.md) | In progress | Measured in paired games, not complete | Alert levels behave the same, but for one known fault of the original after uncloaking that our server does not copy. Manual overrides are not yet tried. |
-| [SENSE-07](../checks/SENSE-07.md) | Open | Not looked at | Compare manual flight with tactical or helm orders, attack, evade, intercept, hold and cancel where available |
+| [SENSE-07](../checks/SENSE-07.md) | In progress | Measured in paired games, not complete | The game's tactical orders and All Stop fly and fire a ship alike on both servers. Evade by hand, orbit, intercept and taking the controls back mid-order are not yet tried. |
