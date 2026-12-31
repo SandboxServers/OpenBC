@@ -968,25 +968,23 @@ static void send_torpedoes(int peer_slot)
  * 0x29, which a client only draws. Its lengths are in the units of the ship's model. */
 #define MODEL_UNITS 100.0f      /* to a game unit */
 
-static void send_holes(int peer_slot)
+void bc_send_holes_of(int peer_slot, int i)
 {
-    for (int i = 1; i < bc_ship_slots(); i++) {
-        const bc_peer_t *p = &g_peers.peers[i];
-        if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
-            continue;
-        const bc_holes_t *h = &g_holes[i];
-        for (int n = 0; n < h->count; n++) {
-            const bc_hole_t *hole =
-                &h->holes[(h->next - h->count + n + BC_MAX_HOLES) % BC_MAX_HOLES];
-            u8 msg[32];
-            int len = bc_build_explosion(msg, sizeof(msg), p->ship.object_id,
-                                         hole->at.x * MODEL_UNITS,
-                                         hole->at.y * MODEL_UNITS,
-                                         hole->at.z * MODEL_UNITS,
-                                         hole->strength,
-                                         hole->radius * MODEL_UNITS);
-            if (len > 0) bc_queue_reliable(peer_slot, msg, len);
-        }
+    const bc_peer_t *p = &g_peers.peers[i];
+    if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
+        return;
+    const bc_holes_t *h = &g_holes[i];
+    for (int n = 0; n < h->count; n++) {
+        const bc_hole_t *hole =
+            &h->holes[(h->next - h->count + n + BC_MAX_HOLES) % BC_MAX_HOLES];
+        u8 msg[32];
+        int len = bc_build_explosion(msg, sizeof(msg), p->ship.object_id,
+                                     hole->at.x * MODEL_UNITS,
+                                     hole->at.y * MODEL_UNITS,
+                                     hole->at.z * MODEL_UNITS,
+                                     hole->strength,
+                                     hole->radius * MODEL_UNITS);
+        if (len > 0) bc_queue_reliable(peer_slot, msg, len);
     }
 }
 
@@ -1055,14 +1053,16 @@ void bc_send_late_join_state(int peer_slot, bool listed)
         }
     }
 
+    bc_forget_unseen(peer_slot);
     /* Forward cached ObjCreateTeam for every already-spawned ship */
     for (int i = 1; i < bc_ship_slots(); i++) {
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
             bc_stel_why("joined: ship as it is");
-            bc_send_ship_as_it_is(peer_slot, i);
+            const bool told = bc_send_ship_as_it_is(peer_slot, i);
             bc_stel_why(NULL);
+            if (!told) continue;                /* in warp: told when it arrives */
             bc_note_ship_held(peer_slot, i);
             LOG_DEBUG("handshake", "slot=%d forwarding spawn from slot %d (%d bytes)",
                       peer_slot, i, other->spawn_len);
@@ -1070,7 +1070,7 @@ void bc_send_late_join_state(int peer_slot, bool listed)
     }
 
     send_torpedoes(peer_slot);
-    send_holes(peer_slot);
+    for (int i = 1; i < bc_ship_slots(); i++) bc_send_holes_of(peer_slot, i);
 }
 
 

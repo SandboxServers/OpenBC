@@ -42,6 +42,9 @@ void bc_relay_to_others(int sender_slot, const u8 *payload, int payload_len,
 void bc_send_to_all(const u8 *payload, int payload_len, bool reliable);
 
 /* Send a player the ship of another as it is now: where, how fast, how damaged. */
-void bc_send_ship_as_it_is(int to_slot, int owner_slot);
+bool bc_send_ship_as_it_is(int to_slot, int owner_slot);   /* false: not told */
+void bc_forget_unseen(int viewer);
+void bc_show_unseen(int slot);
+void bc_send_holes_of(int peer_slot, int owner_slot);       /* in server_handshake.c */
 
 #endif /* OPENBC_SERVER_SEND_H */
