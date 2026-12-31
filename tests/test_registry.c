@@ -79,7 +79,7 @@ TEST(load_registry)
 {
     ASSERT(bc_registry_load_dir(&g_reg, REGISTRY_DIR));
     ASSERT(g_reg.loaded);
-    ASSERT_EQ(g_reg.ship_count, 17);
+    ASSERT_EQ(g_reg.ship_count, 26);
     ASSERT_EQ(g_reg.projectile_count, 15);
 }
 
@@ -93,6 +93,41 @@ TEST(starbase_is_the_servers_own)
     ASSERT_EQ(base->phaser_banks, 8);
     ASSERT_EQ(base->torpedo_tubes, 0);
     ASSERT(fabsf(base->hull_hp - 220000.0f) < 1.0f);
+}
+
+/* The part numbers a stock game gives each station, surveyed on the running original:
+ * how many it numbers, and one system at a place a name entry used to shift. A number
+ * one too high lands on a joining player's ship, which is then refused. */
+TEST(stations_are_numbered_as_the_original_numbers_them)
+{
+    static const struct { u16 species; int last; const char *system; int part; } SEEN[] = {
+        { 30, 14, "Engineering", 14 },         { 29, 14, "Engineering", 14 },
+        { 28, 23, "Docking Ring 1", 12 },      { 27, 22, "Docking Ring 1", 13 },  
+        { 26, 19, "Shield Generator", 12 },    { 22, 10, "Aft Tractor 1", 7 },
+        { 21, 8, "Transmitter", 4 },           { 20, 8, "Receiver", 6 },
+        { 19, 5, "Engineering", 5 },           { 36, 5, "Sensor Array", 3 },
+    };
+    for (size_t s = 0; s < sizeof(SEEN) / sizeof(SEEN[0]); s++) {
+        const bc_ship_class_t *cls = bc_registry_find_ship(&g_reg, SEEN[s].species);
+        ASSERT(cls != NULL);
+        ASSERT(cls->server_only);
+        ASSERT(cls->radius > 0.0f);
+        int last = 0, at = -1;
+        for (int i = 0; i < cls->ser_list.count; i++) {
+            const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+            if (e->part > last) last = e->part;
+            f32 max;
+            const bc_subsystem_def_t *def = bc_ship_part(cls, e->hp_index, &max);
+            if (def && !strcmp(def->name, SEEN[s].system)) at = e->part;
+            for (int c = 0; c < e->child_count; c++) {
+                if (e->child_part[c] > last) last = e->child_part[c];
+                def = bc_ship_part(cls, e->child_hp_index[c], &max);
+                if (def && !strcmp(def->name, SEEN[s].system)) at = e->child_part[c];
+            }
+        }
+        ASSERT_EQ(last, SEEN[s].last);
+        ASSERT_EQ(at, SEEN[s].part);
+    }
 }
 
 TEST(load_registry_power)
@@ -1443,7 +1478,7 @@ TEST(a_disabled_cloak_drops_and_no_shields_while_cloaked)
 TEST(a_number_is_another_ship_in_another_mod)
 {
     static const struct { const char *path, *third, *more; int hull; } MODS[] = {
-        { "test_registry_mod_a.json", "Heron", "{\"name\":\"Whale\",\"species_id\":29,\"hull_hp\":900}", 100 },
+        { "test_registry_mod_a.json", "Heron", "{\"name\":\"Whale\",\"species_id\":60,\"hull_hp\":900}", 100 },
         { "test_registry_mod_b.json", "Barge", "{\"name\":\"Wren\",\"species_id\":12,\"hull_hp\":5}", 700 },
     };
     for (int i = 0; i < 2; i++) {
@@ -1462,7 +1497,7 @@ TEST(a_number_is_another_ship_in_another_mod)
         bool ok = m < 2 ? bc_registry_load(&reg, MODS[m].path)
                         : bc_registry_load_dir(&reg, "data/vanilla-1.1");
         const bc_ship_class_t *third = ok ? bc_registry_find_ship(&reg, 3) : NULL;
-        bool whale = bc_registry_find_ship(&reg, 29) != NULL;
+        bool whale = bc_registry_find_ship(&reg, 60) != NULL;
         if (!third) continue;
         if (m < 2) right += !strcmp(third->name, MODS[m].third) &&
                             (int)third->hull_hp == MODS[m].hull &&
@@ -1593,6 +1628,7 @@ TEST_MAIN_BEGIN()
     RUN(load_registry);
     RUN(starbase_is_the_servers_own);
     RUN(starbase_is_told_as_the_original_tells_it);
+    RUN(stations_are_numbered_as_the_original_numbers_them);
     RUN(load_registry_power);
     RUN(load_registry_power_modes);
     RUN(galaxy_stats);

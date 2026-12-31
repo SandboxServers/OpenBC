@@ -1,0 +1,119 @@
+[
+  {
+    "name": "Sensor Array",
+    "type": "sensor",
+    "position": [
+      0.0,
+      0.0,
+      5.7
+    ],
+    "radius": 2.7,
+    "max_condition": 16000.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 100.0,
+    "part": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      5.7
+    ]
+  },
+  {
+    "name": "Power Plant",
+    "type": "power",
+    "position": [
+      0.0,
+      0.0,
+      -7.0
+    ],
+    "radius": 1.7,
+    "max_condition": 20000.0,
+    "disabled_pct": 0.75,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 4.0,
+    "normal_power": 0.0,
+    "power_output": 2000.0,
+    "main_battery_limit": 400000.0,
+    "backup_battery_limit": 200000.0,
+    "main_conduit_capacity": 3000.0,
+    "backup_conduit_capacity": 1500.0,
+    "part": 4,
+    "damage_point": [
+      0.0,
+      0.0,
+      -7.0
+    ]
+  },
+  {
+    "name": "Shield Generator",
+    "type": "shield",
+    "position": [
+      0.0,
+      0.0,
+      -0.2
+    ],
+    "radius": 2.0,
+    "max_condition": 18000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 4.0,
+    "normal_power": 200.0,
+    "part": 2,
+    "damage_point": [
+      0.0,
+      0.0,
+      -0.2
+    ]
+  },
+  {
+    "name": "Hull",
+    "type": "hull",
+    "position": [
+      0.0,
+      0.0,
+      0.5
+    ],
+    "radius": 11.0,
+    "max_condition": 35000.0,
+    "disabled_pct": 0.0,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 0.0,
+    "part": 1,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.5
+    ]
+  },
+  {
+    "name": "Engineering",
+    "type": "repair",
+    "position": [
+      0.0,
+      0.0,
+      4.0
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.1,
+    "is_critical": false,
+    "is_targetable": false,
+    "repair_complexity": 10.0,
+    "normal_power": 1.0,
+    "max_repair_points": 15.0,
+    "num_repair_teams": 2,
+    "part": 5,
+    "damage_point": [
+      0.0,
+      0.0,
+      4.0
+    ]
+  }
+]
