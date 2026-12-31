@@ -1488,6 +1488,14 @@ static f32 given(const bc_ship_state_t *ship, const char *type)
     return sum;
 }
 
+static void runs_dry(bc_ship_state_t *ship, f32 seconds)
+{
+    for (int i = 0; i < (int)(seconds * 10.0f); i++) {
+        ship->main_battery = 0.0f;
+        time_goes(0.05f);
+    }
+}
+
 /* With empty batteries the systems get a tenth of what the reactor makes, the sensors a quarter
  * of an engine's share; with full ones each gets all it takes. Its order goes on meanwhile. */
 TEST(a_ship_shares_out_its_power)
@@ -1509,6 +1517,33 @@ TEST(a_ship_shares_out_its_power)
     ASSERT(fabsf(given(ship, NULL) - low) < 0.001f);            /* it looks every three seconds */
     time_goes(3.0f);
     ASSERT(given(ship, "impulse_engine") > engine * 2.0f && given(ship, NULL) > cls->power_output);
+    /* What draws nothing now keeps its share and leaves it unused: a system that is off, and a
+     * tractor beam that holds nothing */
+    bc_ss_list_t *list = (bc_ss_list_t *)&cls->ser_list;
+    int sensor = -1, last = -1;
+    for (int i = 0; i < list->count; i++) {
+        f32 most;
+        const bc_subsystem_def_t *def = bc_ship_part(cls, list->entries[i].hp_index, &most);
+        if (def && !strcmp(def->type, "sensor")) sensor = i;
+        else if (list->entries[i].normal_power > 0.0f && list->entries[i].format == BC_SS_FORMAT_POWERED &&
+                 def && strcmp(def->type, "impulse_engine")) last = i;
+    }
+    ASSERT(sensor >= 0 && last >= 0);
+    runs_dry(ship, 4.0f);
+    const f32 all_on = given(ship, "impulse_engine");
+    ASSERT(all_on > 0.0f && ship->power_pct[sensor] > 0 && ship->power_pct[last] > 0);
+    ship->subsys_enabled[sensor] = false;
+    runs_dry(ship, 4.0f);
+    ASSERT_EQ_INT(ship->power_pct[sensor], 0);
+    ASSERT(fabsf(given(ship, "impulse_engine") - all_on) < 0.001f * all_on);
+    list->entries[last].power_mode = BC_POWER_MODE_BACKUP_FIRST;    /* it needs little and gave back the rest */
+    runs_dry(ship, 4.0f);
+    ASSERT_EQ_INT(ship->power_pct[last], 0);
+    ASSERT(given(ship, "impulse_engine") < 0.9f * all_on);
+    ship->tractor_beam = 0;
+    runs_dry(ship, 4.0f);
+    ASSERT(ship->power_pct[last] > 0 && fabsf(given(ship, "impulse_engine") - all_on) < 0.001f * all_on);
+    list->entries[last].power_mode = 0;
 }
 
 /* As in the game a name is there once; what a player is called stops no wave */

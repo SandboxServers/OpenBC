@@ -326,9 +326,21 @@ static py_val avoid(native *it, const bc_script_ship_t *own)
 
 /* --- its power --- */
 
+/* Whether a system draws any power now. One that is off or disabled does not, nor does a
+ * tractor beam that holds nothing, nor shields that a cloak holds off. */
+static bool draws_now(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int i)
+{
+    const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+    if (e->normal_power <= 0.0f || !ship->subsys_enabled[i] || bc_ship_part_disabled(ship, cls, e->hp_index)) return false;
+    if (e->format == BC_SS_FORMAT_SHIELD) return bc_cloak_shields_active(ship);
+    return e->power_mode != BC_POWER_MODE_BACKUP_FIRST || ship->tractor_beam >= 0;
+}
+
 /* What the reactor makes and what the batteries can add is shared out among the systems, the
  * cloak aside. Full batteries give, those below nine tenths get. Nobody gets more than
- * MOST_POWER: what is left over is shared again among the others. */
+ * MOST_POWER: what is left over is shared again among the others. One that draws nothing now
+ * keeps its share all the same and leaves it unused, so a tractor beam at rest costs a ship
+ * some of its speed. */
 static void share_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool saves)
 {
     const bc_ss_list_t *list = &cls->ser_list;
@@ -366,7 +378,7 @@ static void share_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool 
     for (bool again = true; again; ) {
         again = false;
         for (int i = 0; i < list->count; i++) {
-            const f32 needs = list->entries[i].normal_power;
+            const f32 needs = draws_now(ship, cls, i) ? list->entries[i].normal_power : 0.0f;
             if (weight[i] <= 0.0f) continue;
             f32 part = needs > 0.0f ? share * weight[i] / sum / needs : 0.0f;
             if (part > MOST_POWER) {
