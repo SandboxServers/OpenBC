@@ -94,6 +94,10 @@ extern bool        g_collision_dmg;
 extern bool        g_clear_wrecks;    /* see clear_wreck_under() */
 extern bool        g_fresh_music;     /* see start_music_afresh() */
 extern u32 g_warn_at[2];    /* shots at which the two warnings are said */
+extern bool        g_clock_fix;       /* offer the clock part of that file too */
+/* Parts a player's game must have, or it is not let in: for what the server cannot do
+ * without, as the single-player systems. 0: the file is never a condition. */
+extern u32         g_required_parts;
 extern bool        g_torpedo_fix;     /* offer stock clients our file (client_fix.h) */
 extern bool        g_friendly_fire;
 extern int         g_named_shots_after;   /* see bc_shot_fired(); -1: not given, -2: off */
@@ -101,6 +105,7 @@ extern const char *g_map_name;
 extern int         g_system_index;
 #define BC_STOCK_MAPS 9
 extern bool        g_all_maps;        /* every stock map at once, to warp between */
+extern bool        g_all_systems;     /* and the single-player systems, for who has our file */
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;

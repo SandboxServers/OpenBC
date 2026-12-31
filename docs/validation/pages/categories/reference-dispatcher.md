@@ -17,12 +17,12 @@
 | [RX-DELETE_PLAYER_FROM_GAME](../checks/RX-DELETE_PLAYER_FROM_GAME.md) | To renew | Measured: the messages of both servers compared | Players leaving are announced as by the original, after a fix to how ours wrote the name. |
 | [RX-GAME_INITIALIZE](../checks/RX-GAME_INITIALIZE.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [RX-GAME_INITIALIZE_DONE](../checks/RX-GAME_INITIALIZE_DONE.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
-| [RX-NEW_PLAYER_IN_GAME](../checks/RX-NEW_PLAYER_IN_GAME.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
-| [RX-REPAIR_LIST_PRIORITY](../checks/RX-REPAIR_LIST_PRIORITY.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
-| [RX-SET_PHASER_LEVEL](../checks/RX-SET_PHASER_LEVEL.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
+| [RX-NEW_PLAYER_IN_GAME](../checks/RX-NEW_PLAYER_IN_GAME.md) | To renew | Measured: the messages of both servers compared | A newcomer's word that they are in the game is passed to nobody, as by the original. |
+| [RX-REPAIR_LIST_PRIORITY](../checks/RX-REPAIR_LIST_PRIORITY.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
+| [RX-SET_PHASER_LEVEL](../checks/RX-SET_PHASER_LEVEL.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [RX-START_FIRING](../checks/RX-START_FIRING.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [RX-STOP_FIRING](../checks/RX-STOP_FIRING.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
-| [RX-TORPEDO_TYPE_CHANGED](../checks/RX-TORPEDO_TYPE_CHANGED.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
+| [RX-TORPEDO_TYPE_CHANGED](../checks/RX-TORPEDO_TYPE_CHANGED.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [RX-VERIFY_ENTER_SET](../checks/RX-VERIFY_ENTER_SET.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [RX-CHANGED_TARGET](../checks/RX-CHANGED_TARGET.md) | In progress | Recorded notes, no paired runs | Both servers keep target changes to themselves. Their effect is checked separately. |
 | [RX-CLIENT_COLLISION](../checks/RX-CLIENT_COLLISION.md) | In progress | Recorded notes, no paired runs | Both servers keep collision reports to themselves. Their effect is checked separately. |

@@ -43,8 +43,9 @@ Each window shows its own `Server name:` and `Listening on port`. The LAN search
 original's code; not tried with two servers and a game).
 
 > [!IMPORTANT]
-> We haven't checked how a player enters a port other than 22101 when joining by address. Count on the second server
-> being reachable for players on your network; try an internet player before you promise it.
+> The stock game joins by address on port 22101 only, and doesn't understand a port typed behind the address (read in
+> the game's own code). A server on another port is reached through the game's LAN search or the internet server list.
+> We haven't tried the list with the stock game, so count on the second server for players on your network only.
 
 ## Related
 

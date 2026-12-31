@@ -1,0 +1,10 @@
+{
+  "name": "Serris3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-20000.0, 65000.0, 10000.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Serris 3", "position": [574.1212768554688, 452.9887390136719, -43.83290100097656], "radius": 100.0, "extent": 100.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Serris 3 Moon 1", "position": [505.6196594238281, 304.96990966796875, -27.480390548706055], "radius": 7.0, "extent": 7.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Serris 3 Moon 2", "position": [448.1887512207031, 337.6211853027344, -28.9136905670166], "radius": 20.0, "extent": 20.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

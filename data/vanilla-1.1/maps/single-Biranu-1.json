@@ -1,0 +1,9 @@
+{
+  "name": "Biranu1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-30000.0, 60000.0, -10000.0], "radius": 4000.0, "extent": 8081.3064, "atmosphere": 4000.0},
+    {"kind": "planet", "name": "Biranu 1", "position": [432.9203796386719, 429.96087646484375, 387.53216552734375], "radius": 170.0, "extent": 170.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Biranu 1 Moon", "position": [-422.32830810546875, 483.3399353027344, -381.8219909667969], "radius": 110.0, "extent": 110.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

@@ -89,6 +89,7 @@ def outside(snap, events, games=False):
     if not games:                                           # shown to everybody only once that is switched on
         out.pop('games', None)
         out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k != 'games'}
+    out['sources'] = {k: v for k, v in (out.get('sources') or {}).items() if k not in web.AT_HOME}
     for s in out.get('sessions') or []:
         s['id'] = s.get('stream') or s.get('short')
     for p in (out.get('flights') or {}).get('loose', []):

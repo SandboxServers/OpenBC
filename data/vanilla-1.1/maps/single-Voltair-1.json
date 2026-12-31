@@ -1,0 +1,8 @@
+{
+  "name": "Voltair1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 2500.0, "extent": 5050.8165, "atmosphere": 2500.0},
+    {"kind": "planet", "name": "Voltair 1", "position": [-1000.0, 1500.0, 0.0], "radius": 150.0, "extent": 150.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

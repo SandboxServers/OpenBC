@@ -13,6 +13,8 @@
 #include "openbc/server_mode.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "openbc/client_transport.h"
+#include "openbc/client_fix.h"
 #include "openbc/server_send.h"
 #include "openbc/log.h"
 #include "server_captains.h"
@@ -192,21 +194,30 @@ TEST(a_warp_takes_the_ship_to_another_place)
     ASSERT(p->ship.pos.y == exit.y);
     ASSERT(p->ship.told.pos.y == exit.y);
     /* A position of (0,0,0), or one far from the fly-in as of a game still where it
-     * was, is not taken; the first one near is, and the server flies it no longer. */
+     * was, or one of a game still on its way in, is not taken. The first at the end of
+     * the fly-in is, and the server flies it no longer. */
     u8 update[] = { BC_OP_STATE_UPDATE, 0, 0, 0, 0, 0, 0, 0, 0, 0x01,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     memcpy(update + 1, &p->ship.object_id, 4);
     f32 when = 100.0f;
     const bc_vec3_t said[] = { { 0.0f, 0.0f, 0.0f }, { 5000.0f, 4000.0f, 0.0f },
-                               { -51.0f, -500.0f, -30.0f } };
-    for (int i = 0; i < 3; i++) {
+                               { -51.0f, -500.0f, -30.0f }, { -51.0f, -90.0f, -30.0f } };
+    for (int i = 0; i < 4; i++) {
         when += 1.0f;
         memcpy(update + 5, &when, 4);
         memcpy(update + 10, &said[i], sizeof(said[i]));
         bc_handle_payload(1, update, sizeof(update));
-        ASSERT((p->ship.fly_left > 0.0f) == (i < 2));
-        ASSERT(p->ship.pos.y == (i < 2 ? exit.y : -500.0f));
+        ASSERT((p->ship.fly_left > 0.0f) == (i < 3));
+        ASSERT(p->ship.pos.y == (i < 3 ? exit.y : -90.0f));
     }
+    /* Off the line, it is taken wherever it has got to. */
+    p->ship.fly_left = 5.0f;
+    when += 1.0f;
+    memcpy(update + 5, &when, 4);
+    const bc_vec3_t off = { 250.0f, -500.0f, -30.0f };
+    memcpy(update + 10, &off, sizeof(off));
+    bc_handle_payload(1, update, sizeof(update));
+    ASSERT(p->ship.fly_left == 0.0f && p->ship.pos.x == off.x);
 
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
@@ -2236,6 +2247,39 @@ TEST(a_mission_is_what_its_data_says)
     ASSERT_EQ(len[0], len[1] + 1);
 }
 
+/* The single-player systems are told as system 0, only on a server that has them on and
+ * only to who can load them. Without it nothing a player is sent changes. */
+TEST(the_single_player_systems_are_told_only_to_who_can_load_them)
+{
+    one_ship();
+    bc_reliable_queue_t *out = &g_peers.peers[1].reliable_out;
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    /* all maps alone; with the systems, a player without the file; a captain */
+    int told[3] = { 0 }, zeros[3] = { 0 }, first[3] = { -1, -1, -1 };
+    g_all_maps = true;
+    for (int k = 0; k < 3; k++) {
+        g_all_systems = k > 0;
+        g_peers.peers[1].captain = k == 2;
+        g_peers.peers[1].state = PEER_LOBBY;
+        bc_reliable_clear(out);
+        bc_handle_payload(1, ready, sizeof(ready));
+        for (const bc_reliable_entry_t *e = out->first; e; e = e->next) {
+            if (e->data[5] != BC_MSG_MISSION_INIT) continue;
+            if (!told[k]++) first[k] = e->data[7];
+            zeros[k] += e->data[7] == 0;
+        }
+    }
+    g_peers.peers[1].captain = false;
+    g_all_maps = g_all_systems = false;
+    ASSERT_EQ_INT(9, told[0]);
+    ASSERT_EQ_INT(0, zeros[0]);
+    ASSERT_EQ_INT(9, told[1]);
+    ASSERT_EQ_INT(0, zeros[1]);
+    ASSERT_EQ_INT(10, told[2]);
+    ASSERT_EQ_INT(1, zeros[2]);
+    ASSERT_EQ_INT(0, first[2]);
+}
+
 /* Create object 0x02, and a 0x03 too short to say what ship it is, are not passed on
  * and leave the sender's ship as it was. */
 TEST(a_client_creates_nothing_but_its_ship)
@@ -3969,6 +4013,72 @@ static bool last_says(int slot, const char *words)
 
 /* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
  * times over, five seconds apart, and none of it while a kill's line is up. */
+/* A game's answer about our file that says it has none. */
+static void says_it_has_no_file(int slot)
+{
+    u8 resp[64];
+    bc_client_file_hash_t none = { 0, 0 };
+    bc_transport_msg_t msg = { 0 };
+    int n = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND, 0, 0,
+                                          &none, 0);
+    msg.payload = resp;
+    msg.payload_len = n;
+    bc_handle_checksum_response(slot, &msg);
+}
+
+/* Where the server cannot do without a part (the single-player systems), who says no,
+ * or cannot keep the file, is disconnected before a ship; and is offered it again. */
+TEST(a_part_the_server_needs_is_a_condition)
+{
+    for (int join = 0; join < 2; join++) {
+        one_ship();
+        g_required_parts = BC_FIX_SYSTEMS;
+        g_peers.peers[2].state = PEER_CONNECTING;
+        g_peers.peers[2].addr.ip = 0x0600007f;
+        bc_start_checksums(2);
+        says_it_has_no_file(2);
+        ASSERT(g_peers.peers[2].state == PEER_CHECKSUMMING);    /* sent, and waits */
+        bc_handle_file_received(2);
+        says_it_has_no_file(2);
+        ASSERT(g_peers.peers[2].state != PEER_CHECKSUMMING &&
+               g_peers.peers[2].state != PEER_IN_GAME);
+    }
+    g_required_parts = 0;
+}
+
+/* Signs of life and no answer: the seat is taken back after the first answer's limit,
+ * whatever the server is waiting to hear about its file, except at the box, which the
+ * player answers and which has a limit of its own. */
+TEST(only_the_file_box_rests_the_first_answer_limit)
+{
+    bc_peer_t *p = &g_peers.peers[2];
+    one_ship();
+    g_torpedo_fix = true;
+    p->state = PEER_CONNECTING;
+    p->addr.ip = 0x0700007f;
+    bc_start_checksums(2);                                              /* asked */
+    ASSERT(!bc_join_first_answer_overdue(2, p->join_start + BC_FIRST_ANSWER_MS - 1000));
+    ASSERT(bc_join_first_answer_overdue(2, p->join_start + BC_FIRST_ANSWER_MS + 1000));
+
+    says_it_has_no_file(2);                                             /* offered */
+    ASSERT(!bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS + 1000));
+    bc_client_fix_tick(bc_ms_now() + 119000);
+    ASSERT(p->state == PEER_CHECKSUMMING);
+    p->join_start = bc_ms_now() - 2 * BC_FIRST_ANSWER_MS;              /* a slow reader */
+    bc_handle_file_received(2);                                         /* sent */
+    ASSERT(!bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS - 1000));
+    ASSERT(bc_join_first_answer_overdue(2, bc_ms_now() + BC_FIRST_ANSWER_MS + 1000));
+
+    one_ship();                                         /* a box nobody answers */
+    p->state = PEER_CONNECTING;
+    p->addr.ip = 0x0800007f;
+    bc_start_checksums(2);
+    says_it_has_no_file(2);
+    bc_client_fix_tick(bc_ms_now() + 121000);
+    ASSERT(p->state != PEER_CHECKSUMMING);
+    g_torpedo_fix = false;
+}
+
 TEST(warned_before_the_game_may_close)
 {
     one_ship();
@@ -4789,6 +4899,7 @@ TEST_MAIN_BEGIN()
     RUN(a_client_fires_no_weapon_its_ship_does_not_have);
     RUN(a_salvo_counts_up_to_what_the_ship_can_fire);
     RUN(a_mission_is_what_its_data_says);
+    RUN(the_single_player_systems_are_told_only_to_who_can_load_them);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
@@ -4844,6 +4955,8 @@ TEST_MAIN_BEGIN()
     RUN(told_once_that_distant_shots_are_silent);
     RUN(the_quiet_line_waits_until_it_can_be_sent);
     RUN(the_quiet_line_is_said_with_the_mark_at_nought);
+    RUN(a_part_the_server_needs_is_a_condition);
+    RUN(only_the_file_box_rests_the_first_answer_limit);
     RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);

@@ -622,6 +622,26 @@ TEST(every_map_is_one_question)
     ASSERT_EQ_INT(2 * first, later);
 }
 
+/* A first start that found no room is made good by the next "ready", and that one time only. */
+TEST(a_start_without_room_is_made_good)
+{
+    u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 1 };
+    const u8 chat[4] = { 0x2C, 0, 0, 0 };
+    ASSERT(round_begins(WAVES));
+    forget();
+    g_peers.peers[1].state = PEER_LOBBY;
+    while (bc_reliable_add(&g_peers.peers[1].reliable_out, BC_TRANSPORT_RELIABLE, chat, 4, 0)) {}
+    bc_handle_payload(1, ready, 2);
+    ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));
+    const int made = g_m.made;
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);     /* still none: not asked for */
+    ASSERT(g_m.made == made && !waits(1, BC_MSG_MISSION_INIT, NULL));
+    time_goes(4.0f);
+    forget();
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);
+    ASSERT_EQ_INT(1, waits(1, BC_MSG_MISSION_INIT, NULL));
+}
+
 /* A message is copied whole, also into the place it is in itself. */
 TEST(a_copy_of_an_old_message_is_whole)
 {
@@ -889,6 +909,7 @@ TEST_MAIN_BEGIN()
     RUN(a_player_cannot_keep_the_script_busy);
     RUN(a_busy_players_ship_is_known_and_told_of_later);
     RUN(every_map_is_one_question);
+    RUN(a_start_without_room_is_made_good);
     RUN(a_copy_of_an_old_message_is_whole);
     RUN(who_has_left_keeps_the_points_that_come_after);
     RUN(a_ship_made_when_another_burns_out_stays);

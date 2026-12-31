@@ -20,7 +20,8 @@ A host can send you all of this in one message; see [Send a friend an invitation
 3. If the server has a password, enter it. Capital and small letters A to Z count as the same.
 4. Find the server in one of these ways:
    - **Local network:** choose LAN, search, and pick the game.
-   - **Internet, by address:** enter the address the host gave you.
+   - **Internet, by address:** enter the address the host gave you, without a port behind it. The game always uses port
+     22101; a server on another port is found by search or in the list only.
    - **Internet, from the list:** choose the internet list and pick the game. The server announces itself to public
      master servers unless the host turns that off. We haven't tried this list with the stock game yet, so if the
      game isn't there, join by address.

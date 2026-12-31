@@ -659,9 +659,10 @@ static bool tc_connect(bc_test_client_t *c, u16 port,
     for (int round = 0; round < 5; round++) {
         bc_transport_msg_t *msg;
 
-        if (round == 0) {
+        if (round == 0 && round0_msg) {
             /* Round 0 was in the batched ConnectAck packet */
             msg = round0_msg;
+            round0_msg = NULL;
         } else {
             /* Receive a new packet for rounds 1-4.
              * May need multiple recv calls since server can send ACK-only
@@ -709,6 +710,22 @@ static bool tc_connect(bc_test_client_t *c, u16 port,
 
         u8 resp[4096];
         int resp_len;
+
+        /* The server's own file, asked about ahead of the game's files: this client
+         * has none, and the first round follows. */
+        if (msg->payload_len >= 2 && msg->payload[0] == BC_OP_CHECKSUM_REQ &&
+            msg->payload[1] == 4) {
+            bc_client_file_hash_t none = { 0, 0 };
+            resp_len = bc_client_build_checksum_resp(resp, sizeof(resp), 4, 0, 0,
+                                                     &none, 0);
+            u8 out[64];
+            int n = bc_client_build_reliable(out, sizeof(out), slot, resp, resp_len,
+                                             c->seq_out++);
+            if (resp_len <= 0 || n <= 0) return false;
+            tc_send_raw(c, out, n);
+            round--;
+            continue;
+        }
 
         if (round < 4) {
             bc_checksum_request_t req;

@@ -48,7 +48,8 @@ Every router's pages look different. Look for **port forwarding** or **virtual s
 3. Forward **UDP** port `22101` to that address, port `22101`.
 4. Find your public address on the router's status page. Give it to your friend.
 
-Keep port 22101. We haven't checked how a player enters another port in the game.
+Keep port 22101. The stock game joins by address on that port only, and doesn't understand a port typed behind the
+address (read in the game's own code). A server on another port is reached through the server list or the game's search.
 
 ## Check that it works
 

@@ -626,10 +626,10 @@ def test_a_map_has_the_name_the_game_gives_it():
     assert ring("The Ring")[1]["maps/system-1.json"]["name"] == "The Ring"
     planets = ('\tfor i in range(%d):\n\t\tpPlanet = App.Planet_Create(9.0, "a.nif")\n'
                '\t\tpSet.AddObjectToSet(pPlanet, "More %%d" %% i)\n')
-    assert len(ring(more=planets % 253)[1]["maps/system-1.json"]["bodies"]) == 256
+    assert len(ring(more=planets % 509)[1]["maps/system-1.json"]["bodies"]) == 512
     for (report, found), why in ((ring("R" * 64), "its name is too long"),
                                  (ring("R\xe9ng"), "more than plain letters"),
-                                 (ring(more=planets % 254), "257 planets, suns and asteroids")):
+                                 (ring(more=planets % 510), "513 planets, suns and asteroids")):
         assert "maps/system-1.json" not in found and why in report, (why, report)
 
 

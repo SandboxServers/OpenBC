@@ -9,11 +9,11 @@
  * makes them for itself and only the server lets them hurt ships, so nothing about
  * them is ever sent. They come from data/.../maps, written by tools/scrape_maps.py. */
 
-#define BC_MAX_BODIES           256
+#define BC_MAX_BODIES           512     /* every map and system at once: 336 */
 #define BC_MAX_NEBULAE          16
 #define BC_MAX_NEBULA_SPHERES   16
 #define BC_MAP_NAME             64      /* with its end; a longer one is refused */
-#define BC_MAX_PLACES           16      /* stock maps have three at most, all together twelve */
+#define BC_MAX_PLACES           128     /* all nine maps have twelve, the systems 75 more */
 #define BC_MAX_ELSEWHERE        16      /* regions of other maps, kept by name */
 #define BC_MAX_MAP_SHIPS        64      /* as BC_MORE_SHIPS, which has their slots */
 
@@ -94,6 +94,14 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
  * that ships can warp between the maps. If the data is damaged or more than fits, the
  * world is left empty. */
 bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged);
+
+/* The system number that stands for all the single-player systems together: the game
+ * has none with it, and our file in a player's game loads them on it. */
+#define BC_SINGLE_SYSTEMS 0
+
+/* Their names, as the game's folders under Systems/ have them; NULL ends the list. The
+ * file in the player's game loads the same ones (client_fix.c). */
+extern const char *const bc_single_systems[];
 
 /* The planet or sun a ship touches, or NULL. That is the end of the ship. */
 const bc_body_t *bc_world_touched(const bc_world_t *world, const bc_ship_state_t *ship,
