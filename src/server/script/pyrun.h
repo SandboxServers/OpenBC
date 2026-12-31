@@ -61,6 +61,11 @@ void   py_set(py_vm *vm, py_val module, const char *name, py_val value);
 bool py_import(py_vm *vm, const char *name, py_val *module);
 bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result);
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
+/* Every module that a function of those loaded can import by name, and that one's: some do
+ * it only when they are called. It is looked for as that call would. One that is not there or
+ * fails is forgotten again, so that the call finds it so. */
+void py_import_ahead(py_vm *vm);
+
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
 void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
@@ -78,6 +83,8 @@ py_val py_strn(py_vm *vm, const char *s, size_t len);
 py_val py_tuple(py_vm *vm, const py_val *v, int n);
 py_val py_list(py_vm *vm, const py_val *v, int n);
 py_val py_native(py_vm *vm, const char *name, py_fn fn, py_val self);
+/* One that may be called with arguments by name as well; those it is not given. */
+py_val py_native_named(py_vm *vm, const char *name, py_fn fn, py_val self);
 py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more);
 const py_type *py_host_type(py_val v);          /* NULL if it is none */
 i32    py_host_id(py_val v);

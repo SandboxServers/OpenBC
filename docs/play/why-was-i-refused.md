@@ -64,6 +64,7 @@ Your game finds nothing, or gives up after a while.
 - **Wrong address, or the server isn't running:** check both with the host.
 - **The host's firewall or router blocks the server:** the host has to let UDP traffic through on the game port,
   which is 22101 unless the host changed it.
+  Joining by address reaches port 22101 only.
 - **A local network search finds nothing:** you and the server have to be on the same network, and the host can turn
   local search off. Join by address instead.
 

@@ -10,6 +10,7 @@
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
 #include "openbc/server_scripts.h"
+#include "server_script_mission.h"
 #include "server_ships.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -396,6 +397,8 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
     if (owes_end(attacker_slot)) return;
+    bc_script_mission_hurt(bc_player_id_of(&g_player_ids, attacker_slot), target_slot,
+                           shield_damage, hull_damage);
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
     shield_damage *= mod;
@@ -418,6 +421,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
 static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hull)
 {
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
+    bc_script_mission_hurt(number, target_slot, shields, hull);
     if (g_team_mode && on_ships_team(g_gone_scores[number].team_id, target_slot)) {
         bc_ff_record(shields + hull);
         shields = -shields;
@@ -785,6 +789,19 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
     /* Who was in warp at the end plays on only because we hold "game over" back from
      * them: what they do or suffer meanwhile is no part of the result. */
     if (owes_end(victim_slot) || owes_end(killer_slot)) {
+        clear_target_damage_ledger(victim_slot);
+        return;
+    }
+
+    if (bc_script_mission_on()) {               /* it counts, and tells the players */
+        i32 by = killer_gone ? killer_gone
+               : killer_slot > 0 ? bc_player_id_of(&g_player_ids, killer_slot) : 0;
+        if (!bc_is_valid_player_id(by)) by = 0;
+        bc_script_mission_lost(by, victim_slot, g_peers.peers[victim_slot].ship.dying_time);
+        bc_note_kill(bc_ms_now());
+        TEL("kill", by && !killer_gone ? killer_slot : -1, TEL_OTHER(victim_slot),
+            TEL_N("team0_score", g_team_scores[0]), TEL_N("team1_score", g_team_scores[1]),
+            TEL_N("team0_kills", g_team_kills[0]), TEL_N("team1_kills", g_team_kills[1]));
         clear_target_damage_ledger(victim_slot);
         return;
     }
@@ -1292,6 +1309,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     bc_ship_start_dying(&peer->ship, cls, seconds);
     g_ship_losses[slot]++;
     if (!g_uncounted_loss) process_ship_kill(killer_slot, killer_gone, slot);
+    else bc_script_mission_took_away(slot);
     generate_damage_events(slot, hp_before, cls);
 
     bc_repair_event_t gone[BC_MAX_SUBSYSTEMS];
@@ -1503,6 +1521,8 @@ static int send_one_mission_init(int peer_slot, int system, bool limit)
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
     int time_limit = limit ? g_time_limit : -1;    /* see bc_rotation_clock() */
+    if (bc_script_mission_on())
+        return bc_script_mission_tell(peer_slot, system, total_slots, time_limit, end_time);
     int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
@@ -1566,18 +1586,24 @@ static void start_new_round(bool may_change_map)
     memset(g_warper, 0, sizeof(g_warper));
 
     /* On another map: the players hear of it first, so that the restart takes them
-     * to a choice of ships whose menus and start are the new map's. */
-    if (may_change_map && bc_rotation_advance()) {
-        map_changed = true;
+     * to a choice of ships whose menus and start are the new map's. The same where a
+     * script has the rules: its limits have been counted down in the players' games, and
+     * the restart alone does not put them back. */
+    map_changed = may_change_map && bc_rotation_advance();
+    bc_script_mission_renew();
+    if (map_changed || bc_script_mission_on()) {
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
-        for (int i = 1; i < BC_MAX_PLAYERS; i++)
-            if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i, has_clock(i))) {
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            if (i == BC_BASE_SLOT || g_peers.peers[i].state < PEER_IN_GAME) continue;
+            if (!send_mission_init(i, has_clock(i))) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
+            } else if (bc_mission_init_missing(i)) {
+                bc_mission_init_queued(i, true);        /* its first */
             }
+        }
     }
 
     /* Restart game, and then the original takes away its own starbase, burning or not.
@@ -3830,6 +3856,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                 LOG_INFO("game", "slot=%d ship initialized: %s (species=%d, hull=%.0f, repair_obj=0x%X)",
                          peer_slot, cls->name, bhdr.species_id, cls->hull_hp,
                          peer->ship.repair_subsys_obj_id);
+                bc_script_mission_ship(peer_slot);
             } else {
                 LOG_WARN("game", "slot=%d unknown species_id %d, no ship state",
                          peer_slot, bhdr.species_id);
@@ -3909,20 +3936,34 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (first_join) clock_sent[peer_slot] = false;
         const bool clock = has_clock(peer_slot) ||
                            (!bc_rotation_on() && !clock_sent[peer_slot]);
-        const bool queued = send_mission_init(peer_slot, clock);
-        if (queued && clock) clock_sent[peer_slot] = true;
-        /* A clock once started runs on through a repeated "ready", which starts none. */
-        bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
-        bc_mission_init_queued(peer_slot, queued);
+        /* A mission's script is run for it, once a map: for a repeated "ready" no oftener
+         * than the state below. One that got no room before is made good at once, but that
+         * once only. A "ready" held back leaves what was sent before as it is. */
+        static bool owed[BC_MAX_PLAYERS];
+        const bool again = first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS;
+        const bool makes_good = !again && owed[peer_slot] &&
+                                peer->reliable_out.count + 2 * BC_STOCK_MAPS <= BC_RELIABLE_MAX_ENTRIES;
+        const bool missing = bc_mission_init_missing(peer_slot);
+        if (again || makes_good || !bc_script_mission_on()) {
+            const bool queued = bc_script_mission_may_ask(peer_slot) &&
+                                send_mission_init(peer_slot, clock);
+            if (queued && clock) clock_sent[peer_slot] = true;
+            /* A clock once started runs on through a repeated "ready", which starts none. */
+            bc_rotation_clock(peer_slot, clock_sent[peer_slot] &&
+                                         (has_clock(peer_slot) || !bc_rotation_on()));
+            bc_mission_init_queued(peer_slot, queued);
+            owed[peer_slot] = !queued && again;
+        }
         if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
-         * the server sending them. */
-        if (first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS) {
-            peer->state_sent_ms = bc_ms_now();
+         * the server sending them. They wait for the MissionInit of a game that got none:
+         * its script would fail on a ship. */
+        if (again) peer->state_sent_ms = bc_ms_now();
+        if ((again || missing) && !bc_mission_init_missing(peer_slot))
             bc_send_late_join_state(peer_slot, !first_join);
-        }
+        bc_script_mission_joined(bc_player_id_of(&g_player_ids, peer_slot));
 
         /* DeletePlayerUI (0x17) with new-player event code.
          * Adds the player to the engine's internal player list, which
@@ -3982,7 +4023,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                          team_slot, team_id);
             }
         }
-        bc_send_to_all(payload, payload_len, true);     /* the sender too */
+        if (bc_script_mission_on())                     /* it sends it on */
+            bc_script_mission_team(peer_slot, payload, payload_len);
+        else bc_send_to_all(payload, payload_len, true);     /* the sender too */
         break;
     }
 
@@ -3994,6 +4037,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * it; what a client sends anyway is checked here. */
         if (peer_slot != host_slot()) {
             LOG_WARN("game", "slot=%d non-host restart rejected", peer_slot);
+            break;
+        }
+        if (bc_script_mission_rests()) {
+            if (first_drop(peer_slot, opcode))
+                LOG_WARN("game", "slot=%d restart so soon after the last, dropped (said once)", peer_slot);
             break;
         }
 

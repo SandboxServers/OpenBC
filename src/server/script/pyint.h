@@ -27,8 +27,8 @@ typedef struct { py_obj h; py_code *code; py_dict *globals; py_seq *defaults; py
 typedef struct { py_obj h; py_string *name; py_seq *bases; py_dict *dict; int depth; } py_class;
 typedef struct { py_obj h; py_class *cls; py_dict *dict; } py_instance;
 typedef struct { py_obj h; py_func *func; py_val self; py_class *cls; } py_method;
-typedef struct { py_obj h; const char *name; py_fn fn; py_val self; } py_nativef;
-typedef struct { py_obj h; py_string *name; py_dict *dict; const py_type *type; bool loading; } py_mod;
+typedef struct { py_obj h; const char *name; py_fn fn; py_val self; bool named; } py_nativef;
+typedef struct { py_obj h; py_string *name; py_dict *dict; const py_type *type; bool loading, failed, looked; } py_mod;
 typedef struct { py_obj h; const py_type *type; i32 id, more; } py_hostobj;
 
 enum { CO_OPTIMIZED = 1, CO_NEWLOCALS = 2, CO_VARARGS = 4, CO_VARKEYWORDS = 8 };
@@ -60,6 +60,7 @@ struct py_vm {
     size_t said;
     jmp_buf out;                                /* of the call from outside */
     bool inside;
+    const char *package;                        /* where py_import() looks first, NULL: nowhere */
     /* Makes code of a source; NULL in the server, which takes compiled files only. The
      * tests have one, for the scripts they are written with. */
     py_code *(*compile)(py_vm *vm, const char *source, size_t len, const char *file);
@@ -119,6 +120,9 @@ void   pyi_builtins(py_vm *vm);
 py_val pyi_type_attr(py_vm *vm, py_val of, const char *name);   /* of lists and dicts */
 py_val pyi_format(py_vm *vm, py_val fmt, py_val args);
 py_val pyi_import(py_vm *vm, const char *name, py_dict *from, bool last);
+#define PY_PACKAGE 220
+void   pyi_package(py_vm *vm, py_dict *globals, char package[PY_PACKAGE]);     /* "": of none */
+py_val pyi_import_in(py_vm *vm, const char *package, const char *name, bool last);
 bool   pyi_submodule(py_vm *vm, py_val package, py_val name);   /* false: raised */
 void   pyi_forget_unloaded(py_vm *vm);                  /* modules whose loading was stopped */
 bool   pyi_is_name(const char *s);                      /* that a module can have */

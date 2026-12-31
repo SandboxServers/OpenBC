@@ -887,7 +887,7 @@ py_val pyi_apply(py_vm *vm, py_val what, const py_val *arg, int n, const py_val 
     }
     case PY_NATIVE: {
         const py_nativef *f = (const py_nativef *)what.u.o;
-        if (keys) return py_raise(vm, "TypeError", "%.100s takes no keyword arguments", f->name);
+        if (keys && !f->named) return py_raise(vm, "TypeError", "%.100s takes no keyword arguments", f->name);
         if (vm->depth >= PY_DEPTH) return py_raise(vm, "RuntimeError", "maximum recursion depth exceeded");
         pyi_work(vm, 0);
         for (int i = 0; i < n; i++)             /* it may go through a text more than once, */

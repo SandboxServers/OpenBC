@@ -22,6 +22,7 @@
 #include "openbc/event_bus.h"
 #include "openbc/module_loader.h"
 #include "openbc/log.h"
+#include "server_script_mission.h"
 #include "server_updates.h"
 #include "server_rotation.h"
 #include "server_tel.h"
@@ -92,7 +93,7 @@ void bc_try_restore_reconnect_score(int slot, const char *name)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
     int idx = find_reconnect_score_by_name(name);
-    if (idx < 0) return;
+    if (idx < 0 || bc_script_mission_on()) return;      /* a script keeps its own list */
 
     bc_reconnect_score_t *saved = &g_reconnect_scores[idx];
     int old_slot = saved->old_slot;
@@ -447,14 +448,36 @@ static bool introduction_unacknowledged(int to, int about)
  * until MissionInit, and what went before it, is acknowledged. */
 #define LEFT 1
 static struct { u8 how, seat; } g_held[BC_MAX_PLAYERS][BC_LAST_PLAYER_ID + 1];
-/* lost: MissionInit found no room or was given up unanswered, so the game never had it. */
-static struct { bool pending, lost; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+/* lost: MissionInit found no room or was given up unanswered, so the game never had it.
+ * had: one was sent. acked: the game has said it got one, which no repeat takes back. */
+static struct { bool pending, lost, had, acked; u16 seq; } g_mission_init[BC_MAX_PLAYERS];
+
+static bool mission_init_waits(int to);
+
+/* Whether the last MissionInit has been acknowledged by now. */
+static void note_mission_init(int to)
+{
+    if (g_mission_init[to].pending && !g_mission_init[to].lost && !mission_init_waits(to)) {
+        g_mission_init[to].pending = false;
+        g_mission_init[to].acked = true;
+    }
+}
 
 void bc_mission_init_queued(int to, bool queued)
 {
+    note_mission_init(to);
+    /* A repeated "ready" that gets none, for want of room or as it was refused, takes
+     * nothing from a game that has one, or has one on its way. */
+    if (!queued && g_mission_init[to].had) return;
+    g_mission_init[to].had = queued;
     g_mission_init[to].pending = true;
     g_mission_init[to].lost = !queued;
     g_mission_init[to].seq = (u16)(g_peers.peers[to].reliable_out.next_seq - 1);
+}
+
+bool bc_mission_init_missing(int to)
+{
+    return to > 0 && to < BC_MAX_PLAYERS && g_mission_init[to].pending && g_mission_init[to].lost;
 }
 
 /* Whether MissionInit or anything queued before it still waits to be acknowledged. */
@@ -468,10 +491,8 @@ static bool mission_init_waits(int to)
 static bool loading(int to)
 {
     if (g_peers.peers[to].state < PEER_IN_GAME) return true;
-    if (!g_mission_init[to].pending) return false;
-    if (g_mission_init[to].lost || mission_init_waits(to)) return true;
-    g_mission_init[to].pending = false;
-    return false;
+    note_mission_init(to);
+    return g_mission_init[to].pending;
 }
 
 static bool send_leaver(int to, u8 id, int how, int seat)
@@ -677,7 +698,13 @@ void bc_announce_release(int to)
 void bc_announce_give_up(int to)
 {
     /* Given up, not acknowledged: the next acknowledgement must not open the gate. */
-    if (g_mission_init[to].pending && !mission_init_waits(to)) g_mission_init[to].lost = true;
+    if (g_mission_init[to].pending && !mission_init_waits(to)) {
+        /* A repeat only: the game has its mission from before. */
+        const bool again = g_mission_init[to].acked;
+        g_mission_init[to].pending = !again;
+        g_mission_init[to].lost = !again;
+        g_mission_init[to].had = again;
+    }
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (introduction_unacknowledged(to, i)) continue;
         if (g_intro[to][i] == INTRO_SENT) g_intro[to][i] = INTRO_GIVEN_UP;
@@ -693,7 +720,7 @@ static void forget_announcements(int slot)
         g_intro[slot][i] = g_intro[i][slot] = INTRO_NONE;
     }
     memset(g_held[slot], 0, sizeof(g_held[slot]));
-    g_mission_init[slot].pending = false;
+    memset(&g_mission_init[slot], 0, sizeof(g_mission_init[slot]));
 }
 
 static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const char *name)
@@ -784,7 +811,7 @@ static int named_mark(void)
 /* A player without the fix is told on screen, twice at most, before their game is
  * likely to close. Stock games were measured closing after 3,800 to 5,100 shots; the
  * count here falls short of the game's by up to a seventh. Whether a game was restarted
- * since its count began cannot be told, so the words hold either way. */
+ * since its count began cannot always be told, so the words hold either way. */
 
 /* A warning is a chat line, the only free text a stock game shows from a server, as a
  * subtitle of 5 seconds: said WARN_TIMES over, so that it stands long enough to be seen,
@@ -1055,8 +1082,9 @@ void bc_send_late_join_state(int peer_slot, bool listed)
 {
     /* Send join score sync.
      * FFA: one SCORE (0x37) per active player.
-     * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team. */
-    {
+     * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team.
+     * A mission's script has told its own with the MissionInit. */
+    if (!bc_script_mission_on()) {
         int sent = 0;
         /* Everybody on the list, those playing and those who have left, by number. */
         i32 order[BC_LAST_PLAYER_ID + 1];
@@ -1288,6 +1316,9 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
         if (len > 0) bc_relay_to_others(slot, left, len, true);
     }
     bc_lose_leaving_ship(slot);
+    if (g_peers.peers[slot].state >= PEER_IN_GAME)
+        bc_script_mission_left(bc_player_id_of(&g_player_ids, slot));
+    bc_script_mission_seat_free(slot);
     bc_updates_keep_wreck(slot);
 
     /* Preserve score/team entries for reconnect by player name. */

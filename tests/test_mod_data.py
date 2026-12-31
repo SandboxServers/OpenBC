@@ -328,6 +328,7 @@ def test_what_a_mission_is_comes_from_its_script():
     assert "message the server does not know" in modes[4]["unsupported"], modes[4]
     assert "Nobody is not in the list" in modes[7]["unsupported"], modes[7]
     assert not any("unsupported" in modes[n] for n in (1, 2, 3, 5, 6)), modes
+    assert modes[6]["by_script"] is True and "by_script" not in modes[5], modes
     for text in ("Mode settings read: Mission1, Mission2, Mission3, Mission5, Mission6.",
                  "mission Mission4: it starts with a message",
                  "mission Mission7: its starbase Nobody is not in the list",
@@ -677,6 +678,74 @@ def test_of_two_with_one_name_the_later_holds():
     report, found = made({**WRITTEN, at: WRITTEN[at].replace("Hull = App.", first + "Hull = App.", 1)})
     assert found["ships/heron/subsystems.json"] == kept, found["ships/heron/subsystems.json"]
     assert "'Cannon' is in its file more than once; the game keeps the last" in report
+
+
+CHILD = """import App
+import GlobalPropertyTemplates
+ParentPropertyScript = "ships.Hardpoints.%s"
+if not "g_bIsModelPropertyEditor" in dir(App):
+	ParentModule = __import__("ships.Hardpoints.%s", globals(), locals(), ["*"])
+	reload(ParentModule)
+Hull = App.HullProperty_Create("Hull")
+Hull.SetMaxCondition(777.0)
+App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
+Spare = App.PulseWeaponProperty_Create("Spare Cannon")
+Spare.SetMaxDamage(-30.0)
+App.g_kModelPropertyManager.RegisterLocalTemplate(Spare)
+def LoadPropertySet(pObj):
+"""
+CALLS = ('\tif not "g_bIsModelPropertyEditor" in dir(App):\n'
+         "\t\tParentModule.LoadPropertySet(pObj)\n")
+
+
+def test_a_ship_that_builds_on_another():
+    at = "ships/Hardpoints/copycathp.py"
+    own = LOAD % "Hull" + LOAD % "Spare Cannon"
+
+    def copycat(text):
+        report, found = made({**WRITTEN, at: text})
+        return report, found.get("ships/copycat/ship.json"), found.get("ships/copycat/subsystems.json"), found
+    report, ship, systems, found = copycat(CHILD % ("HeronHP", "HeronHP") + CALLS + own)
+    assert ship, report
+    heron, theirs = found["ships/heron/ship.json"], found["ships/heron/subsystems.json"]
+    # Its own hull in its parent's place, everything else its parent's, and what is new at the end.
+    assert (ship["hull_hp"], heron["hull_hp"]) == (777.0, 500.0), ship
+    assert ship["species_id"] == 3 and ship["species"] == heron["species"], ship
+    assert ship["torpedo_store"] == heron["torpedo_store"], ship
+    names, before = ([p["name"] for p in s] for s in (systems, theirs))
+    assert [n for n in names if n != "Spare Cannon"] == before and "Spare Cannon" in names, names
+    numbers = {p["name"]: p.get("part") for p in systems}
+    assert all(numbers[p["name"]] == p.get("part") for p in theirs), (numbers, theirs)
+    # Without the call it takes nothing of its parent's but what it asks for by name.
+    report, ship, systems, _ = copycat(CHILD % ("HeronHP", "HeronHP") + own)
+    assert {p["name"] for p in systems} <= {"Hull", "Spare Cannon"} and ship["hull_hp"] == 777.0, systems
+    for text, why in (
+            (CHILD % ("copycathp", "CopycatHP") + CALLS + own, "it builds on itself"),
+            (CHILD.replace("ships.Hardpoints.%s\", g", "Tactical.%s\", g") % ("HeronHP", "HeronHP") + CALLS + own,
+             "it builds on another ship's file"),
+            (CHILD % ("HeronHP", "HeronHP") + CALLS.replace("pObj)", "3)") + own,
+             "it builds on another ship's file")):
+        report, ship, _, _ = copycat(text)
+        assert not ship and "ship 3 Copycat: " + why in report, (why, report)
+
+
+def test_what_is_not_loaded_counts_for_nothing():
+    at = "ships/Hardpoints/copycathp.py"
+    heron = WRITTEN["ships/Hardpoints/HeronHP.py"]
+    base = ('Rock = App.ShipProperty_Create("Rock")\nRock.SetStationary(1)\n'
+            'App.g_kModelPropertyManager.RegisterLocalTemplate(Rock)\n')
+    parent = heron.replace("def LoadPropertySet", base + "def LoadPropertySet", 1)
+    assert parent != heron
+    parent += LOAD % "Rock"
+
+    def file_of(text):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {**WRITTEN, "ships/Hardpoints/HeronHP.py": parent, at: text})
+            return mod_data.ship_file(Files(os.path.join(folder, "scripts")), "copycathp")
+    head = CHILD % ("HeronHP", "HeronHP")
+    alone, whole = file_of(head + LOAD % "Hull"), file_of(head + CALLS + LOAD % "Hull")
+    assert whole.stationary() and not alone.stationary()
+    assert whole.ammunition() and not alone.ammunition(), (whole.ammunition(), alone.ammunition())
 
 
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
