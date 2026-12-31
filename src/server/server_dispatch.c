@@ -3309,6 +3309,74 @@ static bool numbers_known(const bc_ship_class_t *cls)
     return cls->ser_list.count > 0;
 }
 
+/* The original never gives "tell the others when I am switched" a first value for
+ * shields, tractor beams, tubes, pulse weapons, sensors or cloak (PoweredSubsystem's
+ * constructor): a new ship's game may keep its first switch to itself. Any 0x0A about a
+ * system sets it, and switches nothing that already is as it says. So with
+ * --mend-first-switch a new ship's owner is told back the state its own ship message
+ * gave each system. Not the cloak: "off" arriving after its owner began to cloak would
+ * decloak it on that one screen, and everybody learns of a cloak from the ship's
+ * updates anyway. */
+#define MEND_ECHO_MS 10000u
+static struct { u32 ship, at_ms; } g_mended[BC_MAX_PLAYERS];
+
+static bool tell_switch(int peer_slot, i32 system_id, bool on)
+{
+    u8 msg[32];
+    int n = bc_build_system_switch(msg, sizeof(msg), system_id, on);
+    return n > 0 && bc_queue_reliable(peer_slot, msg, n);
+}
+
+static void mend_first_switch(int peer_slot, const u8 *state, int len)
+{
+    const bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const bc_ship_class_t *cls;
+    i8 on[BC_SS_MAX_ENTRIES];
+    int told = 0, off = 0;
+
+    g_mended[peer_slot].ship = 0;
+    if (!g_mend_first_switch || peer->captain || !peer->has_ship) return;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    /* With numbers that are a guess, another system could be switched */
+    if (!cls || !numbers_known(cls) || !bc_ship_spawn_switches(cls, state, len, on)) return;
+    for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
+        i32 id = peer->ship.subsys_obj_id[cls->ser_list.entries[i].hp_index];
+        if (strcmp(cls->subsystems[cls->ser_list.entries[i].hp_index].type, "cloak") == 0)
+            continue;
+        if (on[i] < 0 || !id || !tell_switch(peer_slot, id, on[i] != 0)) continue;
+        told++;
+        off += !on[i];
+    }
+    g_mended[peer_slot].ship = (u32)peer->ship.object_id;
+    g_mended[peer_slot].at_ms = bc_ms_now();
+    LOG_DEBUG("game", "slot=%d told its new ship's %d switches, %d of them off", peer_slot,
+              told, off);
+}
+
+/* A switch the owner made while ours were on their way may have been undone by them on
+ * the owner's screen. Told back, it stands again; where nothing undid it, this changes
+ * nothing. */
+static void echo_early_switch(int peer_slot, const u8 *payload, int len)
+{
+    const bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const bc_ship_class_t *cls;
+    i32 id;
+    bool on;
+    if (!g_mended[peer_slot].ship || !peer->has_ship ||
+        g_mended[peer_slot].ship != (u32)peer->ship.object_id ||
+        bc_ms_now() - g_mended[peer_slot].at_ms > MEND_ECHO_MS ||
+        !bc_parse_system_switch(payload, len, &id, &on)) return;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls) return;
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        if (id && peer->ship.subsys_obj_id[i] == id) {
+            if (i < cls->subsystem_count && strcmp(cls->subsystems[i].type, "cloak") == 0)
+                return;                              /* never told, so not undone */
+            tell_switch(peer_slot, id, on);
+            return;
+        }
+}
+
 static void note_numbers(const bc_peer_t *peer, numbered_ship_t *out)
 {
     const bc_ship_class_t *cls;
@@ -3559,6 +3627,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     case BC_OP_SUBSYS_STATUS:
         bc_relay_to_others(peer_slot, payload, payload_len, true);
         note_system_switch(peer_slot, payload, payload_len);
+        echo_early_switch(peer_slot, payload, payload_len);
         break;
 
     case BC_OP_STOP_FIRING_AT:
@@ -3944,6 +4013,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             u8 verify[8];
             int n = bc_build_verify_object(verify, sizeof(verify), peer->object_id);
             if (n > 0) bc_send_to_all(verify, n, true);
+        }
+        if (opcode == BC_OP_OBJ_CREATE_TEAM && have_ship_blob && appearing &&
+            payload_len >= 3 + 44 + 2) {
+            /* The two names, and then the systems, as above */
+            int at = 3 + 44;
+            at += 1 + payload[at];
+            at += 1 + payload[at];
+            mend_first_switch(peer_slot, payload + at, payload_len - at);
         }
         break;
     }

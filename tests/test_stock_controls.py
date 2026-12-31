@@ -1703,6 +1703,12 @@ def checks(verdicts, by_scene):
     check("and leaves Windows 10 silent at alert 0",
           stock_controls.silent_at_alert_0({**ten, **named(0)}), True)
     said = []
+    compare("shields", SHIELDS, SHIELDS,
+            about=lambda i: {**record()(i), **({"mend_first_switch": True} if i == 1 else {})},
+            said=said)
+    check("a run with a defect of the original mended is no pair against it",
+          "--mend-first-switch" in said[-1], True)
+    said = []
     compare("shields", SHIELDS, SHIELDS, about=full(locale="x"), said=said)
     check("what may differ is named", "not the same locale" in said[-1], True)
     said = []

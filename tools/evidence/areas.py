@@ -121,6 +121,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_server_ships_tell_all', 'ai ships updates'),
     (r'bc_ships_bounce|resting|push|take', 'collision movement updates'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon|system_numbers', 'messages weapons torpedo'),
+    (r'tell_switch|mend_first_switch|echo_early_switch', 'shields tractor repair'),
     (r'bc_combat_apply_shot', 'hits damage'),
     (r'shield_weapon', 'shields damage'),
     (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),

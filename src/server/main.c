@@ -231,6 +231,9 @@ static void usage(const char *prog)
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
         "                     burns, which can crash a stock client looking on\n"
+        "  --mend-first-switch  Tell a new ship's owner the state of its systems once, so\n"
+        "                     that its first switch of shields, tractor beam or cloak\n"
+        "                     is not kept from the others (a defect of the original)\n"
         "  --no-checksum      Take clients whatever their files\n"
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
@@ -320,6 +323,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--collision", false },
     { "--no-collision", false },
     { "--keep-wrecks", false },
+    { "--mend-first-switch", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
     { "--clock-fix", false },
@@ -575,6 +579,7 @@ int main(int argc, char **argv)
     g_collision_dmg  = g_server_cfg.collision_damage;
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
+    g_mend_first_switch = g_server_cfg.mend_first_switch;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
@@ -721,6 +726,8 @@ int main(int argc, char **argv)
             g_collision_dmg = false;
         } else if (strcmp(argv[i], "--keep-wrecks") == 0) {
             g_clear_wrecks = false;
+        } else if (strcmp(argv[i], "--mend-first-switch") == 0) {
+            g_mend_first_switch = true;
         } else if (strcmp(argv[i], "--fresh-music") == 0) {
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
