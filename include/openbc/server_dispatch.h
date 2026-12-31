@@ -46,6 +46,11 @@ void bc_set_condition(int slot, int hp_index, f32 value);
  * (the original's loadspacehelper and ApplySplashDamage). Players' ships have none. */
 void bc_server_blast(int from_slot);
 
+/* A ship the server flies fires a pulse from this cannon (its object id) at the target,
+ * dir pointing to where the target will be: told to everybody and flown here. Says false
+ * if it has no such cannon. */
+bool bc_server_fire_pulse(int slot, i32 cannon_id, i32 target_id, bc_vec3_t dir);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);

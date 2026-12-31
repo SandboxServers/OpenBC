@@ -8,6 +8,7 @@
 #include "test_harness.h"
 #include "openbc/game_builders.h"
 #include "openbc/opcodes.h"
+#include "openbc/player_ids.h"
 #include "ship_systems.h"
 
 #include <stdio.h>
@@ -307,14 +308,26 @@ TEST(captains_fly_their_side_of_mission3)
     ASSERT(ships == 8 && amiss == 0);
 }
 
-typedef struct { const char *region; int ships, there; } where_t;
+/* seen and lost: a bit a seat, of who made a ship and whose was destroyed */
+typedef struct { const char *region; int ships, there; u32 seen, lost; } where_t;
 
 static void hear_where(void *ctx, const u8 *msg, int len)
 {
     where_t *w = ctx;
+    if (len >= 9 && msg[0] == BC_MSG_SCORE_CHANGE) {
+        i32 killer, victim;
+        memcpy(&killer, msg + 1, 4);
+        const int at = killer ? 13 : 5;         /* after the killer's kills and score */
+        if (len < at + 4) return;
+        memcpy(&victim, msg + at, 4);
+        if (victim >= BC_FIRST_PLAYER_ID && victim <= BC_LAST_PLAYER_ID)
+            w->lost |= 1u << (victim - BC_FIRST_PLAYER_ID);
+        return;
+    }
     const int n = (int)strlen(w->region);
     if (len < 11 || msg[0] != BC_OP_OBJ_CREATE_TEAM) return;
     w->ships++;
+    if (msg[1] < 32) w->seen |= 1u << msg[1];
     for (int i = 11; i + 1 + n <= len; i++)      /* a name comes after its length */
         if (msg[i] == n && memcmp(msg + i + 1, w->region, (size_t)n) == 0) { w->there++; break; }
 }
@@ -387,6 +400,7 @@ TEST(captains_start_where_people_are)
     CHECK(test_client_send_reliable(&a, restart, 1));
     test_client_drain(&a, 500);
     early.ships = early.there = 0;
+    early.seen = early.lost = 0;
     {
         u8 blob[256], body[256], msg[320];
         const i32 cls = 0x00008008, id = bc_make_ship_id(a.slot);
@@ -410,7 +424,11 @@ TEST(captains_start_where_people_are)
     CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear_where, &late));
     b_ok = true;
     test_client_drain(&b, 2000);
-    CHECK(late.ships >= 4 && late.there >= 4);          /* the three, and Ann */
+    test_client_drain(&a, 200);
+    /* The three, and Ann; but captains fight, and one shot down meanwhile has no ship to tell of. */
+    printf("(%d ships, seats %x, destroyed %x) ", late.ships, late.seen, early.lost);
+    CHECK(late.there == late.ships && (late.seen | early.lost) == 0xF &&
+          (late.seen & 1u << (a.slot)));
 
 cleanup:
     if (b_ok) test_client_disconnect(&b);

@@ -223,7 +223,9 @@ int bc_server_ships_call(u16 species, const char *name)
     const int first = BC_BASE_SLOT + 1 + g_world.ship_count;
     for (; k < g_called_count; k++) {           /* where one has burned out, or was taken away */
         const bc_peer_t *p = &g_peers.peers[first + k];
-        if (p->state != PEER_IN_GAME || (!p->has_ship && p->ship.dying_time <= 0.0f)) break;
+        if (p->state != PEER_IN_GAME || (!p->has_ship && p->ship.dying_time <= 0.0f &&
+                                         !g_map_ship[g_world.ship_count + k].burning))
+            break;
     }
     if (first + k >= BC_SHIP_SLOTS) return -1;
     if (k == g_called_count) {

@@ -2715,6 +2715,9 @@ TEST(orders_go_on_looking_for_the_nearest)
     ASSERT(bot_orders_do(&o, s, "target Thirty_three_letters_of_a_name_xx", two, 2, 3,
                          hear, &said));
     ASSERT(strcmp(o.target, two[0].name) == 0);
+    two[0].name = "Gun Post";                               /* no spaces in an order's words */
+    ASSERT(!bot_orders_do(&o, s, "target Gun_Past", two, 2, 3, hear, &said));
+    ASSERT(bot_orders_do(&o, s, "target Gun_Post", two, 2, 3, hear, &said));
     two[0].name = "Alpha";
     ASSERT(bot_orders_do(&o, s, "do attack nearest", two, 2, 3, hear, &said));
     bot_orders_tick(&o, s, two, 1, 0.05f, hear, &said);    /* Gamma gone */
