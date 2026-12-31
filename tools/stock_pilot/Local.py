@@ -1752,6 +1752,8 @@ def Act(pShip, sWhat, lArgs):
     if sWhat == "dockstate":
         DockState(pShip)
         return "done"
+    if sWhat == "alive":              # answered only by a game that still runs
+        return "done"
     if sWhat == "look":
         Look()
         return "done"
