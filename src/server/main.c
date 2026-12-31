@@ -15,6 +15,7 @@
 #include "openbc/handshake.h"   /* BC_BOOT_TIMED_OUT */
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
+#include "server_script_mission.h"
 #include "server_ships.h"
 #include "server_rotation.h"
 #include "server_admin.h"
@@ -1691,17 +1692,22 @@ int main(int argc, char **argv)
                     if (!cls) continue;
 
                     if (!p->has_ship) {
-                        bc_ship_follow_tick(&p->ship, cls, 0.0f, dt);
+                        if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
+                            bc_ship_follow_tick(&p->ship, cls, 0.0f, dt);
                         bc_ship_dying_tick(&p->ship, cls, dt);
                     }
                     if (!p->has_ship || !p->ship.alive) continue;
 
                     /* Reactor: generate power, compute per-subsystem efficiency */
-                    bc_ship_power_tick(&p->ship, cls, dt);
+                    if (i >= BC_BASE_SLOT && bc_script_mission_on())
+                        bc_ship_power_own_tick(&p->ship, cls, dt);      /* no player's: it can run short */
+                    else
+                        bc_ship_power_tick(&p->ship, cls, dt);
 
                     /* The copy that shots hit and the other players see */
-                    bc_ship_follow_tick(&p->ship, cls,
-                                        bc_ship_engine_power(&p->ship, cls), dt);
+                    if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
+                        bc_ship_follow_tick(&p->ship, cls,
+                                            bc_ship_engine_power(&p->ship, cls), dt);
                     if (i < BC_BASE_SLOT && !bc_world_step(i, dt)) continue;
 
                     /* Shield recharge */

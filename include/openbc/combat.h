@@ -265,6 +265,12 @@ void bc_combat_count_hit(bc_hits_t *hits, f32 damage, f32 shields_lost, bool hur
  * (PhaserBank::ApplyDamage, ShipClass::HandleWeaponHit). Ask before letting go. */
 void bc_combat_release_past_shields(const bc_ship_state_t *ship, bool past[BC_MAX_PHASER_BANKS]);
 
+/* Of the weapon at this place among the class's systems: whether it, or its group, has lost so
+ * much health that it stops working, and whether a bank's or a cannon's arc holds a point. */
+bool bc_combat_weapon_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp);
+bool bc_combat_weapon_bears(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp,
+                            bc_vec3_t at);
+
 /* The size of a hit by a phaser bank. */
 f32 bc_combat_bank_hit_radius(const bc_ship_class_t *cls, int bank);
 

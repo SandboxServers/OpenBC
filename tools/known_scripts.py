@@ -12,6 +12,7 @@ folder named, and whatever they import, from the archive as it was downloaded. A
 that makes up the names it imports, from what lies in a folder, wants that folder named too.
 --mission is one whose rules the server runs from its script: it, its menus and what the
 server calls beside them, without what the server gives a mission itself.
+The scripts its ships fly and fight by are named in texts, so those are looked for as well.
 Of every folder of scripts that one of them names, the list has a checksum of the names in it
 (in capitals' order, small, a line each; no compiled file that has its source beside it).
 
@@ -45,10 +46,11 @@ OURS = {"App", "math", "nt", "string"}      # the runner has these itself (scrip
 GIVEN = {n.lower() for n in (
     "MissionLib", "loadspacehelper", "bcdebug", "DynamicMusic", "Foundation", "LoadBridge", "UIHelpers",
     "MainMenu", "MainMenu.mainmenu", "Tactical", "Tactical.Interface",
-    "Tactical.Interface.ShieldPercentages", "AI", "AI.Compound", "AI.Compound.StarbaseAttack",
-    "AI.Compound.BasicAttack", "AI.Preprocessors", "Multiplayer.MissionMenusShared",
-    "Multiplayer.MultiplayerMenus")}
+    "Tactical.Interface.ShieldPercentages", "AI.Compound.StarbaseAttack",
+    "Multiplayer.MissionMenusShared", "Multiplayer.MultiplayerMenus")}
 NEEDED = ("Multiplayer.MissionShared", "Multiplayer.SpeciesToShip", "Multiplayer.Modifier")
+# where the orders of a mission's ships look for a script they name in a text (FOLDERS there)
+ORDERS = ("AI.Compound", "AI.PlainAI", "Conditions")
 
 
 def digest(path, data):
@@ -78,6 +80,25 @@ def imports(code, package):
     for part in code.consts:
         if isinstance(part, pyc15.Code):
             found |= imports(part, package)
+    return found
+
+
+def named_orders(code):
+    """The scripts in the folders of ORDERS that a function's texts name, as the server finds them
+    (names_in in pyvm.c). The code of a module itself has no part in it, only what is in it."""
+    found = set()
+    for part in code.consts:
+        if not isinstance(part, pyc15.Code):
+            continue
+        for word in part.consts:
+            text = word.decode("latin-1") if isinstance(word, bytes) else word
+            if not isinstance(text, str) or len(text) > 100:
+                continue
+            for folder in ORDERS:
+                name = text[len(folder) + 1:] if text.startswith(folder + ".") else text
+                if re.fullmatch(r"\w+", name, re.A):
+                    found.add(f"{folder}.{name}")
+        found |= named_orders(part)
     return found
 
 
@@ -136,9 +157,10 @@ def used(game, path, wanted):
     return data if same else None
 
 
-def reached(files, game, start, given=()):
+def reached(files, game, start, given=(), orders=False):
     """{path: (bytes, where from)} of the scripts named and all they import, the folders
-    they name, and the sources the game has not used yet: of those named, and of the rest."""
+    they name, and the sources the game has not used yet: of those named, and of the rest.
+    With orders also those that a function names in a text, for the ships of a mission."""
     found, todo, seen, unused, named = {}, [], set(), [], set()
     game = Files(os.path.join(game, "scripts"))
     for name in start:                              # a folder: its sources as well
@@ -174,6 +196,8 @@ def reached(files, game, start, given=()):
                 package = compiled.rpartition("/")[0].replace("/", ".")
                 code = code_of(made)
                 todo += imports(code, package)
+                if orders:
+                    todo += named_orders(code)
                 named |= folders(code)
     return found, named, unused, late
 
@@ -204,7 +228,7 @@ def add(a):
     files = in_archive(a.archive)
     found, named, unused, late = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
     for mission in a.mission or []:
-        more = reached(files, a.game, [mission, mission + "Menus", *NEEDED], GIVEN)
+        more = reached(files, a.game, [mission, mission + "Menus", *NEEDED], GIVEN, True)
         found.update(more[0])
         named |= more[1]
         unused += [p for p in more[2] if p not in unused]

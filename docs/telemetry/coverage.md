@@ -49,6 +49,14 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_scripts.c | told | which scripts were checked | |
 | src/server/server_script_game.c | told | each call of one, and what it changed on a ship | |
 | src/server/server_script_mission.c | told | each call of a mission's script | which ships it called for |
+| src/server/server_script_math.c | none | a script's points and matrices | |
+| src/server/server_script_events.c | none | who hears of what in a mission's script | |
+| src/server/server_script_parts.c | none | the ships' systems as a script asks about them | |
+| src/server/server_script_helm.c | none | how a mission's script flies its ships | |
+| src/server/server_script_native.c | none | whom such a ship attacks and how it keeps clear | |
+| src/server/server_script_orders.c | none | the orders a mission's script gives them | |
+| src/server/server_script_ship.c | none | the ships and groups a mission's script asks about | |
+| src/server/script/orders.c | none | whose turn it is among a computer ship's orders; who calls it tells | |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
 | src/server/script/pylib.c | none | runs a script; who calls it tells | |
 | src/server/script/pyobj.c | none | runs a script; who calls it tells | |
@@ -71,6 +79,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
+| src/shared/game/helm.c | todo | | a computer ship's turns and speed; nothing calls it yet |
 | src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |
 | src/shared/game/ship_data.c | todo | | each class loaded, with its full health values |
 | src/shared/game/ship_power.c | todo | | each entry's draw and efficiency (engineering's change first) |
