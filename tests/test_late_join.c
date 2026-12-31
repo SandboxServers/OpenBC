@@ -4329,13 +4329,15 @@ static void says_it_has_parts(int slot, u32 parts)
 TEST(who_came_with_an_older_file_is_told_to_restart)
 {
     /* 2: the file an earlier server sent, with a part whose text has changed since */
-    for (int older = 2; older >= 0; older--) {
+    /* 3: a stations file from before docking, every part of which the server asks for */
+    for (int older = 3; older >= 0; older--) {
         one_ship();
-        g_required_parts = older == 2 ? BC_FIX_SYSTEMS | BC_FIX_STATIONS : BC_FIX_SYSTEMS;
+        g_required_parts = older >= 2 ? BC_FIX_SYSTEMS | BC_FIX_STATIONS : BC_FIX_SYSTEMS;
         g_peers.peers[2].state = PEER_CONNECTING;
         g_peers.peers[2].addr.ip = 0x0600007f;
         bc_start_checksums(2);
-        if (older == 2) says_it_has_file(2, 0xE6778D42u);
+        if (older == 3) says_it_has_file(2, 0xD2D52250u);
+        else if (older == 2) says_it_has_file(2, 0xE6778D42u);
         else if (older) says_it_has_parts(2, BC_FIX_TORPEDO);
         else says_it_has_no_file(2);
         bc_handle_file_received(2);

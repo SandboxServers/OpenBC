@@ -417,12 +417,14 @@ u32 bc_client_fix_earlier(u32 content)
     static const struct { u32 content, parts; } sent[] = {
         /* version 2, the torpedo fix alone, and version 3 as first sent */
         { 0x3D1E6D2Cu, 1 },  { 0xA6EABF9Bu, 3 },  { 0xAE99FA95u, 5 },  { 0xE6778D42u, 7 },
+        /* A stations part from before docking does not count as one: its game has no
+         * Dock button, and is told to start anew. */
         /* with the countdown cure in the clock part, and the stations */
-        { 0xF38F1A75u, 3 },  { 0x11D1BC0Fu, 5 },  { 0x678AC1DCu, 7 },  { 0x8E43033Cu, 9 },
-        { 0xAFC132EAu, 11 }, { 0x7C081F15u, 13 }, { 0x2BBA97B4u, 15 },
+        { 0xF38F1A75u, 3 },  { 0x11D1BC0Fu, 5 },  { 0x678AC1DCu, 7 },  { 0x8E43033Cu, 1 },
+        { 0xAFC132EAu, 3 }, { 0x7C081F15u, 5 }, { 0x2BBA97B4u, 7 },
         /* with the cure in every file */
         { 0xB9D6330Fu, 1 },  { 0xCDD4F70Cu, 3 },  { 0x0866AAB1u, 5 },  { 0xC8AD0AA1u, 7 },
-        { 0x5A90421Fu, 9 },  { 0xC074D613u, 11 }, { 0x20236102u, 13 }, { 0xD2D52250u, 15 },
+        { 0x5A90421Fu, 1 },  { 0xC074D613u, 3 }, { 0x20236102u, 5 }, { 0xD2D52250u, 7 },
         /* with docking in the stations part */
         { 0x91E3CCFDu, 9 }, { 0x39D1B5CFu, 11 }, { 0xA6786B6Bu, 13 }, { 0xEA80E447u, 15 },
     };

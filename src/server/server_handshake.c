@@ -899,8 +899,8 @@ static void say_restart_line(int slot)
 {
     if (!g_older[slot] || g_peers.peers[slot].state < PEER_IN_GAME ||
         !g_peers.peers[slot].has_ship || g_game_ended) return;
-    if (!tell(slot, "If systems are missing under Set Course, quit your game and "
-                    "start it again.")) return;
+    if (!tell(slot, "If Dock or systems under Set Course are missing, quit your game "
+                    "and start it again.")) return;
     g_older[slot] = false;
     LOG_INFO("handshake", "slot=%d told: an older file may still run in their game", slot);
 }
