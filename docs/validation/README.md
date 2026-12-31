@@ -207,7 +207,11 @@ What `stock_controls.py --compare` holds a pair to, and what it says:
   target counts as firing at every other ship. They are held only against runs of the
   original that show the same life of the ship, dead or alive alike. A ship that was never
   read with nobody firing at it makes the run `INCONCLUSIVE`. Pulse weapons are not in what
-  a screen tells of a ship, so their fire is not seen by this.
+  a screen tells of a ship, so their fire is not seen by this. Scenes that order pulse
+  fire and read a ship's condition, where a difference may still be the moment of reading:
+  `boprear`, `controls`, `decloaks`, `evening`, `ffa3`, `holdthrough`, `hull`, `mates`,
+  `nolock`, `rammed`, `roster3`, `shots2`, `shots3`, `sovrear`, `stopone`, `teams`,
+  `teamshits`, `volley`, `wholeround` (and `sides`, if its Bird of Prey fires).
 - `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
   (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
 - The last line says `assisted` when the pilot had the original's host step over errors

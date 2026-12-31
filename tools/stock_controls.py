@@ -3217,7 +3217,11 @@ def main():
     ap.add_argument("--calibrate", action="store_true",
                     help="with --compare: the second run is the original's too")
     ap.add_argument("--out")
-    ap.add_argument("--compare", nargs=2, metavar="RESULTS")
+    ap.add_argument("--compare", nargs=2, metavar="RESULTS",
+                    help="hold a run of ours against one of the original. A ship's hull, shields "
+                         "and systems count only when no screen reads phasers firing at it. Pulse "
+                         "fire is not in what a screen tells, so readings under it DO count: see "
+                         "docs/validation/README.md for the scenes this reaches")
     ap.add_argument("--scatter", nargs="+", default=[], metavar="RESULTS",
                     help="more runs on the first server, to see what it does alike every time")
     ap.add_argument("--again", nargs="+", default=[], metavar="RESULTS",
