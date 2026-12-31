@@ -351,6 +351,10 @@ def Tick(pObject, pEvent):
         Pilot()
         if Order("bare", "0") == "1" and g_sState == "hosting":
             g_bDone = 1
+        elif Order("blind", "0") == "1":
+            # Flies and fights with nothing read for the record: only that it lives.
+            if g_iTicks % 100 == 0:
+                Log("alive", g_sState)
         elif g_iTicks % 10 == 0 or Order("often", "0") == "1":
             Report()
     except:
@@ -571,7 +575,8 @@ def Pilot():
     if pMenus is None:
         State("joining")
         return
-    Beams(pGame)
+    if Order("blind", "0") != "1":
+        Beams(pGame)
     if Order("collisions", "") == "1":
         Collisions(pGame)
     import Multiplayer.MissionMenusShared

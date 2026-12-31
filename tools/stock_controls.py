@@ -716,7 +716,7 @@ def run(a):
                 "--ship", ship, "--pos", at, "--spacing", "20", "--behavior", "idle",
                 "--weapons", "none", "--duration", str(seconds))
 
-    def captains(count, seconds):
+    def captains(count, seconds, team=None, address="127.0.0.3"):
         """Captains in one program, as on a public game: they fight by themselves, and
         write down what each was sent and where it saw every ship."""
         crowds.append(None)
@@ -724,10 +724,12 @@ def run(a):
                 "--data", data,
                 "--answers", os.path.join(ROOT, "manifests", "vanilla-1.1-answers.txt"),
                 *mod_checks(a),
-                "--from", "127.0.0.3", "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                "--from", address, "--count", str(count), "--mind", str(random.randrange(1, 1000)),
+                *([] if team is None else ["--team", str(team), "--name", f"Side{team}"]),
                 "--finish", "--deck", "--duration", str(seconds),
-                "--capture", path("captains.txt"), "--track", path("captains.tsv"),
-                output="openbc-bot-captains.out")
+                "--capture", path(f"captains{'' if team is None else team}.txt"),
+                "--track", path(f"captains{'' if team is None else team}.tsv"),
+                output=f"openbc-bot-captains{'' if team is None else team}.out")
 
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
@@ -999,8 +1001,9 @@ def run(a):
                 answer = "started"
             elif words == ["end", "captains"]:    # the server's own, from outside
                 answer = end_captains(host.process.pid) if a.server == "ours" else "not ours"
-            elif words[0] == "captains":    # captains COUNT SECONDS
-                captains(int(words[1]), int(words[2]))
+            elif words[0] == "captains":    # captains COUNT SECONDS [TEAM FROM]
+                captains(int(words[1]), int(words[2]),
+                         *([int(words[3]), words[4]] if words[3:] else []))
                 answer = "started"
             elif words[0] == "query":
                 step["reply"] = query(a.port)
