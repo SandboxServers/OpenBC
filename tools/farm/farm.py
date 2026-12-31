@@ -819,6 +819,8 @@ def judge(runs, reference, speed=1):
             if verdict == group_judge.NO_COMPARISON and any(
                     "not the same" in x or "both servers" in x for x in said):
                 verdict = None      # not the machine's doing
+            if verdict == group_judge.TOO_FEW and only_hosts_too_fast(found, said):
+                verdict = None      # nor is this: the original ran fast in every try
             verdicts.append(verdict and verdict == group_judge.MATCHED)
             # A new machine has no originals of its own: that it differs from this PC's
             # is what keeps it from being trusted.
@@ -827,6 +829,16 @@ def judge(runs, reference, speed=1):
     if group_judge.DIFFERENT in verdicts:
         return lines, False
     return lines, None if None in verdicts else all(verdicts)
+
+
+def only_hosts_too_fast(found, said):
+    """Whether a group is short of its runs for nothing but originals' servers that ran too
+    fast to count: enough came back, and every one the grader left out is such a run. A run
+    the machine was too slow for, and one that did not fly, still count against it."""
+    left = [x for x in found if any(line.startswith(f"left out: {x}: ") for line in said)]
+    fast = [x for x in left if str(wire.read_json(os.path.join(x, "run.json"), {}).get(
+        "spoiled", "")).startswith(wire.TOO_FAST)]
+    return bool(left) and fast == left and len(found) >= grader_of_groups().LEAST
 
 
 def campaign(args):
