@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "openbc/buffer.h"
 #include "openbc/combat.h"
 #include "openbc/game_events.h"
 #include "openbc/ship_data.h"
@@ -141,8 +142,10 @@ int main(int argc, char **argv)
                 const rc_ship_t *aimed = seen(ev.target_id);
                 const bc_ship_class_t *its =
                     aimed ? bc_registry_find_ship(&reg, aimed->species) : NULL;
-                f32 s = (its ? its : cls)->radius * ((f32)ev.aim.distance / 255.0f) / 127.0f;
-                me.phaser_aim = (bc_vec3_t){ ev.aim.dir_x * s, ev.aim.dir_y * s, ev.aim.dir_z * s };
+                f32 s = (its ? its : cls)->radius * ((f32)ev.aim.distance / 255.0f);
+                bc_vec3_t way;
+                bc_expand_direction(ev.aim.dir_x, ev.aim.dir_y, ev.aim.dir_z, &way.x, &way.y, &way.z);
+                me.phaser_aim = (bc_vec3_t){ way.x * s, way.y * s, way.z * s };
                 target = ev.target_id;
                 if (!held) { held = true; began = t; firing = charge = aim = nothing = 0; }
             } else if (held) {
