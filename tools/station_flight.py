@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts still stations on map 3 for the scenes outpostshot, base12shot and stationgap.
+"""Puts still stations on map 3 for the scenes outpostshot, base12shot, baseblast(far, down) and stationgap.
 
     python tools/station_flight.py
     python tools/farm/farm.py submit ... --new-pilot TAG 1:stationgap:ours:client
@@ -23,13 +23,39 @@ STATIONS = [
     ("CardOutpost", 26, "Weakpost", (0, -900, 0), 0.02, AHEAD, UP),
     ("FedStarbase", 30, "Base", (1500, 0, 0), 1.0, AHEAD, UP),
     ("FedStarbase", 30, "Weakbase", (-1500, 0, 0), 0.001, AHEAD, UP),
+    # for baseblast: beyond the blast's reach, and one for an attacker with a facing down
+    ("FedStarbase", 30, "Farbase", (-1500, 1800, 0), 0.001, AHEAD, UP),
+    ("FedStarbase", 30, "Downbase", (-1500, -1800, 0), 0.001, AHEAD, UP),
     ("CardStarbase", 27, "Ring", (3000, 600, 0), 1.0) + LYING,
     # behind the ring: one seen through an opening, one behind solid hull
     ("CardOutpost", 26, "Behind", (3002.05, 660, -11.7), 1.0, AHEAD, UP),
     ("CardOutpost", 26, "Hidden", (3002.05, 660, 0), 1.0, AHEAD, UP),
 ]
+# For the gun scenes: these fire back. Our map says "when shot at"; the original's host gives
+# one the starbase's own attack AI the moment it is first hit.
+GUNS = [("CardOutpost", 26, "Gunpost", (6000, 600, 0)), ("CardStation", 28, "Gunstation", (6000, 3000, 0)),
+        ("CardStarbase", 27, "Gunbase", (6000, 5400, 0))]
+STATIONS += [(script, species, name, at, 1.0, AHEAD, UP) for script, species, name, at in GUNS]
 
 PILOT = '''g_bStations = 0
+g_lQuiet = []
+
+
+def Held(pShip):
+    f = pShip.GetHull().GetCondition()
+    for i in range(6):
+        f = f + pShip.GetShields().GetCurShields(i)
+    return f
+
+
+def Arm():
+    import AI.Compound.StarbaseAttack
+    for i in range(len(g_lQuiet) - 1, -1, -1):
+        sName, pShip, fWhole = g_lQuiet[i]
+        if Held(pShip) < fWhole - 1.0:
+            pShip.SetAI(AI.Compound.StarbaseAttack.CreateAI(pShip, "Alpha", "Beta"))
+            Log("armed", sName, "%%.3f" %% App.g_kUtopiaModule.GetGameTime())
+            del g_lQuiet[i]
 
 
 def Stations():
@@ -54,6 +80,8 @@ def Stations():
         if fHull < 1.0:
             pNew.GetHull().SetCondition(fHull * pNew.GetHull().GetMaxCondition())
         Log("station", sName, pNew.GetObjID(), pNew.GetHull().GetCondition())
+        if sName[:3] == "Gun":
+            g_lQuiet.append((sName, pNew, Held(pNew)))
 
 
 def Tick(pObject, pEvent):
@@ -73,13 +101,26 @@ def replace(path, pairs):
         f.write(text)
 
 
+# An order to the flying player: point the own ship that way, to cross in front of a gun.
+HEADING = '''    elif sWhat == "heading":
+        vAhead = App.TGPoint3()
+        vAhead.SetXYZ(string.atof(lArgs[0]), string.atof(lArgs[1]), string.atof(lArgs[2]))
+        vUp = App.TGPoint3()
+        vUp.SetXYZ(0.0, 0.0, 1.0)
+        pShip.AlignToVectors(vAhead, vUp)
+        pShip.UpdateNodeOnly()
+    elif sWhat == "fly":
+'''
+
+
 def main():
     path = os.path.join(ROOT, "data", "vanilla-1.1", "maps", "system-3.json")
     with open(path, encoding="utf-8") as f:
         world = json.load(f)
     world["ships"] = [dict({"name": name, "species": species, "position": list(at),
                             "forward": list(ahead), "up": list(up), "fires": "never"},
-                           **({"hull": hull} if hull < 1 else {}))
+                           **({"hull": hull} if hull < 1 else {}),
+                           **({"fires": "when shot at"} if name.startswith("Gun") else {}))
                       for _, species, name, at, hull, ahead, up in STATIONS]
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(world, f, indent=1)
@@ -89,9 +130,10 @@ def main():
         ('def Order(sName, sDefault):\n',
          'def Order(sName, sDefault):\n    if sName in ("often", "shots"):\n        return "1"\n'),
         ('        Pilot()\n        if Order("bare"',
-         '        Pilot()\n        if g_iTicks % 10 == 5:\n            Stations()\n'
+         '        Pilot()\n        if g_iTicks % 10 == 5:\n            Stations()\n        if g_lQuiet:\n            Arm()\n'
          '        if Order("bare"'),
-        ('def Tick(pObject, pEvent):\n', PILOT % rows)])
+        ('def Tick(pObject, pEvent):\n', PILOT % rows),
+        ('    elif sWhat == "fly":\n', HEADING)])
 
 
 if __name__ == "__main__":
