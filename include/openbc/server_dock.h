@@ -3,23 +3,37 @@
 
 #include "openbc/types.h"
 
-/* --dock-repair: a player's ship that stops near Starbase 12 is repaired there by the
- * server, and every game sees it in the health it is told anyway. Hull, systems
+/* Docking at Starbase 12, with --stations. The player's game flies the ship in (the
+ * players' file lets the game's own docking run, its repair off); the server sees it
+ * stopped at the station's docking point and repairs it there, at once as in single
+ * player, and every game learns it from the health it is told anyway. Hull, systems
  * (destroyed ones too), shields and batteries; not torpedoes, which only the player's
- * own game counts. */
+ * own game counts and refills. */
+
+#include "openbc/ship_state.h"
 
 #define BC_DOCK_STATION     "Starbase 12"
-#define BC_DOCK_REACH       200.0f  /* from its middle; its own radius is 181 */
+/* The middle of the way in, from the station's middle, right, forward and up
+ * (fedstarbase.py: "Docking Entry Start" and "End", about 20 to either side). */
+#define BC_DOCK_RIGHT       (-58.3f)
+#define BC_DOCK_FORWARD     (-63.1f)
+#define BC_DOCK_UP          17.0f
+#define BC_DOCK_REACH       30.0f
 #define BC_DOCK_STILL       0.5f    /* "stopped": no faster than this */
-#define BC_DOCK_WAIT_SEC    10.0f   /* so long stopped there before it starts */
-#define BC_DOCK_QUIET_SEC   30.0f   /* so long neither hit nor firing */
-#define BC_DOCK_FULL_SEC    30.0f   /* from nothing to full */
+#define BC_DOCK_QUIET_SEC   10.0f   /* so long neither hit nor firing */
 
 /* Every tick of the world, after the weapons have had their turn. */
 void bc_dock_tick(f32 dt);
 
 /* That seat fired something. */
 void bc_dock_shot(int slot);
+
+/* Whether that seat's ship is on its way in or out, or at the dock: it runs into
+ * nothing there, so that two can dock at once. */
+bool bc_dock_inside(int slot);
+
+/* Where the docking point is now; false without a station. */
+bool bc_dock_point(bc_vec3_t *at, u8 *place);
 
 /* As at the server's start: of every seat nothing is known. */
 void bc_dock_reset(void);

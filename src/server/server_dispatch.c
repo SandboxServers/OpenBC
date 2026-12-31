@@ -2772,6 +2772,9 @@ static const char *apply_collision_report(int peer_slot, bc_peer_t *peer,
         bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     if (!cls) return "ignored: unknown ship";
 
+    if (bc_dock_inside(target_slot) || (source_slot >= 0 && bc_dock_inside(source_slot)))
+        return "ignored: at the dock";
+
     /* Nothing rams across places, or on the way between them. */
     if (!bc_same_place(ship, source_slot >= 0 ? &g_peers.peers[source_slot].ship : ship))
         return "ignored: in another place";

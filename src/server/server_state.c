@@ -63,7 +63,6 @@ u32 g_warn_at[2] = { 2000, 2600 };
 bool        g_all_maps = false;
 bool        g_all_systems = false;
 bool        g_stations = false;
-bool        g_dock_repair = false;
 bool        g_torpedo_fix = false;
 bool        g_clock_fix = false;
 u32         g_required_parts = 0;

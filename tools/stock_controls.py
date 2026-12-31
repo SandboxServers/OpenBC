@@ -855,7 +855,6 @@ def run(a):
                           or (again and setup.get("stations_again")) else []),
                         *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
-                        *(["--dock-repair"] if setup.get("dock_repair") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),

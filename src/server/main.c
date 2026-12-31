@@ -188,7 +188,6 @@ static void usage(const char *prog)
         "  --no-all-maps      Only the one map (default)\n"
         "  --all-systems      --all-maps and the single-player systems, for the players who\n"
         "                     take our file. Needs --torpedo-fix, which sends it\n"
-        "  --dock-repair      A ship that stops near Starbase 12 is repaired by the server\n"
         "  --stations         With --all-systems: Starbase 12 and Vesuvi, their stations\n"
         "                     the server's ships\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
@@ -310,7 +309,6 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--all-maps", false },
     { "--all-systems", false },
     { "--stations", false },
-    { "--dock-repair", false },
     { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
@@ -581,7 +579,6 @@ int main(int argc, char **argv)
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
     g_stations       = g_server_cfg.stations;
-    g_dock_repair    = g_server_cfg.dock_repair;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
     const char *shot_record = g_server_cfg.shot_record;
     const char *shot_record_key = g_server_cfg.shot_record_key_file;
@@ -697,8 +694,6 @@ int main(int argc, char **argv)
             maps_shuffled = true;
         } else if (strcmp(argv[i], "--all-systems") == 0) {
             g_all_systems = true;
-        } else if (strcmp(argv[i], "--dock-repair") == 0) {
-            g_dock_repair = true;
         } else if (strcmp(argv[i], "--stations") == 0) {
             g_stations = true;
         } else if (strcmp(argv[i], "--all-maps") == 0) {
