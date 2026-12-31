@@ -1145,4 +1145,6 @@ And we need to talk about the captains. In the long flight with every map open, 
 
 > We joined rounds that had been running without people in 12 test flights: in the middle, in the last seconds, in the break, and while the map was changing. Everybody got in and got a ship. The lost ship is too rare to wait for, so we made it happen on purpose, in six flights. All of these ran without a picture.
 
-> The captains' new manners around planets have been through our own tests. We haven't counted them in another long flight yet.
+> Do the captains really go around now? We counted, with twelve of our own test pilots on all nine maps, three hours of game time before the change and three after. Before, 33 of 306 ships ended in a planet, a moon or a sun. After, none of 279 did. Then we corrected one more thing and flew only one of the maps again, for an hour and a half: none of 161.
+
+> Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
