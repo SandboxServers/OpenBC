@@ -10,6 +10,7 @@
 #undef main
 
 #include "openbc/opcodes.h"
+#include "openbc/client_fix.h"
 
 /* Messages waiting to be delivered and bytes waiting to be sent. */
 static int queued(const bot_t *b)
@@ -200,8 +201,83 @@ TEST(a_captain_goes_where_somebody_is_by_a_warp)
     g_mind = false;
 }
 
+/* The station systems are told by their own number. A captain loads their places, warps to
+ * somebody in one and back, and names the script a game has for it. */
+TEST(a_captain_warps_to_a_station_system_and_back)
+{
+    bot_t *b = &g_bots[0];
+    bc_addr_t host;
+    ASSERT(bc_net_init());
+    ASSERT(bc_registry_load_dir(&g_reg, g_data));
+    ASSERT(bot_resolve("127.0.0.1:9", &host));
+
+    static const struct { const char *place, *script; } NAMES[] = {
+        { "Starbase12", "Systems.Starbase12.Starbase12" },
+        { "Vesuvi6", "Systems.Vesuvi.Vesuvi6" },
+    };
+    for (int k = 0; k < 2; k++) {
+        u8 msg[128];
+        const int len = (int)strlen(NAMES[k].script);
+        const int n = bot_build_warp(1, NAMES[k].place, (bc_vec3_t){ 0, 0, 0 }, msg, sizeof(msg));
+        ASSERT(n > 18 + len);
+        ASSERT_EQ_INT(len, msg[17]);
+        ASSERT(memcmp(msg + 18, NAMES[k].script, (size_t)len) == 0);
+    }
+
+    for (int k = 0; k < 2; k++) {
+        memset(g_bots, 0, sizeof(g_bots));
+        g_bot_count = 1;
+        g_mind = true;
+        snprintf(b->net.name, sizeof(b->net.name), "Captain");
+        ASSERT(bot_client_open(&b->net, &host));
+        b->net.on_message = on_message;
+        b->net.ctx = b;
+        b->net.state = b->shown_state = BOT_IN_GAME;
+        b->net.slot = 1;
+        b->net.wire_slot = 2;
+        b->net.system_index = 2;    /* not a list another test has loaded */
+        b->systems[0] = BC_STATIONS_SYSTEM;
+        b->systems[1] = 2;
+        b->system_count = 2;
+        bot_mind_init(&b->mind, 5, 0.0f);
+        u32 now = bc_ms_now();
+        b->spawn_due = true;
+        b->spawn_at_ms = now;
+        bot_tick(b, now, 0.01f);
+        ASSERT(b->flying && b->ship.st.place == 0);
+        ASSERT(bc_world_place(&g_map, NAMES[k].place, (int)strlen(NAMES[k].place)) > 0);
+
+        rc_ship_t *who = &b->world.ships[RC_MAX_SHIPS - 1];
+        who->present = true;
+        who->id = 0x4007FFFF;
+        who->species = 1;
+        who->owner = 5;
+        who->team = 6;
+        who->pos[0] = 500.0f;
+        const char *there[2] = { NAMES[k].place, g_map.places[0] };
+        for (int leg = 0; leg < 2; leg++) {
+            snprintf(who->region, sizeof(who->region), "%s", there[leg]);
+            for (int i = 0; i < 1500 && !b->warp_ms; i++) {
+                bot_tick(b, now += 100u, 0.1f);
+                delivered(b);
+                b->net.heard_ms = now;
+            }
+            ASSERT(b->warp_ms != 0);
+            for (int i = 0; i < 130 && b->warp_ms; i++) {
+                bot_tick(b, now += 100u, 0.1f);
+                delivered(b);
+                b->net.heard_ms = now;
+            }
+            ASSERT(!b->warp_ms && b->flying);
+            ASSERT(strcmp(here(b), there[leg]) == 0);
+        }
+    }
+    g_mind = false;
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_captain_goes_where_somebody_is_by_a_warp);
+    RUN(a_captain_warps_to_a_station_system_and_back);
     RUN(a_bot_has_no_ship_from_the_end_of_a_round_to_the_restart);
     RUN(captains_of_one_program_never_fly_the_same_ship_twice_at_once);
 TEST_MAIN_END()

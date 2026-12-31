@@ -1555,7 +1555,8 @@ static int send_mission_init(int peer_slot, bool clock)
         !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS, false))
         return 0;
     if ((g_required_parts & BC_FIX_STATIONS) &&
-        bc_client_has_part(peer_slot, BC_FIX_STATIONS) &&
+        (g_peers.peers[peer_slot].captain ||
+         bc_client_has_part(peer_slot, BC_FIX_STATIONS)) &&
         !send_one_mission_init(peer_slot, BC_STATIONS_SYSTEM, false))
         return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)

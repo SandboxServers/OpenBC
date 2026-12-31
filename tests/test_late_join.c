@@ -4283,6 +4283,35 @@ TEST(who_came_with_an_older_file_is_told_to_restart)
     g_required_parts = 0;
 }
 
+/* The station systems are told as their own number, to who can load them and to the
+ * server's captains, which go after players there. */
+TEST(the_station_systems_are_told_to_who_can_load_them_and_to_captains)
+{
+    one_ship();
+    bc_reliable_queue_t *out = &g_peers.peers[1].reliable_out;
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    /* without the file; with it; a captain */
+    int stations[3] = { 0 };
+    g_all_maps = g_all_systems = true;
+    g_required_parts = BC_FIX_SYSTEMS | BC_FIX_STATIONS;
+    for (int k = 0; k < 3; k++) {
+        bc_start_checksums(1);              /* forgets the file of the case before */
+        if (k == 1) says_it_has_parts(1, BC_FIX_TORPEDO | g_required_parts);
+        g_peers.peers[1].captain = k == 2;
+        g_peers.peers[1].state = PEER_LOBBY;
+        bc_reliable_clear(out);
+        bc_handle_payload(1, ready, sizeof(ready));
+        for (const bc_reliable_entry_t *e = out->first; e; e = e->next)
+            if (e->data[5] == BC_MSG_MISSION_INIT) stations[k] += e->data[7] == BC_STATIONS_SYSTEM;
+    }
+    g_peers.peers[1].captain = false;
+    g_all_maps = g_all_systems = false;
+    g_required_parts = 0;
+    ASSERT_EQ_INT(0, stations[0]);
+    ASSERT_EQ_INT(1, stations[1]);
+    ASSERT_EQ_INT(1, stations[2]);
+}
+
 /* Signs of life and no answer: the seat is taken back after the first answer's limit,
  * whatever the server is waiting to hear about its file, except at the box, which the
  * player answers and which has a limit of its own. */
@@ -5139,6 +5168,7 @@ TEST_MAIN_BEGIN()
     RUN(a_salvo_counts_up_to_what_the_ship_can_fire);
     RUN(a_mission_is_what_its_data_says);
     RUN(the_single_player_systems_are_told_only_to_who_can_load_them);
+    RUN(the_station_systems_are_told_to_who_can_load_them_and_to_captains);
     RUN(a_client_creates_nothing_but_its_ship);
     RUN(the_servers_own_numbers_never_meet);
     RUN(the_starbase_stays_as_it_was_turned);
