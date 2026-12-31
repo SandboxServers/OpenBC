@@ -212,6 +212,14 @@ What `stock_controls.py --compare` holds a pair to, and what it says:
   `boprear`, `controls`, `decloaks`, `evening`, `ffa3`, `holdthrough`, `hull`, `mates`,
   `nolock`, `rammed`, `roster3`, `shots2`, `shots3`, `sovrear`, `stopone`, `teams`,
   `teamshits`, `volley`, `wholeround` (and `sides`, if its Bird of Prey fires).
+- A part or a hull hurt in ours and not in the original it pairs with, or the other way
+  round, is another fight and makes the pair `INCONCLUSIVE` for that ship, but only where
+  another run of the original went ours' way. How often each side goes which way is not
+  answered by pairs: that takes a count over many runs.
+- Where a scene's result hangs on whether a game sent a message, ours is held only against
+  originals that did the same. If the original it is paired with did not, the comparison
+  says so: that verdict is ours against the other originals and is not recorded as the
+  pair's.
 - `DIFFERENT`: besides events and numbers, a ship that is not where the original had it
   (3 units at rest, about 7 under way). Two screens agreeing with each other is not enough.
 - The last line says `assisted` when the pilot had the original's host step over errors

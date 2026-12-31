@@ -213,7 +213,7 @@ def test_no_reading_under_fire_or_of_another_life():
     """A ship's condition counts when nobody fires at it and it is the same life."""
     def screen(hull, phasers="1/0", ident="1", dead="0"):
         def ship(h, gear, i, d):
-            return {"at": [0.0, 0.0, 0.0], "hull": h, "shields": None, "dead": d,
+            return {"at": [0.0, 0.0, 0.0], "hull": h, "shields": "100", "dead": d,
                     "gear": gear, "id": i, "systems": []}
         return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
                 "scores": "2:0 2:0 2:0 ",
@@ -243,6 +243,34 @@ def test_no_reading_under_fire_or_of_another_life():
     first, last = grade((screen("60"), screen("60")),
                         (screen("60"), screen("100", ident="2")))
     assert not last[1][0] and any("not the same life" in x for x in last[1][1])
+
+
+def test_hurt_on_one_side_only_is_another_fight():
+    """Where the original both does and does not hurt a part, a pair that did not do the
+    same says nothing; where it never does what ours did, that is a difference."""
+    def screen(part):
+        return {"state": "flying", "silent": 0.0, "messages": [], "players": "2:Alpha",
+                "scores": "2:0 2:0 2:0 ",
+                "ships": {"Alpha": {"at": [0.0, 0.0, 0.0], "hull": "*", "shields": "100",
+                                    "dead": "0", "gear": "x=1", "id": "1",
+                                    "systems": [part]}}}
+
+    def grade(originals, ours):
+        rules = [{"do": "wait", "look": "hurt", "events": []}]
+        runs = [[{"alpha": screen(x)}] for x in originals + [ours]]
+        (_, numbers, _, evidence), = stock_controls.grade(
+            rules, {}, runs, [["Alpha"]], [str(i) for i in range(len(runs))], {},
+            stock_controls.collections.Counter())
+        return numbers[0], evidence[1]
+
+    wrong, missing = grade([100.0, 40.0, 40.0], 40.0)
+    assert not wrong and "another fight" in missing[0]
+    wrong, missing = grade([40.0, 100.0, 100.0], 100.0)
+    assert not wrong and missing
+    wrong, missing = grade([100.0, 100.0, 100.0], 40.0)
+    assert wrong and not missing
+    wrong, missing = grade([40.0, 40.0, 40.0], 60.0)
+    assert wrong and not missing
 
 
 def test_who_is_turned_away():
@@ -1690,6 +1718,8 @@ def checks(verdicts, by_scene):
     test_past_returns()
     test_ghost_place()
     test_server_rounds()
+    test_no_reading_under_fire_or_of_another_life()
+    test_hurt_on_one_side_only_is_another_fight()
     test_who_is_turned_away()
     test_a_refusal_is_a_run_that_can_be_graded()
     test_runs_are_compared_by_who_all_of_them_had()
