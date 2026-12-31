@@ -69,6 +69,7 @@ FILES = {
     'src/shared/checksum/*': ['join'],
     'src/shared/game/collision.c': ['collision'],
     'src/shared/game/hull.c': ['hits', 'collision'],
+    'src/shared/game/hull_model.c': ['hits'],
     'src/shared/game/movement.c': ['movement'],
     'src/shared/game/helm.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
@@ -125,7 +126,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'shield_weapon', 'shields damage'),
     (r'bc_combat_release_past_shields|apply_phaser_hits|release_phasers', 'weapons damage'),
     (r'bc_torpedo_hit', 'torpedo weapons damage'),
-    (r'load_hull|load_runs|load_digits|load_points', 'hits collision shipdata'),
+    (r'load_hull|load_hull_model|load_runs|load_digits|load_points', 'hits collision shipdata'),
     (r'world_to_ship', 'weapons hits shields collision'),
     (r'find_reconnect_score_by_name|reserve_reconnect_score_slot|store_reconnect_score|bc_try_restore_reconnect_score|'
      r'name_taken|make_name_unique', 'join scoring'),

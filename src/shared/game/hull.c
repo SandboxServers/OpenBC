@@ -1,5 +1,6 @@
 #include "openbc/log.h"
 #include "openbc/hull.h"
+#include "openbc/hull_model.h"
 #include "openbc/movement.h"
 #include <math.h>
 #include <stdio.h>
@@ -261,7 +262,11 @@ bc_hull_hit_t bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_
 {
     bc_vec3_t way = bc_vec3_sub(to, from);
     f32 t;
-    bc_hull_hit_t hit = trace(&cls->hull, from, way, false, &t);
+    bc_hull_hit_t hit;
+    if (cls->hull.model)
+        hit = bc_hull_model_meets(cls->hull.model, from, way, &t) ? BC_HULL_HIT : BC_HULL_MISS;
+    else
+        hit = trace(&cls->hull, from, way, false, &t);
     if (hit == BC_HULL_MISS) return BC_HULL_MISS;
     *point = bc_vec3_add(from, bc_vec3_scale(way, t));
     return hit;

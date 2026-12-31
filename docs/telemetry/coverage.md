@@ -80,6 +80,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/collision.c | todo | | contacts found and passed over |
 | src/shared/game/combat.c | told | cloak states, shield absorption | charges, cooldowns, systems reached by a hit |
 | src/shared/game/hull.c | todo | | where a shot met the hull, or missed it |
+| src/shared/game/hull_model.c | none | geometry; its caller tells the hit | |
 | src/shared/game/movement.c | todo | | the follow copy's turns |
 | src/shared/game/helm.c | todo | | a computer ship's turns and speed; nothing calls it yet |
 | src/shared/game/script_order.c | none | the order the scores are sent in; the messages are told where they are sent | |
