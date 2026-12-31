@@ -3796,7 +3796,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
         if (!peer->captain) g_dedi_listed = false;
-        if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
+        if (first_join) bc_updates_player_ready(peer_slot);
+        /* As the original: every "ready" says again whether the game is on a modem */
+        bc_updates_player_modem(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
         /* Respond with MissionInit (0x35) -- tells client which star system

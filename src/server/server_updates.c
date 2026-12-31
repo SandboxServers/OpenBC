@@ -37,13 +37,17 @@ void bc_updates_new_ship(int slot)
         g_touching[i][slot] = g_touching[slot][i] = false;
 }
 
-void bc_updates_player_ready(int slot, bool on_modem)
+void bc_updates_player_ready(int slot)
 {
     if (slot < 0 || slot >= BC_MAX_PLAYERS) return;
     for (int w = 0; w < LEFT_WRECKS; w++)       /* a newcomer never had it */
         g_left[w].viewers &= ~(1u << slot);
     bc_updates_new_ship(slot);
-    g_on_modem[slot] = on_modem;
+}
+
+void bc_updates_player_modem(int slot, bool on_modem)
+{
+    if (slot >= 0 && slot < BC_MAX_PLAYERS) g_on_modem[slot] = on_modem;
 }
 
 /* A ship stays in space until it has burned down. */

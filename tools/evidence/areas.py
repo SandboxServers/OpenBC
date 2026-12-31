@@ -59,6 +59,7 @@ FILES = {
     'src/shared/game/hull.c': ['hits', 'collision'],
     'src/shared/game/movement.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
+    'src/shared/game/script_order.c': ['join'],
     'src/shared/game/ship_power.c': ['power'],
     'src/shared/game/ship_state.c': ['ships'],
     'src/shared/game/torpedo_tracker.c': ['torpedo'],

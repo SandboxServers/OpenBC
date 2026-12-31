@@ -15,6 +15,7 @@
 #include "openbc/game_events.h"
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
+#include "openbc/script_order.h"
 #include "openbc/ship_state.h"
 #include "openbc/event_bus.h"
 #include "openbc/module_loader.h"
@@ -998,49 +999,37 @@ void bc_send_late_join_state(int peer_slot, bool listed)
      * Team modes: one SCORE_INIT (0x3F) per active player + TEAM_SCORE (0x40) per team. */
     {
         int sent = 0;
-        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        /* Everybody on the list, those playing and those who have left, by number. */
+        i32 order[BC_LAST_PLAYER_ID + 1];
+        int seat[BC_LAST_PLAYER_ID + 1];
+        int n = 0;
+        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
+            const int i = bc_player_slot_of(&g_player_ids, id);
+            if (i < 0 ? !g_gone_scores[id].listed : g_peers.peers[i].state < PEER_IN_GAME) continue;
             /* A new player is not on the list yet, so gets no score of their own.
              * One who came back does, and so does one who says "ready" again. */
             if (i == peer_slot && !listed && g_player_kills[i] == 0 &&
                 g_player_deaths[i] == 0 && g_player_scores[i] == 0) continue;
-            if (g_peers.peers[i].state >= PEER_IN_GAME) {
-                i32 player_id = bc_player_id_of(&g_player_ids, i);
-                if (!bc_is_valid_player_id(player_id)) {
-                    LOG_WARN("handshake", "slot=%d skipping Score for invalid peer slot %d",
-                             peer_slot, i);
-                    continue;
-                }
-                u8 score_buf[32];
-                int slen;
-                if (g_team_mode) {
-                    slen = bc_build_score_init(score_buf, sizeof(score_buf),
-                                                player_id,
-                                                g_player_kills[i],
-                                                g_player_deaths[i],
-                                                g_player_scores[i],
-                                                g_player_teams[i]);
-                } else {
-                    slen = bc_build_score(score_buf, sizeof(score_buf),
-                                           player_id,
-                                           g_player_kills[i],
-                                           g_player_deaths[i],
-                                           g_player_scores[i]);
-                }
-                if (slen > 0) {
-                    bc_queue_reliable(peer_slot, score_buf, slen);
-                    sent++;
-                }
-            }
+            seat[id] = i;
+            order[n++] = id;
         }
-        for (i32 id = BC_FIRST_PLAYER_ID; id <= BC_LAST_PLAYER_ID; id++) {
-            const bc_gone_score_t *gone = &g_gone_scores[id];
-            if (!gone->listed || bc_player_slot_of(&g_player_ids, id) >= 0) continue;
+        bc_script_score_order(order, n);
+        for (int k = 0; k < n; k++) {
+            const i32 id = order[k];
+            const int i = seat[id];
+            bc_gone_score_t s = g_gone_scores[id];
+            if (i >= 0) {
+                s.kills = g_player_kills[i];
+                s.deaths = g_player_deaths[i];
+                s.score = g_player_scores[i];
+                s.team_id = g_player_teams[i];
+            }
             u8 score_buf[32];
             int slen = g_team_mode
-                ? bc_build_score_init(score_buf, sizeof(score_buf), id, gone->kills,
-                                      gone->deaths, gone->score, gone->team_id)
-                : bc_build_score(score_buf, sizeof(score_buf), id, gone->kills,
-                                 gone->deaths, gone->score);
+                ? bc_build_score_init(score_buf, sizeof(score_buf), id, s.kills,
+                                      s.deaths, s.score, s.team_id)
+                : bc_build_score(score_buf, sizeof(score_buf), id, s.kills,
+                                 s.deaths, s.score);
             if (slen > 0) {
                 bc_queue_reliable(peer_slot, score_buf, slen);
                 sent++;
@@ -1052,7 +1041,10 @@ void bc_send_late_join_state(int peer_slot, bool listed)
         }
 
         if (g_team_mode) {
-            for (int team = 0; team < 2; team++) {
+            i32 teams[2] = { 0, 1 };
+            bc_script_score_order(teams, 2);
+            for (int t = 0; t < 2; t++) {
+                const int team = teams[t];
                 u8 team_buf[16];
                 int tlen = bc_build_team_score(team_buf, sizeof(team_buf),
                                                 (u8)team,
