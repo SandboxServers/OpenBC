@@ -386,13 +386,18 @@ TEST(a_stations_cannons_fire_in_bursts)
 
     bc_gunnery_t guns = {0};
     bc_gunnery_add(&guns, FIRST, target->ship.object_id);
-    for (int i = 0; i < 20; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
-    const int fired = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
-    for (int i = 0; i < 20; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
-
-    ASSERT(fired > 0 && fired % 3 == 0 && fired < 3 * cannons);    /* not all bear */
-    ASSERT_EQ_INT(fired, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
-    ASSERT_EQ_INT(fired, g_torpedoes.count);
+    bc_gunnery_tick(&guns, FIRST, 0.1f);                    /* one step: a shot each */
+    const int bear = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
+    ASSERT(bear > 0 && bear < cannons);                     /* not all bear */
+    for (int i = 1; i < 14; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(3 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+    ASSERT_EQ_INT(3 * bear, g_torpedoes.count);
+    /* 3.5 - 3 shots, at 0.27 a second: the fourth is due two seconds in, without the
+     * 3.0 that the first one needed. The test's charge is given by hand. */
+    for (int i = 0; i < cannons; i++) guns.cool[i] = 0.0f;
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) station->ship.phaser_charge[i] = 1.0f;
+    for (int i = 0; i < 4; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
 }
 
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */

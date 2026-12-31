@@ -14,7 +14,7 @@
 
 /* A bank looks for its target every third of a second: two looks, then the next one. */
 #define GIVE_UP_SEC 0.67f
-/* The original looks at a cannon that is not firing this often. */
+/* The original steps its weapons about this often, and a cannon fires once in a step. */
 #define CANNON_LOOKS_SEC 0.33f
 /* How long a pulse lives where its script says nothing else. */
 #define PULSE_LIVES_SEC 8.0f
@@ -85,8 +85,9 @@ static bool can_hit(const bc_ship_state_t *ship, const bc_subsystem_def_t *ss, f
 }
 
 /* Each cannon that has the charge fires at the first of the list it can hit, the one the
- * beams go to first. One that has begun goes on as long as it has a shot's charge: the
- * original's burst. */
+ * beams go to first. One that has begun keeps firing: from then on it needs no more
+ * than a shot's charge. From a full charge that is three shots a step apart, then one
+ * each time the charge of a shot is back. */
 static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
 {
     bc_peer_t *p = &g_peers.peers[slot];
@@ -104,7 +105,7 @@ static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
         if (++bank >= BC_MAX_PHASER_BANKS) break;
         if (!pulse) continue;
         g->cool[bank] -= dt;
-        if (!looks && !g->burst[bank]) continue;
+        if (!looks) continue;
         if (g->cool[bank] > 0.0f) continue;
 
         const bc_projectile_def_t *kind =
@@ -131,7 +132,7 @@ static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
             ship->phaser_charge[bank] -= cost;
             g->cool[bank] = ss->cooldown_time;
         }
-        g->burst[bank] = fired;
+        if (fired) g->burst[bank] = true;
     }
 }
 

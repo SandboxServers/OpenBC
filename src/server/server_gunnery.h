@@ -19,7 +19,7 @@ typedef struct {
     /* The cannons, by their bank's number. */
     f32 look;                               /* until they are next looked at */
     f32 cool[BC_MAX_PHASER_BANKS];          /* until it may fire again */
-    bool burst[BC_MAX_PHASER_BANKS];        /* it goes on while it has a shot's charge */
+    bool burst[BC_MAX_PHASER_BANKS];        /* it has fired: a shot's charge is enough */
 } bc_gunnery_t;
 
 /* Fire at this ship too. Nothing to do if it is on the list. */
