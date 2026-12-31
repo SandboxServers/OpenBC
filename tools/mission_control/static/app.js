@@ -337,16 +337,17 @@ function progressPanel(full) {
     <h3>Differences from the original</h3><div class="pipe">${STAGES.map(([k, label]) => `<button type="button" data-stage="${k}" data-f="st${k}"><b class="num">${staged(k).length}</b><span>${label}</span></button>`).join('')}</div>`;
   return panel('p-prog', 'Toward parity', 'records', body);
 }
-// What the closed checks are worth on today's version. Only at home.
+// What the closed checks are worth: on the frozen build if there is one, with main's newest small beside it. Only at home.
 function standingPanel() {
   const r = S.standing, o = r?.on; if (me.public || !S.sources.standing) return '';
   if (!r) return panel('', 'Are the closed checks still backed?', 'standing', '<p class="quiet">Not read yet.</p>');
   const links = l => l.map(c => `<a href="${toCheck(c)}">${esc(c)}</a>`).join(', '), sure = n => n == null ? '<span class="faint">not known</span>' : n;
   const parts = [...(o ? [[o.backed, 'var(--good)', 'closed, and backed for this version'], [o.waiting, 'var(--warn)', 'closed, but waiting for renewal'], ...(o.unsaid ? [[o.unsaid, 'var(--ink2)', 'closed, not worked out yet']] : [])] : [[r.closed, 'var(--good)', 'closed; how many are still backed is being worked out']]),
     [r.partly, 'var(--blue)', 'partly shown'], [r.different, 'var(--bad)', 'known to differ from the original'], [r.open, 'var(--ink3)', 'not looked at yet']];
-  const later = o && o.screen.length + o.proof.length, auto = o && o.itself + o.alone.length + later, today = r.days[0], old = o && o.commit !== r.commit;
+  const later = o && o.screen.length + o.proof.length, auto = o && o.itself + o.alone.length + later, today = r.days[0], want = r.frozen || r.commit, old = o && o.commit !== want, main = r.frozen && o && r.newest;
   const signed = n => n > 0 ? '+' + n : String(n);
-  return panel('', 'Are the closed checks still backed?', 'standing', `<p>${o ? `<b>${o.backed} of the ${r.closed} closed checks</b> are backed by evidence for ${old ? 'version ' + esc(o.commit) : 'today’s version'}.${o.waiting ? ` ${o.unsaid ? '' : 'The other '}${o.waiting} ${o.waiting === 1 ? 'has' : 'have'} to be shown again, because code they rest on has changed since. That doesn’t make them wrong.` : ''}${o.unsaid ? ` ${o.unsaid} ${o.unsaid === 1 ? 'is' : 'are'} not worked out yet.` : ''}` : `${r.closed} of ${r.checks} checks are closed. How many are still backed is being worked out; that takes some minutes.`}</p>
+  return panel('', 'Are the closed checks still backed?', 'standing', `<p>${o ? `<b>${o.backed} of the ${r.closed} closed checks</b> are backed by evidence for ${old ? 'version ' + esc(o.commit) : r.frozen ? `the frozen build ${esc(r.frozen)}` : 'today’s version'}.${o.waiting ? ` ${o.unsaid ? '' : 'The other '}${o.waiting} ${o.waiting === 1 ? 'has' : 'have'} to be shown again, because code they rest on has changed since. That doesn’t make them wrong.` : ''}${o.unsaid ? ` ${o.unsaid} ${o.unsaid === 1 ? 'is' : 'are'} not worked out yet.` : ''}` : `${r.closed} of ${r.checks} checks are closed. How many are still backed is being worked out; that takes some minutes.`}</p>
+    ${main ? `<p class="faint">${main.commit === o.commit ? 'Main’s newest version is the same one.' : `On main’s newest version, ${esc(main.commit)}, it’s ${main.backed} of ${r.closed}.`} The frozen build is the one the checks are being renewed on.</p>` : ''}${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this counts for main’s newest version.</p>` : ''}
     <div class="bar" role="img" aria-label="${esc(parts.map(p => `${p[0]} ${p[2]}`).join(', '))}" style="gap:2px;height:14px">${parts.filter(p => p[0]).map(p => `<i style="flex:${p[0]} 0 0;margin:0;background:${p[1]}"></i>`).join('')}</div>
     <table><tbody>${parts.map(p => `<tr><td class="num"><b>${p[0]}</b></td><td><i style="display:inline-block;width:.7em;height:.7em;margin-right:.5em;background:${p[1]}"></i>${p[2]}</td></tr>`).join('')}</tbody></table>
     <p class="dim">${r.checks} in all. ${r.approved} of the closed ones are differences we keep on purpose.${o ? ` ${auto} of the ${r.closed} (${pct(auto, r.closed)}) can be renewed without a person, as far as is on record${later ? `; ${later} of them first need a drawn screen or a proof` : ''}.` : ''}</p>
@@ -359,7 +360,7 @@ function standingPanel() {
       <tr><td class="num">${o.proof.length}</td><td>by a flight, once flying it without a picture is proven to be the same${o.proof.length ? ': ' + links(o.proof) : ''}</td></tr>
       <tr><td class="num">${o.waiting - o.alone.length - o.screen.length - o.proof.length}</td><td>no automatic way on record; many can be flown unattended, but not judged and written down by one command</td></tr></tbody></table>`) : ''}
     ${o && o.old.length ? det('st:old', 'fold', `The ${o.old.length} that wait`, `<p>${links(o.old)}</p>`) : ''}
-    <p class="faint">Worked out ${o ? `${age(o.made)} ago for version ${esc(o.commit)}` : 'not yet'}${old ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
+    <p class="faint">Worked out ${o ? `${age(o.made)} ago for version ${esc(o.commit)}` : 'not yet'}${old ? `; ${r.frozen ? 'the frozen build' : 'main'} is ${esc(want)} by now` : ''}${main && main.commit !== r.commit ? `; main is at ${esc(r.commit)} by now` : ''}${r.making ? ', being worked out again' : ''}${r.failed ? `. <span class="warn">The last try failed: ${esc(r.failed)}</span>` : ''}.</p>`);
 }
 function prRow(p) {
   const state = p.state !== 'open' ? `<span class="tag">${esc(p.state)}</span>` : p.failed.length ? '<span class="tag bad">▲ failing</span>'

@@ -1,5 +1,7 @@
-"""What the closed checks are worth today: whether each still holds on main's newest build, how
-many can be renewed by a flight that needs nobody, and what changed each day.
+"""What the closed checks are worth today: whether each still holds on the build in question, how
+many can be renewed by a flight that needs nobody, and what changed each day. The build in question
+is the frozen one, the build that checks are being renewed on, if the shared folder names one; main's
+newest is then counted beside it. With none named it is main's newest.
 
 A check is closed on one build. When code it rests on changes, tools/evidence calls it old: not wrong,
 but not confirmed either. That reckoning takes minutes, so it runs in a process of its own, at low
@@ -7,6 +9,7 @@ priority, when main has moved, and its last answer is kept. New and reopened che
 history of the tables; renewed ones only from the answers kept here, so not from before the first."""
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -20,6 +23,7 @@ STANDS = {'holds', 'ground'}
 ITSELF = {'test', 'our test', 'audit', 'source'}       # shown anew by every run of the tests, or read from the source
 AGAIN = 1800                                            # at most this often, however fast main moves
 MAIN = 'origin/main'
+FROZEN = 'frozen-build.txt'                             # one line in the shared folder: the commit of the frozen build
 INPUTS = ('renewals.tsv', 'proven-scenes', 'undrawn-scenes', 'drawn-flies')     # of the shared folder: what the reckoning reads beside git
 
 
@@ -51,9 +55,9 @@ def way(check, jobs):
 
 
 def reckon(report):
-    """What tools/evidence says, one short entry for each check."""
-    t = report['targets'][0]
-    return {'commit': t['target'], 'made': report['made'],
+    """What tools/evidence says, one short entry for each check; main: whether each stands on main's newest."""
+    t, m = report['targets'][0], report['targets'][-1]
+    return {'commit': t['target'], 'made': report['made'], 'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
             'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
                                  'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
                        for c in t['checks']}}
@@ -92,11 +96,29 @@ class Standing:
         except (OSError, ValueError):
             self.kept = {'now': None, 'days': {}}
 
+    def frozen(self):
+        """-> (the whole name of the frozen build or None, what is wrong with the line that names it or None)."""
+        try:
+            with open(os.path.join(self.config.shared, FROZEN), encoding='utf-8-sig') as f:
+                word = f.readline(200).strip()
+        except FileNotFoundError:
+            return None, None
+        except (OSError, ValueError):
+            return None, 'cannot be read'
+        if not re.fullmatch('[0-9a-f]{7,40}', word):
+            return None, 'names no commit'
+        try:
+            return run(['git', 'rev-parse', '--verify', '--quiet', word + '^{commit}'], self.config.repo).strip(), None
+        except subprocess.CalledProcessError:
+            return None, 'names a commit that is not known here'
+
     def evidence(self):
         folder = os.path.join(self.config.state, 'evidence')
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, 'holds.json')
-        done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', MAIN, '--records', MAIN,
+        frozen = self.frozen()[0]
+        done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', frozen or MAIN,
+                               *(['--also', 'main=' + MAIN] if frozen else []), '--records', MAIN,
                                '--shared', self.config.shared, '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,
                               errors='replace', timeout=3000, creationflags=LOW)
         if done.returncode:
@@ -131,10 +153,12 @@ class Standing:
         finally:
             self.busy = False
 
-    def fresh(self, commit, now):
+    def fresh(self, commit, now, main=None):
+        """commit: the build in question, main: main's newest."""
         with self.lock:
             had = self.kept['now'] or {}
-            if self.busy or now - self.tried < AGAIN or (had.get('commit') == commit and had.get('inputs') == self.inputs()):
+            if self.busy or now - self.tried < AGAIN or (
+                    had.get('commit') == commit and (had.get('main') or {}).get('commit') == (main or commit) and had.get('inputs') == self.inputs()):
                 return
             self.busy, self.tried = True, now
         threading.Thread(target=self.make, daemon=True).start()
@@ -157,15 +181,19 @@ class Standing:
         now = time.time()
         commit = run(['git', 'rev-parse', MAIN], self.config.repo).strip()
         rows = records.parse(run(['git', 'show', f'{MAIN}:{records.PATH}'], self.config.repo))
-        self.fresh(commit, now)
+        frozen, wrong = self.frozen()
+        self.fresh(frozen or commit, now, commit)
         at, s, stood = self.kept['now'], split(rows), self.kept['days']
-        if at and at['commit'] == commit and stood:             # main has not moved since: so it stands today too
+        if at and at['commit'] == (frozen or commit) and stood: # the build is the same one still: so it stands today too
             stood = {**stood, day(now): stood[max(stood)]}
-        out = {'checks': len(rows), 'commit': commit[:8], 'making': self.busy, 'failed': self.error,
+        out = {'checks': len(rows), 'commit': commit[:8], 'frozen': frozen and frozen[:8], 'wrong': wrong, 'making': self.busy, 'failed': self.error,
                **{k: len(v) for k, v in s.items()}, 'days': by_day(self.changes(), stood, day(now)), 'on': None}
         if at:
             got = at['checks']
             old = [k for k in s['closed'] if k in got and not got[k]['stands']]
+            if at.get('main'):
+                newest = at['main']['checks']
+                out['newest'] = {'commit': at['main']['commit'][:8], 'backed': sum(bool(newest.get(k)) for k in s['closed'])}
             out['on'] = {'commit': at['commit'][:8], 'made': at['made'], 'backed': sum(k in got and got[k]['stands'] for k in s['closed']),
                          'waiting': len(old), 'unsaid': sum(k not in got for k in s['closed']), 'old': old,
                          'itself': sum(k in got and got[k]['way'] == 'itself' for k in s['closed']),

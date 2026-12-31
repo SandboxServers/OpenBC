@@ -1825,9 +1825,12 @@ int main(int argc, char **argv)
             bc_stel_part("us.respawn");
 
             /* A line that has been quiet gets the original's "nothing"; a busy one
-             * gets nothing extra. A player's identity is told once, when it is learnt. */
+             * gets nothing extra. A player's identity is told once, when it is learnt.
+             * Those still joining too: a game leaves a server that is silent for
+             * 45 s, and at a slow file check or the box for our file it hears
+             * nothing else. */
             for (int i = 1; i < BC_MAX_PLAYERS; i++)
-                if (g_peers.peers[i].state >= PEER_LOBBY)
+                if (g_peers.peers[i].state >= PEER_CHECKSUMMING)
                     bc_keep_line_alive(i, bc_ms_now());
 
             /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not
