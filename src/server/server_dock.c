@@ -18,6 +18,7 @@ typedef struct {
     bool told;              /* told, this visit, that it is repaired */
     f32  hp[BC_MAX_SUBSYSTEMS];             /* as last seen: less is a hit */
     f32  shields[BC_MAX_SHIELD_FACINGS];
+    u32  hits;              /* the ship's, as last seen: a shield may recharge in between */
     bool inside;            /* at the dock a tick ago */
     bool held;              /* the captains are not to choose it */
     f32  held_sec;          /* so long held, over visits close together */
@@ -25,27 +26,64 @@ typedef struct {
 } dock_t;
 
 static dock_t g_dock[BC_MAX_PLAYERS];
+static i32 g_told[BC_MAX_PLAYERS][BC_MAX_PLAYERS];  /* [captain][slot]: the ship it holds */
 
-void bc_dock_reset(void) { memset(g_dock, 0, sizeof(g_dock)); }
+void bc_dock_reset(void)
+{
+    memset(g_dock, 0, sizeof(g_dock));
+    memset(g_told, 0, sizeof(g_told));
+}
+
+static bool say_hold(int captain, i32 object, bool on)
+{
+    u8 msg[6] = { BC_MSG_CAPTAIN_HOLD };
+    memcpy(msg + 1, &object, 4);
+    msg[5] = on ? 1 : 0;
+    return bc_queue_reliable(captain, msg, (int)sizeof(msg));
+}
+
+/* Bring every captain to what holds for this slot's ship now. What the queue refused is
+ * tried again at the next tick, and a captain who comes later hears it too. */
+static void tell(int slot)
+{
+    const dock_t *d = &g_dock[slot];
+    const i32 want = d->held ? d->object : 0;
+    for (int c = 1; c < BC_MAX_PLAYERS; c++) {
+        const bc_peer_t *p = &g_peers.peers[c];
+        i32 *told = &g_told[c][slot];
+        if (p->state < PEER_IN_GAME || !p->captain) {
+            *told = 0;                          /* a captain who comes back knows nothing */
+            continue;
+        }
+        if (*told && *told != want && say_hold(c, *told, false)) *told = 0;
+        if (want && !*told && say_hold(c, want, true)) *told = want;
+    }
+}
 
 /* Tell every captain to leave that ship alone, or no longer. */
-static void hold(dock_t *d, bool on)
+static void hold(int slot, bool on)
 {
-    if (d->held == on) return;
-    d->held = on;
-    u8 msg[6] = { BC_MSG_CAPTAIN_HOLD };
-    memcpy(msg + 1, &d->object, 4);
-    msg[5] = on ? 1 : 0;
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state >= PEER_IN_GAME && g_peers.peers[i].captain)
-            bc_queue_reliable(i, msg, (int)sizeof(msg));
+    g_dock[slot].held = on;
+    tell(slot);
+}
+
+/* Another ship than the one all this was about: begin anew. */
+static void track(int slot, const bc_ship_state_t *ship)
+{
+    dock_t *d = &g_dock[slot];
+    if (d->object == ship->object_id) return;
+    hold(slot, false);
+    *d = (dock_t){ .object = ship->object_id, .quiet = BC_DOCK_QUIET_SEC };
+    memcpy(d->hp, ship->subsystem_hp, sizeof(d->hp));
+    memcpy(d->shields, ship->shield_hp, sizeof(d->shields));
 }
 
 void bc_dock_shot(int slot)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
+    if (g_peers.peers[slot].has_ship) track(slot, &g_peers.peers[slot].ship);
     g_dock[slot].quiet = 0.0f;
-    hold(&g_dock[slot], false);
+    hold(slot, false);
 }
 
 static const bc_ship_state_t *station(void)
@@ -148,32 +186,30 @@ void bc_dock_tick(f32 dt)
             p->state >= PEER_IN_GAME && p->has_ship && ship->alive && !g_game_ended
                 ? bc_registry_get_ship(&g_registry, p->class_index) : NULL;
         if (!cls) {                             /* lost, gone or the round over */
-            hold(d, false);
+            hold(i, false);
             d->inside = false;
             d->object = 0;
             continue;
         }
-        if (d->object != ship->object_id) {
-            hold(d, false);
-            *d = (dock_t){ .object = ship->object_id, .quiet = BC_DOCK_QUIET_SEC };
-        } else {
-            d->quiet += dt;
-            bool firing = false;
-            for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) firing |= ship->phaser_firing[b];
-            const bool hurt = was_hurt(d, ship);
-            if (firing || hurt) d->quiet = 0.0f;
-            /* Hit after it was served: what follows is told anew. */
-            if (hurt && d->told) d->told = d->refused = false;
-            if (firing) hold(d, false);
-        }
+        if (d->object != ship->object_id) track(i, ship);
+        else d->quiet += dt;
+        bool firing = false;
+        for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) firing |= ship->phaser_firing[b];
+        const bool hurt = ship->hits != d->hits || was_hurt(d, ship);
+        d->hits = ship->hits;
+        if (firing || hurt) d->quiet = 0.0f;
+        /* Hit after it was served: what follows is told anew. */
+        if (hurt && d->told) d->told = d->refused = false;
+        if (firing) hold(i, false);
 
         /* Docking begins with coming to the dock: hits from others on the way do not
          * end it, its own fire does. */
         const bool inside = bc_dock_inside(i) && !p->captain;
         if (inside && !d->inside)
-            hold(d, d->quiet >= BC_DOCK_QUIET_SEC && d->held_sec < BC_DOCK_HELD_SEC);
+            hold(i, d->quiet >= BC_DOCK_QUIET_SEC && d->held_sec < BC_DOCK_HELD_SEC);
         /* The arriving tick counts too, or a ship rocking at the edge spends none. */
-        if (!inside || (d->held && (d->held_sec += dt) >= BC_DOCK_HELD_SEC)) hold(d, false);
+        if (!inside || (d->held && (d->held_sec += dt) >= BC_DOCK_HELD_SEC)) d->held = false;
+        tell(i);
         d->inside = inside;
         d->away_sec = inside ? 0.0f : d->away_sec + dt;
         if (d->away_sec >= BC_DOCK_AWAY_SEC) d->held_sec = 0.0f;

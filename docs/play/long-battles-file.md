@@ -71,6 +71,9 @@ on your own screen while it's inside.
 
 Your crew isn't restored.
 
+**Switch your cloak off before you dock.** While you're cloaked, or have asked to cloak, the starbase neither repairs
+you nor says why. That holds even with a damaged cloaking device, as long as it's still switched on.
+
 **You aren't repaired while you're under fire.** If your hull, a system or a shield was hurt, or you fired, in the 10
 seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Graff still
 greets you, your torpedoes are still filled, and you leave unrepaired. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the

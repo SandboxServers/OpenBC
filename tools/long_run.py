@@ -536,8 +536,10 @@ class Watcher:
         try:
             self.game.__exit__()
         finally:
-            self.keep_report()
-            self.give_back()
+            try:
+                self.keep_report()
+            finally:
+                self.give_back()
 
     def keep_report(self):
         """The game's report beside its log, one per session: the next one writes over it."""

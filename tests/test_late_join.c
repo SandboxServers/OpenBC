@@ -4446,6 +4446,97 @@ static int told_to_hold(int slot, i32 object)
     return -1;
 }
 
+/* A dock with our ship 1 at it, and a captain in seat 3. */
+static void at_the_dock(const bc_ship_class_t *cls)
+{
+    bc_peer_t *p = &g_peers.peers[1], *base = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&p->ship, cls, 0, 0x3fffffff, 1, 0);
+    p->class_index = 0;
+    base->has_ship = true;
+    base->ship.alive = true;
+    base->ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base->ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    snprintf(base->name, sizeof(base->name), "%s", BC_DOCK_STATION);
+    g_stations = true;
+    g_game_ended = false;
+    bc_dock_reset();
+    u8 place;
+    bc_dock_point(&p->ship.pos, &place);
+}
+
+/* A hold the queue refused is said later, and a release too; a captain who comes while a
+ * ship is docking hears of it. */
+TEST(captains_hear_every_hold_and_release)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    at_the_dock(bc_registry_get_ship(&g_registry, 0));
+    const i32 id = g_peers.peers[1].ship.object_id;
+    bc_peer_t *c = &g_peers.peers[3];
+    c->state = PEER_IN_GAME;
+    c->captain = true;
+
+    const int room = c->reliable_out.count;
+    c->reliable_out.count = BC_RELIABLE_MAX_ENTRIES;        /* no room: refused */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), -1);
+    c->reliable_out.count = room;
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+
+    const int held = c->reliable_out.count;
+    c->reliable_out.count = BC_RELIABLE_MAX_ENTRIES;
+    g_peers.peers[1].ship.pos.x += BC_DOCK_REACH + 1.0f;    /* out, and it cannot be told */
+    bc_dock_tick(0.1f);
+    c->reliable_out.count = held;
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+
+    c->captain = false;                                     /* not there yet */
+    at_the_dock(bc_registry_get_ship(&g_registry, 0));
+    bc_dock_tick(0.1f);
+    c->captain = true;                                      /* comes while it docks */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+    g_stations = false;
+}
+
+/* What happened before the dock's next look at a ship counts all the same: a shield hit
+ * that has recharged since, and a shot before the first look. */
+TEST(the_dock_forgets_no_hit_and_no_shot)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    const int hull = bc_ship_hull_index(cls);
+
+    at_the_dock(cls);
+    bc_dock_tick(0.1f);                             /* whole, its batteries full */
+    bc_combat_apply_weapon(&p->ship, cls, 1.0f, 0.0f, (bc_vec3_t){ 0.0f, 1.0f, 0.0f },
+                           (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+    for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++) p->ship.shield_hp[f] = cls->shield_hp[f];
+    bc_dock_tick(0.1f);
+    p->ship.subsystem_hp[hull] = p->ship.hull_hp = 1.0f;
+    for (int i = 0; i < 95; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp == 1.0f);                /* ten seconds from the hit first */
+    for (int i = 0; i < 10; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp > 1.0f);
+
+    at_the_dock(cls);
+    p->ship.subsystem_hp[hull] = p->ship.hull_hp = 1.0f;
+    p->has_ship = true;
+    bc_dock_shot(1);                                /* fires before the first look */
+    for (int i = 0; i < 95; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp == 1.0f);
+    for (int i = 0; i < 10; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.hull_hp > 1.0f);
+    g_stations = false;
+}
+
 /* Our captains are told to leave a docking ship alone until it is out, also when the
  * docking breaks off, and not for one that comes under fire, fires, or stays for good. */
 TEST(captains_hold_fire_at_a_docking_ship)
@@ -5644,6 +5735,8 @@ TEST_MAIN_BEGIN()
     RUN(who_came_with_an_older_file_is_told_to_restart);
     RUN(a_docked_ship_is_repaired);
     RUN(captains_hold_fire_at_a_docking_ship);
+    RUN(captains_hear_every_hold_and_release);
+    RUN(the_dock_forgets_no_hit_and_no_shot);
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
     RUN(a_new_ships_owner_is_told_its_switches_only_when_asked);
     RUN(an_early_switch_is_told_back);

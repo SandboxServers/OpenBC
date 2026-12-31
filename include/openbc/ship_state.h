@@ -171,6 +171,7 @@ typedef struct {
     i32        subsys_obj_id[BC_MAX_SUBSYSTEMS];
     i32        repair_subsys_obj_id;  /* the repair subsystem's object ID (-1 if none) */
     u32        instance;              /* telemetry: this ship's number, never used again */
+    u32        hits;                  /* times a hit reached its shields or hull */
 } bc_ship_state_t;
 
 /* Whether two things at these places can meet: see, hit, bump or hurt each other. A
