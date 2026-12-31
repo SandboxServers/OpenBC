@@ -383,7 +383,8 @@ static const char *const stations[] = {
     "        sys.OpenBC_note(\"graff\")",
     "    try:",
     "        pShip = App.ShipClass_Cast(pEvent.GetDestination())",
-    "        if pShip.GetObjID() == App.Game_GetCurrentPlayer().GetObjID():",
+    "        pPlayer = App.Game_GetCurrentPlayer()",
+    "        if pShip and pPlayer and pShip.GetObjID() == pPlayer.GetObjID():",
     "            if pEvent.GetCString() == \"Starbase12\":",
     "                OpenBC_Button(0)",
     "    except:",
@@ -553,7 +554,7 @@ u32 bc_client_fix_earlier(u32 content)
         /* docking as first flown: its button never came on, so it counts as none */
         { 0x91E3CCFDu, 1 }, { 0x39D1B5CFu, 3 }, { 0xA6786B6Bu, 5 }, { 0xEA80E447u, 7 },
         /* with docking in the stations part */
-        { 0x2E7D53ADu, 9 }, { 0xCA4CB250u, 11 }, { 0x39658591u, 13 }, { 0xF976B8ECu, 15 },
+        { 0x815EC2CCu, 9 }, { 0xA3C50300u, 11 }, { 0xD1AC5C15u, 13 }, { 0x2E7E2322u, 15 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;
