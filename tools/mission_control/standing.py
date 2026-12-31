@@ -1,7 +1,8 @@
 """What the closed checks are worth today: whether each still holds on the build in question, how
 many can be renewed by a flight that needs nobody, and what changed each day. The build in question
 is the frozen one, the build that checks are being renewed on, if the shared folder names one; main's
-newest is then counted beside it. With none named it is main's newest.
+newest is then counted beside it. With none named it is main's newest. The few merges before that are
+counted too, so that a reader can choose the build.
 
 A check is closed on one build. When code it rests on changes, tools/evidence calls it old: not wrong,
 but not confirmed either. That reckoning takes minutes, so it runs in a process of its own, at low
@@ -20,6 +21,8 @@ from .repo import run
 
 LOW = getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 STANDS = {'holds', 'ground'}
+STATES = ('holds', 'ground', 'old', 'differs', 'unknown')     # the tool's own; what the page calls them is in app.js
+BEFORE = 4                                              # so many of main's merges before its newest: each costs the reckoning half a minute, a new one more
 ITSELF = {'test', 'our test', 'audit', 'source'}       # shown anew by every run of the tests, or read from the source
 AGAIN = 1800                                            # at most this often, however fast main moves
 MAIN = 'origin/main'
@@ -55,12 +58,28 @@ def way(check, jobs):
 
 
 def reckon(report):
-    """What tools/evidence says, one short entry for each check; main: whether each stands on main's newest."""
-    t, m = report['targets'][0], report['targets'][-1]
+    """What tools/evidence says, one short entry for each check; main: whether each stands on main's newest; builds: the tool's own word for each, on every build asked for."""
+    t = report['targets'][0]
+    m = next((x for x in report['targets'][1:] if x.get('name') != 'before'), t)
     return {'commit': t['target'], 'made': report['made'], 'main': {'commit': m['target'], 'checks': {c['id']: c['state'] in STANDS for c in m['checks']}},
             'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
                                  'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
-                       for c in t['checks']}}
+                       for c in t['checks']},
+            'builds': [{'commit': x['target'], 'states': {c['id']: c['state'] for c in x['checks']}} for x in report['targets']]}
+
+
+def builds(got, closed, frozen, main, merges):
+    """The closed checks on each build that was asked about, the build in question first. merges: {commit: (its
+    pull request, title)}. A check the reckoning has not seen yet is counted apart, never as holding."""
+    out = {}
+    for b in got.get('builds') or []:
+        said = {s: [k for k in closed if b['states'].get(k) == s] for s in STATES}
+        pr, title = merges.get(b['commit'], (None, ''))
+        out.setdefault(b['commit'], {
+            'commit': b['commit'][:8], 'pr': pr, 'title': title, 'frozen': b['commit'] == frozen, 'main': b['commit'] == main,
+            'holding': sum(len(said[s]) for s in STANDS), **{s: len(v) for s, v in said.items()},
+            'unsaid': len(closed) - sum(len(v) for v in said.values()), 'which': {s: said[s] for s in STATES if s not in STANDS}})
+    return list(out.values())
 
 
 def by_day(tables, stood, today, days=10):
@@ -112,13 +131,30 @@ class Standing:
         except subprocess.CalledProcessError:
             return None, 'names a commit that is not known here'
 
+    def merges(self, most=60):
+        """{commit: (pull request or None, title)} of main's last merges, newest first."""
+        try:
+            said = run(['git', 'log', MAIN, '--first-parent', f'-{most}', '--format=%H%x1f%s%x1f%b%x1e'], self.config.repo)
+        except (subprocess.CalledProcessError, OSError):
+            return {}
+        out = {}
+        for entry in said.split('\x1e'):
+            commit, _, rest = entry.strip().partition('\x1f')
+            subject, _, body = rest.partition('\x1f')
+            pr = re.match(r'Merge pull request #(\d+)', subject)
+            if commit:
+                out[commit] = (int(pr[1]) if pr else None, ((body.strip().splitlines() or [''])[0] if pr else subject)[:120])
+        return out
+
     def evidence(self):
         folder = os.path.join(self.config.state, 'evidence')
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, 'holds.json')
         frozen = self.frozen()[0]
+        before = [c for c in list(self.merges(BEFORE + 1))[1:] if c != frozen]
         done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', frozen or MAIN,
-                               *(['--also', 'main=' + MAIN] if frozen else []), '--records', MAIN,
+                               *(['--also', 'main=' + MAIN] if frozen else []),
+                               *(w for c in before for w in ('--also', 'before=' + c)), '--records', MAIN,
                                '--shared', self.config.shared, '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,
                               errors='replace', timeout=3000, creationflags=LOW)
         if done.returncode:
@@ -158,7 +194,7 @@ class Standing:
         with self.lock:
             had = self.kept['now'] or {}
             if self.busy or now - self.tried < AGAIN or (
-                    had.get('commit') == commit and (had.get('main') or {}).get('commit') == (main or commit) and had.get('inputs') == self.inputs()):
+                    'builds' in had and had.get('commit') == commit and (had.get('main') or {}).get('commit') == (main or commit) and had.get('inputs') == self.inputs()):
                 return
             self.busy, self.tried = True, now
         threading.Thread(target=self.make, daemon=True).start()
@@ -194,6 +230,7 @@ class Standing:
             if at.get('main'):
                 newest = at['main']['checks']
                 out['newest'] = {'commit': at['main']['commit'][:8], 'backed': sum(bool(newest.get(k)) for k in s['closed'])}
+            out['builds'] = builds(at, s['closed'], frozen, commit, self.merges())
             out['on'] = {'commit': at['commit'][:8], 'made': at['made'], 'backed': sum(k in got and got[k]['stands'] for k in s['closed']),
                          'waiting': len(old), 'unsaid': sum(k not in got for k in s['closed']), 'old': old,
                          'itself': sum(k in got and got[k]['way'] == 'itself' for k in s['closed']),

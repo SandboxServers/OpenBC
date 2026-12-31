@@ -1,4 +1,4 @@
-# VIEW-01: Ships are reported as often as by the original at every distance and each edge, out and back. Ours is less even in its timing; the original's at a normal frame rate is still to be measured.
+# VIEW-01: Ships are reported as often as by the original at every distance and each edge, out and back. Ours is less even in its timing than the original, most on Windows.
 
 [All checks](../README.md) > [What each observer receives](../categories/what-each-observer-receives.md) > VIEW-01
 
@@ -15,7 +15,7 @@
 
 ## Proof
 
-Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. Edges (scene viewedges 1, build 846a6f8e, drawn, 3 pairs): a ship put at 169, 170, 171, 227, 228, 229, 342, 343, 344 and back gives the same interval on both at every step, the value at an edge depending on the side it came from. Jitter: intervals at 100 ms run 97 to 110 ms on the original (about 360 pictures a second) and 62 to 149 on ours; means alike. To do: originals held at 60 to compare the jitter
+Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. Edges (scene viewedges 1, build 846a6f8e, drawn, 3 pairs): a ship put at 169, 170, 171, 227, 228, 229, 342, 343, 344 and back gives the same interval on both at every step, the value at an edge depending on the side it came from. Jitter: intervals at 100 ms run 90 to 110 ms on the original, at about 360 pictures a second (r411, r421, r431) and held at 60 (s41, s42: all 1018 intervals, median 100), and 53 to 149 on ours on Windows (j41 to j43: median 95, 24% more than 17 ms off); means alike. Ours on Linux (main 25e69927, 4 test-client ships, 3 x 100 s): median 101, 5th percentile 91, 95th 102 to 107, 99th 133, 4 to 5% more than 20 ms off. Ours steps every 33 ms and Windows counts time in 15.6 ms steps. To do: decide whether ours should be as even
 
 **Finding:** fixed
 
