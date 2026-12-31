@@ -96,6 +96,56 @@ def data(root, engines_draw, spare, star=True, star_condition=150, name="Star Im
            {"name": "Sensors", "normal_power": 20}])
 
 
+PARENT = '''import App
+Phasers = App.WeaponSystemProperty_Create("Phasers")
+Phasers.SetWeaponSystemType(Phasers.WST_PHASER)
+Bank = App.PhaserProperty_Create("Bank")
+BankForward = App.TGPoint3()
+BankForward.SetXYZ(0.000000, 1.000000, 0.000000)
+BankUp = App.TGPoint3()
+BankUp.SetXYZ(0.000000, 0.000000, 1.000000)
+Hull = App.HullProperty_Create("Hull")
+Hull.SetMaxCondition(1000.000000)
+
+def LoadPropertySet(pObj):
+	prop = App.g_kModelPropertyManager.FindByName("Hull", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+	prop = App.g_kModelPropertyManager.FindByName("Phasers", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+	prop = App.g_kModelPropertyManager.FindByName("Bank", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+'''
+
+CHILD = '''import App
+ParentPropertyScript = "ships.Hardpoints.parent"
+Bank = App.PhaserProperty_Create("Bank")
+BankForward = App.TGPoint3()
+BankForward.SetXYZ(0.000000, -1.000000, 0.000000)
+Sensors = App.SensorProperty_Create("Sensors")
+Sensors.SetMaxCondition(400.000000)
+
+def LoadPropertySet(pObj):
+	if 1:
+		ParentModule.LoadPropertySet(pObj)
+	prop = App.g_kModelPropertyManager.FindByName("Bank", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+	prop = App.g_kModelPropertyManager.FindByName("Sensors", App.TGModelPropertyManager.LOCAL_TEMPLATES)
+'''
+
+
+def built_on_another():
+    """A ship built on another: its own directions count, the parent's do not stay with
+    a property it replaces, and what it adds is in the list the ship is sent by."""
+    with tempfile.TemporaryDirectory() as folder:
+        write(folder, "parent.py", PARENT)
+        write(folder, "child.py", CHILD)
+        ship = scrape_bc.scrape_hardpoint(os.path.join(folder, "child.py"))
+    bank = next(s for s in ship["subsystems"] if s["name"] == "Bank")
+    listed = [n for e in ship["serialization_list"]
+              for n in [e["name"]] + [c["name"] for c in e.get("children", [])]]
+    results = [bank.get("forward") == [0.0, -1.0, 0.0] and "up" not in bank,
+               sorted(listed) == ["Bank", "Hull", "Phasers", "Sensors"]]
+    if not all(results):
+        print("built on another:", bank.get("forward"), bank.get("up"), listed)
+    return results
+
+
 def main():
     results = []
     with tempfile.TemporaryDirectory() as root:
@@ -137,6 +187,7 @@ def main():
         results.append(found == wanted)
         if not results[-1]:
             print("an unused definition counted", found)
+    results += built_on_another()
     # A mod's ship with the stock ship's checksum would have its own players put out.
     results.append(scrape_bc.stock_checksum(1, False) == {}
                    and scrape_bc.stock_checksum(1, True)

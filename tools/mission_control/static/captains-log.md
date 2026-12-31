@@ -1150,7 +1150,7 @@ And we need to talk about the captains. In the long flight with every map open, 
 > Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
 
 ## pr 272 | merged | 2026-12-31T04:58Z | Time, on screen
-= The time left in the round now stands in the corner of your screen, in the game's own clock. And a server with missing files says which ones, instead of starting anyway.
+= The time left in the round now stands in the corner of your screen, in the game's own clock. And a server checks its data against the data's own list. If a file is missing, it names it instead of starting anyway.
 
 "How long have we got?" is a fair question on any bridge. The game you already have can answer it: there's a clock for it in the top right corner, and in a match hosted by the original, it runs. Ours never started it. We told you the time in the chat, where it scrolled away between two insults.
 
@@ -1158,11 +1158,13 @@ Now it's up there, where you'd look for it. It works on a server that stays on o
 
 On a server that changes maps, you still get the time in the chat. That's on purpose. After a change of map, the original leaves its old clock on the screen, stopped. A wrong clock is worse than no clock, so there we don't start one.
 
-Next, engineering. A server with a ship or a map missing from its files could start as if nothing were wrong, and nobody was told. Now it stays in dock and hands you the list of what's missing. And on Windows, a server could start on a port that another program was already partly using. Everything looked fine, except that some players never got through. Now it only starts if it has the port to itself.
+Next, engineering. A server's data comes with a list of what should be aboard: the ships, the weapons, the maps. If one of those files had gone missing, the server could start anyway, sometimes without a word. Now it checks the list first. If something on it isn't there, it stays in dock and tells you what's missing. And on Windows, a server could start on a port that another program was already partly using. Everything looked fine, except that some players never got through. Now it only starts if it has the port to itself.
 
 If you'd like to host a match yourself, there's now a ready-made folder for running a server in a container on Linux. It covers starting it, updating it, going back to the version before and seeing how it's doing. The hosting guide says when it's worth using.
 
 > The clock was flown with original games, and we looked at it on the screen, on a server with every map open. For a server that changes maps, the games' own records show that no clock starts. We have no picture of that one.
+
+> The server can only miss what's on the list. If you use data whose list leaves out one of the original's maps, the server still starts on that map, with a warning in its log. Ships and shots then fly straight through whatever is on it. The data in our download lists all of them.
 
 > There's one way to get a stopped clock after all. If the owner of a one-map server lines up a different map, the old clock stays on your screen until you leave and join again. The time comes in the chat from then on.
 
