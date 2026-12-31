@@ -113,6 +113,35 @@ def Error():
         g_sError = sText
 
 
+# What Python itself says of a script that fails. A game in a window stops there and asks
+# in a console; this is written before, and all goes on to where it went anyway.
+class Overheard:
+    def __init__(self, pOld):
+        self.pOld = pOld
+        self.sLine = ""
+
+    def write(self, sText):
+        try:
+            self.sLine = self.sLine + sText
+            while "\n" in self.sLine:
+                i = string.find(self.sLine, "\n")
+                Log("python", self.sLine[:i])
+                self.sLine = self.sLine[i + 1:]
+            SaveLog()
+        except:
+            pass
+        self.pOld.write(sText)
+
+    def __getattr__(self, sName):
+        return getattr(self.pOld, sName)
+
+
+def Overhear():
+    import sys
+    if sys.stderr is not None and not hasattr(sys.stderr, "pOld"):
+        sys.stderr = Overheard(sys.stderr)
+
+
 def State(sNew):
     global g_sState
     if sNew != g_sState:
@@ -271,6 +300,7 @@ def Hush():
 def Start(pTopWindow):
     global ET_BEGIN, ET_TICK
     Log("state", "started")
+    Overhear()
     ReadOrders()
     Hush()
     ET_BEGIN = App.UtopiaModule_GetNextEventType()

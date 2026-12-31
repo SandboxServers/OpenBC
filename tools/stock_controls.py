@@ -1225,7 +1225,10 @@ def run(a):
             else:
                 answer = alpha.act(what)
             if answer in ("no answer", "never over") and not os.path.exists(path("hang.txt")):
-                stock_hang.report(alpha.exe, a.out)         # where the stopped game is
+                try:
+                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
+                except Exception as error:                  # it is no part of the flight
+                    print(f"where it stands is not known: {error!r}")
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.

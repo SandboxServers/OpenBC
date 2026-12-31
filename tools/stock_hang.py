@@ -124,6 +124,9 @@ def report(exe, folder):
         t = wintypes.HANDLE(k.OpenThread(0x004A, False, tid))     # suspend, get, query
         if not t:
             return None
+        if not hasattr(k, "Wow64SuspendThread"):                  # not every Windows has it
+            k.CloseHandle(t)
+            return None
         held = k.Wow64SuspendThread(t) != 0xFFFFFFFF
         raw = ctypes.create_string_buffer(716)                    # WOW64_CONTEXT
         struct.pack_into("<I", raw, 0, 0x10001)                   # control registers
