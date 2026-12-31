@@ -5,7 +5,7 @@ import os
 import threading
 import time
 
-from . import alarms, battle, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, seen, sessions
+from . import alarms, battle, builds, clashes, evidence, flights, handover, history, machines, procs, records, telemetry, repo, scoreboard, seen, sessions, standing
 
 
 class NotYet(Exception):
@@ -65,6 +65,7 @@ class Board:
             ('unshipped', 'the work not in a pull request', 90, self.read_unshipped, 450),
             ('clashes', 'the changes that meet', 120, self.read_clashes, 600),
             ('records', 'the validation tables', 120, lambda: records.look(config, self.evidence), 600),
+            ('standing', 'what the closed checks are worth today', 120, standing.Standing(config).look, 600),
             ('scoreboard', 'the campaign scoreboard', 60, scoreboard.Scoreboard(config).look, 400),
             ('games', 'the public games', 30, scoreboard.Games(config.public_games).look, 200),
             ('decisions', 'the decisions', 15, lambda: records.decisions(config), 90),

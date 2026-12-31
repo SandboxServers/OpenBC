@@ -134,7 +134,8 @@ typedef struct {
     } ip[BC_GAMESPY_RATE_SLOTS];
 } bc_gamespy_rate_t;
 
-/* True if a reply to source `ip` is within budget, and counts it; false if it would go
+/* A loopback source (127.0.0.0/8) is always answered and not counted.
+ * True if a reply to source `ip` is within budget, and counts it; false if it would go
  * over the global or per-source ceiling (then nothing is counted, so a denied reply
  * costs nothing). `now_ms` is the current time. A hash collision between two sources
  * only resets the slot, which loosens the per-source limit -- it can never wrongly deny

@@ -38,7 +38,15 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 # Files a traced game writes into its own folder, and what each is kept as.
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
-MINIMIZE = False         # the players' windows too
+MINIMIZE = bool(os.environ.get("OPENBC_MINIMIZE"))    # the players' windows too
+
+
+def minimized(asked=True):
+    """Whether a check that would minimize its players' windows does: not where the
+    machine's owner is to see them (OPENBC_SHOW)."""
+    return asked and not os.environ.get("OPENBC_SHOW")
+
+
 # No window minimized, the host's neither: a drawn game that is, does not get on at the
 # main menu (no tick, so no press) and a drawn host does not answer the search for it.
 SHOWN = False
@@ -308,7 +316,9 @@ class StockGame:
         with open(path, "wb") as f:
             f.write(re.sub(rb"\[Pilot [^\]]*\]\r?\n(?:[^\[\r\n][^\n]*\n|\r?\n)*", b"",
                            options))
-        if os.environ.get("OPENBC_NO_DRAW"):
+        # the original's server alone draws into nothing at this pace: a machine's setting
+        held = os.environ.get("OPENBC_HOST_PICTURES") if self.role == "dedi" else None
+        if held or os.environ.get("OPENBC_NO_DRAW"):
             if not self.launcher:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
@@ -329,6 +339,8 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
+            if held:
+                environment["OPENBC_NO_DRAW"] = held
             at = clock_start(self.launcher, self.what)
             if at is not None:
                 environment["OPENBC_GAME_START"] = str(at)

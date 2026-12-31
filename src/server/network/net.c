@@ -44,7 +44,7 @@ bool bc_socket_open(bc_socket_t *sock, u16 port)
     return bc_socket_open_at(sock, 0, port);
 }
 
-bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
+static bool open_udp(bc_socket_t *sock, u32 ip, u16 port, bool alone)
 {
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
@@ -58,6 +58,11 @@ bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
         LOG_ERROR("net", "socket() failed: %d", WSAGetLastError());
         return false;
     }
+
+    const BOOL exclusive = TRUE;
+    if (alone && setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&exclusive,
+                            sizeof(exclusive)) == SOCKET_ERROR)
+        LOG_WARN("net", "The port cannot be kept to this server alone: %d", WSAGetLastError());
 
     if (bind(s, (struct sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR) {
         LOG_ERROR("net", "bind() failed on port %u: %d", port, WSAGetLastError());
@@ -83,6 +88,7 @@ bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
 
     sock->fd = (int)s;
 #else
+    (void)alone;                /* a port held on one address is refused without asking */
     int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == -1) {
         LOG_ERROR("net", "socket() failed: %d", errno);
@@ -106,6 +112,16 @@ bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
     sock->fd = s;
 #endif
     return true;
+}
+
+bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
+{
+    return open_udp(sock, ip, port, false);
+}
+
+bool bc_socket_open_server(bc_socket_t *sock, u32 ip, u16 port)
+{
+    return open_udp(sock, ip, port, true);
 }
 
 void bc_socket_close(bc_socket_t *sock)

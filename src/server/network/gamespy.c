@@ -48,6 +48,12 @@ bool bc_gamespy_is_query(const u8 *data, int len)
  * small, bounded rate. */
 bool bc_gamespy_rate_allow(bc_gamespy_rate_t *r, u32 ip, u32 now_ms)
 {
+    /* This machine asking itself (a health check) is not limited and takes nothing from
+     * what others get: a flood from outside must not make a server seem dead. A packet
+     * from outside cannot bear such an address; the system drops it. ip is in network
+     * order, so its first byte is the address's. */
+    if (*(const u8 *)&ip == 127) return true;
+
     if (now_ms - r->global_win >= BC_GAMESPY_RATE_WINDOW_MS) {
         r->global_win = now_ms;
         r->global_count = 0;

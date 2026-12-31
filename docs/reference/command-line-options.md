@@ -51,7 +51,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
 | `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
-| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the server tells the time left in chat. Not in the original. |
+| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the players' own clock shows the time left. Not in the original. |
 | `--no-all-maps` | on | Only the one map. It's there to overrule `all_maps = true` in the settings file. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
@@ -179,6 +179,7 @@ that isn't an option, or a bad value, stops the program.
 | `--data <path>` | `data/vanilla-1.1` | Ship data folder. |
 | `--answers <path>` | `manifests/vanilla-1.1-answers.txt` | What to answer when the server checks files. |
 | `--game-dir <path>` | none | Takes the answers from an installed game's files instead. |
+| `--fix <have/take/refuse>` | `have` | What the bot says when the server asks about its own file for players (`--torpedo-fix`): `have` it, `take` it when it's sent, or `refuse` it and leave. |
 | `--from <address>` | the PC's own | Own address of the first bot. The next bots count up from it. The original server takes one player from each address. |
 | `--duration <sec>` | until you stop it | Leaves after this long, 1 to 86400. |
 | `--track <path>` | off | Records every ship as the bots are told of it. |

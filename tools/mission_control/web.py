@@ -65,6 +65,10 @@ SHOWN = {'now', 'heard', 'starting', 'sources', 'host', 'sessions', 'flights', '
          'games', 'decisions', 'findings', 'main', 'builds', 'telemetry', 'battles', 'sending', 'alarms'}
 
 
+# Shown at home to anybody too, and never sent out.
+AT_HOME = {'standing'}
+
+
 def public(snap):
     """The snapshot without anything a session or its user wrote."""
     out = {k: v for k, v in snap.items() if k in SHOWN}
@@ -347,7 +351,7 @@ class App:
             at, body = self.kept.get(signed, (0, b''))
             if time.time() - at > 3:
                 snap = self.board.snapshot()
-                body = json.dumps(snap if signed else public(snap), default=str).encode()
+                body = json.dumps(snap if signed else {**public(snap), **{k: scrub(snap[k]) for k in AT_HOME if k in snap}}, default=str).encode()
                 self.kept[signed] = (time.time(), body)
             return body
 

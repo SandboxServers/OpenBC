@@ -23,7 +23,7 @@ import urllib.parse
 
 from . import battle, seen, telemetry, web
 
-KINDS = ('state', 'evidence')
+KINDS = ('hold', 'state', 'evidence')
 MOST = 40_000_000               # bytes of one frame
 ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])')
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
@@ -49,6 +49,33 @@ def clean(value):
     if isinstance(value, (list, tuple)):
         return [clean(v) for v in value]
     return value
+
+
+def without(value, words):
+    """Without what holds one of the words (patterns, of the private configuration): work that is not
+    announced yet. An entry of a list that tells of it goes whole, so that no half of it stands there. A
+    list that is itself an entry, or has numbers in it, is a row: its places have meanings, so it keeps them."""
+    find = re.compile('|'.join(f'(?:{w})' for w in words), re.I) if words else None
+
+    def look(v, entry=False):       # -> what stays of it, and whether the entry it stands in has to go
+        if isinstance(v, str):
+            return ('not shown here', True) if find.search(v) else (v, False)
+        if isinstance(v, dict):
+            out, goes = {}, False
+            for k, x in v.items():
+                if isinstance(k, str) and find.search(k):
+                    continue
+                out[k], bad = look(x)
+                goes = goes or bad
+            return out, goes
+        if isinstance(v, (list, tuple)):
+            got = [look(x, True) for x in v]
+            all_bad = bool(got) and all(bad for _, bad in got)
+            if entry or any(not isinstance(x, (str, dict, list, tuple)) for x in v):
+                return [x for x, _ in got], all_bad
+            return [x for x, bad in got if not bad], all_bad
+        return v, False
+    return look(value)[0] if find else value
 
 
 def outside(snap, events, games=False):
@@ -82,16 +109,20 @@ class Sender(threading.Thread):
 
     def __init__(self, board, options):
         super().__init__(daemon=True)
+        self.hold = list(options.get('hold') or [])         # patterns of what is not announced yet
         self.games = bool(options.get('games'))             # whether the public games' scoreboard goes along
         self.board, self.command, self.every = board, options['command'], float(options.get('every', 10))
         self.error, self.sent = None, 0
 
     def frames(self, state):
         """What there is to send now; `state` remembers what the other side has."""
-        yield {'kind': 'state', 'body': outside(self.board.snapshot(), self.board.history.events(300), self.games)}
+        if state.get('hold') != self.hold:                  # first, so that nothing is shown before it is known
+            state['hold'] = self.hold
+            yield {'kind': 'hold', 'body': {'words': self.hold}}
+        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300), self.games), self.hold)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
-            yield {'kind': 'evidence', 'body': drill(self.board.evidence)}
+            yield {'kind': 'evidence', 'body': without(drill(self.board.evidence), self.hold)}
 
     def run(self):
         while True:
@@ -190,22 +221,43 @@ class Everybody:
                         self.own[key] = (time.time(), got, 'cannot be read just now')
             time.sleep(2)
 
+    def held(self):
+        """The words that are not announced yet; None as long as the board has not said, which is not
+        the same as none: until then nothing is shown that it has not looked through itself."""
+        words = (self.file('hold') or {}).get('words')
+        return words if isinstance(words, list) else None
+
+    def evidence(self, check=None):
+        got, words = self.file('evidence') or {}, self.held()
+        got = got.get('outline') if check is None else (got.get('checks') or {}).get(check)
+        return without(got, words) if got and words is not None else None       # again, for a file from before the words
+
+    def told(self):
+        """The board's last state, looked through again: a word may be held since it came."""
+        got, words = self.file('state'), self.held()
+        return without(got, words) if got and words else got
+
     def state(self):
-        out = dict(self.file('state') or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
+        out = dict(self.told() or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
         out.pop('events', None)
         out['sources'] = dict(out.get('sources') or {})
         out['heard'], out['now'] = out['now'], time.time()          # when the board last spoke; ages count from this clock
         labels = {'battles': ('the flights in the telemetry', 10, 60), 'telemetry': ('the telemetry store', 60, 300), 'sending': ('what the flights send', 60, 300)}
+        words = self.held()
         for key, (at, got, error) in list(self.own.items()):
-            if got:
+            if got and words is not None:
                 label, every, stale = labels[key]
                 out['sources'][key] = {'label': label, 'at': got.get('at', at), 'every': every, 'stale': stale, 'error': error}
-                out[key] = clean(web.public({key: got, 'alarms': []})[key])
+                out[key] = clean(web.public({key: without(got, words), 'alarms': []})[key])
         return out
 
     def listed(self, run):
         """Only flights of the list can be opened, so nobody makes the store search for others."""
-        return any(r['run'] == run for r in ((self.own.get('battles') or (0, None))[1] or {}).get('runs', []))
+        words = self.held()
+        if words is None:
+            return False
+        listed = ((self.own.get('battles') or (0, None))[1] or {}).get('runs', [])
+        return any(r['run'] == run for r in without([r for r in listed if r['run'] == run], words))
 
     def once(self, key, seconds, make):
         """An answer, packed, kept for all who ask the same. A store that refuses is asked once more;
@@ -296,12 +348,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if url.path == '/api/state':
             return self.send(200, of.once('state', 4, of.state), packed=True)
         if url.path == '/api/events':
-            return self.say(200, (of.file('state') or {}).get('events', []))
+            return self.say(200, (of.told() or {}).get('events', []))
         if url.path == '/api/series':
             return self.say(200, {})
         if url.path == '/api/evidence':
-            got = of.file('evidence') or {}
-            got = got.get('outline') if not query else got.get('checks', {}).get(query.get('check', '')) if set(query) == {'check'} else None
+            got = of.evidence() if not query else of.evidence(query['check']) if set(query) == {'check'} else None
             return self.say(200, got) if got else self.say(404, {'error': 'the recordings are not shown here'})
         if url.path in ('/api/battle', '/api/seen') and of.battles:
             return self.flight(of, who, url.path, query)

@@ -1,0 +1,82 @@
+# Dedicated servers in containers. See README.md.
+# Two examples follow. For another server copy one block, and give it its own name, game port,
+# administration port and two volumes.
+name: openbc-hosted
+
+x-server: &server
+  image: openbc-server:${OPENBC_TAG:?run build.sh or update.sh first}
+  user: "10900:10900"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 15s
+  mem_limit: 256m
+  memswap_limit: 256m
+  cpus: 1.0
+  pids_limit: 64
+  logging:
+    driver: json-file
+    options: { max-size: "1m", max-file: "2" }    # only start-up failures land here
+  tmpfs:
+    - /run/openbc:size=8m,uid=10900,gid=10900,mode=0700
+  environment: &settings
+    OPENBC_PUBLIC: ${OPENBC_PUBLIC:-no}                 # yes: announced to the master servers
+    OPENBC_MAPS: ""                                     # "1,2,3": a new map each round
+    OPENBC_LOG_FLOOD_CAP: ${OPENBC_LOG_FLOOD_CAP-yes}
+    OPENBC_NAMED_SHOTS_AFTER: ${OPENBC_NAMED_SHOTS_AFTER-}   # silent distant shots from this count
+    OPENBC_LOG_DAYS: ${OPENBC_LOG_DAYS:-30}             # logs hold players' addresses
+    OPENBC_LOG_MB: ${OPENBC_LOG_MB:-1024}               # per server
+  env_file:
+    - path: ./telemetry.env      # OPENBC_TELEMETRY_* secrets, on the host only
+      required: false
+  dns: [1.1.1.1, 9.9.9.9]        # never the host's resolver: it may be on a private network
+  networks: [players]
+  sysctls: { net.ipv6.conf.all.disable_ipv6: "1", net.ipv6.conf.default.disable_ipv6: "1" }
+  healthcheck:
+    test: ["CMD", "/opt/openbc/health.sh"]
+    interval: ${OPENBC_HEALTH_INTERVAL:-30s}
+    timeout: 5s
+    retries: 3
+    start_period: 10s
+
+services:
+  deathmatch:
+    <<: *server
+    environment:
+      <<: *settings
+      OPENBC_GAME_PORT: "23101"                         # the same number as under ports
+      OPENBC_MAPS: "1,2,3,4,5,6,7,8,9"
+    command: ["-n", "My server - Deathmatch", "-m", "Multiplayer.Episode.Mission1.Mission1",
+              "--max", "9", "--captains", "4"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:23101:23101/udp", "127.0.0.1:23201:9000/tcp"]
+    volumes: ["./settings:/var/openbc:ro", "./secrets/deathmatch:/run/openbc-secret:ro",
+              "state-deathmatch:/var/lib/openbc", "log-deathmatch:/var/log/openbc"]
+  teams:
+    <<: *server
+    environment:
+      <<: *settings
+      OPENBC_GAME_PORT: "23102"
+    command: ["-n", "My server - Team Deathmatch", "-m", "Multiplayer.Episode.Mission2.Mission2",
+              "--max", "9", "--captains", "4", "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:23102:23102/udp", "127.0.0.1:23202:9000/tcp"]
+    volumes: ["./settings:/var/openbc:ro", "./secrets/teams:/run/openbc-secret:ro",
+              "state-teams:/var/lib/openbc", "log-teams:/var/log/openbc"]
+
+volumes:
+  log-deathmatch:
+  log-teams:
+  state-deathmatch:              # each server's ban list
+  state-teams:
+
+networks:
+  players:
+    name: openbc-hosted
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: obchost0
+      com.docker.network.bridge.enable_icc: "false"   # the servers cannot reach each other
+    ipam:
+      config: [{ subnet: 172.29.40.0/24 }]            # also in firewall.sh

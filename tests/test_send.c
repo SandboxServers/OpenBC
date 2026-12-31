@@ -10,6 +10,15 @@
 
 #include <string.h>
 
+#ifdef _WIN32
+#  include <winsock2.h>
+typedef int name_len_t;
+#else
+#  include <netinet/in.h>
+#  include <sys/socket.h>
+typedef socklen_t name_len_t;
+#endif
+
 /* Player 2 alone in the game, at an address of this computer. */
 static bool a_line_to_a_player(void)
 {
@@ -121,7 +130,35 @@ TEST(what_a_full_packet_leaves_behind_is_not_taken_for_sent)
     bc_reliable_clear(q);
 }
 
+/* A server must not start beside a program that holds its port on one address: that one
+ * would be sent what players there send. */
+TEST(the_servers_port_is_not_shared_with_one_who_holds_it_on_one_address)
+{
+    const u8 one[4] = { 127, 0, 0, 1 };
+    u32 here;
+    memcpy(&here, one, 4);
+    ASSERT(bc_net_init());
+    bc_socket_t other, ours;
+    ASSERT(bc_socket_open_at(&other, here, 0));
+    struct sockaddr_in at;
+    name_len_t len = sizeof(at);
+    ASSERT(getsockname(other.fd, (struct sockaddr *)&at, &len) == 0);
+    const u16 port = ntohs(at.sin_port);
+
+    ASSERT(!bc_socket_open_server(&ours, 0, port));             /* on every address */
+    ASSERT(!bc_socket_open_server(&ours, here, port));
+    bc_socket_close(&other);
+
+    /* Free again, it is ours, and ours again at once after. On one address only: a
+     * test that listens on every one has Windows ask its owner about it. */
+    ASSERT(bc_socket_open_server(&ours, here, port));
+    bc_socket_close(&ours);
+    ASSERT(bc_socket_open_server(&ours, here, port));
+    bc_socket_close(&ours);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(the_servers_port_is_not_shared_with_one_who_holds_it_on_one_address);
     RUN(a_message_held_up_before_it_leaves_is_sent_once);
     RUN(a_new_ship_starts_the_music_afresh);
     RUN(no_ship_goes_to_a_player_who_is_loading);

@@ -11,6 +11,7 @@
  * In tests, feed it with
  * test_client_connect_observed(..., rc_on_message, &world). */
 
+#include <math.h>
 #include <string.h>
 #include "openbc/types.h"
 #include "openbc/world.h"
@@ -213,8 +214,10 @@ RC_FN void rc_create(rc_world_t *w, rc_rd_t *r, bool has_team)
     /* The rest is wanted but a message cut short here still places the ship. */
     f32 q[4];
     for (int i = 0; i < 4; i++) q[i] = rc_f32(r);
-    s.speed = rc_f32(r);
+    /* The velocity: a direction in three bytes, then its length. */
     for (int i = 0; i < 3; i++) (void)rc_u8(r);
+    s.speed = rc_f32(r);
+    if (!isfinite(s.speed)) s.speed = 0.0f;
     int name_len = rc_u8(r);
     for (int i = 0; i < name_len; i++) {
         char ch = (char)rc_u8(r);

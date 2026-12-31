@@ -36,7 +36,7 @@ class Table:
         self.words = []                     # more of our server's command line
         self.settings = None                # of the original host, lines of its options
         os.environ["OPENBC_GAME_PORT"] = str(a.port)
-        stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, True
+        stock_lab.FIRST_WINDOW, stock_lab.MINIMIZE = 2 * a.lane, stock_lab.minimized()
 
     def path(self, name):
         return os.path.join(self.a.out, name)

@@ -264,6 +264,10 @@ def facts(a, data):
             "pilot": digest(stock_lab.PILOT), "helper": helper,
             # pictures a second the games "drew" into nothing, see steady_clock/no_draw.c
             "no_draw": os.environ.get("OPENBC_NO_DRAW") if a.launcher else None,
+            # pictures a second the original's server was held to; what it did is in
+            # "pictures" under "server"
+            "host pictures asked": os.environ.get("OPENBC_HOST_PICTURES")
+                                   if a.launcher and not ours else None,
             # game seconds to a real one, see tools/game_clock.py
             "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
 
@@ -570,7 +574,8 @@ def run(a):
     os.environ.pop("OPENBC_GAME_SEARCH", None)
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
-    patience = 90 if menus else 40      # the way through the menus takes longer
+    # the way through the menus takes longer, and so does a wait for the next round
+    patience = setup.get("patience", 90 if menus else 40)
     stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
@@ -656,14 +661,16 @@ def run(a):
         in_now(alpha)
         return alpha
 
-    def join_beta(choosing=False):
+    def join_beta(choosing=False, pictured=False):
         if a.other == "client":
             orders = pilot("Beta")
             if choosing:
                 orders["ship"] = 0
             beta = start(client(a.lab, log_of("Beta"), copy="client2", **orders),
                          "127.0.0.2")
-            if not beta.state("choosing" if choosing else "flying", patience):
+            got = watch_join(beta, a.out, "joining", patience) if pictured \
+                else beta.state("choosing" if choosing else "flying", patience)
+            if not got:
                 raise SystemExit("Beta got no " + ("menu" if choosing else "ship"))
             in_now(beta)
             return beta
@@ -784,6 +791,16 @@ def run(a):
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
                 record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
+        if "enter" in setup and a.server == "ours":
+            # Nobody comes until so many whole rounds are over, then so long after.
+            rounds, after = setup["enter"]
+            until = time.time() + 900
+            while open(path("server.log"), errors="replace").read() \
+                    .count("Next round, ") < rounds:
+                if time.time() > until:
+                    raise SystemExit("the server's rounds did not go on")
+                watch(0.2)
+            watch(after)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
@@ -860,7 +877,7 @@ def run(a):
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
-                    beta = join_beta("choosing" in words)
+                    beta = join_beta("choosing" in words, "pictured" in words)
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
@@ -2351,6 +2368,37 @@ DRAWN_HALT_MS = 1000    # in the scene's steps, on a quiet PC; 500 to this is na
 # "join" step is left out of the halts, in runs flown from then on.
 JOIN_LOAD_SINCE = 1798662100
 JOIN_LOAD_MS = 2000     # the longest that is left out
+
+
+def watch_join(game, folder, name, seconds, clock=time.time):
+    """Photograph a game again and again from its start until it flies (JOIN-05): what its
+    player sees while joining. Every picture that differs from the one before is kept, and
+    NAME.tsv says when it was taken and what the pilot had said last by then. False if the
+    game did not get to fly."""
+    started, end = clock(), clock() + seconds
+    last, kept, flying = None, [], False
+    while not flying and clock() < end and game.process.poll() is None:
+        game.window.minimize = False
+        game.window.bring_up()
+        # as often as pictures can be taken: a stage of a join may show for moments only
+        time.sleep(0.02)
+        flying = game.in_state("flying")
+        picture = os.path.join(folder, f"{name}-{len(kept):03}.png")
+        if not game.window.photograph(picture):
+            continue
+        with open(picture, "rb") as f:
+            data = f.read()
+        if data == last:
+            os.remove(picture)
+            continue
+        last = data
+        said = [f for f in game.lines if f[2] in ("told", "network", "state", "map")]
+        kept.append(f"{os.path.basename(picture)}\t{clock() - started:.2f}\t"
+                    + (" ".join(said[-1][2:]) if said else ""))
+    with open(os.path.join(folder, f"{name}.tsv"), "w", encoding="utf-8") as f:
+        f.write("".join(line + "\n" for line in kept))
+    print(f"{name}: {len(kept)} pictures while joining")
+    return flying
 
 
 def join_load(steps, spans, n, game):

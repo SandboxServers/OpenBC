@@ -30,12 +30,29 @@ def _git(*args):
 
 
 def branches():
-    """(the refs' commits, the ref of the next batch: the newest pull-request branch)."""
-    found = [line.split() for line in _git('for-each-ref', '--format=%(refname:short) %(objectname)',
-                                           'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
-    batches = sorted((int(name.rsplit('-', 1)[1]), name) for name, _ in found
-                     if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit())
-    return tuple(found), batches[-1][1] if batches else 'origin/main'
+    """(the refs' commits, the ref of the next batch: the pull-request branch last committed
+    to). Not the highest number: a branch named after a pull request (work/pr-261) beat
+    the batch branch with it."""
+    lines = [line.split() for line in _git(
+        'for-each-ref', '--format=%(refname:short) %(objectname) %(committerdate:unix)',
+        'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
+    def holds(one, other):
+        try:
+            _git('merge-base', '--is-ancestor', other[2], one[2])
+            return True
+        except subprocess.CalledProcessError:
+            return False
+
+    batches = [(int(when), name, at) for name, at, when in lines
+               if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit()]
+    # A commit's time is in whole seconds: of several in the newest one, those that another
+    # holds are older, and of the rest the highest number counts.
+    newest = [b for b in batches if b[0] == max(x[0] for x in batches)]
+    if len(newest) > 1:
+        newest = [b for b in newest
+                  if not any(o[2] != b[2] and holds(o, b) for o in newest)]
+    newest.sort(key=lambda b: int(b[1].rsplit("-", 1)[1]))
+    return tuple((name, at) for name, at, _ in lines), newest[-1][1] if newest else 'origin/main'
 
 
 def _make(next_ref):
