@@ -1352,4 +1352,23 @@ Now only a hit in the last 30 seconds counts. If you were in a fight, it's still
 
 > We counted how often it happens: in 6 of 171 warps, in three runs of 70 minutes with original games on our server. Under the old rule, all six were deaths. Under the new one, three would be. The new rule has a test, but it hasn't been flown yet.
 
-> We still don't know why it happens as often as that. We're looking.
+> We still don't know why it happens as often as that. One suspect was a server that has been running for too long, so we flew warps with its clock set to ten minutes, five hours and a whole day. The ship got lost once in 104 warps, never in 104, and never in 184. So it isn't that. We're still looking.
+
+## pr 285 | merged | 2026-12-31T11:21Z | They've found the engines
+= The attackers in Wave Defense, from the Remastered mod, now fly on our server as they do on the original's. They still don't fire, so it still isn't ready to play. Experimental, and off unless the owner turns scripts on.
+
+This morning's log told of the politest invasion in the history of the quadrant: ships that came to attack our starbase, and then sat there. Well. They've moved.
+
+They appear, wait a moment, pick a target and come at you. They turn, they brake, they steer around whatever is in the way. For a second or two it's properly frightening. Then they reach you, and nothing happens, because nobody has told them about the weapons yet.
+
+How to fly isn't something we made up for them. The mod's script gives its ships their orders, and our server now carries those out. We held the result against the same mission on the original's server, with original games watching on both. The attackers wait equally long, 12.6 to 14 seconds. They come at the same speed, 75. Near the players, the ships we could match up cruise within 2 percent of the original's speed.
+
+Next, they get to shoot. At the starbase, and at you.
+
+> The first try was a little too fast near the players. The reason is a lovely piece of engineering: on the original, a tractor beam that isn't doing anything still keeps its share of the ship's power, and wastes it. Ours had handed that share to the engines. Now we waste it too.
+
+> With the mod's real script, all 21 waves run through in our own tests without a script error, in 13 tries out of 13. No game took part in those: a test program shoots the attackers down. The flights with original games were flown by our test pilot. People haven't tried it.
+
+> A new round that starts in the middle of a wave begins cleanly on our server. On the original's, attackers left over from the last round kept the first wave from coming, and the host stood still. We've now seen that twice, in two tries.
+
+> A correction from the next watch (#286): that sounded more finished than it was. A second reader went through the attackers' flight only after it was in, and found nine faults. Seven are mended. One of them would have left a server without room for new orders after some rounds. The other two turned out to be the game's own ways, so they stay. Each repair has a test, but nothing has been flown with them yet.

@@ -99,7 +99,7 @@ static const char FIRST_HALF[] =
     "\tcome = []\n"
     "\tids = []\n"
     "\tfor i in range(wave + 1):\n"
-    "\t\tship = loadspacehelper.CreateShip('Galor', shared.g_pStartingSet, 'Raider %d' % (i + 1), '')\n"
+    "\t\tship = loadspacehelper.CreateShip('Galor', shared.g_pStartingSet, 'Raider %d' % (i + wave * wave), '')\n"
     "\t\traiders.AddName(ship.GetName())\n"
     "\t\tcome.append(ship)\n"
     "\t\tids.append(ship.GetObjID())\n"
@@ -203,10 +203,362 @@ static const char ORDERS[] =
     "\twait.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 7, 0))\n"
     "\treturn wait\n";
 
+/* Orders of our own: a clock as a condition, one that flies to a ship, one that jumps there, and
+ * two whose work the server does by the names of their classes */
+static const char CLOCK[] =
+    "import App\n"
+    "class ConditionTimer:\n"
+    "\tdef __init__(self, code, after, active = 1):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\t\tkind = App.UtopiaModule_GetNextEventType()\n"
+    "\t\tself.handler.AddPythonMethodHandlerForInstance(kind, 'Rings')\n"
+    "\t\tevent = App.TGEvent_Create()\n"
+    "\t\tevent.SetEventType(kind)\n"
+    "\t\tevent.SetDestination(self.handler)\n"
+    "\t\ttimer = App.TGTimer_Create()\n"
+    "\t\ttimer.SetEvent(event)\n"
+    "\t\ttimer.SetTimerStart(App.g_kUtopiaModule.GetGameTime() + after)\n"
+    "\t\ttimer.SetDelay(0)\n"
+    "\t\ttimer.SetDuration(0)\n"
+    "\t\tApp.g_kTimerManager.AddTimer(timer)\n"
+    "\tdef Rings(self, event):\n"
+    "\t\tself.code.SetStatus(1)\n"
+    "kept = []\n"
+    "class Sees:\n"
+    "\tdef __init__(self, code, own, other):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\t\tkind = App.UtopiaModule_GetNextEventType()\n"
+    "\t\tself.handler.AddPythonMethodHandlerForInstance(kind, 'Near')\n"
+    "\t\tcheck = App.ProximityCheck_Create(kind, self.handler)\n"
+    "\t\tcheck.SetRadius(1000000.0)\n"
+    "\t\tcheck.AddObjectToCheckList(other, App.ProximityCheck.TT_INSIDE)\n"
+    "\t\town.AttachObject(check)\n"
+    "\t\tkept[:] = [check, self.handler, kind]\n"
+    "\tdef Near(self, event):\n"
+    "\t\timport AI.PlainAI.Go\n"
+    "\t\tAI.PlainAI.Go.log.append('near')\n"
+    "\t\tkept[0].SetTriggerType(event.GetObject(), App.ProximityCheck.TT_OUTSIDE)\n"
+    "class Never:\n"
+    "\tdef __init__(self, code): self.code = code\n"
+    "class Leaves:\n"
+    "\tdef __init__(self, code):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\t\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(App.ET_EXITED_SET, self.handler, 'Left')\n"
+    "\tdef Left(self, event):\n"
+    "\t\timport AI.PlainAI.Go\n"
+    "\t\tAI.PlainAI.Go.log.append(event.GetDestination().GetName() + ' left')\n"
+    "\t\tself.code.SetStatus(1)\n";
+static const char GO[] =
+    "import App\n"
+    "log = []\n"
+    "class Go:\n"
+    "\tdef __init__(self, code):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.target = None\n"
+    "\t\tcode.RegisterExternalFunction('SetTarget', {'Name': 'SetTarget'})\n"
+    "\tdef SetTarget(self, name):\n"
+    "\t\tlog.append(self.code.GetShip().GetName() + ' to ' + name)\n"
+    "\t\tself.target = name\n"
+    "\tdef Activate(self): log.append('active')\n"
+    "\tdef GetNextUpdateTime(self): return 0.2\n"
+    "\tdef Update(self):\n"
+    "\t\tship = self.code.GetShip()\n"
+    "\t\tto = App.ShipClass_GetObject(ship.GetContainingSet(), self.target)\n"
+    "\t\tif not to: return App.ArtificialIntelligence.US_DORMANT\n"
+    "\t\tship.TurnTowardLocation(to.GetWorldLocation())\n"
+    "\t\tship.SetImpulse(1.0, App.TGPoint3_GetModelForward(), App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)\n"
+    "\t\treturn App.ArtificialIntelligence.US_ACTIVE\n";
+static const char JUMP[] =
+    "import App\n"
+    "goal = []\n"
+    "class Jump:\n"
+    "\tdef __init__(self, code): self.code = code\n"
+    "\tdef GetNextUpdateTime(self): return 0.2\n"
+    "\tdef Update(self):\n"
+    "\t\tship = self.code.GetShip()\n"
+    "\t\tto = App.ShipClass_GetObject(ship.GetContainingSet(), 'Depot')\n"
+    "\t\tif goal: to = goal[0]\n"
+    "\t\tif ship.InSystemWarp(to, 60.0): return App.ArtificialIntelligence.US_ACTIVE\n"
+    "\t\treturn App.ArtificialIntelligence.US_DONE\n";
+static const char BEFORE[] =
+    "class SelectTarget:\n"
+    "\tdef __init__(self, group):\n"
+    "\t\tself.pTargetGroup = group\n"
+    "\t\tself.sCurrentTarget = None\n"
+    "class AvoidObstacles:\n"
+    "\tdef __init__(self): pass\n"
+    "class ManagePower:\n"
+    "\tdef __init__(self, saves): self.bConservePower = saves\n";
+static const char FLY[] =
+    "import App\n"
+    "import AI.Preprocessors\n"
+    "import AI.PlainAI.Go\n"
+    "log = AI.PlainAI.Go.log\n"
+    "def ship(name): return App.ShipClass_GetObject(App.SetClass_GetNull(), name)\n"
+    "def plain(s, what, target = None):\n"
+    "\torder = App.PlainAI_Create(s, what)\n"
+    "\torder.SetScriptModule(what)\n"
+    "\tif target: order.GetScriptInstance().SetTarget(target)\n"
+    "\treturn order\n"
+    "def before(s, what, order):\n"
+    "\tfirst = App.PreprocessingAI_Create(s, 'before')\n"
+    "\tfirst.SetPreprocessingMethod(what, 'Update')\n"
+    "\tfirst.SetContainedAI(order)\n"
+    "\treturn first\n"
+    "def Goes(): \n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
+    "def Stops(): ship('Raider 1').ClearAI()\n"
+    "def Waits():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.ConditionalAI_Create(s, 'Wait')\n"
+    "\torder.SetContainedAI(plain(s, 'Go', 'Depot'))\n"
+    "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 3.0))\n"
+    "\torder.SetEvaluationFunction(rung)\n"
+    "\ts.SetAI(order)\n"
+    "def Watches(name):\n"
+    "\ts = ship(name)\n"
+    "\torder = App.ConditionalAI_Create(s, 'Watch')\n"
+    "\torder.SetContainedAI(plain(s, 'Go'))\n"
+    "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'Leaves'))\n"
+    "\torder.SetEvaluationFunction(rung)\n"
+    "\ts.SetAI(order)\n"
+    "def Watch():\n"
+    "\tWatches('Raider 1')\n"
+    "\tWatches('Raider 2')\n"
+    "def rung(yes):\n"
+    "\tif yes: return App.ArtificialIntelligence.US_ACTIVE\n"
+    "\treturn App.ArtificialIntelligence.US_DORMANT\n"
+    "group = App.ObjectGroup()\n"
+    "def Picks():\n"
+    "\tgroup.AddName('Pilot 1')\n"
+    "\tgroup.AddName('Pilot 2')\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.SelectTarget(group), plain(s, 'Go')))\n"
+    "def Told():\n"
+    "\tt = ship('Raider 1').GetTarget()\n"
+    "\tif t: log.append('at ' + t.GetName())\n"
+    "\telse: log.append('at none')\n"
+    "def Avoids():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.AvoidObstacles(), plain(s, 'Go', 'Depot')))\n"
+    "def Shares():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.ManagePower(0), plain(s, 'Go', 'Depot')))\n"
+    "def Twice():\n"
+    "\timport loadspacehelper\n"
+    "\tfor name in ('Raider 1', 'Alpha', 'Raider 9'):\n"
+    "\t\tif loadspacehelper.CreateShip('Galor', None, name, ''): log.append('made ' + name)\n"
+    "\t\telse: log.append('no ' + name)\n"
+    "def Rules():\n"
+    "\tfor most in (65, 1000, 2147483647, -1, 3):\n"
+    "\t\tlogic = App.FuzzyLogic()\n"
+    "\t\ttry: logic.SetMaxRules(most)\n"
+    "\t\texcept: log.append('no')\n"
+    "\t\tn = 0\n"
+    "\t\tfor i in range(300):\n"
+    "\t\t\tif logic.AddRule(1, 2, 1.0) >= 0: n = n + 1\n"
+    "\t\tlogic.SetPercentageInSet(1, 0.5)\n"
+    "\t\tlog.append('%d %d' % (n, logic.GetResultBySet(2) * 2))\n"
+    "def Deletes():\n"
+    "\tApp.Game_GetCurrentGame().DeleteObjectFromGame(ship('Raider 1'))\n"
+    "\tif ship('Raider 1'): log.append('still there')\n"
+    "\telse: log.append('deleted')\n"
+    /* Conditions only something that sends an event has */
+    "def Creates():\n"
+    "\tfor i in range(40):\n"
+    "\t\tcreator = App.ConditionEventCreator()\n"
+    "\t\tcreator.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'Never'))\n"
+    "\tjunk = 'x' * 400000\n"
+    "\tcreated.append(1)\n"
+    "created = []\n"
+    "def Sees():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.ConditionalAI_Create(s, 'Watch')\n"
+    "\torder.SetContainedAI(plain(s, 'Go'))\n"
+    "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'Sees', s, ship('Pilot 1')))\n"
+    "\torder.SetEvaluationFunction(rung)\n"
+    "\ts.SetAI(order)\n"
+    "class Other:\n"
+    "\tdef Near(self, event): log.append('near again')\n"
+    "other = Other()\n"
+    "def SeesAgain():\n"
+    "\timport Conditions.ConditionTimer\n"
+    "\tcheck, handler, kind = Conditions.ConditionTimer.kept\n"
+    "\thandler.SetPyWrapper(other)\n"
+    "\thandler.AddPythonMethodHandlerForInstance(kind, 'Near')\n"
+    "\tcheck.SetTriggerType(ship('Pilot 1'), App.ProximityCheck.TT_INSIDE)\n"
+    "\tship('Raider 1').AttachObject(check)\n"
+    "def Created(): log.append('%d times' % len(created))\n"
+    "def JumpsToRock():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(plain(s, 'Jump'))\n"
+    "\tspace = s.GetContainingSet().GetProximityManager()\n"
+    "\tat = App.TGPoint3()\n"
+    "\tat.SetXYZ(3000, 900, 5)\n"
+    "\tnear = space.GetNearObjects(at, 10.0)\n"
+    "\trock = space.GetNextObject(near)\n"
+    "\tAI.PlainAI.Jump.goal.append(rock)\n"
+    "def Jumps():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(plain(s, 'Jump'))\n"
+    "def Builds():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.BuilderAI_Create(s, 'Builder', __name__)\n"
+    "\torder.AddAIBlock('Go', 'BuildGo')\n"
+    "\torder.AddDependencyObject('Go', 'name', 'Depot')\n"
+    "\torder.AddAIBlock('Wrap', 'BuildWrap')\n"
+    "\torder.AddDependency('Wrap', 'Go')\n"
+    "\ts.SetAI(order)\n"
+    "def BuildGo(s, name): return plain(s, 'Go', name)\n"
+    "def BuildWrap(s, go):\n"
+    "\tlog.append('built')\n"
+    "\torder = App.SequenceAI_Create(s, 'Wrap')\n"
+    "\torder.AddAI(go)\n"
+    "\treturn order\n"
+    "def Fails():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.PlainAI_Create(s, 'Wrong')\n"
+    "\torder.SetScriptInstance(Wrong())\n"
+    "\ts.SetAI(order)\n"
+    "class Wrong:\n"
+    "\tdef Update(self): return nobody\n";
+
+/* An object that waits for things, as the conditions of the game's orders do */
+static const char EAR[] =
+    "import App\n"
+    "heard = []\n"
+    "ears = {}\n"
+    "OWN = App.UtopiaModule_GetNextEventType()\n"
+    "LEVEL = App.UtopiaModule_GetNextEventType()\n"
+    "NEAR = App.UtopiaModule_GetNextEventType()\n"
+    "class Ear:\n"
+    "\tdef __init__(self, name):\n"
+    "\t\tself.name = name\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\tdef own(self, how): self.handler.AddPythonMethodHandlerForInstance(OWN, how)\n"
+    "\tdef all(self, kind, how, about = None):\n"
+    "\t\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(kind, self.handler, how, about)\n"
+    "\tdef event(self, kind, number = 0):\n"
+    "\t\tevent = App.TGFloatEvent_Create()\n"
+    "\t\tevent.SetEventType(kind)\n"
+    "\t\tevent.SetDestination(self.handler)\n"
+    "\t\tevent.SetFloat(number)\n"
+    "\t\treturn event\n"
+    "\tdef send(self): App.g_kEventManager.AddEvent(self.event(OWN))\n"
+    "\tdef clock(self, at, every, until):\n"
+    "\t\ttimer = App.TGTimer_Create()\n"
+    "\t\ttimer.SetEvent(self.event(OWN))\n"
+    "\t\ttimer.SetTimerStart(App.g_kUtopiaModule.GetGameTime() + at)\n"
+    "\t\ttimer.SetDelay(every)\n"
+    "\t\ttimer.SetDuration(until)\n"
+    "\t\tApp.g_kTimerManager.AddTimer(timer)\n"
+    "\t\treturn timer.GetObjID()\n"
+    "\tdef look(self, every):\n"
+    "\t\tself.process = App.PythonMethodProcess()\n"
+    "\t\tself.process.SetInstance(self)\n"
+    "\t\tself.process.SetFunction('Look')\n"
+    "\t\tself.process.SetDelay(every)\n"
+    "\t\tself.process.SetPriority(App.TimeSliceProcess.LOW)\n"
+    "\tdef say(self, what): heard.append(self.name + what)\n"
+    "\tdef Look(self, left): self.say(' looks')\n"
+    "\tdef One(self, event): self.say(' one')\n"
+    "\tdef Two(self, event):\n"
+    "\t\tself.say(' two')\n"
+    "\t\tself.handler.CallNextHandler(event)\n"
+    "\tdef Level(self, event): self.say(' %d%%' % int(event.GetFloat() * 100 + 0.5))\n"
+    "\tdef Of(self, event): self.say(' ' + event.GetDestination().GetName())\n"
+    "\tdef Part(self, event): self.say(' %s of %s' % (event.GetSource().GetName(), event.GetDestination().GetName()))\n"
+    "\tdef Near(self, event): self.say(' near ' + event.GetObject().GetName())\n"
+    "";
+static const char EAR_CALLS[] =
+    "def ship(name): return App.ShipClass_GetObject(App.SetClass_GetNull(), name)\n"
+    "def Events():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.own('One')\n"
+    "\ta.own('Two')\n"
+    "\tb = ears['b'] = Ear('b')\n"
+    "\tb.all(OWN, 'One')\n"
+    "\tb.all(OWN, 'Two', b.handler)\n"             /* about another, so never */
+    "\ta.send()\n"
+    "\theard.append('sent')\n"
+    "def Forget():\n"
+    "\tdel ears['b']\n"
+    "\tears['a'].send()\n"
+    "def Clocks():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.own('One')\n"
+    "\ta.clock(1.0, 1.0, -1.0)\n"
+    "\tb = ears['b'] = Ear('b')\n"
+    "\tb.own('One')\n"
+    "\tb.clock(0.5, 0, 0)\n"
+    "\tears['id'] = a.clock(0.7, 0, 0)\n"
+    "\tApp.g_kTimerManager.DeleteTimer(ears['id'])\n"
+    "def Looks():\n"
+    "\tears['a'] = Ear('a')\n"
+    "\tears['a'].look(1.0)\n"
+    "def LooksNoMore(): ears['a'].process = None\n"
+    "def Limits():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.handler.AddPythonMethodHandlerForInstance(LEVEL, 'Level')\n"
+    "\tmain = ship('Pilot 1').GetPowerSubsystem()\n"
+    "\tw = main.GetMainBatteryWatcher()\n"
+    "\tw.AddRangeCheck(0.5, App.FloatRangeWatcher.FRW_BOTH, a.event(LEVEL))\n"
+    "\tw.AddRangeCheck(0.25, App.FloatRangeWatcher.FRW_BELOW, a.event(LEVEL))\n"
+    "\tw.RemoveRangeCheck(w.AddRangeCheck(0.4, App.FloatRangeWatcher.FRW_BOTH, a.event(LEVEL)))\n"
+    "def Parts():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.all(App.ET_SUBSYSTEM_DISABLED, 'Part', ship('Pilot 1'))\n"
+    "\ta.all(App.ET_SUBSYSTEM_OPERATIONAL, 'Part', ship('Pilot 1'))\n"
+    "\ta.all(App.ET_EXITED_SET, 'Of')\n"
+    "def Nears():\n"
+    "\ta = ears['a'] = Ear('a')\n"
+    "\ta.handler.AddPythonMethodHandlerForInstance(NEAR, 'Near')\n"
+    "\tcheck = App.ProximityCheck_Create(NEAR, a.handler)\n"
+    "\tcheck.SetRadius(100.0)\n"
+    "\tcheck.SetIgnoreObjectSize(1)\n"
+    "\tcheck.AddObjectToCheckList(ship('Pilot 2'), App.ProximityCheck.TT_INSIDE)\n"
+    "\tship('Pilot 1').AttachObject(check)\n"
+    "\tears['check'] = check\n"
+    "def NearsAgain(): ship('Pilot 1').AttachObject(ears['check'])\n"
+    "def Ask():\n"
+    "\ts = ship('Pilot 1')\n"
+    "\theard.append('%d' % s.GetShipProperty().GetSpecies())\n"
+    "\tit = s.StartGetSubsystemMatch(App.CT_WEAPON_SYSTEM)\n"
+    "\tone = s.GetNextSubsystemMatch(it)\n"
+    "\twhile one:\n"
+    "\t\theard.append('%s %d' % (one.GetName(), one.GetNumChildSubsystems()))\n"
+    "\t\tif App.PhaserBank_Cast(one): heard.append('wrong')\n"
+    "\t\tchild = one.GetChildSubsystem(0)\n"
+    "\t\tif not App.Weapon_Cast(child) or App.WeaponSystem_Cast(child): heard.append('wrong')\n"
+    "\t\tif child.GetParentSubsystem().GetObjID() != one.GetObjID(): heard.append('wrong')\n"
+    "\t\tif App.TGObject_GetTGObjectPtr(child.GetObjID()).GetName() != child.GetName(): heard.append('wrong')\n"
+    "\t\tone = s.GetNextSubsystemMatch(it)\n"
+    "\tif s.GetCloakingSubsystem(): heard.append('wrong')\n"
+    "\tahead = App.TGPoint3()\n"
+    "\tahead.SetXYZ(0.0, 700.0, 0.0)\n"
+    "\tbanks = s.GetPhaserSystem()\n"
+    "\tn = 0\n"
+    "\tfor i in range(banks.GetNumChildSubsystems()):\n"
+    "\t\tbank = banks.GetChildSubsystem(i)\n"
+    "\t\tif bank.CanFire() and bank.CanHit(ahead): n = n + 1\n"
+    "\theard.append('%d' % n)\n"
+    "\ttube = s.GetTorpedoSystem().GetChildSubsystem(0)\n"
+    "\theard.append('%d %d' % (tube.GetNumReady(), tube.CalculateRoughDirection().GetY()))\n"
+    "\theard.append('%d%%' % int(100 * s.GetShields().GetShieldPercentage()))\n";
+
+static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
 static bool g_shut;                 /* the server is up: only what was read then */
-static char g_read[16][64];
+static char g_read[48][64];
 static int g_read_count;
 
 /* A new round's runner asks for the files again. The server itself gives it those of the
@@ -226,11 +578,19 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     (void)ctx;
     if (!strcmp(path, "Multiplayer/__init__.py") || !strcmp(path, "Multiplayer/Episode/__init__.py") ||
         !strcmp(in, "__init__.py") || !strcmp(path, "Multiplayer/SpeciesToShip.py") ||
-        !strcmp(path, "Multiplayer/Modifier.py")) text = "x = 1\n";
+        !strcmp(path, "Multiplayer/Modifier.py") || !strcmp(path, "AI/__init__.py") ||
+        !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "AI/PlainAI/__init__.py") ||
+        !strcmp(path, "Conditions/__init__.py")) text = "x = 1\n";
+    else if (!strcmp(path, "Conditions/ConditionTimer.py")) text = CLOCK;
+    else if (!strcmp(path, "AI/PlainAI/Go.py")) text = GO;
+    else if (!strcmp(path, "AI/PlainAI/Jump.py")) text = JUMP;
+    else if (!strcmp(path, "AI/Preprocessors.py")) text = BEFORE;
+    else if (!strcmp(path, "Fly.py")) text = FLY;
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(in, "Waves.py")) text = g_mission;
     else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
+    else if (!strcmp(path, "Ear.py")) text = LISTENS;
     else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
     else if (!strcmp(path, "Later.py") || !strcmp(path, "Last.py")) text = "x = 'late'\n";
     if (!text || !was_read(path)) return NULL;
@@ -337,6 +697,7 @@ static void time_goes(f32 seconds)
         for (int s = 1; s < bc_ship_slots(); s++) {
             bc_peer_t *p = &g_peers.peers[s];
             bc_ship_dying_tick(&p->ship, bc_registry_get_ship(&g_registry, p->class_index), 0.1f);
+            if (s >= BC_BASE_SLOT && p->has_ship) bc_script_mission_flies(s, 0.1f);
         }
         bc_server_ships_tick(0.1f);
     }
@@ -353,13 +714,13 @@ static int waits(int slot, u8 opcode, const u8 **last)
     return n;
 }
 
-/* What an expression of the mission's comes to, as text */
-static const char *says(const char *name)
+/* What a name of a script's stands for, as text */
+static const char *says_in(const char *module, const char *name)
 {
     static char text_of_it[400];
     py_val m, v, str, out;
     text_of_it[0] = '\0';
-    if (py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, name, &v)) {
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, name, &v)) {
         py_keep(g_m.vm, "asked", v);
         if (v.kind == PY_INT) snprintf(text_of_it, sizeof(text_of_it), "%d", (int)v.u.i);
         else if (py_import(g_m.vm, "string", &m) && py_get(g_m.vm, m, "join", &str)) {
@@ -370,6 +731,30 @@ static const char *says(const char *name)
     }
     return text_of_it;
 }
+
+static const char *says(const char *name) { return says_in("Multiplayer.Episode.Waves.Waves", name); }
+
+/* The other script's: one of its functions, and what it has heard since the last time */
+static bool runs(const char *module, const char *function_)
+{
+    py_val m, fn, out;
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, function_, &fn) && py_call(g_m.vm, fn, NULL, 0, &out)) return true;
+    printf("[%s] ", py_error(g_m.vm));
+    return false;
+}
+static bool ear(const char *function_) { return runs("Ear", function_); }
+static const char *heard(const char *module, const char *list)
+{
+    static char text_of_it[400];
+    py_val m, v;
+    snprintf(text_of_it, sizeof(text_of_it), "%s", says_in(module, list));
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, list, &v)) py_cut(v, 0);
+    return text_of_it;
+}
+#define SAYS(module, list, words) do { const char *h = heard(module, list); \
+    if (strcmp(h, words)) { printf("[%s] ", h); ASSERT(false); } } while (0)
+#define HEARS(words) SAYS("Ear", "heard", words)
+#define LOGS(words) SAYS("Fly", "log", words)
 
 static void shoot_down(int slot, int by, f32 damage)
 {
@@ -436,6 +821,31 @@ TEST(its_waves_come_when_it_says)
     for (int s = FIRST; s < bc_ship_slots(); s++) here += g_peers.peers[s].has_ship;
     ASSERT_EQ_INT(3, here);
     ASSERT(g_peers.more_ships <= 4);
+}
+
+/* A whole wave shot down at once does not take one tick for all that hangs on it */
+TEST(wrecks_go_one_a_tick)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    time_goes(5.5f);
+    shoot_down(FIRST, 1, 1e7f);
+    shoot_down(FIRST + 1, 1, 1e7f);
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++)          /* both have burned out at the same time */
+        if (g_script_ships[i].state == BURNING) g_script_ships[i].burnt = g_game_time + 2.0f;
+    int had = 2, most = 0, last = -9;
+    for (int tick = 0; tick < 300 && had; tick++) {
+        time_goes(0.05f);
+        int now = 0;
+        for (int i = 0; i < BC_SCRIPT_SHIPS; i++) now += g_script_ships[i].state == BURNING;
+        if (had - now > most) most = had - now;
+        if (now < had) {
+            ASSERT(tick - last > 1);            /* the ships' orders have a tick between them */
+            last = tick;
+        }
+        had = now;
+    }
+    ASSERT(had == 0 && most == 1);
 }
 
 TEST(who_joins_is_told_what_the_script_says)
@@ -580,7 +990,7 @@ TEST(a_busy_players_ship_is_known_and_told_of_later)
     for (int i = 0; i < 20; i++) bc_script_mission_team(1, said, 6);
     gets_ship(1);
     for (int i = 0; i < 50; i++) bc_script_mission_ship(1);
-    ASSERT(ship_in(1) && !strcmp(says("seen"), "Depot"));
+    ASSERT(bc_script_ship_in(1) && !strcmp(says("seen"), "Depot"));
     ASSERT_EQ_INT(1, g_m.created_count);
     shoot_down(1, 2, 1e7f);
     ASSERT(g_player_deaths[1] == 1 && g_player_kills[2] == 1);
@@ -679,7 +1089,7 @@ TEST(who_has_left_keeps_the_points_that_come_after)
     memset(g_gone_scores, 0, sizeof(g_gone_scores));
 }
 
-/* A wreck's row may be a new ship's by the time everybody has heard of its end. */
+/* A new ship may have the wreck's seat by the time everybody has heard of its end. */
 TEST(a_ship_made_when_another_burns_out_stays)
 {
     static char many[sizeof(WAVES) + 400];
@@ -689,11 +1099,11 @@ TEST(a_ship_made_when_another_burns_out_stays)
              "\tloadspacehelper.CreateShip('Galor', None, 'Again', '')\n", WAVES);
     ASSERT(round_begins(many));
     time_goes(5.5f);
-    const ship *was = ship_in(FIRST);
+    const i32 was = bc_script_ship_in(FIRST)->id;
     shoot_down(FIRST, 1, 1e7f);
     time_goes(15.0f);
-    const ship *now = ship_in(FIRST);
-    ASSERT(was && now == was && !strcmp(now->name, "Again"));
+    const bc_script_ship_t *now = bc_script_ship_in(FIRST);
+    ASSERT(now && now->id != was && !bc_script_ship_by_id(was) && !strcmp(now->name, "Again"));
     ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, now->id);
 }
 
@@ -702,12 +1112,14 @@ TEST(a_wrecks_end_takes_no_other_ship)
 {
     ASSERT(round_begins(WAVES));
     time_goes(5.5f);
-    ship *wreck = ship_in(FIRST), *other = ship_in(FIRST + 1);
+    bc_script_ship_t *wreck = bc_script_ship_in(FIRST), *other = bc_script_ship_in(FIRST + 1);
     ASSERT(wreck && other);
     wreck->state = BURNING;
     wreck->slot = FIRST + 1;
-    const py_val which = a_ship(g_m.vm, wreck);
+    const py_val which = bc_script_a_ship(g_m.vm, wreck);
     game_delete(g_m.vm, py_none(), &which, 1);
+    ASSERT(!bc_script_ship_named(wreck->name));
+    after_a_call();
     ASSERT(wreck->state == FREE && other->state == HERE && g_peers.peers[FIRST + 1].has_ship);
 }
 
@@ -751,7 +1163,7 @@ TEST(after_the_round_its_station_takes_no_new_target)
     g_game_ended = true;
     ASSERT(bc_server_ships_call(g_registry.ships[g_peers.peers[BC_BASE_SLOT].class_index].species_id, "x") >= FIRST);
     ASSERT(new_ship(FIRST));
-    snprintf(ship_in(FIRST)->name, sizeof(ship_in(FIRST)->name), "Raider 1");
+    snprintf(bc_script_ship_in(FIRST)->name, sizeof(bc_script_ship_in(FIRST)->name), "Raider 1");
     py_val m, group, add;
     ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "raiders", &group) &&
            py_get(g_m.vm, group, "AddName", &add));
@@ -919,6 +1331,450 @@ TEST(what_a_handler_imports_is_read_at_the_start)
     ASSERT(!strcmp(says("seen"), "Depot, late"));
 }
 
+/* What is sent comes when the script is through: to the one it is for, the newest handler
+ * first, then to all who wait for such a one. Whoever is gone hears nothing. */
+TEST(an_object_of_a_script_hears_of_events)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Events"));
+    HEARS("sent");
+    bc_script_events_deliver();
+    HEARS("a two, a one, b one");
+    ASSERT(ear("Forget"));
+    py_settle(g_m.vm);
+    bc_script_events_deliver();
+    HEARS("a two, a one");
+}
+
+TEST(its_clocks_ring_and_what_it_looks_at_is_looked_at)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Clocks"));
+    time_goes(3.2f);
+    HEARS("b one, a one, a one, a one");
+    ASSERT(ear("Looks"));
+    time_goes(2.5f);
+    HEARS("a looks, a one, a looks, a one, a looks");
+}
+
+TEST(what_a_script_lets_go_of_is_over_at_once)
+{
+    ASSERT(round_begins(WAVES));
+    ASSERT(ear("Looks"));
+    time_goes(0.2f);
+    HEARS("a looks");
+    ASSERT(ear("LooksNoMore"));
+    time_goes(3.0f);
+    HEARS("");
+}
+
+TEST(a_figure_that_crosses_a_limit_is_told_of)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    ASSERT(ear("Limits"));
+    bc_ship_state_t *ship = &g_peers.peers[1].ship;
+    const f32 full = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index)->main_battery_limit;
+    time_goes(0.2f);
+    HEARS("");
+    ship->main_battery = full * 0.45f;
+    time_goes(0.2f);
+    HEARS("a 45%");
+    ship->main_battery = full * 0.1f;
+    time_goes(0.2f);
+    HEARS("a 10%");
+    ship->main_battery = full * 0.9f;               /* the lower one only tells of the way down */
+    time_goes(0.2f);
+    HEARS("a 90%");
+}
+
+TEST(a_system_that_fails_is_told_of_and_a_ship_that_goes)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    gets_ship(2);
+    ASSERT(ear("Parts"));
+    time_goes(0.2f);
+    HEARS("");
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index);
+    int sensors = 0;
+    while (strcmp(cls->subsystems[sensors].type, "sensor")) sensors++;
+    for (int i = 1; i <= 2; i++) g_peers.peers[i].ship.subsystem_hp[sensors] = 1.0f;
+    time_goes(0.2f);
+    HEARS("a Sensor Array of Pilot 1");
+    g_peers.peers[1].ship.subsystem_hp[sensors] = cls->subsystems[sensors].max_condition;
+    time_goes(0.2f);
+    HEARS("a Sensor Array of Pilot 1");
+    bc_script_mission_took_away(2);
+    HEARS("a Pilot 2");
+}
+
+TEST(who_comes_near_is_told_of)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    gets_ship(2);
+    ASSERT(ear("Nears"));
+    time_goes(0.3f);
+    HEARS("");
+    g_peers.peers[2].ship.pos = g_peers.peers[1].ship.pos;
+    g_peers.peers[2].ship.pos.x += 99.0f;
+    time_goes(0.1f);
+    HEARS("a near Pilot 2");
+    bc_script_mission_took_away(1);
+    time_goes(0.2f);
+    HEARS("");
+    /* Its next ship has the same number here, and nobody looks around from that one. */
+    g_peers.peers[2].ship.pos.x += 900.0f;
+    gets_ship(1);
+    time_goes(0.3f);
+    g_peers.peers[2].ship.pos.x -= 900.0f;
+    time_goes(0.3f);
+    HEARS("");
+    ASSERT(ear("NearsAgain"));                      /* the same check, given to the new one */
+    time_goes(0.1f);
+    HEARS("a near Pilot 2");
+}
+
+TEST(a_ship_is_asked_about_its_systems)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    ASSERT(ear("Ask"));
+    /* The stock data names no species; ahead bear four of the eight banks. */
+    HEARS("0, torpedo_tube 6, phaser 8, tractor_beam 4, 4, 1 1, 100%");
+}
+
+/* The first raider, once it is there */
+static bc_ship_state_t *raider(void)
+{
+    if (!round_begins(WAVES)) return NULL;
+    gets_ship(1);
+    gets_ship(2);
+    time_goes(6.0f);
+    const bc_script_ship_t *s = bc_script_ship_named("Raider 1");
+    if (!s || !runs("Fly", "Told")) return NULL;
+    heard("Fly", "log");
+    return &g_peers.peers[s->slot].ship;
+}
+static f32 to_depot(const bc_ship_state_t *ship)
+{
+    return bc_vec3_len(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
+}
+
+TEST(a_ship_flies_as_its_order_says)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship && ship->alive);
+    const bc_vec3_t stood = ship->pos;
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);    /* without one it stands */
+    const f32 away = to_depot(ship);
+    ASSERT(runs("Fly", "Goes"));
+    time_goes(20.0f);
+    LOGS("Raider 1 to Depot, active");
+    ASSERT(to_depot(ship) < away - 20.0f);
+    const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
+    ASSERT(bc_vec3_dot(ship->fwd, way) > 0.99f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->told.pos, ship->pos)) < 0.001f);
+}
+
+TEST(an_order_waits_for_its_condition)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const f32 away = to_depot(ship);
+    ASSERT(runs("Fly", "Waits"));
+    time_goes(2.5f);
+    LOGS("Raider 1 to Depot");
+    ASSERT(fabsf(to_depot(ship) - away) < 0.001f);
+    time_goes(10.0f);
+    LOGS("active");
+    ASSERT(to_depot(ship) < away - 5.0f);
+}
+
+/* A condition goes with its ship at once: that of the first hears of its own ship and no more,
+ * also when another goes in the same moment. */
+TEST(a_condition_goes_with_its_ship)
+{
+    ASSERT(raider());
+    ASSERT(runs("Fly", "Watch"));
+    time_goes(0.2f);
+    LOGS("");
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 1"));
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 2"));
+    LOGS("Raider 1 left, Raider 1 left, Raider 2 left");
+}
+
+/* The same when a script takes a ship out of the game itself, or its seat gets another. */
+TEST(a_ship_a_script_takes_away_is_heard_of)
+{
+    ASSERT(raider());
+    ASSERT(runs("Fly", "Watch"));
+    time_goes(0.2f);
+    LOGS("");
+    ASSERT(runs("Fly", "Deletes"));
+    time_goes(0.2f);
+    LOGS("deleted, Raider 1 left, active");      /* the other one waited for that */
+    ASSERT(!bc_script_ship_named("Raider 1"));
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++) ASSERT(g_script_ships[i].state <= BURNING);
+    g_peers.peers[1].ship.object_id += 0x40;
+    bc_script_mission_ship(1);
+    LOGS("Pilot 1 left");
+    ASSERT(bc_script_ship_in(1) && bc_script_ship_in(1)->id == g_peers.peers[1].ship.object_id);
+}
+
+TEST(a_condition_goes_with_the_last_who_has_it)
+{
+    ASSERT(raider());
+    (void)heard("Fly", "log");
+    for (int i = 0; i < 40; i++) {                  /* 1600 of them, and there is room for 1024 */
+        ASSERT(runs("Fly", "Creates"));
+        time_goes(0.1f);
+    }
+    ASSERT(runs("Fly", "Created"));
+    LOGS("40 times");
+}
+
+/* A condition's look around ends with it, and what it looked with is good for another. */
+TEST(a_look_around_ends_with_who_looks)
+{
+    ASSERT(raider());
+    ASSERT(runs("Fly", "Sees"));
+    time_goes(0.3f);
+    LOGS("near");
+    ASSERT(runs("Fly", "Stops"));
+    time_goes(0.3f);
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "SeesAgain"));
+    time_goes(0.1f);
+    ASSERT(strstr(heard("Fly", "log"), "near again") != NULL);
+}
+
+/* What a script asks for beyond that is refused, and changes nothing. */
+TEST(there_is_an_end_to_a_scripts_rules)
+{
+    ASSERT(raider());
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "Rules"));
+    LOGS("no, 64 64, no, 64 64, no, 64 64, 0 0, 3 3");
+}
+
+/* Many have hurt it, and then somebody does so much more. */
+TEST(who_hurt_it_most_is_not_forgotten)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    bc_ship_place(&g_peers.peers[1].ship, 504.0f, 300.0f, 5.0f);
+    bc_ship_place(&g_peers.peers[2].ship, 504.0f, 340.0f, 5.0f);
+    ASSERT(runs("Fly", "Picks"));
+    time_goes(1.0f);
+    LOGS("active, Raider 1 to Pilot 1");
+    for (int i = 0; i < 40; i++) bc_script_natives_hurt(ship->object_id, 0x7000000 + i, 0.5f);
+    bc_script_natives_hurt(ship->object_id, g_peers.peers[2].ship.object_id, 50.0f);
+    time_goes(10.0f);
+    LOGS("Raider 1 to Pilot 2");
+}
+
+TEST(an_order_is_built_of_its_blocks)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const f32 away = to_depot(ship);
+    ASSERT(runs("Fly", "Builds"));
+    time_goes(15.0f);
+    LOGS("Raider 1 to Depot, built, active");
+    ASSERT(to_depot(ship) < away - 10.0f);
+}
+
+/* The nearer one of two alike; the other once that has gone; and none when both have. */
+TEST(a_ship_picks_its_target)
+{
+    ASSERT(raider());
+    bc_ship_place(&g_peers.peers[1].ship, 504.0f, 300.0f, 5.0f);
+    bc_ship_place(&g_peers.peers[2].ship, 504.0f, 900.0f, 5.0f);
+    ASSERT(runs("Fly", "Picks"));
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("active, Raider 1 to Pilot 1, at Pilot 1");
+    g_peers.peers[1].ship.cloak_state = BC_CLOAK_CLOAKED;
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("Raider 1 to Pilot 2, at Pilot 2");
+    g_peers.peers[2].ship.cloak_state = BC_CLOAK_CLOAKED;
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("at none");
+    g_peers.peers[2].ship.cloak_state = BC_CLOAK_DECLOAKING;
+    time_goes(1.0f);                                /* not only after 45 seconds */
+    ASSERT(runs("Fly", "Told"));
+    LOGS("Raider 1 to Pilot 2, at Pilot 2");
+}
+
+TEST(a_ship_keeps_clear_of_what_is_in_its_way)
+{
+    f32 nearest[2] = { 1e9f, 1e9f };
+    for (int careful = 0; careful < 2; careful++) {
+        const bc_ship_state_t *ship = raider();
+        ASSERT(ship);
+        ASSERT(runs("Fly", careful ? "Avoids" : "Goes"));
+        for (int i = 0; i < 1200; i++) {
+            time_goes(0.05f);
+            nearest[careful] = fminf(nearest[careful], to_depot(ship));
+        }
+    }
+    printf("(%.0f and %.0f from it) ", nearest[0], nearest[1]);
+    ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
+}
+
+/* What a ship's systems are given together, and one kind of them */
+static f32 given(const bc_ship_state_t *ship, const char *type)
+{
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    f32 sum = 0.0f, most;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        const bc_ss_entry_t *e = &cls->ser_list.entries[i];
+        const bc_subsystem_def_t *def = bc_ship_part(cls, e->hp_index, &most);
+        if (e->normal_power <= 0.0f || e->power_mode == BC_POWER_MODE_BACKUP_ONLY) continue;
+        if (!type || (def && !strcmp(def->type, type))) sum += e->normal_power * (f32)ship->power_pct[i] / 100.0f;
+    }
+    return sum;
+}
+
+static void runs_dry(bc_ship_state_t *ship, f32 seconds)
+{
+    for (int i = 0; i < (int)(seconds * 10.0f); i++) {
+        ship->main_battery = 0.0f;
+        time_goes(0.05f);
+    }
+}
+
+/* With empty batteries the systems get a tenth of what the reactor makes, the sensors a quarter
+ * of an engine's share; with full ones each gets all it takes. Its order goes on meanwhile. */
+TEST(a_ship_shares_out_its_power)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, ship->class_index);
+    ASSERT(cls->power_output > 0.0f && cls->main_battery_limit > 0.0f);
+    ship->main_battery = 0.0f;
+    ASSERT(runs("Fly", "Shares"));
+    time_goes(1.0f);
+    LOGS("Raider 1 to Depot, active");
+    const f32 low = given(ship, NULL), engine = given(ship, "impulse_engine");
+    ASSERT(low > 0.0f && low < 0.13f * cls->power_output);
+    ASSERT(engine > 0.0f && fabsf(given(ship, "sensor") / engine - 0.25f) < 0.05f);
+    ship->main_battery = cls->main_battery_limit;
+    ship->backup_battery = cls->backup_battery_limit;
+    time_goes(1.0f);
+    ASSERT(fabsf(given(ship, NULL) - low) < 0.001f);            /* it looks every three seconds */
+    time_goes(3.0f);
+    ASSERT(given(ship, "impulse_engine") > engine * 2.0f && given(ship, NULL) > cls->power_output);
+    /* What draws nothing now keeps its share and leaves it unused: a system that is off, and a
+     * tractor beam that holds nothing */
+    bc_ss_list_t *list = (bc_ss_list_t *)&cls->ser_list;
+    int sensor = -1, last = -1;
+    for (int i = 0; i < list->count; i++) {
+        f32 most;
+        const bc_subsystem_def_t *def = bc_ship_part(cls, list->entries[i].hp_index, &most);
+        if (def && !strcmp(def->type, "sensor")) sensor = i;
+        else if (list->entries[i].normal_power > 0.0f && list->entries[i].format == BC_SS_FORMAT_POWERED &&
+                 def && strcmp(def->type, "impulse_engine")) last = i;
+    }
+    ASSERT(sensor >= 0 && last >= 0);
+    runs_dry(ship, 4.0f);
+    const f32 all_on = given(ship, "impulse_engine");
+    ASSERT(all_on > 0.0f && ship->power_pct[sensor] > 0 && ship->power_pct[last] > 0);
+    ship->subsys_enabled[sensor] = false;
+    runs_dry(ship, 4.0f);
+    ASSERT_EQ_INT(ship->power_pct[sensor], 0);
+    ASSERT(fabsf(given(ship, "impulse_engine") - all_on) < 0.001f * all_on);
+    list->entries[last].power_mode = BC_POWER_MODE_BACKUP_FIRST;    /* it needs little and gave back the rest */
+    runs_dry(ship, 4.0f);
+    ASSERT_EQ_INT(ship->power_pct[last], 0);
+    ASSERT(given(ship, "impulse_engine") < 0.9f * all_on);
+    ship->tractor_beam = 0;
+    runs_dry(ship, 4.0f);
+    ASSERT(ship->power_pct[last] > 0 && fabsf(given(ship, "impulse_engine") - all_on) < 0.001f * all_on);
+    list->entries[last].power_mode = 0;
+}
+
+/* As in the game a name is there once; what a player is called stops no wave */
+TEST(a_name_is_given_once)
+{
+    ASSERT(raider());
+    snprintf(g_peers.peers[1].name, sizeof(g_peers.peers[1].name), "Alpha");
+    gets_ship(1);
+    const int before = g_peers.more_ships;
+    ASSERT(runs("Fly", "Twice"));
+    LOGS("no Raider 1, made Alpha, made Raider 9");
+    ASSERT_EQ_INT(before + 2, g_peers.more_ships);
+}
+
+TEST(a_ship_jumps_within_its_place)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t stood = ship->pos;
+    ASSERT(runs("Fly", "Jumps"));
+    time_goes(3.0f);                                /* the other raider is too near for one */
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);
+    bc_ship_place(ship, 504.0f, 900.0f, 5.0f);
+    ASSERT(runs("Fly", "Jumps"));
+    f32 most = 0.0f;
+    for (int i = 0; i < 600; i++) {
+        const bc_vec3_t was = ship->pos;
+        time_goes(0.05f);
+        most = fmaxf(most, bc_vec3_len(bc_vec3_sub(ship->pos, was)) / 0.1f);
+    }
+    const f32 off = to_depot(ship) - bc_script_ship_named("Depot")->radius;
+    printf("(at %.0f, to %.0f) ", most, off);
+    ASSERT(most > 74.0f && most < 76.0f);
+    ASSERT(off > 40.0f && off < 65.0f);
+    ASSERT(bc_vec3_len(ship->vel) < 10.0f);
+}
+
+/* Also to a planet, and also once it burns: the wreck comes out of it where the ship would have. */
+TEST(a_ship_jumps_to_a_planet_and_as_a_wreck)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t rock = { 3000.0f, 900.0f, 5.0f };
+    g_world.bodies[0] = (bc_body_t){ .kind = BC_BODY_PLANET, .name = "Rock", .pos = rock, .radius = 90.0f, .extent = 90.0f };
+    g_world.body_count = 1;
+    bc_ship_place(ship, 504.0f, 900.0f, 5.0f);
+    ASSERT(runs("Fly", "JumpsToRock"));
+    time_goes(26.0f);
+    const f32 on = bc_vec3_dist(ship->pos, rock);
+    ASSERT(on < 1500.0f && on > 300.0f && bc_vec3_len(ship->vel) > 70.0f);
+    ship->alive = false;
+    ship->dying_time = 60.0f;
+    time_goes(13.0f);
+    g_world.body_count = 0;
+    printf("(at %.0f, then at %.0f) ", on, bc_vec3_dist(ship->pos, rock));
+    ASSERT(bc_vec3_dist(ship->pos, rock) < 260.0f && bc_vec3_dist(ship->pos, rock) > 90.0f);
+    ASSERT(bc_vec3_len(ship->vel) < 10.0f);
+}
+
+/* It is said once, and the others go on. */
+TEST(an_order_that_fails_does_no_harm)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t stood = ship->pos;
+    ASSERT(runs("Fly", "Fails"));
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);
+    ASSERT(runs("Fly", "Goes"));
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) > 1.0f);
+    const i32 order = bc_orders_of(bc_script_orders(), ship->object_id);
+    ASSERT(order && bc_script_order_script(order).kind);
+    ASSERT(runs("Fly", "Stops"));
+    time_goes(1.0f);
+    ASSERT(!bc_orders_of(bc_script_orders(), ship->object_id) && !bc_script_order_script(order).kind);
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -936,9 +1792,11 @@ TEST(no_such_mission)
 
 TEST_MAIN_BEGIN()
     snprintf(WAVES, sizeof(WAVES), "%s%s", FIRST_HALF, OTHER_HALF);
+    snprintf(LISTENS, sizeof(LISTENS), "%s%s", EAR, EAR_CALLS);
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
     RUN(its_waves_come_when_it_says);
+    RUN(wrecks_go_one_a_tick);
     RUN(who_joins_is_told_what_the_script_says);
     RUN(a_kill_is_counted_by_the_script_alone);
     RUN(the_round_is_over_when_the_script_says_so);
@@ -965,5 +1823,28 @@ TEST_MAIN_BEGIN()
     RUN(one_that_does_not_run_stops_the_start);
     RUN(who_is_called_for_an_event);
     RUN(what_a_handler_imports_is_read_at_the_start);
+    RUN(an_object_of_a_script_hears_of_events);
+    RUN(its_clocks_ring_and_what_it_looks_at_is_looked_at);
+    RUN(what_a_script_lets_go_of_is_over_at_once);
+    RUN(a_figure_that_crosses_a_limit_is_told_of);
+    RUN(a_system_that_fails_is_told_of_and_a_ship_that_goes);
+    RUN(who_comes_near_is_told_of);
+    RUN(a_ship_is_asked_about_its_systems);
+    RUN(a_ship_flies_as_its_order_says);
+    RUN(an_order_waits_for_its_condition);
+    RUN(a_condition_goes_with_its_ship);
+    RUN(a_ship_a_script_takes_away_is_heard_of);
+    RUN(a_condition_goes_with_the_last_who_has_it);
+    RUN(a_look_around_ends_with_who_looks);
+    RUN(there_is_an_end_to_a_scripts_rules);
+    RUN(who_hurt_it_most_is_not_forgotten);
+    RUN(an_order_is_built_of_its_blocks);
+    RUN(a_ship_picks_its_target);
+    RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(a_ship_shares_out_its_power);
+    RUN(a_name_is_given_once);
+    RUN(a_ship_jumps_within_its_place);
+    RUN(a_ship_jumps_to_a_planet_and_as_a_wreck);
+    RUN(an_order_that_fails_does_no_harm);
     RUN(no_such_mission);
 TEST_MAIN_END()

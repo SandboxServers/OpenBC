@@ -307,11 +307,12 @@ TEST(captains_fly_their_side_of_mission3)
     ASSERT(ships == 8 && amiss == 0);
 }
 
-typedef struct { const char *region; int ships, there; } where_t;
+typedef struct { const char *region; int ships, there, deaths; } where_t;
 
 static void hear_where(void *ctx, const u8 *msg, int len)
 {
     where_t *w = ctx;
+    if (len > 0 && msg[0] == BC_MSG_SCORE_CHANGE) w->deaths++;
     const int n = (int)strlen(w->region);
     if (len < 11 || msg[0] != BC_OP_OBJ_CREATE_TEAM) return;
     w->ships++;
@@ -386,7 +387,7 @@ TEST(captains_start_where_people_are)
     const u8 restart[1] = { BC_MSG_RESTART };
     CHECK(test_client_send_reliable(&a, restart, 1));
     test_client_drain(&a, 500);
-    early.ships = early.there = 0;
+    early.ships = early.there = early.deaths = 0;
     {
         u8 blob[256], body[256], msg[320];
         const i32 cls = 0x00008008, id = bc_make_ship_id(a.slot);
@@ -410,7 +411,10 @@ TEST(captains_start_where_people_are)
     CHECK(test_client_connect_observed(&b, PORT, "Ben", 15, GAME_DIR, hear_where, &late));
     b_ok = true;
     test_client_drain(&b, 2000);
-    CHECK(late.ships >= 4 && late.there >= 4);          /* the three, and Ann */
+    test_client_drain(&a, 200);
+    /* The three, and Ann; but captains fight, and one shot down meanwhile has no ship to tell of. */
+    printf("(%d ships, %d destroyed) ", late.ships, early.deaths);
+    CHECK(late.ships + early.deaths >= 4 && late.there == late.ships && late.ships >= 1);
 
 cleanup:
     if (b_ok) test_client_disconnect(&b);

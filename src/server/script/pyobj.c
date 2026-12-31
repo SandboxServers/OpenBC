@@ -22,6 +22,43 @@ void pyi_work(py_vm *vm, size_t bytes)
     vm->steps += (u32)steps;
 }
 
+/* Most blocks are small and are given back at once. They go round among ourselves, as asking
+ * the system for each takes longer than the step it is for. Not where a tool looks for memory
+ * that is used after it was given back: it would see none of ours. */
+#ifdef __has_feature
+#if __has_feature(address_sanitizer)
+#define NO_PILES
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__) || defined(NO_PILES)
+#define PILED 0
+#else
+#define PILED 256
+#endif
+#define MOST_PILED (4u * 1024 * 1024)           /* or a script could take its memory once for each size */
+
+static void *get(py_vm *vm, size_t size)
+{
+    if (size > PILED) return malloc(size);
+    const size_t k = size ? (size + 15) / 16 : 1;
+    void *p = vm->pile[k];
+    if (!p) return malloc(k * 16);
+    memcpy(&vm->pile[k], p, sizeof(void *));
+    vm->piled -= k * 16;
+    return p;
+}
+
+void pyi_drop(py_vm *vm, void *p, size_t had)
+{
+    if (!p) return;
+    vm->bytes -= had;
+    const size_t k = had ? (had + 15) / 16 : 1;
+    if (had > PILED || vm->piled + k * 16 > MOST_PILED) { free(p); return; }
+    vm->piled += k * 16;
+    memcpy(p, &vm->pile[k], sizeof(void *));
+    vm->pile[k] = p;
+}
+
 void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
 {
     /* Asking for it costs more than filling it, and a big block is new to the system too:
@@ -29,10 +66,13 @@ void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
     pyi_work(vm, 256 + (want > 4096 ? want * 10 : want));
     if (vm->inside && want > had && vm->bytes + (want - had) > vm->host.memory)
         pyi_stop(vm, "stopped: the scripts use too much memory");
-    void *q = realloc(p, want ? want : 1);
+    void *q = get(vm, want);
     if (!q) pyi_stop(vm, "stopped: no memory left");
     vm->bytes += want;
-    vm->bytes -= had;
+    if (p) {
+        memcpy(q, p, had < want ? had : want);
+        pyi_drop(vm, p, had);
+    }
     return q;
 }
 
@@ -50,7 +90,7 @@ static size_t size_of(const py_obj *o)
     case PY_METHOD:   return sizeof(py_method);
     case PY_NATIVE:   return sizeof(py_nativef);
     case PY_MODULE:   return sizeof(py_mod);
-    default:          return sizeof(py_hostobj);
+    default:          return sizeof(py_hostobj) + ((const py_hostobj *)o)->size;
     }
 }
 
@@ -69,16 +109,13 @@ static void free_obj(py_vm *vm, py_obj *o)
 {
     if (o->kind == PY_TUPLE || o->kind == PY_LIST) {
         py_seq *q = (py_seq *)o;
-        vm->bytes -= (size_t)q->cap * sizeof(py_val);
-        free(q->v);
+        pyi_drop(vm, q->v, (size_t)q->cap * sizeof(py_val));
     } else if (o->kind == PY_DICT) {
         py_dict *d = (py_dict *)o;
-        vm->bytes -= (size_t)d->cap * sizeof(py_entry) + d->slots * sizeof(i32);
-        free(d->e);
-        free(d->slot);
+        pyi_drop(vm, d->e, (size_t)d->cap * sizeof(py_entry));
+        pyi_drop(vm, d->slot, d->slots * sizeof(i32));
     }
-    vm->bytes -= size_of(o);
-    free(o);
+    pyi_drop(vm, o, size_of(o));
 }
 
 /* --- strings, tuples, lists --- */
@@ -350,6 +387,7 @@ static void look_into(py_vm *vm, py_obj *o)
         grey_val(vm, ((py_method *)o)->self);
         break;
     case PY_NATIVE: grey_val(vm, ((py_nativef *)o)->self); break;
+    case PY_HOST: grey_val(vm, ((py_hostobj *)o)->tied); break;
     case PY_MODULE:
         grey(vm, &((py_mod *)o)->name->h);
         grey(vm, &((py_mod *)o)->dict->h);
@@ -358,20 +396,30 @@ static void look_into(py_vm *vm, py_obj *o)
     }
 }
 
+void py_watch(py_vm *vm, void (*holds)(py_vm *vm), void (*gone)(py_val v))
+{
+    vm->holds = holds;
+    vm->gone = gone;
+}
+void py_hold(py_vm *vm, py_val value) { grey_val(vm, value); }
+
 void pyi_collect(py_vm *vm, py_val result)
 {
-    if (vm->bytes < vm->collect_at) return;
+    if (vm->bytes < vm->collect_at || (vm->later && vm->bytes < vm->host.memory / 2)) return;
     grey(vm, &vm->modules->h);
     grey(vm, &vm->builtins->h);
     grey(vm, &vm->kept->h);
     grey_val(vm, result);
     grey_val(vm, vm->exc);
     grey_val(vm, vm->exc_value);
+    if (vm->holds) vm->holds(vm);
     while (vm->greys) look_into(vm, vm->grey[--vm->greys]);
     for (py_obj **at = &vm->all; *at;) {
         py_obj *o = *at;
-        if (o->mark) { o->mark = 0; at = &o->next; }
-        else { *at = o->next; free_obj(vm, o); }
+        if (o->mark) { o->mark = 0; at = &o->next; continue; }
+        *at = o->next;
+        if (vm->gone && o->kind == PY_HOST && ((py_hostobj *)o)->size) vm->gone(OBJ(PY_HOST, o));
+        free_obj(vm, o);
     }
     size_t more = vm->bytes / 2;
     if (vm->lasting && more > 1024 * 1024) more = 1024 * 1024;      /* in play: often and short */
@@ -421,8 +469,7 @@ void py_settle(py_vm *vm)
 void pyi_free_files(py_vm *vm)
 {
     for (int i = 0; i < 2; i++) { free(vm->file[i]); vm->file[i] = NULL; }
-    free(vm->scratch);
-    vm->bytes -= vm->scratch_size;
+    pyi_drop(vm, vm->scratch, vm->scratch_size);
     vm->scratch = NULL;
     vm->scratch_size = 0;
 }
@@ -441,6 +488,13 @@ void pyi_free_all(py_vm *vm)
         free_obj(vm, o);
     }
     free(vm->grey);
+    for (size_t k = 0; k < sizeof(vm->pile) / sizeof(vm->pile[0]); k++) {
+        while (vm->pile[k]) {
+            void *p = vm->pile[k];
+            memcpy(&vm->pile[k], p, sizeof(void *));
+            free(p);
+        }
+    }
 }
 
 /* --- comparing and showing --- */
@@ -721,10 +775,68 @@ py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more)
     return OBJ(PY_HOST, o);
 }
 
+py_val py_host_data(py_vm *vm, const py_type *type, const void *data, size_t size)
+{
+    py_hostobj *o = pyi_new(vm, PY_HOST, sizeof(*o) + size);
+    o->size = (u32)size;
+    o->type = type;
+    o->id = (i32)o->h.serial;
+    memcpy(o->data, data, size);
+    return OBJ(PY_HOST, o);
+}
+void *py_data(py_val v, const py_type *type)
+{
+    return py_host_type(v) == type && ((py_hostobj *)v.u.o)->size ? ((py_hostobj *)v.u.o)->data : NULL;
+}
+
+void py_tie(py_val v, py_val other) { if (v.kind == PY_HOST) ((py_hostobj *)v.u.o)->tied = other; }
+py_val py_tied(py_val v) { return v.kind == PY_HOST && ((py_hostobj *)v.u.o)->tied.kind ? ((py_hostobj *)v.u.o)->tied : NONE; }
+bool py_same(py_val a, py_val b)
+{
+    if (a.kind == PY_HOST && b.kind == PY_HOST) {
+        const py_hostobj *x = (const py_hostobj *)a.u.o, *y = (const py_hostobj *)b.u.o;
+        return x->type == y->type && x->id == y->id && x->more == y->more;
+    }
+    if (a.kind != b.kind) return false;
+    return a.kind == PY_INT ? a.u.i == b.u.i : a.kind == PY_FLOAT ? a.u.f == b.u.f
+         : a.kind >= PY_STR ? a.u.o == b.u.o : true;
+}
+bool py_has(py_val instance, py_val v)
+{
+    const py_dict *d = instance.kind == PY_INSTANCE ? INST(instance)->dict : NULL;
+    for (int i = 0; d && i < d->used; i++) if (d->e[i].key.kind && py_same(d->e[i].value, v)) return true;
+    return false;
+}
+bool py_there(py_vm *vm, py_val instance, const char *name, py_val *v)
+{
+    if (instance.kind != PY_INSTANCE) return false;
+    const py_val key = py_str(vm, name);
+    if (!pyi_find(vm, INST(instance)->dict, key).kind && !pyi_in_class(vm, INST(instance)->cls, key).kind)
+        return false;
+    *v = pyi_attr(vm, instance, key);
+    return v->kind != PY_NULL;
+}
+
+bool py_put(py_vm *vm, py_val instance, const char *name, py_val v)
+{
+    return pyi_set_attr(vm, instance, py_str(vm, name), v);
+}
+const char *py_class_name(py_val v) { return v.kind == PY_INSTANCE ? INST(v)->cls->name->s : ""; }
 const py_type *py_host_type(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->type : NULL; }
 i32 py_host_id(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->id : 0; }
 i32 py_host_more(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->more : 0; }
 const char *py_text(py_val v) { return v.kind == PY_STR ? STR(v)->s : ""; }
+void py_append(py_vm *vm, py_val list, py_val v) { if (list.kind == PY_LIST) pyi_add(vm, SEQ(list), v); }
+void py_cut(py_val list, int from)
+{
+    if (list.kind == PY_LIST && from >= 0 && from < SEQ(list)->n) SEQ(list)->n = from;
+}
+void py_cut_one(py_val list, int i)
+{
+    if (list.kind != PY_LIST || i < 0 || i >= SEQ(list)->n) return;
+    SEQ(list)->n--;
+    memmove(&SEQ(list)->v[i], &SEQ(list)->v[i + 1], (size_t)(SEQ(list)->n - i) * sizeof(py_val));
+}
 int py_len(py_val v) { return IS_SEQ(v) ? SEQ(v)->n : 0; }
 py_val py_at(py_val v, int i) { return i >= 0 && i < py_len(v) ? SEQ(v)->v[i] : NONE; }
 

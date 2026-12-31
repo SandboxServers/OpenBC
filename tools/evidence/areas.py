@@ -35,6 +35,13 @@ FILES = {
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
     'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_script_mission.c': [NOTHING],    # the same, and for no mission of the original's
+    'src/server/server_script_math.c': [NOTHING],       # their points and matrices
+    'src/server/server_script_events.c': [NOTHING],     # who hears of what in them
+    'src/server/server_script_parts.c': [NOTHING],      # the ships' systems
+    'src/server/server_script_helm.c': [NOTHING],       # flying them
+    'src/server/server_script_native.c': [NOTHING],     # whom they attack, what they steer clear of
+    'src/server/server_script_orders.c': [NOTHING],     # their orders
+    'src/server/server_script_ship.c': [NOTHING],       # their ships and groups
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
@@ -61,6 +68,7 @@ FILES = {
     'src/shared/game/collision.c': ['collision'],
     'src/shared/game/hull.c': ['hits', 'collision'],
     'src/shared/game/movement.c': ['movement'],
+    'src/shared/game/helm.c': ['movement'],
     'src/shared/game/ship_data.c': ['shipdata'],
     'src/shared/game/script_order.c': ['join'],
     'src/shared/game/ship_power.c': ['power'],

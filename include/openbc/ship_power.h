@@ -79,6 +79,10 @@ f32 bc_ship_power_to(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
  * one counting for nothing. 0 when the whole system is disabled. */
 f32 bc_ship_engine_power(const bc_ship_state_t *ship, const bc_ship_class_t *cls);
 
+/* Whether the system, or the part of one, with this place among the figures of health has
+ * worn below its threshold, or is made of parts that all have. */
+bool bc_ship_part_disabled(const bc_ship_state_t *ship, const bc_ship_class_t *cls, int hp);
+
 /* The owner set a system (by its place in the serialization list) to so many percent.
  * False if it has no power setting. */
 bool bc_ship_set_power(bc_ship_state_t *ship, const bc_ship_class_t *cls,

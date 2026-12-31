@@ -923,6 +923,12 @@ py_val pyi_apply(py_vm *vm, py_val what, const py_val *arg, int n, const py_val 
         vm->depth--;
         return r;
     }
+    case PY_HOST: {                             /* a class of the game's that has numbers too */
+        const py_hostobj *o = (const py_hostobj *)what.u.o;
+        const py_val made = o->type->attr(vm, what, "__call__");
+        if (made.kind == PY_NATIVE) return pyi_apply(vm, made, arg, n, keyed, keys);
+        return vm->exc.kind ? NUL : py_raise(vm, "TypeError", "call of non-function (type %.100s)", pyi_kind(what));
+    }
     default:
         return py_raise(vm, "TypeError", "call of non-function (type %.100s)", pyi_kind(what));
     }
