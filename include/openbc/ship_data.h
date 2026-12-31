@@ -264,6 +264,12 @@ const bc_ship_class_t *bc_registry_find_ship(const bc_game_registry_t *reg, u16 
 /* Lookup by species_id, returning index. Returns -1 if not found. */
 int bc_registry_find_ship_index(const bc_game_registry_t *reg, u16 species_id);
 
+/* Whether it can fly and fight. A mod's menu has freighters, escape pods and stations too. */
+static inline bool bc_ship_fights(const bc_ship_class_t *s)
+{
+    return s->max_speed > 0.0f && (s->torpedo_tubes || s->phaser_banks || s->pulse_weapons);
+}
+
 /* Lookup projectile by net_type_id. Returns NULL if not found. */
 const bc_projectile_def_t *bc_registry_find_projectile(const bc_game_registry_t *reg, const char *script);
 const bc_projectile_def_t *bc_registry_get_projectile(const bc_game_registry_t *reg, u8 net_type_id);
