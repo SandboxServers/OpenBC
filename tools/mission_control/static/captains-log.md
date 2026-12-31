@@ -1131,3 +1131,18 @@ If you look for games on the web, the lists can now show the mode in words and t
 > Two things to know. Very rarely, your own game loses track of where your ship is at the end of a warp. The original's server has that too. Warp again, and it's back. And right beside the sun of Star System, Warp doesn't start, on the original either. Fly away from the sun first.
 
 > What the web lists show has been through our tests, but we haven't looked at it on a real list yet.
+
+## pr 271 | merged | 2026-12-31T02:10Z | The show goes on without you
+= On a server that changes maps, rounds now go on while no people are there, so you don't always arrive on the same map. If your ship gets lost at the end of a warp, the server helps. And computer captains fly around planets.
+
+If nobody watches a battle, does it still happen? Until now, not really. An empty server stopped the clock and waited for its first guest, so whoever came first always found the same map and a fresh round.
+
+Now, on a server with computer captains and a list of maps, the round runs out and the next one begins on the next map, whether you're there or not. You walk in on whatever is going on, with whatever time is left. If the owner has picked just one map, nothing changes, and the first person in still gets a whole round.
+
+Next, the ship that isn't anywhere. Very rarely, your own game loses track of where your ship is as it comes out of warp. The original does that too, and it leaves you to work it out by yourself. Now the server notices, and after about three seconds it tells you in the chat what to do. Usually that's: warp again. If your ship is still nowhere 20 seconds later, the server takes it back and you pick a new one. That costs you nothing, unless somebody had already hit you. Then it counts as a loss, and they get the points.
+
+And we need to talk about the captains. In the long flight with every map open, computer captains flew into a moon four times and into the sun twice. They had their eyes on the target, and there was a moon in between. They've been sent back to navigation class, and now they go around, even where two planets stand close together.
+
+> We joined rounds that had been running without people in 12 test flights: in the middle, in the last seconds, in the break, and while the map was changing. Everybody got in and got a ship. The lost ship is too rare to wait for, so we made it happen on purpose, in six flights. All of these ran without a picture.
+
+> The captains' new manners around planets have been through our own tests. We haven't counted them in another long flight yet.
