@@ -45,6 +45,7 @@ static struct {
     bc_gunnery_t guns;
     f32 wait;               /* until it looks again */
     bool untold;            /* nobody has been told of it */
+    bool burning;           /* lost, its blast still to come */
 } g_map_ship[BC_MORE_SHIPS];
 
 /* Their numbers are from the far end of the seats' own, which no game counts up to: a player
@@ -207,6 +208,7 @@ void bc_server_ships_leave(bool map_changed)
         p->state = PEER_EMPTY;
         p->has_ship = false;
         p->ship.dying_time = 0.0f;
+        g_map_ship[s - BC_BASE_SLOT - 1].burning = false;
         p->spawn_len = 0;
     }
 }
@@ -303,6 +305,14 @@ static void map_ships_tick(f32 dt)
             continue;
         }
         bc_gunnery_stop(&g_map_ship[s - BC_BASE_SLOT - 1].guns, s);
+        /* Where its end ends the round, the original takes every ship away in the same
+         * instant, so no screen there shows its blast. */
+        if (p->ship.dying_time > 0.0f) {
+            g_map_ship[s - BC_BASE_SLOT - 1].burning = true;
+        } else if (g_map_ship[s - BC_BASE_SLOT - 1].burning) {
+            g_map_ship[s - BC_BASE_SLOT - 1].burning = false;
+            if (!def->ends_round && !g_game_ended) bc_server_blast(s);
+        }
         if (def->ends_round && p->ship.dying_time <= 0.0f && !g_game_ended &&
             !bc_round_waits_for_people())
             bc_end_round(BC_END_REASON_OVER, "map_ship_dead");

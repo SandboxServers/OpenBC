@@ -327,6 +327,42 @@ TEST(the_round_ends_when_one_that_ends_it_has_burned_out)
     g_game_ended = false;
 }
 
+/* A ship of a map that does not end the round goes with a blast, once, when it has
+ * burned out. */
+TEST(one_that_has_burned_out_hurts_who_is_near)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *station = &g_peers.peers[FIRST];
+    bc_peer_t *close = &g_peers.peers[1], *away = &g_peers.peers[2];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, station->class_index);
+    const f32 reach = 2.0f * cls->radius, most = 0.1f * cls->hull_hp;
+    bc_ship_place(&close->ship, station->ship.pos.x, station->ship.pos.y + reach / 2,
+                  station->ship.pos.z);
+    bc_ship_place(&away->ship, station->ship.pos.x, station->ship.pos.y - reach - 1.0f,
+                  station->ship.pos.z);
+    f32 near_was = 0.0f, far_was = 0.0f, near_is = 0.0f, far_is = 0.0f;
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        near_was += close->ship.shield_hp[i];
+        far_was += away->ship.shield_hp[i];
+    }
+    station->has_ship = false;
+    station->ship.dying_time = 1.0f;
+    bc_server_ships_tick(0.1f);
+    const f32 while_burning = close->ship.shield_hp[0];
+    station->ship.dying_time = 0.0f;
+    bc_server_ships_tick(0.1f);
+    bc_server_ships_tick(0.1f);
+    for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+        near_is += close->ship.shield_hp[i];
+        far_is += away->ship.shield_hp[i];
+    }
+    const f32 full = bc_registry_get_ship(&g_registry, close->class_index)->shield_hp[0];
+
+    ASSERT(while_burning == full);
+    ASSERT(fabsf((near_was - near_is) - most / 2) < most / 100);
+    ASSERT(far_was == far_is);
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -517,6 +553,7 @@ TEST_MAIN_BEGIN()
     RUN(a_new_round_leaves_them_but_for_those_that_come_back);
     RUN(another_map_has_none_of_them);
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
+    RUN(one_that_has_burned_out_hurts_who_is_near);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);
