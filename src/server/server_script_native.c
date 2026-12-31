@@ -501,14 +501,13 @@ static int chosen_part(py_vm *vm, native *it, py_val script, const bc_ship_state
 
 /* Whether the torpedoes on their way there and those in the tubes would be the end of what is only
  * to be disabled, or of the ship */
-static bool too_much(const bc_script_ship_t *own, const bc_ship_state_t *ship, const bc_ship_class_t *cls,
+static bool too_much(const bc_ship_state_t *ship, const bc_ship_class_t *cls,
                      const bc_script_ship_t *target, const bc_ship_state_t *its, const bc_ship_class_t *its_cls, int part, bc_vec3_t to)
 {
     const bc_projectile_def_t *kind = bc_registry_get_torpedo(&g_registry, cls, ship->torpedo_type);
     const bc_vec3_t off = bc_vec3_sub(to, ship->pos);
     f32 coming = 0.0f, most;
     int count = 0;
-    (void)own;
     for (int i = 0; i < BC_MAX_TORPEDOES; i++) {
         const bc_torpedo_t *t = &g_torpedoes.torpedoes[i];
         if (t->active && t->target_id == target->id) coming += t->damage;
@@ -548,12 +547,12 @@ static void load_wisely(const bc_script_ship_t *own, const bc_ship_state_t *ship
         kinds++;
         if (score > most) { most = score; best = i; }
     }
-    if (kinds && ship->torpedo_type != best) bc_script_guns_load(own, best);
+    if (kinds && ship->torpedo_type != best) bc_script_guns_load(own, best, false);
 }
 
 /* Phasers are always fired from near. From afar it takes a weak shield and phasers that have rested. */
 static bool worth_phasers(const native *it, const bc_ship_state_t *ship, const bc_ship_class_t *cls, const bc_ship_state_t *its,
-                          const bc_ship_class_t *its_cls, bc_vec3_t to)
+                          bc_vec3_t to)
 {
     f32 near_ = 0.0f, shield = 1.0f;
     for (int i = 0; i < cls->subsystem_count && near_ <= 0.0f; i++)
@@ -569,7 +568,6 @@ static bool worth_phasers(const native *it, const bc_ship_state_t *ship, const b
         others /= BC_MAX_SHIELD_FACINGS - 1;
         if (its->shield_hp[face] > others && its->shield_hp[face] > 0.0f) shield = atanf(others / its->shield_hp[face]) / 1.5707964f;
     }
-    (void)its_cls;
     return shield + it->use + distance > WORTH_FIRING;
 }
 
@@ -633,7 +631,7 @@ static void fire_system(py_vm *vm, native *it, py_val script, const bc_script_sh
     if (it->part >= 0) bc_script_aim_point(target, it->part, &point);
     const bc_vec3_t to = bc_combat_ship_to_world(its, point);
     bool fires = its->alive && target->state == HERE;
-    if (fires && !too && which == BC_GUNS_TUBES) fires = !too_much(own, ship, cls, target, its, its_cls, it->part, to);
+    if (fires && !too && which == BC_GUNS_TUBES) fires = !too_much(ship, cls, target, its, its_cls, it->part, to);
     if (which == BC_GUNS_TUBES && it->held_back == fires) {
         it->held_back = !fires;
         it->tell = true;
@@ -642,7 +640,7 @@ static void fire_system(py_vm *vm, native *it, py_val script, const bc_script_sh
         if (says_so(vm, script, "bChangePowerSetting")) ship->phaser_level = says_so(vm, script, "bHighPower") ? 2 : 0;
         if (says_so(vm, script, "bSmartPhasers")) {
             const f32 since = g_game_time - it->used_at;
-            fires = worth_phasers(it, ship, cls, its, its_cls, to);
+            fires = worth_phasers(it, ship, cls, its, to);
             it->use = fires ? fminf(1.0f, it->use + since * USE_RISES) : fmaxf(0.0f, it->use - since * USE_RISES * 0.5f);
             it->used_at = g_game_time;
         }
@@ -662,7 +660,7 @@ static void fire_system(py_vm *vm, native *it, py_val script, const bc_script_sh
     for (int i = 0; i < cls->subsystem_count; i++) {
         const bc_subsystem_def_t *w = &cls->subsystems[i];
         if (!strcmp(w->type, "torpedo_tube") && bc_vec3_dot(bc_vec3_sub(to, ship->pos),
-                bc_vec3_sub(bc_combat_ship_to_world(ship, w->direction), ship->pos)) > 0.0f) bc_script_guns_dumb(own, i);
+                bc_vec3_sub(bc_combat_ship_to_world(ship, w->direction), ship->pos)) > 0.0f) bc_script_guns_fire_ahead(own, i);
     }
 }
 
@@ -700,9 +698,15 @@ static py_val fire(py_vm *vm, native *it, const bc_script_ship_t *own, py_val sc
     if (!ship || !its || target == own || (bc_script_ships_in_play() && !bc_same_place(ship, its))) return py_int(BC_PS_DONE);
     py_there(vm, script, "lWeapons", &weapons);
     if (it->tell || says_so(vm, script, "bCallUsingWeaponTypeFunc")) {
+        char at[sizeof(it->name)];
+        const i32 ids[2] = { own->id, target->id };
+        snprintf(at, sizeof(at), "%s", it->name);
         if (!tell_weapons(vm, it, script, weapons, own)) return nothing();
         it = native_of(order);                      /* who was told may have changed the orders */
-        if (!it || !it->name[0]) return py_int(BC_PS_DONE);
+        if (!it || !it->name[0] || bc_script_ship_by_id(ids[0]) != own) return py_int(BC_PS_DONE);
+        /* Another target: that one is not fired at any more, or nobody would tell it to cease. */
+        if (bc_script_ship_by_id(ids[1]) != target || strcmp(py_there(vm, script, "sTarget", &v) ? py_text(v) : "", at))
+            return py_int(BC_PS_NORMAL);
     }
     const int count = py_len(weapons);
     if (!says_so(vm, script, "bEnabled") || !count) return py_int(BC_PS_NORMAL);

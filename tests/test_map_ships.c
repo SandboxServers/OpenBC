@@ -500,6 +500,24 @@ TEST(a_list_a_script_aims_fires_no_cannon)
     }
 }
 
+/* What it cannot see it does not take aim at, so nobody is told so again and again. */
+TEST(nobody_is_told_of_aim_at_a_cloaked_ship)
+{
+    ASSERT(two_players(""));
+    bc_ship_state_t *target = &g_peers.peers[1].ship;
+    bc_gunnery_t guns = {0};
+    for (int cloaked = 1; cloaked >= 0; cloaked--) {
+        target->cloak_state = cloaked ? BC_CLOAK_CLOAKED : BC_CLOAK_DECLOAKED;
+        forget();
+        for (int i = 0; i < 4; i++) {
+            bc_gunnery_aim(&guns, FIRST, target->object_id, (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+            bc_gunnery_tick(&guns, FIRST, 0.1f);
+        }
+        ASSERT_EQ_INT(!cloaked, waits(2, BC_OP_START_FIRING, 0, NULL));
+        ASSERT_EQ_INT(!cloaked, guns.count);
+    }
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -696,6 +714,7 @@ TEST_MAIN_BEGIN()
     RUN(a_stations_cannons_fire_in_bursts);
     RUN(a_stations_cannons_reach_as_far_as_their_pulse_lives);
     RUN(a_list_a_script_aims_fires_no_cannon);
+    RUN(nobody_is_told_of_aim_at_a_cloaked_ship);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);

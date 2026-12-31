@@ -420,7 +420,7 @@ FN(weapon_direction)
     return bc_script_point(vm, in_world(p.state, bc_vec3_normalize(v)));
 }
 
-FN(tube_fires_dumb) { WITH_PART; if (!p.whole) bc_script_guns_dumb(p.ship, p.hp); return py_none(); }
+FN(tube_fires_dumb) { WITH_PART; if (!p.whole) bc_script_guns_fire_ahead(p.ship, p.hp); return py_none(); }
 
 /* Of a weapon system. Another player's fires as its player says. */
 static int guns_of(const part_t *p)
@@ -436,7 +436,7 @@ int bc_script_weapons_of(py_val v, const bc_script_ship_t *s)
 FN(system_ammo) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, p.state->torpedo_type); }
 FN(system_ammo_of) { WITH_PART; return py_host_obj(vm, &AMMO, p.ship->id, whole(arg, n, 0)); }
 FN(system_ammo_number) { WITH_PART; return py_int(p.state->torpedo_type); }
-FN(system_load) { WITH_PART; bc_script_guns_load(p.ship, whole(arg, n, 0)); return py_none(); }
+FN(system_load) { WITH_PART; bc_script_guns_load(p.ship, whole(arg, n, 0), n > 1 && !whole(arg, n, 1)); return py_none(); }
 FN(system_left) { WITH_PART; return py_int(bc_script_guns_left(p.ship, whole(arg, n, 0))); }
 FN(system_ready)
 {
@@ -452,10 +452,10 @@ FN(system_fires_at)
     WITH_PART;
     const i32 id = n ? py_host_id(arg[0]) : 0;
     const int guns = guns_of(&p);
-    return py_int(id && ((guns >= 0 && bc_script_guns_at(p.ship, (bc_guns_t)guns, id)) ||
+    return py_int(id && ((guns >= 0 && bc_script_guns_aims_at(p.ship, (bc_guns_t)guns, id)) ||
                          (p.state->phaser_target_id == id && guns == BC_GUNS_PHASERS)));
 }
-FN(system_tries) { WITH_PART; const int guns = guns_of(&p); return py_int(guns >= 0 && bc_script_guns_at(p.ship, (bc_guns_t)guns, 0)); }
+FN(system_tries) { WITH_PART; const int guns = guns_of(&p); return py_int(guns >= 0 && bc_script_guns_aims_at(p.ship, (bc_guns_t)guns, 0)); }
 FN(system_start)                                    /* (target, point in the target's own frame) */
 {
     WITH_PART;

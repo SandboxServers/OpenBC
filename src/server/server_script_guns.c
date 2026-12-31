@@ -87,7 +87,18 @@ static int group_of(const bc_ship_class_t *cls, bc_guns_t which)
     }
     return -1;
 }
-static bool works(const bc_ship_state_t *ship, const bc_ship_class_t *cls, bc_guns_t which)
+/* A weapon of a system by its number among those of its kind */
+static int weapon_at(const bc_ship_class_t *cls, bc_guns_t which, int number, int *count)
+{
+    int seen = 0, found = -1;
+    for (int hp = 0; hp < cls->subsystem_count; hp++) {
+        if (strcmp(cls->subsystems[hp].type, TYPES[which])) continue;
+        if (seen++ == number) found = hp;
+    }
+    if (count) *count = seen;
+    return found;
+}
+static bool can_work(const bc_ship_state_t *ship, const bc_ship_class_t *cls, bc_guns_t which)
 {
     const int group = group_of(cls, which);
     return group >= 0 && ship->subsys_enabled[group] &&
@@ -99,7 +110,7 @@ void bc_script_guns_fire_at(const bc_script_ship_t *s, bc_guns_t which, i32 targ
     const int i = guns_of(s);
     const bc_ship_class_t *cls;
     const bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
-    if (i < 0 || !target || !works(ship, cls, which)) return;
+    if (i < 0 || !target || !can_work(ship, cls, which)) return;
     if (which == BC_GUNS_PHASERS) {
         bc_gunnery_aim(&g_guns[i].phasers, s->slot, target, at);
         return;
@@ -127,7 +138,7 @@ void bc_script_guns_cease(const bc_script_ship_t *s, bc_guns_t which, i32 target
     b->count = kept;
     b->trying = kept > 0;
 }
-bool bc_script_guns_at(const bc_script_ship_t *s, bc_guns_t which, i32 target)
+bool bc_script_guns_aims_at(const bc_script_ship_t *s, bc_guns_t which, i32 target)
 {
     const int i = guns_of(s);
     if (i < 0) return false;
@@ -151,16 +162,23 @@ i32 bc_script_guns_left(const bc_script_ship_t *s, int kind)
     return i < 0 || kind < 0 || kind >= BC_MAX_AMMO_TYPES ? -1 : g_guns[i].left[kind];
 }
 
-/* Another kind of torpedo: the tubes are emptied and load it from the start. */
-void bc_script_guns_load(const bc_script_ship_t *s, int kind)
+/* Another kind of torpedo: the tubes are emptied, and load it from the start or have it at once. */
+void bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once)
 {
     const int i = guns_of(s);
     const bc_ship_class_t *cls;
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     if (i < 0 || kind < 0 || kind >= BC_MAX_AMMO_TYPES || !cls->torpedo_types[kind]) return;
-    for (int tube = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) {
+    for (int tube = 0, all = 0; tube < BC_MAX_TORPEDO_TUBES; tube++) {
+        const int hp = weapon_at(cls, BC_GUNS_TUBES, tube, NULL);
+        const int most = at_once && hp >= 0 ? most_ready(&cls->subsystems[hp]) : 0;
         g_guns[i].tube[tube].ready = 0;
-        for (int k = 0; k < MOST_READY; k++) g_guns[i].tube[tube].loads[k] = 0.0f;
+        for (int k = 0; k < MOST_READY; k++) {
+            const bool has = k < most && (g_guns[i].left[kind] < 0 || g_guns[i].left[kind] > all);
+            g_guns[i].tube[tube].loads[k] = has ? -1.0f : 0.0f;
+            g_guns[i].tube[tube].ready += has;
+            all += has;
+        }
     }
     if (ship->torpedo_type == kind) return;
     ship->torpedo_type = (u8)kind;
@@ -247,17 +265,6 @@ static bool fire_tube(int i, int slot, const bc_ship_state_t *ship, int hp, int 
     return true;
 }
 
-/* A weapon of a system by its number among those of its kind */
-static int weapon_at(const bc_ship_class_t *cls, bc_guns_t which, int number, int *count)
-{
-    int seen = 0, found = -1;
-    for (int hp = 0; hp < cls->subsystem_count; hp++) {
-        if (strcmp(cls->subsystems[hp].type, TYPES[which])) continue;
-        if (seen++ == number) found = hp;
-    }
-    if (count) *count = seen;
-    return found;
-}
 /* Phasers and cannons are counted together there. */
 static int bank_of(const bc_ship_class_t *cls, int hp)
 {
@@ -273,6 +280,7 @@ static bool weapon_fires(int i, const bc_script_ship_t *s, bc_guns_t which, int 
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     const battery_t *b = battery(i, which);
     const int bank = which == BC_GUNS_CANNONS ? bank_of(cls, hp) : number;
+    if (which == BC_GUNS_CANNONS && bank >= BC_MAX_PHASER_BANKS) return false;
     if (which == BC_GUNS_TUBES ? !tube_may(i, ship, cls, hp, number) : !cannon_may(i, ship, cls, hp, bank)) return false;
     for (int k = 0; k < b->count; k++) {
         const bc_script_ship_t *t = bc_script_ship_by_id(b->at[k].id);
@@ -296,7 +304,7 @@ static bool weapon_fires(int i, const bc_script_ship_t *s, bc_guns_t which, int 
 }
 
 /* Without a target, straight ahead */
-void bc_script_guns_dumb(const bc_script_ship_t *s, int hp)
+void bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp)
 {
     const int i = guns_of(s);
     const bc_ship_class_t *cls;
@@ -332,14 +340,14 @@ static void load_tubes(int i, const bc_ship_state_t *ship, const bc_ship_class_t
     }
 }
 
-static void work(int i, const bc_script_ship_t *s, bc_guns_t which, bool jumps, f32 dt)
+static void run_battery(int i, const bc_script_ship_t *s, bc_guns_t which, bool jumps, f32 dt)
 {
     const bc_ship_class_t *cls, *its;
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     battery_t *b = battery(i, which);
     int kept = 0, count;
     if (!b->trying || jumps) return;
-    if (!works(ship, cls, which)) {
+    if (!can_work(ship, cls, which)) {
         bc_script_guns_cease(s, which, 0);
         return;
     }
@@ -381,11 +389,11 @@ void bc_script_guns_tick(void)
         if (i < 0 || !ship->alive) continue;
         const bool jumps = bc_script_flight(s)->jumps;
         load_tubes(i, ship, cls, dt);
-        work(i, s, BC_GUNS_TUBES, jumps, dt);
-        work(i, s, BC_GUNS_CANNONS, jumps, dt);
+        run_battery(i, s, BC_GUNS_TUBES, jumps, dt);
+        run_battery(i, s, BC_GUNS_CANNONS, jumps, dt);
         bc_gunnery_t *g = &g_guns[i].phasers;
         if (!g->count) continue;
-        if (!works(ship, cls, BC_GUNS_PHASERS)) bc_gunnery_stop(g, s->slot);
+        if (!can_work(ship, cls, BC_GUNS_PHASERS)) bc_gunnery_stop(g, s->slot);
         else if (jumps) bc_phaser_aim_at(s->slot, -1);
         else bc_gunnery_tick(g, s->slot, dt);
     }

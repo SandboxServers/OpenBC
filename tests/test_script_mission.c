@@ -257,13 +257,16 @@ static const char CLOCK[] =
 static const char GO[] =
     "import App\n"
     "log = []\n"
+    "turns = []\n"
     "class Go:\n"
     "\tdef __init__(self, code):\n"
     "\t\tself.code = code\n"
     "\t\tself.target = None\n"
     "\t\tcode.RegisterExternalFunction('SetTarget', {'Name': 'SetTarget'})\n"
     "\t\tcode.RegisterExternalFunction('UsingWeaponType', {'Name': 'Uses'})\n"
-    "\tdef Uses(self, weapons): log.append('uses %d' % len(weapons))\n"
+    "\tdef Uses(self, weapons):\n"
+    "\t\tlog.append('uses %d' % len(weapons))\n"
+    "\t\tif turns: turns.pop().SetTarget('Nobody')\n"
     "\tdef SetTarget(self, name):\n"
     "\t\tlog.append(self.code.GetShip().GetName() + ' to ' + name)\n"
     "\t\tself.target = name\n"
@@ -390,6 +393,19 @@ static const char FLY[] =
     "\thunts.append(AI.Preprocessors.FireScript(s, 'Pilot 1'))\n"
     "\ts.SetAI(before(s, AI.Preprocessors.SelectTarget(group), before(s, hunts[-1], stands)))\n"
     "def Behind(): hunts[0].SetTarget('Pilot 2')\n"
+    /* Who hears of its weapons has it let go of its target. */
+    "def Turns():\n"
+    "\tAI.PlainAI.Go.turns[:] = [hunts[0]]\n"
+    "\thunts[0].bCallUsingWeaponTypeFunc = 1\n"
+    "def Loads():\n"
+    "\ttubes = ship('Hunter').GetTorpedoSystem()\n"
+    "\tfull = tubes.GetNumReady()\n"
+    "\ttubes.SetAmmoType(0)\n"
+    "\tempty = tubes.GetNumReady()\n"
+    "\ttubes.SetAmmoType(0, 0)\n"
+    "\tagain = tubes.GetNumReady()\n"
+    "\ttubes.SetAmmoType(0, 1)\n"
+    "\tlog.append('%d, %d, %d, %d' % (full > 0, empty, again == full, tubes.GetNumReady()))\n"
     "def Shield(): hunts[0].lTargetSubsystems = [(App.CT_SHIELD_SUBSYSTEM, 1.0)]\n"
     "def Judges():\n"
     "\thunts[0].lTargetSubsystems = []\n"
@@ -2003,6 +2019,33 @@ TEST(a_ship_fires_at_the_target_it_picks)
     }
 }
 
+/* An order that hears of its weapons may change its target in that moment, whichever step it is
+ * at; the old one is not fired at any more. */
+TEST(a_target_dropped_while_it_fires_stays_dropped)
+{
+    for (int i = 0; i < 6; i++) {
+        const bc_ship_state_t *ship = hunter();     /* a new one, as an order without a target is over */
+        ASSERT(ship);
+        time_goes(4.0f + 0.1f * (f32)i);
+        ASSERT_EQ_INT(g_peers.peers[1].ship.object_id, ship->phaser_target_id);
+        ASSERT(runs("Fly", "Turns"));
+        time_goes(1.5f);
+        ASSERT_EQ_INT(-1, ship->phaser_target_id);
+        const int then = shots(ship);
+        time_goes(1.5f);
+        ASSERT_EQ_INT(then, shots(ship));
+    }
+}
+
+/* Another kind of torpedo loads from the start, unless the script asks for it at once. */
+TEST(tubes_load_as_the_script_asks)
+{
+    ASSERT(hunter());
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "Loads"));
+    LOGS("1, 0, 1, 0");
+}
+
 TEST(what_a_ship_cannot_hit_it_does_not_fire_at)
 {
     bc_ship_state_t *ship = hunter();
@@ -2337,6 +2380,8 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_as_its_order_says);
     RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
+    RUN(a_target_dropped_while_it_fires_stays_dropped);
+    RUN(tubes_load_as_the_script_asks);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
     RUN(nothing_a_script_asks_of_weapons_does_harm);
