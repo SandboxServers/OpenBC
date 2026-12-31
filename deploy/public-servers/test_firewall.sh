@@ -41,7 +41,7 @@ def tcp(port):
     s.bind(("0.0.0.0", port)); s.listen(9)
     while True:
         c, _ = s.accept(); c.send(b"yes"); c.close()
-for f, p in ((udp, 7000), (tcp, 8123), (tcp, 22), (tcp, 22211), (tcp, 22215)):
+for f, p in ((udp, 7000), (tcp, 8123), (tcp, 22), (tcp, 22211), (tcp, 22220)):
     threading.Thread(target=f, args=(p,)).start()
 PY
 cat > /run/ask.py <<'PY'
@@ -94,7 +94,7 @@ host() {
     [ $got = $1 ] || { echo "FAIL: user $2 to $3 ${5:-7000} is $got, should be $1"; bad=1; }
 }
 # remote administration, published on loopback: what Docker's own program listens on
-on_loopback() { for p in 22211 22215; do host $1 $2 127.0.0.1 tcp $p; done; }
+on_loopback() { for p in 22211 22220; do host $1 $2 127.0.0.1 tcp $p; done; }
 kept_out() {
     host shut 1001 172.16.221.2         # straight to the container
     host shut 1001 203.0.113.1          # by the published address

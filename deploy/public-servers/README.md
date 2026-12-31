@@ -5,11 +5,16 @@ computer captains each.
 
 | Service | Name in the browser | Mode | UDP port |
 |---|---|---|---|
-| `dm` | `OpenBC\|1.1\|Deathmatch` | Deathmatch | 22101 |
-| `tdm` | `OpenBC\|1.1\|Team Deathmatch` | Team Deathmatch | 22102 |
-| `uvn` | `OpenBC\|1.1\|UFPvNon` | Faction Deathmatch | 22103 |
-| `def` | `OpenBC\|1.1\|DefendTheStarbase` | Defenders vs Attackers | 22104 |
-| `dmx` | `OpenBC\|1.1\|Deathmatch All Maps` | Deathmatch, every map open at once (not yet: see below) | 22105 |
+| `dm` | `OpenBC \| 1.1 \| Map Rotation` | Deathmatch, a new map each round | 22101 |
+| `tdm` | `OpenBC \| 1.1 \| Map Rotation` | Team Deathmatch, a new map each round | 22102 |
+| `uvn` | `OpenBC \| 1.1 \| Map Rotation` | Faction Deathmatch, a new map each round | 22103 |
+| `def` | `OpenBC \| 1.1 \| Space 24/7` | Defenders vs Attackers, only Space | 22104 |
+| `dmx` | `OpenBC \| 1.1 \| All Maps` | Deathmatch, every map open at once | 22105 |
+| `tdmx` | `OpenBC \| 1.1 \| All Maps` | Team Deathmatch, every map open at once | 22106 |
+| `uvnx` | `OpenBC \| 1.1 \| All Maps` | Faction Deathmatch, every map open at once | 22107 |
+| `dms` | `OpenBC \| 1.1 \| Space 24/7` | Deathmatch, only Space | 22108 |
+| `tdms` | `OpenBC \| 1.1 \| Space 24/7` | Team Deathmatch, only Space | 22109 |
+| `uvns` | `OpenBC \| 1.1 \| Space 24/7` | Faction Deathmatch, only Space | 22110 |
 
 The names are the owner's. The original's host menu takes 30 characters for a game's name,
 and the longest of these has 28.
@@ -39,13 +44,13 @@ Put these two lines into `.env` beside `compose.yaml`, then `docker compose up -
 
 Bind them to that one address, not to all: other programs on the host, such as games of a test
 farm, then cannot reach them over another. Apply the network rules first (below), and forward the
-four UDP ports to that address.
+UDP ports of those that run to that address.
 
 ## Settings
 
 | Where | What |
 |---|---|
-| `settings/server.toml` | Shared by the four: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
+| `settings/server.toml` | Shared by all: round length, and `torpedo_fix = false`, so that a stock game joining is asked nothing |
 | `settings/banlist.txt` | What each server's own ban list starts from; after that `ban` and `unban` change the server's own |
 | `.env` | `OPENBC_SERVERS` (which run: `dm tdm uvn def`), `OPENBC_MAPS` (`1,2,…,9`: a new map each round; empty: one map), `OPENBC_LOG_FLOOD_CAP` (`yes`), `OPENBC_NAMED_SHOTS_AFTER` (`1900`: from there on a stock game gets distant shots silently, so that [a long battle ends it much later](../../docs/play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle); empty: never), `OPENBC_BIND`, `OPENBC_PUBLIC`, `OPENBC_LOG_DAYS`, `OPENBC_LOG_MB`, `OPENBC_PORT_DM` (`_TDM`, `_UVN`, `_DEF`), `OPENBC_SETTINGS` |
 | `telemetry.env` | `OPENBC_TELEMETRY_PASSWORD`, `OPENBC_TELEMETRY_KEY` and the like. Never in the repository |
@@ -62,16 +67,21 @@ who may use Docker:
 
     */10 * * * * sh /path/to/public-servers/restart.sh >> /path/to/public-servers/restart.log 2>&1
 
-**The fifth server,** `dmx`, starts only where `OPENBC_SERVERS` names it, and needs its own
-`secrets/dmx/rcon.secret` and UDP 22105 forwarded. It asks the server for `--all-maps`, which no
-released server has yet: without it the server is a plain Deathmatch on one map, whatever its name
-says.
+**Three servers share each name.** The list shows the game mode beside it; here, in logs, in
+`status.sh` and in telemetry (`service=` tag) a server goes by its service's short name.
 
-**With an image of its own:** an override file gives `dmx` its `image:` (and `OPENBC_PUBLIC`, and
-the port on the public address), named in `COMPOSE_FILE` in `.env`; `docker compose up -d dmx`
-starts it and touches no other server. `update.sh` leaves a server with an image of its own alone;
-for a newer one, change the override and run that command again. With `OPENBC_PUBLIC=yes` it therefore refuses to start until the image's `--help` lists that
-option.
+**Which run** is what `OPENBC_SERVERS` in `.env` names; unset, it is `dm tdm uvn def`. All ten:
+
+    OPENBC_SERVERS="dm tdm uvn def dmx tdmx uvnx dms tdms uvns"
+
+Each needs its own `secrets/<service>/rcon.secret` and its UDP port forwarded. The six beyond the
+first four are behind compose profiles, so a bare `docker compose up -d` does not start them;
+`docker compose up -d <service>` or `update.sh` does. The "All Maps" servers need an image whose
+server has `--all-maps`: with an older one, and `OPENBC_PUBLIC=yes`, they refuse to start, so a
+rollback to such an image leaves them down.
+
+`update.sh` puts every named server on one image. One that an override file gives another `image:`
+is left alone, and said.
 
 **To open one server only,** set `OPENBC_SERVERS=dm` in `.env` and start with `sh update.sh`, not
 with a bare `docker compose up -d`, which starts all four; with `OPENBC_PUBLIC=yes` all four
@@ -137,7 +147,7 @@ once. Run it again if it gave up: it takes only the servers still on another ima
 **Telling players needs remote administration**, which needs an image whose server has it, and a
 secret. The host needs no Python: the client is in the image.
 
-    for s in dm tdm uvn def; do                    # one secret for each server, never shown
+    for s in dm tdm uvn def dmx tdmx uvnx dms tdms uvns; do   # one secret for each server, never shown
         mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
         sudo chown 10801 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
     done
@@ -152,7 +162,7 @@ container, which needs no more than the right to use Docker:
 a restart, and a number of captains or a password set by command is lost with it. To stop a
 server use `docker compose stop dm`.
 
-Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22215
+Each server then takes commands on the host's `127.0.0.1`, TCP 22211 to 22220
 (`OPENBC_RCON_PORT_DM` and so on). It is not encrypted: reach it through ssh. Without it,
 `update.sh` refuses while people are playing.
 
@@ -175,5 +185,5 @@ again, about a minute and a half after it stopped answering.
 `tests/test_client_fix.c` starts a server with `settings/server.toml` and holds that a
 joining game is asked nothing.
 
-For a trial on a PC where other servers or tests run, set the four `OPENBC_PORT_...` to
+For a trial on a PC where other servers or tests run, set the `OPENBC_PORT_...` of those that run to
 31801 to 31804 (the tests use ports below that).

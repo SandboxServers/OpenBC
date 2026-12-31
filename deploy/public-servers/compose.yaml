@@ -38,7 +38,7 @@ services:
     <<: *server
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/dm:/run/openbc-secret:ro",
               "state-dm:/var/lib/openbc", "log-dm:/var/log/openbc"]
-    command: ["-p", "${OPENBC_PORT_DM:-22101}", "-n", "OpenBC|1.1|Deathmatch", "-m", "Multiplayer.Episode.Mission1.Mission1",
+    command: ["-p", "${OPENBC_PORT_DM:-22101}", "-n", "OpenBC | 1.1 | Map Rotation", "--telemetry-tag", "service=dm", "-m", "Multiplayer.Episode.Mission1.Mission1",
               "--max", "9", "--captains", "8"]
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DM:-22101}:${OPENBC_PORT_DM:-22101}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DM:-22211}:22200/tcp"]
     healthcheck: &health
@@ -51,7 +51,7 @@ services:
     <<: *server
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/tdm:/run/openbc-secret:ro",
               "state-tdm:/var/lib/openbc", "log-tdm:/var/log/openbc"]
-    command: ["-p", "${OPENBC_PORT_TDM:-22102}", "-n", "OpenBC|1.1|Team Deathmatch", "-m", "Multiplayer.Episode.Mission2.Mission2",
+    command: ["-p", "${OPENBC_PORT_TDM:-22102}", "-n", "OpenBC | 1.1 | Map Rotation", "--telemetry-tag", "service=tdm", "-m", "Multiplayer.Episode.Mission2.Mission2",
               "--max", "9", "--captains", "8"]
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDM:-22102}:${OPENBC_PORT_TDM:-22102}/udp", "127.0.0.1:${OPENBC_RCON_PORT_TDM:-22212}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_TDM:-22102}"] }
@@ -59,21 +59,24 @@ services:
     <<: *server
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/uvn:/run/openbc-secret:ro",
               "state-uvn:/var/lib/openbc", "log-uvn:/var/log/openbc"]
-    command: ["-p", "${OPENBC_PORT_UVN:-22103}", "-n", "OpenBC|1.1|UFPvNon", "-m", "Multiplayer.Episode.Mission3.Mission3",
+    command: ["-p", "${OPENBC_PORT_UVN:-22103}", "-n", "OpenBC | 1.1 | Map Rotation", "--telemetry-tag", "service=uvn", "-m", "Multiplayer.Episode.Mission3.Mission3",
               "--max", "9", "--captains", "8"]
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVN:-22103}:${OPENBC_PORT_UVN:-22103}/udp", "127.0.0.1:${OPENBC_RCON_PORT_UVN:-22213}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_UVN:-22103}"] }
   def:
     <<: *server
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/def:/run/openbc-secret:ro",
               "state-def:/var/lib/openbc", "log-def:/var/log/openbc"]
-    command: ["-p", "${OPENBC_PORT_DEF:-22104}", "-n", "OpenBC|1.1|DefendTheStarbase", "-m", "Multiplayer.Episode.Mission5.Mission5",
-              "--max", "9", "--captains", "8"]
+    command: ["-p", "${OPENBC_PORT_DEF:-22104}", "-n", "OpenBC | 1.1 | Space 24/7", "--telemetry-tag", "service=def", "-m", "Multiplayer.Episode.Mission5.Mission5",
+              "--max", "9", "--captains", "8", "--system", "3"]
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DEF:-22104}:${OPENBC_PORT_DEF:-22104}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DEF:-22214}:22200/tcp"]
     healthcheck: { <<: *health, test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_DEF:-22104}"] }
 
-  # A second Deathmatch with every map open at once in the warp menu, and no rotation. It
-  # starts only where it is named: OPENBC_SERVERS in .env, then update.sh.
+  # All maps: every map open at once in the warp menu, no rotation, everybody starts on Space
+  # (map 3, the empty one). These and the two below start only where OPENBC_SERVERS names them.
   dmx:
     <<: *server
     profiles: [all-maps]
@@ -83,13 +86,96 @@ services:
       OPENBC_ALL_MAPS: "yes"
     volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/dmx:/run/openbc-secret:ro",
               "state-dmx:/var/lib/openbc", "log-dmx:/var/log/openbc"]
-    command: ["-p", "${OPENBC_PORT_DMX:-22105}", "-n", "OpenBC|1.1|Deathmatch All Maps", "-m", "Multiplayer.Episode.Mission1.Mission1",
+    command: ["-p", "${OPENBC_PORT_DMX:-22105}", "-n", "OpenBC | 1.1 | All Maps", "--telemetry-tag", "service=dmx", "-m", "Multiplayer.Episode.Mission1.Mission1",
               "--max", "9", "--captains", "8",
-              "--system", "3"]          # everybody starts on Space, the empty map
+              "--system", "3"]
     ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DMX:-22105}:${OPENBC_PORT_DMX:-22105}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DMX:-22215}:22200/tcp"]
     healthcheck:
       <<: *health
       test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_DMX:-22105}"]
+
+  tdmx:
+    <<: *server
+    profiles: [all-maps]
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
+      OPENBC_ALL_MAPS: "yes"
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/tdmx:/run/openbc-secret:ro",
+              "state-tdmx:/var/lib/openbc", "log-tdmx:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_TDMX:-22106}", "-n", "OpenBC | 1.1 | All Maps", "--telemetry-tag", "service=tdmx", "-m", "Multiplayer.Episode.Mission2.Mission2",
+              "--max", "9", "--captains", "8",
+              "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDMX:-22106}:${OPENBC_PORT_TDMX:-22106}/udp", "127.0.0.1:${OPENBC_RCON_PORT_TDMX:-22216}:22200/tcp"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_TDMX:-22106}"]
+
+  uvnx:
+    <<: *server
+    profiles: [all-maps]
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
+      OPENBC_ALL_MAPS: "yes"
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/uvnx:/run/openbc-secret:ro",
+              "state-uvnx:/var/lib/openbc", "log-uvnx:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_UVNX:-22107}", "-n", "OpenBC | 1.1 | All Maps", "--telemetry-tag", "service=uvnx", "-m", "Multiplayer.Episode.Mission3.Mission3",
+              "--max", "9", "--captains", "8",
+              "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVNX:-22107}:${OPENBC_PORT_UVNX:-22107}/udp", "127.0.0.1:${OPENBC_RCON_PORT_UVNX:-22217}:22200/tcp"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_UVNX:-22107}"]
+
+  # Space only, round after round.
+  dms:
+    <<: *server
+    profiles: [space]
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/dms:/run/openbc-secret:ro",
+              "state-dms:/var/lib/openbc", "log-dms:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_DMS:-22108}", "-n", "OpenBC | 1.1 | Space 24/7", "--telemetry-tag", "service=dms", "-m", "Multiplayer.Episode.Mission1.Mission1",
+              "--max", "9", "--captains", "8",
+              "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_DMS:-22108}:${OPENBC_PORT_DMS:-22108}/udp", "127.0.0.1:${OPENBC_RCON_PORT_DMS:-22218}:22200/tcp"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_DMS:-22108}"]
+
+  tdms:
+    <<: *server
+    profiles: [space]
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/tdms:/run/openbc-secret:ro",
+              "state-tdms:/var/lib/openbc", "log-tdms:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_TDMS:-22109}", "-n", "OpenBC | 1.1 | Space 24/7", "--telemetry-tag", "service=tdms", "-m", "Multiplayer.Episode.Mission2.Mission2",
+              "--max", "9", "--captains", "8",
+              "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_TDMS:-22109}:${OPENBC_PORT_TDMS:-22109}/udp", "127.0.0.1:${OPENBC_RCON_PORT_TDMS:-22219}:22200/tcp"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_TDMS:-22109}"]
+
+  uvns:
+    <<: *server
+    profiles: [space]
+    environment:
+      <<: *settings
+      OPENBC_MAPS: ""
+    volumes: ["${OPENBC_SETTINGS:-./settings}:/var/openbc:ro", "${OPENBC_SECRETS:-./secrets}/uvns:/run/openbc-secret:ro",
+              "state-uvns:/var/lib/openbc", "log-uvns:/var/log/openbc"]
+    command: ["-p", "${OPENBC_PORT_UVNS:-22110}", "-n", "OpenBC | 1.1 | Space 24/7", "--telemetry-tag", "service=uvns", "-m", "Multiplayer.Episode.Mission3.Mission3",
+              "--max", "9", "--captains", "8",
+              "--system", "3"]
+    ports: ["${OPENBC_BIND:-127.0.0.1}:${OPENBC_PORT_UVNS:-22110}:${OPENBC_PORT_UVNS:-22110}/udp", "127.0.0.1:${OPENBC_RCON_PORT_UVNS:-22220}:22200/tcp"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/opt/openbc/health.sh", "${OPENBC_PORT_UVNS:-22110}"]
 
 volumes:
   log-dm:
@@ -97,11 +183,21 @@ volumes:
   log-uvn:
   log-def:
   log-dmx:
+  log-tdmx:
+  log-uvnx:
+  log-dms:
+  log-tdms:
+  log-uvns:
   state-dm:                      # each server's ban list
   state-tdm:
   state-uvn:
   state-def:
   state-dmx:
+  state-tdmx:
+  state-uvnx:
+  state-dms:
+  state-tdms:
+  state-uvns:
 
 networks:
   players:

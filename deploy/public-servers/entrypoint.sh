@@ -21,6 +21,22 @@ knows() {
 }
 
 [ "${OPENBC_PUBLIC:-no}" = yes ] || set -- "$@" --no-master
+# A public server runs only the script files listed for its mod. (The arguments here are the
+# service's own; settings can say the same in server.toml.)
+if [ "${OPENBC_PUBLIC:-no}" = yes ]; then
+    said() { case " $* " in *" $flag "*) return 0 ;; esac
+             grep -Eqs "^[[:space:]]*$key[[:space:]]*=$value" "$settings/server.toml"; }
+    flag=--allow-unknown-scripts key=allow_unknown_scripts value='[[:space:]]*true'
+    if said "$@"; then
+        echo "entrypoint: a public server must not allow unknown scripts" >&2
+        exit 1
+    fi
+    flag=--scripts key=scripts value=
+    if [ "${OPENBC_MODDED:-no}" = yes ] && ! said "$@"; then
+        echo "entrypoint: a public modded server without its mod's scripts (--scripts)" >&2
+        exit 1
+    fi
+fi
 # The maps a round each, by number.
 if [ -n "${OPENBC_MAPS:-}" ] && knows --maps; then set -- "$@" --maps "$OPENBC_MAPS"; fi
 # Every map at once, in the players' warp menu.

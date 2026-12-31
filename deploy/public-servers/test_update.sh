@@ -97,4 +97,9 @@ echo openbc-server:maps > "$t/s/img-dmx"; echo 3 > "$t/s/people-dmx"
 run new || fail "one with its own image: $(cat "$t/s/out")"
 on dm new; on dmx maps
 ! grep -q 'dmx' "$t/s/log" || fail "a server with its own image was spoken to or moved"
+all="dm tdm uvn def dmx tdmx uvnx dms tdms uvns"
+reset; rm "$t/s"/img-*; echo "OPENBC_SERVERS=\"$all\"" >> "$t/.env"
+for n in $all; do echo 0 > "$t/s/people-$n"; done
+run new || fail "all ten: $(cat "$t/s/out")"
+for n in $all; do on $n new; done
 echo "update: all passed"

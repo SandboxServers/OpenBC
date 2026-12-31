@@ -4,9 +4,9 @@
 # ended: times the server ended without being told to, hung ones among them; hung: times the
 # health check ended it. Both count from the first start of its log volume, over updates.
 cd "$(dirname "$0")" || exit 1
-for name in dm tdm uvn def dmx; do
+for name in dm tdm uvn def dmx tdmx uvnx dms tdms uvns; do
     id=$(docker compose ps -q "$name" 2>/dev/null)
-    [ $name != dmx ] || [ -n "$id" ] || continue       # the fifth is listed only where it runs
+    case $name in dm|tdm|uvn|def) ;; *) [ -n "$id" ] || continue ;; esac    # the others only where they run
     health=down ended='?' hung='?'
     if [ -n "$id" ]; then
         health=$(docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{else}}down{{end}}' "$id")
