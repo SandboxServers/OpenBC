@@ -61,20 +61,26 @@ that arrangement and say nothing about a stock mission.
 | First pulse after the hit that wakes it | 0 to 0.3 s (the AI was just given) | 1.2 to 1.7 s |
 | Rhythm of a cannon (since 1dc6f82c) | three pulses about 0.35 s apart, then single ones every 3 to 4 s | the same, shot for shot |
 | Pulses in the first 30 s: outpost, station, starbase | 58, 100, 46 | 58, 100, 44 |
-| Lost by the facing toward the outpost in 30 s | 3149 to 3494 | **4005 to 4227** |
-| Lost by the facing toward the station | 7586 to 7592 | **8498** |
-| Lost by the facing toward the starbase | 3796 | **4270** |
+| Lost by the facing toward the outpost in 30 s | 3149 to 3494 | 4005 to 4227 (see below) |
+| Lost by the facing toward the station | 7586 to 7592 | 8498 (see below) |
+| Lost by the facing toward the starbase | 3796 | 4270 (see below) |
 | Attacker crossing in front at full impulse, 25 s, all shield loss: outpost, station, starbase | 3130 to 3300, 5340 to 5500, 4930 to 4970 | 2930 to 3170, 5090 to 5240, 4600 to 4690 |
 | Pulses on the attacker's screen | shown | shown |
 
-The pulses are the same on both: as many, at the same moments, the same time in flight, all reaching the
-ship. So are the phasers: one bank, about 14 s of firing and the same charge used in 30 s, and with the
-starbase's cannons destroyed the facing loses the same (2583 to 2630 original, 2595 to 2651 ours; 3 runs a
-side). **The difference is the opening volley.** Its pulses (three, then a fourth) take about 700 from the
-facing on ours and about 230 on the original, where the first three take nothing from any facing, the hull
-or a part although they reach the ship. A later single pulse takes about 175 on both. Why is not known. For
-the phasers-only runs ours had the cannons' `min_firing_charge` raised in the flown copy of the data, and the
-original's host destroyed them (`tools/station_flight.py --no-cannons`).
+**The extra that ours seemed to take in 30 s is an artifact of the test, not a difference.** The scenes move
+the attacker to the station with the pilot's `beside` a few seconds before the first volley. The original's
+host brings its copy of a jumped ship over only gradually (still about 13 units off six seconds later), and
+the volley's first three pulses then did no damage there; ours takes the new position at once. Flown again
+with the attacker standing 20 s before the station is woken (scene `gunbaseagain` 2, starbase, phasers
+destroyed so only cannons count, 3 runs original and 2 ours): every pulse of the opening volley takes its
+full damage on both, the first 10 s take 1105 to 1111 from the facing on the original and 1085 to 1105 on
+ours, and a second volley, flown into from outside the cannons' arc, does the same on both. The phasers
+alone were already the same (2583 to 2630 original, 2595 to 2651 ours in 30 s). So the 30 s figures in the
+table above understate the original by the first volley. For the runs without cannons or phasers, ours had
+their `min_firing_charge` raised in the flown copy of the data, and the original's host destroyed them
+(`tools/station_flight.py --no-cannons`, `--no-phasers`).
+
+**For other tests:** on the original, do not judge damage in the seconds after `beside` or `place`.
 
 The two-attacker runs were flown before 1dc6f82c.
 

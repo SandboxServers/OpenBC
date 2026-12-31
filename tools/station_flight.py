@@ -41,6 +41,7 @@ STATIONS += [(script, species, name, at, 1.0, AHEAD, UP) for script, species, na
 # --no-cannons: the gun starbase fights with its phasers alone, and every bank is written down.
 # Ours needs the same from the data the flown server reads: see the scene note in station-fire.md.
 PILOT = '''NO_CANNONS = %d
+NO_PHASERS = %d
 g_bStations = 0
 g_lQuiet = []
 
@@ -91,6 +92,11 @@ def Stations():
             for i in range(pGuns.GetNumChildSubsystems()):
                 pGuns.GetChildSubsystem(i).SetCondition(0.0)
             Log("station", sName, "cannons destroyed", pGuns.GetNumChildSubsystems())
+        if NO_PHASERS and sName == "Gunbase":
+            pBanks = pNew.GetPhaserSystem()
+            for i in range(pBanks.GetNumChildSubsystems()):
+                pBanks.GetChildSubsystem(i).SetCondition(0.0)
+            Log("station", sName, "phasers destroyed", pBanks.GetNumChildSubsystems())
 
 
 def Tick(pObject, pEvent):
@@ -141,7 +147,7 @@ def main():
         ('        Pilot()\n        if Order("bare"',
          '        Pilot()\n        if g_iTicks % 10 == 5:\n            Stations()\n        if g_lQuiet:\n            Arm()\n'
          '        if Order("bare"'),
-        ('def Tick(pObject, pEvent):\n', PILOT % ("--no-cannons" in sys.argv, rows)),
+        ('def Tick(pObject, pEvent):\n', PILOT % ("--no-cannons" in sys.argv, "--no-phasers" in sys.argv, rows)),
         ('    elif sWhat == "fly":\n', HEADING)])
 
 
