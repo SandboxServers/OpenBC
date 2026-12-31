@@ -110,7 +110,7 @@ int bc_script_things_near(const bc_script_ship_t *s, bc_script_thing_t *out, int
     for (int i = 0; i < BC_SCRIPT_SHIPS && count < most; i++) {
         const bc_script_ship_t *o = &g_script_ships[i];
         const bc_ship_class_t *cls;
-        const bc_ship_state_t *state = o->state == FREE || o->id == s->id || place_of(o) != place
+        const bc_ship_state_t *state = o->state == FREE || o->state == LEAVING || o->id == s->id || place_of(o) != place
             ? NULL : bc_script_ship_state(o, &cls);
         if (state) out[count++] = (bc_script_thing_t){ .id = o->id, .pos = state->pos, .vel = state->vel,
             .accel = state->accel, .radius = o->radius, .cloaked = state->cloak_state == BC_CLOAK_CLOAKED };
@@ -148,6 +148,11 @@ static bool where(py_val v, bc_vec3_t *at, f32 *radius)
 static bool where_is(i32 id, bc_vec3_t *at, f32 *radius)
 {
     const bc_ship_class_t *cls;
+    if (id >= BODIES && id - BODIES < g_world.body_count) {
+        *at = g_world.bodies[id - BODIES].pos;
+        *radius = g_world.bodies[id - BODIES].extent;
+        return true;
+    }
     if (id >= MARKS && id < MARKS + MANY_MARKS && g_marks[id - MARKS].set) {
         *at = g_marks[id - MARKS].at;
         *radius = 0.0f;
@@ -195,7 +200,7 @@ static f32 free_way(bc_vec3_t at, bc_vec3_t to, bc_vec3_t centre, f32 radius)
 
 /* Asked for once by a script, and then again each step until it is there or something is in
  * the way: the ship turns, and goes in a straight line as soon as it looks there. */
-static bool jump(const bc_script_ship_t *s, i32 to, f32 distance)
+static bool jump(const bc_script_ship_t *s, i32 to, f32 distance)      /* also once it burns, as in the game */
 {
     static bc_script_thing_t close[IN_REACH];
     bc_script_flight_t *f;
@@ -248,7 +253,6 @@ bool bc_script_helm_step(int slot, f32 dt)
     const bc_ship_class_t *cls;
     bc_ship_state_t *ship = bc_script_ship_state(s, &cls);
     if (!ship) return false;
-    if (f->jumps && !ship->alive) f->jumps = false;
     if (f->jumps) jump(s, f->jump_to, f->jump_near);
     const f32 power = bc_ship_engine_power(ship, cls);
     bc_helm_step(ship, &f->helm, bc_helm_limits(cls, power),
@@ -474,7 +478,7 @@ static py_val list_near(py_vm *vm, bc_vec3_t from, bc_vec3_t to, f32 radius, boo
         const bc_script_ship_t *s = ship ? &g_script_ships[i] : NULL;
         const bc_body_t *b = ship ? NULL : &g_world.bodies[i - BC_SCRIPT_SHIPS];
         const bc_ship_class_t *cls;
-        if (ship ? s->state == FREE || place_of(s) != 0 : b->place != 0) continue;
+        if (ship ? s->state == FREE || s->state == LEAVING || place_of(s) != 0 : b->place != 0) continue;
         const bc_ship_state_t *state = ship ? bc_script_ship_state(s, &cls) : NULL;
         if (ship && !state) continue;
         const bc_vec3_t at = ship ? state->pos : b->pos;
@@ -577,7 +581,7 @@ FN(all_of)
     for (int i = 0; kind == BC_SCRIPT_CT_TORPEDO && i < BC_MAX_TORPEDOES; i++)
         if (g_torpedoes.torpedoes[i].active) v[count++] = a_torpedo(vm, g_torpedoes.torpedoes[i].shot);
     for (int i = 0; kind == BC_SCRIPT_CT_SHIP && i < BC_SCRIPT_SHIPS; i++)
-        if (g_script_ships[i].state != FREE) v[count++] = bc_script_a_ship(vm, &g_script_ships[i]);
+        if (g_script_ships[i].state == HERE || g_script_ships[i].state == BURNING) v[count++] = bc_script_a_ship(vm, &g_script_ships[i]);
     return py_tuple(vm, v, count);
 }
 py_val bc_script_set_attr(py_vm *vm, py_val self, const char *name)
