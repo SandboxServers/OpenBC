@@ -4235,6 +4235,48 @@ TEST(a_part_the_server_needs_is_a_condition)
     g_required_parts = 0;
 }
 
+/* A game's answer that it has the file with these parts. */
+static void says_it_has_parts(int slot, u32 parts)
+{
+    static u8 text[BC_CLIENT_FIX_MAX];
+    u8 resp[64];
+    bc_transport_msg_t msg = { 0 };
+    const int len = bc_client_fix_text(parts, text, (int)sizeof(text));
+    bc_client_file_hash_t file = { string_hash(BC_CLIENT_FIX_NAME),
+                                   file_hash(text, (size_t)len) };
+    msg.payload = resp;
+    msg.payload_len = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND,
+                                                    0, 1, &file, 1);
+    bc_handle_checksum_response(slot, &msg);
+}
+
+/* A game that ran an older file keeps it until it is started anew: who comes with one
+ * that lacks a needed part is told, once, with a ship; a game with no file is not. */
+TEST(who_came_with_an_older_file_is_told_to_restart)
+{
+    for (int older = 1; older >= 0; older--) {
+        one_ship();
+        g_required_parts = BC_FIX_SYSTEMS;
+        g_peers.peers[2].state = PEER_CONNECTING;
+        g_peers.peers[2].addr.ip = 0x0600007f;
+        bc_start_checksums(2);
+        if (older) says_it_has_parts(2, BC_FIX_TORPEDO);
+        else says_it_has_no_file(2);
+        bc_handle_file_received(2);
+        says_it_has_parts(2, BC_FIX_TORPEDO | BC_FIX_SYSTEMS);
+        g_peers.peers[2].state = PEER_IN_GAME;
+        bc_client_fix_tick(bc_ms_now());
+        ASSERT(!last_says(2, "quit your game"));        /* no ship yet */
+        g_peers.peers[2].has_ship = true;
+        bc_client_fix_tick(bc_ms_now());
+        ASSERT(last_says(2, "quit your game") == (older == 1));
+        const int count = g_peers.peers[2].reliable_out.count;
+        bc_client_fix_tick(bc_ms_now() + 1000);
+        ASSERT_EQ(g_peers.peers[2].reliable_out.count, count);
+    }
+    g_required_parts = 0;
+}
+
 /* Signs of life and no answer: the seat is taken back after the first answer's limit,
  * whatever the server is waiting to hear about its file, except at the box, which the
  * player answers and which has a limit of its own. */
@@ -5168,5 +5210,6 @@ TEST_MAIN_BEGIN()
     RUN(a_browser_is_told_of_people_only_numbered_from_nought);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
+    RUN(who_came_with_an_older_file_is_told_to_restart);
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
 TEST_MAIN_END()

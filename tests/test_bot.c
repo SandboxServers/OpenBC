@@ -3027,6 +3027,23 @@ TEST(a_hung_capture_holds_up_no_bot)
            strstr(sink.got, " Recorded { ") != NULL);
 }
 
+/* --warps: not at once, then every half to one and a half of the time, and across the
+ * clock's wrap. */
+TEST(warps_come_about_every_so_often)
+{
+    u32 due = 0;
+    ASSERT(!bot_warp_due(&due, 60000u, 0, 1000));
+    ASSERT(!bot_warp_due(&due, 60000u, 0, 30999));
+    ASSERT(bot_warp_due(&due, 60000u, 60000, 31000));
+    ASSERT(!bot_warp_due(&due, 60000u, 0, 120999));
+    ASSERT(bot_warp_due(&due, 60000u, 0, 121000));
+
+    due = 0;
+    ASSERT(!bot_warp_due(&due, 60000u, 0, 0xFFFFF000u));
+    ASSERT(!bot_warp_due(&due, 60000u, 0, 0xFFFFFFFFu));
+    ASSERT(bot_warp_due(&due, 60000u, 0, 26000u));
+}
+
 /* A captain's warp is the message a player's game sends, and read as one. */
 TEST(a_captains_warp_reads_as_a_players)
 {
@@ -3207,6 +3224,7 @@ TEST(a_ship_does_not_fly_round_one_planet_into_another)
 
 TEST_MAIN_BEGIN()
     RUN(a_captains_warp_reads_as_a_players);
+    RUN(warps_come_about_every_so_often);
     RUN(captains_spread_over_the_places_with_people);
     RUN(a_captain_leaves_a_place_without_people_after_a_while);
     RUN(a_hung_capture_holds_up_no_bot);
