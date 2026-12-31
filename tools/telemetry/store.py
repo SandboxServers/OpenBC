@@ -244,11 +244,14 @@ SLICE = 8_000_000       # rows told apart in one query: more do not fit the stor
 
 def slices(store, table, run):
     """The conditions that cut a run's rows into parts small enough; none if it has no rows.
-    Rows that are the same have the same number, so they fall into the same part."""
-    rows = int(post(store, f"SELECT count() FROM {table} WHERE run = {{run:String}}",
-                    param_run=run) or 0)
-    parts = -(-rows // SLICE)
-    return [f"run = {{run:String}} AND cityHash64(seq) % {parts} = {i}" for i in range(parts)]
+    A part is a stretch of one program's row numbers: rows that are the same fall into the
+    same part, and the store finds a stretch without reading the whole run for it."""
+    spans = post(store, f"SELECT proc, min(seq), max(seq) FROM {table} "
+                        "WHERE run = {run:String} GROUP BY proc ORDER BY proc FORMAT TSVRaw",
+                 param_run=run)
+    return [f"run = {{run:String}} AND proc = {proc} AND seq >= {at} AND seq < {at + SLICE}"
+            for proc, low, high in (map(int, line.split()) for line in spans.splitlines())
+            for at in range(low, high + 1, SLICE)]
 
 
 def stored(store, run):
