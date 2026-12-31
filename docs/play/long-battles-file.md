@@ -9,7 +9,7 @@ except on a server with the single-player systems, which [can't be played withou
 | Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
 | Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
-| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations. | `--stations`, with `--all-systems` |
+| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations, and [docking at Starbase 12](#docking-at-starbase-12). | `--stations`, with `--all-systems` |
 
 They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
 
@@ -45,6 +45,40 @@ again.
 
 The reason: in our tests, a game without the file, beside one with it that warped from system to system, stopped for
 good in two runs of three. The third showed a ship without a name.
+
+## Docking at Starbase 12
+
+On a server with stations, you can dock at Starbase 12 to be repaired and restocked. It's the single-player game's own
+docking.
+
+*We know this from the game's scripts and our code. It hasn't been tried yet with stock games from start to finish.*
+
+1. Choose Starbase 12 under **Set Course** and go there.
+2. At the helm menu, choose **Dock**. You don't need to be near the station or on a certain side.
+
+The game then takes over: an outside camera shows your ship jump to the entrance and fly in, Graff appears on your
+viewscreen, the screen fades, and your ship comes out at the exit and coasts at slow impulse. You can't steer or call it
+off until it ends. A large ship is drawn smaller on your own screen while it's inside.
+
+| You get | Who fills it |
+|---|---|
+| Hull and every system, destroyed ones too, all six shields and both batteries | The server, so everybody sees it |
+| Torpedoes of every type and in the tubes, phaser and pulse charge, probes, and the holes in your hull as you see them | Your own game |
+
+Your crew isn't restored.
+
+**You aren't repaired while you're under fire.** If your hull, a system or a shield was hurt, or you fired, in the 10
+seconds before you stop at the dock, the chat says `Starbase 12: no repairs while you are under fire`. Your torpedoes
+are still filled. If you leave before the 10 seconds are over, you're still damaged: wait, then dock again. When the
+repair happens, the chat says `Starbase 12: your ship is repaired`.
+
+Other players see your ship jump, fly in and fly out, and their displays show it whole again. Holes in your hull stay on
+their screens until your next ship. Someone who joins later doesn't see them.
+
+Two ships can dock at once, and ships don't collide at the dock. The station belongs to no side. If it's destroyed, it
+repairs nobody until the next round.
+
+If your game has an older copy of the file, take the new one and restart your game once.
 
 ## The torpedo part
 
