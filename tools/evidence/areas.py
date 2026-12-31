@@ -149,6 +149,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*wreck.*|.*removals?|note_ship_number|bc_note_ship_held|bc_forget_ship_numbers|forget_owed|.*late_repairs?|lose_ship', 'wrecks'),
     (r'peer_torpedo|bc_torpedo_.*|nearest_ship', 'torpedo weapons'),
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
+    (r'bc_server_blast', 'hits damage'),       # a station's end
     (r'launch_pulse', 'torpedo weapons'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
     (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires|fire_flood_drops', 'weapons'),

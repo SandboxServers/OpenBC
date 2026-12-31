@@ -4416,6 +4416,32 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
     }
 }
 
+void bc_server_blast(int from_slot)
+{
+    const bc_peer_t *from = &g_peers.peers[from_slot];
+    const bc_ship_class_t *from_cls =
+        bc_registry_get_ship(&g_registry, from->class_index);
+    if (!from_cls) return;
+    const f32 reach = 2.0f * from_cls->radius, most = 0.1f * from_cls->hull_hp;
+
+    for (int i = 1; i < bc_ship_slots(); i++) {
+        bc_peer_t *p = &g_peers.peers[i];
+        const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
+        if (i == from_slot || !cls || p->state != PEER_IN_GAME || !p->has_ship ||
+            !p->ship.alive || !bc_same_place(&from->ship, &p->ship))
+            continue;
+        const f32 dist = bc_vec3_len(bc_vec3_sub(p->ship.pos, from->ship.pos));
+        if (dist >= reach) continue;
+
+        f32 hp_snap[BC_MAX_SUBSYSTEMS];
+        memcpy(hp_snap, p->ship.subsystem_hp, sizeof(hp_snap));
+        bc_combat_apply_damage(&p->ship, cls, (1.0f - dist / reach) * most, reach,
+                               from->ship.pos, true, reach);
+        if (p->ship.alive) generate_damage_events(i, hp_snap, cls);
+        else lose_ship(i, cls, hp_snap, from_slot, 0, "blast");
+    }
+}
+
 /* --- Set from outside the game --- */
 
 void bc_set_condition(int slot, int hp_index, f32 value)
