@@ -1,0 +1,43 @@
+{
+  "name": "CardOutpost",
+  "species_id": 26,
+  "faction": "Cardassian",
+  "flyable": false,
+  "in_menu": false,
+  "hull_hp": 40000.0,
+  "radius": 9.6333,
+  "mass": 7000.0,
+  "rotational_inertia": 800000000.0,
+  "max_speed": 0.0,
+  "max_accel": 0.0,
+  "max_angular_accel": 0.0,
+  "max_angular_velocity": 0.0,
+  "shield_hp": [
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0
+  ],
+  "shield_recharge": [
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0,
+    3.0
+  ],
+  "phasers_single": false,
+  "pulses_single": false,
+  "can_cloak": false,
+  "has_tractor": false,
+  "torpedo_tubes": 0,
+  "phaser_banks": 6,
+  "pulse_weapons": 6,
+  "tractor_beams": 0,
+  "max_repair_points": 16.0,
+  "num_repair_teams": 2,
+  "sensor_range": 5000.0,
+  "torpedo_store": []
+}

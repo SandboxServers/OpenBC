@@ -1,0 +1,43 @@
+{
+  "name": "DryDock",
+  "species_id": 22,
+  "faction": "Federation",
+  "flyable": false,
+  "in_menu": false,
+  "hull_hp": 20000.0,
+  "radius": 8.9701,
+  "mass": 300.0,
+  "rotational_inertia": 50000.0,
+  "max_speed": 0.0,
+  "max_accel": 0.0,
+  "max_angular_accel": 0.0,
+  "max_angular_velocity": 0.0,
+  "shield_hp": [
+    4000.0,
+    4000.0,
+    4000.0,
+    4000.0,
+    4000.0,
+    4000.0
+  ],
+  "shield_recharge": [
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0,
+    4.0
+  ],
+  "phasers_single": false,
+  "pulses_single": false,
+  "can_cloak": false,
+  "has_tractor": true,
+  "torpedo_tubes": 0,
+  "phaser_banks": 0,
+  "pulse_weapons": 0,
+  "tractor_beams": 4,
+  "max_repair_points": 40.0,
+  "num_repair_teams": 4,
+  "sensor_range": 5000.0,
+  "torpedo_store": []
+}

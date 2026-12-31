@@ -1,0 +1,43 @@
+{
+  "name": "CommArray",
+  "species_id": 20,
+  "faction": "Federation",
+  "flyable": false,
+  "in_menu": false,
+  "hull_hp": 15000.0,
+  "radius": 14.6011,
+  "mass": 40.0,
+  "rotational_inertia": 20000.0,
+  "max_speed": 4.0,
+  "max_accel": 1.0,
+  "max_angular_accel": 0.1,
+  "max_angular_velocity": 0.25,
+  "shield_hp": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "shield_recharge": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "phasers_single": false,
+  "pulses_single": false,
+  "can_cloak": false,
+  "has_tractor": false,
+  "torpedo_tubes": 0,
+  "phaser_banks": 0,
+  "pulse_weapons": 0,
+  "tractor_beams": 0,
+  "max_repair_points": 0.0,
+  "num_repair_teams": 0,
+  "sensor_range": 0.0,
+  "torpedo_store": []
+}

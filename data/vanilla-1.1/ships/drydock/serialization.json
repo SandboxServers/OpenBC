@@ -1,0 +1,64 @@
+[
+  {
+    "format": "base",
+    "name": "Hull",
+    "max_condition": 20000.0,
+    "part": 1
+  },
+  {
+    "format": "base",
+    "name": "Shield Generator",
+    "max_condition": 5000.0,
+    "part": 2
+  },
+  {
+    "format": "powered",
+    "name": "Sensor Array",
+    "max_condition": 4000.0,
+    "normal_power": 50.0,
+    "part": 3
+  },
+  {
+    "format": "power",
+    "name": "Power Plant",
+    "max_condition": 4000.0,
+    "normal_power": 0.0,
+    "part": 4
+  },
+  {
+    "format": "powered",
+    "name": "Engineering",
+    "max_condition": 3000.0,
+    "normal_power": 1.0,
+    "part": 5
+  },
+  {
+    "format": "powered",
+    "name": "Tractors",
+    "max_condition": 4000.0,
+    "normal_power": 300.0,
+    "children": [
+      {
+        "name": "Aft Tractor 1",
+        "max_condition": 1200.0,
+        "part": 7
+      },
+      {
+        "name": "Aft Tractor 2",
+        "max_condition": 1200.0,
+        "part": 8
+      },
+      {
+        "name": "Forward Tractor 1",
+        "max_condition": 1200.0,
+        "part": 9
+      },
+      {
+        "name": "Forward Tractor 2",
+        "max_condition": 1200.0,
+        "part": 10
+      }
+    ],
+    "part": 6
+  }
+]

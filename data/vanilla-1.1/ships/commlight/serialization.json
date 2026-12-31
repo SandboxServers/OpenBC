@@ -1,0 +1,68 @@
+[
+  {
+    "format": "base",
+    "name": "Hull",
+    "max_condition": 2000.0,
+    "part": 1
+  },
+  {
+    "format": "base",
+    "name": "Shield Generator",
+    "max_condition": 1000.0,
+    "part": 2
+  },
+  {
+    "format": "power",
+    "name": "Power Plant",
+    "max_condition": 3000.0,
+    "normal_power": 0.0,
+    "part": 3
+  },
+  {
+    "format": "base",
+    "name": "Transmitter",
+    "max_condition": 3000.0,
+    "part": 4
+  },
+  {
+    "format": "base",
+    "name": "Receiver 1",
+    "max_condition": 2000.0,
+    "part": 5
+  },
+  {
+    "format": "base",
+    "name": "Receiver 2",
+    "max_condition": 2000.0,
+    "part": 6
+  },
+  {
+    "format": "powered",
+    "name": "Impulse Engines",
+    "max_condition": 200.0,
+    "normal_power": 1.0,
+    "children": [
+      {
+        "name": "Impulse",
+        "max_condition": 500.0,
+        "engine_type": "impulse",
+        "position": [
+          0.0,
+          0.0,
+          0.15
+        ],
+        "radius": 0.5,
+        "disabled_pct": 0.5,
+        "is_targetable": false,
+        "repair_complexity": 2.0,
+        "part": 8,
+        "damage_point": [
+          0.0,
+          0.0,
+          0.15
+        ]
+      }
+    ],
+    "part": 7
+  }
+]
