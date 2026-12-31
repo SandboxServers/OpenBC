@@ -114,7 +114,7 @@ bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result)
 
 /* ---- What functions import when they are called ---- */
 
-typedef struct { char package[200], name[200]; } import_t;
+typedef struct { char package[200], name[201]; int from; } import_t;     /* from: letters before the last dot, 0: a plain import */
 typedef struct {
     import_t *one;                              /* each once, and not taken off again */
     int count, room, tried;
@@ -128,8 +128,10 @@ static void want(wanted *w, const char *package, const char *from, const char *n
     const int len = snprintf(one.name, sizeof(one.name), "%s%s%s", from, from[0] ? "." : "", name);
     if (len <= 0 || len >= (int)sizeof(one.name)) return;
     snprintf(one.package, sizeof(one.package), "%s", package);
+    one.from = (int)strlen(from);
     for (int i = 0; i < w->count; i++)
-        if (!strcmp(w->one[i].name, one.name) && !strcmp(w->one[i].package, one.package)) return;
+        if (!strcmp(w->one[i].name, one.name) && !strcmp(w->one[i].package, one.package) &&
+            w->one[i].from == one.from) return;
     if (w->count == w->room) {
         import_t *more = realloc(w->one, (size_t)(w->room + 64) * sizeof(*more));
         if (!more) return;
@@ -143,11 +145,13 @@ static void want(wanted *w, const char *package, const char *from, const char *n
  * instruction, and what one names is there. */
 static void wants(wanted *w, const py_code *c, const char *package, int depth)
 {
-    enum { IMPORT_NAME = 107, IMPORT_FROM = 108, WITH_ARGUMENT = 90 };
+    enum { IMPORT_NAME = 107, IMPORT_FROM = 108, WITH_ARGUMENT = 90, EXTENDED_ARG = 143 };
     const char *last = "";
+    int more = 0;                               /* the upper half of the next one's number */
     for (u32 at = 0; at + 2 < c->code->len;) {
         const u8 *b = (const u8 *)c->code->s + at;
-        const int n = b[1] | b[2] << 8;
+        const int n = b[1] | b[2] << 8 | more << 16;
+        more = b[0] == EXTENDED_ARG ? n & 0x7fff : 0;
         if ((b[0] == IMPORT_NAME || b[0] == IMPORT_FROM) && n < c->names->n) {
             const char *name = STR(c->names->v[n])->s;
             if (b[0] == IMPORT_NAME) last = name;
@@ -171,13 +175,16 @@ static void see(wanted *w, const py_class *c)
     }
     w->seen[w->classes++] = c;
 }
-/* A function's own module says where its imports are looked for, wherever its name is. */
+/* A function's own module says where its imports are looked for, wherever its name is. A class
+ * may be there only as that of an object or of a method that was kept, or below another. */
 static void look_through(py_vm *vm, wanted *w, const py_dict *d)
 {
     for (int i = 0; i < d->used; i++) {
         const py_val v = d->e[i].value;
         if (!d->e[i].key.kind) continue;
         if (v.kind == PY_CLASS) see(w, CLS(v));
+        if (v.kind == PY_INSTANCE) see(w, INST(v)->cls);
+        if (v.kind == PY_METHOD && ((const py_method *)v.u.o)->cls) see(w, ((const py_method *)v.u.o)->cls);
         if (v.kind != PY_FUNC) continue;
         char package[PY_PACKAGE];
         pyi_package(vm, FUNC(v)->globals, package);
@@ -209,11 +216,25 @@ void py_import_ahead(py_vm *vm)
             MOD(e->value)->looked = more = true;
             w.classes = 0;
             look_through(vm, &w, MOD(e->value)->dict);
-            for (int k = 0; k < w.classes; k++) look_through(vm, &w, w.seen[k]->dict);
+            for (int k = 0; k < w.classes; k++) {
+                look_through(vm, &w, w.seen[k]->dict);
+                const py_seq *bases = w.seen[k]->bases;
+                for (int b = 0; bases && b < bases->n; b++)
+                    if (bases->v[b].kind == PY_CLASS) see(&w, CLS(bases->v[b]));
+            }
         }
         for (; w.tried < w.count; w.tried++) {
-            vm->package = w.one[w.tried].package;
-            const bool ok = py_import(vm, w.one[w.tried].name, NULL);
+            const import_t *one = &w.one[w.tried];
+            vm->package = one->package;
+            bool ok = true, has = false;
+            if (one->from) {                            /* what the package has goes before a file in it */
+                char package[sizeof(one->name)];
+                py_val m;
+                snprintf(package, sizeof(package), "%.*s", one->from, one->name);
+                ok = py_import(vm, package, &m);
+                has = ok && m.kind == PY_MODULE && pyi_named(vm, MOD(m)->dict, one->name + one->from + 1).kind;
+            }
+            if (ok && !has) ok = py_import(vm, one->name, NULL);
             vm->package = NULL;
             failed_ones(vm, !ok);                       /* that is for the caller to hear */
         }

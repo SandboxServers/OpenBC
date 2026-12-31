@@ -462,7 +462,9 @@ FN(game_delete)
     IDLE;
     bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
     if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
-    if (g_m.begun && s->slot >= BC_BASE_SLOT) bc_server_ships_drop(s->slot);
+    /* An old wreck's seat may be another ship's by now. */
+    if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
+        bc_server_ships_drop(s->slot);
     bc_script_orders_ship_goes(s->id);
     s->state = FREE;
     return py_none();
@@ -471,7 +473,7 @@ FN(game_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
 static py_val game_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
-        { "GetShipFromPlayerID", game_ship }, { "DeleteObjectFromGame", game_delete },
+        { "GetShipFromPlayerID", game_ship }, { "DeleteObjectFromGame", game_delete }, { "AddPersistentModule", no_answer },
         { "SetReadyForNewPlayers", no_answer }, { "IsReadyForNewPlayers", yes },
         { "GetCurrentEpisode", game_mission }, { "GetPlayer", no_answer },
         { "LoadDatabaseSoundInGroup", no_answer },
@@ -1123,6 +1125,12 @@ void bc_script_mission_joined(i32 player)
     if (!g_m.begun || !may_ask(bc_player_slot_of(&g_player_ids, player))) return;
     happens("ET_NEW_PLAYER_IN_GAME", (event){ .player = player, .message = -1 });
     after_a_call();
+}
+
+/* What a player may ask of the script goes with the connection, not to the next one there. */
+void bc_script_mission_seat_free(int slot)
+{
+    if (slot > 0 && slot < BC_MAX_PLAYERS) memset(&g_m.asks[slot], 0, sizeof(g_m.asks[slot]));
 }
 
 void bc_script_mission_left(i32 player)

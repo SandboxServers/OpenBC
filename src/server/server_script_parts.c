@@ -244,6 +244,14 @@ void bc_script_parts_alert(const bc_script_ship_t *s, int level)
 FN(part_id) { WITH_PART; return py_int(p.state->subsys_obj_id[p.hp]); }
 FN(part_name) { WITH_PART; return py_str(vm, p.def && !(p.whole && p.whole->child_count) ? p.def->name : p.type); }
 FN(part_ship) { WITH_PART; return bc_script_a_ship(vm, p.ship); }
+/* The narrowest kind it is of: the last of the list that fits. */
+FN(part_kind)
+{
+    WITH_PART;
+    i32 kind = CLASSES[0].number;
+    for (size_t i = 0; i < COUNT(CLASSES); i++) if (part_is(&p, CLASSES[i].number)) kind = CLASSES[i].number;
+    return py_int(kind);
+}
 FN(part_is_a) { WITH_PART; return py_int(part_is(&p, whole(arg, n, 0))); }
 FN(part_down) { WITH_PART; return py_int(bc_ship_part_disabled(p.state, p.cls, p.hp)); }
 FN(part_critical) { WITH_PART; return py_int(p.def && !(p.whole && p.whole->child_count) && p.def->is_critical); }
@@ -422,7 +430,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
         { "GetObjID", part_id }, { "GetName", part_name }, { "GetParentShip", part_ship },
-        { "IsTypeOf", part_is_a }, { "IsDisabled", part_down }, { "IsCritical", part_critical },
+        { "IsTypeOf", part_is_a }, { "GetObjType", part_kind }, { "IsDisabled", part_down }, { "IsCritical", part_critical },
         { "GetCondition", part_condition }, { "GetConditionPercentage", part_share },
         { "GetMaxCondition", part_most }, { "GetDisabledPercentage", part_threshold },
         { "GetCombinedConditionPercentage", part_combined },

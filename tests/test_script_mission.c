@@ -224,6 +224,16 @@ static const char CLOCK[] =
     "\t\ttimer.SetDuration(0)\n"
     "\t\tApp.g_kTimerManager.AddTimer(timer)\n"
     "\tdef Rings(self, event):\n"
+    "\t\tself.code.SetStatus(1)\n"
+    "class Leaves:\n"
+    "\tdef __init__(self, code):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\t\tApp.g_kEventManager.AddBroadcastPythonMethodHandler(App.ET_EXITED_SET, self.handler, 'Left')\n"
+    "\tdef Left(self, event):\n"
+    "\t\timport AI.PlainAI.Go\n"
+    "\t\tAI.PlainAI.Go.log.append(event.GetDestination().GetName() + ' left')\n"
     "\t\tself.code.SetStatus(1)\n";
 static const char GO[] =
     "import App\n"
@@ -289,6 +299,16 @@ static const char FLY[] =
     "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 3.0))\n"
     "\torder.SetEvaluationFunction(rung)\n"
     "\ts.SetAI(order)\n"
+    "def Watches(name):\n"
+    "\ts = ship(name)\n"
+    "\torder = App.ConditionalAI_Create(s, 'Watch')\n"
+    "\torder.SetContainedAI(plain(s, 'Go'))\n"
+    "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'Leaves'))\n"
+    "\torder.SetEvaluationFunction(rung)\n"
+    "\ts.SetAI(order)\n"
+    "def Watch():\n"
+    "\tWatches('Raider 1')\n"
+    "\tWatches('Raider 2')\n"
     "def rung(yes):\n"
     "\tif yes: return App.ArtificialIntelligence.US_ACTIVE\n"
     "\treturn App.ArtificialIntelligence.US_DORMANT\n"
@@ -981,6 +1001,42 @@ TEST(a_ship_made_when_another_burns_out_stays)
     ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, now->id);
 }
 
+/* An old wreck that a script still has: another ship has its seat by now. */
+TEST(a_wrecks_end_takes_no_other_ship)
+{
+    ASSERT(round_begins(WAVES));
+    time_goes(5.5f);
+    bc_script_ship_t *wreck = bc_script_ship_in(FIRST), *other = bc_script_ship_in(FIRST + 1);
+    ASSERT(wreck && other);
+    wreck->state = BURNING;
+    wreck->slot = FIRST + 1;
+    const py_val which = bc_script_a_ship(g_m.vm, wreck);
+    game_delete(g_m.vm, py_none(), &which, 1);
+    ASSERT(wreck->state == FREE && other->state == HERE && g_peers.peers[FIRST + 1].has_ship);
+}
+
+/* A player in the game who asks too much keeps what they have: news of a leaver goes to them
+ * at once. And whoever takes the seat next may ask as anybody. */
+TEST(a_refused_ready_changes_nothing_and_the_next_in_the_seat_is_heard)
+{
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    ASSERT(round_begins(WAVES));
+    forget();
+    g_peers.peers[1].state = PEER_LOBBY;
+    bc_handle_payload(1, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(1, waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!bc_mission_init_missing(1));
+    forget();
+    while (bc_script_mission_may_ask(1)) {}
+    g_peers.peers[1].state_sent_ms = bc_ms_now() - 60000;       /* long ago */
+    bc_handle_payload(1, ready, (int)sizeof(ready));
+    ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));      /* refused */
+    ASSERT(!bc_mission_init_missing(1));
+
+    bc_handle_peer_disconnect(1, false);
+    ASSERT(bc_script_mission_may_ask(1));
+}
+
 TEST(a_new_starbase_is_told_of_once)
 {
     ASSERT(round_begins(WAVES));
@@ -1319,6 +1375,19 @@ TEST(an_order_waits_for_its_condition)
     ASSERT(to_depot(ship) < far - 5.0f);
 }
 
+/* A condition goes with its ship at once: that of the first hears of its own ship and no more,
+ * also when another goes in the same moment. */
+TEST(a_condition_goes_with_its_ship)
+{
+    ASSERT(raider());
+    ASSERT(runs("Fly", "Watch"));
+    time_goes(0.2f);
+    LOGS("");
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 1"));
+    lets_go((bc_script_ship_t *)bc_script_ship_named("Raider 2"));
+    LOGS("Raider 1 left, Raider 1 left, Raider 2 left");
+}
+
 TEST(an_order_is_built_of_its_blocks)
 {
     const bc_ship_state_t *ship = raider();
@@ -1444,6 +1513,8 @@ TEST_MAIN_BEGIN()
     RUN(a_copy_of_an_old_message_is_whole);
     RUN(who_has_left_keeps_the_points_that_come_after);
     RUN(a_ship_made_when_another_burns_out_stays);
+    RUN(a_wrecks_end_takes_no_other_ship);
+    RUN(a_refused_ready_changes_nothing_and_the_next_in_the_seat_is_heard);
     RUN(a_new_starbase_is_told_of_once);
     RUN(after_the_round_its_station_takes_no_new_target);
     RUN(who_chose_a_team_is_said_by_the_server);
@@ -1464,6 +1535,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_is_asked_about_its_systems);
     RUN(a_ship_flies_as_its_order_says);
     RUN(an_order_waits_for_its_condition);
+    RUN(a_condition_goes_with_its_ship);
     RUN(an_order_is_built_of_its_blocks);
     RUN(a_ship_picks_its_target);
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);

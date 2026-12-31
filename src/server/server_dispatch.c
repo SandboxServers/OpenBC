@@ -1594,13 +1594,16 @@ static void start_new_round(bool may_change_map)
     if (map_changed || bc_script_mission_on()) {
         g_round_end_time = (g_time_limit > 0)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
-        for (int i = 1; i < BC_MAX_PLAYERS; i++)
-            if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i, has_clock(i))) {
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            if (i == BC_BASE_SLOT || g_peers.peers[i].state < PEER_IN_GAME) continue;
+            if (!send_mission_init(i, has_clock(i))) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
+            } else if (bc_mission_init_missing(i)) {
+                bc_mission_init_queued(i, true);        /* its first */
             }
+        }
     }
 
     /* Restart game, and then the original takes away its own starbase, burning or not.
@@ -3940,12 +3943,14 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         const bool again = first_join || bc_ms_now() - peer->state_sent_ms >= STATE_AGAIN_MS;
         const bool makes_good = !again && owed[peer_slot] &&
                                 peer->reliable_out.count + 2 * BC_STOCK_MAPS <= BC_RELIABLE_MAX_ENTRIES;
+        const bool missing = bc_mission_init_missing(peer_slot);
         if (again || makes_good || !bc_script_mission_on()) {
             const bool queued = bc_script_mission_may_ask(peer_slot) &&
                                 send_mission_init(peer_slot, clock);
             if (queued && clock) clock_sent[peer_slot] = true;
             /* A clock once started runs on through a repeated "ready", which starts none. */
-            bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());
+            bc_rotation_clock(peer_slot, clock_sent[peer_slot] &&
+                                         (has_clock(peer_slot) || !bc_rotation_on()));
             bc_mission_init_queued(peer_slot, queued);
             owed[peer_slot] = !queued && again;
         }
@@ -3953,11 +3958,11 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
-         * the server sending them. */
-        if (again) {
-            peer->state_sent_ms = bc_ms_now();
+         * the server sending them. They wait for the MissionInit of a game that got none:
+         * its script would fail on a ship. */
+        if (again) peer->state_sent_ms = bc_ms_now();
+        if ((again || missing) && !bc_mission_init_missing(peer_slot))
             bc_send_late_join_state(peer_slot, !first_join);
-        }
         bc_script_mission_joined(bc_player_id_of(&g_player_ids, peer_slot));
 
         /* DeletePlayerUI (0x17) with new-player event code.

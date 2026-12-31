@@ -386,6 +386,43 @@ TEST(an_import_ahead_that_fails_is_the_callers_to_hear)
     py_free(vm);
 }
 
+/* What a package has goes before a file of that name in it, methods are looked through that
+ * only an object, or a class below, still has, and a name may be as long as any. */
+TEST(imports_ahead_change_nothing_and_miss_nothing)
+{
+    static char longest[201], folder[120], file[210];
+    g_file_count = 0;
+    has("pack/__init__.py", "x = 7\n");
+    has("pack/x.py", "");
+    has("pack/y.py", "v = 5\n");
+    has("deep.py", "v = 1\n");
+    has("under.py", "v = 2\n");
+    memset(longest, 'n', 200);
+    snprintf(folder, sizeof(folder), "%.99s/__init__.py", longest);
+    snprintf(file, sizeof(file), "%.99s/%.100s.py", longest, longest);
+    longest[99] = '.';
+    has(folder, "");
+    has(file, "v = 3\n");
+    static char text[900];
+    snprintf(text, sizeof(text), "def f():\n\tfrom pack import x\n\tfrom pack import y\n\treturn x + y.v\n"
+             "class B:\n\tdef g(self):\n\t\timport under\n\t\treturn under.v\n"
+             "class H(B):\n\tdef f(self):\n\t\timport deep\n\t\treturn deep.v + self.g()\n"
+             "handler = H()\nH = B = None\ndef h(): return handler.f()\n"
+             "def k():\n\timport %s\n\treturn %s.v\n", longest, longest);
+    has("main.py", text);
+    py_vm *vm = fresh(0, 0);
+    py_val m, f, r;
+    if (!py_import(vm, "main", &m)) printf("%s\n", py_error(vm));
+    py_import_ahead(vm);
+    ASSERT(loaded(vm, "main") && loaded(vm, "pack.y") && !loaded(vm, "pack.x"));
+    const int asked = g_asked;
+    ASSERT(py_get(vm, m, "f", &f) && py_call(vm, f, NULL, 0, &r) && r.u.i == 12);
+    ASSERT(py_get(vm, m, "h", &f) && py_call(vm, f, NULL, 0, &r) && r.u.i == 3);
+    ASSERT(py_get(vm, m, "k", &f) && py_call(vm, f, NULL, 0, &r) && r.u.i == 3);
+    ASSERT_EQ_INT(asked, g_asked);
+    py_free(vm);
+}
+
 /* Classes that name each other are each looked through once. */
 TEST(classes_in_classes_are_looked_through_once)
 {
@@ -1459,6 +1496,7 @@ TEST_MAIN_BEGIN()
     RUN(what_is_not_in_the_package_is_looked_for_there_once);
     RUN(imports_ahead_are_those_of_the_call);
     RUN(an_import_ahead_that_fails_is_the_callers_to_hear);
+    RUN(imports_ahead_change_nothing_and_miss_nothing);
     RUN(classes_in_classes_are_looked_through_once);
     RUN(modules);
     RUN(a_module_named_in_from_is_loaded);

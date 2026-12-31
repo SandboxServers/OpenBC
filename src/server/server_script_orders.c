@@ -63,8 +63,11 @@ static row *new_row(i32 id)
     r->id = id;
     return r;
 }
+/* Its last words come later, but it hears nothing more from now on, not even of what is
+ * on its way: the game has done away with it at once. */
 static void to_bury(py_val script)
 {
+    if (script.kind == PY_INSTANCE) bc_script_forget_instance(script);
     if (script.kind == PY_INSTANCE && g_o->bury_count < (int)COUNT(g_o->bury)) g_o->bury[g_o->bury_count++] = script;
 }
 static void has_script(row *r, py_val script)
