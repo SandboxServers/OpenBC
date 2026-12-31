@@ -18,6 +18,7 @@ import tempfile
 from unittest import mock
 import threading
 import time
+import types
 import traceback
 from concurrent.futures import ProcessPoolExecutor
 import urllib.error
@@ -479,6 +480,24 @@ def test_round():
                           "pin": None}])
         assert r.until(w, lambda q: q.get("u-0", {}).get("state") == "done")
         assert os.path.isdir(os.path.join(out, "t0-r2"))
+
+
+def test_hold_needs_tools():
+    """A machine that holds the original's server is given drawn runs of it only with tools
+    that can do the holding."""
+    with tempfile.TemporaryDirectory() as tmp:
+        store = wire.Store(os.path.join(tmp, "store"))
+        can = store.add({"tools/stock_lab.py": b"OPENBC_HOST_PICTURES"})
+        cannot = store.add({"tools/stock_lab.py": b"# older"})
+        said = types.SimpleNamespace(machines={"held": {"holds server": True}, "plain": {}},
+                                     store=store, holding_tools={})
+        cannot_hold = scheduler.Farm.cannot_hold
+        job = {"draw": True, "server": "stock", "tools": cannot}
+        assert cannot_hold(said, "held", job)
+        assert not cannot_hold(said, "held", {**job, "tools": can})
+        assert not cannot_hold(said, "held", {**job, "server": "ours"})
+        assert not cannot_hold(said, "held", {**job, "draw": False})
+        assert not cannot_hold(said, "plain", job)
 
 
 def test_host_held():

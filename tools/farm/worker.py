@@ -1459,6 +1459,7 @@ class Worker(lane.WorkerLane):
                                       - (len(self.fights()) - len(games)))
         said = {"fields": wire.FIELDS, "free": free, "free bots": free_bots, "third": True,
                 "checks": True, "drawn checks": True, "mods": self.config.get("mods") or [],
+                "holds server": bool(self.config.get("server_pictures")),
                 "free drawn": free_drawn, "running": [*self.running, *waiting],
                 "stages": {i: self.stages.get(i) or {"stage": "waiting"}
                            for i in [*self.running, *waiting]
