@@ -747,9 +747,10 @@ TEST(a_brief_torpedo_is_steered_in_fine_steps)
         ASSERT(near(brief_aside(ticks[i], 0.12f), fine, 0.01f));
         ASSERT_EQ_INT(g_hits, 1);
     }
-    /* One the size of the game's own is moved a tick at a time, as ever. */
+    /* One the size of the game's own is steered a tick at a time, as ever, and looked
+     * along in pieces of the tick. */
     brief_aside(0.033f, 6.0f);
-    ASSERT(near(g_longest, 120.0f * 0.033f, 0.001f));
+    ASSERT(near(g_longest, 120.0f * 0.033f / 3.0f, 0.001f));
 }
 
 /* Every step is looked along: a small ship in the way of the first moments is met. */
@@ -786,6 +787,25 @@ TEST(no_torpedo_of_the_game_is_brief)
         ASSERT(!bc_torpedo_is_brief(kind));
     }
     ASSERT(guided > 0);
+}
+
+/* A shot is looked along in small pieces: it cannot jump over a small ship between two
+ * ticks, and ends where one step would have taken it. */
+TEST(a_fast_shot_is_not_moved_a_whole_tick_at_once)
+{
+    static bc_torpedo_mgr_t mgr;
+    bc_vec3_t far_off = { 0, 500.0f, 0 };
+    bc_projectile_def_t kind;
+    memset(&kind, 0, sizeof(kind));
+    kind.damage = 100.0f;
+    g_ship_vel = g_ship_accel = (bc_vec3_t){ 0, 0, 0 };
+    g_longest = g_clock = 0.0f;
+    bc_torpedo_mgr_init(&mgr);
+    bc_torpedo_spawn(&mgr, &kind, 0, -1, (bc_vec3_t){ 0, 0, 0 }, NULL,
+                     (bc_vec3_t){ 0, 0, 0 }, (bc_vec3_t){ 0, 1, 0 }, 100.0f);
+    bc_torpedo_tick(&mgr, 0.033f, find_target, meet_line, on_hit, &far_off);
+    ASSERT(g_longest <= 100.0f * BC_TORPEDO_FINE_STEP + 0.001f);
+    ASSERT(near(mgr.torpedoes[0].pos.y, 3.3f, 0.001f));
 }
 
 /* What gets through a shield is carried on: the torpedo hits again, its blast
@@ -909,6 +929,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bank_recharges_by_the_clock_that_drained_it);
     RUN(firing_banks_do_not_recharge);
     RUN(disabled_or_cloaked_phasers_do_not_fire);
+    RUN(a_fast_shot_is_not_moved_a_whole_tick_at_once);
     RUN(torpedo_with_damage_left_flies_on);
     RUN(guided_torpedo_flies_on_after_its_guidance_ends);
     RUN(guided_torpedo_turns_to_its_target);
