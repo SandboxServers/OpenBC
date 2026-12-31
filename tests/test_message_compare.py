@@ -65,6 +65,14 @@ class Compare(unittest.TestCase):
         b = [step("one", c14=[said("x"), said("x")])]
         self.assertEqual(mc.compare(a, b)[0x14][1:3], [0, 1])
 
+    def test_two_kinds_that_change_places_are_counted(self):
+        def run(first, second):
+            return [("one", {mc.ORDER: collections.Counter(
+                {said(first): 1, said(second): 2})})]
+        same = mc.turned_round(run("3", "6"), run("3", "6"))
+        self.assertEqual(same[("Beta", 3, 6)], [1, 0])
+        self.assertEqual(mc.turned_round(run("3", "6"), run("6", "3"))[("Beta", 3, 6)], [1, 1])
+
     def test_checks_are_named(self):
         self.assertEqual(mc.check_ids(0x03), "TX-0x03 RX-CREATE_PLAYER_OBJECT")
         self.assertEqual(mc.check_ids(0x36), "TX-0x36")
