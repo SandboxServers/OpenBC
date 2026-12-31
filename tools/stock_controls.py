@@ -726,6 +726,28 @@ def run(a):
                 "--capture", path("captains.txt"), "--track", path("captains.tsv"),
                 output="openbc-bot-captains.out")
 
+    @contextlib.contextmanager
+    def switching(game, what, every, first):
+        """Orders game what on and off by turns until the block ends, on if first is 1.
+        Gives the times."""
+        stop, times = threading.Event(), []
+
+        def go():
+            on = first
+            while not stop.is_set():
+                game.give(f"{what} {on}")
+                times.append((game_clock.now(), on))
+                on = 1 - on
+                stop.wait(every)
+
+        thread = threading.Thread(target=go, daemon=True)
+        thread.start()
+        try:
+            yield times
+        finally:
+            stop.set()
+            thread.join()
+
     def join_gamma():
         """Somebody new, in the second copy after Beta has left it, from an address of
         their own: whoever comes now gets the seat that is free."""
@@ -894,7 +916,17 @@ def run(a):
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
-                    beta = join_beta("choosing" in words, "pictured" in words)
+                    # "cloaking" or "appearing": Alpha switches its cloak all the while
+                    # the other joins, so that it comes during a fade, first on or first
+                    # off, and is left as that word says.
+                    fade = {"cloaking": 1, "appearing": 0}.get(words[-1])
+                    with switching(alpha, "cloak", 6.0, fade) if fade is not None else \
+                            contextlib.nullcontext([]) as switched:
+                        beta = join_beta("choosing" in words, "pictured" in words)
+                    if fade is not None:
+                        step["switched"] = switched
+                        if alpha.act(f"cloak {fade}") != "done":
+                            answer = "not left so"
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
