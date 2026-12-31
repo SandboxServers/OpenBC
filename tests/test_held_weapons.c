@@ -693,7 +693,7 @@ static f32 fly(bc_vec3_t at, f32 lifetime, f32 guidance)
  * side: how far aside of the ship's middle, for this length of a tick. */
 static f32 g_aside, g_longest;
 
-static bool meet_line(int slot, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet_line(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                       void *user)
 {
     bc_vec3_t ship = *(bc_vec3_t *)user, way = bc_vec3_sub(to, from);
