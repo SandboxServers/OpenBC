@@ -1,0 +1,8 @@
+{
+  "name": "Alioth8",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 500.0, "extent": 1010.1633, "atmosphere": 500.0},
+    {"kind": "planet", "name": "Alioth 8", "position": [-100.0, 1000.0, 0.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Tevron2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [0.0, -70000.0, 0.0], "radius": 1500.0, "extent": 3030.4899, "atmosphere": 1500.0},
+    {"kind": "planet", "name": "Tevron 2", "position": [-380.1592712402344, 435.7815856933594, 24.428869247436523], "radius": 200.0, "extent": 200.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Moon 1", "position": [-447.4488525390625, -797.4736938476562, 201.1640625], "radius": 110.0, "extent": 110.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

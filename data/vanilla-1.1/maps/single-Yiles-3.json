@@ -1,0 +1,8 @@
+{
+  "name": "Yiles3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-50000.0, 60000.0, 12000.0], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Yiles 3", "position": [374.3726806640625, 259.6111755371094, 0.0], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}
