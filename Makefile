@@ -303,6 +303,9 @@ $(BUILD)/tests/test_server_door$(EXE): tests/test_server_door.c $(LIB_OBJ) $(fil
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 $(LDFLAGS) -o $@ $(filter-out %.h %/openbc-server$(EXE),$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
+# Starts the server program itself, on broken data
+$(BUILD)/tests/test_server_start$(EXE): | $(BUILD)/openbc-server$(EXE)
+
 # The server runs the bot program in this one
 $(BUILD)/tests/test_captains$(EXE): | $(BUILD)/openbc-server$(EXE) $(BUILD)/openbc-bot$(EXE)
 
