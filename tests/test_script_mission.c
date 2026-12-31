@@ -365,6 +365,58 @@ static const char FLY[] =
     "def Judges():\n"
     "\thunts[0].lTargetSubsystems = []\n"
     "\thunts[0].bChooseSubsystemTargets = 1\n"
+    /* Whatever a script may ask of a ship's weapons, with whatever it likes */
+    "def Odd():\n"
+    "\ts = App.ShipClass_GetObject(App.SetClass_GetNull(), 'Hunter')\n"
+    "\tthings = [s, s.GetTorpedoSystem(), s.GetPhaserSystem(), s.GetPulseWeaponSystem(), s.GetShields(), s.GetHull()]\n"
+    "\tfor whole in things[1:4]:\n"
+    "\t\tfor i in (0, 1, 2, -1, 99): things.append(whole.GetChildSubsystem(i))\n"
+    "\todd = [None, 0, 1, 3, 4, 255, 256, -1, 2147483647, -2147483647 - 1, 1.5, 1e38, -1e38, 1e38 * 1e300 * 1e300,\n"
+    "\t\t'', 'Pilot 1', (), [], {}, App.TGPoint3(), s, things[1], things[6]]\n"
+    "\tfar = App.TGPoint3()\n"
+    "\tfar.SetXYZ(1e38, -1e38, 1e38)\n"
+    "\todd.append(far)\n"
+    "\tcalls = 0\n"
+    "\tglobal odd_at\n"
+    "\tname, how = odd_names[odd_at / 4], odd_at % 4\n"
+    "\tfor thing in things:\n"
+    "\t\ttry: f = getattr(thing, name)\n"
+    "\t\texcept: continue\n"
+    "\t\tfor a in odd:\n"
+    "\t\t\tcalls = calls + 1\n"
+    "\t\t\ttry: apply(f, ((a,), (a, 1e38), (a, far), (s, a))[how])\n"
+    "\t\t\texcept: pass\n"
+    "\todd_calls.append(calls)\n"
+    "\todd_at = odd_at + 1\n"
+    "odd_at = 0\n"
+    "odd_calls = []\n"
+    "odd_names = ('StartFiring', 'StopFiring', 'StopFiringAtTarget', 'IsInTargetList', 'IsFiring', 'IsTryingToFire',\n"
+    "\t'SetAmmoType', 'GetAmmoType', 'GetAmmoTypeNumber', 'GetNumAvailableTorpsToType', 'SetPowerLevel', 'GetPowerLevel',\n"
+    "\t'SetMode', 'GetNumReady', 'FireDumb', 'IsHittableFromLocation', 'IsTargetable', 'GetChildSubsystem')\n"
+    "def OddOnes():\n"
+    "\tsum = 0\n"
+    "\tfor n in odd_calls: sum = sum + n\n"
+    "\tlog.append('%d rounds, enough %d' % (len(odd_calls), sum > 5000))\n"
+    /* And whatever may stand in the script of an order that fires */
+    "def Strange():\n"
+    "\tglobal odd_at\n"
+    "\ts = hunts[0].ship\n"
+    "\tw = [s.GetTorpedoSystem(), s.GetPhaserSystem(), s.GetPulseWeaponSystem()]\n"
+    "\tcases = [('sTarget', None), ('sTarget', 5), ('sTarget', ''), ('sTarget', 'x' * 300), ('sTarget', 'Hunter'), ('sTarget', 'Starbase'),\n"
+    "\t\t('lWeapons', None), ('lWeapons', 'abc'), ('lWeapons', [None, 1, 'x', ()]), ('lWeapons', w * 100), ('lWeapons', []),\n"
+    "\t\t('lTargetSubsystems', None), ('lTargetSubsystems', [1, None, 'x']), ('lTargetSubsystems', [(None, None), ()]),\n"
+    "\t\t('lTargetSubsystems', [(-1, 1e38), (2147483647, -1e38), (0, 0)] * 50), ('lTargetSubsystems', [(0, 1.0)] * 200),\n"
+    "\t\t('fMaxFiringRange', 'far'), ('fMaxFiringRange', -1e38), ('fFireDotThreshold', None), ('fFireDotThreshold', -1e38),\n"
+    "\t\t('bAttackDisabledSubsystems', 0), ('bChooseTorpsWisely', 1), ('bSmartPhasers', 1), ('bDumbFireTorps', 1), ('bDisableFirst', 1)]\n"
+    "\ti = odd_at - 4 * len(odd_names)\n"
+    "\todd_at = odd_at + 1\n"
+    "\tif i > 0 and i <= len(cases): setattr(hunts[0], kept[0], kept[1])\n"
+    "\tif i < len(cases):\n"
+    "\t\tname, value = cases[i]\n"
+    "\t\tkept[:] = [name, getattr(hunts[0], name, 0)]\n"
+    "\t\tsetattr(hunts[0], name, value)\n"
+    "\telse: log.append('all')\n"
+    "kept = []\n"
     "def Friends():\n"
     "\timport MissionLib\n"
     "\tfor name in ('Hunter', 'Raider 1'): MissionLib.GetMission().GetEnemyGroup().AddName(name)\n"
@@ -1713,6 +1765,34 @@ TEST(a_ship_aims_at_a_system)
     printf("(at its %s) ", cls->subsystems[aimed].type);
 }
 
+TEST(nothing_a_script_asks_of_weapons_does_harm)
+{
+    bc_ship_state_t *ship = hunter();
+    ASSERT(ship);
+    time_goes(1.0f);
+    (void)heard("Fly", "log");
+    for (int i = 0; i < 18 * 4; i++) {
+        ASSERT(runs("Fly", "Odd"));
+        time_goes(0.2f);
+        ASSERT(ship->alive && ship->torpedo_type < BC_MAX_AMMO_TYPES && ship->phaser_level <= 2);
+        ASSERT(isfinite(ship->pos.x) && isfinite(ship->phaser_aim.x));
+    }
+    (void)heard("Fly", "log");
+    ASSERT(runs("Fly", "OddOnes"));
+    LOGS("72 rounds, enough 1");
+    for (int i = 0; i < 26; i++) {
+        ASSERT(runs("Fly", "Strange"));
+        time_goes(1.0f);
+        ASSERT(ship->alive && ship->torpedo_type < BC_MAX_AMMO_TYPES && ship->phaser_level <= 2);
+    }
+    ASSERT(strstr(heard("Fly", "log"), "all"));
+    /* and it fights on as if nothing had been */
+    ASSERT(runs("Fly", "Shield"));
+    forget();
+    time_goes(40.0f);
+    ASSERT(shots(ship) > 0);
+}
+
 TEST(a_name_is_given_once)
 {
     ASSERT(raider());
@@ -1829,6 +1909,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_fires_as_its_order_says);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);
+    RUN(nothing_a_script_asks_of_weapons_does_harm);
     RUN(a_name_is_given_once);
     RUN(a_ship_jumps_within_its_place);
     RUN(an_order_that_fails_does_no_harm);
