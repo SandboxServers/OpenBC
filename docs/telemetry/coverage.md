@@ -50,6 +50,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_script_game.c | told | each call of one, and what it changed on a ship | |
 | src/server/server_script_mission.c | told | each call of a mission's script | which ships it called for |
 | src/server/server_script_math.c | none | a script's points and matrices | |
+| src/server/server_script_ship.c | none | the ships and groups a mission's script asks about | |
 | src/server/script/orders.c | none | whose turn it is among a computer ship's orders; who calls it tells | |
 | src/server/script/pyeval.c | none | runs a script; who calls it tells | |
 | src/server/script/pylib.c | none | runs a script; who calls it tells | |

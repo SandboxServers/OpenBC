@@ -10,7 +10,7 @@
  * of the script does, and is named once in the log. */
 #include "server_script_mission.h"
 #include "server_script_game.h"
-#include "server_script_math.h"
+#include "server_script_inside.h"
 #include "server_ships.h"
 
 #include "openbc/game_builders.h"
@@ -47,27 +47,13 @@
 #define EPISODE_EVENTS 100000                       /* MakeEpisodeEventType(n) is this and n */
 #define MISSION_EVENTS 50000                        /* GetNextEventType() counts from here */
 
-enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_GROUPS = 16, IN_GROUP = 256, MANY_REFS = 16,
-       MANY_KINDS = 96, MANY_SHIPS = BC_SHIP_SLOTS * 2,
+enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_KINDS = 96, MANY_SHIPS = BC_SCRIPT_SHIPS,
        /* made by scripts and soon let go; the oldest is used again, and one kept too long
         * is no longer what it was, which its number shows */
        RING = 32, STREAM_ROOM = 1024 };
 
 typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
-typedef struct { char name[IN_GROUP][NAME_ROOM]; int count; } group;
-typedef struct { char module[PATH_ROOM], name[NAME_ROOM]; } group_ref;
-typedef enum { FREE, HERE, BURNING } ship_state;
-typedef struct {
-    ship_state state;
-    i32  id, player;
-    int  slot, species;
-    char name[NAME_ROOM];
-    f32  radius, burnt;                             /* game time at which it has burned out */
-    bool station;                                   /* it fires at a group's ships */
-    bool by_ref;
-    int  at;                                        /* that group, or the way to it */
-} ship;
 typedef struct { i32 no; u8 data[STREAM_ROOM]; int len, at, room; } stream;
 typedef struct { i32 no, dest, by, player, message; int type; f32 damage; bool hull; } event;
 
@@ -82,11 +68,7 @@ static struct {
     int handler_count;
     bool next_wanted;                               /* CallNextHandler was called */
     timer timers[MANY_TIMERS];
-    group groups[MANY_GROUPS];                      /* the mission's enemies, friends, and others */
-    int group_count;
-    group_ref refs[MANY_REFS];
-    int ref_count;
-    ship ships[MANY_SHIPS];
+    py_val enemies, friends;                        /* the mission's own groups */
     char kinds[MANY_KINDS][40];                     /* App.ET_...: its place here is its number */
     int kind_count, next_event;
 
@@ -110,23 +92,7 @@ bool bc_script_mission_on(void) { return g_m.on; }
 
 /* --- small helpers --- */
 
-#define FN(name) static py_val name(py_vm *vm, py_val self, const py_val *arg, int n)
-#define IDLE (void)vm; (void)self; (void)arg; (void)n
-#define COUNT(list) (sizeof(list) / sizeof((list)[0]))
-
-typedef struct { const char *name; py_fn fn; } entry;
-
-static py_val nothing(void) { return (py_val){ .kind = PY_NULL }; }
-
-static py_val find(py_vm *vm, const entry *list, size_t count, const char *name, py_val self)
-{
-    for (size_t i = 0; i < count; i++)
-        if (!strcmp(list[i].name, name)) return py_native_named(vm, list[i].name, list[i].fn, self);
-    return nothing();
-}
-#define FIND(list) find(vm, list, COUNT(list), name, self)
-
-static const py_type THING, TEXT, SHIP, SET, GROUP, GROUP_REF, STREAM, MESSAGE, EVENT,
+static const py_type THING, TEXT, STREAM, MESSAGE, EVENT,
                      PLAYER, PLAYERS, NETWORK, GAME, MISSION, TIMER;
 
 FN(a_thing) { IDLE; return py_host_obj(vm, &THING, 0, 0); }
@@ -134,15 +100,6 @@ FN(no_answer) { IDLE; return py_none(); }
 FN(yes) { IDLE; return py_int(1); }
 FN(no) { IDLE; return py_int(0); }
 
-static i32 whole(const py_val *arg, int n, int i)
-{
-    return i < n ? (i32)fmax(-2147483648.0, fmin(2147483647.0, py_number(arg[i], 0.0))) : 0;
-}
-static f32 real(const py_val *arg, int n, int i)
-{
-    const double v = i < n ? py_number(arg[i], 0.0) : 0.0;
-    return v > -1e9 && v < 1e9 ? (f32)v : 0.0f;
-}
 /* A string of the script's, or one of the game's own kind */
 static const char *text(const py_val *arg, int n, int i)
 {
@@ -180,38 +137,17 @@ static py_val a_text(py_vm *vm, const char *s)
 }
 FN(new_text) { IDLE; return a_text(vm, text(arg, n, 0)); }
 
-/* --- the ships it knows --- */
-
-static ship *ship_by_id(i32 id)
-{
-    for (int i = 0; i < MANY_SHIPS; i++)
-        if (g_m.ships[i].state != FREE && g_m.ships[i].id == id) return &g_m.ships[i];
-    return NULL;
-}
-static ship *ship_in(int slot)                      /* the one that is no wreck */
-{
-    for (int i = 0; i < MANY_SHIPS; i++)
-        if (g_m.ships[i].state == HERE && g_m.ships[i].slot == slot) return &g_m.ships[i];
-    return NULL;
-}
-static ship *ship_of(py_vm *vm, py_val v)
-{
-    ship *s = py_host_type(v) == &SHIP ? ship_by_id(py_host_id(v)) : NULL;
-    if (!s) py_raise(vm, "RuntimeError", "that ship is gone");
-    return s;
-}
-static py_val a_ship(py_vm *vm, const ship *s) { return s ? py_host_obj(vm, &SHIP, s->id, 0) : py_none(); }
+/* --- the ships it calls for --- */
 
 /* A row for the ship that is in this slot now */
-static ship *new_ship(int slot)
+static bc_script_ship_t *new_ship(int slot)
 {
     const bc_peer_t *p = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
-    ship *s = ship_in(slot);                        /* it has another now */
-    for (int i = 0; !s && i < MANY_SHIPS; i++) if (g_m.ships[i].state == FREE) s = &g_m.ships[i];
-    if (!s || !cls) return NULL;
-    memset(s, 0, sizeof(*s));
-    s->state = HERE;
+    bc_script_ship_t *s = cls ? bc_script_ship_in(slot) : NULL;
+    if (s) s->state = FREE;                         /* it has another now */
+    s = cls ? bc_script_ship_new() : NULL;
+    if (!s) return NULL;
     s->id = p->ship.object_id;
     s->slot = slot;
     s->player = slot < BC_MAX_PLAYERS ? bc_player_id_of(&g_player_ids, slot) : 0;
@@ -222,74 +158,16 @@ static ship *new_ship(int slot)
     return s;
 }
 
-#define WITH_SHIP ship *s = ship_of(vm, self); IDLE; if (!s) return nothing()
-FN(ship_id) { IDLE; return py_int(py_host_id(self)); }
-FN(ship_name) { WITH_SHIP; return py_str(vm, s->name); }
-FN(ship_kind) { WITH_SHIP; return py_int(s->species); }
-FN(ship_player) { WITH_SHIP; return py_int(s->player); }
-FN(ship_is_players) { WITH_SHIP; return py_int(s->player != 0); }
-FN(ship_radius) { WITH_SHIP; return py_float(s->radius); }
-FN(ship_dying) { WITH_SHIP; return py_int(s->state == BURNING); }
-FN(ship_set) { IDLE; return py_host_obj(vm, &SET, 0, 0); }
-FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP */
-FN(ship_put)
-{
-    WITH_SHIP;
-    const bc_vec3_t *to = n == 1 ? bc_script_point_of(arg[0]) : NULL;
-    if (!to) return py_raise(vm, "TypeError", "not a point");
-    if (g_m.begun && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, *to);
-    return py_none();
-}
-static py_val ship_attr(py_vm *vm, py_val self, const char *name)
-{
-    static const entry LIST[] = {
-        { "GetObjID", ship_id }, { "GetName", ship_name }, { "GetNetType", ship_kind },
-        { "GetNetPlayerID", ship_player }, { "IsPlayerShip", ship_is_players },
-        { "GetRadius", ship_radius }, { "IsDying", ship_dying }, { "IsDead", no },
-        { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },
-        { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
-        { "SetAI", no_answer }, { "CallNextHandler", no_answer },
-    };
-    return FIND(LIST);
-}
-static const py_type SHIP = { "ShipClass", ship_attr };
-
-/* What is near is asked of ships only: no map has a body where the script puts one. A ship
- * the script is still moving stands where it was made, and is in its own way there. */
-FN(set_is_empty)
-{
-    IDLE;
-    const bc_vec3_t *to = n > 1 ? bc_script_point_of(arg[0]) : NULL;
-    if (!to) return py_raise(vm, "TypeError", "not a point");
-    const f32 need = real(arg, n, 1);
-    for (int i = 0; i < MANY_SHIPS; i++) {
-        const ship *s = &g_m.ships[i];
-        if (s->state != HERE || g_peers.peers[s->slot].ship.place != 0) continue;
-        if (bc_vec3_len(bc_vec3_sub(g_peers.peers[s->slot].ship.pos, *to)) <= need + s->radius)
-            return py_int(0);
-    }
-    return py_int(1);
-}
-FN(set_name) { IDLE; return py_str(vm, g_world.name); }
-static py_val set_attr(py_vm *vm, py_val self, const char *name)
-{
-    static const entry LIST[] = { { "IsLocationEmptyTG", set_is_empty }, { "GetName", set_name },
-                                  { "GetProximityManager", a_thing } };
-    return FIND(LIST);
-}
-static const py_type SET = { "SetClass", set_attr };
-
 /* While the script is only tried out there is no game: a ship nobody has, in the middle. */
-static ship *tried_ship(const bc_ship_class_t *cls)
+static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls)
 {
-    for (int i = 0; i < MANY_SHIPS; i++) {
-        ship *s = &g_m.ships[i];
-        if (s->state != FREE) continue;
-        *s = (ship){ .state = HERE, .id = i + 1, .slot = BC_BASE_SLOT, .species = cls->species_id,
-                     .radius = cls->radius };
-        return s;
-    }
-    return NULL;
+    bc_script_ship_t *s = bc_script_ship_new();
+    if (!s) return NULL;
+    s->id = (i32)(s - g_script_ships) + 1;
+    s->slot = BC_BASE_SLOT;
+    s->species = cls->species_id;
+    s->radius = cls->radius;
+    return s;
 }
 
 /* loadspacehelper.CreateShip(script, set, name, place, ...) */
@@ -300,75 +178,12 @@ FN(create_ship)
     int idx = 0;
     while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
-    if (!g_m.begun) return a_ship(vm, tried_ship(&g_registry.ships[idx]));
+    if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx]));
     const int slot = bc_server_ships_call(g_registry.ships[idx].species_id, name);
-    ship *s = slot >= 0 ? new_ship(slot) : NULL;
+    bc_script_ship_t *s = slot >= 0 ? new_ship(slot) : NULL;
     if (!s) return py_raise(vm, "RuntimeError", "there is no room for another ship");
     if (name[0]) snprintf(s->name, sizeof(s->name), "%s", name);
-    return a_ship(vm, s);
-}
-
-/* --- groups of ships, by name --- */
-
-static group *group_at(i32 id) { return &g_m.groups[id % MANY_GROUPS]; }
-static int in_group(const group *g, const char *name)
-{
-    for (int i = 0; i < g->count; i++) if (!strcmp(g->name[i], name)) return i;
-    return -1;
-}
-FN(new_group)
-{
-    IDLE;
-    if (g_m.group_count == MANY_GROUPS) return py_raise(vm, "MemoryError", "too many groups");
-    group_at(g_m.group_count)->count = 0;
-    return py_host_obj(vm, &GROUP, g_m.group_count++, 0);
-}
-FN(group_add)
-{
-    IDLE;
-    group *g = group_at(py_host_id(self));
-    const char *name = text(arg, n, 0);
-    if (in_group(g, name) >= 0) return py_none();
-    if (g->count == IN_GROUP) return py_raise(vm, "MemoryError", "too many names in a group");
-    snprintf(g->name[g->count++], NAME_ROOM, "%s", name);
-    return py_none();
-}
-FN(group_remove)
-{
-    IDLE;
-    group *g = group_at(py_host_id(self));
-    const int i = in_group(g, text(arg, n, 0));
-    if (i < 0) return py_none();
-    g->count--;
-    memmove(g->name[i], g->name[i + 1], (size_t)(g->count - i) * sizeof(g->name[0]));
-    return py_none();
-}
-FN(group_clear) { IDLE; group_at(py_host_id(self))->count = 0; return py_none(); }
-FN(group_has) { IDLE; return py_int(in_group(group_at(py_host_id(self)), text(arg, n, 0)) >= 0); }
-static py_val group_attr(py_vm *vm, py_val self, const char *name)
-{
-    static const entry LIST[] = { { "AddName", group_add }, { "RemoveName", group_remove },
-                                  { "RemoveAllNames", group_clear }, { "IsNameInGroup", group_has } };
-    return FIND(LIST);
-}
-static const py_type GROUP = { "ObjectGroup", group_attr };
-
-/* One a script names by where it is kept: what is there when it is looked at counts. */
-static py_val ref_attr(py_vm *vm, py_val self, const char *name) { (void)vm; (void)self; (void)name; return nothing(); }
-static const py_type GROUP_REF = { "ObjectGroup", ref_attr };
-FN(group_from_module)
-{
-    IDLE;
-    int i = 0;
-    while (i < g_m.ref_count && (strcmp(g_m.refs[i].module, text(arg, n, 0)) ||
-                                 strcmp(g_m.refs[i].name, text(arg, n, 1)))) i++;
-    if (i == MANY_REFS) return py_raise(vm, "MemoryError", "too many groups");
-    if (i == g_m.ref_count) {
-        snprintf(g_m.refs[i].module, PATH_ROOM, "%s", text(arg, n, 0));
-        snprintf(g_m.refs[i].name, NAME_ROOM, "%s", text(arg, n, 1));
-        g_m.ref_count++;
-    }
-    return py_host_obj(vm, &GROUP_REF, i, 0);
+    return bc_script_a_ship(vm, s);
 }
 
 /* AI.Compound.StarbaseAttack.CreateAI(ship, group): it fires at that group's ships. The
@@ -376,11 +191,10 @@ FN(group_from_module)
 FN(station_orders)
 {
     IDLE;
-    ship *s = n > 1 ? ship_of(vm, arg[0]) : NULL;
+    bc_script_ship_t *s = n > 1 ? bc_script_ship_of(vm, arg[0]) : NULL;
     if (!s) return n > 1 ? nothing() : py_raise(vm, "TypeError", "a ship and a group");
-    s->by_ref = py_host_type(arg[1]) == &GROUP_REF;
-    s->station = s->by_ref || py_host_type(arg[1]) == &GROUP;
-    s->at = s->station ? py_host_id(arg[1]) : 0;
+    s->station = bc_script_group_of(arg[1]) != NULL;
+    s->targets = arg[1];
     return a_thing(vm, self, arg, n);
 }
 
@@ -628,17 +442,17 @@ FN(game_ship)
 {
     IDLE;
     const i32 player = whole(arg, n, 0);
-    const ship *found = NULL;
+    const bc_script_ship_t *found = NULL;
     for (int i = 0; player && i < MANY_SHIPS; i++) {
-        const ship *s = &g_m.ships[i];
+        const bc_script_ship_t *s = &g_script_ships[i];
         if (s->player == player && (s->state == HERE || (s->state == BURNING && !found))) found = s;
     }
-    return a_ship(vm, found);
+    return bc_script_a_ship(vm, found);
 }
 FN(game_delete)
 {
     IDLE;
-    ship *s = n ? ship_of(vm, arg[0]) : NULL;
+    bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
     if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     if (g_m.begun && s->slot >= BC_BASE_SLOT) bc_server_ships_drop(s->slot);
     s->state = FREE;
@@ -678,8 +492,8 @@ static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
     snprintf(h->fn, sizeof(h->fn), "%s", fn);
     return true;
 }
-FN(mission_enemies) { IDLE; return py_host_obj(vm, &GROUP, 0, 0); }
-FN(mission_friends) { IDLE; return py_host_obj(vm, &GROUP, 1, 0); }
+FN(mission_enemies) { IDLE; return g_m.enemies; }
+FN(mission_friends) { IDLE; return g_m.friends; }
 FN(mission_script) { IDLE; return py_str(vm, g_m.module); }
 FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true) ? py_none() : nothing(); }
 FN(mission_next) { IDLE; g_m.next_wanted = true; return py_none(); }
@@ -711,7 +525,7 @@ static const event *event_of(py_vm *vm, py_val v)
     return NULL;
 }
 #define WITH_EVENT const event *e = event_of(vm, self); IDLE; if (!e) return nothing()
-FN(event_ship) { WITH_EVENT; return e->dest ? a_ship(vm, ship_by_id(e->dest)) : py_none(); }
+FN(event_ship) { WITH_EVENT; return e->dest ? bc_script_a_ship(vm, bc_script_ship_by_id(e->dest)) : py_none(); }
 FN(event_by) { WITH_EVENT; return py_int(e->by); }
 FN(event_player) { WITH_EVENT; return py_int(e->player); }
 FN(event_damage) { WITH_EVENT; return py_float(e->damage); }
@@ -845,8 +659,7 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         { "IsNull", is_null }, { "Mission_GetNextEventType", next_event },
         { "TGMessage_Create", new_message }, { "TGBufferStream", new_stream },
         { "TGString", new_text },
-        { "ObjectGroup", new_group }, { "ObjectGroupWithInfo", new_group },
-        { "ObjectGroup_FromModule", group_from_module }, { "Game_GetCurrentGame", get_game },
+        { "Game_GetCurrentGame", get_game },
         { "TopWindow_GetTopWindow", a_thing }, { "SortedRegionMenu_GetWarpButton", a_thing },
         { "STTargetMenu_GetTargetMenu", no_answer }, { "SubtitleAction_CreateC", a_thing },
     };
@@ -863,8 +676,9 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
     for (size_t i = 0; i < COUNT(MANAGERS); i++)
         if (!strcmp(MANAGERS[i], name)) return py_host_obj(vm, &MANAGER, 0, 0);
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
-    const py_val maths = bc_script_math(vm, name);
-    if (maths.kind) return maths;
+    py_val its = bc_script_math(vm, name);
+    if (!its.kind) its = bc_script_ship_app(vm, name);
+    if (its.kind) return its;
     if (begins(name, "ET_") && event_kind(name) > 0) return py_int(event_kind(name));
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
@@ -1051,6 +865,13 @@ static bool has_time(void)
 static const char *const FOR_THE_EYE[] = { "RebuildPlayerList", "RebuildInfoPane", "ResetLimitInfo",
                                            "RebuildShipSelectWindow", "UpdateStartButton" };
 
+static void held(py_vm *vm)
+{
+    py_hold(vm, g_m.enemies);
+    py_hold(vm, g_m.friends);
+    bc_script_ships_hold(vm);
+}
+
 static bool load(bool first, char *why, size_t room)
 {
     static const char *const NEEDED[] = { "Multiplayer.MissionShared", "Multiplayer.SpeciesToShip",
@@ -1069,7 +890,7 @@ static bool load(bool first, char *why, size_t room)
     g_m.dice = dice;
     memcpy(g_m.module, module, sizeof(module));
     memcpy(g_m.menus, menus, sizeof(menus));
-    g_m.group_count = 2;
+    bc_script_ships_clear(false);
     g_m.telling = -1;
     g_m.made = RING * 4;                            /* no number is one of an empty place */
     g_m.vm = py_new(&g_m.host);
@@ -1077,6 +898,9 @@ static bool load(bool first, char *why, size_t room)
         snprintf(why, room, "there is no memory for the scripts");
         return false;
     }
+    py_watch(g_m.vm, held, NULL);
+    g_m.enemies = bc_script_group(g_m.vm);
+    g_m.friends = bc_script_group(g_m.vm);
     bool good = our_modules() && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
     for (size_t i = 0; good && i < COUNT(NEEDED); i++) good = py_import(g_m.vm, NEEDED[i], &m);
     if (!good) {
@@ -1089,7 +913,7 @@ static bool load(bool first, char *why, size_t room)
     const char *mission = strrchr(g_m.module, '.');
     snprintf(build, sizeof(build), "Build%.60sMenus", mission ? mission + 1 : g_m.module);
     set_in(g_m.menus, build, py_native_named(g_m.vm, "of the menus", no_answer, py_none()));
-    set_in("Multiplayer.MissionShared", "g_pStartingSet", py_host_obj(g_m.vm, &SET, 0, 0));
+    set_in("Multiplayer.MissionShared", "g_pStartingSet", bc_script_the_set(g_m.vm));
     if (g_frag_limit > 0) set_in(g_m.menus, "g_iFragLimit", py_int(g_frag_limit));
     return true;
 }
@@ -1166,6 +990,7 @@ void bc_script_mission_renew(void)
         return;
     }
     g_m.on = g_m.begun = g_m.renewed = true;
+    bc_script_ships_clear(true);
     g_m.began = g_game_time;
     initialize();
     py_settle(g_m.vm);
@@ -1195,7 +1020,7 @@ void bc_script_mission_tick(void)
     g_m.tick_steps = 0;
     if (!g_game_ended) ring_timers(false);          /* the round is over: nothing more comes */
     for (int i = 0; i < MANY_SHIPS; i++) {
-        ship *s = &g_m.ships[i];
+        bc_script_ship_t *s = &g_script_ships[i];
         if (s->state != BURNING || s->burnt > g_game_time) continue;
         happens("ET_OBJECT_DESTROYED", about(s->id));
         s->state = FREE;
@@ -1256,7 +1081,7 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
 /* A hit is an event for the shields and one for the hull. */
 void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
 {
-    const ship *s = g_m.begun ? ship_in(slot) : NULL;
+    const bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (!s || !has_time()) return;
     event e = about(s->id);
     e.by = by;
@@ -1269,7 +1094,7 @@ void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
 
 void bc_script_mission_lost(i32 by, int slot, f32 burns)
 {
-    ship *s = g_m.begun ? ship_in(slot) : NULL;
+    bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (!s) return;
     s->state = BURNING;
     s->burnt = g_game_time + burns;
@@ -1281,25 +1106,17 @@ void bc_script_mission_lost(i32 by, int slot, f32 burns)
 
 void bc_script_mission_took_away(int slot)
 {
-    ship *s = g_m.begun ? ship_in(slot) : NULL;
+    bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (s) s->state = FREE;
 }
 
 int bc_script_mission_enemies(i32 id, i32 *out, int room)
 {
-    const ship *own = g_m.begun ? ship_by_id(id) : NULL;
+    const bc_script_ship_t *own = g_m.begun ? bc_script_ship_by_id(id) : NULL;
     int count = 0;
-    if (!own || !own->station) return 0;
-    const group *g = group_at(own->at);
-    if (own->by_ref) {
-        const group_ref *way = &g_m.refs[own->at];
-        py_val m, v;
-        if (!py_import(g_m.vm, way->module, &m) || !py_get(g_m.vm, m, way->name, &v) ||
-            py_host_type(v) != &GROUP) return 0;
-        g = group_at(py_host_id(v));
+    for (int i = 0; own && own->station && i < MANY_SHIPS && count < room; i++) {
+        const bc_script_ship_t *s = &g_script_ships[i];
+        if (s->state == HERE && s->id != id && bc_script_in_group(own->targets, s->name)) out[count++] = s->id;
     }
-    for (int i = 0; i < MANY_SHIPS && count < room; i++)
-        if (g_m.ships[i].state == HERE && g_m.ships[i].id != id && in_group(g, g_m.ships[i].name) >= 0)
-            out[count++] = g_m.ships[i].id;
     return count;
 }

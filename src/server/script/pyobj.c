@@ -778,6 +778,17 @@ const py_type *py_host_type(py_val v) { return v.kind == PY_HOST ? ((py_hostobj 
 i32 py_host_id(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->id : 0; }
 i32 py_host_more(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->more : 0; }
 const char *py_text(py_val v) { return v.kind == PY_STR ? STR(v)->s : ""; }
+void py_append(py_vm *vm, py_val list, py_val v) { if (list.kind == PY_LIST) pyi_add(vm, SEQ(list), v); }
+void py_cut(py_val list, int from)
+{
+    if (list.kind == PY_LIST && from >= 0 && from < SEQ(list)->n) SEQ(list)->n = from;
+}
+void py_cut_one(py_val list, int i)
+{
+    if (list.kind != PY_LIST || i < 0 || i >= SEQ(list)->n) return;
+    SEQ(list)->n--;
+    memmove(&SEQ(list)->v[i], &SEQ(list)->v[i + 1], (size_t)(SEQ(list)->n - i) * sizeof(py_val));
+}
 int py_len(py_val v) { return IS_SEQ(v) ? SEQ(v)->n : 0; }
 py_val py_at(py_val v, int i) { return i >= 0 && i < py_len(v) ? SEQ(v)->v[i] : NONE; }
 
