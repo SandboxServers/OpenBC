@@ -259,6 +259,16 @@ at start and every `check_hours` while nothing flies; one that changed is fetche
 disk without hard links is refused. Recordings are removed once the scheduler has them; a
 worker takes no more jobs while more than `max_results_gb` wait.
 
+**A drawn machine whose original server runs too fast.** `"server_pictures": 60` in
+`worker.json` has the original's server alone draw into nothing at 60 pictures a second in
+the machine's drawn flights (the worker reads it when it starts). On one laptop the server
+ran at 1,200 to 3,500 and shields often read high; held to 60 they did not. A flight's
+`run.json` says what was asked (`host pictures asked`) and what the server ran at
+(`pictures`, `server`); any drawn flight above 517 does not count and is flown again. The
+link was observed, not forced: the stand-in that holds a pace cannot run faster than about
+510. A qualifying run that stays above 517 in every try leaves the
+machine unjudged, its trust as it was.
+
 ## This PC as a worker
 
     python tools/farm/farm.py local --state S --dir W --gate <shared folder>

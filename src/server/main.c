@@ -983,12 +983,6 @@ int main(int argc, char **argv)
     }
 
     const bool no_list = !g_manifest_loaded && !g_no_checksum;
-    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
-        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
-        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
-        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
-        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* Load ship data registry for server-authoritative damage.
      * Accepts both a versioned directory (contains manifest.json) and a
@@ -1195,6 +1189,13 @@ int main(int argc, char **argv)
     if (captains > 0 && !system_given && bc_rotation_start())
         LOG_INFO("init", "The first map is drawn from the list: %d, %s", g_system_index,
                  g_info.system);
+    /* Here, so that it names the map that is played. */
+    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
+        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
+        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
+        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* What the mission is, by the data if that says so */
     char why[700];
@@ -1241,7 +1242,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (!bc_socket_open_at(&g_socket, bind_ip, port)) {
+    if (!bc_socket_open_server(&g_socket, bind_ip, port)) {
         LOG_ERROR("init", "Failed to bind port %u", port);
         bc_net_shutdown();
         bc_log_shutdown();

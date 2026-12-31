@@ -22,7 +22,7 @@ Field decode:
 | `00 00 B0 42` | position_x | 88.0 |
 | `00 00 84 C2` | position_y | -66.0 |
 | `00 00 92 C2` | position_z | -73.0 |
-| ... | orientation, speed, name, set, subsystems | (continues) |
+| ... | orientation, velocity, name, set, subsystems | (continues) |
 
 ### Example 2: Sovereign at position (38, -49, -35)
 
@@ -41,7 +41,7 @@ Field decode:
 | `00 00 18 42` | position_x | 38.0 |
 | `00 00 44 C2` | position_y | -49.0 |
 | `00 00 0C C2` | position_z | -35.0 |
-| ... | orientation, speed, name, set, subsystems | (continues) |
+| ... | orientation, velocity, name, set, subsystems | (continues) |
 
 Both examples: same player (slot 0), same team (2), same object ID base — but different ship species and spawn positions. This is consistent with a player changing ship selection (the second creation replaces the first).
 

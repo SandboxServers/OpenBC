@@ -1624,6 +1624,10 @@ def Act(pShip, sWhat, lArgs):
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"
+    if sWhat == "scores":               # the score list, as its key opens and shuts it
+        import Multiplayer.MissionMenusShared
+        Multiplayer.MissionMenusShared.DoScoreWindow()
+        return "done"
     if sWhat == "hull":                 # for a test that is to see a starbase die
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:

@@ -11,6 +11,11 @@
 /* Steps of a trace, as a part of the smallest side of a cell */
 #define STEP   0.5f
 
+/* The most steps one trace takes. A trace takes about twice the cells it crosses on the way,
+ * a few hundred for the ships in the data; this holds the work of a trace through any grid to
+ * a small fixed bound. Past it the trace stops and the shot is placed by the coarser means. */
+#define MOST_STEPS 16384
+
 static f32 axis(bc_vec3_t v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
 /* The number of the cell a point is in, or -1 outside the box. */
@@ -223,17 +228,21 @@ static f32 on_measured_hull(const bc_hull_shape_t *h, int cell, bc_vec3_t from,
     return met;
 }
 
-/* The first point of the hull on a line, as a part of the line. */
-static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool fill_gaps,
-                  f32 *at)
+/* The first point of the hull on a line, as a part of the line. BC_HULL_COARSE, with *at
+ * at the line's entry into the box, when the step budget runs out first (a very fine grid):
+ * the caller places the shot there rather than losing it, keeping a true miss a miss. */
+static bc_hull_hit_t trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way,
+                           bool fill_gaps, f32 *at)
 {
     f32 len = bc_vec3_len(way), first = 0.0f, last = 1.0f;
     if (!h->known || !(len > 0.0f) ||
-        !clip(h->low, h->high, from, way, &first, &last)) return false;
+        !clip(h->low, h->high, from, way, &first, &last)) return BC_HULL_MISS;
 
     bc_vec3_t size = cell_size(h);
     f32 step = fminf(size.x, fminf(size.y, size.z)) * STEP / len;
+    int steps = 0;
     for (f32 t = first; ; t += step) {
+        if (++steps > MOST_STEPS) { *at = first; return BC_HULL_COARSE; }
         if (t > last) t = last;
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
         if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {
@@ -241,20 +250,21 @@ static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool 
              * stretch the line meets the hull, so the stretch is followed. */
             *at = h->points > 0 ? on_measured_hull(h, cell, from, way, t, step)
                                 : follow_hull(h, cell, from, way, t, step);
-            return true;
+            return BC_HULL_HIT;
         }
-        if (t >= last || t + step <= t) return false;
+        if (t >= last || t + step <= t) return BC_HULL_MISS;
     }
 }
 
-bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
-                   bc_vec3_t *point)
+bc_hull_hit_t bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
+                            bc_vec3_t *point)
 {
     bc_vec3_t way = bc_vec3_sub(to, from);
     f32 t;
-    if (!trace(&cls->hull, from, way, false, &t)) return false;
+    bc_hull_hit_t hit = trace(&cls->hull, from, way, false, &t);
+    if (hit == BC_HULL_MISS) return BC_HULL_MISS;
     *point = bc_vec3_add(from, bc_vec3_scale(way, t));
-    return true;
+    return hit;
 }
 
 /* Is a point within the hull? The shape has holes, so it is asked whether the hull is
@@ -273,7 +283,7 @@ static bool within_hull(const bc_hull_shape_t *h, bc_vec3_t p)
         f32 up = 1.0f - (f32)(2 * i + 1) / (f32)LOOKS, turn = (f32)i * 2.3999632f;
         f32 flat = sqrtf(1.0f - up * up);
         bc_vec3_t way = { flat * cosf(turn) * far, flat * sinf(turn) * far, up * far };
-        if (trace(h, p, way, true, &at)) blocked++;
+        if (trace(h, p, way, true, &at) == BC_HULL_HIT) blocked++;
     }
     return blocked >= ENOUGH;
 }
@@ -302,12 +312,12 @@ static bool hull_inward(const bc_hull_shape_t *h, bc_vec3_t from, f32 off, f32 *
             at.x = -at.x;
             inward.x = -inward.x;
         }
-        if (!trace(h, at, inward, true, &t)) return false;
+        if (trace(h, at, inward, true, &t) != BC_HULL_HIT) return false;
         least = fminf(least, t);
         most = fmaxf(most, t);
     }
     return (most - least) * INWARD <= SETTLED &&
-           trace(h, from, bc_vec3_scale(from, -INWARD / off), true, found);
+           trace(h, from, bc_vec3_scale(from, -INWARD / off), true, found) == BC_HULL_HIT;
 }
 
 static void place_system(const bc_hull_shape_t *h, bc_subsystem_def_t *ss)

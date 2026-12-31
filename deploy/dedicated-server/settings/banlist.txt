@@ -1,0 +1,1 @@
+# One address or host name a line; see docs/reference/files-and-folders.md#ban-list

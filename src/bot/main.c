@@ -1074,6 +1074,8 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     snprintf(b->net.name, sizeof(b->net.name), "%s", was.name);
     b->net.answers = was.answers;
     b->net.game_dir = was.game_dir;
+    b->net.fix = was.fix;
+    b->net.has_fix = was.has_fix;
     b->net.from_ip = was.from_ip;
     b->net.password = was.password;
     b->net.capture = was.capture;
@@ -1200,6 +1202,9 @@ static void usage(void)
         "  --answers FILE       What to answer when the host checks our files\n"
         "                       (default manifests/vanilla-1.1-answers.txt)\n"
         "  --game-dir DIR       Hash this install's files instead\n"
+        "  --fix HOW            Asked about the host's own file for players: have (it has\n"
+        "                       it, the default), take (lacks it, takes it when sent) or\n"
+        "                       refuse (lacks it, leaves when sent)\n"
         "  --from ADDRESS       Own address of the first bot; the others use the ones\n"
         "                       after it. The original server takes one player from\n"
         "                       each address: on the same PC, use 127.0.0.2\n"
@@ -1257,7 +1262,7 @@ static const char *const OPTIONS[] = {
     "--telemetry-personal", "--join",
     "--orders", "--telemetry", "--telemetry-user", "--telemetry-run",
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
-    "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir",
+    "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir", "--fix",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
     "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
 };
@@ -1269,6 +1274,7 @@ int main(int argc, char **argv)
     const char *join = NULL, *from = NULL, *name = "Bot", *ship_list = "galaxy";
     const char *track = NULL, *capture = NULL, *game_dir = NULL, *log_file = NULL;
     const char *answers = "manifests/vanilla-1.1-answers.txt";
+    bot_fix_t fix = BOT_FIX_HAVE;
     const char *behaviors = "idle", *targets = "", *weapons = "all", *powers = "0";
     bc_vec3_t places[MAX_BOTS] = { { 30.0f, 0.0f, 0.0f } };
     int placed = 0;
@@ -1333,6 +1339,10 @@ int main(int argc, char **argv)
         else if (strcmp(opt, "--data") == 0) g_data = val;
         else if (strcmp(opt, "--answers") == 0) answers = val;
         else if (strcmp(opt, "--game-dir") == 0) game_dir = val;
+        else if (strcmp(opt, "--fix") == 0) {
+            ok = strcmp(val, "have") == 0 || strcmp(val, "take") == 0 || strcmp(val, "refuse") == 0;
+            fix = val[0] == 't' ? BOT_FIX_TAKE : val[0] == 'r' ? BOT_FIX_REFUSE : BOT_FIX_HAVE;
+        }
         else if (strcmp(opt, "--behavior") == 0) behaviors = val;
         else if (strcmp(opt, "--target") == 0) targets = val;
         else if (strcmp(opt, "--weapons") == 0) weapons = val;
@@ -1420,6 +1430,7 @@ int main(int argc, char **argv)
         else if (i == 0) snprintf(b->net.name, sizeof(b->net.name), "%s", name);
         else snprintf(b->net.name, sizeof(b->net.name), "%.24s%d", name, i + 1);
         b->net.answers = &g_answers;
+        b->net.fix = fix;
         b->team = b->deck_side = -1;
         if (g_captain) b->net.password = getenv("OPENBC_CAPTAIN_SECRET");
         b->net.game_dir = game_dir ? dir : NULL;
