@@ -289,6 +289,16 @@ def test_a_server_that_does_not_go_is_killed():
     assert program.how == "killed" and program.poll() is not None, program.how
 
 
+def test_our_server_is_told_on_its_console():
+    """Where no Ctrl+Break reaches it: its own shutdown command, typed into it."""
+    heard = "import sys; sys.exit(0 if sys.stdin.readline() == 'shutdown 0\\n' else 1)"
+    program = subprocess.Popen([sys.executable, "-c", heard], stdin=subprocess.PIPE)
+    program.console = True
+    stock_controls.end(program, 10)
+    assert program.how == "asked" and program.returncode == 0, (program.how,
+                                                                program.returncode)
+
+
 def test_captains_behind_a_launcher():
     server = [(2, 1, b"openbc-server.exe"), (3, 2, b"openbc-bot.exe")]
     other = [(8, 7, b"openbc-server.exe"), (9, 8, b"openbc-bot.exe")]
@@ -1653,6 +1663,7 @@ def checks(verdicts, by_scene):
     test_runs_are_compared_by_who_all_of_them_had()
     test_captains_behind_a_launcher()
     test_our_server_goes_when_asked()
+    test_our_server_is_told_on_its_console()
     test_a_server_that_waits_is_asked_again()
     test_a_server_that_does_not_go_is_killed()
     test_no_list_of_processes_is_no_freeze()

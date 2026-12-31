@@ -345,6 +345,9 @@ ASK_WAIT = 8
 # Then it is asked a second time, which leaves its players untold: by now their games are
 # closed and answer no goodbye, for which it would wait 15 s.
 ASK_AGAIN = 1.5
+# Where the Ctrl+Break does not reach it (under_wine), it is told on its console instead,
+# which can be said only once: long enough for the whole of the 15 s goodbye.
+CONSOLE_WAIT = 20
 
 
 def under_wine():
@@ -397,6 +400,26 @@ def ask(program, seconds, behind=None):
     return "killed"
 
 
+def console_reaches(exe):
+    """Whether this server is to be told to stop on its console: where no Ctrl+Break
+    reaches it, and only one that has --console, which it would else refuse."""
+    if not under_wine() or game_clock.SPEED != 1:   # behind the launcher the pipe is its
+        return False
+    with open(exe, "rb") as f:
+        return b"--console" in f.read()
+
+
+def tell_console(program, seconds=CONSOLE_WAIT):
+    """Our server's own "shutdown", as its owner would type it: "asked" if it went."""
+    try:
+        program.stdin.write(b"shutdown 0\n")
+        program.stdin.close()
+        program.wait(seconds)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return "killed"
+    return "asked"
+
+
 def start_program(command, name, **how):
     """Start one of our programs. Our server is asked to stop at the end, which takes a
     group of its own."""
@@ -412,7 +435,9 @@ def end(program, seconds=ASK_WAIT):
         program.how = program.stop(seconds)
         return
     launched = game_clock.SPEED != 1 and os.name == "nt"   # behind the launcher
-    if getattr(program, "asked_to_stop", False) and program.poll() is None:
+    if getattr(program, "console", False) and program.poll() is None:
+        program.how = tell_console(program)
+    elif getattr(program, "asked_to_stop", False) and program.poll() is None:
         behind = behind_launcher(program.pid) if launched else None
         if (behind or not launched) and not under_wine():
             program.how = ask(program, seconds, behind)
@@ -571,9 +596,13 @@ def run(a):
                     "OPENBC_FRAME_LOG", "OPENBC_GAME_MODEM")}
         if secret:
             own = dict(os.environ if own is None else own, **secret)
+        console = name == "openbc-server.exe" and console_reaches(exe)
+        if console:
+            options = [*options, "--console"]
         programs.append(start_program(start + [exe, *options], name, cwd=ROOT, env=own,
                                       stdout=out, stderr=subprocess.STDOUT,
-                                      stdin=subprocess.DEVNULL))
+                                      stdin=subprocess.PIPE if console else subprocess.DEVNULL))
+        programs[-1].console = console
         return programs[-1]
 
     def watch(seconds):
@@ -933,13 +962,20 @@ def run(a):
                 on = alpha.wait(lambda f, after=began: round_is_on(f, after), 120)
                 print(f"after {game_clock.now() - began:.1f} s")
                 answer = "on" if on else "never on"
-            elif words[0] == "host" and words[1] == "boot":     # host boot NAME
+            elif words[0] == "host" and words[1] == "boot":     # host boot NAME [pictured]
                 since = game_clock.now()
-                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:]))
+                asked = (host if a.server == "ours" else dedi).act(" ".join(words[1:3]))
                 booted = sides.pop(words[2].lower())
                 out = alpha.wait(lambda f: f[2] == "players" and float(f[1]) > since and
                                  words[2] not in f[3], 60)
-                watch(5)            # what the booted game says of it
+                if words[3:] == ["pictured"]:   # what its player reads, drawn flights
+                    booted.window.minimize = False
+                    booted.window.bring_up()
+                    for n in range(10):
+                        photograph(words[2], booted, f"booted{at:02d}-{n}")
+                        watch(1)
+                else:
+                    watch(5)        # what the booted game says of it
                 said = [" ".join(f[2:]) for f in list(booted.lines)
                         if f[2] in ("network", "told", "state") and float(f[1]) > since]
                 step["gone after"] = round(float(out[1]) - since, 1) if out else None
