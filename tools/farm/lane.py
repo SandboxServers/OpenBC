@@ -145,6 +145,15 @@ class SchedulerLane:
                 return False
         except (OSError, TypeError):
             return False
+        # and room on the host itself, for the session and for what it flies already
+        short = self.disk_short(worker, {"runner": "campaign", "scene": "campaign",
+                                         "server": "ours", "draw": False})
+        if short:
+            if worker not in self.disk_waits:
+                self.log(f"campaign for {worker} waits for disk: {short}")
+            self.disk_waits[worker] = f"waits for disk: {short}"
+            return False
+        self.disk_waits.pop(worker, None)
         ended = [r for r in self.queue.values()
                  if is_campaign(r) and r["worker"] == worker and r.get("ended")]
         last = max(ended, key=lambda r: r["ended"], default=None)
