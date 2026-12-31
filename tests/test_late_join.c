@@ -941,6 +941,89 @@ static void teams(void)
     g_frag_limit = 0;
 }
 
+/* A ship whose own game has lost its place (DIFF-32). */
+static void flier(void)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, 0x3fffffff, 1, 0);
+    p->has_ship = true;
+    g_team_mode = false;
+    g_game_ended = false;
+    g_player_deaths[1] = 0;
+    memset(g_damage_ledger, 0, sizeof(g_damage_ledger));
+    memset(g_gone_damage, 0, sizeof(g_gone_damage));
+}
+
+/* Its game says where it is, at a time: a number, or none. */
+static void says_place(f32 x, f32 when)
+{
+    u8 where[16];
+    bc_buffer_t b;
+    bc_buf_init(&b, where, sizeof(where));
+    bc_buf_write_f32(&b, x);
+    bc_buf_write_f32(&b, x);
+    bc_buf_write_f32(&b, x);
+    bc_buf_write_bit(&b, false);
+    u8 msg[64];
+    int len = bc_build_state_update(msg, sizeof(msg), g_peers.peers[1].ship.object_id,
+                                    when, 0x01, where, (int)b.pos);
+    g_game_time = when;
+    bc_handle_payload(1, msg, len);
+}
+
+/* Seconds of no number, one position each, from a time on. */
+static void says_nothing(f32 from, int seconds)
+{
+    for (int s = 0; s < seconds; s++) says_place(NAN, from + (f32)s);
+}
+
+TEST(a_ship_whose_place_stays_no_number_is_told_then_taken_and_counts_for_nobody)
+{
+    flier();
+    says_nothing(100.0f, 3);
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 0);
+    says_nothing(103.0f, 20);               /* told at 103; up to 122 */
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 1);
+    ASSERT_EQ_INT(told_of(2, BC_MSG_CHAT), 0);
+    ASSERT(g_peers.peers[1].has_ship);
+    says_place(NAN, 123.0f);
+    ASSERT(!g_peers.peers[1].has_ship);
+    ASSERT_EQ_INT(g_player_deaths[1], 0);
+    ASSERT_EQ_INT(told_of(2, BC_MSG_SCORE_CHANGE), 0);
+}
+
+TEST(a_ship_that_was_hit_is_lost_as_any_other)
+{
+    flier();
+    g_damage_ledger[1][2].hull_damage = 50.0f;
+    says_nothing(100.0f, 24);
+    ASSERT(!g_peers.peers[1].has_ship);
+    ASSERT_EQ_INT(g_player_deaths[1], 1);
+}
+
+TEST(a_place_that_comes_back_or_a_warp_keeps_the_ship)
+{
+    flier();
+    says_place(NAN, 100.0f);
+    says_place(5.0f, 101.0f);
+    says_place(NAN, 102.0f);
+    says_place(NAN, 104.5f);
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 0);      /* two since the good one */
+    says_nothing(105.0f, 5);
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 1);
+    says_place(5.0f, 115.0f);                       /* it has its place again */
+    says_nothing(116.0f, 20);                       /* told anew at 119 */
+    ASSERT(g_peers.peers[1].has_ship);
+    g_peers.peers[1].ship.place = BC_PLACE_WARPING;
+    says_nothing(137.0f, 40);
+    ASSERT(g_peers.peers[1].has_ship);
+}
+
 TEST(a_leavers_torpedo_scores_on_the_starbase)
 {
     ASSERT(mission5());
@@ -4304,6 +4387,9 @@ TEST_MAIN_BEGIN()
     RUN(a_newcomer_waits_for_the_seats_wreck);
     RUN(a_wreck_burning_as_the_clock_starts_over_still_burns_out);
     RUN(a_newcomer_who_leaves_while_waiting_is_forgotten);
+    RUN(a_ship_whose_place_stays_no_number_is_told_then_taken_and_counts_for_nobody);
+    RUN(a_ship_that_was_hit_is_lost_as_any_other);
+    RUN(a_place_that_comes_back_or_a_warp_keeps_the_ship);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);
     RUN(more_contributors_than_one_message_takes_are_all_told);
