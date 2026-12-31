@@ -1,4 +1,4 @@
-# RX-SET_PHASER_LEVEL: Passed on to the other players exactly as by the original.
+# RX-SET_PHASER_LEVEL: Passed on to the other player exactly as by the original. What a third player receives from the original is not compared.
 
 [All checks](../README.md) > [Reference dispatcher](../categories/reference-dispatcher.md) > RX-SET_PHASER_LEVEL
 

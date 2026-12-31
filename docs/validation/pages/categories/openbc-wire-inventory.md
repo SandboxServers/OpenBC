@@ -18,13 +18,13 @@
 | [TX-0x01](../checks/TX-0x01.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x07](../checks/TX-0x07.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x08](../checks/TX-0x08.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
-| [TX-0x11](../checks/TX-0x11.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
-| [TX-0x12](../checks/TX-0x12.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
+| [TX-0x11](../checks/TX-0x11.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
+| [TX-0x12](../checks/TX-0x12.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x17](../checks/TX-0x17.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x18](../checks/TX-0x18.md) | To renew | Measured: the messages of both servers compared | Players leaving are announced as by the original, after a fix to how ours wrote the name. |
 | [TX-0x19](../checks/TX-0x19.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
 | [TX-0x1A](../checks/TX-0x1A.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
-| [TX-0x1B](../checks/TX-0x1B.md) | To renew | Measured: the messages of both servers compared | Passed on to the other players exactly as by the original. |
+| [TX-0x1B](../checks/TX-0x1B.md) | To renew | Measured: the messages of both servers compared | Passed on to the other player exactly as by the original. What a third player receives from the original is not compared. |
 | [TX-0x1D](../checks/TX-0x1D.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x28](../checks/TX-0x28.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
