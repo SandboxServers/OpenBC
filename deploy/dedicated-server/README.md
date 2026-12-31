@@ -89,6 +89,9 @@ at a time (`OPENBC_RESTART_AFTER_HOURS`, `OPENBC_RESTART_LATEST_HOURS`):
 
     sh firewall.sh apply         # and `show`, `remove`
 
+**Not yet tried on a real host.** The rules have run only in a throwaway container with its own
+network namespaces (`test_firewall.sh`). Try them on a machine you can still reach another way.
+
 The rules let the containers answer players and reach the internet, and keep them away from the
 host and from private networks: a server that somebody broke into gets no further. `apply` also
 installs a unit that puts them back before Docker at every start of the host. Set in the
