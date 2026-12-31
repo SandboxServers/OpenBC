@@ -1,11 +1,11 @@
-# REPAIR-07: Slow repair of a damaged ship, its order and its gain, matches the original with drawn games.
+# REPAIR-07: Slow repair of a damaged ship gains health as on the original. The order of repair when one hit hurts several parts is not yet shown.
 
 [All checks](../README.md) > [Damage control](../categories/damage-control.md) > REPAIR-07
 
-> [!NOTE]
-> **Prefinal**: this check matches the original in paired games, and the result still holds. It is ready for the next release, which makes it final.
+> [!WARNING]
+> **In progress. This is not final.** Part of it is shown. Not final. What follows is the proof so far.
 
-**How it is known:** Measured in paired games.
+**How it is known:** Measured in paired games, not complete.
 
 ## What is checked
 
@@ -17,13 +17,13 @@
 
 **Undrawn, not proven the same as drawn:** 3 of the 9 runs listed here (scene repairslow) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Before bd6f8d6 the hull came before most systems in the list of repairs; nacelles could not be hurt before 6e85cbf. To do: repeat the shield scene's last minute, where ours recovered from 92.2 to 93.3 percent and the original ended at 91.4 to 92.2 farm 2026-12-29, scene repairslow 2, 3 pairs matched, parts to 1/255; undrawn only. Version 1 read health 1 s after an order, too soon on both servers. 31 December: scene repairslow 2 on main 846a6f8e, three drawn pairs (ours nd-4848200-*-repairslow flown with 846a6f8e, originals na-846a6f8-*) matched against three runs of the original; this answers the older to-do about the shield scene's last minute only as far as the scene goes (a hull alone and beside two systems, watched for a minute). Second reading (flight forensics, 31 December): the gain matches, but repairslow hurts its parts in their numbering order, so it cannot tell our old order rule from the original's; not closed. To do: scene repairagain (hit order differs, hull last; matched on bf0aa04a for REPAIR-01) in three drawn pairs on the frozen build. 31 December, the to-do done: scene repairagain on main 846a6f8e, three drawn pairs (ra-846a6f8-1 to 3), hit order different from numbering order, matched against three runs of the original.
+Before bd6f8d6 the hull came before most systems in the list of repairs; nacelles could not be hurt before 6e85cbf. To do: repeat the shield scene's last minute, where ours recovered from 92.2 to 93.3 percent and the original ended at 91.4 to 92.2 farm 2026-12-29, scene repairslow 2, 3 pairs matched, parts to 1/255; undrawn only. Version 1 read health 1 s after an order, too soon on both servers. 31 December: scene repairslow 2 on main 846a6f8e, three drawn pairs (ours nd-4848200-*-repairslow flown with 846a6f8e, originals na-846a6f8-*) matched against three runs of the original; this answers the older to-do about the shield scene's last minute only as far as the scene goes (a hull alone and beside two systems, watched for a minute). Second reading (flight forensics, 31 December): the gain matches, but repairslow hurts its parts in their numbering order, so it cannot tell our old order rule from the original's; not closed. To do: scene repairagain (hit order differs, hull last; matched on bf0aa04a for REPAIR-01) in three drawn pairs on the frozen build. 31 December, the to-do done: scene repairagain on main 846a6f8e, three drawn pairs (ra-846a6f8-1 to 3), hit order different from numbering order, matched against three runs of the original. Second reading (flight forensics, 31 December): does not stand. repairagain adds one part at a time, so old and new order rules give the same list, and no crew frees in it. To do: scene repairs 6 (one hit, more parts than crews, watched until a crew frees), three drawn pairs.
 
-**Finding:** checked
+**Finding:** fixed
 
 **Note:** Astra's review of 6683ce6
 
-**Fixed or seen in:** 846a6f8e
+**Fixed or seen in:** bd6f8d6
 
 ## Paired runs
 
