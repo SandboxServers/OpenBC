@@ -62,7 +62,7 @@ static void clear_slot_score_state(int slot)
     g_player_deaths[slot] = 0;
     g_player_teams[slot] = BC_TEAM_NONE;
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
-    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
+    for (int t = 0; t < bc_ship_slots(); t++) {
         g_damage_ledger[t][slot].shield_damage = 0.0f;
         g_damage_ledger[t][slot].hull_damage = 0.0f;
     }
@@ -645,7 +645,7 @@ static bool send_torpedo(int peer_slot, const bc_torpedo_t *t, i32 id, const cha
         .system = t->system, .system_len = t->system_len,
         .shooter_ship = t->shooter_ship, .target = t->target_id,
         .shooter_number = t->shooter_number, .aim = t->aim, .name = name };
-    for (int s = 1; s < BC_SHIP_SLOTS; s++) {
+    for (int s = 1; s < bc_ship_slots(); s++) {
         const bc_peer_t *p = &g_peers.peers[s];
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);
         if (cls && p->has_ship && p->ship.object_id == t->target_id)
@@ -970,7 +970,7 @@ static void send_torpedoes(int peer_slot)
 
 static void send_holes(int peer_slot)
 {
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (i == peer_slot || p->state < PEER_IN_GAME || !p->has_ship || !p->ship.alive)
             continue;
@@ -1065,7 +1065,7 @@ void bc_send_late_join_state(int peer_slot, bool listed)
     }
 
     /* Forward cached ObjCreateTeam for every already-spawned ship */
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; i < bc_ship_slots(); i++) {
         if (i == peer_slot) continue;
         bc_peer_t *other = &g_peers.peers[i];
         if (other->state >= PEER_IN_GAME && other->has_ship && other->spawn_len > 0) {
@@ -1261,7 +1261,7 @@ void bc_handle_peer_disconnect(int slot, bool timed_out)
                           bc_is_valid_player_id(number);
     memset(g_damage_ledger[slot], 0, sizeof(g_damage_ledger[slot]));
     memset(g_gone_damage[slot], 0, sizeof(g_gone_damage[slot]));
-    for (int t = 0; t < BC_SHIP_SLOTS; t++) {
+    for (int t = 0; t < bc_ship_slots(); t++) {
         if (numbered && t != slot)
             g_gone_damage[t][number] += g_damage_ledger[t][slot].shield_damage +
                                         g_damage_ledger[t][slot].hull_damage;
@@ -1466,7 +1466,7 @@ void bc_handle_connect_as(const bc_addr_t *from, u32 key, bool captain)
     clear_slot_score_state(slot);
     const u8 player_id = (u8)bc_player_id_take(&g_player_ids, slot, bc_ms_now());
     g_gone_scores[player_id].listed = false;    /* the number is somebody else's now */
-    for (int t = 0; t < BC_SHIP_SLOTS; t++) g_gone_damage[t][player_id] = 0.0f;
+    for (int t = 0; t < bc_ship_slots(); t++) g_gone_damage[t][player_id] = 0.0f;
     g_peers.peers[slot].last_recv_time = bc_ms_now();
     g_peers.peers[slot].connect_time = bc_ms_now();
     g_peers.peers[slot].connect_key = key;

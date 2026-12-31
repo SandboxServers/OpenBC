@@ -227,6 +227,14 @@ def link_faults(a):
     return faults
 
 
+def mod_scripts(a):
+    """In a mod's flight: the game folder whose weapon scripts our server runs, checked as
+    for any owner. None for a build from before it could, which has no list of them."""
+    known = os.path.join(a.bin, "manifests", "known-scripts.txt")
+    return os.path.join(a.lab, "client2") if os.environ.get("OPENBC_MOD") and \
+        os.path.isfile(known) else None
+
+
 def facts(a, data):
     """What a line in runs.csv needs to know about a run."""
     helper = "none"
@@ -243,6 +251,7 @@ def facts(a, data):
     return {**({"capture": True} if stock_lab.capturing(a.launcher) else {}),
             **({"server system": "linux"} if native else {}),
             **({"mod": os.environ["OPENBC_MOD"]} if os.environ.get("OPENBC_MOD") else {}),
+            **({"scripts": bool(mod_scripts(a))} if ours and os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
@@ -574,8 +583,9 @@ def run(a):
     os.environ.pop("OPENBC_GAME_SEARCH", None)
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
-    # the way through the menus takes longer, and so does a wait for the next round
-    patience = setup.get("patience", 90 if menus else 40)
+    # The way through the menus takes longer, and so does a wait for the next round, and a
+    # large mod that reads all its scripts again after a file was sent (20 s, Orion Delta).
+    patience = setup.get("patience", 90 if menus or setup.get("torpedo_fix") else 40)
     stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
@@ -753,6 +763,7 @@ def run(a):
                         # a mod's data brings the list of its files (tools/mod_data.py)
                         *(["--manifest", os.path.join(data, "hashes.json")]
                           if os.path.isfile(os.path.join(data, "hashes.json")) else []),
+                        *(["--scripts", mod_scripts(a)] if mod_scripts(a) else []),
                         "--log-file", path(f"server{again}.log"), "--track", path(f"server{again}.tsv"), "-v",
                         "--record", path(f"sent{again}.tsv"), "--system", str(system),
                         *(["--lab-orders", path("host.orders")] if host_orders else []),

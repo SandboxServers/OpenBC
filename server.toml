@@ -50,7 +50,7 @@ torpedo_fix       = false          # Offer players a fix for the crash in long b
 [data]
 registry  = ""                     # Ship data directory; empty = auto-detect from data/
 manifest  = ""                     # Hash manifest JSON; empty = auto-detect from manifests/
-scripts   = ""                     # Folder of a modded game: its weapons' scripts are checked, none is run yet
+scripts   = ""                     # Folder of a modded game: its weapons' own scripts are run, if they are known
 allow_unknown_scripts = false      # true: also scripts not in manifests/known-scripts.txt
 # mod_packs = []                   # Not used yet
 

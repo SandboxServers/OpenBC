@@ -2354,6 +2354,22 @@ def campaign_state(tmp):
     return state
 
 
+def test_the_list_of_known_scripts_goes_along():
+    """Without it a mod's flight would run none of the mod's scripts."""
+    known = "manifests/known-scripts.txt"
+    assert known in farm.tools_files(farm.ROOT)
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, "manifests"))
+        for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
+                     "openbc-bot.exe"):
+            with open(os.path.join(tmp, name), "wb") as f:
+                f.write(b"x")
+        assert known not in farm.programs_files(tmp)        # a build from before it
+        with open(os.path.join(tmp, known), "wb") as f:
+            f.write(b"x")
+        assert known in farm.programs_files(tmp)
+
+
 def test_campaign_scheduler():
     """One session a host, numbered from the host's own count; silence does not move it."""
     with tempfile.TemporaryDirectory() as tmp:

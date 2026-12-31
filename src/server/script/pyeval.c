@@ -853,7 +853,10 @@ py_val pyi_eval(py_vm *vm, py_code *c, py_dict *globals, py_dict *locals,
     /* As in Python 1.5, what a function caught is what its bare raise means, also after
      * the except; when it returns, its caller's is that again. */
     const py_val caught = vm->caught, caught_value = vm->caught_value;
+    py_dict *const callers = vm->globals;
+    vm->globals = globals;
     py_val r = run(vm, c, globals, locals, fast);
+    vm->globals = callers;
     vm->caught = caught;
     vm->caught_value = caught_value;
     vm->depth--;

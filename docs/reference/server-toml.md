@@ -63,8 +63,8 @@
 |---|---|---|---|---|
 | `registry` | `""` | path | [Ship data](ship-data.md) folder or file. Empty means the one in `data/`. | `--data` |
 | `manifest` | `""` | path | Manifest of the game files players must have. Empty means the one in `manifests/`. | `--manifest` |
-| `scripts` | `""` | path | Folder of a modded game: the scripts of its weapons are checked at the start. None is run yet. | `--scripts` |
-| `allow_unknown_scripts` | `false` | true or false | Also takes scripts that aren't on the list of known ones. | `--allow-unknown-scripts` |
+| `scripts` | `""` | path | Folder of a modded game: the scripts of its weapons are run, but only known content in its known place. Otherwise the server doesn't start and names the file. Experimental. | `--scripts` |
+| `allow_unknown_scripts` | `false` | true or false | Also takes scripts that aren't on the list of known ones, or lie elsewhere than it says. | `--allow-unknown-scripts` |
 | `mod_packs` | `[]` | list of paths, up to 8 | Not used yet. | none |
 
 ## `[gamespy]`

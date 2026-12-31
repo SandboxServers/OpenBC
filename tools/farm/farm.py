@@ -103,13 +103,15 @@ def tools_files(root):
     return under(root, "tools/*.py", "tools/stock_pilot/Local.py",
                  "docs/validation/scenes.json", "docs/validation/speed-limits.json",
                  "manifests/vanilla-1.1-answers.txt", "manifests/vanilla-1.1.json",
+                 "manifests/known-scripts.txt",     # a server is started from here
                  "data/vanilla-1.1/**")
 
 
 def programs_files(folder, need=("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
                                 "openbc-bot.exe")):
-    out = under(folder, "*.exe", "*.dll", "data/**", "commit.txt",    # what it was built from
-                "openbc-server", "openbc-bot")   # the Linux ones, see native_server.py
+    out = under(folder, "*.exe", "*.dll", "data/**", "commit.txt",  # what it was built from
+                "manifests/known-scripts.txt",      # and a mod's it may run
+                "openbc-server", "openbc-bot")      # the Linux ones, see native_server.py
     for name in need:
         if name not in out:
             raise ValueError(f"{folder} has no {name}")

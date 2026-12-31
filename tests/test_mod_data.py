@@ -19,7 +19,7 @@ LOAD = ('\tprop = App.g_kModelPropertyManager.FindByName("%s", '
         '\tif (prop != None):\n\t\tpObj.AddToSet("Scene Root", prop)\n')
 
 
-def ship_file(hull, before=""):
+def ship_file(hull, before="", species="305"):
     """A ship with a gun in each of two systems whose names end alike. One name of a
     variable is used twice, and what is no system stands between the systems."""
     made = f"""import App
@@ -27,6 +27,9 @@ import GlobalPropertyTemplates
 {before}Hull = App.HullProperty_Create("Hull")
 Hull.SetMaxCondition({hull}.000000)
 Hull.SetPosition(0.0, 3.0, 4.0)
+Kind = App.ShipProperty_Create("Kind")
+Kind.SetStationary({int(hull == 900)})
+Kind.SetSpecies({species})
 App.g_kModelPropertyManager.RegisterLocalTemplate(Hull)
 Marker = App.PositionOrientationProperty_Create("Marker")
 SmallGuns = App.WeaponSystemProperty_Create("Small Guns")
@@ -52,7 +55,7 @@ Tubes.SetMaxTorpedoes(1, 5)
 Tubes.SetTorpedoScript(1, "Tactical.Projectiles.Lost")
 """
     return made + "def LoadPropertySet(pObj):\n\t\"Text.\"\n" + "".join(
-        LOAD % name for name in ("Hull", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
+        LOAD % name for name in ("Hull", "Kind", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
                                  "Tubes"))
 
 
@@ -154,6 +157,7 @@ WRITTEN = {
     "Choices.py": 'sBase = "T"\nsOther = "X"\n',
     "Multiplayer/SpeciesToShip.py": '''import App
 UNKNOWN = 0
+TOWER = 419
 MAX_FLYABLE_SHIPS = 3
 kSpeciesTuple = ((None, 0, "Neutral", 0), ("Heron", App.SPECIES_X, "Blue", 1),
 	("Absent", 2, "Red", 1), ("Copycat", 3, "Red", 1), ("Tower", 4, "Red", 1))
@@ -175,7 +179,9 @@ kSpeciesTuple = ((0, None), (PEBBLE, "Pebble"), (DART, "Dart"), (WISP, "Wisp"))
     "ships/Hardpoints/HeronHP.py": ship_file(500),
     "ships/Hardpoints/copycathp.py": ship_file(
         1, 'if not "x" in dir(App):\n\tParentModule = __import__("ships.Hardpoints.heronhp")\n'),
-    "ships/Hardpoints/towerhp.py": ship_file(900),
+    "ships/Hardpoints/towerhp.py": ship_file(
+        900, "Path = \"Multiplayer.SpeciesToShip\"\nThere = __import__(Path)\n"
+        "Species = There.TOWER\n", "Species"),
     "Tactical/Projectiles/Pebble.py": projectile("50.0", "PEBBLE"),
     "Tactical/Projectiles/Dart.py": projectile("5.0", "DART"),
     "Tactical/Projectiles/Wisp.py": projectile("App.Luck()", "WISP"),
@@ -281,6 +287,9 @@ def test_a_list_written_out():
     assert (heron["species_id"], heron["faction"], heron["hull_hp"]) == (1, "Blue", 500.0)
     assert tower["species_id"] == 4 and tower["flyable"] is False and "flyable" not in heron
     assert "data_checksum" not in heron and "radius" not in heron
+    # What the game's scripts ask a ship for: a number, or its name in the mod's own list.
+    assert heron["species"] == 305 and "stationary" not in heron
+    assert tower["species"] == 419 and tower["stationary"] is True
     # Slot 1 has a projectile that is not there.
     assert heron["torpedo_types"] == [1, 0] and heron["torpedo_store"] == [30, 5]
     assert heron["pulses_single"] and not heron["phasers_single"]
@@ -440,6 +449,17 @@ def test_a_map_is_read():
     # The first two numbers of the game's generator from the seed 7.
     assert [first["position"][1], second["position"][1]] == [61 % 50, 17422 % 50], ring
     assert "1 Menu: left out what the host puts there as ships: 1 Buoy" in report
+    # A host may reckon with a ship's own figures, but nothing is placed by them.
+    at, call = "Systems/Ring/Ring_S.py", 'loadspacehelper.CreateShip("Buoy", pSet, "Buoy 1", "")'
+    assert WRITTEN[at].count(f"\t{call}\n") == 1
+    for more, there in (("\tb.Hurt(b.GetHull().GetMost() * 0.8 + 1)\n", True),
+                        ("\tp = App.Planet_Create(9.0, 'a.nif')\n\tpSet.AddObjectToSet(p, 'Odd')\n"
+                         "\tp.SetTranslateXYZ(b.GetHull().GetMost() * 0.8, 0.0, 0.0)\n", False),
+                        ("\tp = App.Planet_Create(b.GetSize() * 2.0, 'a.nif')\n"
+                         "\tpSet.AddObjectToSet(p, 'Odd')\n", False)):
+        report, found = made({**WRITTEN, at: WRITTEN[at].replace(f"\t{call}\n",
+                                                                 f"\tb = {call}\n{more}")})
+        assert ("maps/system-1.json" in found) is there, (more, report)
 
 
 def test_a_map_has_the_name_the_game_gives_it():
@@ -455,6 +475,25 @@ def test_a_map_has_the_name_the_game_gives_it():
                                  (ring("R\xe9ng"), "more than plain letters"),
                                  (ring(more=planets % 254), "257 planets, suns and asteroids")):
         assert "maps/system-1.json" not in found and why in report, (why, report)
+
+
+def test_the_places_one_warps_to_are_read():
+    menu, ring = WRITTEN["Systems/Menu/Menu.py"], WRITTEN["Systems/Ring/Ring.py"]
+    assert menu.count('"Systems.Ring.Far"') == 1
+    menu = menu.replace('"Systems.Ring.Far"', '"Systems.Ring.Far", "Systems.Ring.Gone", '
+                                              '"Systems.Ring.Ring", "Systems.Ring.Farther"')
+    far = ring.replace('"Ring"', '"%s"').replace("Ring_S.Initialize", "None and Ring_S.Initialize")
+    files = {**WRITTEN, "Systems/Menu/Menu.py": menu, "Systems/Ring/Far.py": far.replace("%s", "Far"),
+             "Systems/Ring/Farther.py": far.replace("%s", "Farther")}
+    report, found = made(files)
+    # The one that is not there leaves no gap: the server stops at the first missing number.
+    assert [found[f"maps/system-1{n}.json"]["name"] for n in ("", "-1", "-2")] == [
+        "Ring", "Far", "Farther"]
+    assert "maps/system-1-3.json" not in found and "place 1 Menu, Gone: " in report, report
+    assert "maps: 1 of 1" in report, report
+    # Two places of one name are one to the server.
+    report, found = made({**files, "Systems/Ring/Farther.py": far.replace("%s", "Far")})
+    assert "maps/system-1-2.json" not in found and "has its name" in report
 
 
 def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
@@ -473,6 +512,16 @@ def test_whatever_goes_wrong_in_a_compiled_file_leaves_it_unread():
             finally:
                 script_reader.pyc15.source = source
             assert said.startswith("Odd.pyc cannot be read"), said
+
+
+def test_of_two_with_one_name_the_later_holds():
+    at = "ships/Hardpoints/HeronHP.py"
+    first = ('Gun = App.PulseWeaponProperty_Create("Cannon")\nGun.SetMaxDamage(-7.0)\n'
+             'Gun.SetPosition(9.0, 9.0, 9.0)\n')
+    kept = made({**WRITTEN})[1]["ships/heron/subsystems.json"]
+    report, found = made({**WRITTEN, at: WRITTEN[at].replace("Hull = App.", first + "Hull = App.", 1)})
+    assert found["ships/heron/subsystems.json"] == kept, found["ships/heron/subsystems.json"]
+    assert "'Cannon' is in its file more than once; the game keeps the last" in report
 
 
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
@@ -517,6 +566,27 @@ def test_a_list_from_folders():
     _, found = made(FOLDERS, "Multiplayer.Episode.Mission2.Mission2")
     assert found["ships/heron/ship.json"]["species_id"] == 1
     assert found["manifest.json"]["ships"] == ["heron"]
+
+
+def test_what_the_menu_offers():
+    def menu(files):
+        report, found = made(files)
+        return report, {n: found[f"ships/{n}/ship.json"].get("in_menu", True)
+                        for n in found["manifest.json"]["ships"]}
+
+    # The menu ends before the highest number, as the original's: Tower is 4.
+    for most, offered in ((4, False), (5, True)):
+        script = WRITTEN["Multiplayer/SpeciesToShip.py"].replace("SHIPS = 3", f"SHIPS = {most}")
+        files = {**WRITTEN, "Multiplayer/SpeciesToShip.py": script}
+        assert menu(files)[1] == {"heron": True, "tower": offered}
+    script = "Custom/Bedrock/MultiplayerExclusions.py"
+    assert menu(FOLDERS)[1] == {"tower": True, "heron": True}
+    report, offered = menu({**FOLDERS, script: 'ExcludedShips = ["Decoy", "Tower"]\n'})
+    assert offered == {"tower": False, "heron": True} and "not offered" not in report
+    for unreadable in ("ExcludedShips = 3\n", "import App\nExcludedShips = App.Ask()\n", "x = 1\n"):
+        report, offered = menu({**FOLDERS, script: unreadable})
+        assert offered == {"tower": True, "heron": True}
+        assert "list of ships that are not offered cannot be read" in report
 
 
 def test_it_stops_where_it_does_not_know_how_the_mod_counts():

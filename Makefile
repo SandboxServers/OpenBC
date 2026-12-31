@@ -72,7 +72,7 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c \
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
@@ -342,9 +342,14 @@ $(BUILD)/tests/test_telemetry_wire$(EXE): tests/test_telemetry_wire.c $(TICKS)/n
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
-$(BUILD)/tests/test_telemetry_ticks$(EXE): tests/test_telemetry_ticks.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(TICKS)/net.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
+$(BUILD)/tests/test_telemetry_ticks$(EXE) $(BUILD)/tests/test_stock_wire$(EXE): $(BUILD)/tests/%$(EXE): tests/%.c $(TICKS)/main.o $(TICKS)/log.o $(TICKS)/telemetry.o $(TICKS)/net.o $(filter-out %/src/server/log.o %/telemetry/telemetry.o %/network/net.o,$(LIB_OBJ)) $(filter-out $(BUILD)/src/server/main.o $(BUILD)/src/server/log.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS) $(TIMER_LIBS)
+
+# What scripts see of the game: the test takes that file in itself, to have it compile them.
+$(BUILD)/tests/test_script_game$(EXE): tests/test_script_game.c tests/script_compiler.c tests/script_compiler.h src/server/server_script_game.c $(LIB_OBJ) $(filter-out %/main.o %/server_script_game.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_game.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The script runner stands by itself.
 $(BUILD)/tests/test_script$(EXE): tests/test_script.c tests/script_compiler.c tests/script_compiler.h tests/script_maker.c tests/script_maker.h $(SCRIPT_OBJ)

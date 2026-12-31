@@ -93,7 +93,7 @@ static void tell_process(void)
 
 void bc_stel_connect(int slot)
 {
-    if (slot < 0 || slot >= BC_SHIP_SLOTS) return;
+    if (slot < 0 || slot >= bc_ship_slots()) return;
     g_conn_of[slot] = ++g_conns;
     if (!bc_tel_on) return;
     u64 trace;
@@ -103,7 +103,7 @@ void bc_stel_connect(int slot)
 
 u32 bc_stel_conn(int slot)
 {
-    return slot >= 0 && slot < BC_SHIP_SLOTS ? g_conn_of[slot] : 0;
+    return slot >= 0 && slot < bc_ship_slots() ? g_conn_of[slot] : 0;
 }
 
 void bc_stel_packet_in(int slot, const bc_addr_t *from, const bc_packet_t *pkt, int len)
@@ -163,7 +163,7 @@ static void tell_told(int slot, const u8 *payload, int len)
     u32 id = (u32)payload[at] | (u32)payload[at + 1] << 8 |
              (u32)payload[at + 2] << 16 | (u32)payload[at + 3] << 24;
     int owner = -1;
-    for (int i = 0; i < BC_SHIP_SLOTS && owner < 0; i++)
+    for (int i = 0; i < bc_ship_slots() && owner < 0; i++)
         if ((u32)g_peers.peers[i].ship.object_id == id) owner = i;
     const char *why = g_why ? g_why : "relayed or made";
     bool gone = payload[0] == BC_OP_DESTROY_OBJ;
@@ -291,7 +291,7 @@ void bc_stel_tick_end(u32 took_us, u32 gap_us, u32 log_us, u32 cpu_us)
     bc_tel_field_t f[PARTS + 12];
     int n = 0;
     int players = 0, ships = 0, waiting = 0, waiting_bytes = 0;
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (p->has_ship) ships++;
         if (i >= BC_MAX_PLAYERS || p->state == PEER_EMPTY) continue;
@@ -375,7 +375,7 @@ static void tell_ship(int slot, const bc_ship_state_t *s, const bc_ship_class_t 
 void bc_stel_ships(void)
 {
     if (!bc_tel_on || !g_registry_loaded) return;
-    for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+    for (int i = 1; i < bc_ship_slots(); i++) {
         const bc_peer_t *p = &g_peers.peers[i];
         if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
         const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, p->class_index);

@@ -21,9 +21,12 @@ typedef struct {
     u8 dir;
 } guest_t;
 
-/* Everything both guests were sent, in order: [guest][length:2][bytes] */
+/* Everything the guests were sent, in order: [guest][length:2][bytes] */
+#ifndef HEARD_BYTES
+#  define HEARD_BYTES (256 * 1024)
+#endif
 typedef struct {
-    u8  data[256 * 1024];
+    u8  data[HEARD_BYTES];
     int len, packets;
 } heard_t;
 

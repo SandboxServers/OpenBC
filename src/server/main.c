@@ -225,8 +225,8 @@ static void usage(const char *prog)
         "  --data <path>      Ship data registry versioned directory\n"
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
-        "  --scripts <path>   Folder of a modded game: check its weapons' scripts. None\n"
-        "                     of them is run yet\n"
+        "  --scripts <path>   Folder of a modded game: what its weapons' own scripts do to\n"
+        "                     a ship counts, its shields and its systems\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
@@ -1625,7 +1625,7 @@ int main(int argc, char **argv)
             if (g_registry_loaded) {
 
                 bc_wrecks_burn_out(dt);
-                for (int i = 1; i < BC_SHIP_SLOTS; i++) {
+                for (int i = 1; i < bc_ship_slots(); i++) {
                     bc_peer_t *p = &g_peers.peers[i];
                     if (!p->has_ship && p->ship.dying_time <= 0.0f) continue;
 

@@ -33,6 +33,7 @@ FILES = {
     'src/server/shot_record.c': [NOTHING],      # our own counting; the original has none
     'src/server/server_rotation.c': [NOTHING],  # only with --maps, but for bc_rotation_name_map
     'src/server/server_scripts.c': [NOTHING],   # only with --scripts
+    'src/server/server_script_game.c': [NOTHING],       # the same
     'src/server/server_captains.c': [NOTHING],  # only with --captains; what they do is the bot's
     'src/server/server_tel.c': [NOTHING],       # telemetry: told, never asked
     'src/shared/telemetry/*': [NOTHING],
@@ -129,7 +130,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'.*cloak.*', 'cloak'),
     (r'.*tractor.*', 'tractor'),
     (r'.*repair.*', 'repair'),
-    (r'generate_damage_events|total_shields', 'damage repair messages'),
+    (r'generate_damage_events|(bc_)?announce_damage|total_shields', 'damage repair messages'),
     (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'

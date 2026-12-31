@@ -268,6 +268,193 @@
       {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
     ]
   }],
+  "allsides": [{
+    "version": 1,
+    "about": "A Cube of a modded game fires its one torpedo three times at a Galaxy that sits still: what each side of the shields loses in the game of the one who fires, of the one who is hit and on the server. The mod's script for a hit takes from all six sides, but the shot is told to the others under the number of another weapon. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 42, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 8, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }],
+  "allsidesdown": [{
+    "version": 1,
+    "about": "As allsides, with the shields of the Galaxy switched off: the torpedo hits the hull, and the mod's other script is called. What the sides still held shows when the shields go up again. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 42, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "alert 2", "watch": 12, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]}
+    ]
+  }],
+  "breenhit": [{
+    "version": 1,
+    "about": "As allsides with the torpedo of a Breen ship: its script puts out all six sides of the shields and halves the reactor. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 36, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 8, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }],
+  "breendown": [{
+    "version": 1,
+    "about": "As breenhit, with the shields of the Galaxy switched off: the torpedo hits the hull. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 36, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "alert 2", "watch": 12, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]}
+    ]
+  }],
+  "krenimhit": [{
+    "version": 1,
+    "about": "As allsides with the torpedo of a Krenim warship: its script takes from the hull, through the shields. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 57, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 8, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }],
+  "krenimdown": [{
+    "version": 1,
+    "about": "As krenimhit, with the shields of the Galaxy switched off: the torpedo hits the hull. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 16, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 57, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "alert 0", "watch": 5, "answer": "done", "look": "gear", "events": ["Alpha alert=0"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 3, "answer": "done", "look": "hurt", "events": []},
+      {"do": "alert 2", "watch": 12, "answer": "done", "look": "gear hurt", "events": ["Alpha alert=2"]}
+    ]
+  }],
+  "krenimlast": [{
+    "version": 1,
+    "about": "A Krenim warship fires at a Sabre until its script has taken the whole hull through the shields, and goes on. What becomes of a ship without a hull, and who gets the kill when the shields go off and the next torpedo hits. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 1, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 57, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 3, "answer": "done", "look": "gear hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 150, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 45, "answer": "waited", "look": "hurt lost scores", "events": []},
+      {"do": "alert 0", "watch": 45, "answer": "done", "look": "gear hurt lost scores", "events": ["Alpha alert=0"]},
+      {"do": "beta fire secondary 0", "watch": 8, "answer": "done", "look": "hurt lost scores", "events": []}
+    ]
+  }],
+  "outpost": [{
+    "version": 1,
+    "about": "The map Vesuvi of a modded game, whose script puts an outpost there: which ships the first player sees, and one who comes later, and what the outpost takes. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 16, "Alpha": {"apart": 10, "ship": 16}, "Beta": {"apart": 10, "ship": 16}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "do hold", "watch": 20, "answer": "ordered", "look": "gear lost players", "events": []},
+      {"do": "join Beta", "watch": 20, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "restart", "watch": 25, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]}
+    ]
+  }],
+  "allsidesfight": [{
+    "version": 1,
+    "about": "As allsides, at a Sovereign that flies in a circle and fires its phasers at the Cube. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 17, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 42, "at": "0 -40 0", "team": 0, "often": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 10, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "beta target Alpha", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fly 30", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "turn 0 0 60", "watch": 3, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 30, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "wait", "watch": 25, "answer": "waited", "look": "hurt", "events": []},
+      {"do": "beta fire secondary 0", "watch": 1, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 0", "watch": 5, "answer": "done", "look": "hurt", "events": []}
+    ]
+  }],
+  "borgbolts": [{"version": 1, "about": "On the original only, its host writing down every hit: a small Borg ship of a modded game fires its pulse cannons alone and then with all it has at a Sovereign at rest, to see which bolts count. For games with BC Remastered only.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 39, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 17, "at": "0 15 0", "team": 0}, "limits": {"survey": 5}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0}, "tolerance_from": "As the scene controls: three runs of the original in the middle of a burst.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do pulse Beta", "watch": 80, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do hold", "watch": 5, "answer": "ordered", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "lost", "events": ["Beta deaths +1", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]}],
+  "borground": [{
+    "version": 1,
+    "about": "The scene wholeround with a small Borg ship of a modded game against a Sovereign: kills by it, its own end, leaving and coming back, the end, the restart. For games with BC Remastered only.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"apart": 10, "ship": 39, "at": "0 0 0", "team": 0}, "Beta": {"apart": 10, "ship": 17, "at": "0 15 0", "team": 0}, "limits": {"frags": 1}},
+    "players": ["Alpha"],
+    "tolerance": {"points": 35},
+    "tolerance_from": "As in the scene match.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores place lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do torpedoes Beta", "watch": 25, "answer": "ordered", "look": "hurt", "events": []},
+      {"do": "do hold", "watch": 3, "answer": "ordered", "look": "", "events": []},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "selfdestruct", "watch": 20, "answer": "done", "look": "scores place lost messages", "events": ["Alpha deaths +1", "Alpha kills +0"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost messages players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "gear scores lost players", "events": ["Beta here"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "fight until the round is over", "watch": 3, "answer": "over", "look": "scores round messages", "events": ["round over", "Alpha points rise"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []},
+      {"do": "restart", "watch": 15, "answer": "sent", "look": "scores lost messages round", "events": ["round on"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "do attack until Beta", "watch": 20, "answer": "lost", "look": "scores place lost messages", "events": ["Alpha kills +1", "Beta deaths +1", "Alpha points rise", "Beta new ship"]},
+      {"do": "do hold", "watch": 1, "answer": "ordered", "look": "", "events": []}
+    ]
+  }],
   "owncaptains": [{
     "version": 1,
     "about": "One player against six captains of the server's own, ten minutes, as on a small server that is short of players: does the player's game show them all and stay up. Our server only. Not graded.",
