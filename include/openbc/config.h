@@ -77,6 +77,7 @@ typedef struct {
     bool clear_wrecks;          /* see --keep-wrecks */
     bool fresh_music;           /* see --no-fresh-music */
     bool torpedo_fix;           /* see --torpedo-fix */
+    char shot_record[200];      /* see --shot-record */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /

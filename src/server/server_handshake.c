@@ -2,6 +2,8 @@
 #include "server_captains.h"
 #include "openbc/server_send.h"
 #include "openbc/server_handshake.h"
+#include "openbc/shot_record.h"
+#include "openbc/track.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/transport.h"
@@ -662,47 +664,45 @@ static u8 g_warned[BC_MAX_PLAYERS];        /* see warn_of_the_crash() */
 static bool g_told[BC_MAX_PLAYERS];       /* told that distant shots are silent */
 static void forget_warning(int slot);
 
-/* The furthest any game at an address had come when it left. */
-#define SHOT_ADDRESSES 256
-static struct { u32 ip, shots; bool told; } g_left_shots[SHOT_ADDRESSES];
-static int g_left_shots_next;
-
-static int left_at(u32 ip)
-{
-    for (int i = 0; i < SHOT_ADDRESSES; i++)
-        if ((g_left_shots[i].shots || g_left_shots[i].told) && g_left_shots[i].ip == ip) return i;
-    return -1;
-}
+/* What each game brought with it is kept in the shot record (shot_record.h). */
+static u64 g_joined_at[BC_MAX_PLAYERS];    /* the wall clock at its connect */
 
 void bc_shots_join(int slot)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
-    /* Which of several games at one address this is cannot be told, so each is taken
-     * for the furthest: named too early costs a sound, too late the game. */
-    const int at = left_at(g_peers.peers[slot].addr.ip);
+    const bc_peer_t *peer = &g_peers.peers[slot];
     g_shot_named[slot] = false;
     g_warned[slot] = 0;
     forget_warning(slot);
-    g_shots[slot] = at < 0 ? 0 : g_left_shots[at].shots;
-    g_told[slot] = at >= 0 && g_left_shots[at].told;
+    g_joined_at[slot] = bc_wall_ms() - (bc_ms_now() - peer->connect_time);
+    bc_shot_record_find(peer->addr.ip, peer->connect_key, g_joined_at[slot],
+                        &g_shots[slot], &g_told[slot]);
+    if (g_shots[slot])
+        LOG_INFO("game", "slot=%d this game comes with %u shots", slot,
+                 (unsigned)g_shots[slot]);
+}
+
+static void note_shots(int slot)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    bc_shot_record_note(peer->addr.ip, peer->connect_key, g_joined_at[slot],
+                        g_shots[slot], g_told[slot]);
 }
 
 void bc_shots_leave(int slot)
 {
     if (slot <= 0 || slot >= BC_MAX_PLAYERS || (!g_shots[slot] && !g_told[slot])) return;
-    const u32 ip = g_peers.peers[slot].addr.ip;
-    int at = left_at(ip);
-    if (at < 0) {
-        at = g_left_shots_next;
-        g_left_shots_next = (g_left_shots_next + 1) % SHOT_ADDRESSES;
-        g_left_shots[at].ip = ip;
-        g_left_shots[at].shots = 0;
-        g_left_shots[at].told = false;
-    }
-    if (g_shots[slot] > g_left_shots[at].shots) g_left_shots[at].shots = g_shots[slot];
-    if (g_told[slot]) g_left_shots[at].told = true;
+    note_shots(slot);
+    bc_shot_record_write();
     g_shots[slot] = 0;
     g_told[slot] = false;
+}
+
+void bc_shots_save(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME) note_shots(i);
+    bc_shot_record_write();
 }
 
 /* Whether a game counts: it has a shot to sound or be silent. The captains and our
