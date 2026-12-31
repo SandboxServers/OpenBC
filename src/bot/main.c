@@ -367,6 +367,21 @@ static void on_message(void *ctx, const u8 *payload, int len)
     }
 }
 
+/* How a mod's ship tells its health: its systems are in the mod's own order. */
+static const char *mod_layout(u8 species)
+{
+    static char layout[2 * BC_SS_MAX_ENTRIES + 1];
+    return bot_health_layout(bc_registry_find_ship(&g_reg, species), layout, sizeof(layout))
+         ? layout : NULL;
+}
+
+/* What a bot knows before a game tells it anything. */
+static void world_anew(bot_t *b)
+{
+    memset(&b->world, 0, sizeof(b->world));
+    if (g_reg.modded) b->world.layout = mod_layout;
+}
+
 /* --- Tracking --- */
 
 static const f32 (*health_table(const rc_ship_t *s, const bc_ship_class_t *cls,
@@ -1114,7 +1129,7 @@ static bool rejoin(bot_t *b, const bc_addr_t *host, u32 now)
     b->net.capture = was.capture;
     b->net.on_message = was.on_message;
     b->net.ctx = was.ctx;
-    memset(&b->world, 0, sizeof(b->world));
+    world_anew(b);
     b->flying = b->spawn_due = b->round_over = false;
     b->spawns = 0;
     b->ids = 0;                       /* the server says where to go on */
@@ -1472,6 +1487,7 @@ int main(int argc, char **argv)
         b->net.game_dir = game_dir ? dir : NULL;
         b->net.on_message = on_message;
         b->net.ctx = b;
+        world_anew(b);
         char word[32];
         pick_name(behaviors, i, word, sizeof(word));
         if (!bot_parse_behavior(word, &b->ship.behavior)) {
