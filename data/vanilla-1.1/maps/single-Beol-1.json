@@ -1,0 +1,11 @@
+{
+  "name": "Beol1",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 5000.0, "extent": 10101.633, "atmosphere": 5000.0},
+    {"kind": "planet", "name": "Beol 1", "position": [35.000450134277344, -274.9122619628906, -206.61659240722656], "radius": 185.0, "extent": 185.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Beol 1 Moon 1", "position": [726.8866577148438, -540.6918334960938, -246.58929443359375], "radius": 110.0, "extent": 110.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Beol 1 Moon 2", "position": [-783.6919555664062, -467.68780517578125, 214.1180419921875], "radius": 75.0, "extent": 75.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Beol 1 Moon 3", "position": [-2778.31396484375, -523.9300537109375, -3824.5625], "radius": 140.0, "extent": 140.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

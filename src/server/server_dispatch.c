@@ -1523,6 +1523,13 @@ static bool has_clock(int slot)
 static int send_mission_init(int peer_slot, bool clock)
 {
     bc_rotation_clock(peer_slot, clock);
+    /* The number is nothing to a game by itself; our file in it loads the single-player
+     * systems on it. A captain goes by it too. */
+    if (g_all_systems &&
+        (g_peers.peers[peer_slot].captain ||
+         bc_client_has_part(peer_slot, BC_FIX_SYSTEMS)) &&
+        !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS, false))
+        return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !bc_rotation_leaves_out(system) &&
             !send_one_mission_init(peer_slot, system, false)) return 0;

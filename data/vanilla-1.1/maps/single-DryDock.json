@@ -1,0 +1,8 @@
+{
+  "name": "DryDock",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [7502.373046875, 62792.859375, 5817.23046875], "radius": 2000.0, "extent": 4040.6532, "atmosphere": 2000.0},
+    {"kind": "planet", "name": "Tau Ceti Prime", "position": [-400.0, 400.0, 0.0], "radius": 180.0, "extent": 180.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Beol2",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [-70000.0, 0.0, 0.0], "radius": 4000.0, "extent": 8081.3064, "atmosphere": 4000.0},
+    {"kind": "planet", "name": "Beol 2", "position": [-195.62841796875, 41.258480072021484, -709.0247802734375], "radius": 200.0, "extent": 200.0, "atmosphere": 125.0},
+    {"kind": "planet", "name": "Ohmine", "position": [421.4906005859375, 675.096923828125, -305.6642761230469], "radius": 85.0, "extent": 85.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}

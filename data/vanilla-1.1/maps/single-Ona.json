@@ -1,0 +1,8 @@
+{
+  "name": "Ona3",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 1000.0, "extent": 2020.3266, "atmosphere": 1000.0},
+    {"kind": "planet", "name": "Ona 3", "position": [5.948906898498535, 506.33966064453125, -93.21675872802734], "radius": 90.0, "extent": 90.0, "atmosphere": 125.0}
+  ],
+  "nebulae": []
+}
