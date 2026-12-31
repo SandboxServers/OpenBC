@@ -38,6 +38,11 @@ int bc_ship_build_spawn_health(const bc_ship_state_t *ship,
  * all there for this class and every setting in it is one the game has. */
 bool bc_ship_spawn_state_is_sound(const bc_ship_class_t *cls, const u8 *state, int len);
 
+/* The switch each system has in that state, by its place in the serialization list:
+ * 1 on, 0 off, -1 none or not told. False if the state is not sound. */
+bool bc_ship_spawn_switches(const bc_ship_class_t *cls, const u8 *state, int len,
+                            i8 switches[BC_SS_MAX_ENTRIES]);
+
 /* Tick the reactor/power simulation: generate power, distribute to consumers,
  * compute efficiency ratios. Call once per frame. */
 /* What the reactor makes in one second as it is now: nothing when it is disabled. */

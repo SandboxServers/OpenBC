@@ -255,6 +255,8 @@ def facts(a, data):
             **({"scripts": bool(mod_scripts(a))} if ours and os.environ.get("OPENBC_MOD") else {}),
             "scene": scenes.name_of(a.scene, scenes.SCENES[a.scene][-1]),
             "server": a.server, "other": a.other, "records": RECORDS,
+            **({"mend_first_switch": True}
+               if ours and scenes.SCENES[a.scene][-1]["setup"].get("mend_first_switch") else {}),
             "link": [*(a.link or (0, 0)), getattr(a, "lose", 0.0),
                      *([link_faults(a)] if link_faults(a) else [])]
             if getattr(a, "lose", 0.0) or link_faults(a) else a.link,
@@ -856,6 +858,7 @@ def run(a):
                         *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
+                        *(["--mend-first-switch"] if setup.get("mend_first_switch") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
                         *(["--shot-record", record_folder()]
@@ -2880,6 +2883,10 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
             and drawn_baseline(x, run, x.get("machine"))
         if why and "join load" in why:
             print(f"note: {run} ({x.get('server')}): {why[why.index('join load'):]}")
+    mended = [run for run, x in zip(names, about) if x and x.get("mend_first_switch")]
+    if mended and any(x and x.get("server") == "stock" for x in about):
+        return refuse(f"{mended[0]} was flown with --mend-first-switch, which mends a defect "
+                      "of the original: it is no pair against it")
     lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
     if lone and len({x.get("machine") for x in about if x}) > 1:
         return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
