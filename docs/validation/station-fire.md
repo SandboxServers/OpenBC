@@ -36,10 +36,13 @@ Ours applied none until b4a06e6b. Flown again on it, what each shield facing of 
 
 Scenes `baseblast`, `baseblastfar`, `baseblastdown`.
 
-**One difference: an attacker with shields switched off** (green alert before the wreck blows up, 230 units,
-two runs a side). On the original the shields still take the blast (facings down to 87.8 % and 75.7 %, hull
-untouched): the host's copy of the ship keeps them on. On ours they are off, and the hull goes from 100 to
-32.9 %.
+**An attacker with shields switched off** (green alert before the wreck blows up, 230 units) loses hull on
+both: on the original the hull goes to about a third and the shields are untouched in 6 of 8 runs, as on
+ours. In the other 2 the host's copy never took the shield switch (its own record showed one system off
+instead of two) and the shields took the blast; why is not known.
+
+With the shield generator's power set to nothing in Engineering instead, the original's shields still take
+the blast (facings down to 87.5 % and 75.3 %, hull untouched; 2 runs). Ours was not flown for this.
 
 A single facing emptied by the player's own game could not be tried: the host's value is back within a moment,
 on both servers.
