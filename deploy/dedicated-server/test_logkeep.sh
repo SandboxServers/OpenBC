@@ -29,6 +29,19 @@ echo other > "$t/log/notes.txt"
 OPENBC_LOG_DAYS=7 "$t/keep" "$t/log" "$t/fifo" -- /bin/true
 [ ! -e "$t/log/openbc-$(day 29)-0001.log" ] || fail "OPENBC_LOG_DAYS is not heeded"
 
+# Numbering goes on over a restart, also where the lower numbers are gone already.
+rm "$t/log"/openbc-*
+echo earlier > "$t/log/openbc-$(day 0)-0007.log"
+"$t/keep" "$t/log" "$t/fifo" -- /bin/echo later
+grep -q later "$t/log/openbc-$(day 0)-0008.log" || fail "numbering started over: $(ls "$t/log")"
+
+# However many files there are, each counts: here the newest of 4200 is the big one.
+rm "$t/log"/openbc-*
+i=0; while [ $i -lt 4200 ]; do : > "$t/log/openbc-$(day 1)-$(printf %04d $i).log"; i=$((i+1)); done
+head -c 2000000 /dev/zero > "$t/log/openbc-$(day 1)-9000.log"
+OPENBC_LOG_MB=1 "$t/keep" "$t/log" "$t/fifo" -- /bin/true
+[ "$(total)" -le 1048576 ] || fail "files past 4096 are not counted: $(total)"
+
 # What is written into the fifo is kept too.
 "$t/keep" "$t/log" "$t/fifo" -- /bin/sh -c "echo from-a-captain > '$t/fifo'; sleep 1"
 grep -q from-a-captain "$t/log"/openbc-* || fail "the fifo is not read"

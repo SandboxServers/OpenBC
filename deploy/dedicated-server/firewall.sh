@@ -33,7 +33,12 @@ ipt() { iptables -w 10 "$@"; }
 
 # A chain that is not there yet starts as one that drops everything.
 shut() {
-    ipt -N "$1" 2>/dev/null && ipt -A "$1" -j DROP || ipt -S "$1" >/dev/null
+    if ipt -N "$1" 2>/dev/null; then
+        # Without its DROP the new chain would pass for one that guards: away with it.
+        ipt -A "$1" -j DROP || { ipt -X "$1"; return 1; }
+    else
+        ipt -S "$1" >/dev/null
+    fi
 }
 
 # The jump into a chain of ours, first in line.
@@ -95,13 +100,16 @@ install_unit() {
 Description=Network rules of the OpenBC servers
 Before=docker.service
 
+# Required, not only wanted: without the rules Docker does not start, rather than bring
+# the containers back with nothing to keep them in.
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/sh $keep/firewall.sh boot
 
 [Install]
-WantedBy=multi-user.target docker.service
+WantedBy=multi-user.target
+RequiredBy=docker.service
 UNIT
     systemctl daemon-reload
     systemctl enable "$unit"
