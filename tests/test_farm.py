@@ -479,6 +479,26 @@ def test_round():
         assert os.path.isdir(os.path.join(out, "t0-r2"))
 
 
+def test_host_held():
+    """A machine told to hold the original's server does so in its drawn flights only, and
+    a drawn flight whose original server ran too fast all the same does not count."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        job = {"runner": "scene", "draw": True, "speed": 1, "switches": []}
+        assert "OPENBC_HOST_PICTURES" not in w.environment(job)
+        w.config["server_pictures"] = 60
+        assert w.environment(job)["OPENBC_HOST_PICTURES"] == "60"
+        assert "OPENBC_HOST_PICTURES" not in w.environment({**job, "draw": False})
+    flown = {"runner": "scene", "speed": 1, "draw": True}
+    games = {"alpha": 60.0, "beta": 60.0}
+    assert scheduler.too_slow(flown, {"pictures": {**games, "server": 517.0}}) is None
+    assert scheduler.too_slow(flown, {"pictures": {**games, "server": 518.0}}) \
+        .startswith(wire.TOO_FAST)
+    assert scheduler.too_slow({**flown, "draw": False},
+                              {"pictures": {"server": 3500.0}}) is None
+
+
 def test_disk_room():
     """A flight whose recording the machine has no room for waits, and the queue says why."""
     with Round() as r:
