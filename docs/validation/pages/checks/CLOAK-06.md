@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** 3 of the 6 runs listed here (scene cloakjoin) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). Farm 2026-12-31, scene cloakjoin, three pairs (cj21, cj31, cj41): somebody joins about 2.4 s after the cloak order, inside the 5 s fade. While the ship hides, the newcomer's first reading is mid-fade on both servers; while it appears, the newcomer shows it visible at once, on both. Both then follow a full cycle. Matched in 16 steps with three originals. To do: targeting by the newcomer.
+Somebody joins while it is fully hidden: the newcomer sees the same cloak state, gear and health, also after the decloak, in three pairs (scene cloaks 3, cn1-cloaks to cn3-cloaks). Farm 2026-12-31, scene cloakjoin, three pairs (cj21, cj31, cj41): somebody joins about 2.4 s after the cloak order, inside the 5 s fade. While the ship hides, the newcomer's first reading is mid-fade on both servers; while it appears, the newcomer shows it visible at once, on both. That first reading is not compared by the scene's rules (they see each step's end, 15 s later): it was compared by hand from the newcomer's recorded gear rows, and about 2.4 s after the order it is 1100 while hiding and 0000 while appearing in all six flights. Both then follow a full cycle. Matched in 16 steps with three originals. To do: targeting by the newcomer.
 
 **Test or tool:** tests/test_cloak_shield_delay.c
 
