@@ -14,8 +14,8 @@ Offset  Size  Type      Field               Description
 17      4     f32       orientation_x        Quaternion X component
 21      4     f32       orientation_y        Quaternion Y component
 25      4     f32       orientation_z        Quaternion Z component
-29      4     f32       speed               Speed magnitude (typically 0.0 at spawn)
-33      3     u8[3]     reserved            Always observed as 0x00 0x00 0x00
+29      3     u8[3]     velocity_dir        Direction of the velocity, a compressed vector
+32      4     f32       speed               Length of the velocity (0.0 at spawn)
 36      1     u8        player_name_len     Length of player name string
 37      var   ascii     player_name         Player display name (NOT null-terminated)
 +0      1     u8        set_name_len        Length of star system name string
@@ -31,9 +31,7 @@ All multi-byte numeric fields are little-endian. Offsets after `player_name` are
 
 **position / orientation**: Spawn location. Orientation is a quaternion (W, X, Y, Z). All floats are IEEE 754 single-precision.
 
-**speed**: Initial speed magnitude. Usually 0.0 for newly spawned ships.
-
-**reserved**: Three bytes always observed as zero. May be reserved for future state flags.
+**velocity**: The direction comes first, then the length. A newly spawned ship is at rest, so all seven bytes are zero; a game told of a ship that is under way gets both.
 
 **set_name**: The star system the object spawns into, NOT the ship class name. Maps to `SpeciesToSystem` entries (see below). The ship class is determined solely by `species_type`.
 
