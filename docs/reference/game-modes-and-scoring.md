@@ -85,5 +85,7 @@ sends; we haven't checked every label a game shows for them.
   [captains](../how-it-works/bots.md#captains-the-server-runs-itself) and a list of maps, or every map at once, rounds
   run on with nobody there instead.
 - Players who join after a round has ended wait for the next one.
+- With a time limit and maps that change (`--maps`), players see the countdown only with
+  [the file's clock part](../play/long-battles-file.md#the-round-clock-part). The others are told the time left in chat.
 
 *Applies to the main branch. There are no releases yet.*
