@@ -143,6 +143,7 @@ The order and nesting of this list are part of the protocol. Don't reorder it fo
 | Keys | What they describe |
 |---|---|
 | `name` | The system's name. |
+| `unfit` | Only in the file players start in: why this map can't be played by several people, for example because the mod places its planets at random on each machine. The server leaves such a map out of the list of maps and of `--all-maps` and says so in its log, and doesn't start on it. [`mod_data.py`](../modding/README.md#make-the-data-from-your-install) writes it. |
 | `bodies` | Suns, planets and asteroids, each with `kind`, `name`, `position`, `radius`, `extent`, `atmosphere`, `shield_damage` and `hull_damage`. |
 | `nebulae` | Each with `spheres`, `shield_damage`, `hull_damage` and `sensors`, the part (0 to 1) of their range sensors keep on a ship inside; 1 if absent. |
 | `ships` | Ships and stations of the map that belong to no player, [below](#ships-of-a-map). The stock maps have none. |

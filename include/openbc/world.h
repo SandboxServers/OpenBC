@@ -81,11 +81,13 @@ typedef struct {
     int         nebula_count;
     bc_map_ship_t ships[BC_MAX_MAP_SHIPS];
     int         ship_count;
+    char        unfit[160];     /* of the map last asked for: see bc_world_load() */
 } bc_world_t;
 
 /* Load the map with this number. Without data for it the map has nothing in it, and
  * this says false. So it does if the data is damaged or more than fits, and then
- * *damaged is set. */
+ * *damaged is set; and if the data says that the map is not fit for several players, and
+ * then world->unfit has the reason and is "" otherwise. */
 bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged);
 
 /* The same, beside what the world holds already: its places come after the others, so

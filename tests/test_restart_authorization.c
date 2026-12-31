@@ -4,9 +4,15 @@
 #include "openbc/opcodes.h"
 #include "openbc/game_builders.h"
 #include "openbc/ship_state.h"
+#include "openbc/world.h"
 #include "ship_systems.h"
 
 #include <string.h>
+#ifdef _WIN32
+#  include <direct.h>
+#else
+#  include <sys/stat.h>
+#endif
 
 #define RESTART_PORT   29832
 #define MANIFEST_PATH  "tests/fixtures/manifest.json"
@@ -288,6 +294,90 @@ cleanup:
     ASSERT(fail == 0);
 }
 
+/* A data folder of the stock ships, with maps 2 and 7 not fit for several players. */
+static bool write_unfit_data(const char *dir)
+{
+    char path[160], text[8192];
+    static const char *const folders[] = { "", "/maps", "/ships", "/projectiles" };
+    for (int i = 0; i < 4; i++) {
+        snprintf(path, sizeof(path), "%s%s", dir, folders[i]);
+#ifdef _WIN32
+        _mkdir(path);
+#else
+        mkdir(path, 0755);
+#endif
+    }
+    snprintf(path, sizeof(path), "%s/manifest.json", dir);
+    FILE *f = fopen(path, "w");
+    if (!f) return false;
+    fputs("{\"version\":\"vanilla-test\",\"ships\":[\"../../data/vanilla-1.1/ships/galaxy\"],"
+          "\"projectiles\":[\"../../data/vanilla-1.1/projectiles/photontorpedo\"]}", f);
+    bool ok = fclose(f) == 0;
+    for (int n = 1; ok && n <= 9; n++) {
+        snprintf(path, sizeof(path), "data/vanilla-1.1/maps/system-%d.json", n);
+        FILE *from = fopen(path, "rb");
+        if (!from) return false;
+        const size_t len = fread(text, 1, sizeof(text), from);
+        fclose(from);
+        snprintf(path, sizeof(path), "%s/maps/system-%d.json", dir, n);
+        FILE *to = fopen(path, "wb");
+        if (!to) return false;
+        if (n == 2 || n == 7)
+            fputs("{\"name\":\"Odd\",\"unfit\":\"another each time\",\"bodies\":[],\"nebulae\":[]}", to);
+        else ok = len < sizeof(text) && fwrite(text, 1, len, to) == len;
+        ok = fclose(to) == 0 && ok;
+    }
+    return ok;
+}
+
+/* Players are never told a map that is not fit for several of them. */
+TEST(a_map_that_is_not_fit_is_not_among_them)
+{
+    bool srv_ok = false, a_ok = false;
+    int fail = 0;
+    bc_test_server_t srv;
+    bc_test_client_t a;
+    const int expected[7] = { 1, 4, 5, 6, 8, 9, 3 };
+    maps_told_t told = { 0 };
+
+    CHECK(bc_net_init());
+    CHECK(write_unfit_data("test_unfit_data"));
+    g_test_server_args[0] = "--all-maps";
+    g_test_server_args[1] = "--system";
+    g_test_server_args[2] = "3";
+    g_test_server_args[3] = "--data";
+    g_test_server_args[4] = "test_unfit_data";
+    CHECK(test_server_start(&srv, 29816, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect_observed(&a, 29816, "Host", 0, GAME_DIR, hear_maps, &told));
+    a_ok = true;
+    test_client_drain(&a, 1000);
+    CHECK(told.count == 7);
+    for (int i = 0; i < 7; i++) CHECK(told.maps[i] == expected[i]);
+
+cleanup:
+    memset(g_test_server_args, 0, sizeof(g_test_server_args));
+    if (a_ok) test_client_disconnect(&a);
+    if (srv_ok) test_server_stop(&srv);
+    bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+
+/* A server is not started on one, nor on a list of nothing else. */
+TEST(a_list_goes_without_the_maps_that_are_not_fit)
+{
+    static bc_world_t w;
+    bool damaged = true;
+    ASSERT(write_unfit_data("test_unfit_data"));
+    ASSERT(!bc_world_load(&w, "test_unfit_data", 2, &damaged));
+    ASSERT(!damaged && !strcmp(w.unfit, "another each time") && w.place_count == 0);
+    ASSERT(bc_world_load(&w, "test_unfit_data", 1, &damaged) && !w.unfit[0]);
+    const int bodies = w.body_count;
+    ASSERT(!bc_world_add(&w, "test_unfit_data", 7, &damaged) && !damaged && w.unfit[0]);
+    ASSERT(w.place_count == 1 && w.body_count == bodies && bodies > 0);     /* as it was */
+    ASSERT(bc_world_add(&w, "test_unfit_data", 4, &damaged) && !w.unfit[0]);
+}
+
 static bool names_region(bc_test_client_t *cli, const char *region, int timeout_ms)
 {
     u32 start = bc_ms_now();
@@ -348,5 +438,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_is_created_once);
     RUN(each_round_is_on_the_next_map);
     RUN(every_map_at_once_is_told_at_the_join);
+    RUN(a_map_that_is_not_fit_is_not_among_them);
+    RUN(a_list_goes_without_the_maps_that_are_not_fit);
     RUN(a_change_of_map_takes_the_region_from_its_data);
 TEST_MAIN_END()

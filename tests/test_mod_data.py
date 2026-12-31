@@ -462,6 +462,23 @@ def test_a_map_is_read():
         assert ("maps/system-1.json" in found) is there, (more, report)
 
 
+def test_a_map_that_is_another_on_each_machine_is_not_fit():
+    seed, at = "\tApp.g_kSystemWrapper.SetRandomSeed(7)\n", "Systems/Ring/Ring.py"
+    assert WRITTEN[at].count(seed) == 1
+    report, found = made(WRITTEN)
+    assert "unfit" not in found["maps/system-1.json"] and "not fit" not in report
+    report, found = made({**WRITTEN, at: WRITTEN[at].replace(seed, "")})
+    assert "at random" in found["maps/system-1.json"]["unfit"]
+    assert "1 Menu: not fit for multiplayer, the server leaves the map out" in report
+    # One such place among a map's others is enough, and its first file says so.
+    menu = WRITTEN["Systems/Menu/Menu.py"]
+    far = WRITTEN[at].replace('"Ring"', '"Far"').replace(seed, "")
+    report, found = made({**WRITTEN, "Systems/Ring/Far.py": far})
+    assert menu.count('"Systems.Ring.Far"') == 1
+    assert "at random" in found["maps/system-1.json"]["unfit"]
+    assert "unfit" not in found["maps/system-1-1.json"] and "1 Menu, Far: not fit" in report
+
+
 def test_a_map_has_the_name_the_game_gives_it():
     def ring(name="Ring", more=""):
         text = WRITTEN["Systems/Ring/Ring.py"].replace('"Ring"', f'"{name}"')

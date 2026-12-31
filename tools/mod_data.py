@@ -790,8 +790,9 @@ def fits(maps):
 
 
 def read_places(files, title, regions, asteroid, tell):
-    """[(name, map)] of a map's places that can be read. Without the first there are none."""
-    found, others = [], None
+    """[(name, map)] of a map's places that can be read, and why players cannot share the
+    map, if so. Without the first place there are none."""
+    found, others, unfit = [], None, None
     for region in regions:
         place = title if region == regions[0] else f"{title}, {region.split('.')[-1]}"
         try:
@@ -803,7 +804,7 @@ def read_places(files, title, regions, asteroid, tell):
             tell.left_out("map" if place == title else "place", place, str(e) if isinstance(
                 e, Unreadable) else f"{type(e).__name__} {e}"[:200])
             if place == title:
-                return []
+                return [], None
             continue
         with contextlib.suppress(Exception):
             others = others or Files(files.folder, "pyc")
@@ -814,9 +815,10 @@ def read_places(files, title, regions, asteroid, tell):
         for field in fields:
             tell.odd(place, f"left out {field}: the game fills it, not the script")
         if chance:
-            tell.odd(place, "places things at random, so it may be another on each machine")
+            unfit = "it places things at random, so it is another on each player's machine"
+            tell.odd(place, f"not fit for multiplayer, the server leaves the map out: {unfit}")
         found.append((name, made))
-    return found
+    return found, unfit
 
 
 def read_maps(files, counted, game_dir, out, tell):
@@ -836,10 +838,11 @@ def read_maps(files, counted, game_dir, out, tell):
         except Exception as e:      # pylint: disable=broad-except
             tell.left_out("map", title, f"{type(e).__name__} {e}"[:200])
             continue
-        places = read_places(files, title, regions, asteroid, tell)
+        places, unfit = read_places(files, title, regions, asteroid, tell)
         for at, (name, found) in enumerate(places):
             scrape_maps.write_map(os.path.join(out, "maps", f"system-{number}-{at}.json" if at
-                                               else f"system-{number}.json"), name, found)
+                                               else f"system-{number}.json"), name, found,
+                                  None if at else unfit)
         if places:
             done.append(number)
     return done

@@ -365,15 +365,16 @@ def other_places(folder, game_dir, script):
     return [scrape_region(folder, game_dir, r) for r in regions if r != start]
 
 
-def write_map(path, name, found):
+def write_map(path, name, found, unfit=None):
     bodies = [json.dumps(o.data()) for o in found.objects if o.kind != "nebula"]
     nebulae = [json.dumps(o.data()) for o in found.objects if o.kind == "nebula"]
 
     def listed(items):
         return "[\n    " + ",\n    ".join(items) + "\n  ]" if items else "[]"
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write('{\n  "name": %s,\n  "bodies": %s,\n  "nebulae": %s\n}\n' %
-                (json.dumps(name), listed(bodies), listed(nebulae)))
+        f.write('{\n  "name": %s,\n%s  "bodies": %s,\n  "nebulae": %s\n}\n' %
+                (json.dumps(name), f'  "unfit": {json.dumps(unfit)},\n' if unfit else "",
+                 listed(bodies), listed(nebulae)))
 
 
 def main():

@@ -197,6 +197,7 @@ bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *dam
 {
     const int before = world->place_count;
     *damaged = false;
+    world->unfit[0] = '\0';
 
     /* system-N.json is where players start, system-N-K.json each place besides. */
     for (int place = 0; before + place <= BC_MAX_PLACES; place++) {
@@ -208,6 +209,13 @@ bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *dam
         bool broken = false;
         json_value_t *root = read_json(path, &broken);
         if (!root && !broken) break;
+        /* A mod may have a map that is another on each player's machine. */
+        const char *unfit = place ? NULL : json_string(json_get(root, "unfit"));
+        if (unfit) {
+            snprintf(world->unfit, sizeof(world->unfit), "%s", *unfit ? unfit : "no reason given");
+            json_free(root);
+            return false;
+        }
         /* One file more than a map can have places is refused, not left out. */
         bool ok = root && before + place < BC_MAX_PLACES &&
                    load_place(world, root, (u8)(before + place));

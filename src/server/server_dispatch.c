@@ -1517,7 +1517,8 @@ static int send_one_mission_init(int peer_slot, int system)
 static int send_mission_init(int peer_slot)
 {
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
-        if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
+        if (system != g_system_index && !bc_rotation_leaves_out(system) &&
+            !send_one_mission_init(peer_slot, system)) return 0;
     return send_one_mission_init(peer_slot, g_system_index);
 }
 
