@@ -22307,5 +22307,36 @@
       {"do": "beta alert 2", "watch": 8, "answer": "done", "look": "gear", "events": ["Beta alert=2"]},
       {"do": "beta alert 0", "watch": 8, "answer": "done", "look": "gear", "events": ["Beta alert=0"]}
     ]
+  }],
+  "earlycloakmend": [{
+    "version": 1,
+    "about": "A-54: Beta joins, cloaks and decloaks within its first 10 s, with our server's --mend-first-switch. Read: what each game holds. Never a pair against the original.",
+    "setup": {"mission": "Mission1", "map": 3, "mend_first_switch": true, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 7, "at": "0 30 0", "team": 0}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 0, "answer": "joined", "look": "", "events": []},
+      {"do": "beta cloak 1", "watch": 5, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta cloak 0", "watch": 8, "answer": "done", "look": "gear", "events": []},
+      {"do": "beta cloak 1", "watch": 8, "answer": "done", "look": "gear", "events": []}
+    ]
+  }],
+  "towfarmend": [{
+    "version": 1,
+    "about": "towfar with our server's --mend-first-switch (A-54). Never a pair against the original.",
+    "setup": {"mission": "Mission1", "map": 3, "mend_first_switch": true, "Alpha": {"ship": 7, "at": "0 0 0", "team": 0, "often": 1}, "Beta": {"ship": 5, "at": "0 80 0", "team": 0, "often": 1}, "limits": {"often": 1, "survey": 5}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0},
+    "tolerance_from": "As in the scene controls.",
+    "steps": [
+      {"do": "join Beta", "watch": 8, "answer": "joined", "look": "", "events": []},
+      {"do": "target Beta", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "tractor 1", "watch": 1, "answer": "done", "look": "", "events": []},
+      {"do": "tow 1", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 100", "watch": 25, "answer": "done", "look": "", "events": []},
+      {"do": "beta fly 0", "watch": 5, "answer": "done", "look": "", "events": []},
+      {"do": "tow 0", "watch": 3, "answer": "done", "look": "", "events": []}
+    ]
   }]
 }

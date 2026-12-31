@@ -3498,8 +3498,8 @@ static int told_switches(int species, bool mend, bool shields_off, int *should, 
         const bc_ss_entry_t *e = &cls->ser_list.entries[i];
         const char *type = e->child_count ? "" : cls->subsystems[e->hp_index].type;
         if (e->format != BC_SS_FORMAT_POWERED && e->format != BC_SS_FORMAT_SHIELD) continue;
-        const bool cloak = strcmp(type, "cloak") == 0;
-        expected[i] = !cloak && !shields_off;
+        if (strcmp(type, "cloak") == 0) continue;            /* never told */
+        expected[i] = !shields_off;
         (*should)++;
     }
     const bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
@@ -3537,6 +3537,26 @@ TEST(a_new_ships_owner_is_told_its_switches_only_when_asked)
  * ship's system is not, and nothing is without the option. */
 TEST(an_early_switch_is_told_back)
 {
+    /* The cloak is not: it was never told, so ours cannot have undone it. A Bird of
+     * Prey's (species 6). */
+    int cloak_back = 0, told_should, told_all;
+    told_switches(6, true, false, &told_should, &told_all);
+    const bc_ship_class_t *bop = bc_registry_get_ship(&g_registry,
+                                                      g_peers.peers[1].class_index);
+    for (int i = 0; i < bop->subsystem_count; i++) {
+        if (strcmp(bop->subsystems[i].type, "cloak") != 0) continue;
+        bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
+        bc_reliable_clear(q);
+        u8 msg[32];
+        const int len = bc_build_system_switch(msg, sizeof(msg),
+                                               g_peers.peers[1].ship.subsys_obj_id[i], true);
+        bc_handle_payload(1, msg, len);
+        for (const bc_reliable_entry_t *e = q->first; e; e = e->next)
+            if (e->data[5] == BC_OP_SUBSYS_STATUS) cloak_back += 1;
+        bc_reliable_clear(q);
+        cloak_back += 100;
+    }
+    ASSERT_EQ_INT(cloak_back, 100);                     /* it has one, told nothing */
     int should, all, back[3] = { 0 };
     for (int k = 0; k < 3; k++) {
         told_switches(1, k < 2, false, &should, &all);

@@ -3310,7 +3310,9 @@ static bool numbers_known(const bc_ship_class_t *cls)
  * constructor): a new ship's game may keep its first switch to itself. Any 0x0A about a
  * system sets it, and switches nothing that already is as it says. So with
  * --mend-first-switch a new ship's owner is told back the state its own ship message
- * gave each system. */
+ * gave each system. Not the cloak: "off" arriving after its owner began to cloak would
+ * decloak it on that one screen, and everybody learns of a cloak from the ship's
+ * updates anyway. */
 #define MEND_ECHO_MS 10000u
 static struct { u32 ship, at_ms; } g_mended[BC_MAX_PLAYERS];
 
@@ -3335,6 +3337,8 @@ static void mend_first_switch(int peer_slot, const u8 *state, int len)
     if (!cls || !numbers_known(cls) || !bc_ship_spawn_switches(cls, state, len, on)) return;
     for (int i = 0; i < cls->ser_list.count && i < BC_SS_MAX_ENTRIES; i++) {
         i32 id = peer->ship.subsys_obj_id[cls->ser_list.entries[i].hp_index];
+        if (strcmp(cls->subsystems[cls->ser_list.entries[i].hp_index].type, "cloak") == 0)
+            continue;
         if (on[i] < 0 || !id || !tell_switch(peer_slot, id, on[i] != 0)) continue;
         told++;
         off += !on[i];
@@ -3351,14 +3355,19 @@ static void mend_first_switch(int peer_slot, const u8 *state, int len)
 static void echo_early_switch(int peer_slot, const u8 *payload, int len)
 {
     const bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const bc_ship_class_t *cls;
     i32 id;
     bool on;
     if (!g_mended[peer_slot].ship || !peer->has_ship ||
         g_mended[peer_slot].ship != (u32)peer->ship.object_id ||
         bc_ms_now() - g_mended[peer_slot].at_ms > MEND_ECHO_MS ||
         !bc_parse_system_switch(payload, len, &id, &on)) return;
+    cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    if (!cls) return;
     for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
         if (id && peer->ship.subsys_obj_id[i] == id) {
+            if (i < cls->subsystem_count && strcmp(cls->subsystems[i].type, "cloak") == 0)
+                return;                              /* never told, so not undone */
             tell_switch(peer_slot, id, on);
             return;
         }
