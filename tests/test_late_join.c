@@ -4069,6 +4069,212 @@ TEST(a_salvo_is_heard_once_however_many_cannons)
     g_named_shots_after = -1;
 }
 
+/* Only the server's captains, on the maps 8, 1 and 9, in rounds of a minute with five
+ * seconds between them. */
+#define ALONE_SEATS 2
+
+static void seat_captains(void)
+{
+    for (int i = 1; i <= ALONE_SEATS; i++) {
+        g_peers.peers[i].state = PEER_IN_GAME;
+        g_peers.peers[i].captain = true;
+    }
+    g_peers.count = 1 + ALONE_SEATS;            /* and the server's own seat */
+}
+
+static bool captains_alone_on_maps(const char *maps)
+{
+    char why[128];
+    one_ship();
+    mission1();
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    bc_rotation_data("data/vanilla-1.1");
+    bool damaged;
+    if (!bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged)) return false;
+    g_system_index = 8;
+    if (!bc_rotation_set(maps, false, why, sizeof(why))) return false;
+    if (!bc_captains_prepare(ALONE_SEATS)) return false;
+    seat_captains();
+    g_time_limit = 1;
+    g_frag_limit = -1;
+    g_restart_after = 5;
+    g_game_time = 0.0f;
+    g_round_end_time = 60.0f;
+    g_game_ended = false;
+    g_accept_new_players = true;
+    return true;
+}
+
+static void nobody_there_any_more(void)
+{
+    char why[128];
+    bc_rotation_set("", false, why, sizeof(why));
+    bc_rotation_data("");
+    bc_captains_prepare(0);
+    memset(&g_world, 0, sizeof(g_world));
+    g_system_index = 1;
+    g_time_limit = -1;
+    g_restart_after = 30;
+    g_round_end_time = -1.0f;
+    g_game_time = 0.0f;
+    g_game_ended = false;
+    g_accept_new_players = true;
+}
+
+/* The server's loop, a second at a time, as far as rounds and the clock go. */
+static void server_runs(bc_match_clock_t *clock, int for_seconds)
+{
+    for (int i = 0; i < for_seconds; i++) {
+        if (bc_tick_game_clock(clock, 1000) > 0.0f) {
+            bc_restart_captains();
+            seat_captains();                    /* they are back at once */
+        }
+        bc_next_round_tick(1.0f);
+        bc_check_time_limit();
+    }
+}
+
+TEST(captains_alone_rounds_and_maps_go_on)
+{
+    ASSERT(captains_alone_on_maps("8,1,9"));
+    bc_match_clock_t clock = { 0 };
+    const int maps[] = { 8, 1, 9, 8, 1 };
+    for (int round = 0; round < 4; round++) {
+        server_runs(&clock, 59);
+        ASSERT(!g_game_ended);
+        ASSERT_EQ_INT(maps[round], g_system_index);
+        server_runs(&clock, 1);                 /* its time is up */
+        ASSERT(g_game_ended);
+        server_runs(&clock, 5);
+        ASSERT(!g_game_ended);
+        ASSERT_EQ_INT(maps[round + 1], g_system_index);
+    }
+    nobody_there_any_more();
+}
+
+/* With one map, or with no next round by itself, the round waits for a person. */
+TEST(captains_alone_wait_where_rounds_cannot_go_on)
+{
+    for (int no_restart = 0; no_restart <= 1; no_restart++) {
+        ASSERT(captains_alone_on_maps(no_restart ? "8,1,9" : ""));
+        if (no_restart) g_restart_after = 0;
+        bc_match_clock_t clock = { 0 };
+        server_runs(&clock, 600);
+        ASSERT(!g_game_ended);
+        ASSERT_EQ_INT(8, g_system_index);
+        ASSERT(g_round_end_time - g_game_time == 60.0f);
+        nobody_there_any_more();
+    }
+}
+
+/* Every map at once: the rounds go on, on no other map. */
+TEST(captains_alone_with_every_map_end_rounds_too)
+{
+    ASSERT(captains_alone_on_maps(""));
+    g_all_maps = true;
+    bc_match_clock_t clock = { 0 };
+    server_runs(&clock, 60);
+    const bool over = g_game_ended;
+    server_runs(&clock, 5);
+    const bool again = !g_game_ended;
+    g_all_maps = false;
+    ASSERT(over);
+    ASSERT(again);
+    ASSERT_EQ_INT(8, g_system_index);
+    nobody_there_any_more();
+}
+
+TEST(a_frag_limit_among_captains_ends_the_round_only_where_rounds_go_on)
+{
+    for (int goes_on = 0; goes_on <= 1; goes_on++) {
+        ASSERT(captains_alone_on_maps(goes_on ? "8,1,9" : ""));
+        ASSERT(mission5());
+        seat_captains();
+        memset(g_team_kills, 0, sizeof(g_team_kills));
+        memset(g_team_scores, 0, sizeof(g_team_scores));
+        /* An attacker lost to nobody is a defenders' kill, which reaches the limit. */
+        const int reason = a_loss_at_the_limit(1, 0);
+        mission1();
+        ASSERT_EQ_INT(goes_on ? BC_END_REASON_FRAG_LIMIT : -1, reason);
+        nobody_there_any_more();
+    }
+}
+
+/* Ten hours of nobody: the time the clients are given stays small, and there is always
+ * a round with its end within its length. */
+TEST(many_empty_hours_leave_the_game_clock_small_and_rounds_on_time)
+{
+    ASSERT(captains_alone_on_maps("8,1,9"));
+    bc_match_clock_t clock = { 0 };
+    int rounds = 0, late = 0;
+    f32 most = 0.0f;
+    bool ended = false;
+    for (int s = 0; s < 10 * 3600; s++) {
+        server_runs(&clock, 1);
+        if (g_game_time > most) most = g_game_time;
+        if (g_game_ended && !ended) rounds++;
+        ended = g_game_ended;
+        const f32 left = g_round_end_time - g_game_time;
+        if (!g_game_ended && !(left > 0.0f && left <= 60.0f)) late++;
+    }
+    ASSERT(most <= 3601.0f);
+    ASSERT_EQ_INT(0, late);
+    ASSERT(rounds >= 500);
+    nobody_there_any_more();
+}
+
+/* The star system a seat was last told of, or -1. */
+static int map_told(int slot)
+{
+    int system = -1;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e;
+         e = e->next)
+        if (e->data[5] == BC_MSG_MISSION_INIT) system = e->data[7];
+    return system;
+}
+
+/* Who comes finds the round as it is; at its end they wait for the next as with people
+ * on; one still loading when the map changes is told of the new one. */
+TEST(somebody_joins_the_captains_at_any_point_of_a_round)
+{
+    ASSERT(captains_alone_on_maps("8,1,9"));
+    g_info.maxplayers = 4;
+    bc_match_clock_t clock = { 0 };
+    bc_addr_t at = { 0x0100007f, 1000 };
+    server_runs(&clock, 20);
+
+    g_peers.peers[1].score = 700;
+    bc_handle_connect(&at, 5);                                  /* in the middle */
+    const int first = 3;
+    ASSERT(g_peers.peers[first].state > PEER_WAITING);
+    ASSERT_EQ_INT(700, g_peers.peers[1].score);
+    ASSERT(g_round_end_time - g_game_time == 40.0f);
+    bc_handle_peer_disconnect(first, false);
+
+    server_runs(&clock, 40);
+    ASSERT(g_game_ended);
+    at.ip = 0x0200007f;                                         /* somebody else */
+    at.port = 1001;
+    bc_handle_connect(&at, 6);                                  /* at the end */
+    int waiting = -1;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state == PEER_WAITING) waiting = i;
+    ASSERT(waiting > 0);
+    server_runs(&clock, 5);
+    bc_waiting_tick(bc_ms_now());
+    ASSERT(g_peers.peers[waiting].state > PEER_WAITING);
+    ASSERT_EQ_INT(1, g_system_index);
+
+    g_peers.peers[waiting].state = PEER_LOBBY;                  /* loading ... */
+    server_runs(&clock, 65);                                    /* ... over a change */
+    ASSERT_EQ_INT(9, g_system_index);
+    ASSERT(g_peers.peers[waiting].state == PEER_LOBBY);
+    says_ready(waiting);
+    ASSERT_EQ_INT(9, map_told(waiting));
+    nobody_there_any_more();
+}
+
 TEST(captains_alone_do_not_keep_the_match_clock_old)
 {
     memset(&g_peers, 0, sizeof(g_peers));
@@ -4420,6 +4626,12 @@ TEST_MAIN_BEGIN()
     RUN(a_launched_torpedo_goes_by_name_past_the_mark);
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
+    RUN(captains_alone_rounds_and_maps_go_on);
+    RUN(captains_alone_wait_where_rounds_cannot_go_on);
+    RUN(captains_alone_with_every_map_end_rounds_too);
+    RUN(a_frag_limit_among_captains_ends_the_round_only_where_rounds_go_on);
+    RUN(many_empty_hours_leave_the_game_clock_small_and_rounds_on_time);
+    RUN(somebody_joins_the_captains_at_any_point_of_a_round);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
     RUN(a_browser_is_told_of_people_only_numbered_from_nought);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);

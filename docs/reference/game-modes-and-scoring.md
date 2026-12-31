@@ -81,7 +81,9 @@ sends; we haven't checked every label a game shows for them.
 - A new round starts `restart_after` seconds after the last, with scores at zero.
 - With `restart_after = 0`, no new round starts by itself while anyone stays.
 - If everyone leaves after a round has ended, the server is ready for a new one at once.
-- The time limit starts to count when somebody connects to the empty server.
+- The time limit starts to count when somebody connects to the empty server. With
+  [captains](../how-it-works/bots.md#captains-the-server-runs-itself) and a list of maps, or every map at once, rounds
+  run on with nobody there instead.
 - Players who join after a round has ended wait for the next one.
 
 *Applies to the main branch. There are no releases yet.*
