@@ -387,16 +387,33 @@ class Folders(unittest.TestCase):
         self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
 
     def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
-        report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}]}]}
-        config, asked = types.SimpleNamespace(state=os.path.join(self.dir, 'st'), repo=''), []
+        report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test', 'status': 'Proven'},
+                                                                                      {'id': 'D', 'state': 'old', 'by': 'pairs', 'status': 'Different'}]}]}
+        config, asked = types.SimpleNamespace(state=os.path.join(self.dir, 'st'), repo='', shared=os.path.join(self.dir, 'sh')), []
+        os.makedirs(config.shared)
         s = standing.Standing(config, ask=lambda: asked.append(1) or report)
         s.make()
         again = standing.Standing(config, ask=lambda: asked.append(1) or 1 / 0)
         self.assertEqual((again.kept['now']['commit'], list(again.kept['days'].values())), ('abc', [{'A': True}]))
         again.fresh('abc', 1e9)
         self.assertEqual((len(asked), again.busy), (1, False))
+        made = []
+        with unittest.mock.patch.object(again, 'make', lambda: made.append(1)):
+            self.write(config.shared, 'renewals.tsv', 'a renewal')          # main stands still, what the reckoning reads does not
+            again.tried = 1e9 - 60
+            again.fresh('abc', 1e9)
+            self.assertEqual(again.busy, False)                             # but not more often than that
+            again.fresh('abc', 1e9 + standing.AGAIN)
+            self.assertEqual(again.busy, True)
         again.make()                                                        # fails: the kept answer stays
         self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
+
+    def test_the_reckoning_reads_the_shared_folder_of_the_board(self):
+        config = types.SimpleNamespace(state=os.path.join(self.dir, 'ev'), repo='', shared='the-shared-folder')
+        with unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='no')) as ran:
+            self.assertRaises(RuntimeError, standing.Standing(config).evidence)
+        words = ran.call_args[0][0]
+        self.assertEqual(words[words.index('--shared') + 1], 'the-shared-folder')
 
     def test_a_branch_behind_the_records_of_main_is_not_shown(self):
         repo = os.path.join(self.dir, 'behind')
@@ -2252,6 +2269,25 @@ class Designs(unittest.TestCase):
         self.assertNotIn('<b>', said)
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_what_is_not_worked_out_yet_is_not_called_old(self):
+        def part(name, start):
+            text = flights.read_text(os.path.join(web.STATIC, name))
+            return text[text.index(start):].split('\n}\n')[0] + '\n}'
+        said = in_node('const me = {}, esc = String, pct = () => "", det = () => "", age = () => "", panel = (a, b, c, body) => body, toCheck = c => c, out = (a, b) => b, repoUrl = () => "", CLOSED = ["Proven"];',
+                       part('app.js', 'function standingPanel('), part('dolls.js', 'function holdWords('), """
+            const S = {sources: {standing: {}}, standing: {closed: 3, checks: 5, partly: 0, different: 0, open: 2, approved: 0, commit: 'a', days: [{net: 0}]}};
+            for (const [waiting, unsaid] of [[0, 1], [2, 0], [1, 1]]) {
+              S.standing.on = {commit: 'a', backed: 3 - waiting - unsaid, waiting, unsaid, itself: 0, old: [], alone: [], screen: [], proof: []};
+              console.log(standingPanel().split('</p>')[0].replace(/<[^>]+>/g, ''));
+            }
+            const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
+            console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));""").splitlines()
+        self.assertEqual(said, ['2 of the 3 closed checks are backed by evidence for today’s version. 1 is not worked out yet.',
+                                '1 of the 3 closed checks are backed by evidence for today’s version. The other 2 have to be shown again, because code they rest on has changed since. That doesn’t make them wrong.',
+                                '1 of the 3 closed checks are backed by evidence for today’s version. 1 has to be shown again, because code they rest on has changed since. That doesn’t make them wrong. 1 is not worked out yet.',
+                                'true true'])
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
         text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
         script = [next(x for x in text.split('\n') if x.startswith(start)) for start in ('const esc = ', 'const jobs = ', 'const staleFarm = ', 'const staleLine = ', 'const silentFarm = ', 'const kindLines = ',
@@ -2462,6 +2498,8 @@ class Public(unittest.TestCase):
         self.assertNotIn('standing', public.outside(snap, []))
         app = types.SimpleNamespace(lock=threading.Lock(), kept={}, board=types.SimpleNamespace(snapshot=lambda: snap))
         self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'closed': 7})
+        snap['standing'], app.kept = {'failed': "PermissionError: [Errno 13] Permission denied: 'C:\\\\Users\\\\ann\\\\x.json'"}, {}
+        self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'failed': "PermissionError: [Errno 13] Permission denied: '(a path)'"})
 
     def test_what_is_not_announced_yet_stays_at_home(self):
         """Work that no one may hear of yet, by words of the private configuration: here and in what the page reads itself."""
@@ -2486,6 +2524,26 @@ class Public(unittest.TestCase):
         self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2'])
         self.assertEqual([self.of.listed(r) for r in ('r1', 'r2', 'r3')], [False, True, False])
 
+    def test_the_tables_too_keep_what_is_not_announced_and_every_place_of_a_row(self):
+        rows = {'cells': [['A-1', 'M1', 'Open', 'dock at the harbour', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'harbour'}}
+        check = {'id': 'A-1', 'build': 'b harbour', 'runs': [{'variant': 'harbour'}, {'variant': 'duel'}]}
+        want = {'cells': [['A-1', 'M1', 'Open', 'not shown here', 3], ['A-2', 'M1', 'Open', 'duel', 0]], 'say': {'A-1': 'not shown here'}}
+        board = types.SimpleNamespace(snapshot=lambda: self.SNAP, history=types.SimpleNamespace(events=lambda n: []),
+                                      evidence=types.SimpleNamespace(data={'rows': {'A-1': {}}}, outline=lambda: rows, check=lambda k: check))
+        frames = list(public.Sender(board, {'command': [], 'hold': ['harbour']}).frames({}))
+        self.assertEqual(frames[2]['body']['outline'], want)
+        self.assertNotIn('harbour', json.dumps(frames[1:]))
+        self.send(frames[0], {'kind': 'evidence', 'body': {'outline': rows, 'checks': {'A-1': check}}})      # a file from before the words
+        self.assertEqual(json.loads(self.ask('/api/evidence')[1]), want)
+        self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1', 'build': 'not shown here', 'runs': [{'variant': 'duel'}]})
+
+    def test_until_the_board_has_said_what_is_held_nothing_unseen_is_shown(self):
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r2', 'scene': 'duel'}]}, None)
+        self.send({'kind': 'evidence', 'body': {'outline': {'goal': 'g'}}})
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (False, False, 404))
+        self.send({'kind': 'hold', 'body': {'words': []}})                       # nothing is held: that is an answer
+        self.assertEqual(('battles' in self.of.state(), self.of.listed('r2'), self.ask('/api/evidence')[0]), (True, True, 200))
+
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
         snap = copy.deepcopy(self.SNAP)
@@ -2500,7 +2558,7 @@ class Public(unittest.TestCase):
 
     def test_what_the_board_sent_is_shown_with_its_age(self):
         self.assertEqual(json.loads(self.ask('/api/state')[1])['heard'], 0)
-        self.send({'kind': 'state', 'body': {'now': 5, 'alarms': [], 'events': [{'text': 'x'}]}},
+        self.send({'kind': 'hold', 'body': {'words': []}}, {'kind': 'state', 'body': {'now': 5, 'alarms': [], 'events': [{'text': 'x'}]}},
                   {'kind': 'evidence', 'body': {'outline': {'goal': 'g'}, 'checks': {'A-1': {'id': 'A-1'}}}},
                   {'kind': '../out', 'body': {}}, {'kind': 'state', 'body': 'no object'})
         self.of.made.clear()
@@ -2511,7 +2569,7 @@ class Public(unittest.TestCase):
         self.assertEqual(json.loads(self.ask('/api/evidence')[1]), {'goal': 'g'})
         self.assertEqual(json.loads(self.ask('/api/evidence?check=A-1')[1]), {'id': 'A-1'})
         self.assertEqual(self.ask('/api/evidence?check=A-1&run=x')[0], 404)
-        self.assertEqual(sorted(os.listdir(self.dir.name)), ['evidence.json', 'state.json'])
+        self.assertEqual(sorted(os.listdir(self.dir.name)), ['evidence.json', 'hold.json', 'state.json'])
 
     def test_nothing_can_be_done_there(self):
         for path in ('/api/act', '/api/signin'):
@@ -2538,6 +2596,7 @@ class Public(unittest.TestCase):
     def test_only_flights_of_the_list_are_asked_of_the_store(self):
         asked = []
         of = public.Everybody(self.dir.name, 'store.json', ask=lambda *a, **k: asked.append(a) or [])
+        self.send({'kind': 'hold', 'body': {'words': []}})
         of.own['battles'] = (0, {'runs': [{'run': 'a/try1'}]}, None)
         self.assertTrue(of.listed('a/try1'))
         self.server.of = of
