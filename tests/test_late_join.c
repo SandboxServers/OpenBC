@@ -201,21 +201,30 @@ TEST(a_warp_takes_the_ship_to_another_place)
     ASSERT(p->ship.pos.y == exit.y);
     ASSERT(p->ship.told.pos.y == exit.y);
     /* A position of (0,0,0), or one far from the fly-in as of a game still where it
-     * was, is not taken; the first one near is, and the server flies it no longer. */
+     * was, or one of a game still on its way in, is not taken. The first at the end of
+     * the fly-in is, and the server flies it no longer. */
     u8 update[] = { BC_OP_STATE_UPDATE, 0, 0, 0, 0, 0, 0, 0, 0, 0x01,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     memcpy(update + 1, &p->ship.object_id, 4);
     f32 when = 100.0f;
     const bc_vec3_t said[] = { { 0.0f, 0.0f, 0.0f }, { 5000.0f, 4000.0f, 0.0f },
-                               { -51.0f, -500.0f, -30.0f } };
-    for (int i = 0; i < 3; i++) {
+                               { -51.0f, -500.0f, -30.0f }, { -51.0f, -90.0f, -30.0f } };
+    for (int i = 0; i < 4; i++) {
         when += 1.0f;
         memcpy(update + 5, &when, 4);
         memcpy(update + 10, &said[i], sizeof(said[i]));
         bc_handle_payload(1, update, sizeof(update));
-        ASSERT((p->ship.fly_left > 0.0f) == (i < 2));
-        ASSERT(p->ship.pos.y == (i < 2 ? exit.y : -500.0f));
+        ASSERT((p->ship.fly_left > 0.0f) == (i < 3));
+        ASSERT(p->ship.pos.y == (i < 3 ? exit.y : -90.0f));
     }
+    /* Off the line, it is taken wherever it has got to. */
+    p->ship.fly_left = 5.0f;
+    when += 1.0f;
+    memcpy(update + 5, &when, 4);
+    const bc_vec3_t off = { 250.0f, -500.0f, -30.0f };
+    memcpy(update + 10, &off, sizeof(off));
+    bc_handle_payload(1, update, sizeof(update));
+    ASSERT(p->ship.fly_left == 0.0f && p->ship.pos.x == off.x);
 
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
