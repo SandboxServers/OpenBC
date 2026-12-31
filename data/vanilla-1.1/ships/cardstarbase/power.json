@@ -1,0 +1,7 @@
+{
+  "power_output": 2000.0,
+  "main_battery_limit": 200000.0,
+  "backup_battery_limit": 200000.0,
+  "main_conduit_capacity": 2500.0,
+  "backup_conduit_capacity": 500.0
+}

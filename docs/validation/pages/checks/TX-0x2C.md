@@ -15,11 +15,19 @@
 
 ## Proof
 
-Shown by `packets`: A player's chat goes reliably to everybody including the sender, by both. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 102; bytes 7 to 162; passed on: all others, sender too (reliable) 90; nobody else in, sender too (reliable) 12. Ours: clients sent: (reliable) 66; bytes 11 to 162; passed on: all others, sender too (reliable) 60; nobody else in, sender too (reliable) 6. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out)
+**Undrawn, not proven the same as drawn:** Every run listed here (scene threeweapons) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-A player's chat goes reliably to everybody including the sender, by both. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 102; bytes 7 to 162; passed on: all others, sender too (reliable) 90; nobody else in, sender too (reliable) 12. Ours: clients sent: (reliable) 66; bytes 11 to 162; passed on: all others, sender too (reliable) 60; nobody else in, sender too (reliable) 6.
+Shown by `packets`: A player's chat goes reliably to everybody including the sender, by both. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 102; bytes 7 to 162; passed on: all others, sender too (reliable) 90; nobody else in, sender too (reliable) 12. Ours: clients sent: (reliable) 66; bytes 11 to 162; passed on: all others, sender too (reliable) 60; nobody else in, sender too (reliable) 6. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out) Any counts and lossy-link remarks before this sentence are from the proof of 28 December and its builds, not from this one. Renewed 30 December on main 48482009 from three recordings of each server with three original clients (scene threeweapons, p5-48-1..3; ships Vor'cha, Sovereign and Warbird; listing packets-audit-3.txt): a player's chat reaches all three, the sender included, on both (12 a side). Held in our suite by tests/test_relay_shapes.c. To fly again after a change to how this message is passed on.
+
+A player's chat goes reliably to everybody including the sender, by both. A stock client on each side gets the same message the same way, so what it does with it is the same stock code. 273 recordings of the original and 270 of ours (message_audit.py, 2026-12-28; full-server runs left out). Original: clients sent: (reliable) 102; bytes 7 to 162; passed on: all others, sender too (reliable) 90; nobody else in, sender too (reliable) 12. Ours: clients sent: (reliable) 66; bytes 11 to 162; passed on: all others, sender too (reliable) 60; nobody else in, sender too (reliable) 6. Any counts and lossy-link remarks before this sentence are from the proof of 28 December and its builds, not from this one. Renewed 30 December on main 48482009 from three recordings of each server with three original clients (scene threeweapons, p5-48-1..3; ships Vor'cha, Sovereign and Warbird; listing packets-audit-3.txt): a player's chat reaches all three, the sender included, on both (12 a side). Held in our suite by tests/test_relay_shapes.c. To fly again after a change to how this message is passed on.
 
 **Test or tool:** docs/protocol/protocol-reference.md
+
+## Paired runs
+
+| Runs | Date | Variant | Scene | Original build | OpenBC build | Result | What was seen |
+|---|---|---|---|---|---|---|---|
+| <a id="run-p5-48-1"></a>p5-48-1<br><a id="run-p5-48-2"></a>p5-48-2<br><a id="run-p5-48-3"></a>p5-48-3 | 2026-12-30 | packets | threeweapons 2 031ffe7d | original 1.1 dedicated server 81d884e1922c | 48482009 | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 
 ## What changed since
 

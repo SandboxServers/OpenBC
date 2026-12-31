@@ -296,6 +296,8 @@ static const char *const SHIP_FOLDERS[] = {
     "akira", "ambassador", "galaxy", "nebula", "sovereign", "birdofprey",
     "vorcha", "warbird", "marauder", "galor", "keldon", "cardhybrid",
     "kessokheavy", "kessoklight", "shuttle", "cardfreighter", "fedstarbase",
+    "fedoutpost", "cardstation", "cardstarbase", "cardoutpost", "drydock", "commlight",
+    "commarray", "spacefacility", "biranustation",
 };
 #define SHIP_FOLDER_COUNT (int)(sizeof(SHIP_FOLDERS) / sizeof(SHIP_FOLDERS[0]))
 

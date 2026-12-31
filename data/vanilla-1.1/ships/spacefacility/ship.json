@@ -1,0 +1,43 @@
+{
+  "name": "SpaceFacility",
+  "species_id": 19,
+  "faction": "Federation",
+  "flyable": false,
+  "in_menu": false,
+  "hull_hp": 55000.0,
+  "radius": 12.4835,
+  "mass": 500.0,
+  "rotational_inertia": 49999998976.0,
+  "max_speed": 0.0,
+  "max_accel": 0.0,
+  "max_angular_accel": 0.0,
+  "max_angular_velocity": 0.0,
+  "shield_hp": [
+    6000.0,
+    6000.0,
+    6000.0,
+    6000.0,
+    6000.0,
+    6000.0
+  ],
+  "shield_recharge": [
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0,
+    10.0
+  ],
+  "phasers_single": false,
+  "pulses_single": false,
+  "can_cloak": false,
+  "has_tractor": false,
+  "torpedo_tubes": 0,
+  "phaser_banks": 0,
+  "pulse_weapons": 0,
+  "tractor_beams": 0,
+  "max_repair_points": 40.0,
+  "num_repair_teams": 4,
+  "sensor_range": 5000.0,
+  "torpedo_store": []
+}

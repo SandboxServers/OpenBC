@@ -293,8 +293,8 @@ TEST(whole_data_is_loaded_and_counted)
 {
     new_case("whole");
     ASSERT(starts(""));
-    ASSERT(said("Ship registry loaded: 17 ships, 15 projectiles from data/vanilla-1.1"));
-    ASSERT(said("Damage authority: server (17 ships, 15 projectiles)"));
+    ASSERT(said("Ship registry loaded: 26 ships, 15 projectiles from data/vanilla-1.1"));
+    ASSERT(said("Damage authority: server (26 ships, 15 projectiles)"));
 }
 
 TEST(everything_missing_is_refused_and_named_at_once)
@@ -346,7 +346,7 @@ TEST(two_sets_of_data_are_refused_until_one_is_named)
     ASSERT(refuses(""));
     ASSERT(said("Several sets of ship data in data/: choose one with --data"));
     ASSERT(starts("--data data/other"));
-    ASSERT(said("17 ships, 15 projectiles from data/other"));
+    ASSERT(said("26 ships, 15 projectiles from data/other"));
 }
 
 TEST(no_data_and_the_wrong_folder_are_refused)
