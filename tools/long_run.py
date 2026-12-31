@@ -4,7 +4,7 @@
     python tools/long_run.py --bin PROGRAMS --out FOLDER [--hours 1] [--seed 1]
                              [--round 10] [--stay 120 900] [--rate 1] [--port 22608]
                              [--watch LAB [--slots FOLDER]] [--original LAB]
-                             [--second LAB]
+                             [--second LAB] [--torpedo-fix] [--clock-fix] [--maps 1,3,5]
 
 Each seat is a bot of its own that fights by itself (openbc-bot --mind --deck). It
 leaves after a while and comes back under the same name; now and then its line is cut
@@ -395,6 +395,9 @@ class Watcher:
         team = {}
         if getattr(a, "mission", "Mission1") != "Mission1":
             team["team"] = number % 2 if name == "Second" and not self.siege else 0
+        if getattr(a, "torpedo_fix", False) or getattr(a, "clock_fix", False):
+            # Takes the server's file, and writes its clock and its count of None.
+            team.update(dialog="OK", clock="1", nones="1")
         if getattr(a, "menus", False):
             # From the main menu, as a player: each connect has its own number then, while
             # every -Client start sends the same one.
@@ -550,6 +553,12 @@ def parser():
     ap.add_argument("--server-captains", type=int, default=0, metavar="N",
                     help="of our server only: N captains fewer of ours, and N of the "
                          "server's own")
+    ap.add_argument("--torpedo-fix", action="store_true",
+                    help="our server offers the players' file; the watching games take it")
+    ap.add_argument("--clock-fix", action="store_true",
+                    help="with its part against the round clock running ever faster")
+    ap.add_argument("--maps", metavar="LIST",
+                    help="our server changes the map each round, as its --maps does")
     ap.add_argument("--named-shots-after", type=int, metavar="N",
                     help="of our server only: its option of this name")
     ap.add_argument("--apart", type=float, default=APART,
@@ -619,6 +628,9 @@ def run(a):
                      "--time-limit", round_limit(a.round), "--restart-after", "10", "--tick-report",
                      "-m", f"Multiplayer.Episode.{a.mission}.{a.mission}",
                      "--log-file", path("server.log"), "--track", path("server.tsv"),
+                     *(["--torpedo-fix"] if a.torpedo_fix else []),
+                     *(["--clock-fix"] if a.clock_fix else []),
+                     *(["--maps", a.maps] if a.maps else []),
                      *(["--captains", str(a.server_captains)] if a.server_captains else []),
                      *([] if a.named_shots_after is None else
                        ["--named-shots-after", str(a.named_shots_after)]))

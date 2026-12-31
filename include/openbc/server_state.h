@@ -177,6 +177,9 @@ typedef struct {
     f32 hull_damage;
 } bc_damage_ledger_entry_t;
 
+/* When the player's ship was last hit by another, in game time. */
+extern f32 g_last_hit_time[BC_MAX_PLAYERS];
+
 typedef struct {
     bool valid;
     char name[BC_PLAYER_NAME_SIZE];

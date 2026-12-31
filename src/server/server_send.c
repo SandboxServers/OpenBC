@@ -1,5 +1,6 @@
 #include "openbc/server_state.h"
 #include "openbc/server_send.h"
+#include "openbc/server_dispatch.h"
 #include "openbc/server_handshake.h"
 #include "openbc/transport.h"
 #include "openbc/cipher.h"
@@ -64,8 +65,49 @@ static bool creates_ship(const u8 *payload, int len)
            payload[3] == 0x80 && !payload[4] && !payload[5];
 }
 
+/* A game that joined during a ship's warp has not been told of it: told then, the
+ * original's ship stays without its name for good. Until it arrives, nothing that names
+ * it goes to that game. By viewer and seat, the ship's number, or 0. */
+static i32 g_unseen[BC_MAX_PLAYERS][BC_SHIP_SLOTS];
+
+static bool names_unseen(int viewer, const u8 *payload, int len)
+{
+    for (int s = 1; s < bc_ship_slots(); s++) {
+        const i32 id = g_unseen[viewer][s];
+        for (int i = 0; id && i + 4 <= len; i++)
+            if (memcmp(payload + i, &id, 4) == 0) return true;
+    }
+    return false;
+}
+
+void bc_forget_unseen(int viewer)
+{
+    memset(g_unseen[viewer], 0, sizeof(g_unseen[viewer]));
+}
+
+/* The seat is about to announce a new ship, which may have the old one's number: a
+ * player who takes a seat counts from its first. */
+void bc_forget_unseen_seat(int slot)
+{
+    for (int v = 1; v < BC_MAX_PLAYERS; v++) g_unseen[v][slot] = 0;
+}
+
+/* The ship is out of warp: whoever was not told of it is, holes and all. */
+void bc_show_unseen(int slot)
+{
+    for (int v = 1; v < BC_MAX_PLAYERS; v++) {
+        if (g_unseen[v][slot] != g_peers.peers[slot].ship.object_id) continue;
+        g_unseen[v][slot] = 0;
+        if (g_peers.peers[v].state < PEER_IN_GAME || !bc_send_ship_as_it_is(v, slot))
+            continue;
+        bc_note_ship_held(v, slot);
+        bc_send_holes_of(v, slot);
+    }
+}
+
 bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
 {
+    if (names_unseen(peer_slot, payload, payload_len)) return true;
     /* No ship to a player still loading: the mission's handler for a new ship is
      * already there, the panel it rebuilds is not (it comes with MissionInit), and the
      * script error stops a game in a window for good. Every ship there is goes to them
@@ -125,6 +167,7 @@ void bc_resend_overdue(int peer_slot, u32 now_ms)
 void bc_queue_unreliable(int peer_slot, const u8 *payload, int payload_len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
+    if (names_unseen(peer_slot, payload, payload_len)) return;
     if (3 + payload_len > BC_RELIABLE_PART_SIZE) {
         /* Has to go in parts, and those are always reliable, as in the original. */
         bc_queue_reliable(peer_slot, payload, payload_len);
@@ -224,7 +267,7 @@ void bc_send_to_all(const u8 *payload, int payload_len, bool reliable)
     }
 }
 
-void bc_send_ship_as_it_is(int to_slot, int owner_slot)
+bool bc_send_ship_as_it_is(int to_slot, int owner_slot)
 {
     /* [03][slot][team][class:4][id:4][species][pos:3f][turn:4f][heading:3 bytes]
      * [speed:f][name][star system][systems...], each text with its length first */
@@ -238,12 +281,14 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
     u8 msg[sizeof(owner->spawn_payload)];
     int len = owner->spawn_len, name_len, systems;
 
-    if (len <= 0 || len > (int)sizeof(msg)) return;
+    if (len <= 0 || len > (int)sizeof(msg)) return false;
+    if (owner->has_ship && owner->ship.place == BC_PLACE_WARPING) {
+        g_unseen[to_slot][owner_slot] = owner->ship.object_id;
+        return false;
+    }
     /* A ship on the map of an earlier round, or on the way there: a game that joined since
      * has no such map. It hears of the ship when that comes back, and asks for it then. */
-    if (owner->has_ship &&
-        (owner->ship.place == BC_PLACE_WARPING ? owner->ship.warp_to : owner->ship.place)
-            >= BC_MAX_PLACES) return;
+    if (owner->has_ship && owner->ship.place >= BC_MAX_PLACES) return false;
     memcpy(msg, owner->spawn_payload, (size_t)len);
 
     if (cls && owner->has_ship && len > NAME) {
@@ -252,9 +297,9 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
         name_len = msg[NAME];
         systems = NAME + 1 + name_len;
         if (systems < len) {
-            /* The region it is in now, or is warping to: the message it was made with
-             * names the one it started in. */
-            const u8 place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
+            /* The region it is in now: the message it was made with names the one it
+             * started in. */
+            const u8 place = ship->place;
             const int old = msg[systems];
             const int now = place < g_world.place_count
                 ? (int)strlen(g_world.places[place]) : 0;
@@ -298,4 +343,5 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
     /* A map's ship names a seat that is not the reader's, see server_ships.c. */
     if (owner_slot > BC_BASE_SLOT && msg[1] == to_slot - 1) msg[1]--;
     bc_queue_reliable(to_slot, msg, len);
+    return true;
 }
