@@ -1,6 +1,7 @@
 #include "test_util.h"
 #include "openbc/telemetry.h"
 #include "openbc/log.h"
+#include "openbc/torpedo_tracker.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -476,6 +477,23 @@ TEST(a_shot_keeps_its_ship_and_a_trace_its_root)
     remove(FILE_OUT);
 }
 
+/* A shot looks along its way in pieces, and still tells once a step where it is. */
+TEST(a_shot_in_flight_tells_once_a_step)
+{
+    static bc_torpedo_mgr_t mgr;
+    bc_projectile_def_t kind = { .damage = 10.0f, .lifetime = 10.0f };
+    bc_torpedo_mgr_init(&mgr);
+    ASSERT(start(false, 0));
+    ASSERT(bc_torpedo_spawn(&mgr, &kind, 1, -1, (bc_vec3_t){ 0, 0, 0 }, NULL,
+                            (bc_vec3_t){ 0, 0, 0 }, (bc_vec3_t){ 0, 1, 0 }, 10.0f) >= 0);
+    for (int n = 0; n < 5; n++) bc_torpedo_tick(&mgr, 0.033f, NULL, NULL, NULL, NULL);
+    bc_tel_stop(PATIENT);
+    int rows = 0;
+    for (const char *t = read_out(); (t = strstr(t, "\"event\":\"shot.state\"")) != NULL; t++) rows++;
+    ASSERT_EQ_INT(rows, 5);
+    remove(FILE_OUT);
+}
+
 TEST_MAIN_BEGIN()
     bc_log_init(LOG_QUIET, NULL);
     RUN(off_until_started);
@@ -493,6 +511,7 @@ TEST_MAIN_BEGIN()
     RUN(a_password_stays_on_this_machine);
     RUN(what_never_arrives_is_counted);
     RUN(a_shot_keeps_its_ship_and_a_trace_its_root);
+    RUN(a_shot_in_flight_tells_once_a_step);
     RUN(a_modded_process_tells_none_of_the_mods_texts);
     RUN(a_mod_tag_is_not_cut_off);
 TEST_MAIN_END()
