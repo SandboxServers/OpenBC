@@ -1063,6 +1063,7 @@ static bool load(bool first, char *why, size_t room)
     set_in(g_m.menus, build, py_native_named(g_m.vm, "of the menus", no_answer, py_none()));
     set_in("Multiplayer.MissionShared", "g_pStartingSet", bc_script_the_set(g_m.vm));
     if (g_frag_limit > 0) set_in(g_m.menus, "g_iFragLimit", py_int(g_frag_limit));
+    set_in("Multiplayer.MissionMenusShared", "g_iFragLimit", py_int(g_frag_limit > 0 ? g_frag_limit : -1));
     return true;
 }
 

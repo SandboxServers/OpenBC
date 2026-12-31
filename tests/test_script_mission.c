@@ -692,6 +692,7 @@ static const char FLEETS[] =
     "import WavesMenus\n"
     "import Orders\n"
     "import Multiplayer.MissionShared\n"
+    "import Multiplayer.MissionMenusShared\n"
     "shared = Multiplayer.MissionShared\n"
     "NAMES = {3: 'Galaxy', 8: 'Warbird', 10: 'Galor'}\n"
     "made = []\n"
@@ -736,6 +737,7 @@ static const char FLEETS[] =
     "\tstream.WriteInt(WavesMenus.lastSystem)\n"
     "\tfor one in WavesMenus.g_iSystem: stream.WriteInt(one)\n"
     "\tstream.WriteInt(0)\n"
+    "\tstream.WriteInt(Multiplayer.MissionMenusShared.g_iFragLimit)\n"
     "\tmessage = App.TGMessage_Create()\n"
     "\tmessage.SetDataFromStream(stream)\n"
     "\tApp.g_kUtopiaModule.GetNetwork().SendTGMessage(who, message)\n";
@@ -2373,6 +2375,8 @@ TEST(the_ships_a_host_picks_come_each_round)
         ASSERT(bc_script_mission_tell(1, 7, 8, -1, 0));     /* the map, all maps, no more */
         ASSERT_EQ_INT(1, waits(1, 53, &m));
         ASSERT(long_at(m + 1) == 7 && long_at(m + 5) == 7 && long_at(m + 9) == 0);
+        ASSERT_EQ_INT(round ? 12 : -1, long_at(m + 13));    /* no limit of kills, then one */
+        g_frag_limit = 12;
         bc_script_mission_renew();
         bc_server_ships_leave(false);
         bc_server_ships_start();
