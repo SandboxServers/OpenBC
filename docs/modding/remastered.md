@@ -20,8 +20,10 @@ players on one map. Some runs used builds that aren't on the main branch yet.
 
 | Part | What was seen |
 |---|---|
-| Whole Deathmatch rounds, nine pairs | The same deaths, respawns, leaving and coming back. In seven, those, the end by score and the restart all matched; in the others one server fitted in a kill more. Points at the end can differ, mostly by which shield is hit first. |
+| Whole Deathmatch rounds, nine pairs | The same deaths, respawns, leaving and coming back. In six, those, the end by score and the restart all matched; in the other three one server fitted in a kill more. Points at the end can differ, mostly by which shield is hit first. |
 | Ships | The figures of 99 ships, read off an original server with the mod, match; 96 sizes are exact. |
+| Maps | Besides the one the rounds were flown on: one fight on each server on each of the game's other eight maps and the mod's seven new ones. Hull, shields and kills came out the same, apart from what a ram breaks off. |
+| Team Deathmatch, Federation and Starbase Assault | Three pairs of games each: start, sides, ship list, scores, end of round and restart alike. Compared much less than Deathmatch; what the starbase's guns do wasn't compared. |
 | Joining | Up to 16 players, with real games and test clients. A player whose files differ is refused with the same message. |
 
 ## Known differences
@@ -35,14 +37,16 @@ players on one map. Some runs used builds that aren't on the main branch yet.
 
 ## Not ready
 
-- **Team Deathmatch, Federation and Starbase Assault:** only short comparisons of start, scores and end of round.
 - **AI Deathmatch:** not on the main branch.
 - **Wave Defense:** with `--scripts` the server runs it by the mod's own script. It has been flown a little, with test
   pilots, and isn't shown to play as on the original.
-- **Other maps:** only one was fought on in the comparison.
 - **Orion Delta over Remastered:** [tried much less](orion.md).
 
 ## Before you try
+
+Install the mod over a complete GOG installation of the game, not over the mod's download alone. If your game shows
+**Retry** or **Quit Game** after `Connection completed. Loading...`, look for `texture.dat` beside `stbc.exe`: GOG's
+installation brings it, the mod's download doesn't. We saw this once, and the game joined with the file in place.
 
 Use a separate copy of the game and keep the way back in [the overview](README.md#keep-a-way-back). To check your own
 setup, follow [prove a modded battle](validation.md).
