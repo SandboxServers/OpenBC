@@ -790,8 +790,13 @@ def run(a):
             host = BotSeat(process, path("host.orders"), path("openbc-server.exe.out"))
             time.sleep(1)
         else:
+            was = os.environ.get("OPENBC_NO_DRAW")
+            if was and "host pictures" in setup:    # the server's own rate, undrawn only
+                os.environ["OPENBC_NO_DRAW"] = str(setup["host pictures"])
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
                                         mission=mission, **limits))
+            if was:
+                os.environ["OPENBC_NO_DRAW"] = was
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
