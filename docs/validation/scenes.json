@@ -21694,5 +21694,67 @@
     "Alpha"
    ]
   }
+ ],
+ "orionships": [
+  {
+   "version": 1,
+   "about": "For games with BC Remastered with Orion Delta only. Not graded. The original's host builds every ship number and logs what it holds of each (survey=8).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {
+     "survey": "8",
+     "ships": "146"
+    }
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha"
+   ]
+  }
+ ],
+ "orionmaps": [
+  {
+   "version": 1,
+   "about": "For games with BC Remastered with Orion Delta only. Not graded. The original's host makes every map's sets and logs what stands in each (survey=9).",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {
+     "survey": "9",
+     "ships": "36"
+    }
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha"
+   ]
+  }
  ]
 }
