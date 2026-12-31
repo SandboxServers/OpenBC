@@ -26,6 +26,12 @@ Total size: 9 + nameLength bytes. `Multi1` is 16 bytes with a nameLength of 7.
 
 A sender with no name at all writes a nameLength of 0 and nothing after it.
 
+## Recorded
+
+2026-12-31, scene `places8` (two Sovereigns warping between the places of Albirea), one tapped run on each server:
+each sent 6, one to each of the two players for each of the three arrivals, the warping ship's own player among them,
+and no client sent one. The bytes were the same on both, for example `1f ffffff3f 09000000 "Albirea1\0"`.
+
 ## Who sends it
 
 The one place in the original that writes it is `MultiplayerGame::EnterSetHandler` (`MultiplayerGame.cpp`), which
