@@ -169,7 +169,10 @@ void bc_updates_bounce(f32 dt)
             bc_peer_t *b = &g_peers.peers[j];
             const bc_ship_class_t *b_cls = bc_registry_get_ship(&g_registry, b->class_index);
             if (!b_cls || !in_space(b) || !same_star_system(a, b) ||
-                !bc_same_place(&a->ship, &b->ship)) continue;
+                !bc_same_place(&a->ship, &b->ship)) {
+                g_touching[i][j] = false;   /* whoever meets again runs into each other anew */
+                continue;
+            }
             bc_ships_bounce(&a->ship, a_cls, &b->ship, b_cls, &g_touching[i][j], dt);
         }
     }

@@ -122,10 +122,16 @@ static bool load_place(bc_world_t *world, const json_value_t *root, u8 place)
 bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *damaged)
 {
     memset(world, 0, sizeof(*world));
+    return bc_world_add(world, data_dir, system, damaged);
+}
+
+bool bc_world_add(bc_world_t *world, const char *data_dir, int system, bool *damaged)
+{
+    const int before = world->place_count;
     *damaged = false;
 
     /* system-N.json is where players start, system-N-K.json each place besides. */
-    for (int place = 0; place < BC_MAX_PLACES; place++) {
+    for (int place = 0; before + place <= BC_MAX_PLACES; place++) {
         char path[512];
         if (place)
             snprintf(path, sizeof(path), "%s/maps/system-%d-%d.json", data_dir, system, place);
@@ -134,7 +140,9 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
         bool broken = false;
         json_value_t *root = read_json(path, &broken);
         if (!root && !broken) break;
-        bool ok = root && load_place(world, root, (u8)place);
+        /* One file more than a map can have places is refused, not left out. */
+        bool ok = root && before + place < BC_MAX_PLACES &&
+                   load_place(world, root, (u8)(before + place));
         json_free(root);
         if (!ok) {
             memset(world, 0, sizeof(*world));
@@ -143,9 +151,9 @@ bool bc_world_load(bc_world_t *world, const char *data_dir, int system, bool *da
                     path);
             return false;
         }
-        world->place_count = place + 1;
+        world->place_count = before + place + 1;
     }
-    if (!world->place_count) return false;
+    if (world->place_count == before) return false;
     memcpy(world->name, world->places[0], sizeof(world->name));
     return true;
 }
@@ -157,6 +165,33 @@ int bc_world_place(const bc_world_t *world, const char *name, int len)
             memcmp(world->places[i], name, (size_t)len) == 0)
             return i;
     return -1;
+}
+
+static bool is_named(const char *held, const char *name, int len)
+{
+    return strlen(held) == (size_t)len && memcmp(held, name, (size_t)len) == 0;
+}
+
+int bc_world_visit(bc_world_t *world, const char *name, int len)
+{
+    if (!world->place_count || !name || len <= 0 || len >= BC_MAP_NAME) return -1;
+    const int here = bc_world_place(world, name, len);
+    if (here >= 0) return here;
+    for (int i = 0; i < world->elsewhere_count; i++)
+        if (is_named(world->elsewhere[i], name, len)) return BC_MAX_PLACES + i;
+    /* No stock game gets past the table. What is past it is one place without a name. */
+    if (world->elsewhere_count == BC_MAX_ELSEWHERE) return BC_MAX_PLACES + BC_MAX_ELSEWHERE;
+    char *kept = world->elsewhere[world->elsewhere_count];
+    memcpy(kept, name, (size_t)len);
+    kept[len] = '\0';
+    return BC_MAX_PLACES + world->elsewhere_count++;
+}
+
+const char *bc_world_place_name(const bc_world_t *world, u8 place)
+{
+    if (place < world->place_count) return world->places[place];
+    const int k = (int)place - BC_MAX_PLACES;
+    return k >= 0 && k < world->elsewhere_count ? world->elsewhere[k] : "";
 }
 
 /* --- Ships --- */
@@ -353,11 +388,11 @@ const bc_body_t *bc_world_stops(const bc_world_t *world, u8 place, bc_vec3_t fro
 
 /* --- Places --- */
 
-bool bc_world_is_free(const bc_world_t *world, bc_vec3_t pos, f32 radius)
+bool bc_world_is_free(const bc_world_t *world, u8 place, bc_vec3_t pos, f32 radius)
 {
     for (int i = 0; i < world->body_count; i++) {
         const bc_body_t *b = &world->bodies[i];
-        if (b->place == 0 && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
+        if (b->place == place && bc_vec3_dist(pos, b->pos) - b->extent <= radius) return false;
     }
     return true;
 }

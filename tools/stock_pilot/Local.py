@@ -54,7 +54,7 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "hosts", "secret", "called", "collisions", "draws", "apart", "dialog", "nones",
+         "join", "collisions", "draws", "apart", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock")
 g_dOrders = {}
 g_iLine = 0
@@ -388,30 +388,6 @@ class Escape:
         return 1
 
 
-# With "hosts": the player's own game is the server, as the menus make one: Host
-# Game, LAN, not dedicated, a password, Start.
-def HostGame(pMenus):
-    if g_iJoin == 1:
-        pMenus.g_pHostButton.SendActivationEvent()
-        Joined("host")
-    elif g_iJoin == 2:
-        pMenus.g_pHostDedicatedButton.SetChosen(0)
-        pMenus.g_pHostLanButton.SendActivationEvent()
-        for pInput, sText in ((pMenus.g_pHostPasswordInput, Order("secret", "")),
-                              (pMenus.g_pClientNameInput, Order("called", "Alpha"))):
-            pText = App.TGString()
-            pText.SetString(sText)
-            pPane = App.TGPane_Cast(pInput.GetNthChild(0))
-            App.TGParagraph_Cast(pPane.GetNthChild(0)).SetStringW(pText)
-        App.g_kConfigMapping.SetTGStringValue("Multiplayer Options", "Player Name", pText)
-        Joined("lan")
-    elif g_iJoin == 3:
-        if not pMenus.g_pHostLanButton.IsChosen() or pMenus.g_pHostInternetButton.IsChosen():
-            return
-        pMenus.g_pHostStartButton.SendActivationEvent()
-        Joined("start")
-
-
 # What the game found says in the other columns of its row, as the player reads it.
 def Listed(pMenus):
     lCells = []
@@ -435,9 +411,7 @@ def Join():
     import MainMenu.mainmenu
     import Multiplayer.MultiplayerMenus
     pMenus = Multiplayer.MultiplayerMenus
-    if g_iJoin > 0 and Order("hosts", "") == "1":
-        HostGame(pMenus)
-    elif g_iJoin == 0:
+    if g_iJoin == 0:
         # Nothing happens while the main menu is not up yet: ask again every five seconds.
         if pMenus.g_pClientButton is not None:
             Joined("menu")
@@ -646,9 +620,7 @@ def Pilot():
         g_bPlaced = 0
         iShip = string.atoi(Order("ship", "0"))
         pSet = Multiplayer.MissionShared.g_pStartingSet
-        # A player who hosts has no set yet: their own Start makes it.
-        bNone = pSet is None or App.IsNull(pSet)
-        if iShip == 0 or (bNone and Order("hosts", "") != "1"):
+        if iShip == 0 or pSet is None or App.IsNull(pSet):
             State("choosing a ship")
             return
         Finish(pMenus, iShip)
@@ -1311,7 +1283,8 @@ def Ships(pShip):
 
 # On a map whose system has several places: every ship in every one of them, as this
 # game has it, and the ship it targets; the own ship's planets when it changes place.
-PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp")
+PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
+          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7")
 g_sPlace = ""
 
 
@@ -1598,7 +1571,8 @@ class NoMenu:
 #   probe              the science menu's Launch Probe button (greyed out in
 #                      multiplayer, which this goes past: for mods and the lab)
 #   course [SET]       Set Course: the map's system and then the set in it, as clicks;
-#                      SET one of the system's places ("Albirea1"), else the own one
+#                      SET one of the system's places ("Albirea1"), else the own one;
+#                      of another system by its script ("Systems.Multi1.Multi1")
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle
@@ -1759,24 +1733,16 @@ def Act(pShip, sWhat, lArgs):
             App.g_kLocalizationManager.Unload(pNames)
             # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
             sModule = pShip.GetContainingSet().GetRegionModule()
+            sSet = pShip.GetContainingSet().GetName()
+            if lArgs:
+                sSet = lArgs[0]
+                if string.find(sSet, ".") >= 0:
+                    sModule = sSet
+                    sSet = string.split(sSet, ".")[-1]
             pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
             sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
             if sSystem[:5] == "Multi":
                 sSystem = "MRegion" + sModule[-1]
-            if lArgs:                                   # a set of an earlier map
-                for sOther in ("Albirea", "Poseidon"):
-                    if lArgs[0][:len(sOther)] == sOther:
-                        sSystem = sOther
-            sHeld = ""
-            for sOther in ("Albirea", "Poseidon"):
-                pOther = App.TGString()
-                pOther.SetString(sOther)
-                if pNames.HasString(sOther):
-                    pOther = pNames.GetString(sOther)
-                pEntry = pCourse.GetSubmenuW(pOther)
-                if pEntry is not None and not App.IsNull(pEntry):
-                    sHeld = sHeld + sOther + " "
-            Log("course systems", sHeld)
             if pNames.HasString(sSystem):
                 pName = pNames.GetString(sSystem)
             else:
@@ -1792,9 +1758,6 @@ def Act(pShip, sWhat, lArgs):
             pSystem.SendActivationEvent()
             Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
             # An entry that opens a list is followed by a click on the set in it.
-            sSet = pShip.GetContainingSet().GetName()
-            if lArgs:
-                sSet = lArgs[0]
             pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(sSet))
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()

@@ -179,6 +179,9 @@ static void usage(const char *prog)
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
         "  --maps-shuffled    Take them in shuffled order, each once before any again\n"
+        "  --all-maps         All nine maps at once, for players to warp between. They\n"
+        "                     start on the one of --system. Needs --data, not with --maps\n"
+        "  --no-all-maps      Only the one map (default)\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -194,7 +197,8 @@ static void usage(const char *prog)
         "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     shots aimed at it or fired within 60 units are heard, and\n"
+        "                     its player is told so, once.\n"
         "                     These and its own still use it up. A game that used up\n"
         "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");
@@ -284,6 +288,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--restart-after", true },
     { "--maps", true },
     { "--maps-shuffled", false },
+    { "--all-maps", false },
+    { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
@@ -423,17 +429,6 @@ static int players_present(void)
 }
 
 
-/* Theirs was taken from the clock as it stood when they joined: they join again. */
-static void restart_captains(void)
-{
-    const int seats = bc_captains_seats();
-    if (seats <= 0) return;
-    bc_captains_change(seats);
-    for (int i = 1; i < BC_MAX_PLAYERS; i++)
-        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
-            bc_handle_peer_disconnect(i, false);
-}
-
 /* Precedence: command line, then environment, then server.toml. */
 static const char *told_as(const char *arg, const char *env, const char *file)
 {
@@ -555,6 +550,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
+    g_all_maps       = g_server_cfg.all_maps;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
 
     if (g_server_cfg.manifest_path[0])
@@ -664,6 +660,10 @@ int main(int argc, char **argv)
             maps_list = argv[++i];
         } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
             maps_shuffled = true;
+        } else if (strcmp(argv[i], "--all-maps") == 0) {
+            g_all_maps = true;
+        } else if (strcmp(argv[i], "--no-all-maps") == 0) {
+            g_all_maps = false;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -1127,6 +1127,17 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
             bc_rotation_name_map(g_system_index, g_world.name);
+            for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++) {
+                if (system == g_system_index ||
+                    bc_world_add(&g_world, data_path, system, &damaged)) continue;
+                LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
+                          "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_all_maps)
+                LOG_INFO("init", "With every map: %d places, %d bodies, %d nebulae",
+                         g_world.place_count, g_world.body_count, g_world.nebula_count);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
@@ -1154,6 +1165,18 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "There is no map %d", g_system_index);
         bc_log_shutdown();
         return 1;
+    }
+
+    if (g_all_maps) {
+        const char *listed = maps_list ? maps_list : g_server_cfg.maps;
+        const char *bad = listed[0] ? "not with --maps: every map is there already"
+            : g_system_index > BC_STOCK_MAPS ? "players start on one of the maps 1 to 9"
+            : !g_world.place_count ? "needs the maps' data, see --data" : NULL;
+        if (bad) {
+            LOG_ERROR("init", "--all-maps: %s", bad);
+            bc_log_shutdown();
+            return 1;
+        }
     }
 
     bc_rotation_data(data_is_dir ? data_path : NULL);
@@ -1245,6 +1268,7 @@ int main(int argc, char **argv)
             }
             if (wrong) {
                 fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                bc_socket_close(&g_socket);
                 bc_net_shutdown();
                 bc_log_shutdown();
                 return 1;
@@ -1318,6 +1342,8 @@ int main(int argc, char **argv)
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
                  g_system_table[g_system_index].key);
+        snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+                 g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
         snprintf(g_info.system, sizeof(g_info.system), "Multi1");
     }
@@ -1510,14 +1536,10 @@ int main(int argc, char **argv)
             u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
-            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, bc_people_present());
-            bc_game_clock_restarted(dropped);
-            if (dropped > 0.0f) restart_captains();
-            const f32 before = g_game_time;
-            g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
-            bc_hold_round_clock(before, g_game_time, dropped);
+            const f32 dropped = bc_tick_game_clock(&match_clock, now - last_tick);
             tick_counter++;
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
+            if (dropped > 0.0f) bc_restart_captains();
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             bc_rotation_tick();

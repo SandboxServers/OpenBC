@@ -10,6 +10,7 @@
 #include "openbc/master.h"
 #include "openbc/ship_data.h"
 #include "openbc/combat.h"
+#include "openbc/tick.h"
 #include "openbc/torpedo_tracker.h"
 #include "openbc/world.h"
 #include "openbc/gamespy.h"
@@ -95,6 +96,8 @@ extern bool        g_friendly_fire;
 extern int         g_named_shots_after;   /* see bc_shot_fired(); -1: not given, -2: off */
 extern const char *g_map_name;
 extern int         g_system_index;
+#define BC_STOCK_MAPS 9
+extern bool        g_all_maps;        /* every stock map at once, to warp between */
 extern int         g_max_players;
 extern u32         g_bound_ip;          /* the one address listened on, 0 = all */
 extern int         g_time_limit;
@@ -132,6 +135,11 @@ void bc_round_for_first_person(u32 ip);
 bool bc_captains_alone(void);
 /* In the game, the captains not counted */
 int bc_people_present(void);
+/* A tick of the game clock, which starts over where no person has been for long: the
+ * seconds taken off it, 0 if it runs on. */
+f32 bc_tick_game_clock(bc_match_clock_t *clock, u32 elapsed_ms);
+/* The captains leave and join again. */
+void bc_restart_captains(void);
 void bc_note_person_left(u32 ip);
 void bc_hold_round_clock(f32 before, f32 now, f32 dropped);
 

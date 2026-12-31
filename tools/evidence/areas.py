@@ -38,6 +38,7 @@ FILES = {
     'src/server/server_track.c': [NOTHING],
     'src/shared/log/writer.c': [NOTHING],
     'src/shared/log/flood.c': [NOTHING],        # off unless asked for (--log-flood-cap)
+    'src/shared/net/token_bucket.c': ['weapons', 'torpedo'],  # which bolts are taken from a player
     'src/server/server_stats.c': [NOTHING],
     'src/shared/game/track.c': [NOTHING],
     'src/shared/protocol/client_transport.c': [NOTHING],
@@ -100,7 +101,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_wrecks_burn_out|bc_wrecks_tick|delete_wreck|bc_forget_seat_wrecks|bc_clear_seat_wreck|bc_seat_wreck_seconds|'
      r'clear_wreck_under|note_ship_number|bc_note_ship_held|remove_old_ships|send_old_removals|bc_forget_ship_numbers|'
      r'start_new_round|bc_game_clock_restarted', 'wrecks round ships updates'),
-    (r'bc_people_present', 'join round'),
+    (r'bc_people_present|bc_tick_game_clock|bc_restart_captains', 'join round'),
     (r'bc_seat_wait_tick', 'join ships updates'),
     (r'bc_send_ship_as_it_is', 'join transport ships updates'),
     (r'bc_server_ships_tell_all', 'ai ships updates'),
@@ -122,7 +123,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'bc_ship_sees', 'tractor ai'),
     # server_dispatch.c, which does everything
     (r'bc_handle_payload|bc_handle_packet|handle_game_message|peer_name|object_owner_name|find_peer_by_object', SHARED),
-    (r'send_answer|bc_handle_gamespy', 'browser'),
+    (r'send_answer|bc_handle_gamespy|bc_refresh_query_info', 'browser'),
     (r'may_join|name_taken|make_name_unique|bc_mission_init_total_slots|host_slot', 'join'),
     (r'.*cloak.*', 'cloak'),
     (r'.*tractor.*', 'tractor'),
@@ -131,8 +132,8 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'same_team_slots|on_ships_team|record_gone_damage|class_damage_modifier|.*ledger.*|sync_peer_score_slot|check_limit_after_kill|seat_of_name|credit_the_gone|'
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'
-     r'bc_keep_empty_server_open', 'round'),
-    (r'send_mission_init', 'round join'),        # every player who joins gets one
+     r'bc_keep_empty_server_open|in_the_game|somebody_warping|warp_settled|nobody_in_warp|watch_warps|tick_waiting_round|ask_not_to_warp|end_held_back|send_owed_end|send_end_game_to|owes_end', 'round'),
+    (r'send_(one_)?mission_init', 'round join'),        # every player who joins gets one
     (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
     (r'bc_captains_alone|bc_note_person_left|left_this_round|bc_hold_round_clock|bc_round_for_first_person', 'round join'),
@@ -145,11 +146,11 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'square_axes|hull_point|apply_weapon_damage|seen_from_ship|beam_meets', 'hits damage'),
     (r'launch_pulse', 'torpedo weapons'),
     (r'numbers_known|note_numbers|is_weapon|names_no_weapon', 'weapons updates'),
-    (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires', 'weapons'),
+    (r'.*phaser.*|bc_let_go_beams|note_start_firing|note_stop_firing|show_who_fires|fire_flood_drops', 'weapons'),
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'note_warp|tell_arrival', 'movement'),
+    (r'note_warp|place_of_create|tell_arrival', 'movement'),
     (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue
     (r'.*shield.*|facing_holds|absorb_shields', 'shields'),

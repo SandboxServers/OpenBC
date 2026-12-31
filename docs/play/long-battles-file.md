@@ -64,7 +64,7 @@ you join. We have seen this with stock games on an OpenBC server without `--torp
 On a server with `--torpedo-fix`:
 
 - After your game has had 2,000 shots (torpedoes and pulse shots, your own included), you still hear the other ships'
-  shots that are aimed at you or fired from within 60 units (about 10 km) of you. The rest make no sound. You still see
+  shots that are aimed at you or fired from within 60 units (about 10 km) of you. The rest make no sound, and a line on your screen says so, once. You still see
   them, and they hit as before.
 - From the start, a salvo of another ship's pulse bolts sounds like one bolt, quieter.
   [More about the sounds](unusual-behaviour.md#putting-the-crash-off-instead).

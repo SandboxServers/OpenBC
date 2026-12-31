@@ -64,6 +64,7 @@ MANIFEST_SRC := tools/manifest.c
 TOML_SRC     := src/toml/toml.c
 CONFIG_SRC   := src/server/config.c
 LOG_SRC      := src/server/log.c src/shared/log/writer.c src/shared/log/flood.c
+NET_SHARED_SRC := src/shared/net/token_bucket.c
 EVENT_BUS_SRC := src/server/event_bus.c
 TELEMETRY_SRC := src/shared/telemetry/telemetry.c src/shared/telemetry/wire.c src/shared/telemetry/zstd/zstdenc.c
 MODULE_LOADER_SRC := src/server/module_loader.c
@@ -74,7 +75,7 @@ SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c \
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
-BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c
+BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
 BOT_SRC      := src/bot/main.c $(BOT_LIB_SRC)
 REPLAY_SRC   := src/bot/replay.c src/bot/bot_client.c
 
@@ -121,6 +122,7 @@ MANIFEST_OBJ := $(MANIFEST_SRC:%.c=$(BUILD)/%.o)
 TOML_OBJ     := $(TOML_SRC:%.c=$(BUILD)/%.o)
 CONFIG_OBJ   := $(CONFIG_SRC:%.c=$(BUILD)/%.o)
 LOG_OBJ      := $(LOG_SRC:%.c=$(BUILD)/%.o)
+NET_SHARED_OBJ := $(NET_SHARED_SRC:%.c=$(BUILD)/%.o)
 TELEMETRY_OBJ := $(TELEMETRY_SRC:%.c=$(BUILD)/%.o)
 EVENT_BUS_OBJ := $(EVENT_BUS_SRC:%.c=$(BUILD)/%.o)
 MODULE_LOADER_OBJ := $(MODULE_LOADER_SRC:%.c=$(BUILD)/%.o)
@@ -132,7 +134,7 @@ BOT_OBJ      := $(BOT_SRC:%.c=$(BUILD)/%.o)
 REPLAY_OBJ   := $(REPLAY_SRC:%.c=$(BUILD)/%.o)
 
 # All library objects (everything except tools and server main)
-SHARED_OBJ   := $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(GAME_OBJ) $(LOG_OBJ) $(TELEMETRY_OBJ)
+SHARED_OBJ   := $(CHECKSUM_OBJ) $(PROTOCOL_OBJ) $(JSON_OBJ) $(GAME_OBJ) $(LOG_OBJ) $(NET_SHARED_OBJ) $(TELEMETRY_OBJ)
 SERVER_LIB_OBJ := $(SHARED_OBJ) $(SERVER_NET_OBJ) $(EVENT_BUS_OBJ) $(TOML_OBJ) $(CONFIG_OBJ)
 LIB_OBJ      := $(SERVER_LIB_OBJ)
 

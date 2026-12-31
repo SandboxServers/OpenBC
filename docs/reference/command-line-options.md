@@ -51,6 +51,8 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--restart-after <sec>` | `30` | Seconds from the end of a round to the next, 0 to 86400. With 0 no new round starts by itself while anyone stays. |
 | `--maps <n,n,...>` | off | A new map each round from this list, the players staying in the game. Not in the original. |
 | `--maps-shuffled` | off | Takes the maps of `--maps` in shuffled order, each once before any again. |
+| `--all-maps` | off | All nine stock maps at once, for players to warp between by Set Course. They start, and start again after each loss, on the map of `--system`. Not with `--maps`, and the server needs the maps' data. With a time limit the server tells the time left in chat. Not in the original. |
+| `--no-all-maps` | on | Only the one map. It's there to overrule `all_maps = true` in the settings file. |
 | `--frag-limit <n>` | none | Ends the round at `<n>` times 10,000 points, 1 to 254, or -1 for none. With `--kill-limit` it's `<n>` kills. Defenders vs Attackers [always counts kills](game-modes-and-scoring.md#when-a-round-ends). |
 | `--score-limit` | on | Makes `--frag-limit` count points, as the stock game does. |
 | `--kill-limit` | off | Makes `--frag-limit` count kills. |
@@ -61,7 +63,7 @@ made as [the build page](../host/build-from-source.md#windows) says, write `.\op
 | `--keep-wrecks` | off | Leaves a destroyed ship's wreck on other players' screens, as the original does. The next ship from that seat can then look wrong to others, and a stock game looking on can crash. |
 | `--no-fresh-music` | off | Doesn't have stock games start their combat music afresh at each new ship. As with the original server, a player who keeps a ship while a dozen others come then [freezes](../play/unusual-behaviour.md#the-game-that-stands-still). |
 | `--fresh-music` | on | Does have them start it afresh. It's there to overrule `fresh_music = false` in the settings file. |
-| `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from close by are always heard. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
+| `--named-shots-after <n>` | never | Sends some of the other ships' shots in a silent form, so that [a long battle crashes a player's game much later](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). `<n>`, 0 to 1000000, is where it starts to silence shots that would be heard; those aimed at the player or fired from within 60 units (about 10 km) are always heard, and the player is told once that the rest are silent. With `--torpedo-fix` it is 2000 unless given, applies only to players without the file, and `off` turns it off. |
 | `--torpedo-fix` | off | Offers stock clients OpenBC's own small script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle). Their game asks them first, and a player who says Cancel gets in on the next try without it. |
 | `--no-torpedo-fix` | on | Doesn't offer it. It's there to overrule `torpedo_fix = true` in the settings file. |
 | `--console` | off | Reads [commands](console-commands.md) you type. |

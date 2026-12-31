@@ -13,6 +13,7 @@
 
 #include <string.h>
 #include "openbc/types.h"
+#include "openbc/world.h"
 
 /* Header-only, so a file that uses only part of it must not warn. */
 #ifdef __GNUC__
@@ -35,7 +36,9 @@ typedef struct {
     u8   team;                    /* 0xFF when created by 0x02 (no team byte) */
     u8   species;
     char name[34];                /* player name from the spawn message */
-    char region[24];              /* where on the map: the spawn's, later 0x1F's */
+    char region[BC_MAP_NAME];     /* where on the map: the spawn's, later 0x1F's */
+    char bound[BC_MAP_NAME];      /* in warp: the region it goes to, */
+    f32  arrives[3];              /* and where it comes out there */
     f32  pos[3];
     f32  base[3];                 /* last absolute position; 0x02 offsets from it */
     f32  max_x;                   /* furthest +X ever shown, to catch overshoot */
@@ -350,13 +353,27 @@ RC_FN void rc_object_event(rc_world_t *w, rc_rd_t *r)
 }
 
 /* A ship of a map with several places (Albirea, Poseidon): 0x10 says it has gone to warp,
- * [10][class][event][source][ship]..., and 0x1F where it came out,
+ * [10][class][event][source][ship][length][script, "Systems.Albirea.Albirea1"][where it
+ * comes out: 3f][warp time], and 0x1F where it came out,
  * [1f][ship][length][region, its end counted]. */
 RC_FN void rc_warp(rc_world_t *w, rc_rd_t *r)
 {
     for (int i = 0; i < 3; i++) (void)rc_u32(r);
     rc_ship_t *s = rc_find_ship(w, (i32)rc_u32(r));
-    if (!r->bad && s) memcpy(s->region, "warp", sizeof("warp"));
+    if (r->bad || !s) return;
+    memcpy(s->region, "warp", sizeof("warp"));
+    memset(s->bound, 0, sizeof(s->bound));
+    size_t at = 0;
+    for (int n = rc_u8(r); n > 0 && !r->bad; n--) {
+        const char ch = (char)rc_u8(r);
+        if (ch == '.') {
+            at = 0;
+            memset(s->bound, 0, sizeof(s->bound));
+        } else if (at < sizeof(s->bound) - 1) s->bound[at++] = ch;
+    }
+    for (int i = 0; i < 3; i++) s->arrives[i] = rc_f32(r);
+    if (r->bad) s->bound[0] = '\0';
+    r->bad = false;
 }
 
 RC_FN void rc_arrival(rc_world_t *w, rc_rd_t *r)

@@ -1,4 +1,5 @@
 #include "openbc/server_state.h"
+#include "server_admin.h"
 #include "server_captains.h"
 #include "server_rotation.h"
 #include "openbc/server_send.h"
@@ -58,13 +59,10 @@ static void send_answer(void *ctx, const u8 *data, int len)
     if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
-void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
-                       const u8 *data, int len)
+/* What the server says of itself as things stand. People only are counted and named:
+ * the original's list reads one name more than the count, and showed a captain. */
+void bc_refresh_query_info(void)
 {
-    char addr_str[32];
-    bc_addr_to_string(from, addr_str, sizeof(addr_str));
-    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
-
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
     /* People only: the captains take no seat anybody could have had. */
@@ -74,6 +72,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
             g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
+
+    /* The map of now, for list sites */
+    snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+             g_all_maps ? "All maps" :
+             g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
+             g_system_table[g_system_index].name ? g_system_table[g_system_index].name : "");
 
     /* The players by number, which is the order they came in. The server's own
      * entry is listed only until the first of them has got in, as by the original. */
@@ -88,7 +92,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
             if (g_peers.peers[i].state == PEER_EMPTY ||
-                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
+                g_peers.peers[i].state == PEER_WAITING || g_peers.peers[i].captain ||
+                its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
@@ -96,6 +101,16 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         snprintf(g_info.player_names[g_info.player_count++],
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
+}
+
+void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
+                       const u8 *data, int len)
+{
+    char addr_str[32];
+    bc_addr_to_string(from, addr_str, sizeof(addr_str));
+    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
+
+    bc_refresh_query_info();
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
@@ -348,6 +363,8 @@ static void sync_peer_score_slot(int slot)
     g_peers.peers[slot].deaths = g_player_deaths[slot];
 }
 
+static bool owes_end(int slot);       /* who plays on, not yet told that the round ended */
+
 static void clear_target_damage_ledger(int target_slot)
 {
     if (target_slot < 0 || target_slot >= BC_SHIP_SLOTS) return;
@@ -363,6 +380,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
     if (attacker_slot <= 0 || attacker_slot >= BC_MAX_PLAYERS) return;
     if (target_slot <= 0 || target_slot >= BC_SHIP_SLOTS) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
+    if (owes_end(attacker_slot)) return;
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
     shield_damage *= mod;
@@ -393,11 +411,21 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
     g_gone_damage[target_slot][number] += shields + hull;
 }
 
-static void send_end_game(i32 reason)
+static bool end_held_back(int slot, i32 reason);
+
+static void send_end_game_to(int slot, i32 reason)
 {
     u8 eg[8];
     int eglen = bc_build_end_game(eg, sizeof(eg), reason);
-    if (eglen > 0) bc_send_to_all(eg, eglen, true);
+    if (eglen > 0) bc_queue_reliable(slot, eg, eglen);
+}
+
+/* The end of a round, to everybody in the game; to who is in warp once that is over. */
+static void send_end_game(i32 reason)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME && !end_held_back(i, reason))
+            send_end_game_to(i, reason);
 }
 
 static void end_game_locked(i32 reason, const char *why)
@@ -488,6 +516,28 @@ void bc_hold_round_clock(f32 before, f32 now, f32 dropped)
 {
     if (bc_captains_alone() && !g_game_ended && g_round_end_time >= 0.0f)
         g_round_end_time += now - before + dropped;     /* the time that went by */
+}
+
+f32 bc_tick_game_clock(bc_match_clock_t *clock, u32 elapsed_ms)
+{
+    const f32 dropped = bc_match_clock_restart_if_idle(clock, bc_people_present());
+    bc_game_clock_restarted(dropped);
+    const f32 before = g_game_time;
+    g_game_time = bc_match_clock_advance(clock, elapsed_ms);
+    bc_hold_round_clock(before, g_game_time, dropped);
+    return dropped;
+}
+
+/* Only once the clock reads anew: leaving, a captain's ship becomes a wreck with a
+ * time to burn out by. */
+void bc_restart_captains(void)
+{
+    const int seats = bc_captains_seats();
+    if (seats <= 0) return;
+    bc_captains_change(seats);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state != PEER_EMPTY && g_peers.peers[i].captain)
+            bc_handle_peer_disconnect(i, false);
 }
 
 void bc_check_time_limit(void)
@@ -695,6 +745,12 @@ static void process_ship_kill(int killer_slot, i32 killer_gone, int victim_slot)
      * loss at all, of who leaves with a ship neither. */
     if (g_base_lost) return;
     if (victim_slot <= 0 || victim_slot >= BC_SHIP_SLOTS) return;
+    /* Who was in warp at the end plays on only because we hold "game over" back from
+     * them: what they do or suffer meanwhile is no part of the result. */
+    if (owes_end(victim_slot) || owes_end(killer_slot)) {
+        clear_target_damage_ledger(victim_slot);
+        return;
+    }
 
     /* Mission5's starbase is nobody's: player 0, on no team, to the original's script. So
      * whoever hurts it scores, a defender too, and whoever finishes it has a kill. */
@@ -1037,7 +1093,10 @@ f32 bc_seat_wreck_seconds(int slot)
 void bc_game_clock_restarted(f32 dropped)
 {
     if (dropped <= 0.0f) return;
-    if (g_round_end_time >= 0.0f && !g_game_ended) g_round_end_time -= dropped;
+    if (g_round_end_time >= 0.0f && !g_game_ended) {
+        g_round_end_time -= dropped;
+        if (g_round_end_time < 0.0f) g_round_end_time = 0.0f;   /* past already; below 0 is no limit */
+    }
     for (int s = 0; s < BC_SHIP_SLOTS; s++)
         if (g_wrecks[s].object_id) g_wrecks[s].gone -= dropped;
 }
@@ -1272,6 +1331,108 @@ static void reset_round_for_restart(void)
                      : -1.0f;
 }
 
+/* A player's game whose ship is taken while it is between two places stops for good
+ * about 10 s later, after a change of map and after a restart on the same map (3 of 3
+ * each, the latter on the original's server as well). So every new round waits until
+ * nobody has been in warp for a while. A change of map 3.2 s after a ship arrived still
+ * froze its game, 3.4 s did not (undrawn games, 8 flights). */
+#define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
+#define WARP_ASK_SEC     45.0f      /* of waiting: who is there is asked not to warp */
+#define WARP_HEEDED_SEC  10.0f      /* a warp begun this long after that goes against it */
+#define WARP_REMOVE_SEC  90.0f      /* who has gone against it is removed */
+
+static bool g_round_waits;                      /* a new round is waiting */
+static bool g_round_may_change;                 /* and may be on another map */
+static f32  g_round_waited;
+static struct {
+    bool warping;                   /* at the last tick */
+    bool warped;                    /* since the last new round */
+    f32  since;                     /* seconds since it was last between places */
+    bool told;                      /* was asked not to warp, at this wait: */
+    f32  told_at;
+    bool went_on;                   /* began a warp after that all the same */
+    bool owed_end;                  /* the end of the round is still to be sent */
+    i32  owed_to;                   /* that player's number: the seat may change hands */
+    i32  end_reason;
+} g_warper[BC_MAX_PLAYERS];
+
+static bool in_the_game(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return slot != BC_BASE_SLOT && p->state >= PEER_IN_GAME && !p->captain;
+}
+
+static bool somebody_warping(int slot)
+{
+    const bc_peer_t *p = &g_peers.peers[slot];
+    return in_the_game(slot) && p->has_ship && p->ship.alive &&
+           p->ship.place == BC_PLACE_WARPING;
+}
+
+static bool warp_settled(int slot, f32 seconds)
+{
+    if (!in_the_game(slot)) return true;
+    return !somebody_warping(slot) &&
+           !(g_warper[slot].warped && g_warper[slot].since < seconds);
+}
+
+static bool nobody_in_warp(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (!warp_settled(i, WARP_SETTLED_SEC)) return false;
+    return true;
+}
+
+/* "Game over" in mid-warp stops a player's game as a restart does. */
+static bool end_held_back(int slot, i32 reason)
+{
+    if (somebody_warping(slot)) {           /* begun since the last tick, perhaps */
+        g_warper[slot].warped = true;
+        g_warper[slot].since = 0.0f;
+    }
+    g_warper[slot].owed_end = !warp_settled(slot, WARP_SETTLED_SEC);
+    g_warper[slot].owed_to = bc_player_id_of(&g_player_ids, slot);
+    g_warper[slot].end_reason = reason;
+    return g_warper[slot].owed_end;
+}
+
+static bool owes_end(int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && g_warper[slot].owed_end && in_the_game(slot) &&
+           g_warper[slot].owed_to == bc_player_id_of(&g_player_ids, slot);
+}
+
+static void send_owed_end(int slot)
+{
+    const bool owed = owes_end(slot);
+    g_warper[slot].owed_end = false;
+    if (!owed) return;
+    send_end_game_to(slot, g_warper[slot].end_reason);
+}
+
+static void watch_warps(f32 dt)
+{
+    if (g_round_waits) g_round_waited += dt;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        if (!in_the_game(i)) {
+            memset(&g_warper[i], 0, sizeof(g_warper[i]));
+            continue;
+        }
+        const bool warping = somebody_warping(i);
+        if (warping) {
+            if (!g_warper[i].warping && g_round_waits && g_warper[i].told &&
+                g_round_waited >= g_warper[i].told_at + WARP_HEEDED_SEC)
+                g_warper[i].went_on = true;
+            g_warper[i].warped = true;
+            g_warper[i].since = 0.0f;
+        } else {
+            g_warper[i].since += dt;
+        }
+        g_warper[i].warping = warping;
+        if (warp_settled(i, WARP_SETTLED_SEC)) send_owed_end(i);
+    }
+}
+
 /* With nobody there, a round that is over makes way for a new one, and the clock of
  * the next waits for its first player. The original does neither: once its time is
  * up nobody can join until its operator starts another round. */
@@ -1279,6 +1440,7 @@ void bc_keep_empty_server_open(void)
 {
     if (g_game_ended) {
         LOG_INFO("game", "Everybody has left: ready for a new round");
+        g_round_waits = false;
         bc_rotation_advance();
         reset_round_for_restart();
     } else if (g_time_limit > 0 && bc_captains_seats() <= 0) {
@@ -1289,25 +1451,59 @@ void bc_keep_empty_server_open(void)
 
 /* What map is played and by what rules. A client that gets it again builds that map
  * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
-static int send_mission_init(int peer_slot)
+static int send_one_mission_init(int peer_slot, int system)
 {
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
     /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
-    int time_limit = bc_rotation_on() ? -1 : g_time_limit;
-    int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
+    int time_limit = bc_rotation_on() || g_all_maps ? -1 : g_time_limit;
+    int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
     if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
     LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
-              peer_slot, g_system_index, total_slots);
+              peer_slot, system, total_slots);
     return bc_queue_reliable(peer_slot, mi, mi_len);
+}
+
+/* With every map at once, a client gets them all and keeps each in its warp menu; the
+ * last is where it starts. */
+static int send_mission_init(int peer_slot)
+{
+    for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
+        if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
+    return send_one_mission_init(peer_slot, g_system_index);
 }
 
 /* Take every ship away and send the players back to the choice of ships. */
 static void start_new_round(bool may_change_map)
 {
+    if (!nobody_in_warp()) {
+        if (!g_round_waits) {
+            g_round_waits = true;
+            g_round_may_change = false;
+            g_round_waited = 0.0f;
+            for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+                g_warper[i].warping = somebody_warping(i);
+                g_warper[i].went_on = false;
+                g_warper[i].told = false;
+                if (g_warper[i].warping) {
+                    g_warper[i].warped = true;
+                    g_warper[i].since = 0.0f;
+                }
+            }
+            LOG_INFO("game", "A player is in warp: the new round waits");
+            bc_server_say(0, "New round when nobody is in warp.");
+        }
+        g_round_may_change = g_round_may_change || may_change_map;
+        return;
+    }
+    g_round_waits = false;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (in_the_game(i)) send_owed_end(i);       /* ahead of the restart */
+    memset(g_warper, 0, sizeof(g_warper));
+
     /* On another map: the players hear of it first, so that the restart takes them
      * to a choice of ships whose menus and start are the new map's. */
     if (may_change_map && bc_rotation_advance()) {
@@ -1341,10 +1537,11 @@ static void start_new_round(bool may_change_map)
     TEL("round.start", -1, TEL_N("game_time", g_game_time));
 }
 
-void bc_restart_round(const char *why)
+bool bc_restart_round(const char *why)
 {
     end_or_say_again(BC_END_REASON_OVER, why);
     start_new_round(true);
+    return g_round_waits;
 }
 
 /* The first person finds a whole round, not what the captains have used up of one;
@@ -1361,11 +1558,49 @@ void bc_round_for_first_person(u32 ip)
         start_new_round(g_game_ended);
 }
 
+/* Who comes in later, or whose queue had no room, is asked then; who never was is
+ * never removed. */
+static void ask_not_to_warp(void)
+{
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (in_the_game(i) && !g_warper[i].told &&
+            bc_server_say(i, "New round waiting: please don't warp until it starts.")) {
+            g_warper[i].told = true;
+            g_warper[i].told_at = g_round_waited;
+        }
+}
+
+/* While a new round waits for the warps to be over. Somebody who warps a second time
+ * meanwhile does no wrong, so everybody is asked first; who warps all the same and keeps
+ * the round waiting to the end is removed, and can join again. Others are waited for. */
+static void tick_waiting_round(void)
+{
+    if (!nobody_in_warp() && g_round_waited >= WARP_ASK_SEC) ask_not_to_warp();
+    if (!nobody_in_warp() && g_round_waited >= WARP_REMOVE_SEC) {
+        for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+            if (!g_warper[i].went_on || !in_the_game(i)) continue;
+            char line[96];
+            snprintf(line, sizeof(line), "%s is removed, so the new round can start.",
+                     peer_name(i));
+            bc_server_say(0, line);
+            LOG_WARN("game", "slot=%d warped on while a new round waited: removed", i);
+            bc_throw_out(i);
+        }
+    }
+    if (nobody_in_warp()) start_new_round(g_round_may_change);
+}
+
 /* Original clients have no button for the next round, so it comes by itself some time
  * after the end of the last. Not in the original. */
 void bc_next_round_tick(f32 dt)
 {
     static f32 waited;
+    watch_warps(dt);
+    if (g_round_waits) {
+        waited = 0.0f;
+        tick_waiting_round();
+        return;
+    }
     if (!g_game_ended || g_restart_after <= 0) {
         waited = 0.0f;
         return;
@@ -1810,6 +2045,35 @@ void bc_tractor_hold_step(int slot, f32 dt)
 
 /* Note who a client holds its phasers on. StartFiring comes twice, and is also
  * used for the tractor beam. */
+/* How fast one player's torpedo and pulse bolts are passed on. The refill is just above
+ * the fastest a stock ship fires with every tube and pulse bank held down (the
+ * Bird-of-Prey's two disruptors, about 10 bolts a second), so a real player never loses a
+ * shot, and the deep burst lets the first volley and what a stalled line catches up with
+ * through whole. A bolt over the limit is dropped before it is parsed. Each spends a token
+ * of PATIENCE, which refills: the odd one over a long evening is forgiven, and a player who
+ * goes on is thrown out. */
+#define FIRE_BURST       512
+#define FIRE_REFILL      12
+#define PATIENCE_DEPTH   128
+#define PATIENCE_REFILL  2
+
+static bool fire_flood_drops(int peer_slot)
+{
+    bc_peer_t *peer = &g_peers.peers[peer_slot];
+    const u32 now = bc_ms_now();
+    u32 held = 0, spent = 0;
+    if (bc_token_take(&peer->fire_bucket, FIRE_BURST, FIRE_REFILL, now, &held)) {
+        if (held)
+            LOG_INFO("combat", "%s: %u shots held back", peer_name(peer_slot), held);
+        return false;
+    }
+    if (!bc_token_take(&peer->patience, PATIENCE_DEPTH, PATIENCE_REFILL, now, &spent)) {
+        LOG_WARN("combat", "%s: too many shots too fast, thrown out", peer_name(peer_slot));
+        bc_throw_out(peer_slot);
+    }
+    return true;
+}
+
 static void note_start_firing(int peer_slot, const u8 *payload, int len)
 {
     bc_peer_t *peer = &g_peers.peers[peer_slot];
@@ -2132,6 +2396,7 @@ void bc_lose_leaving_ship(int slot)
  * [1f][ship:4][length:4][name of the region, its end counted]. */
 static void tell_arrival(i32 ship_id, const char *region)
 {
+    if (!region[0]) return;         /* past the table of other maps' regions */
     u8 msg[9 + BC_MAP_NAME];
     const i32 n = (i32)strlen(region) + 1;
     msg[0] = BC_OP_ENTER_SET;
@@ -2141,6 +2406,14 @@ static void tell_arrival(i32 ship_id, const char *region)
     bc_send_to_all(msg, 9 + n, true);
 }
 
+/* With every map at once a warp often comes in through a planet: 44% of arrivals in
+ * Multi2, computed for a ship coming in northward, as 861 of 866 recorded ones did. So
+ * bodies take no ship while its player's own game is still flying it in, which the
+ * recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then no longer
+ * than it is still inside one, and never past the limit. DIFF-30 */
+#define ARRIVAL_FLOWN 8.0f
+#define ARRIVAL_LIMIT 20.0f
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
@@ -2148,8 +2421,12 @@ bool bc_world_step(int slot, f32 dt)
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     if (!cls || !peer->has_ship || !ship->alive) return false;
     if (bc_ship_warp_tick(ship, dt)) {
-        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, g_world.places[ship->place]);
-        tell_arrival(ship->object_id, g_world.places[ship->place]);
+        const char *region = bc_world_place_name(&g_world, ship->place);
+        LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
+        tell_arrival(ship->object_id, region);
+        if (g_all_maps) ship->bodies_spare = ARRIVAL_LIMIT;
+    } else if (ship->bodies_spare > 0.0f) {
+        ship->bodies_spare -= dt;
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -2157,7 +2434,10 @@ bool bc_world_step(int slot, f32 dt)
 
     /* Nobody gets points for this, and it does not matter whether collisions hurt. */
     const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
-    if (body) {
+    if (!body && ship->bodies_spare <= ARRIVAL_LIMIT - ARRIVAL_FLOWN)
+        ship->bodies_spare = 0.0f;      /* flown in, and clear */
+    const bool spared = ship->bodies_spare > 0.0f;
+    if (body && !spared && ship->arriving <= 0.0f) {
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
@@ -2168,7 +2448,9 @@ bool bc_world_step(int slot, f32 dt)
     bool hurt = false;
     for (int i = 0; i < bc_world_sources(&g_world); i++) {
         f32 shields, hull;
-        if (bc_world_burn(&g_world, i, ship, cls, &shields, &hull) &&
+        const bool burns = bc_world_burn(&g_world, i, ship, cls, &shields, &hull);
+        if (spared && i < g_world.body_count) hull = 0.0f;     /* shields only */
+        if (burns &&
             bc_combat_apply_burn(ship, cls, shields * dt, hull * dt)) hurt = true;
     }
     if (ship->alive) {
@@ -2264,12 +2546,23 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     const char *name = (const char *)payload + 18;
     int from = payload[17];
     while (from > 0 && name[from - 1] != '.') from--;
-    const int to = bc_world_place(&g_world, name + from, payload[17] - from);
+    const int to = bc_world_visit(&g_world, name + from, payload[17] - from);
     if (to < 0) return;
     f32 warp_time;
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
-    LOG_DEBUG("game", "slot=%d warps to %s", slot, g_world.places[to]);
+    LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
+}
+
+/* The place a new ship starts in. Players' are all in the first; captains start where
+ * people are, which with every map at once can be another. */
+static u8 place_of_create(const u8 *payload, int len)
+{
+    int at = 47;                                    /* the ship's name, then the region */
+    if (at < len) at += 1 + payload[at];
+    if (at >= len || at + 1 + payload[at] > len) return 0;
+    const int place = bc_world_place(&g_world, (const char *)payload + at + 1, payload[at]);
+    return place > 0 ? (u8)place : 0;
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
@@ -3044,6 +3337,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_TORPEDO_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_torpedo_event_t ev;
         if (!bc_parse_torpedo_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed TorpedoFire", peer_slot);
@@ -3140,6 +3434,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_PULSE_FIRE: {
+        if (fire_flood_drops(peer_slot)) break;
         bc_pulse_event_t ev;
         if (!bc_parse_pulse_fire(payload, payload_len, &ev)) {
             LOG_WARN("combat", "slot=%d malformed PulseFire", peer_slot);
@@ -3330,6 +3625,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                              (u8)peer_slot, team_id);
                 bc_ship_shuffle_clocks(&peer->ship);
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
+                peer->ship.place = place_of_create(payload, payload_len);
                 peer->class_index = cidx;
                 peer->has_ship = true;
                 peer->data_checksum_seen = 0;
@@ -3397,7 +3693,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
-        g_dedi_listed = false;
+        if (!peer->captain) g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);
