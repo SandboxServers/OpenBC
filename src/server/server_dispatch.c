@@ -1097,6 +1097,7 @@ void bc_forget_seat_wrecks(int slot)
         g_late[w].owed[0] &= ~(1u << slot);
         g_late[w].owed[1] &= ~(1u << slot);
     }
+    g_no_place[slot].count = 0;     /* or the next player is not told beforehand */
     memset(g_old[slot], 0, sizeof(g_old[slot]));
     for (int s = 0; s < BC_SHIP_SLOTS; s++)             /* a new player has been given none */
         for (int k = 0; k < SEAT_SHIPS; k++) g_held[s][k] &= ~(1u << slot);
@@ -2425,7 +2426,7 @@ static bool anybody_hit(int slot)
     return false;
 }
 
-static void tell_no_place(int slot)
+static bool tell_no_place(int slot)
 {
     u8 chat[160];
     int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0), false,
@@ -2433,7 +2434,7 @@ static void tell_no_place(int slot)
         ? "Your game lost your ship's position. Warp again, or you get a new ship in "
           "20 seconds."
         : "Your game lost your ship's position. You get a new ship in 20 seconds.");
-    if (len > 0) bc_queue_reliable(slot, chat, len);
+    return len > 0 && bc_queue_reliable(slot, chat, len);
 }
 
 /* Called for every whole position a player's game sends of its ship. */
@@ -2456,11 +2457,11 @@ static void lost_its_place(int slot, bool is_number)
     if (!g_no_place[slot].told) {
         if (g_no_place[slot].count < NO_PLACE_COUNT ||
             g_game_time - g_no_place[slot].since < NO_PLACE_SEC) return;
+        if (!tell_no_place(slot)) return;       /* again with the next position */
         g_no_place[slot].told = true;
         g_no_place[slot].since = g_game_time;
         LOG_WARN("game", "slot=%d %s: its game has lost the ship's place, told", slot,
                  peer_name(slot));
-        tell_no_place(slot);
         return;
     }
     if (g_game_time - g_no_place[slot].since < NO_PLACE_WAIT) return;

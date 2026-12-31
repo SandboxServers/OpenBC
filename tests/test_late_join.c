@@ -1028,6 +1028,36 @@ TEST(a_place_that_comes_back_or_a_warp_keeps_the_ship)
     ASSERT(g_peers.peers[1].has_ship);
 }
 
+TEST(who_takes_the_seat_is_told_before_a_ship_without_a_place_is_taken)
+{
+    flier();
+    says_nothing(100.0f, 5);                        /* told at 103, and leaves */
+    bc_forget_seat_wrecks(1);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    says_place(NAN, 130.0f);                        /* the next one, the same number */
+    ASSERT(g_peers.peers[1].has_ship);
+    says_nothing(131.0f, 3);
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 1);
+    ASSERT(g_peers.peers[1].has_ship);
+}
+
+TEST(no_ship_is_taken_from_a_player_who_could_not_be_told)
+{
+    flier();
+    bc_reliable_queue_t *q = &g_peers.peers[1].reliable_out;
+    const u8 filler[2] = { 0xFE, 0 };
+    while (bc_reliable_add(q, BC_TRANSPORT_RELIABLE, filler, 2, 0)) {}
+    says_nothing(100.0f, 30);
+    ASSERT(g_peers.peers[1].has_ship);
+    bc_reliable_clear(q);
+    says_place(NAN, 130.0f);                        /* room again: told now */
+    ASSERT_EQ_INT(told_of(1, BC_MSG_CHAT), 1);
+    says_nothing(131.0f, 19);
+    ASSERT(g_peers.peers[1].has_ship);
+    says_place(NAN, 150.0f);
+    ASSERT(!g_peers.peers[1].has_ship);
+}
+
 TEST(a_leavers_torpedo_scores_on_the_starbase)
 {
     ASSERT(mission5());
@@ -4600,6 +4630,8 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_whose_place_stays_no_number_is_told_then_taken_and_counts_for_nobody);
     RUN(a_ship_that_was_hit_is_lost_as_any_other);
     RUN(a_place_that_comes_back_or_a_warp_keeps_the_ship);
+    RUN(who_takes_the_seat_is_told_before_a_ship_without_a_place_is_taken);
+    RUN(no_ship_is_taken_from_a_player_who_could_not_be_told);
     RUN(who_has_left_is_still_credited);
     RUN(who_comes_back_has_what_was_earned_meanwhile);
     RUN(more_contributors_than_one_message_takes_are_all_told);
