@@ -47,6 +47,12 @@ typedef struct {
     /* Out of warp, and the arrival not over: as long as this, nothing destroys the ship.
      * The original's warp engines keep it invincible until then. */
     f32        arriving;         /* seconds */
+    /* Where its game said it would arrive, in the 0x10 that began the warp */
+    bc_vec3_t  warp_exit;
+    bool       warp_exit_given;
+    /* From the arrival: seconds in which the server flies the copy in itself and takes
+     * (0,0,0) from its game for no position. 0: no such time. */
+    f32        fly_left;
     /* With every map at once: how long at most no planet or star takes it, DIFF-30 */
     f32        bodies_spare;     /* seconds left, 0 = they do */
 
