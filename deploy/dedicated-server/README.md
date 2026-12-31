@@ -115,7 +115,7 @@ the host, Docker and its containers start without them, so look after each resta
 The server answers questions from 127.0.0.0/8 without limit, so that its own health
 check gets through a flood. That relies on the host not accepting packets from outside
 that claim such an address: leave `net.ipv4.conf.*.route_localnet` at 0, the kernel's
-default. With it set to 1, forged packets could get past the reply limit.
+default.
 
 ## Tests
 

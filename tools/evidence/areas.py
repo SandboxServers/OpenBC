@@ -136,6 +136,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
      r'tell_score|process_ship_kill|broadcast_team_scores|bc_mission_limit_rules|bc_ff_.*', 'scoring'),
     (r'end_game_locked|send_end_game|log_scoreboard|end_or_say_again|bc_check_time_limit|bc_end_round|reset_round_for_restart|bc_restart_round|start_new_round|bc_next_round_tick|'
      r'bc_keep_empty_server_open|in_the_game|somebody_warping|warp_settled|nobody_in_warp|watch_warps|tick_waiting_round|ask_not_to_warp|end_held_back|send_owed_end|send_end_game_to|owes_end', 'round'),
+    (r'has_clock', 'round join'),             # who is sent the round's clock
     (r'send_(one_)?mission_init', 'round join'),        # every player who joins gets one
     (r'bc_rotation_name_map', 'join world ships'),       # at every start, with --maps or without
     # only with --captains
@@ -153,7 +154,7 @@ FUNCTIONS = [(re.compile(p), a.split()) for p, a in [
     (r'scuttle|bc_lose_leaving_ship|bc_world_step', 'world wrecks'),
     (r'apply_collision.*|handle_collision_effect', 'collision damage'),
     (r'system_of_type|announce_switch|note_system_switch', 'power'),
-    (r'note_warp|place_of_create|tell_arrival', 'movement'),
+    (r'note_warp|place_of_create|tell_arrival|still_coming_in', 'movement'),
     (r'anybody_hit|tell_no_place|lost_its_place', 'movement wrecks'),
     (r'handle_state_update_input|first_drop|creates_unreadably|names_anothers|a_ships_number|system_numbers|states_no_system|newer', 'updates ships'),
     # combat.c: beams, what flies, what a hit does, shields, cloak, the repair queue

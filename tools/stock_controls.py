@@ -630,6 +630,36 @@ def run(a):
         games.remove(game)
         game_clock.sleep(10)
 
+    def ignore_first(name, begin):
+        """A game that is offered the server's file and answers neither way; the server
+        takes the seat back, and the one that comes after it is not offered it again."""
+        orders = pilot(name)
+        orders.pop("dialog", None)
+        game = begin(orders)
+        if not game.wait(lambda f: f[2] == "dialog" and f[3] == "shown", patience):
+            raise SystemExit(f"{name} was not offered the file")
+        game.window.update()
+        photograph(name.lower(), game, "box")
+        for _ in range(60):
+            game_clock.sleep(5)
+            with open(path("server.log"), encoding="utf-8", errors="replace") as log:
+                if "did not answer the file box" in log.read():
+                    break
+        else:
+            raise SystemExit(f"{name} kept its seat at the box")
+        game_clock.sleep(5)
+        game.window.update()
+        photograph(name.lower(), game, "boxafter")
+        game.act("quit", 3)
+        try:
+            game.process.wait(20)
+        except subprocess.TimeoutExpired:
+            print(f"{name} did not quit by itself")
+        game.__exit__()
+        left.append(game.crashes())
+        games.remove(game)
+        game_clock.sleep(10)
+
     def photograph(who, game, name):
         if game.window.photograph(path(f"{name}-{who}.png")):
             print(f"picture {name}-{who}.png")
@@ -664,6 +694,9 @@ def run(a):
     def join_alpha():
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
+                client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
+        if setup.get("ignores") == "Alpha":
+            ignore_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
         alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, **pilot("Alpha")))
         if not alpha.state("flying", patience):
@@ -776,6 +809,7 @@ def run(a):
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
+                        *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
                         *(["--shot-record", record_folder()]
