@@ -2,7 +2,6 @@
 
 The sums are made by a process of their own, at low priority, and kept in a file; the
 page only reads it. They are made again when a branch has moved, or after an hour."""
-import functools
 import json
 import os
 import subprocess
@@ -37,23 +36,23 @@ def branches():
     lines = [line.split() for line in _git(
         'for-each-ref', '--format=%(refname:short) %(objectname) %(committerdate:unix)',
         'refs/remotes/origin/main', 'refs/remotes/origin/work/pr-*').splitlines()]
-    def later(a, b):
-        # A commit's time is in whole seconds: of two in the same one, the branch that
-        # holds the other is the later, else the higher number.
-        if a[0] != b[0]:
-            return a[0] - b[0]
-        for one, other, sign in ((a, b, -1), (b, a, 1)):
-            try:
-                _git('merge-base', '--is-ancestor', one[2], other[2])
-                return sign
-            except subprocess.CalledProcessError:
-                pass
-        return int(a[1].rsplit('-', 1)[1]) - int(b[1].rsplit('-', 1)[1])
+    def holds(one, other):
+        try:
+            _git('merge-base', '--is-ancestor', other[2], one[2])
+            return True
+        except subprocess.CalledProcessError:
+            return False
 
-    batches = sorted(((int(when), name, at) for name, at, when in lines
-                      if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit()),
-                     key=functools.cmp_to_key(later))
-    return tuple((name, at) for name, at, _ in lines), batches[-1][1] if batches else 'origin/main'
+    batches = [(int(when), name, at) for name, at, when in lines
+               if "work/pr-" in name and name.rsplit("-", 1)[1].isdigit()]
+    # A commit's time is in whole seconds: of several in the newest one, those that another
+    # holds are older, and of the rest the highest number counts.
+    newest = [b for b in batches if b[0] == max(x[0] for x in batches)]
+    if len(newest) > 1:
+        newest = [b for b in newest
+                  if not any(o[2] != b[2] and holds(o, b) for o in newest)]
+    newest.sort(key=lambda b: int(b[1].rsplit("-", 1)[1]))
+    return tuple((name, at) for name, at, _ in lines), newest[-1][1] if newest else 'origin/main'
 
 
 def _make(next_ref):

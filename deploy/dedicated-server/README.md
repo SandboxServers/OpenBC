@@ -20,7 +20,8 @@ leaves one owned by root behind.
 
     for s in deathmatch teams; do
         mkdir -p secrets/$s && (umask 077 && openssl rand -hex 32 > secrets/$s/rcon.secret)
-        sudo chown 10900 secrets/$s/rcon.secret && sudo chmod 400 secrets/$s/rcon.secret
+        sudo chmod 400 secrets/$s/rcon.secret && sudo chmod 700 secrets/$s
+        sudo chown -R 10900 secrets/$s
     done
 
 (Started already? `sudo chown -R "$USER" secrets`, then the lines above, then

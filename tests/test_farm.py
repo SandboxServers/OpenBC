@@ -3218,6 +3218,20 @@ def test_qualify():
                 wire.write_json(os.path.join(x, "run.json"), {"spoiled": why})
             says(folders[0], "TOO FEW", f"left out: {folders[0]}: spoiled: {wire.TOO_FAST}")
             assert farm.judge(short, tmp)[1] is None
+            # beside a group of which nothing came back, that one decides
+            assert farm.judge({**short, ("ram", "ours"): []}, tmp)[1] is False
+            # and with all of them too fast there is none to judge: still nothing is said
+            for x in folders:
+                wire.write_json(os.path.join(x, "run.json"), {"spoiled": wire.TOO_FAST})
+            group_judge.judge = lambda ref, found: (
+                ("NO COMPARISON", [*(f"left out: {x}: spoiled" for x in folders),
+                                   "NO COMPARISON: a group has no run to judge"])
+                if found[0] == folders[0] else ("MATCHED", []))
+            assert farm.judge(short, tmp)[1] is None
+            for x in folders[1:]:
+                wire.write_json(os.path.join(x, "run.json"), {})
+            wire.write_json(os.path.join(folders[1], "run.json"),
+                            {"spoiled": "machine too slow: pictures a second alpha 20"})
             group_judge.judge = lambda ref, found: (
                 ("TOO FEW", [f"left out: {x}: spoiled" for x in folders[:2]])
                 if found[0] == folders[0] else ("MATCHED", []))

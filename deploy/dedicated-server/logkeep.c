@@ -166,11 +166,14 @@ static void next_file(keep_t *k)
     }
     sweep(k->folder, k->days, k->all, k->each);
     char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/openbc-%08ld-9999.log", k->folder, k->day);
     while (k->fd < 0 && k->number < 9999) {
         snprintf(path, sizeof(path), "%s/openbc-%08ld-%04d.log", k->folder, k->day, ++k->number);
         k->fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0640);
         if (k->fd < 0 && errno != EEXIST) break;
     }
+    /* A day's numbers are used up: its last file goes on, and stays the newest by name. */
+    if (k->fd < 0 && k->number >= 9999) k->fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0640);
     k->written = 0;
 }
 
