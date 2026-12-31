@@ -475,6 +475,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
+    flown = {}          # every game that ran, gone or not, by the name of its log
     timed = {}          # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
@@ -482,7 +483,8 @@ def run(a):
         # server takes one player from each address.
         os.environ["OPENBC_GAME_ADDRESS"] = own
         # A scene can name the games that are to believe they are on a modem.
-        who = os.path.splitext(os.path.basename(game.frames))[0].rstrip("0123456789")
+        log = os.path.splitext(os.path.basename(game.frames))[0]
+        who = log.rstrip("0123456789")
         if who.lower() in (x.lower() for x in setup.get("modem", ())):
             os.environ["OPENBC_GAME_MODEM"] = "1"
         else:
@@ -491,8 +493,9 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
+        flown[log] = game
         if game_clock.SPEED != 1 or os.environ.get("OPENBC_NO_DRAW"):
-            timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
+            timed[log] = game
         return game
 
     telling = []        # the programs started with telemetry, for their files' names
@@ -1099,8 +1102,8 @@ def run(a):
             about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
-        lost = {g.role: g.lost for g in games if g.lost}
-        if lost:                    # by game: whose ship was at no place, and from when
+        lost = {log: g.lost for log, g in flown.items() if g.lost}
+        if lost:                    # by log: whose ship was at no place, and from when
             about["no number"] = lost
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
@@ -1929,9 +1932,8 @@ def past_ghosts(steps, scene, about, folder):
                 row = new[-1]
                 born = next(float(x[1]) for x in new if x[4] == row[4])
                 place = stock_lab.numbers(row[6:9])
-                if place is None:
-                    continue
-                place[0] += moved_over(folder, name, born)
+                if place:           # None if it is no number: nothing is asked of it then
+                    place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],
                              "at": place, "player": row[5],
