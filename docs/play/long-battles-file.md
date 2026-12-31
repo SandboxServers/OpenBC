@@ -86,9 +86,14 @@ The file is kept in your game's folder `scripts/Multiplayer` until you remove it
 have what it offers and doesn't ask. If your file is older, or has no clock part and the server offers one, you're asked
 again, and **OK** replaces your file as you join. **Cancel** leaves the file you have where it is.
 
-It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
-you join. We have seen this with stock games for the torpedo part, on an OpenBC server without `--torpedo-fix` and on the game's own
-server.
+**After a newer file replaces an older one, restart your game.** The game reads the file once each time it runs, so the
+older one can stay in use until you close it.
+
+The game doesn't read the file when it starts. It does so when you join a server that checks your game's files, and keeps
+it in use until you close the game. A game that only plays the campaign never runs it.
+
+It also works on other servers, including the game's own. We have seen this with stock games for the torpedo part, on an
+OpenBC server without `--torpedo-fix` and on the game's own server.
 
 **To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
 

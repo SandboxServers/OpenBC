@@ -202,13 +202,108 @@ static int add_lines(u8 *buf, int buf_size, int at, const char *const *lines, si
 
 #define ADD(name) at = add_lines(buf, buf_size, at, name, sizeof(name) / sizeof(name[0]))
 
+/* Where a server has its own stations on the maps: the two systems that have some,
+ * without what the game would add of its own. It changes game modules the campaign
+ * uses too, so each change acts only in the game whose server asked for it with the
+ * system number BC_STATIONS_SYSTEM; anywhere else the game's own function runs. */
+static const char *const stations[] = {
+    "",
+    "# Starbase 12 and Vesuvi in the Set Course menu, on a server that has the",
+    "# stations there itself. The dock button stays off: docking would repair in your",
+    "# game alone, and the control room it talks to is not loaded. Vesuvi 5 and 6",
+    "# load without the station and satellites of their own, which the server brings.",
+    "# All of it only while you play on such a server: in single player and on other",
+    "# servers these two systems are as the game has them.",
+    "_sHere = \"\"\"",
+    "def OpenBC_Here():",
+    "    try:",
+    "        import sys",
+    "        if App.g_kUtopiaModule.IsMultiplayer():",
+    "            idAsked = sys.__dict__.get(\"OpenBC_stations\")",
+    "            if idAsked == App.Game_GetCurrentGame().GetObjID():",
+    "                return 1",
+    "    except:",
+    "        pass",
+    "    return 0",
+    "\"\"\"",
+    "",
+    "_sMore = \"\"\"",
+    "def CreateSystemFromSpecies(iSpecies, fOld = CreateSystemFromSpecies):",
+    "    if iSpecies == 10:",
+    "        try:",
+    "            import sys",
+    "            sys.OpenBC_stations = App.Game_GetCurrentGame().GetObjID()",
+    "        except:",
+    "            pass",
+    "        for sSystem, sMenu, sFirst in (",
+    "                (\"Starbase12\", \"Starbase\", \"Starbase12\"),",
+    "                (\"Vesuvi\", \"Vesuvi\", \"Vesuvi6\"),",
+    "                ):",
+    "            try:",
+    "                if not App.g_kSetManager.GetSet(sFirst):",
+    "                    pModule = __import__(\"Systems.\" + sSystem + \".\" + sMenu)",
+    "                    pModule.CreateMenus().InitializeAllSets()",
+    "                    if not App.g_kSetManager.GetSet(sFirst):",
+    "                        import sys",
+    "                        sRegion = \"Systems.\" + sSystem + \".\" + sFirst",
+    "                        __import__(sRegion)",
+    "                        sys.modules[sRegion].Initialize()",
+    "            except:",
+    "                pass",
+    "    return fOld(iSpecies)",
+    "\"\"\"",
+    "",
+    "_sDock = \"\"\"",
+    "def SetupGraffSet(fOld = SetupGraffSet):",
+    "    if not OpenBC_Here():",
+    "        return fOld()",
+    "    pButton = Bridge.BridgeUtils.GetDockButton()",
+    "    if pButton:",
+    "        pButton.SetDisabled()",
+    "",
+    "def ExitSet(pObject, pEvent, fOld = ExitSet):",
+    "    if not OpenBC_Here():",
+    "        return fOld(pObject, pEvent)",
+    "\"\"\"",
+    "",
+    "_sBare = \"\"\"",
+    "def Initialize(pSet, fOld = Initialize):",
+    "    if not OpenBC_Here():",
+    "        return fOld(pSet)",
+    "    import loadspacehelper",
+    "    fCreate = loadspacehelper.CreateShip",
+    "    loadspacehelper.CreateShip = lambda *lArgs: None",
+    "    try:",
+    "        fOld(pSet)",
+    "    finally:",
+    "        loadspacehelper.CreateShip = fCreate",
+    "\"\"\"",
+    "",
+    "def _Stations(sModule, sCode):",
+    "    try:",
+    "        import sys",
+    "        __import__(sModule)",
+    "        dModule = sys.modules[sModule].__dict__",
+    "        if not dModule.has_key(\"OpenBC_stations\"):",
+    "            exec sCode in dModule",
+    "            dModule[\"OpenBC_stations\"] = 1",
+    "    except:",
+    "        pass",
+    "",
+    "_Stations(\"Systems.Starbase12.Starbase12_S\", _sHere + _sDock)",
+    "_Stations(\"Systems.Vesuvi.Vesuvi5_S\", _sHere + _sBare)",
+    "_Stations(\"Systems.Vesuvi.Vesuvi6_S\", _sHere + _sBare)",
+    "_Stations(\"Multiplayer.SpeciesToSystem\", _sMore)",
+};
+
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
 {
     int at = 0;
-    if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS)) ADD(header_v3);
+    if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS | BC_FIX_STATIONS)) ADD(header_v3);
     else ADD(header_v2);
     ADD(torpedo);
     if (parts & BC_FIX_CLOCK) ADD(clock);
     if (parts & BC_FIX_SYSTEMS) ADD(systems);
+    if (parts & BC_FIX_STATIONS) ADD(stations);
     return at;
 }

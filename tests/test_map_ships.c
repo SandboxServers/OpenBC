@@ -116,6 +116,31 @@ TEST(a_map_has_room_for_64)
     }
 }
 
+/* The data of the two systems whose stations are the server's: every map and system,
+ * then those, fit, and the three stations are there under the game's names. */
+TEST(the_stations_systems_bring_their_three_stations)
+{
+    bool damaged = false;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 1, &damaged));
+    for (int system = 2; system <= 9; system++)
+        bc_world_add(&g_world, "data/vanilla-1.1", system, &damaged);
+    ASSERT(bc_world_add(&g_world, "data/vanilla-1.1", BC_SINGLE_SYSTEMS, &damaged));
+    const int before = g_world.ship_count;
+    ASSERT(bc_world_add(&g_world, "data/vanilla-1.1", BC_STATION_SYSTEMS, &damaged));
+    ASSERT_EQ_INT(before + 3, g_world.ship_count);
+    static const struct { const char *name, *place; int species; } want[] = {
+        { "Starbase 12", "Starbase12", 30 }, { "Facility", "Vesuvi6", 29 },
+        { "GekiStation", "Vesuvi5", 29 },
+    };
+    for (int i = 0; i < 3; i++) {
+        const bc_map_ship_t *s = &g_world.ships[before + i];
+        ASSERT(!strcmp(s->name, want[i].name) && s->species == want[i].species);
+        ASSERT(!strcmp(bc_world_place_name(&g_world, s->place), want[i].place));
+        ASSERT(s->fires == BC_FIRES_WHEN_SHOT_AT && s->new_round);
+    }
+    ASSERT(g_world.ships[before + 2].hull < 0.21f);
+}
+
 /* Two players in the first place; the map has one ship there and two in the second. */
 static bool two_players(const char *extra)
 {
@@ -611,6 +636,7 @@ TEST(no_client_speaks_for_them)
 TEST_MAIN_BEGIN()
     RUN(a_ship_is_read_as_it_stands_or_the_map_is_refused);
     RUN(a_map_has_room_for_64);
+    RUN(the_stations_systems_bring_their_three_stations);
     RUN(each_is_in_its_own_place_with_numbers_of_its_own);
     RUN(who_joins_is_told_of_all_and_each_in_its_place);
     RUN(the_player_of_the_last_seat_is_told_another);
