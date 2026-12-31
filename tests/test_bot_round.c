@@ -271,6 +271,7 @@ TEST(a_captain_warps_to_a_station_system_and_back)
             ASSERT(!b->warp_ms && b->flying);
             ASSERT(strcmp(here(b), there[leg]) == 0);
         }
+        bot_client_leave(&b->net);
     }
     g_mind = false;
 }

@@ -283,16 +283,20 @@ The client reads this bit and triggers its own local StartCloaking/StopCloaking 
 
 ### StateUpdate Flag 0x20 (Subsystem Health)
 
-Shield subsystem health is serialized as part of the subsystem list in flag 0x20 using the Base WriteState format (see [ship-subsystems/](ship-subsystems/)). This transmits the overall shield subsystem condition, not per-facing HP.
+The shield generator has its own format in the subsystem list of flag 0x20 (see
+[the field formats](../wire-formats/stateupdate-wire-format/09-flag-0x20-subsystem-health-round-robin.md)):
+its condition, its power setting (left out when the update is about the receiver's own ship), then **the strength of
+each of the six facings**, one byte each, 0xFF = full.
 
 ### Per-Facing HP
 
-Per-facing shield HP values are NOT individually serialized in the StateUpdate. Clients track per-facing HP locally from:
-1. Initial values from the hardpoint configuration
-2. Damage events (explosion, weapon hit, collision) that arrive as separate opcodes
-3. Local recharge simulation
+The six strengths are in the state update. Our server sends them to every player, the ship's owner included, and a
+player's game takes them for its own ship too, unless a newer update has already arrived. The original game writes and
+reads them the same way.
 
-This means per-facing HP can drift between host and client if events are lost or misordered. The game relies on the relatively high frequency of damage events to keep clients approximately synchronized.
+Between updates each game still changes its own copy, from damage and recharge, so the copies can differ for a while.
+The next update that reaches the shield generator puts them back to the sender's values, to the nearest 1/255 of a
+full facing. The list is sent a few systems at a time, so that is not every update.
 
 ---
 
@@ -309,7 +313,8 @@ An OpenBC server implementation SHALL:
 7. **Disable shields during cloaking** with the configurable ShieldDelay parameter
 8. **Preserve shield HP** through cloak/decloak cycles
 9. **Serialize cloak state** (on/off) in StateUpdate flag 0x40
-10. **Serialize subsystem health** in StateUpdate flag 0x20 via the standard subsystem WriteState format
+10. **Serialize subsystem health** in StateUpdate flag 0x20 via the standard subsystem WriteState format, with the six
+    facing strengths after the shield generator
 
 ---
 
