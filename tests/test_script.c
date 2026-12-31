@@ -445,7 +445,7 @@ TEST(modules)
 {
     g_file_count = 0;
     has("pack/__init__.py", "here = 'pack'\n");
-    has("pack/one.py", "import two\nimport nt\nv = two.w + 1\nfiles = nt.listdir('scripts/pack')\n");
+    has("pack/one.py", "import two\nimport nt\nif __import__('two') is not two: raise ValueError\nv = two.w + 1\nfiles = nt.listdir('scripts/pack')\n");
     has("pack/two.py", "w = 41\ndef mine(): return globals()['w']\n");
     has("main.py", "w = 5\nfrom pack.two import mine\nif mine() != 41 or globals()['w'] != 5: raise ValueError\nimport pack.one\nfrom pack.two import w\nfrom pack import *\nleaf = __import__('pack.one')\n"
                    "import pack.two\nr = pack.one.v, w, here, leaf.v, pack.one.files\nprint 'hi', 3\n");
@@ -1058,6 +1058,57 @@ TEST(memory_is_given_back)
     py_free(vm);
 }
 
+/* Small blocks given back are used again, but a script that takes its memory once for each
+ * size does not keep all of it: 8 MB may be held here, and some 60 MB go through. */
+TEST(blocks_given_back_are_not_hoarded)
+{
+    g_file_count = 0;
+    has("main.py", "def f(size):\n\tl = []\n\tfor i in range(5000): l.append(('x' * size) + `i`)\n\treturn len(l)\n");
+    py_vm *vm = fresh(0, 8u * 1024 * 1024);
+    py_val m, f, r;
+    size_t most = 0;
+    for (int round = 0; round < 3; round++) {
+        for (int size = 1; size < 256; size += 16) {
+            const py_val n = py_int(size);
+            vm->collect_at = 0;
+            ASSERT(py_import(vm, "main", &m) && py_get(vm, m, "f", &f) && py_call(vm, f, &n, 1, &r));
+            ASSERT_EQ_INT((int)r.u.i, 5000);
+            size_t there = 0;
+            for (size_t k = 1; k < sizeof(vm->pile) / sizeof(vm->pile[0]); k++)
+                for (void *q = vm->pile[k]; q; memcpy(&q, q, sizeof(q))) there += k * 16;
+            ASSERT(there == vm->piled);                 /* and it is counted right */
+            if (there > most) most = there;
+        }
+    }
+    ASSERT(most <= 4u * 1024 * 1024);
+    py_free(vm);
+}
+
+/* Tidying up can wait for a better time, but not when memory gets short. */
+TEST(tidying_up_can_wait)
+{
+    g_file_count = 0;
+    has("main.py", "def f():\n\tl = []\n\tfor i in range(500): l.append('y' * 200 + `i`)\n\treturn 1\n");
+    py_vm *vm = fresh(0, 8u * 1024 * 1024);
+    py_val m, f, r;
+    ASSERT(py_import(vm, "main", &m));
+    py_keep(vm, "main", m);
+    vm->collect_at = 0;
+    py_tidy_later(vm, true);
+    const size_t before = py_memory(vm);
+    ASSERT(py_get(vm, m, "f", &f) && py_call(vm, f, NULL, 0, &r));
+    ASSERT(py_memory(vm) > before + 100000);            /* it is still there */
+    for (int i = 0; i < 200; i++) {
+        ASSERT(py_get(vm, m, "f", &f) && py_call(vm, f, NULL, 0, &r));
+        ASSERT(py_memory(vm) < 5u * 1024 * 1024);
+    }
+    vm->collect_at = 0;
+    py_tidy_later(vm, false);
+    ASSERT(py_get(vm, m, "f", &f));
+    ASSERT(py_memory(vm) < before + 50000);
+    py_free(vm);
+}
+
 /* The host's side: a thing with functions, and a value of its own kept. */
 /* What was there when all was loaded is not looked into again. What it holds that can
  * change is, or something new put into it would be given back while it is still held. */
@@ -1517,6 +1568,8 @@ TEST_MAIN_BEGIN()
     RUN(the_check_of_a_compiled_file_is_paid_for);
     RUN(no_step_does_much_for_nothing);
     RUN(memory_is_given_back);
+    RUN(blocks_given_back_are_not_hoarded);
+    RUN(tidying_up_can_wait);
     RUN(what_is_there_for_good_still_holds_what_is_new);
     RUN(things_of_the_host);
     RUN(broken_files_do_no_harm);

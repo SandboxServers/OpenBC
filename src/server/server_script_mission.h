@@ -45,6 +45,9 @@ void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull);
 void bc_script_mission_lost(i32 by, int slot, f32 burns);
 void bc_script_mission_took_away(int slot);     /* nobody's loss */
 
+/* Moves a ship its orders have flown, or that has blown up while they did. False: it is none. */
+bool bc_script_mission_flies(int slot, f32 dt);
+
 /* Whom a ship's orders are to fire at now: object numbers, how many. */
 int bc_script_mission_enemies(i32 ship, i32 *out, int room);
 

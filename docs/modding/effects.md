@@ -8,7 +8,7 @@ On a modded game, what a mod's weapons and missions do by script on the host doe
 |---|---|
 | Looks: effects, explosions, models, sounds, menus | the player's own game does these |
 | Extra damage or drains a weapon applies by script on the host | not run |
-| Mission rules of the mod, waves and computer ships | Remastered's Wave Defense runs from the mod's own script with `--scripts`, its ships don't fly or fire yet; others are not run; without a script the server has only a [starbase](../papers/matches/station.md), where the mission's data names one |
+| Mission rules of the mod, waves and computer ships | Remastered's Wave Defense runs from the mod's own script with `--scripts`, its ships fly but don't fire yet; others are not run; without a script the server has only a [starbase](../papers/matches/station.md), where the mission's data names one |
 | Messages a mod invents | not passed on to other players |
 | Cloak and wreck-burning times | from the data's `timings` if `mod_data.py` could read them, else the stock ones |
 
