@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**82 of 347 checks are closed.** 1493 runs are on record.
+**82 of 347 checks are closed.** 1532 runs are on record.
 
 ## By milestone
 
@@ -378,23 +378,23 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| nb846-lp-3 | BEAM-06 | 2026-12-31 | 846a6f8e | Inconclusive | the hull did not fall at the low burst on the original either; the other steps the same |
-| nbt846-3 | POWER-05 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
-| na846-re-3 | POWER-05 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
-| na846-rp-3 | REPAIR-02 | 2026-12-31 | 846a6f8e | Inconclusive | one repair pair could not be compared: the alert order was kept back on ours, and in none of three originals |
-| cl846-1 | CLOAK-07 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| cl846-2 | CLOAK-07 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| cl846-3 | CLOAK-07 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| rb846-lp-1 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| rb846-lp-2 | BEAM-06 | 2026-12-31 | 846a6f8e | Inconclusive | one reading at the third (full power) burst differed and two further runs of ours did not repeat it |
-| rb846-lp-3 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| rb846-lp-4 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| rb846-lp-5 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, the original's runs of the same scene) |
-| ret846-1 | POWER-05 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
-| ret846-2 | POWER-05 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
-| ret846-3 | POWER-05 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, three runs of the original) |
-| re846-lp-1 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, five runs of the original) |
-| re846-lp-2 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, five runs of the original) |
-| re846-lp-3 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, five runs of the original) |
-| re846-lp-4 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, five runs of the original) |
-| re846-lp-5 | BEAM-06 | 2026-12-31 | 846a6f8e | Matched | same on both (tools/stock_controls.py --compare --scatter, five runs of the original) |
+| pk846-tw-2 | TX-0x08 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x08 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x18 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x18 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x18 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x19 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x19 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x19 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x1A | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x1A | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x1A | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x38 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-1 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-2 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| pk846-tw-3 | TX-0x41 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
