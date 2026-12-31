@@ -823,6 +823,7 @@ def run(a):
                         # "stations_again": the server started again has them, the first not
                         *(["--stations"] if setup.get("stations")
                           or (again and setup.get("stations_again")) else []),
+                        *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
