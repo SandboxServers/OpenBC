@@ -52,7 +52,7 @@ ET_BEGIN = None
 ET_TICK = None
 TICK = 0.1
 LONG_AGO = -1000000000.0
-LINES = 200
+LINES = 2000                              # ten ships say more than 200 lines at once
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
          "join", "collisions", "draws", "apart", "dialog", "nones",
          "shots", "senses", "alter", "ping", "clock")
