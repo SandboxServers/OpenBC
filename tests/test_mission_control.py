@@ -1176,6 +1176,36 @@ class Reading(unittest.TestCase):
         self.assertEqual(len(waits), 3)
         self.assertEqual(repo.waits_for({'statusCheckRollup': [{'conclusion': 'SUCCESS'}]}), ([], []))
 
+    def test_a_pull_request_says_what_it_waits_for(self):
+        self.assertEqual([repo.says(b) for b in ('x\n\nWaits for: #293\n\ny', '- **Waits for:** ten pairs of flights  ', 'It waits for: nothing', 'Waits for: nobody', 'Waits for:\nmore', None, 'Waits for: #1\r\nWaits for: someone (reads it)')],
+                         ['#293', 'ten pairs of flights', '', '', 'more', '', '#1; someone (reads it)'])
+        one = lambda n, says='', state='open': {'number': n, 'state': state, 'says': says}
+        got = repo.chained([one(5, '#3, #4 and #5'), one(4, state='merged'), one(3), one(2, '#3'), one(9)])
+        self.assertEqual([(p['number'], p['on'], p['past'], p['holds_up']) for p in got],
+                         [(3, [], [], [2, 5]), (9, [], [], []), (5, [3], [4], []), (2, [3], [], []), (4, [], [], [])])
+        self.assertEqual(repo.waits_for({'baseRefName': 'pr/x'}, 1)[0], ['1 remark not answered', 'points at pr/x, not at main, so it gets no builds'])
+
+    def test_an_open_pull_request_that_does_not_move_is_told(self):
+        now = 1.8e9
+        pull = lambda n, hours, **more: dict({'number': n, 'state': 'open', 'draft': False, 'failed': [], 'waits': ['still a draft'], 'holds_up': [7],
+                                              'updated': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - hours * 3600))}, **more)
+        told = list(alarms.of_code({'pulls': {'pulls': [pull(1, 5), pull(2, 7), pull(3, 15 * 24), pull(4, 7, state='merged'), pull(5, 7, updated=None)]}}, now))
+        self.assertEqual([(a['kind'], a['key'], a['detail']) for a in told], [('watch', 'stuck-pr:2', 'still a draft; holds up #7')])
+
+    def test_what_a_pull_request_says_stays_at_home(self):
+        out = web.public({'pulls': {'pulls': [{'number': 1, 'says': 'Ann (reads it), #2', 'on': [2]}, {'number': 2, 'says': ''}]}})
+        self.assertEqual([(p['says'], p.get('on')) for p in out['pulls']['pulls']], [(True, [2]), (False, None)])
+
+    @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
+    def test_the_line_of_a_pull_request(self):
+        text = flights.read_text(os.path.join(web.STATIC, 'app.js'))
+        said = in_node('const esc = String, now = () => 1.8e9, age = () => "age";', 'function prRow(' + text.split('function prRow(')[1].split('\n}\n')[0] + '\n}', """
+            const plain = t => t.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
+            const row = p => console.log(plain(prRow({number: 1, title: 'T', state: 'open', failed: [], waits: [], on: [], past: [], holds_up: [], says: '', ...p})));
+            row({}); row({says: '#3 and #4', on: [3], past: [4], holds_up: [8, 9]}); row({waits: ['still a draft']}); row({says: true, on: [3]}); row({says: true}); row({state: 'merged'});""").splitlines()
+        self.assertEqual(said, ['#1 T ready to merge', '#1 T waits for #3 and #4 (#4 is no longer open) holds up #8, #9 waits', '#1 T still a draft · doesn’t say for whom waits',
+                                '#1 T waits for #3 waits', '#1 T waits for something it names waits', '#1 T merged'])
+
     def test_differences_stage(self):
         row = {'id': 'A', 'status': 'In progress', 'finding': 'checked'}
         self.assertTrue(records.stage(row, {'A': 'checked'})['in_main'])
@@ -1211,7 +1241,7 @@ class Pulls(unittest.TestCase):
                                 'state': 'OPEN' if 'open' in command else 'MERGED'} for n in some])
         repo.run = answer
         got = repo.pulls(type('C', (), {'repo': '.'}))['pulls']
-        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 55))
+        self.assertEqual((len(got), sum(p['state'] == 'open' for p in got), got[0]['number']), (55, 40, 40))      # the open ones first
 
     def test_one_head_not_fetched_hides_no_other(self):
         def git(*args):

@@ -76,6 +76,8 @@ def public(snap):
         keep = ('id', 'name', 'short', 'stream', 'alive', 'status', 'status_since', 'started', 'last', 'agents',
                 'model', 'tokens', 'tokens_hour', 'activity')
         out['sessions'] = [{k: s[k] for k in keep if k in s} for s in out['sessions']]
+    if out.get('pulls'):                            # what one says it waits for may name people: only that it says so goes out
+        out['pulls'] = dict(out['pulls'], pulls=[dict(p, says=bool(p.get('says'))) for p in out['pulls']['pulls']])
     if out.get('findings') is not None:
         out['findings'] = []
     if out.get('games'):

@@ -2,6 +2,7 @@
 pull requests with what each still waits for. git is only read; gh only lists."""
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -13,8 +14,43 @@ def run(args, cwd, timeout=60):
                           timeout=timeout, check=True, creationflags=NO_WINDOW).stdout
 
 
-def waits_for(pr):
-    """What an open pull request still waits for, in plain words."""
+SAYS = re.compile(r'^[\s>*_-]*waits for\s*:[\s*_]*(.*?)[\s*_]*$', re.I | re.M)
+
+
+def says(body):
+    """What a pull request says it waits for, by its line "Waits for: ..."; '' where it has none."""
+    found = [w for w in SAYS.findall(body or '') if w and not re.fullmatch(r'(nobody|nothing|none|-+)\W*', w, re.I)]
+    return '; '.join(found)[:200]
+
+
+THREADS = ('query($owner:String!,$name:String!){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100){nodes{'
+           'number reviewThreads(first:100){nodes{isResolved}}}}}}')
+
+
+def remarks(repo):
+    """{pull request: its remarks that nobody has closed}; empty where GitHub does not tell."""
+    try:
+        said = json.loads(run(['gh', 'api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', 'query=' + THREADS], repo))
+        return {p['number']: sum(not t['isResolved'] for t in p['reviewThreads']['nodes'])
+                for p in said['data']['repository']['pullRequests']['nodes']}
+    except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def chained(pulls):
+    """Each open one's "on", the open ones it names; "past", those it names that are open no more; and "holds_up",
+    those that name it. The ones that hold up most come first."""
+    is_open = {p['number'] for p in pulls if p['state'] == 'open'}
+    for p in pulls:
+        named = [int(n) for n in dict.fromkeys(re.findall(r'#(\d+)', p['says'])) if int(n) != p['number']]
+        p['on'], p['past'] = [n for n in named if n in is_open], [n for n in named if n not in is_open]
+    for p in pulls:
+        p['holds_up'] = sorted(q['number'] for q in pulls if p['number'] in q['on'])
+    return sorted(pulls, key=lambda p: (p['state'] != 'open', -len(p['holds_up']), -p['number']))
+
+
+def waits_for(pr, remarks=0):
+    """What GitHub knows that an open pull request still waits for, in plain words."""
     out = []
     checks = pr.get('statusCheckRollup') or []
     running = sum(1 for c in checks if (c.get('status') or c.get('state') or '')
@@ -32,6 +68,10 @@ def waits_for(pr):
         out.append('conflicts with main')
     if pr.get('reviewDecision') == 'CHANGES_REQUESTED':
         out.append('review asks for changes')
+    if remarks:
+        out.append(f'{remarks} remark{"" if remarks == 1 else "s"} not answered')
+    if pr.get('baseRefName', 'main') != 'main':
+        out.append(f'points at {pr["baseRefName"]}, not at main, so it gets no builds')
     return out, failed
 
 
@@ -79,15 +119,15 @@ def pulls(config):
     """All open pull requests and the newest closed ones, with the branches each open one holds."""
     repo = config.repo
     fields = 'number,title,state,headRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,' \
-             'updatedAt,mergedAt,url,latestReviews'
+             'createdAt,updatedAt,mergedAt,url,latestReviews,baseRefName,body'
     # 200 is no limit we could reach: gh wants a number, and a dozen are open at most.
     listed = {}                 # all that are open, and some that no longer are
     for state, most in (('closed', '15'), ('open', '200')):
         for pr in json.loads(run(['gh', 'pr', 'list', '--state', state, '--limit', most, '--json', fields], repo)):
             listed[pr['number']] = pr
-    out = []
+    out, open_remarks = [], remarks(repo)
     for _, pr in sorted(listed.items(), reverse=True):
-        waits, failed = waits_for(pr) if pr['state'] == 'OPEN' else ([], [])
+        waits, failed = waits_for(pr, open_remarks.get(pr['number'], 0)) if pr['state'] == 'OPEN' else ([], [])
         holds = []
         if pr['state'] == 'OPEN':
             try:
@@ -98,11 +138,12 @@ def pulls(config):
                 pass                                        # its head has not been fetched
         out.append({'number': pr['number'], 'title': pr['title'], 'state': pr['state'].lower(),
                     'branch': pr['headRefName'], 'head': pr.get('headRefOid', ''), 'draft': pr.get('isDraft'), 'url': pr.get('url', ''),
+                    'says': says(pr.get('body')) if pr['state'] == 'OPEN' else '', 'opened': pr.get('createdAt'),
                     'updated': pr.get('updatedAt'), 'merged': pr.get('mergedAt'), 'waits': waits,
                     'failed': failed, 'holds': holds,
                     'reviews': [{'who': (r.get('author') or {}).get('login', '?'), 'state': r.get('state', '')}
                                 for r in pr.get('latestReviews') or []]})
-    return {'pulls': out, 'at': time.time()}
+    return {'pulls': chained(out), 'at': time.time()}
 
 
 def unshipped(config, branches, pulls_list, days=4):
