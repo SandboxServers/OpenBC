@@ -196,6 +196,49 @@ TEST(unanswered_box)
     leave_server(&p);
 }
 
+/* The system, time limit and end of the MissionInit that follows a join; -1 none. */
+static int limit_told(player_t *pl, const char *name)
+{
+    const u8 ready[2] = { BC_OP_NEW_PLAYER_GAME, 0x20 };
+    say(pl, ready, 2);
+    while (next(pl, name, 3000))
+        if (pl->len >= 4 && pl->msg[0] == BC_MSG_MISSION_INIT) return pl->msg[3];
+    return -1;
+}
+
+/* Answer the file checks until the game is let in. */
+static bool pass_checks(player_t *pl, const char *name)
+{
+    for (int i = 0; i < 40 && next(pl, name, 3000); i++) {
+        if (pl->len >= 1 && pl->msg[0] == BC_OP_GAME_INIT) return true;
+        if (pl->len >= 2 && pl->msg[0] == BC_OP_CHECKSUM_REQ) {
+            u8 resp[64];
+            int n = bc_client_build_checksum_resp(resp, sizeof(resp), pl->msg[1], 0, 0,
+                                                  NULL, 0);
+            say(pl, resp, n);
+        }
+    }
+    return false;
+}
+
+/* Where maps change, a game with the file is sent the limit and one without is not,
+ * whether or not the server offers the file. */
+TEST(the_clock_is_for_a_game_with_the_file)
+{
+    ASSERT(join(&p, "Fay", htonl(0x0A000006)));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    answer(&p, true, file_hash(text, (size_t)text_len));
+    ASSERT(pass_checks(&p, "Fay"));
+    ASSERT(limit_told(&p, "Fay") == 20);
+    leave_server(&p);
+
+    ASSERT(join(&p, "Gil", htonl(0x0A000007)));
+    answer(&p, false, 0);
+    ASSERT(pass_checks(&p, "Gil"));     /* no file is offered on the way */
+    ASSERT(limit_told(&p, "Gil") == 255);
+    leave_server(&p);
+}
+
 TEST(off_by_default)
 {
     u8 usual[256];

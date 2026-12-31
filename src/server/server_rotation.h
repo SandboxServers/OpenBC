@@ -46,7 +46,9 @@ bool bc_rotation_on(void);
  * last one away. So a game is sent the limit once, with the last MissionInit of its
  * first join, and only where the map never changes: it then runs, and a new round sets
  * it anew. Where maps change the next MissionInit would leave that clock standing
- * still, so no limit is sent there and the time is said in chat. */
+ * still, so no limit is sent there and the time is said in chat. A game with our file
+ * (client_fix.h) has one timer and one clock whatever it is sent, and gets the limit
+ * every time. */
 void bc_rotation_clock(int seat, bool shown);  /* what the player in this seat has now */
 void bc_rotation_tick(void);           /* every tick */
 

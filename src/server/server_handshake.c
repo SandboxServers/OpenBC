@@ -20,6 +20,7 @@
 #include "openbc/module_loader.h"
 #include "openbc/log.h"
 #include "server_updates.h"
+#include "server_rotation.h"
 #include "server_tel.h"
 
 #include <stdio.h>
@@ -174,7 +175,7 @@ static void send_checksum_request(int peer_slot, int round)
  * Refusing never locks anyone out: a player is offered the file once while the server
  * runs, so who said Cancel (their game leaves), left the box unanswered, or cannot
  * write the file gets in the next time without it. */
-enum { FIX_NONE, FIX_ASKED, FIX_OFFERED, FIX_SENT };
+enum { FIX_NONE, FIX_ASKED, FIX_OFFERED, FIX_SENT, FIX_LOOK };  /* LOOK: never offered */
 static u8 g_fix[BC_MAX_PLAYERS];
 /* The game showed it has our file, as we have it: its shots are not counted */
 static bool g_has_fix[BC_MAX_PLAYERS];
@@ -241,13 +242,17 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     for (int i = 0; i < resp.file_count; i++) {
         if (resp.files[i].name_hash == name &&
             resp.files[i].content_hash == file_hash(text, (size_t)len)) {
-            TEL("clientfix.present", slot, TEL_N("version", 2));
+            TEL("clientfix.present", slot, TEL_N("version", 3));
             LOG_INFO("handshake", g_fix[slot] == FIX_SENT ? "slot=%d kept %s"
                                   : "slot=%d has %s already", slot, BC_CLIENT_FIX_NAME);
             g_has_fix[slot] = true;
             fix_done(slot);
             return;
         }
+    }
+    if (g_fix[slot] == FIX_LOOK) {
+        fix_done(slot);
+        return;
     }
     if (g_fix[slot] == FIX_SENT) {
         LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
@@ -281,7 +286,7 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     snprintf(g_offered[g_offered_next].name, sizeof(g_offered[0].name), "%s",
              g_peers.peers[slot].name);
     g_offered_next = (g_offered_next + 1) % FIX_REMEMBERED;
-    TEL("clientfix.offered", slot, TEL_N("version", 2));
+    TEL("clientfix.offered", slot, TEL_N("version", 3));
     LOG_INFO("handshake", "slot=%d offered %s: their game asks them", slot, BC_CLIENT_FIX_NAME);
 }
 
@@ -292,11 +297,16 @@ void bc_handle_file_received(int slot)
     if (g_peers.peers[slot].state != PEER_CHECKSUMMING || g_fix[slot] != FIX_OFFERED) return;
     const u8 completed = BC_OP_UNKNOWN_28;      /* the original's "no more files" */
     bc_queue_reliable(slot, &completed, 1);
-    TEL("clientfix.received", slot, TEL_N("version", 2));
+    TEL("clientfix.received", slot, TEL_N("version", 3));
     fix_ask(slot, FIX_SENT);
 }
 
 static void say_warnings(u32 now_ms);
+
+bool bc_has_client_fix(int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && g_has_fix[slot];
+}
 
 /* A box nobody answers would hold the seat for good. */
 void bc_client_fix_tick(u32 now_ms)
@@ -343,6 +353,8 @@ void bc_start_checksums(int slot)
     g_fix[slot] = FIX_NONE;
     g_has_fix[slot] = false;
     if (g_torpedo_fix) fix_ask(slot, FIX_ASKED);
+    /* Where maps change, only a game with the file gets the round's clock. */
+    else if (g_time_limit > 0 && bc_rotation_on()) fix_ask(slot, FIX_LOOK);
     else send_checksum_request(slot, 0);
 }
 

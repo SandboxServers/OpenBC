@@ -207,9 +207,11 @@ static void usage(const char *prog)
         "                     at each new ship. As the original, and a player who keeps\n"
         "                     a ship while a dozen others come freezes\n"
         "  --fresh-music      Do so (default)\n"
-        "  --torpedo-fix      Offer stock clients our own script against the crash\n"
-        "                     in long games. Their game asks them first\n"
-        "  --no-torpedo-fix   Do not (default)\n"
+        "  --client-fix       Offer stock clients our own script against the crash\n"
+        "                     in long games and the clock that runs ever faster.\n"
+        "                     Their game asks them first\n"
+        "  --no-client-fix    Do not (default)\n"
+        "  --torpedo-fix, --no-torpedo-fix  The same, by their former names\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -302,6 +304,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--client-fix", false },
+    { "--no-client-fix", false },
     { "--torpedo-fix", false },
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
@@ -692,9 +696,11 @@ int main(int argc, char **argv)
             g_fresh_music = true;
         } else if (strcmp(argv[i], "--no-fresh-music") == 0) {
             g_fresh_music = false;
-        } else if (strcmp(argv[i], "--torpedo-fix") == 0) {
+        } else if (strcmp(argv[i], "--torpedo-fix") == 0 ||
+                   strcmp(argv[i], "--client-fix") == 0) {
             g_torpedo_fix = true;
-        } else if (strcmp(argv[i], "--no-torpedo-fix") == 0) {
+        } else if (strcmp(argv[i], "--no-torpedo-fix") == 0 ||
+                   strcmp(argv[i], "--no-client-fix") == 0) {
             g_torpedo_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
