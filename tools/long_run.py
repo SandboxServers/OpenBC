@@ -445,6 +445,21 @@ class Watcher:
         is silent has halted, as at a script error in a window."""
         return bool(self.game.last("clock")) and self.frozen()
 
+    def keep_console(self):
+        """A silent game that still runs may stand at a script error: what its console
+        window says is kept beside its log before it is ended. Not under wine."""
+        if os.name != "nt" or self.game.process.poll() is not None:
+            return
+        reader = os.path.join(os.path.dirname(os.path.abspath(__file__)), "read_console.ps1")
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                            "-File", reader, "-Launcher", str(self.game.process.pid),
+                            "-Out", os.path.splitext(self.log)[0] + ".console"],
+                           capture_output=True, check=False, timeout=30,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError, subprocess.TimeoutExpired):
+            pass                    # the run goes on; the text is a help, no more
+
     def look(self):
         """Take what it reported; False once it is gone."""
         self.game.poll()
@@ -804,6 +819,7 @@ def run(a):
                         and second.stands_still() else "its game ended"
                     tally.hour["second lost"] += 1
                     note_lost(path("lost.tsv"), "second", second)
+                    second.keep_console()
                     tell("Second", word)
                     ended("Second", seconds, "lost: " + word)
                     report = os.path.join(a.second, "client", "stbc.RPT")
@@ -917,6 +933,7 @@ def run(a):
                         server.watcher = None
                 if watcher and not watcher.look():
                     word = note_lost(path("lost.tsv"), "watcher", watcher)
+                    watcher.keep_console()
                     report = os.path.join(a.watch, "client", "stbc.RPT")
                     if os.path.exists(report):
                         shutil.copy(report, path(f"watcher{watchers}.rpt"))
