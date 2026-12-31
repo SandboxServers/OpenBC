@@ -1224,8 +1224,8 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
-                if answer == "no answer" and not os.path.exists(path("hang.txt")):
-                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
+            if answer in ("no answer", "never over") and not os.path.exists(path("hang.txt")):
+                stock_hang.report(alpha.exe, a.out)         # where the stopped game is
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.
