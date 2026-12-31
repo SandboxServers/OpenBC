@@ -277,6 +277,7 @@ TEST(every_map_at_once_is_told_at_the_join)
 
     CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
     CHECK(saw_opcode_within(&a, BC_MSG_RESTART, 2000));
+    test_client_drain(&a, 500);             /* what may come after it */
     CHECK(told.count == 9);
 
 cleanup:

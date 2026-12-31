@@ -7,6 +7,7 @@
 #include "openbc/game_builders.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include <math.h>
 #include <string.h>
 
 /*
@@ -383,6 +384,25 @@ TEST(a_warp_to_a_name_too_long_reaches_nobody)
     ASSERT(!bc_event_message_is_stock(warp, 34 + 255));
 }
 
+/* A place or a time that is none would be flown to by every game that hears of it. */
+TEST(a_warp_to_no_place_reaches_nobody)
+{
+    static u8 warp[34 + 10];
+    const f32 good[4] = { -99.0f, 40.0f, 7.0f, 5.0f };
+    const f32 bad[] = { NAN, INFINITY, -INFINITY, 1.0e10f, -1.0e10f };
+    memcpy(warp, WARP, 17);
+    warp[17] = 10;
+    memset(warp + 18, 'a', 10);
+    memcpy(warp + 28, good, sizeof(good));
+    ASSERT(bc_event_message_is_stock(warp, sizeof(warp)));
+    for (int i = 0; i < 4; i++)
+        for (size_t k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
+            memcpy(warp + 28, good, sizeof(good));
+            memcpy(warp + 28 + 4 * i, &bad[k], 4);
+            ASSERT(!bc_event_message_is_stock(warp, sizeof(warp)));
+        }
+}
+
 TEST(a_state_message_must_name_a_system)
 {
     u8 msg[sizeof(SWITCH)];
@@ -561,6 +581,7 @@ TEST_MAIN_BEGIN()
     RUN(a_shot_names_a_weapon_of_the_ship);
     RUN(a_state_message_must_name_a_system);
     RUN(a_warp_to_a_name_too_long_reaches_nobody);
+    RUN(a_warp_to_no_place_reaches_nobody);
     RUN(what_a_stock_client_sends_is_passed_on);
     RUN(a_message_cut_short_or_longer_reaches_nobody);
     RUN(a_class_the_message_does_not_carry_reaches_nobody);
