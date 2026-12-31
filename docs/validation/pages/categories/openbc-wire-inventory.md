@@ -4,7 +4,7 @@
 
 | Category | Final | Prefinal | To renew | Different | Inconclusive | In progress | Open | All |
 |---|---|---|---|---|---|---|---|---|
-| OpenBC wire inventory |  | 6 | 18 |  |  | 21 |  | 45 |
+| OpenBC wire inventory |  | 6 | 17 |  |  | 22 |  | 45 |
 
 | Check | State | How it is known | What it says |
 |---|---|---|---|
@@ -30,7 +30,6 @@
 | [TX-0x2C](../checks/TX-0x2C.md) | To renew | Measured: the messages of both servers compared | Chat reaches everybody, the sender included, as on the original. |
 | [TX-0x2D](../checks/TX-0x2D.md) | To renew | Measured: the messages of both servers compared | Team chat reaches the team, the sender included, as on the original. |
 | [TX-0x35](../checks/TX-0x35.md) | To renew | Measured: the messages of both servers compared | Sent by our server at the same moments and in the same form as by the original. |
-| [TX-0x38](../checks/TX-0x38.md) | To renew | Measured: the messages of both servers compared | The end of a game is announced to the same players as by the original. |
 | [TX-0x41](../checks/TX-0x41.md) | To renew | Measured: the messages of both servers compared | A player's choice of team reaches everybody as on the original. |
 | [TX-0x02](../checks/TX-0x02.md) | In progress | Recorded notes, no paired runs | Ship creation messages look alike. What a newcomer gets is not yet compared field by field. |
 | [TX-0x03](../checks/TX-0x03.md) | In progress | Recorded notes, no paired runs | A player's ship creation is passed on alike. What a newcomer gets is not yet compared field by field. |
@@ -50,6 +49,7 @@
 | [TX-0x2A](../checks/TX-0x2A.md) | In progress | Recorded notes, no paired runs | Both servers treat the ready message alike. What joining then does is checked separately. |
 | [TX-0x36](../checks/TX-0x36.md) | In progress | Recorded notes, no paired runs | Score changes are announced to everybody alike; the values for one same fight are checked elsewhere. |
 | [TX-0x37](../checks/TX-0x37.md) | In progress | Recorded notes, no paired runs | A joining player is sent the scores alike; the values for one same fight are checked elsewhere. |
+| [TX-0x38](../checks/TX-0x38.md) | In progress | Measured in paired games, not complete | The end of a game is announced alike. Reopened: the proof still said a player's own such message is passed on, which was a counting mistake; the corrected half needs a second reading. |
 | [TX-0x39](../checks/TX-0x39.md) | In progress | Recorded notes, no paired runs | Restarting a game: the original restarts by itself and ours passes on a player's request, which is not tried on the original. |
 | [TX-0x3F](../checks/TX-0x3F.md) | In progress | Recorded notes, no paired runs | A joining player gets the score setup message alike; its values are checked elsewhere. |
 | [TX-0x40](../checks/TX-0x40.md) | In progress | Recorded notes, no paired runs | Team scores are sent alike; their values are checked elsewhere. |

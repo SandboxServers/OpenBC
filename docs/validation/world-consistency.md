@@ -398,8 +398,8 @@ Told while turning, by ship (median / 95):
   keeps the ship far off while its owner sits at its start. No newer run shows it. The cause
   in the last two was not looked into. Five more runs have one straight sample of 140 to 180.
 - Circles and full-rate turns are the scene `turns`, stops and reversals `helm`; neither was
-  tapped, so they are in "seen" only. In `turns` the ship is damaged by a collision for the
-  turns at full speed (MOTION-02). Alone, three runs a server, turning: original 1.50 /
+  tapped, so they are in "seen" only. In `turns` the ship is damaged by a collision before the
+  turns meant for full speed, which are flown at half speed (MOTION-02). Alone, three runs a server, turning: original 1.50 /
   2.29, ours 1.21 / 1.54.
 - The runs of ours are of many builds. Not covered by these two tables: a slow line.
 
