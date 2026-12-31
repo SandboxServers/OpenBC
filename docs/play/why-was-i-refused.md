@@ -54,6 +54,10 @@ Remastered in another version, you can be refused.
 5. Still refused? Then another mod in that folder may have changed the file that is named. Start again with a fresh copy
    and only Remastered in it.
 
+**The game closes a few seconds after it starts?** We saw this with BC Remastered at 1920x1080 on two PCs, every time on
+the one we tested further. It happens as the first film starts. Open `options.cfg` in the game's folder and set
+`Display Width|1280` and `Display Height|720`. With that it started, both times we tried. It doesn't happen on every PC.
+
 Only the game's two start-up scripts and its ship, menu and multiplayer scripts are compared. Getting in therefore doesn't
 prove that all your files are the same.
 
