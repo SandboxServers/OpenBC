@@ -140,13 +140,11 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
     t->guidance_left -= dt;
 }
 
-/* Take a torpedo one step on, and see what it meets on the way. */
-static void move(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_target_fn get_target,
-                 bc_torpedo_meet_fn meet, bc_torpedo_hit_fn on_hit, void *user_data)
+/* Take a torpedo a piece of its way on, and see what it meets there. */
+static void piece(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_meet_fn meet, bc_torpedo_hit_fn on_hit, void *user_data)
 {
     bc_torpedo_t *t = &mgr->torpedoes[i];
 
-    steer(t, dt, get_target, user_data);
     bc_vec3_t from = t->pos;
     t->pos = bc_vec3_add(from, bc_vec3_scale(t->dir, t->speed * dt));
     t->from = from;
@@ -189,6 +187,20 @@ static void move(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_target_fn get_
         bc_tel_shot(0, -1, 0);
         bc_tel_cause(0, 0);
     }
+}
+
+/* Take a torpedo one step on: it is steered once, and goes in pieces no longer in time
+ * than a picture of the game (the lab's originals draw 64 a second). A shot through a face that is
+ * down has to be found inside the shields to meet the far face, and a fast one crosses a
+ * small ship in less than a tick. The way it takes is the same as in one piece. */
+static void move(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_target_fn get_target,
+                 bc_torpedo_meet_fn meet, bc_torpedo_hit_fn on_hit, void *user_data)
+{
+    steer(&mgr->torpedoes[i], dt, get_target, user_data);
+    int pieces = (int)ceilf(dt / BC_TORPEDO_FINE_STEP - 0.001f);
+    if (pieces < 1) pieces = 1;
+    for (int n = 0; n < pieces && mgr->torpedoes[i].active; n++)
+        piece(mgr, i, dt / (f32)pieces, meet, on_hit, user_data);
 }
 
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
