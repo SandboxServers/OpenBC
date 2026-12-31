@@ -99,6 +99,11 @@ nothing.
 While a root's drive has less than `min_free_lab_gb` free (`min_free_disk_gb` if unsaid),
 the worker takes no new flight or session and says so; what flies ends as planned.
 
+Server telemetry over 1 GB does not travel with a recording: it is moved, never cut, to
+`held/<job>` on the drive the flight was recorded on. It counts in what a flight of that kind
+takes there, `farm.py status` says how much each machine holds, and nothing ever clears it:
+that is for somebody to move or keep.
+
 `caps.json` in the scheduler's folder, `{"NAME": {"undrawn": 1, "drawn": 2}}`, holds a
 machine to fewer flights at once without touching it; it is read at every poll.
 

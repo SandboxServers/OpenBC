@@ -1188,12 +1188,15 @@ class Worker(lane.WorkerLane):
 
     def hold(self, out):
         """Server telemetry too large to travel in the recording: moved, never cut, to
-        held/<job> in this worker's folder, with a note where it was. {name: bytes}."""
+        held/<job> on the drive the try was flown on (a lab root's, else this worker's
+        folder), with a note where it was. {name: bytes}."""
         held = {}
+        job = os.path.basename(os.path.dirname(out))
+        top = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(out))), "held")
         for name in sorted(os.listdir(out)):
             full = os.path.join(out, name)
             if name.startswith("telemetry-server") and os.path.getsize(full) > HELD:
-                folder = self.path("held", os.path.basename(os.path.dirname(out)))
+                folder = os.path.join(top, job)
                 os.makedirs(folder, exist_ok=True)
                 size = os.path.getsize(full)
                 to = os.path.join(folder, f"{os.path.basename(out)}-{name}")
@@ -1201,15 +1204,16 @@ class Worker(lane.WorkerLane):
                     os.replace(to, f"{to}.{int(os.path.getmtime(to))}")
                 shutil.move(full, to)
         # by what lies there: a second packing of the try finds none left in out
-        folder = self.path("held", os.path.basename(os.path.dirname(out)))
+        # (in the worker's own folder too: where it was put before it stayed on the drive)
         start = os.path.basename(out) + "-"
-        for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
-            if name.startswith(start) and name.endswith((".zst", ".jsonl")):
-                held[name[len(start):]] = os.path.getsize(os.path.join(folder, name))
+        for folder in dict.fromkeys((self.path("held", job), os.path.join(top, job))):
+            for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else ():
+                if name.startswith(start) and name.endswith((".zst", ".jsonl")):
+                    held[name[len(start):]] = os.path.getsize(os.path.join(folder, name))
         if held:
             with open(os.path.join(out, "TELEMETRY-HELD.txt"), "w", encoding="utf-8") as f:
                 f.write("Too large to travel with the recording; kept on the machine that "
-                        "flew it, in its worker's held folder:\n" + "".join(
+                        "flew it, in the held folder on the drive it flew on:\n" + "".join(
                             f"  {name}  {size} bytes\n" for name, size in held.items()))
         return held
 
@@ -1355,6 +1359,18 @@ class Worker(lane.WorkerLane):
                 return {}
         return {"lab free gb": round(min(free) / 1e9, 1)} if free else {}
 
+    def held_gb(self):
+        """{"held gb": what lies in the held folders}, {} for nothing. Never cleared by us."""
+        total = 0
+        for home in dict.fromkeys(os.path.abspath(h) for h in self.homes()):
+            for path, _, names in os.walk(os.path.join(home, "held")):
+                for name in names:
+                    try:
+                        total += os.path.getsize(os.path.join(path, name))
+                    except OSError:
+                        pass
+        return {"held gb": round(total / 1e9, 1)} if total else {}
+
     def turn(self, draw):
         """What holds the fights in the air to the seats there are, while more than that
         are being made ready."""
@@ -1445,7 +1461,7 @@ class Worker(lane.WorkerLane):
                            for i in [*self.running, *waiting]
                            if i in self.stages or i in waiting},
                 "free campaign": self.campaign_free(why), "campaign": dict(self.live),
-                "info": {**machine_info(self.folder), **self.lab_free(),
+                "info": {**machine_info(self.folder), **self.lab_free(), **self.held_gb(),
                          "slots": self.config["slots"],
                          "paused": why, "cache files found bad": self.bad}}
         answer = json.loads(self.scheduler.ask("POST", "/v1/poll", wire.canonical(said)))
