@@ -17,6 +17,7 @@ acting together were added when it came into the repo.
 | [repeat.md](repeat.md) | How to repeat the matched checks that no scene covers |
 | [audits.md](audits.md) | The four source audits, and when they and a closed check open again |
 | [stock-scatter.md](stock-scatter.md) | How much the original varies against itself |
+| [m2-open-checks.md](m2-open-checks.md) | The scenes and limits of M2's last four open checks, set before flying |
 | [source-index.csv](source-index.csv) | 1,598 functions of the reference, to find behaviour that no check covers |
 | [stock-menus.md](stock-menus.md) | Every option of the original's menus, and ours |
 | [original-defects.md](original-defects.md) | Defects of the original that touch online play, and what we do |
