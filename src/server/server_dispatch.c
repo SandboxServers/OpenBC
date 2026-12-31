@@ -18,6 +18,7 @@
 #include "openbc/handshake.h"
 #include "openbc/gamespy.h"
 #include "openbc/game_events.h"
+#include "openbc/buffer.h"
 #include "openbc/game_builders.h"
 #include "openbc/player_ids.h"
 #include "openbc/ship_data.h"
@@ -1555,6 +1556,10 @@ static int send_mission_init(int peer_slot, bool clock)
          bc_client_has_part(peer_slot, BC_FIX_SYSTEMS)) &&
         !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS, false))
         return 0;
+    if ((g_required_parts & BC_FIX_STATIONS) &&
+        bc_client_has_part(peer_slot, BC_FIX_STATIONS) &&
+        !send_one_mission_init(peer_slot, BC_STATIONS_SYSTEM, false))
+        return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !bc_rotation_leaves_out(system) &&
             !send_one_mission_init(peer_slot, system, false)) return 0;
@@ -1726,10 +1731,9 @@ static void square_axes(bc_vec3_t *ahead, bc_vec3_t *above)
 /* A point a client gave on a ship's hull, in game units. */
 static bc_vec3_t hull_point(const bc_ship_class_t *cls, const bc_hull_point_t *p)
 {
-    f32 scale = cls->radius * ((f32)p->distance / 255.0f) / 127.0f;
-    bc_vec3_t point = { (f32)p->dir_x * scale, (f32)p->dir_y * scale,
-                        (f32)p->dir_z * scale };
-    return point;
+    bc_vec3_t way;
+    bc_expand_direction((i8)p->dir_x, (i8)p->dir_y, (i8)p->dir_z, &way.x, &way.y, &way.z);
+    return bc_vec3_scale(way, cls->radius * ((f32)p->distance / 255.0f));
 }
 
 /* The same point as it is told. */
@@ -1975,13 +1979,15 @@ bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim)
     const bc_peer_t *peer = &g_peers.peers[slot];
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
     const bc_projectile_def_t *kind = peer_torpedo(peer);
-    if (!cls || !kind || part < 0 || part >= cls->subsystem_count) return false;
+    if (!cls || !kind || part < 0 || part >= cls->subsystem_count || !bc_torpedo_has_room(&g_torpedoes)) return false;
     const int target_slot = target_id ? find_hit_ship(target_id) : -1;
     const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
         : bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
     /* The ship's own speed adds to the shot's, and turns it. */
-    const bc_vec3_t ahead = bc_vec3_sub(
-        bc_combat_ship_to_world(&peer->ship, cls->subsystems[part].direction), peer->ship.pos);
+    const bc_vec3_t out = cls->subsystems[part].direction;
+    const bc_vec3_t ahead = bc_vec3_sub(        /* the bow, where the data names none */
+        bc_combat_ship_to_world(&peer->ship, bc_vec3_len(out) > 0.5f ? out : (bc_vec3_t){ 0.0f, 1.0f, 0.0f }),
+        peer->ship.pos);
     const bc_vec3_t way = bc_vec3_normalize(bc_vec3_add(
         bc_vec3_scale(bc_vec3_normalize(ahead), kind->launch_speed), peer->ship.vel));
 

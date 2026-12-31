@@ -7,8 +7,9 @@ except on a server with the single-player systems, which [can't be played withou
 | Part | What it's against | A host turns it on with |
 |---|---|---|
 | Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
-| Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
+| Round clock | After changes of map, the countdown on your screen races. A game in a window can also freeze as you leave a game with a time limit. | `--clock-fix`, which brings the torpedo part too |
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
+| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations. | `--stations`, with `--all-systems` |
 
 They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
 
@@ -77,6 +78,11 @@ maps change, OpenBC sends the time only to a game that has this part, and that g
 We flew this with stock games through ten changes of map in one stay, with a game that joined in the middle of a round
 and one that left and joined again: each game's time left went down one second a second throughout.
 
+The same part cures a freeze of the original game. Now and then, a game run in a window stops at an error console as you
+leave a game with a time limit: its countdown ticks once more after the clock is gone. The part takes the countdown off
+first. Only a host who runs `--clock-fix` offers it, and if you had an older copy of the file, restart your game once
+after taking the new one.
+
 A game that has this part from another server is shown the countdown without being asked, also where the file isn't
 offered.
 
@@ -86,9 +92,14 @@ The file is kept in your game's folder `scripts/Multiplayer` until you remove it
 have what it offers and doesn't ask. If your file is older, or has no clock part and the server offers one, you're asked
 again, and **OK** replaces your file as you join. **Cancel** leaves the file you have where it is.
 
-It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
-you join. We have seen this with stock games for the torpedo part, on an OpenBC server without `--torpedo-fix` and on the game's own
-server.
+**After a newer file replaces an older one, restart your game.** The game reads the file once each time it runs, so the
+older one can stay in use until you close it.
+
+The game doesn't read the file when it starts. It does so when you join a server that checks your game's files, and keeps
+it in use until you close the game. A game that only plays the campaign never runs it.
+
+It also works on other servers, including the game's own. We have seen this with stock games for the torpedo part, on an
+OpenBC server without `--torpedo-fix` and on the game's own server.
 
 **To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
 

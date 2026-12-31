@@ -185,6 +185,10 @@ static u8 g_fix[BC_MAX_PLAYERS];
  * and its shots are not counted */
 static u8 g_parts[BC_MAX_PLAYERS];
 
+/* Came with an older file that lacks a part this server cannot do without. A game that
+ * ran that file keeps it until it is started anew, so whoever it is gets told. */
+static bool g_older[BC_MAX_PLAYERS];
+
 /* What the file offered here holds; 0: none is offered */
 static u32 offered_parts(void)
 {
@@ -257,8 +261,6 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
 {
     static bc_checksum_resp_t resp;     /* 266 KB */
     static u8 text[BC_CLIENT_FIX_MAX];
-    static const u32 VARIANTS[] = { BC_FIX_TORPEDO, BC_FIX_TORPEDO | BC_FIX_CLOCK,
-                                    BC_FIX_TORPEDO | BC_FIX_SYSTEMS, BC_FIX_ALL };
     if (!bc_checksum_response_parse(&resp, msg->payload, msg->payload_len)) {
         LOG_WARN("handshake", "slot=%d unreadable answer about %s", slot,
                  BC_CLIENT_FIX_NAME);
@@ -268,13 +270,14 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
     }
     u32 name = string_hash(BC_CLIENT_FIX_NAME);
     u32 held = 0;
-    for (size_t v = 0; v < sizeof(VARIANTS) / sizeof(VARIANTS[0]) && !held; v++) {
-        int len = bc_client_fix_text(VARIANTS[v], text, (int)sizeof(text));
+    /* Which of the files a server could have sent: every one holds the torpedo fix */
+    for (u32 v = BC_FIX_TORPEDO; v <= BC_FIX_ALL && !held; v += 2) {
+        int len = bc_client_fix_text(v, text, (int)sizeof(text));
         if (len < 0) continue;
         u32 content = file_hash(text, (size_t)len);
         for (int i = 0; i < resp.file_count; i++)
             if (resp.files[i].name_hash == name && resp.files[i].content_hash == content)
-                held = VARIANTS[v];
+                held = v;
     }
     const u32 want = offered_parts();
     g_parts[slot] = (u8)held;
@@ -291,6 +294,11 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
         return;
     }
     const bool needed = (g_required_parts & ~held) != 0;
+    u32 earlier = 0;    /* a file an earlier server sent, which this one does not take */
+    for (int i = 0; !held && i < resp.file_count; i++)
+        if (resp.files[i].name_hash == name && !earlier)
+            earlier = bc_client_fix_earlier(resp.files[i].content_hash);
+    if ((held && needed) || (earlier && (g_required_parts & ~earlier))) g_older[slot] = true;
     if (g_fix[slot] == FIX_SENT) {
         LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
         if (needed) turn_away(slot);
@@ -402,6 +410,7 @@ void bc_start_checksums(int slot)
     g_peers.peers[slot].checksum_round = 0;
     g_fix[slot] = FIX_NONE;
     g_parts[slot] = 0;
+    g_older[slot] = false;
     if (offered_parts()) fix_ask(slot, FIX_ASKED);
     /* Where maps change, only a game with the clock part gets the round's clock: who
      * has it is shown it here too, and nobody is asked a thing. */
@@ -885,10 +894,22 @@ static void say_quiet_line(int slot, u32 now_ms, bool kill_up)
     LOG_INFO("game", "slot=%d told: distant shots are silent", slot);
 }
 
+/* The line to who came with an older file, once they have a ship to read it in. */
+static void say_restart_line(int slot)
+{
+    if (!g_older[slot] || g_peers.peers[slot].state < PEER_IN_GAME ||
+        !g_peers.peers[slot].has_ship || g_game_ended) return;
+    if (!tell(slot, "If systems are missing under Set Course, quit your game and "
+                    "start it again.")) return;
+    g_older[slot] = false;
+    LOG_INFO("handshake", "slot=%d told: an older file may still run in their game", slot);
+}
+
 static void say_warnings(u32 now_ms)
 {
     const bool kill_up = g_anyone_killed && now_ms - g_killed_at < WARN_APART_MS;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        say_restart_line(i);
         say_quiet_line(i, now_ms, kill_up);
         if (!g_warning[i].left || (i32)(now_ms - g_warning[i].at_ms) < 0) continue;
         if (kill_up && now_ms - g_warning[i].at_ms < WARN_HELD_MS) continue;
