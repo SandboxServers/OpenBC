@@ -22,6 +22,7 @@ import glob
 import hashlib
 import io
 import collections
+import ctypes
 import json
 import locale
 import math
@@ -816,6 +817,7 @@ def run(a):
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
+                        *(["--log-flood-cap"] if setup.get("log_flood_cap") else []),
                         *(["--shot-record", record_folder()]
                           if setup.get("shot_record") else []),
                         # for flights with and without the early removal of wrecks
@@ -1181,6 +1183,8 @@ def run(a):
                 step["memory"] = {
                     n: stock_lab.job_memory(g.let_go.job) if getattr(g, "let_go", None)
                     else f"no job: {type(g).__name__}" for n, g in sides.items()}
+                if a.server == "ours" and programs:
+                    step["server memory"] = private_bytes(programs[0])
             done.append(step)
             print(f"{what}: {answer}")
         crashes = sum(left) + sum(g.crashes() for g in games)
@@ -1988,6 +1992,20 @@ def end_captains(server):
         if handle:
             kernel.CloseHandle(handle)
     return found
+
+
+def private_bytes(process):
+    """What a program we started holds in memory of its own, in bytes (Windows)."""
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", ctypes.c_uint32), ("faults", ctypes.c_uint32)] + [
+            (n, ctypes.c_size_t) for n in ("peak_set", "set", "peak_paged", "paged",
+                "peak_nonpaged", "nonpaged", "pagefile", "peak_pagefile", "private")]
+    c = Counters(cb=ctypes.sizeof(Counters))
+    ask = ctypes.windll.kernel32.K32GetProcessMemoryInfo
+    handle = getattr(process, "_handle", None)
+    if handle is None or not ask(ctypes.c_void_p(int(handle)), ctypes.byref(c), c.cb):
+        return None
+    return c.private
 
 
 def server_rounds(scene):
