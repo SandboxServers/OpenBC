@@ -979,11 +979,11 @@ TEST(a_program_that_is_not_the_original_is_told_apart)
 
     CHECK(bc_net_init());
     net_ok = true;
-    CHECK(test_server_start(&srv, JF_PORT + 11, MANIFEST_PATH));
+    CHECK(test_server_start(&srv, JF_PORT + 6, MANIFEST_PATH));
     srv_ok = true;
-    CHECK(test_client_connect(&plain, JF_PORT + 11, "Plain", 0, GAME_DIR));
+    CHECK(test_client_connect(&plain, JF_PORT + 6, "Plain", 0, GAME_DIR));
     tc_ready_mark = 'D';
-    CHECK(test_client_connect(&other, JF_PORT + 11, "Other", 1, GAME_DIR));
+    CHECK(test_client_connect(&other, JF_PORT + 6, "Other", 1, GAME_DIR));
     tc_ready_mark = 0;
     test_server_stop(&srv);
     srv_ok = false;
@@ -991,7 +991,7 @@ TEST(a_program_that_is_not_the_original_is_told_apart)
     {
         char path[256], line[512];
         int marked = 0;
-        snprintf(path, sizeof(path), "server_test_%u%s.log", JF_PORT + 11,
+        snprintf(path, sizeof(path), "server_test_%u%s.log", JF_PORT + 6,
                  test_part_tag());
         FILE *f = fopen(path, "r");
         CHECK(f != NULL);
