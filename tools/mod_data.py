@@ -593,23 +593,27 @@ class Maker(Known):
 
 
 class Model(Known):
-    """The script of that ship, with what it says of itself."""
-    def __init__(self, stats):
-        self._stats = stats
+    """The script of that ship: what it says of itself is asked of it each time, as in the
+    game, so that nothing a reading does to it is there in the next one."""
+    def __init__(self, reader, name):
+        self._reader, self._name = reader, name
 
     def GetShipStats(self):
-        return dict(self._stats)
+        return self._reader.ask("ships", self._name, call="GetShipStats")
 
 
 class EveryWay(Reader):
     """A reader that is told how each condition turns out which hangs on something not known.
-    `ways` are those answers in turn, False for any after them; it writes down all it gave."""
-    def __init__(self, files, known, within, ways):
+    `ways` are those answers in turn, False for any after them; it writes down all it gave
+    in `taken`, which two of them that read together share."""
+    def __init__(self, files, known, within, ways, taken):
         super().__init__(files, known, within)
-        self.ways, self.taken = ways, []
+        self.ways, self.taken = ways, taken
 
     def unsure(self):
         at = len(self.taken)
+        if at >= MOST_WAYS:
+            raise Unreadable(TOO_MANY)
         self.taken.append(at < len(self.ways) and self.ways[at])
         return self.taken[at]
 
@@ -620,13 +624,15 @@ class EveryWay(Reader):
 
 
 MOST_WAYS = 64              # through one reading of loadspacehelper
+TOO_MANY = "loadspacehelper: too much hangs on what is not known"
 
 
-def one_way(files, ship, stats, ways):
+def one_way(files, ship, ways):
     """What one reading tells the ship it ends in, and the answers it was given."""
-    name, blast = ship["name"], Blast(ship)
+    name, blast, taken = ship["name"], Blast(ship), []
+    its = EveryWay(files, {"App": Anything(), "imp": Anything()}, ["ships"], ways, taken)
     reader = EveryWay(files, {"App": Maker(blast), "math": Roots(), "imp": Anything(),
-                              f"ships.{name}": Model(stats)}, ["loadspacehelper"], ways)
+                              f"ships.{name}": Model(its, name)}, ["loadspacehelper"], ways, taken)
     try:
         make_ship = reader.attribute(reader.module(["loadspacehelper"]), "CreateShip")
         reader.call(make_ship, [name, Anything(), "", "", 0, 0], {})
@@ -634,7 +640,7 @@ def one_way(files, ship, stats, ways):
         if not blast._told or not said_once(files):         # pylint: disable=protected-access
             raise Unreadable(f"{e}" if isinstance(e, Unreadable) else
                              f"loadspacehelper: {type(e).__name__} {e}"[:200]) from None
-    return blast._told or (0, 0), reader.taken              # pylint: disable=protected-access
+    return blast._told or (0, 0), taken     # pylint: disable=protected-access
 
 
 def said_once(files):
@@ -652,24 +658,17 @@ def said_once(files):
                     isinstance(n, (ast.For, ast.While, ast.FunctionDef, ast.Lambda))))
 
 
-def stats_of(files, name):
-    """What a ship's script says of it, as loadspacehelper asks it."""
-    stats = Reader(files, {"App": Anything(), "imp": Anything()}, ["ships"]).ask("ships", name, call="GetShipStats")
-    if not isinstance(stats, dict):
-        raise Unreadable(f"ships.{name}: GetShipStats gives no list")
-    return stats
-
-
-def blast_of(files, ship, stats):
+def blast_of(files, ship):
     """(damage, reach) of the blast loadspacehelper gives this ship; (0, 0) for none. Where
     it says so in one place only, what comes after that need not be understood. Where a
     condition hangs on what is not known, both ways have to come to the same."""
-    found, left, count = set(), [[]], 0
+    found, left, count = set(), [[]], 1
     while left:
-        ways, count = left.pop(), count + 1
-        if count > MOST_WAYS:
-            raise Unreadable("loadspacehelper: too much hangs on what is not known")
-        told, taken = one_way(files, ship, stats, ways)
+        ways = left.pop()
+        told, taken = one_way(files, ship, ways)
+        count += len(taken) - len(ways)
+        if count > MOST_WAYS:           # before they are written out
+            raise Unreadable(TOO_MANY)
         if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in told):
             raise Unreadable("loadspacehelper: the blast is no number")
         found.add(tuple(max(float(v), 0.0) for v in told))
@@ -690,13 +689,13 @@ SUCH = [{"hull_hp": h, "mass": m, "radius": r}
         for h, m, r in ((1000.0, 90.0, 7.0), (300.0, 2500.0, 1.5), (90000.0, 40000.0, 80.0))]
 
 
-def usual_blast(files, ship, stats):
+def usual_blast(files, ship):
     """Whether this ship ends as in the unmodded game, whatever is not known of it."""
     known = {name: ship[name] for name in SUCH[0] if ship.get(name) is not None}
     for such in SUCH if len(known) < len(SUCH[0]) else [{}]:
         full = {"name": ship["name"], **such, **known}
         if not all(math.isclose(a, b, rel_tol=1e-6) for a, b in zip(
-                blast_of(files, full, stats), (0.1 * full["hull_hp"], 2.0 * full["radius"]))):
+                blast_of(files, full), (0.1 * full["hull_hp"], 2.0 * full["radius"]))):
             return False
     return True
 
@@ -710,10 +709,9 @@ def read_blasts(files, ships, tell):
     own, unknown = False, {}
     for ship in ships:
         try:
-            stats = stats_of(files, ship["name"])
-            if usual_blast(files, ship, stats):
+            if usual_blast(files, ship):
                 continue
-            damage, reach = blast_of(files, ship, stats)
+            damage, reach = blast_of(files, ship)
         except Unreadable as e:
             unknown.setdefault(str(e), []).append(ship)
             continue

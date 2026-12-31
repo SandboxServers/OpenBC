@@ -9,6 +9,7 @@ except on a server with the single-player systems, which [can't be played withou
 | Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
 | Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
 | Single-player systems | Not a mend: it puts the single-player game's star systems into your Set Course menu. | `--all-systems`, with `--torpedo-fix` |
+| Stations | Not a mend: it adds the Starbase 12 and Vesuvi systems with their stations. | `--stations`, with `--all-systems` |
 
 They come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
 
@@ -79,6 +80,13 @@ and one that left and joined again: each game's time left went down one second a
 
 A game that has this part from another server is shown the countdown without being asked, also where the file isn't
 offered.
+
+## Leaving a game in a window
+
+Every copy of the file cures a freeze of the original game, whichever part the host asked for. Now and then, a game run
+in a window stops at an error console as you leave a game with a time limit: its countdown ticks once more after the
+clock is gone. The file takes the countdown off first. If you had an older copy, you're asked once more; take the new
+one and restart your game once.
 
 ## It stays on your PC
 

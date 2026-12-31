@@ -28,6 +28,8 @@ TEST(object_id_out_of_range)
     /* Below base */
     ASSERT_EQ_INT(bc_object_id_to_slot(0), -1);
     ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFE), -1);
+    ASSERT_EQ_INT(bc_object_id_to_slot(-1), -1);
+    ASSERT_EQ_INT(bc_object_id_to_slot(INT32_MIN), -1);
 
     /* Beyond last valid slot (BC_MAX_PLAYERS - 1) */
     ASSERT_EQ_INT(bc_object_id_to_slot(0x3FFFFFFF + BC_MAX_PLAYERS * 0x40000), -1);
