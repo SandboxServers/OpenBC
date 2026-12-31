@@ -53,10 +53,18 @@ Tubes.SetMaxTorpedoes(0, 30)
 Tubes.SetTorpedoScript(0, "Tactical.Projectiles.Pebble")
 Tubes.SetMaxTorpedoes(1, 5)
 Tubes.SetTorpedoScript(1, "Tactical.Projectiles.Lost")
+Tubes.SetNormalPowerPerSecond(15.0)
+Screen = App.ShieldProperty_Create("Screen")
+Screen.SetNormalPowerPerSecond(60.0)
+Tow = App.WeaponSystemProperty_Create("Tow")
+Tow.SetWeaponSystemType(Tow.WST_TRACTOR)
+Tow.SetNormalPowerPerSecond(40.0)
+Veil = App.CloakingSubsystemProperty_Create("Veil")
+Veil.SetNormalPowerPerSecond(70.0)
 """
     return made + "def LoadPropertySet(pObj):\n\t\"Text.\"\n" + "".join(
         LOAD % name for name in ("Hull", "Kind", "Marker", "Small Guns", "Guns", "Beam", "Cannon",
-                                 "Tubes"))
+                                 "Tubes", "Screen", "Tow", "Veil"))
 
 
 def model(name):
@@ -383,16 +391,28 @@ def test_systems_get_their_own_settings_and_numbers():
     assert systems["Beam"]["forward"] == [0.0, 1.0, 0.0] and "forward" not in systems["Cannon"]
     assert systems["Cannon"]["projectile"] == "Dart"
     # A group of weapons stands in the order only, as in the data the server is shipped with.
-    assert set(systems) == {"Hull", "Beam", "Cannon"}, systems
+    assert set(systems) == {"Hull", "Beam", "Cannon", "Screen", "Veil"}, systems
     order = found["ships/heron/serialization.json"]
     # The marker is no system and gets no number.
     assert {s["name"]: s["part"] for e in order for s in [e, *e.get("children", [])]} == {
-        "Hull": 1, "Small Guns": 2, "Guns": 3, "Beam": 4, "Cannon": 5, "Tubes": 6}
+        "Hull": 1, "Small Guns": 2, "Guns": 3, "Beam": 4, "Cannon": 5, "Tubes": 6,
+        "Screen": 7, "Tow": 8, "Veil": 9}
     parents = {e["name"]: [c["name"] for c in e.get("children", [])] for e in order}
     assert parents["Guns"] == ["Beam"] and parents["Small Guns"] == ["Cannon"], parents
     # Tubes has none, and the game tells of it as of any other.
     assert [e.get("weapons") for e in order if e["name"] in ("Guns", "Tubes")] == [
         None, "torpedo_tube"]
+
+
+def test_what_a_system_draws_and_from_where():
+    """The shields' generator is told of without its power; it draws it all the same. Tractor
+    beams draw from the backup battery first (1), a cloak from it alone (2)."""
+    _, found = made(WRITTEN)
+    order = {e["name"]: e for e in found["ships/heron/serialization.json"]}
+    assert {n: (e["normal_power"], e.get("power_mode")) for n, e in order.items()
+            if "normal_power" in e} == {
+        "Small Guns": (0.0, 0), "Guns": (0.0, 0), "Tubes": (15.0, 0), "Screen": (60.0, None),
+        "Tow": (40.0, 1), "Veil": (70.0, 2)}, order
 
 
 def test_a_ship_has_the_hull_of_its_model():
