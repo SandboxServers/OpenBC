@@ -50,8 +50,11 @@ at most 16, so lower `--max` or `--captains` if the server refuses to start.
   starbase. In Mission3 the first side flies the Federation's ships and the second all others, as that menu has it.
 - In a team game, the captains divide evenly among themselves, four and four of eight, however the people stand: six
   people on one side and two on the other stay that uneven.
-- While no person is in, no time or point limit ends the captains' round. The first person to arrive gets a new round
-  if it has a limit, unless they were in this one before.
+- With one map, no time or point limit ends the captains' round while no person is in. The first person to arrive
+  gets a new round if it has a limit, unless they were in this one before.
+- With a list of maps (`maps`) or with `--all-maps`, and `restart_after` above 0, the captains' rounds end and begin
+  with nobody there: the map changes with each, and whoever arrives finds the round as it is and is told the time left.
+  With a list, a server that starts begins on a map drawn from it, unless `system` is given.
 - With `--all-maps`, where people warp between nine maps, the captains go where people are. A captain's next ship starts
   near one of them, in the place with the fewest captains for its people. A captain who has had no person around for 15
   to 45 seconds warps there like a player: never from inside a nebula, with a broken warp drive or cloaked, and not
