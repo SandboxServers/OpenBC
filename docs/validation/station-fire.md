@@ -67,10 +67,16 @@ that arrangement and say nothing about a stock mission.
 | Attacker crossing in front at full impulse, 25 s, all shield loss: outpost, station, starbase | 3130 to 3300, 5340 to 5500, 4930 to 4970 | 2930 to 3170, 5090 to 5240, 4600 to 4690 |
 | Pulses on the attacker's screen | shown | shown |
 
-The pulses are the same on both: as many, at the same moments, the same time in flight, all arriving, and a
-pulse on its own takes the same from the facing. What ours takes more in 30 s is therefore from the
-station's other weapon, its phasers; this has not been measured by itself. The two-attacker runs were flown
-before 1dc6f82c.
+The pulses are the same on both: as many, at the same moments, the same time in flight, all reaching the
+ship. So are the phasers: one bank, about 14 s of firing and the same charge used in 30 s, and with the
+starbase's cannons destroyed the facing loses the same (2583 to 2630 original, 2595 to 2651 ours; 3 runs a
+side). **The difference is the opening volley.** Its pulses (three, then a fourth) take about 700 from the
+facing on ours and about 230 on the original, where the first three take nothing from any facing, the hull
+or a part although they reach the ship. A later single pulse takes about 175 on both. Why is not known. For
+the phasers-only runs ours had the cannons' `min_firing_charge` raised in the flown copy of the data, and the
+original's host destroyed them (`tools/station_flight.py --no-cannons`).
+
+The two-attacker runs were flown before 1dc6f82c.
 
 With two attackers (one run a side and station): ours fires on nobody who has not shot at it, and on both
 once both have. The original, with both names on its list, fires at both from the start; at the station it

@@ -12,6 +12,7 @@ do not count for the reference tables.
 """
 import json
 import os
+import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 AHEAD, UP = (0, 1, 0), (0, 0, 1)
@@ -37,7 +38,10 @@ GUNS = [("CardOutpost", 26, "Gunpost", (6000, 600, 0)), ("CardStation", 28, "Gun
         ("CardStarbase", 27, "Gunbase", (6000, 5400, 0))]
 STATIONS += [(script, species, name, at, 1.0, AHEAD, UP) for script, species, name, at in GUNS]
 
-PILOT = '''g_bStations = 0
+# --no-cannons: the gun starbase fights with its phasers alone, and every bank is written down.
+# Ours needs the same from the data the flown server reads: see the scene note in station-fire.md.
+PILOT = '''NO_CANNONS = %d
+g_bStations = 0
 g_lQuiet = []
 
 
@@ -82,6 +86,11 @@ def Stations():
         Log("station", sName, pNew.GetObjID(), pNew.GetHull().GetCondition())
         if sName[:3] == "Gun":
             g_lQuiet.append((sName, pNew, Held(pNew)))
+        if NO_CANNONS and sName == "Gunbase":
+            pGuns = pNew.GetPulseWeaponSystem()
+            for i in range(pGuns.GetNumChildSubsystems()):
+                pGuns.GetChildSubsystem(i).SetCondition(0.0)
+            Log("station", sName, "cannons destroyed", pGuns.GetNumChildSubsystems())
 
 
 def Tick(pObject, pEvent):
@@ -128,11 +137,11 @@ def main():
                      for s, _, n, at, h, a, u in STATIONS)
     replace(os.path.join(ROOT, "tools", "stock_pilot", "Local.py"), [
         ('def Order(sName, sDefault):\n',
-         'def Order(sName, sDefault):\n    if sName in ("often", "shots"):\n        return "1"\n'),
+         'def Order(sName, sDefault):\n    if sName in ("often", "shots", "banks"):\n        return "1"\n'),
         ('        Pilot()\n        if Order("bare"',
          '        Pilot()\n        if g_iTicks % 10 == 5:\n            Stations()\n        if g_lQuiet:\n            Arm()\n'
          '        if Order("bare"'),
-        ('def Tick(pObject, pEvent):\n', PILOT % rows),
+        ('def Tick(pObject, pEvent):\n', PILOT % ("--no-cannons" in sys.argv, rows)),
         ('    elif sWhat == "fly":\n', HEADING)])
 
 
