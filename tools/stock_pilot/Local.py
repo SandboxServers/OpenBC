@@ -890,7 +890,7 @@ def Facts():
             Log("facts", g_iSurveyed)
             g_iSurveyed = g_iSurveyed + 1
         return
-    if g_iTicks % 3:
+    if g_iTicks % 3 or g_iTicks < 350:  # first the player gets in
         return
     g_iSurveyed = g_iSurveyed + 1
     iShip = g_iSurveyed
