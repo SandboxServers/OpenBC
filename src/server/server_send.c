@@ -112,7 +112,8 @@ bool bc_queue_reliable(int peer_slot, const u8 *payload, int payload_len)
      * already there, the panel it rebuilds is not (it comes with MissionInit), and the
      * script error stops a game in a window for good. Every ship there is goes to them
      * after MissionInit: bc_send_late_join_state(). */
-    if (g_peers.peers[peer_slot].state < PEER_IN_GAME && creates_ship(payload, payload_len))
+    if ((g_peers.peers[peer_slot].state < PEER_IN_GAME || bc_mission_init_missing(peer_slot)) &&
+        creates_ship(payload, payload_len))
         return false;
     bool queued = queue_tracked(peer_slot, &g_peers.peers[peer_slot].reliable_out,
                                 BC_TRANSPORT_RELIABLE, payload, payload_len);

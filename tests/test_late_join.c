@@ -776,8 +776,7 @@ static int limit_queued(int slot)
 {
     int limit = -1;
     for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
-        for (int at = 0; at + 4 <= e->len; at++)
-            if (e->data[at] == BC_MSG_MISSION_INIT) { limit = e->data[at + 3]; break; }
+        if (e->len >= 9 && e->data[5] == BC_MSG_MISSION_INIT) limit = e->data[8];
     return limit;
 }
 
@@ -1423,6 +1422,59 @@ TEST(the_starbase_is_turned_any_way)
         tilted += fabsf(s->fwd.z) > 0.2f;
     }
     ASSERT(tilted > 8);
+}
+
+/* Ships made known to a seat: 0x03, or 0x02 of nobody's */
+static int ships_told(int slot)
+{
+    int n = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.first; e; e = e->next)
+        n += e->data[5] == BC_OP_OBJ_CREATE || e->data[5] == BC_OP_OBJ_CREATE_TEAM;
+    return n;
+}
+
+/* A game's script fails on a ship that comes before its MissionInit. */
+TEST(no_ship_goes_to_a_game_without_its_mission)
+{
+    const u8 word[2] = { 0x2C, 0 };
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    seat_3_loading();
+    ASSERT(mission5());
+    bc_peer_t *p = &g_peers.peers[3];
+    p->state = PEER_LOBBY;
+    bc_player_id_take(&g_player_ids, 3, 0);
+    while (bc_reliable_add(&p->reliable_out, BC_TRANSPORT_RELIABLE, word, 2, bc_ms_now())) {}
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* finds no room */
+    ASSERT(bc_mission_init_missing(3));
+    bc_reliable_clear(&p->reliable_out);
+    bc_send_ship_as_it_is(3, BC_BASE_SLOT);                     /* one that is made meanwhile */
+    ASSERT_EQ_INT(ships_told(3), 0);
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* the next, at once */
+    ASSERT(!bc_mission_init_missing(3));
+    ASSERT_EQ_INT(ships_told(3), 1);
+    ASSERT_EQ_INT(p->reliable_out.first->data[5], BC_MSG_MISSION_INIT);
+    bc_handle_payload(3, ready, (int)sizeof(ready));            /* and then as seldom as ever */
+    ASSERT_EQ_INT(ships_told(3), 1);
+    one_ship();                                                 /* nothing waits any more */
+    mission1();
+}
+
+/* A "ready" of somebody long in the game that finds no room takes nothing from them. */
+TEST(a_ready_without_room_leaves_a_player_in_the_game)
+{
+    const u8 word[2] = { 0x2C, 0 };
+    u8 ready[] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    seat_3_loading();
+    const i32 number = bc_player_id_of(&g_player_ids, 1);
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    acknowledge_game(3);
+    bc_peer_t *p = &g_peers.peers[3];
+    while (bc_reliable_add(&p->reliable_out, BC_TRANSPORT_RELIABLE, word, 2, bc_ms_now())) {}
+    bc_handle_payload(3, ready, (int)sizeof(ready));
+    ASSERT(!bc_mission_init_missing(3));
+    bc_reliable_clear(&p->reliable_out);
+    bc_handle_peer_disconnect(1, false);
+    ASSERT_EQ_INT(leaver_notices(3, number), 1);                /* told at once */
 }
 
 TEST(a_joiner_is_told_of_the_starbase)
@@ -4967,6 +5019,7 @@ TEST_MAIN_BEGIN()
     RUN(the_clock_is_kept_for_a_ready_that_finds_room);
     RUN(a_repeated_ready_leaves_the_clock_shown);
     RUN(a_held_number_is_never_given_out_and_with_none_left_nobody_gets_in);
+    RUN(a_ready_without_room_leaves_a_player_in_the_game);
     RUN(a_joiner_is_told_of_the_starbase);
     RUN(the_starbase_walks_out_as_the_originals_does);
     RUN(other_missions_have_no_starbase);
@@ -5071,4 +5124,5 @@ TEST_MAIN_BEGIN()
     RUN(a_browser_is_told_of_people_only_numbered_from_nought);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
+    RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
 TEST_MAIN_END()
