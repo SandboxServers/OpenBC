@@ -232,8 +232,13 @@ class Everybody:
         got = got.get('outline') if check is None else (got.get('checks') or {}).get(check)
         return without(got, words) if got and words is not None else None       # again, for a file from before the words
 
+    def told(self):
+        """The board's last state, looked through again: a word may be held since it came."""
+        got, words = self.file('state'), self.held()
+        return without(got, words) if got and words else got
+
     def state(self):
-        out = dict(self.file('state') or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
+        out = dict(self.told() or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
         out.pop('events', None)
         out['sources'] = dict(out.get('sources') or {})
         out['heard'], out['now'] = out['now'], time.time()          # when the board last spoke; ages count from this clock
@@ -343,7 +348,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if url.path == '/api/state':
             return self.send(200, of.once('state', 4, of.state), packed=True)
         if url.path == '/api/events':
-            return self.say(200, (of.file('state') or {}).get('events', []))
+            return self.say(200, (of.told() or {}).get('events', []))
         if url.path == '/api/series':
             return self.say(200, {})
         if url.path == '/api/evidence':
