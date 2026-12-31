@@ -1095,3 +1095,37 @@ If you run a server: big ships crowded together cost it about half the time they
 > Almost all of these warps were flown without a picture. We haven't yet compared one with the original on a drawn screen.
 
 > We also played whole team matches to a winner, three on each server in two of the team modes. The same side won, with the same messages. The points differ a little from one match to the next on the original as well, so we haven't judged those.
+
+## pr 269 | merged | 2026-12-30T23:03Z | Would you mind not warping?
+= If you warp while a new round is waiting, the server now asks you nicely before it does anything else. And six more things are shown to match the original.
+
+This afternoon we taught new rounds to wait until nobody is in warp. We also said what happens to somebody who warps back and forth and keeps everybody waiting: after a minute and a half, out they go. Then we read our own rule again, and it was a bit quick on the trigger. Two warps were enough. You could do that without knowing that anybody was waiting for you.
+
+So now you're asked first. After 45 seconds everybody gets one line in the chat: please don't warp until the round starts. Only somebody who reads that, waits ten seconds or more and sets off anyway can be shown the airlock, and only if the round is still waiting after a minute and a half.
+
+Meanwhile the lab ticked off six more checks against the original. Among them are who gets the last free seat when two arrive at once, what happens when several players turn up under the same name, and where a hit lands on a ship that's turning.
+
+> Nobody has been shown the airlock with a real game yet. That part has only been through our own tests.
+
+> One of the six is a phaser handed from one bank to the next. In two of its five pairs the picture alone didn't settle it. We've written those two down as undecided.
+
+## pr 270 | merged | 2026-12-31T00:44Z | The whole chart at once
+= A server can now have all nine maps open at the same time. Set a course, engage, and you're in another system, in the same match.
+
+Until now a match had one map, and the stars you started under were the stars you were stuck with. Your helm has had a Set Course menu all along. It just never had many places to go.
+
+Now it can. If the owner turns it on, everybody starts in Space, and from there all nine maps are in your warp menu, twelve places in all. You need no patch and no new files. You see and fight whoever is in the same place as you, and the score counts for everybody, wherever they are. Lose your ship, or start a new round, and you're back in Space.
+
+Nine maps are a lot of room to be lonely in. So the computer captains go where the people are. Their next ship starts near somebody, and one who's left alone warps after you. Some always stay in Space, so there's company when you begin again. In our tests, somebody alone in an empty place usually had a captain on the doorstep in about half a minute.
+
+Then there was the matter of the planets. The original doesn't look where it puts you down. By our sums, on one of the maps 44 of 100 arrivals would end inside a planet. So while your ship is still flying in, no planet or sun can destroy it. Torpedoes still can.
+
+Something for every server, too: nothing destroys your ship in the first two seconds after a warp, as on the original. And the computer captains now start where a player would, somewhere near the middle, instead of lined up in a row like cadets.
+
+If you look for games on the web, the lists can now show the mode in words and the name of the map. Computer captains are no longer listed as players. An empty server used to look as if somebody was home.
+
+> We flew two long matches with three original games and eight computer captains, 40 and 44 minutes, without a picture. Nothing crashed and nobody was thrown out. Both flew before the last changes. Four shorter ones with those brought 152 arrivals, and nobody died on the way in.
+
+> Two things to know. Very rarely, your own game loses track of where your ship is at the end of a warp. The original's server has that too. Warp again, and it's back. And right beside the sun of Star System, Warp doesn't start, on the original either. Fly away from the sun first.
+
+> What the web lists show has been through our tests, but we haven't looked at it on a real list yet.
