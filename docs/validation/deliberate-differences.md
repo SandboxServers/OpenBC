@@ -29,6 +29,7 @@ difference. Defects of the original that are not copied are in
 
 | Id | Difference | Original | OpenBC | What is known | Record |
 |---|---|---|---|---|---|
+| DIFF-35 | "Shields off" at a cloak, sent by the server itself (0x0A), where no player's game had sent it | Sometimes: threeweapons 0 of 6 runs, controls 2 of 7, decloaks 16 of 41, cloakorder 0 of 4 | More often: 6 of 6, 8 of 8, 29 of 44 | Found by the message checks (tapped runs). Inferred from the rebuilt source, not flown: the host announces a switch only when its own copy had the shields on, and ours believes them on more often. Every game lowers the shields at a cloak anyway; whether a player sees any difference is not measured | OpenBC message checks, f9dc1c87 |
 | DIFF-06 | Player numbers | 2 to 126 | 2 to 110; 111 and up go to those refused at the door | The code states the ranges, not why the split is here | `include/openbc/player_ids.h` |
 | DIFF-07 | Host names in the ban list | Looked up at every connect | Looked up at the start and after the list has changed while nobody is in | The code's reason: a slow lookup stops the one thread, and anybody can send a connect. No decision recorded | JOIN-13 |
 | DIFF-08 | A ban list that cannot be opened | Bans nobody | Keeps the list as last read | Read from the source, not measured | JOIN-13 |
