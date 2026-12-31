@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts still stations on map 3 for the scenes outpostshot, base12shot and stationgap.
+"""Puts still stations on map 3 for the scenes outpostshot, base12shot, baseblast(far, down) and stationgap.
 
     python tools/station_flight.py
     python tools/farm/farm.py submit ... --new-pilot TAG 1:stationgap:ours:client
@@ -23,6 +23,9 @@ STATIONS = [
     ("CardOutpost", 26, "Weakpost", (0, -900, 0), 0.02, AHEAD, UP),
     ("FedStarbase", 30, "Base", (1500, 0, 0), 1.0, AHEAD, UP),
     ("FedStarbase", 30, "Weakbase", (-1500, 0, 0), 0.001, AHEAD, UP),
+    # for baseblast: beyond the blast's reach, and one for an attacker with a facing down
+    ("FedStarbase", 30, "Farbase", (-1500, 1800, 0), 0.001, AHEAD, UP),
+    ("FedStarbase", 30, "Downbase", (-1500, -1800, 0), 0.001, AHEAD, UP),
     ("CardStarbase", 27, "Ring", (3000, 600, 0), 1.0) + LYING,
     # behind the ring: one seen through an opening, one behind solid hull
     ("CardOutpost", 26, "Behind", (3002.05, 660, -11.7), 1.0, AHEAD, UP),
