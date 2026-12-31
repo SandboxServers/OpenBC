@@ -2406,10 +2406,11 @@ static void tell_arrival(i32 ship_id, const char *region)
     bc_send_to_all(msg, 9 + n, true);
 }
 
-/* With every map at once a warp often comes in through a planet or a sun: 41% of arrivals
- * in Multi2. So bodies take no ship while its player's own game is still flying it in,
- * which the recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then
- * no longer than it is still inside one, and never past the limit. DIFF-30 */
+/* With every map at once a warp often comes in through a planet: 44% of arrivals in
+ * Multi2, computed for a ship coming in northward, as 861 of 866 recorded ones did. So
+ * bodies take no ship while its player's own game is still flying it in, which the
+ * recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then no longer
+ * than it is still inside one, and never past the limit. DIFF-30 */
 #define ARRIVAL_FLOWN 8.0f
 #define ARRIVAL_LIMIT 20.0f
 
