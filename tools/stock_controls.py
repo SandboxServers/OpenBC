@@ -1082,8 +1082,8 @@ def run(a):
                 done_ = beta.act(f"do {words[2]} {words[3] if words[3:] else 'nearest'}")
                 answer = "ordered" if done_ == "done" else done_
             elif words[0] == "order":       # order NAME WHAT [TARGET]: as "do", for either
-                sides[words[1].lower()].order(do=words[2], target=words[3] if words[3:]
-                                              else "nearest")
+                sides[words[1].lower()].order(do=words[2], target=words[3].replace("_", " ")
+                                              if words[3:] else "nearest")
                 answer = "ordered"
             elif words[0] in ("ship", "team") and words[1] == "Beta" and a.other == "bot":
                 answer = "not for a bot"   # it has no menu; the run is not valid
@@ -1114,7 +1114,8 @@ def run(a):
             elif words[0] == "wait":
                 answer = "waited"
             elif words[0] == "do":
-                alpha.order(do=words[1], target=words[2] if len(words) == 3 else "Beta")
+                alpha.order(do=words[1], target=words[2].replace("_", " ")
+                            if len(words) == 3 else "Beta")
                 answer = "ordered"
                 if len(words) > 3:
                     lost = lambda f, n=words[3], after=game_clock.now(): (
