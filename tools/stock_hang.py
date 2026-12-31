@@ -11,8 +11,44 @@ game is a 32-bit program. Nothing is changed in it: a thread is held only while 
 import ctypes
 import os
 import struct
+import subprocess
 import sys
 import time
+
+
+def console(pid):
+    """What stands in the console window of that program, "" if it has none. Run in a
+    program of its own: it leaves its own console for the other's."""
+    out = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), str(pid)],
+                         capture_output=True, timeout=30, creationflags=0x08000000,
+                         check=False)
+    return out.stdout.decode("utf-8", "replace")
+
+
+def read_console(pid):
+    from ctypes import wintypes
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = wintypes.HANDLE
+
+    class Coord(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_short), ("y", ctypes.c_short)]
+
+    class Info(ctypes.Structure):
+        _fields_ = [("size", Coord), ("cursor", Coord), ("attributes", wintypes.WORD),
+                    ("window", ctypes.c_short * 4), ("largest", Coord)]
+
+    k.FreeConsole()
+    if not k.AttachConsole(pid):
+        return ""
+    screen = wintypes.HANDLE(k.CreateFileW("CONOUT$", 0xC0000000, 3, None, 3, 0, None))
+    info, lines = Info(), []
+    if k.GetConsoleScreenBufferInfo(screen, ctypes.byref(info)):
+        line, got = ctypes.create_unicode_buffer(info.size.x), wintypes.DWORD()
+        for y in range(max(0, info.cursor.y - 400), info.cursor.y + 1):
+            if k.ReadConsoleOutputCharacterW(screen, line, info.size.x, Coord(0, y),
+                                             ctypes.byref(got)):
+                lines.append(line[:got.value].rstrip())
+    return "\n".join(lines).strip()
 
 
 def report(exe, folder):
@@ -105,6 +141,7 @@ def report(exe, folder):
             h = wintypes.HANDLE(k.OpenProcess(0x0450, False, pid))  # query, read, duplicate
             mods = modules(h)
             out.write(f"process {pid} {os.path.basename(exe)}, {len(mods)} modules\n")
+            out.write(f"console:\n{console(pid)}\n")
             for tid in threads(pid):
                 seen = []
                 for _ in range(5):
@@ -128,3 +165,7 @@ def report(exe, folder):
             k.CloseHandle(h)
         out.write(f"{count} found\n")
     return count
+
+
+if __name__ == "__main__":
+    sys.stdout.buffer.write(read_console(int(sys.argv[1])).encode("utf-8"))
