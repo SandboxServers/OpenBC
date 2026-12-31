@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """tools/mod_data.py on two tiny made-up games, and what its reader refuses to do."""
+import glob
 import json
 import os
 import sys
@@ -415,6 +416,86 @@ def test_what_a_system_draws_and_from_where():
         "Tow": (40.0, 1), "Veil": (70.0, 2)}, order
 
 
+SHIPPED = os.path.join(HERE, "..", "data", "vanilla-1.1", "ships")
+# Read off the running game or worked out from the hull, not told by a script.
+NOT_FROM_SCRIPTS = {"damage_point", "data_checksum"}
+
+
+def shipped(name):
+    for path in sorted(glob.glob(os.path.join(SHIPPED, "*", name))):
+        with open(path, encoding="utf-8") as f:
+            yield os.path.basename(os.path.dirname(path)), json.load(f)
+
+
+def test_nothing_the_shipped_ships_have_is_left_out():
+    """The tool once left out what shields draw: no ship of a mod's paid for them, and none
+    charged them while they were down."""
+    _, found = made(WRITTEN)
+    ours = found["ships/heron/serialization.json"]
+    for ship, order in shipped("serialization.json"):
+        for entry in order:
+            like = [e for e in ours if e["format"] == entry["format"]
+                    and ("normal_power" in e or "normal_power" not in entry)]
+            assert like or entry["format"] == "power", (ship, entry["name"])
+            for e in like:
+                missing = set(entry) - set(e) - NOT_FROM_SCRIPTS - {"children", "weapons"}
+                assert not missing, (ship, entry["name"], missing)
+    for ship, about in shipped("ship.json"):
+        missing = set(about) - set(found["ships/heron/ship.json"]) - NOT_FROM_SCRIPTS - {
+            "radius",                   # from the ship's model; the heron has none here
+            "in_menu", "flyable"}       # of ships only that nobody can choose, or fly
+        assert not missing, (ship, missing)
+
+
+def test_the_unmodded_game_gives_the_shipped_figures():
+    """Every figure of a ship and its systems. Needs an installed game without mods:
+    OPENBC_STOCK_GAME names its folder."""
+    game = os.environ.get("OPENBC_STOCK_GAME")
+    if not game:
+        return "not run: OPENBC_STOCK_GAME names no game"
+    systems = 0
+    with tempfile.TemporaryDirectory() as out:
+        mod_data.make(game, out, "Mission1", 4)
+
+        def told(ship, name):
+            path = os.path.join(out, "ships", ship, name)
+            assert os.path.isfile(path), path
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+
+        def same(what, a, b):
+            for key, value in a.items():
+                if key in NOT_FROM_SCRIPTS or key in ("children", "faction"):
+                    continue            # which side a freighter is on was put in by hand
+                other = b.get(key)
+                pairs = list(zip(value, other or [])) if isinstance(value, list) else [
+                    (value, other)]
+                assert not isinstance(value, list) or len(value) == len(other or []), (what, key)
+                for x, y in pairs:
+                    plain = isinstance(x, (int, float)) and isinstance(y, (int, float))
+                    assert abs(x - y) < 1e-3 * max(1, abs(x)) if plain else x == y or not (x or y), (
+                        what, key, x, y)
+
+        for ship, about in shipped("ship.json"):
+            same(ship, about, told(ship, "ship.json"))
+        for ship, about in shipped("power.json"):
+            same(ship, about, told(ship, "power.json"))
+        for ship, order in shipped("serialization.json"):
+            again = told(ship, "serialization.json")
+            assert [e["name"] for e in order] == [e["name"] for e in again], ship
+            for a, b in zip(order, again):
+                same((ship, a["name"]), a, b)
+                systems += 1
+                for x, y in zip(a.get("children", []), b.get("children", [])):
+                    assert x["name"] == y["name"], (ship, a["name"])
+                    same((ship, x["name"]), x, y)
+        for ship, parts in shipped("subsystems.json"):
+            again = {p["name"]: p for p in told(ship, "subsystems.json")}
+            for part in parts:
+                same((ship, part["name"]), part, again[part["name"]])
+    return f"{systems} systems"
+
+
 def test_a_ship_has_the_hull_of_its_model():
     def modelled(name, file):
         return model(name).replace('"HardpointFile"',
@@ -788,8 +869,8 @@ def test_scripts_as_they_come_back_from_compiled_files():
 def main():
     tests = [f for name, f in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:
-        test()
-        print(f"  ok  {test.__name__}")
+        said = test()
+        print(f"  ok  {test.__name__}" + (f" ({said})" if said else ""))
     print(f"{len(tests)}/{len(tests)} passed")
 
 
