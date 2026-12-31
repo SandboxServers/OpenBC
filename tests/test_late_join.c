@@ -12,6 +12,8 @@
 #include "openbc/server_mode.h"
 #include "openbc/ship_power.h"
 #include "openbc/server_state.h"
+#include "openbc/client_transport.h"
+#include "openbc/client_fix.h"
 #include "openbc/server_send.h"
 #include "openbc/log.h"
 #include "server_captains.h"
@@ -3863,6 +3865,39 @@ static bool last_says(int slot, const char *words)
 
 /* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
  * times over, five seconds apart, and none of it while a kill's line is up. */
+/* A game's answer about our file that says it has none. */
+static void says_it_has_no_file(int slot)
+{
+    u8 resp[64];
+    bc_client_file_hash_t none = { 0, 0 };
+    bc_transport_msg_t msg = { 0 };
+    int n = bc_client_build_checksum_resp(resp, sizeof(resp), BC_CLIENT_FIX_ROUND, 0, 0,
+                                          &none, 0);
+    msg.payload = resp;
+    msg.payload_len = n;
+    bc_handle_checksum_response(slot, &msg);
+}
+
+/* Where the server cannot do without a part (the single-player systems), who says no,
+ * or cannot keep the file, is disconnected before a ship; and is offered it again. */
+TEST(a_part_the_server_needs_is_a_condition)
+{
+    for (int join = 0; join < 2; join++) {
+        one_ship();
+        g_required_parts = BC_FIX_SYSTEMS;
+        g_peers.peers[2].state = PEER_CONNECTING;
+        g_peers.peers[2].addr.ip = 0x0600007f;
+        bc_start_checksums(2);
+        says_it_has_no_file(2);
+        ASSERT(g_peers.peers[2].state == PEER_CHECKSUMMING);    /* sent, and waits */
+        bc_handle_file_received(2);
+        says_it_has_no_file(2);
+        ASSERT(g_peers.peers[2].state != PEER_CHECKSUMMING &&
+               g_peers.peers[2].state != PEER_IN_GAME);
+    }
+    g_required_parts = 0;
+}
+
 TEST(warned_before_the_game_may_close)
 {
     one_ship();
@@ -4652,6 +4687,7 @@ TEST_MAIN_BEGIN()
     RUN(told_once_that_distant_shots_are_silent);
     RUN(the_quiet_line_waits_until_it_can_be_sent);
     RUN(the_quiet_line_is_said_with_the_mark_at_nought);
+    RUN(a_part_the_server_needs_is_a_condition);
     RUN(warned_before_the_game_may_close);
     RUN(shots_cost_nothing_without_a_ship);
     RUN(a_salvo_is_heard_once_however_many_cannons);

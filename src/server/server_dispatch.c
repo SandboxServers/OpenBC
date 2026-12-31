@@ -5,6 +5,7 @@
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
+#include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
@@ -1490,6 +1491,12 @@ static int send_one_mission_init(int peer_slot, int system, bool limit)
     return bc_queue_reliable(peer_slot, mi, mi_len);
 }
 
+/* A game with our clock part has one countdown and one clock, whatever it is sent. */
+static bool has_clock(int slot)
+{
+    return bc_client_has_part(slot, BC_FIX_CLOCK);
+}
+
 /* With every map at once, a client gets them all and keeps each in its warp menu; the
  * last is where it starts. */
 static int send_mission_init(int peer_slot, bool clock)
@@ -1536,7 +1543,7 @@ static void start_new_round(bool may_change_map)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
             if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i, bc_has_client_fix(i))) {
+                !send_mission_init(i, has_clock(i))) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
@@ -3804,7 +3811,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
         bc_mission_init_queued(peer_slot,
-                               send_mission_init(peer_slot, bc_has_client_fix(peer_slot) ||
+                               send_mission_init(peer_slot, has_clock(peer_slot) ||
                                                  (first_join && !bc_rotation_on())));
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the

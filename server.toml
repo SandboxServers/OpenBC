@@ -35,6 +35,7 @@ collision_damage  = true           # Enable collision damage
 clear_wrecks      = true           # Take a destroyed ship off the map
 fresh_music       = true           # Keep players' games from freezing in a busy fight
 torpedo_fix       = false          # Offer players a fix for the crash in long battles
+clock_fix         = false          # ... and one for the round clock running ever faster
 # Teammates can always be hurt, as in the original: there is no switch for it.
 # friendly_fire_mode = "permissive"  # permissive|warning|strict: what hurting them costs
 # friendly_fire_tolerance      = 1000.0

@@ -15,9 +15,17 @@
 /* The number of the check that asks for it: none of the game's own (0-3, 0xFF) */
 #define BC_CLIENT_FIX_ROUND 4
 
-#define BC_CLIENT_FIX_MAX   6000
+#define BC_CLIENT_FIX_MAX   12000
 
-/* The file's content. Returns its length, or -1 when buf is too small. */
-int bc_client_fix_text(u8 *buf, int buf_size);
+/* The parts of the file. The server builds it of those its owner switched on, and of
+ * those the player's game already has, so that none is lost on the way between two
+ * servers. The torpedo fix is in every one. */
+#define BC_FIX_TORPEDO  1u
+#define BC_FIX_CLOCK    2u      /* one countdown of the round's time and one clock */
+#define BC_FIX_SYSTEMS  4u      /* the single-player systems in the warp menu */
+#define BC_FIX_ALL      7u
+
+/* The content with these parts. Returns its length, or -1 when buf is too small. */
+int bc_client_fix_text(u32 parts, u8 *buf, int buf_size);
 
 #endif

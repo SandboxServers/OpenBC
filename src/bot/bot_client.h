@@ -65,7 +65,7 @@ typedef struct {
     const bot_answers_t *answers;     /* file check answers, or NULL */
     const char *game_dir;             /* folder to hash instead, or NULL */
     bot_fix_t   fix;
-    bool        has_fix;              /* taken; as a game's disk, kept for joining again */
+    u32         has_fix;              /* the parts taken; as a game's disk, kept for joining again */
     u32 from_ip;                      /* own address to use, 0 = any */
     u32 say_key;                      /* for connect_key, 0 = one of its own */
     const char *password;             /* said with the connect, or NULL; ASCII */

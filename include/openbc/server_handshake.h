@@ -30,8 +30,9 @@ bool bc_take_own_seat(int slot);
 void bc_start_checksums(int slot);
 /* The player's game has our file (client_fix.h) */
 void bc_handle_file_received(int slot);
-/* The player's game showed it has our file, as we have it */
-bool bc_has_client_fix(int slot);
+/* The player's game showed it has our file, as we make it; and a part of it */
+bool bc_client_has_fix(int slot);
+bool bc_client_has_part(int slot, u32 part);
 /* Give up on a file box nobody answers; about once a second */
 void bc_client_fix_tick(u32 now_ms);
 /* A kill's line comes up on the screens: warnings wait */
