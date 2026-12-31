@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**82 of 347 checks are closed.** 1544 runs are on record.
+**82 of 347 checks are closed.** 1546 runs are on record.
 
 ## By milestone
 
@@ -378,8 +378,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| pk846-tw-2 | TX-0x1A | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
-| pk846-tw-3 | TX-0x1A | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-1 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-2 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-tw-3 | TX-0x2C | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
@@ -398,3 +396,5 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | vw1-viewtarget | VIEW-02 | 2026-12-31 | 846a6f8e 6c9a9e88218e | Matched | the target stays at one update a second on both, chosen or cleared, both directions (tools/update_rates.py --steps) |
 | vw2-viewtarget | VIEW-02 | 2026-12-31 | 846a6f8e 6c9a9e88218e | Matched | the target stays at one update a second on both, chosen or cleared, both directions (tools/update_rates.py --steps) |
 | vw3-viewtarget | VIEW-02 | 2026-12-31 | 846a6f8e 6c9a9e88218e | Matched | the target stays at one update a second on both, chosen or cleared, both directions (tools/update_rates.py --steps) |
+| sf21-stationsfollow | MODE-08 | 2026-12-31 | 1931c155 051a940ade58 | Inconclusive | Every map and station system, 8 captains. They followed both players to Starbase 12 and Vesuvi 6 and both games showed them there (7 and 3 captains); a game that joined again saw them; after both players left, all 8 came back. No game crashed. The pilot's course to Starbase 12 answered 'no such set' while the game warped there: the pilot's fault, a system of one set has no list. Ours only |
+| sf22-stationsfollow | MODE-08 | 2026-12-31 | 1931c155 051a940ade58 | Inconclusive | Every map and station system, 8 captains. They followed both players to Starbase 12 and Vesuvi 6 and both games showed them there (6 and 3 captains); a game that joined again saw them; after both players left, all 8 came back. No game crashed. The pilot's course to Starbase 12 answered 'no such set' while the game warped there: the pilot's fault, a system of one set has no list. Ours only |
