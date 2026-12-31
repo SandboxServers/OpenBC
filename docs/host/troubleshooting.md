@@ -58,7 +58,7 @@ looked. Start it from the server folder, and check any `manifest` or `registry` 
   by address.
 - **The local network search finds nothing:** you must be on the same network. Check the
   [firewall](router-ports-firewall.md#let-the-server-through-your-firewall), and that the game port is between 22101 and
-  22201. Join by address.
+  22201. With port 22101, players can also join by address.
 - **It should be on the internet list:** look for `Registered with` in the log. That shows a master server answered, not
   that a list shows you. The stock game hasn't been tried with that list, so join by address.
 
@@ -113,6 +113,12 @@ restart their games between long matches. You can also start the server with `--
 some sounds for putting the crash off. It isn't a cure; [what a player still hears, and how much later the crash
 came](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle) is measured there. Eight measured games died after 3,800 to
 5,100 shots, so a number such as 2000 starts well before that.
+
+## Players see no countdown after you added maps
+
+That's intended. With `--maps` and a time limit, the stock game can't be sent the time without its clock running ever
+faster, so the server says the time left in chat. Start the server with `--clock-fix` and players who accept
+[the file](../play/long-battles-file.md#the-round-clock-part) see the countdown.
 
 ## The server stopped by itself
 

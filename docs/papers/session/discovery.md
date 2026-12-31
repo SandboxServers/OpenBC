@@ -22,7 +22,7 @@ Numbers and order checked against ed287389.
 | Extra search port | UDP 6500 | On | `--no-lan` (or in `server.toml`) |
 | Server browser questions to the game port | Game port | On | No option |
 | Announcement to master servers | Sent from the game port | On | `--no-master` |
-| Connecting by address | Game port | On | No option |
+| Connecting by address (the stock game: port 22101 only) | Game port | On | No option |
 
 A master server is a public list. A heartbeat is the short message that asks to be on it.
 
