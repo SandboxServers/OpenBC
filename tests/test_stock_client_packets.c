@@ -9,6 +9,7 @@
 #include "test_util.h"
 #include "bot/world_view.h"
 #include "stock_packets.h"
+#include "openbc/buffer.h"
 #include "openbc/game_events.h"
 
 #include <math.h>
@@ -140,7 +141,23 @@ TEST(server_parser_agrees_with_reference)
     ASSERT_EQ_INT(cloak_bits, 28);
 }
 
+/* The offset in a state update is only scaled by its length, not stretched. */
+TEST(an_offset_is_not_stretched)
+{
+    static rc_world_t w;
+    u8 msg[15] = { 0x1C, 7, 0, 0, 0, 0, 0, 0, 0, 0x02, 127, 127, 0, 0, 0 };
+    bc_buffer_t buf;
+    bc_buf_init(&buf, msg + 13, 2);
+    ASSERT(bc_buf_write_cf16(&buf, 10.0f));
+    w.ships[0].present = true;
+    w.ships[0].id = 7;
+    rc_on_message(&w, msg, sizeof(msg));
+    ASSERT(fabsf(w.ships[0].pos[0] - 10.0f) < 0.01f);
+    ASSERT(fabsf(w.ships[0].pos[1] - 10.0f) < 0.01f);
+}
+
 TEST_MAIN_BEGIN()
+    RUN(an_offset_is_not_stretched);
     RUN(every_packet_decodes);
     RUN(offsets_lead_to_the_next_absolute_position);
     RUN(server_parser_agrees_with_reference);
