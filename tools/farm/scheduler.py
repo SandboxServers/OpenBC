@@ -743,7 +743,8 @@ class Farm(lane.SchedulerLane):
 
     def disk_short(self, worker, job):
         """Why this machine's disk cannot take the flight's recording beside those of what
-        it flies now, None if it can or has not said what is free."""
+        it flies now, None if it can or has not said what is free. A worker that records on
+        a lab root says both drives: the recording's zip still comes to its own folder's."""
         info = self.machines.get(worker, {}).get("info") or {}
         free = info.get("lab free gb", info.get("disk free gb"))     # where it records
         if not isinstance(free, (int, float)):
@@ -752,7 +753,16 @@ class Farm(lane.SchedulerLane):
             self.recording_size(r["job"]) for r in self.queue.values()
             if r["state"] == "leased" and r["worker"] == worker)
         if free * 1e9 - need >= WORKER_FLOOR:
-            return None
+            # The zips leave as they are sent, and a worker takes nothing more with too many
+            # waiting: room for this one. On one drive the line above asked for more.
+            home = info.get("disk free gb")
+            if "lab free gb" not in info or not isinstance(home, (int, float)):
+                return None
+            zipped = self.recording_size(job)
+            if home * 1e9 - zipped >= WORKER_FLOOR:
+                return None
+            return f"{worker} has {home:.1f} GB free where results go, {zipped / 1e9:.1f} GB" \
+                f" are expected and {WORKER_FLOOR / 1e9:.0f} GB stay free"
         return f"{worker} has {free:.1f} GB free, {need / 1e9:.1f} GB of recordings are " \
             f"expected and {WORKER_FLOOR / 1e9:.0f} GB stay free"
 

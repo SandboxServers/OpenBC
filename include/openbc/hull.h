@@ -7,9 +7,20 @@
 /* Where a shot meets a ship. Points are in the ship's own frame (+X right, +Y forward,
  * +Z up). Only for classes whose hull shape is in the data (cls->hull.known). */
 
-/* The first point of the hull on the way from one point to another. */
-bool bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
-                   bc_vec3_t *point);
+/* The outcome of a hull trace. BC_HULL_MISS is 0 so a plain truth test still reads as
+ * "did it hit", with a coarse hit counting as a hit. */
+typedef enum {
+    BC_HULL_MISS = 0,   /* the line does not meet the hull */
+    BC_HULL_HIT,        /* it meets the hull; *point is where */
+    BC_HULL_COARSE,     /* a very fine grid spent the step budget before the hull was
+                         * found; *point is placed where the line enters the hull's box,
+                         * so the shot lands coarsely rather than being lost */
+} bc_hull_hit_t;
+
+/* The first point of the hull on the way from one point to another. *point is set unless
+ * the result is BC_HULL_MISS. */
+bc_hull_hit_t bc_hull_trace(const bc_ship_class_t *cls, bc_vec3_t from, bc_vec3_t to,
+                            bc_vec3_t *point);
 
 /* Is this a box something can be made of: of some size, and no more than that? */
 bool bc_hull_box_ok(bc_vec3_t low, bc_vec3_t high);

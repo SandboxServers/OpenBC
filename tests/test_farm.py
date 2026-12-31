@@ -33,6 +33,8 @@ import renew                    # noqa: E402
 import report       # noqa: E402
 import scheduler    # noqa: E402
 import stall_stack  # noqa: E402
+import stock_lab    # noqa: E402
+import stock_world  # noqa: E402
 import telemetry    # noqa: E402
 import lane                     # noqa: E402
 import quiet                    # noqa: E402
@@ -536,8 +538,11 @@ def test_disk_room():
         r.farm.machines["kitchen"]["info"]["disk free gb"] = 100.0
         assert r.farm.campaign_may("kitchen", time.time()) and not r.farm.disk_waits
         # flights are recorded on the lab root's drive where there is one: that counts
-        r.farm.machines["kitchen"]["info"] = {"disk free gb": 1.0, "lab free gb": 100.0}
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 20.0, "lab free gb": 100.0}
         assert r.farm.disk_short("kitchen", job) is None
+        # the zip comes to the worker's own drive: that one needs room for it too
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 11.0, "lab free gb": 100.0}
+        assert "11.0 GB free where results go" in r.farm.disk_short("kitchen", job)
         r.farm.machines["kitchen"]["info"] = {"disk free gb": 100.0, "lab free gb": 1.0}
         assert "1.0 GB free" in r.farm.disk_short("kitchen", job)
 
@@ -2054,10 +2059,13 @@ def test_a_machine_hands_its_telemetry_to_the_store():
             who.config = {}
             assert who.hand_in(out) is None
         # a store that is away leaves the flight as it was
-        Store.config = staticmethod(lambda path: open(os.path.join(tmp, "not there")))
+        wire.write_json(os.path.join(out, "run.json"), {})
+        away = mock.Mock(side_effect=OSError("the store is away"))
+        Store.config = staticmethod(away)
         who.config = {"telemetry_store": "settings"}
         with mock.patch.dict(sys.modules, {"store": Store}):
             assert who.hand_in(out) is None
+        away.assert_called_once_with("settings")
 
 
 def test_no_undrawn_seat_is_told():
@@ -3143,6 +3151,24 @@ def test_qualify():
             assert farm.judge({**runs, ("ram", "ours"): []}, [tmp])[1] is False
             says("ram-ours", "TOO FEW")
             assert farm.judge(runs, tmp)[1] is False
+            # short of its runs only because the original's server went too fast in every
+            # try of one: nothing is said of the machine. Any other run left out still does.
+            folders = [os.path.join(tmp, f"fast{n}") for n in range(group_judge.LEAST)]
+            short = {**runs, ("ram", "stock"): folders}
+            for x in folders:
+                wire.write_json(os.path.join(x, "run.json"), {})
+            for x, why in zip(folders, (f"{wire.TOO_FAST}: 900 pictures a second",
+                                        "machine too slow: pictures a second alpha 20")):
+                wire.write_json(os.path.join(x, "run.json"), {"spoiled": why})
+            says(folders[0], "TOO FEW", f"left out: {folders[0]}: spoiled: {wire.TOO_FAST}")
+            assert farm.judge(short, tmp)[1] is None
+            group_judge.judge = lambda ref, found: (
+                ("TOO FEW", [f"left out: {x}: spoiled" for x in folders[:2]])
+                if found[0] == folders[0] else ("MATCHED", []))
+            assert farm.judge(short, tmp)[1] is False
+            short[("ram", "stock")] = folders[:-1]      # one did not come back at all
+            says(folders[0], "TOO FEW", f"left out: {folders[0]}: spoiled: {wire.TOO_FAST}")
+            assert farm.judge(short, tmp)[1] is False
             says("ram-ours", "NO COMPARISON", "NO COMPARISON: not the same helper: a | b")
             assert farm.judge(runs, tmp)[1] is None
             says("ram-ours", "NO COMPARISON", "NO COMPARISON: a group has no run to judge")
@@ -3375,6 +3401,17 @@ def test_drawn_client_checks():
             assert "OPENBC_MINIMIZE" not in env(plain)
             assert "OPENBC_NO_DRAW" not in env(drawn) and env(drawn)["OPENBC_MINIMIZE"] == "1"
             assert "OPENBC_MINIMIZE" not in env(drawn, show=1)
+            assert env(drawn, show=1)["OPENBC_SHOW"] == "1"
+            assert "OPENBC_SHOW" not in env(drawn) and "OPENBC_SHOW" not in env(plain, show=1)
+        # join and host checks minimize by themselves: not where the windows are to show
+        for show, hidden in (({}, True), ({"OPENBC_SHOW": "1"}, False)):
+            with mock.patch.dict(os.environ, show), \
+                    mock.patch.object(stock_lab, "MINIMIZE", None), \
+                    mock.patch.object(stock_lab, "FIRST_WINDOW", 0):
+                stock_world.Table(mock.Mock(out=os.path.join(t, f"table{hidden}"), lane=0,
+                                            port=22999), 3)
+                assert stock_lab.MINIMIZE is hidden
+                assert stock_lab.minimized(True) is hidden and not stock_lab.minimized(False)
             assert "OPENBC_MINIMIZE" not in env({**drawn, "runner": "scene"})
         s = scheduler.Farm(os.path.join(t, "s"))
         record = made(draw=True)[0]

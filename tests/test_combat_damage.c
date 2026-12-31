@@ -479,16 +479,45 @@ TEST(a_trace_through_a_fine_grid_is_bounded)
     cls.hull.cells[1] = cls.hull.cells[2] = 1;
     bc_vec3_t from = { 0.0f, 0.5f, 0.5f }, to = { 40000.0f, 0.5f, 0.5f }, at;
 
-    /* The only hull is far down the line, well past the step bound: not reached. */
+    /* The only hull is far down the line, past the step bound: the trace gives up and
+     * places the shot coarsely at the box entry, rather than losing it as a miss. */
     memset(cls.hull.filled, 0, sizeof(cls.hull.filled));
     cls.hull.filled[20000 / 8] = (u8)(1u << (20000 % 8));
-    ASSERT(!bc_hull_trace(&cls, from, to, &at));
+    ASSERT(bc_hull_trace(&cls, from, to, &at) == BC_HULL_COARSE);
+    ASSERT(at.x >= 0.0f && at.x <= 1.0f);
 
-    /* A hull near the start, within the bound: still found, in that cell. */
+    /* A hull near the start, within the bound: still found exactly, in that cell. */
     memset(cls.hull.filled, 0, sizeof(cls.hull.filled));
     cls.hull.filled[100 / 8] = (u8)(1u << (100 % 8));
-    ASSERT(bc_hull_trace(&cls, from, to, &at));
+    ASSERT(bc_hull_trace(&cls, from, to, &at) == BC_HULL_HIT);
     ASSERT(at.x >= 99.0f && at.x <= 102.0f);
+}
+
+/* A fine grid that spends the trace's step budget still lands a hull strike, placed
+ * coarsely, through bc_combat_strike -- the path nearest_ship takes for a known hull --
+ * rather than reporting a miss and losing the shot. */
+TEST(a_budget_bound_trace_still_strikes_the_hull)
+{
+    static bc_ship_class_t cls;
+    memset(&cls, 0, sizeof(cls));
+    cls.hull.known = true;
+    cls.hull.low = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    cls.hull.high = (bc_vec3_t){ 40000.0f, 1.0f, 1.0f };
+    cls.hull.cells[0] = 40000;
+    cls.hull.cells[1] = cls.hull.cells[2] = 1;
+    cls.hull.filled[20000 / 8] = (u8)(1u << (20000 % 8));   /* past the step bound */
+    cls.bounding_extent = 40000.0f;
+
+    static bc_ship_state_t ship;
+    memset(&ship, 0, sizeof(ship));
+    ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    ship.up  = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };     /* world == ship frame; shields down */
+
+    bc_vec3_t from = { -10.0f, 0.5f, 0.5f }, to = { 40000.0f, 0.5f, 0.5f };
+    int facing = -1;
+    bc_vec3_t local = { 0.0f, 0.0f, 0.0f };
+    ASSERT(bc_combat_strike(&ship, &cls, from, to, &facing, &local) == BC_STRIKE_HULL);
+    ASSERT(local.x >= 0.0f && local.x <= 1.0f);     /* coarse, at the hull box entry */
 }
 
 /* What a lost system had no health for hits the ship once more. */
@@ -959,6 +988,7 @@ TEST_MAIN_BEGIN()
     RUN(hits_count_with_their_full_strength);
     RUN(hull_hits_are_in_the_middle_of_a_cell);
     RUN(a_trace_through_a_fine_grid_is_bounded);
+    RUN(a_budget_bound_trace_still_strikes_the_hull);
     RUN(damage_left_over_hits_again);
     RUN(the_last_blow_counts_whole);
     RUN(damage_left_over_behind_a_shield);

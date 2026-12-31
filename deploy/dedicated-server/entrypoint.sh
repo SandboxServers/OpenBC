@@ -25,8 +25,11 @@ knows() {
 # A public server runs only the script files listed for its mod. (The arguments here are the
 # service's own; settings can say the same in server.toml.)
 if [ "${OPENBC_PUBLIC:-no}" = yes ]; then
+    # The key may be quoted, dotted (data.key) or in an inline table; a comment says nothing.
     said() { case " $* " in *" $flag "*) return 0 ;; esac
-             grep -Eqs "^[[:space:]]*$key[[:space:]]*=$value" "$settings/server.toml"; }
+             q="[\"']?"
+             sed 's/#.*//' "$settings/server.toml" 2>/dev/null |
+                 grep -Eq "(^|[{,.[:space:]])$q$key$q[[:space:]]*=$value"; }
     flag=--allow-unknown-scripts key=allow_unknown_scripts value='[[:space:]]*true'
     if said "$@"; then
         echo "entrypoint: a public server must not allow unknown scripts" >&2

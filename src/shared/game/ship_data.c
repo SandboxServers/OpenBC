@@ -901,9 +901,9 @@ static bool all_there(const char *dir, const json_value_t *manifest)
         for (size_t i = 0; i < json_array_len(list); i++) {
             const char *name = json_string(json_array_get(list, i));
             if (!name) {
-                fprintf(stderr, "ship_data: %s/manifest.json: entry %d of \"%s\" is no "
-                        "name\n", dir, (int)i + 1, LISTS[l].list);
-                missing++;
+                if (++missing <= MISSING_NAMED)
+                    fprintf(stderr, "ship_data: %s/manifest.json: entry %d of \"%s\" is no "
+                            "name\n", dir, (int)i + 1, LISTS[l].list);
                 continue;
             }
             for (int k = 0; k < 4 && LISTS[l].file[k]; k++)

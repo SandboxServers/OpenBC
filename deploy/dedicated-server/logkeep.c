@@ -29,7 +29,6 @@
 #include <unistd.h>
 
 #define NAME_LEN 24     /* openbc-YYYYMMDD-NNNN.log */
-#define MOST 4096
 
 static volatile sig_atomic_t g_child, g_told;
 
@@ -72,33 +71,67 @@ static int by_name(const void *a, const void *b)
     return strcmp(a, b);
 }
 
+/* The names of our files in folder, in order, which is the order they were made in.
+ * Returns how many; the list is to be freed. */
+static size_t list_files(const char *folder, char (**out)[NAME_LEN + 1])
+{
+    char (*names)[NAME_LEN + 1] = NULL;
+    size_t n = 0, room = 0;
+    DIR *d = opendir(folder);
+    for (struct dirent *e; d && (e = readdir(d));) {
+        if (!ours(e->d_name)) continue;
+        if (n == room) {
+            void *more = realloc(names, (room ? room * 2 : 256) * sizeof(*names));
+            if (!more) break;           /* the next sweep sees the rest */
+            names = more;
+            room = room ? room * 2 : 256;
+        }
+        memcpy(names[n++], e->d_name, NAME_LEN + 1);
+    }
+    if (d) closedir(d);
+    if (n) qsort(names, n, sizeof(*names), by_name);
+    *out = names;
+    return n;
+}
+
 /* Deletes what is too old, then the oldest until `room` more bytes fit. */
 static void sweep(const char *folder, long days, long long all, long long room)
 {
-    static char names[MOST][NAME_LEN + 1];
-    DIR *d = opendir(folder);
-    if (!d) return;
-    int n = 0;
-    for (struct dirent *e; n < MOST && (e = readdir(d));)
-        if (ours(e->d_name)) memcpy(names[n++], e->d_name, NAME_LEN + 1);
-    closedir(d);
-    qsort(names, (size_t)n, sizeof(names[0]), by_name);
-
+    char (*names)[NAME_LEN + 1];
+    const size_t n = list_files(folder, &names);
+    long long total = 0, *size = n ? malloc(n * sizeof(*size)) : NULL;
     const long gone = day_back(days);
-    long long total = 0, size[MOST];
     char path[PATH_MAX];
     struct stat st;
-    for (int i = 0; i < n; i++) {
+    for (size_t i = 0; size && i < n; i++) {
         snprintf(path, sizeof(path), "%s/%.*s", folder, NAME_LEN, names[i]);
         size[i] = stat(path, &st) == 0 ? (long long)st.st_size : 0;
         if (strtol(names[i] + 7, NULL, 10) <= gone && unlink(path) == 0) size[i] = -1;
         else total += size[i];
     }
-    for (int i = 0; i < n && total + room > all; i++) {
+    for (size_t i = 0; size && i < n && total + room > all; i++) {
         if (size[i] < 0) continue;
         snprintf(path, sizeof(path), "%s/%.*s", folder, NAME_LEN, names[i]);
         if (unlink(path) == 0) total -= size[i];
     }
+    free(size);
+    free(names);
+}
+
+/* The highest number a file of this day has, 0 for none: numbering goes on from there,
+ * so that the order of names stays the order of age over a restart. */
+static int last_number(const char *folder, long day)
+{
+    char (*names)[NAME_LEN + 1];
+    const size_t n = list_files(folder, &names);
+    int last = 0;
+    for (size_t i = 0; i < n; i++)
+        if (strtol(names[i] + 7, NULL, 10) == day) {
+            const int number = (int)strtol(names[i] + 16, NULL, 10);
+            if (number > last) last = number;
+        }
+    free(names);
+    return last;
 }
 
 static void count_the_end(const char *folder, int code)
@@ -129,7 +162,7 @@ static void next_file(keep_t *k)
     k->fd = -1;
     if (k->day != day_back(0)) {
         k->day = day_back(0);
-        k->number = 0;
+        k->number = last_number(k->folder, k->day);
     }
     sweep(k->folder, k->days, k->all, k->each);
     char path[PATH_MAX];
