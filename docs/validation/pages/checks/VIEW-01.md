@@ -15,7 +15,7 @@
 
 ## Proof
 
-Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. The exact edges are not tested (samples within 5 units of one are left out). To do: flights just below, at and above 170, 228 and 343, both ways across
+Ours sent ten updates a second at every distance until 6b8203d. Now held against the original over 175 games recorded with --tap (tools/update_rates.py): median time between updates about a ship under 170, 170 to 228, 228 to 343 and over 343 units, original 99, 200, 499, 996 ms; ours 94, 201, 498, 990 ms. The exact edges are not tested (samples within 5 units of one are left out). To do: flights just below, at and above 170, 228 and 343, both ways across Jitter rule, written 31 December before any run on the mended clock (world consistency; recorded as given): pool every interval between successive updates about the other ship, both viewers, 3 runs per server, times from the taps, 1.5 s settle after each step, sorted into the nominal 100, 200, 500 and 1000 ms. Ours is as even as the original when at every nominal (a) at least 99% of ours lie within the nominal +-10 ms, or +-2% where that is larger (one outlier always allowed), and (b) our median is within 2% of nominal of the originals' median. The originals measured when it was written (r4*, s4*) pass it; ours of that day (j4*) fail it.
 
 **Finding:** fixed
 
