@@ -23,7 +23,7 @@ import urllib.parse
 
 from . import battle, seen, telemetry, web
 
-KINDS = ('state', 'evidence')
+KINDS = ('hold', 'state', 'evidence')
 MOST = 40_000_000               # bytes of one frame
 ADDRESS = re.compile(r'(?<![\d.])(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01])|169\.254)(?:\.\d{1,3}){2,3}(?![\d.])')
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
@@ -49,6 +49,29 @@ def clean(value):
     if isinstance(value, (list, tuple)):
         return [clean(v) for v in value]
     return value
+
+
+def without(value, words):
+    """Without what holds one of the words (patterns, of the private configuration): work that is not
+    announced yet. An entry of a list that tells of it goes whole, so that no half of it stands there."""
+    find = re.compile('|'.join(f'(?:{w})' for w in words), re.I) if words else None
+
+    def look(v):        # -> what stays of it, and whether the entry it stands in has to go
+        if isinstance(v, str):
+            return ('not shown here', True) if find.search(v) else (v, False)
+        if isinstance(v, dict):
+            out, goes = {}, False
+            for k, x in v.items():
+                if isinstance(k, str) and find.search(k):
+                    continue
+                out[k], bad = look(x)
+                goes = goes or bad
+            return out, goes
+        if isinstance(v, (list, tuple)):
+            kept = [x for x, bad in map(look, v) if not bad]
+            return kept, bool(v) and not kept
+        return v, False
+    return look(value)[0] if find else value
 
 
 def outside(snap, events, games=False):
@@ -82,13 +105,17 @@ class Sender(threading.Thread):
 
     def __init__(self, board, options):
         super().__init__(daemon=True)
+        self.hold = list(options.get('hold') or [])         # patterns of what is not announced yet
         self.games = bool(options.get('games'))             # whether the public games' scoreboard goes along
         self.board, self.command, self.every = board, options['command'], float(options.get('every', 10))
         self.error, self.sent = None, 0
 
     def frames(self, state):
         """What there is to send now; `state` remembers what the other side has."""
-        yield {'kind': 'state', 'body': outside(self.board.snapshot(), self.board.history.events(300), self.games)}
+        if state.get('hold') != self.hold:                  # first, so that nothing is shown before it is known
+            state['hold'] = self.hold
+            yield {'kind': 'hold', 'body': {'words': self.hold}}
+        yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300), self.games), self.hold)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
             yield {'kind': 'evidence', 'body': drill(self.board.evidence)}
@@ -190,6 +217,9 @@ class Everybody:
                         self.own[key] = (time.time(), got, 'cannot be read just now')
             time.sleep(2)
 
+    def held(self):
+        return (self.file('hold') or {}).get('words') or []
+
     def state(self):
         out = dict(self.file('state') or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
         out.pop('events', None)
@@ -200,12 +230,13 @@ class Everybody:
             if got:
                 label, every, stale = labels[key]
                 out['sources'][key] = {'label': label, 'at': got.get('at', at), 'every': every, 'stale': stale, 'error': error}
-                out[key] = clean(web.public({key: got, 'alarms': []})[key])
+                out[key] = clean(web.public({key: without(got, self.held()), 'alarms': []})[key])
         return out
 
     def listed(self, run):
         """Only flights of the list can be opened, so nobody makes the store search for others."""
-        return any(r['run'] == run for r in ((self.own.get('battles') or (0, None))[1] or {}).get('runs', []))
+        listed = ((self.own.get('battles') or (0, None))[1] or {}).get('runs', [])
+        return any(r['run'] == run for r in without([r for r in listed if r['run'] == run], self.held()))
 
     def once(self, key, seconds, make):
         """An answer, packed, kept for all who ask the same. A store that refuses is asked once more;
