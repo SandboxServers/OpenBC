@@ -140,8 +140,10 @@ static void steer(bc_torpedo_t *t, f32 dt, bc_torpedo_target_fn get_target,
     t->guidance_left -= dt;
 }
 
-/* Take a torpedo a piece of its way on, and see what it meets there. */
-static void piece(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_meet_fn meet, bc_torpedo_hit_fn on_hit, void *user_data)
+/* Take a torpedo a piece of its way on, and see what it meets there. Where it is, is told once
+ * a step, with the last piece, and where it meets something or ends. */
+static void piece(bc_torpedo_mgr_t *mgr, int i, f32 dt, bool last, bc_torpedo_meet_fn meet,
+                  bc_torpedo_hit_fn on_hit, void *user_data)
 {
     bc_torpedo_t *t = &mgr->torpedoes[i];
 
@@ -157,10 +159,11 @@ static void piece(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_meet_fn meet,
     if (bc_tel_on) {
         bc_tel_cause(t->trace, 0);
         bc_tel_shot(t->shot, t->shooter_slot, t->shooter_instance);
-        TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
-            TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
-            TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
-            TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
+        if (last || hit || t->lifetime <= 0.0f)
+            TEL("shot.state", t->shooter_slot, TEL_N("id", i), TEL_N("target", t->target_id),
+                TEL_N("x", t->pos.x), TEL_N("y", t->pos.y), TEL_N("z", t->pos.z),
+                TEL_N("dx", t->dir.x), TEL_N("dy", t->dir.y), TEL_N("dz", t->dir.z),
+                TEL_N("lifetime", t->lifetime), TEL_N("guidance_left", t->guidance_left));
     }
     bool done = t->lifetime <= 0.0f;
     if (hit) {
@@ -200,7 +203,7 @@ static void move(bc_torpedo_mgr_t *mgr, int i, f32 dt, bc_torpedo_target_fn get_
     int pieces = (int)ceilf(dt / BC_TORPEDO_FINE_STEP - 0.001f);
     if (pieces < 1) pieces = 1;
     for (int n = 0; n < pieces && mgr->torpedoes[i].active; n++)
-        piece(mgr, i, dt / (f32)pieces, meet, on_hit, user_data);
+        piece(mgr, i, dt / (f32)pieces, n == pieces - 1, meet, on_hit, user_data);
 }
 
 void bc_torpedo_tick(bc_torpedo_mgr_t *mgr, f32 dt,
