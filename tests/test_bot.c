@@ -3004,6 +3004,9 @@ TEST(a_ship_flies_round_a_planet_in_its_way)
                     least = fminf(least, bc_vec3_len(s->st.pos) - r - s->cls->radius);
                     ticks++;
                 }
+                /* A position that is no number would end the flight as if it arrived */
+                ASSERT(isfinite(s->st.pos.x) && isfinite(s->st.pos.y) && isfinite(s->st.pos.z));
+                ASSERT(bc_vec3_dist(s->st.pos, prey.pos) <= 80.0f);
                 if (least <= 0.0f || ticks >= 12000)
                     printf("%s, a planet of %.0f, way %d: nearest %.1f after %d ticks\n",
                            names[n], r, way, least, ticks);
@@ -3030,6 +3033,48 @@ TEST(a_ship_flies_round_a_planet_in_its_way)
         bot_ship_fly(&alone, &prey, 0.1f);
     }
     ASSERT(bc_vec3_dist(s->st.pos, alone.st.pos) < 0.01f);
+}
+
+/* The way past one body must not lead into the next. */
+TEST(a_ship_does_not_fly_round_one_planet_into_another)
+{
+    static bc_world_t world;
+    static bc_ship_class_t slow;
+    static const bc_vec3_t planets[2] = { { 0.0f, 60.0f, 34.0f }, { 0.0f, 40.0f, -34.0f } };
+    ASSERT(load_ships());
+    world.body_count = 2;
+    for (int i = 0; i < 2; i++) {
+        world.bodies[i].kind = BC_BODY_PLANET;
+        world.bodies[i].radius = 30.0f;
+        world.bodies[i].pos = planets[i];
+    }
+    bot_ship_t *s = armed("Galaxy", 0);
+    ASSERT(s != NULL);
+    slow = *s->cls;
+    slow.radius = 3.0f;
+    slow.max_speed = 10.0f;
+    slow.max_accel = 1.0f;
+    slow.max_angular_velocity = 0.2f;
+    s->cls = &slow;
+    s->behavior = BOT_RAM;
+    s->world = &world;
+    bot_obstacle_t prey;
+    memset(&prey, 0, sizeof(prey));
+    prey.pos = (bc_vec3_t){ 0.0f, 250.0f, 0.0f };
+    prey.radius = prey.size = 3.0f;
+    prey.mass = 100.0f;
+    f32 least = 1e9f;
+    int ticks = 0;
+    while (ticks < 3000 && bc_vec3_dist(s->st.pos, prey.pos) > 20.0f) {
+        bot_ship_fly(s, &prey, 0.1f);
+        for (int i = 0; i < 2; i++)
+            least = fminf(least, bc_vec3_dist(s->st.pos, planets[i]) - 30.0f - 3.0f);
+        ticks++;
+    }
+    if (least <= 0.0f || ticks >= 3000)
+        printf("nearest %.1f after %d ticks\n", least, ticks);
+    ASSERT(least > 0.0f);
+    ASSERT(bc_vec3_dist(s->st.pos, prey.pos) <= 20.0f);
 }
 
 TEST_MAIN_BEGIN()
@@ -3107,4 +3152,5 @@ TEST_MAIN_BEGIN()
     RUN(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own);
     RUN(weapon_words_say_whether_pulses_fire);
     RUN(a_ship_flies_round_a_planet_in_its_way);
+    RUN(a_ship_does_not_fly_round_one_planet_into_another);
 TEST_MAIN_END()

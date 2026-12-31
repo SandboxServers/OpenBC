@@ -461,6 +461,7 @@ int main(int argc, char **argv)
     const char *map = "Multiplayer.Episode.Mission1.Mission1";
     int max_players = BC_DEFAULT_SEATS;
     int captains = 0;
+    bool system_given = false;          /* by the command line or the settings file */
     u32 captain_seed = 0;
     const char *manifest_path = NULL;
     const char *scripts_path = NULL;
@@ -542,6 +543,7 @@ int main(int argc, char **argv)
     map         = g_server_cfg.map;
 
     g_system_index = g_server_cfg.system;
+    system_given = g_server_cfg.system_set;
 
     g_time_limit  = g_server_cfg.time_limit;
     g_restart_after = g_server_cfg.restart_after;
@@ -632,6 +634,7 @@ int main(int argc, char **argv)
             long n;
             if (!number_arg("--system", argv[++i], 1, OBC_SYSTEM_MAX, &n)) return 1;
             g_system_index = (int)n;
+            system_given = true;
         } else if (strcmp(argv[i], "--time-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--time-limit", argv[++i], &g_time_limit)) return 1;
         } else if (strcmp(argv[i], "--tick-report") == 0) {
@@ -1189,6 +1192,9 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+    if (captains > 0 && !system_given && bc_rotation_start())
+        LOG_INFO("init", "The first map is drawn from the list: %d, %s", g_system_index,
+                 g_info.system);
 
     /* What the mission is, by the data if that says so */
     char why[700];

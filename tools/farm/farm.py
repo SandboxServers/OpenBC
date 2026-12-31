@@ -146,18 +146,34 @@ def stale_server(folder, root=ROOT):
     changed = git("log", "-1", "--first-parent", "--format=%ct", commit, *sources)
     if changed.returncode or not changed.stdout.strip():
         return f"commit.txt names {commit}, which {root} does not know"
-    exe = os.path.join(folder, "openbc-server.exe")
-    with open(exe, "rb") as f:
-        stamp = re.search(rb"([0-9a-f]{7,40}) 20\d\d-\d\d-\d\d", f.read())
-    if stamp:       # it says itself
-        built = stamp.group(1).decode()
-        if git("diff", "--quiet", built, commit, *sources).returncode:
-            raise ValueError(f"{exe} was built from {built}, not from {commit} as its "
-                             "commit.txt says: a stale build")
-        return None
-    if built_when(exe) < int(changed.stdout):
-        raise ValueError(f"{exe} is older than the sources of {commit}: a stale build")
-    return f"{exe} does not say which commit it is from; only its age fits {commit}"
+    names = ["openbc-server.exe"]
+    if os.path.exists(os.path.join(folder, "data", "server.native")):
+        names.append("openbc-server")       # the Linux one flies then, see native_server
+    warnings = []
+    for name in names:
+        exe = os.path.join(folder, name)
+        with open(exe, "rb") as f:
+            stamp = re.search(rb"([0-9a-f]{7,40}) 20\d\d-\d\d-\d\d(\+?)", f.read())
+        if stamp:       # it says itself
+            built, changed_files = stamp.group(1).decode(), stamp.group(2)
+            differ = git("diff", "--quiet", built, commit, *sources).returncode
+            if differ == 1:
+                raise ValueError(f"{exe} was built from {built}, not from {commit} as its "
+                                 "commit.txt says: a stale build")
+            if differ:      # git's own trouble, a commit it does not have
+                warnings.append(f"{exe} names {built}, which git cannot hold against "
+                                f"{commit}: it may be stale")
+            if changed_files:
+                warnings.append(f"{exe} was built from CHANGED FILES on top of {built}: "
+                                "it need not be what that commit builds")
+            continue
+        if built_when(exe) < int(changed.stdout):
+            raise ValueError(f"{exe} is older than the sources of {commit}: a stale build")
+        weak = "" if name.endswith(".exe") else (", and that is its file's age, which a "
+                                                  "copy can renew: a weak sign")
+        warnings.append(f"{exe} does not say which commit it is from; only its age fits "
+                        f"{commit}{weak}")
+    return "; ".join(warnings) or None
 
 
 def python_zip(target, prefix=None):

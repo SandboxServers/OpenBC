@@ -133,6 +133,11 @@ void bc_keep_empty_server_open(void);
 void bc_round_for_first_person(u32 ip);
 /* Captains with no person among them, or nobody at all on a server with captains. */
 bool bc_captains_alone(void);
+/* Rounds and maps go on with only the captains there: they have a list of maps, or
+ * every map at once, and a time from one round to the next. */
+bool bc_rounds_run_alone(void);
+/* The captains are alone, and the round's time and end wait for a person. */
+bool bc_round_waits_for_people(void);
 /* In the game, the captains not counted */
 int bc_people_present(void);
 /* A tick of the game clock, which starts over where no person has been for long: the
