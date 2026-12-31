@@ -375,7 +375,7 @@ static f32 length_of(bc_vec3_t v)
 int bc_build_torpedo_object(u8 *buf, int buf_size, const bc_torpedo_object_t *t)
 {
     enum { TORPEDO_CLASS = 0x8009 };
-    const u8 seat = (u8)((u32)(t->id - 0x3FFFFFFF) / 0x40000);  /* whose range the id is in */
+    const u8 seat = (u8)(((u32)t->id - 0x3FFFFFFFu) / 0x40000);  /* whose range the id is in */
     bc_buffer_t b;
     bc_buf_init(&b, buf, (size_t)buf_size);
     if (t->name && strlen(t->name) > 255) return -1;    /* its length is one byte */
