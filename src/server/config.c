@@ -42,6 +42,13 @@ static void refuse_maps(obc_server_cfg_t *cfg)
     cfg->refused = true;
 }
 
+static void refuse_team_ships(obc_server_cfg_t *cfg, const char *key)
+{
+    fprintf(stderr, "config: %s: [game].%s takes a list of ships' names like "
+            "[\"Galaxy\", \"Warbird\"]\n", g_reading, key);
+    cfg->refused = true;
+}
+
 /* The rotation: [game].maps and [game].map_order. */
 static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
 {
@@ -65,6 +72,32 @@ static void take_maps(obc_server_cfg_t *cfg, const toml_table_t *game)
             return;
         }
         used += (size_t)n;
+    }
+}
+
+/* [game].team1_ships and team2_ships: names of ships, kept as "Galaxy,Warbird". Whether the
+ * game has them is seen once its data is read. */
+static void take_team_ships(obc_server_cfg_t *cfg, const toml_table_t *game)
+{
+    static const char *const SIDES[2] = { "team1_ships", "team2_ships" };
+    for (int side = 0; side < 2; side++) {
+        char *out = cfg->team_ships[side];
+        const size_t room = sizeof(cfg->team_ships[side]);
+        toml_array_t *ships = toml_table_array(game, SIDES[side]);
+        size_t used = 0;
+        if (!ships) continue;
+        out[0] = '\0';
+        for (int i = 0; i < toml_array_len(ships); i++) {
+            toml_value_t ship = toml_array_string(ships, i);
+            const int n = !ship.ok || !ship.u.s[0] || strchr(ship.u.s, ',') ? -1
+                        : snprintf(out + used, room - used, "%s%s", used ? "," : "", ship.u.s);
+            if (ship.ok) free(ship.u.s);
+            if (n < 0 || used + (size_t)n >= room) {
+                refuse_team_ships(cfg, SIDES[side]);
+                return;
+            }
+            used += (size_t)n;
+        }
     }
 }
 
@@ -183,6 +216,7 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
     cfg->system_set = toml_table_int(game, "system").ok;
     take_maps(cfg, game);
+    take_team_ships(cfg, game);
     take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
              &cfg->time_limit);
     take_int(cfg, game, "game", "restart_after", 0, OBC_RESTART_MAX, false,
@@ -470,6 +504,7 @@ static const known_key_t KEYS[] = {
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
     { "game", "difficulty", KEY_NUMBER }, { "game", "respawn_time", KEY_NUMBER },
     { "game", "mode_file", KEY_TEXT },
+    { "game", "team1_ships", KEY_LIST }, { "game", "team2_ships", KEY_LIST },
     { "data", "registry", KEY_TEXT }, { "data", "manifest", KEY_TEXT },
     { "data", "scripts", KEY_TEXT }, { "data", "allow_unknown_scripts", KEY_BOOL },
     { "data", "mod_packs", KEY_LIST },

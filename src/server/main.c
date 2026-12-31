@@ -1219,6 +1219,13 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    for (int side = 0; bc_mode()->by_script && side < 2; side++) {
+        if (bc_script_mission_pick(side, g_server_cfg.team_ships[side], why, sizeof(why))) continue;
+        LOG_ERROR("init", "Cannot start: [game].%s", why);
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (scripts_path) {
         if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
                              sizeof(why))) {

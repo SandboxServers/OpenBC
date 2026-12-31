@@ -191,7 +191,7 @@ static bc_script_ship_t *new_ship(int slot)
 }
 
 /* While the script is only tried out there is no game: a ship nobody has, in the middle. */
-static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls)
+static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls, const char *name)
 {
     bc_script_ship_t *s = bc_script_ship_new();
     if (!s) return NULL;
@@ -199,6 +199,7 @@ static bc_script_ship_t *tried_ship(const bc_ship_class_t *cls)
     s->slot = BC_BASE_SLOT;
     s->species = cls->species_id;
     s->radius = cls->radius;
+    snprintf(s->name, sizeof(s->name), "%s", name);
     return s;
 }
 
@@ -210,7 +211,7 @@ FN(create_ship)
     int idx = 0;
     while (idx < g_registry.ship_count && strcmp(g_registry.ships[idx].name, kind)) idx++;
     if (idx == g_registry.ship_count) return py_raise(vm, "ImportError", "No module named ships.%.60s", kind);
-    if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx]));
+    if (!g_m.begun) return bc_script_a_ship(vm, tried_ship(&g_registry.ships[idx], name));
     /* A name is in a set once: the game makes no second one. No player's, who could stop a wave so. */
     const bc_script_ship_t *has = name[0] ? bc_script_ship_named(name) : NULL;
     if (has && has->player <= 0) return py_none();
