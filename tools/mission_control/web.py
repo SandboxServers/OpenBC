@@ -351,7 +351,7 @@ class App:
             at, body = self.kept.get(signed, (0, b''))
             if time.time() - at > 3:
                 snap = self.board.snapshot()
-                body = json.dumps(snap if signed else {**public(snap), **{k: snap[k] for k in AT_HOME if k in snap}}, default=str).encode()
+                body = json.dumps(snap if signed else {**public(snap), **{k: scrub(snap[k]) for k in AT_HOME if k in snap}}, default=str).encode()
                 self.kept[signed] = (time.time(), body)
             return body
 

@@ -20,6 +20,7 @@ STANDS = {'holds', 'ground'}
 ITSELF = {'test', 'our test', 'audit', 'source'}       # shown anew by every run of the tests, or read from the source
 AGAIN = 1800                                            # at most this often, however fast main moves
 MAIN = 'origin/main'
+INPUTS = ('renewals.tsv', 'proven-scenes', 'drawn-flies')     # of the shared folder: what the reckoning reads beside git
 
 
 def day(at):
@@ -53,13 +54,13 @@ def reckon(report):
     """What tools/evidence says, one short entry for each check."""
     t = report['targets'][0]
     return {'commit': t['target'], 'made': report['made'],
-            'checks': {c['id']: {'stands': c['state'] in STANDS, 'by': c.get('by'),
+            'checks': {c['id']: {'stands': c['state'] in STANDS, 'closed': c.get('status') in records.CLOSED, 'by': c.get('by'),
                                  'way': 'itself' if c['state'] in STANDS and c.get('by') in ITSELF else None if c['state'] in STANDS else way(c, t['jobs'])}
                        for c in t['checks']}}
 
 
 def by_day(tables, stood, today, days=10):
-    """tables: [(day, ids closed)] of every change of the records, oldest first; stood: {day: {check: stands}},
+    """tables: [(day, ids closed)] of every change of the records, oldest first; stood: {day: {closed check: stands}},
     as last reckoned that day. Every change counts, also one taken back the same day. -> newest first;
     renewed and grew_old are None where the reckoning before it is not known."""
     empty, told, ever, was = {'new': 0, 'again': 0, 'reopened': 0, 'net': 0, 'renewed': None, 'grew_old': None}, {}, set(), set()
@@ -96,17 +97,29 @@ class Standing:
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, 'holds.json')
         done = subprocess.run([sys.executable.replace('pythonw', 'python'), '-B', os.path.join('tools', 'evidence'), 'holds', '--target', MAIN, '--records', MAIN,
-                               '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,
+                               '--shared', self.config.shared, '--state', folder, '--json', out], cwd=self.config.repo, capture_output=True, text=True,
                               errors='replace', timeout=3000, creationflags=LOW)
         if done.returncode:
             raise RuntimeError((done.stderr.strip().splitlines() or ['failed'])[-1][:200])
         with open(out, encoding='utf-8') as f:
             return json.load(f)
 
+    def inputs(self):
+        """The state of the files a renewal is written to: they change without main moving."""
+        out = []
+        for name in INPUTS:
+            try:
+                s = os.stat(os.path.join(self.config.shared, name))
+                out.append([name, s.st_size, s.st_mtime_ns])
+            except OSError:
+                out.append([name, None, None])
+        return out
+
     def make(self):
         try:
-            got = reckon(self.ask())
-            days = dict(self.kept['days'], **{day(got['made']): {k: c['stands'] for k, c in got['checks'].items()}})
+            inputs = self.inputs()                              # before it is asked: what comes meanwhile is asked for again
+            got = dict(reckon(self.ask()), inputs=inputs)
+            days = dict(self.kept['days'], **{day(got['made']): {k: c['stands'] for k, c in got['checks'].items() if c['closed']}})
             kept = {'now': got, 'days': {d: days[d] for d in sorted(days)[-30:]}}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path + '.new', 'w', encoding='utf-8') as f:
@@ -120,7 +133,8 @@ class Standing:
 
     def fresh(self, commit, now):
         with self.lock:
-            if self.busy or (self.kept['now'] or {}).get('commit') == commit or now - self.tried < AGAIN:
+            had = self.kept['now'] or {}
+            if self.busy or now - self.tried < AGAIN or (had.get('commit') == commit and had.get('inputs') == self.inputs()):
                 return
             self.busy, self.tried = True, now
         threading.Thread(target=self.make, daemon=True).start()

@@ -53,10 +53,11 @@ def clean(value):
 
 def without(value, words):
     """Without what holds one of the words (patterns, of the private configuration): work that is not
-    announced yet. An entry of a list that tells of it goes whole, so that no half of it stands there."""
+    announced yet. An entry of a list that tells of it goes whole, so that no half of it stands there. A
+    list that is itself an entry, or has numbers in it, is a row: its places have meanings, so it keeps them."""
     find = re.compile('|'.join(f'(?:{w})' for w in words), re.I) if words else None
 
-    def look(v):        # -> what stays of it, and whether the entry it stands in has to go
+    def look(v, entry=False):       # -> what stays of it, and whether the entry it stands in has to go
         if isinstance(v, str):
             return ('not shown here', True) if find.search(v) else (v, False)
         if isinstance(v, dict):
@@ -68,8 +69,11 @@ def without(value, words):
                 goes = goes or bad
             return out, goes
         if isinstance(v, (list, tuple)):
-            kept = [x for x, bad in map(look, v) if not bad]
-            return kept, bool(v) and not kept
+            got = [look(x, True) for x in v]
+            all_bad = bool(got) and all(bad for _, bad in got)
+            if entry or any(not isinstance(x, (str, dict, list, tuple)) for x in v):
+                return [x for x, _ in got], all_bad
+            return [x for x, bad in got if not bad], all_bad
         return v, False
     return look(value)[0] if find else value
 
@@ -118,7 +122,7 @@ class Sender(threading.Thread):
         yield {'kind': 'state', 'body': without(outside(self.board.snapshot(), self.board.history.events(300), self.games), self.hold)}
         if state.get('evidence') is not self.board.evidence.data and self.board.evidence.data:
             state['evidence'] = self.board.evidence.data
-            yield {'kind': 'evidence', 'body': drill(self.board.evidence)}
+            yield {'kind': 'evidence', 'body': without(drill(self.board.evidence), self.hold)}
 
     def run(self):
         while True:
@@ -218,7 +222,15 @@ class Everybody:
             time.sleep(2)
 
     def held(self):
-        return (self.file('hold') or {}).get('words') or []
+        """The words that are not announced yet; None as long as the board has not said, which is not
+        the same as none: until then nothing is shown that it has not looked through itself."""
+        words = (self.file('hold') or {}).get('words')
+        return words if isinstance(words, list) else None
+
+    def evidence(self, check=None):
+        got, words = self.file('evidence') or {}, self.held()
+        got = got.get('outline') if check is None else (got.get('checks') or {}).get(check)
+        return without(got, words) if got and words is not None else None       # again, for a file from before the words
 
     def state(self):
         out = dict(self.file('state') or {'now': 0, 'alarms': [], 'sources': {}, 'events': [], 'starting': []})
@@ -226,17 +238,21 @@ class Everybody:
         out['sources'] = dict(out.get('sources') or {})
         out['heard'], out['now'] = out['now'], time.time()          # when the board last spoke; ages count from this clock
         labels = {'battles': ('the flights in the telemetry', 10, 60), 'telemetry': ('the telemetry store', 60, 300), 'sending': ('what the flights send', 60, 300)}
+        words = self.held()
         for key, (at, got, error) in list(self.own.items()):
-            if got:
+            if got and words is not None:
                 label, every, stale = labels[key]
                 out['sources'][key] = {'label': label, 'at': got.get('at', at), 'every': every, 'stale': stale, 'error': error}
-                out[key] = clean(web.public({key: without(got, self.held()), 'alarms': []})[key])
+                out[key] = clean(web.public({key: without(got, words), 'alarms': []})[key])
         return out
 
     def listed(self, run):
         """Only flights of the list can be opened, so nobody makes the store search for others."""
+        words = self.held()
+        if words is None:
+            return False
         listed = ((self.own.get('battles') or (0, None))[1] or {}).get('runs', [])
-        return any(r['run'] == run for r in without([r for r in listed if r['run'] == run], self.held()))
+        return any(r['run'] == run for r in without([r for r in listed if r['run'] == run], words))
 
     def once(self, key, seconds, make):
         """An answer, packed, kept for all who ask the same. A store that refuses is asked once more;
@@ -331,8 +347,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if url.path == '/api/series':
             return self.say(200, {})
         if url.path == '/api/evidence':
-            got = of.file('evidence') or {}
-            got = got.get('outline') if not query else got.get('checks', {}).get(query.get('check', '')) if set(query) == {'check'} else None
+            got = of.evidence() if not query else of.evidence(query['check']) if set(query) == {'check'} else None
             return self.say(200, got) if got else self.say(404, {'error': 'the recordings are not shown here'})
         if url.path in ('/api/battle', '/api/seen') and of.battles:
             return self.flight(of, who, url.path, query)
