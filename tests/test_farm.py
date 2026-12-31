@@ -454,6 +454,44 @@ def test_round():
         assert os.path.isdir(os.path.join(out, "t0-r2"))
 
 
+def test_disk_room():
+    """A flight whose recording the machine has no room for waits, and the queue says why."""
+    with Round() as r:
+        r.join()
+        def poll(free):
+            r.farm.poll("kitchen", {"free": 1, "running": [],
+                                    "info": {"disk free gb": free, "system": "Windows-10"}})
+            return r.queue()["t-0"]
+        out = r.submit({})
+        record = poll(11.0)                     # 2 GB expected, 10 to stay free
+        assert record["state"] == "queued", record
+        assert record["note"].startswith("waits for disk: kitchen has 11.0 GB free"), record
+        assert any("waits for disk" in x["why"] for x in r.farm.status()["stuck"])
+        job = record["job"]
+        assert r.farm.disk_short("kitchen", job)
+        assert r.farm.disk_short("attic", job) is None, "nothing is known of it"
+        # a kind that has flown is taken at what its recordings took
+        folder = os.path.join(out, "old")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "run.json"), "wb") as f:
+            f.write(b"x" * 1000)
+        r.farm.queue["old"] = {"job": job, "name": "old", "out": out, "state": "done",
+                               "owner": "t", "ended": 1, "worker": "attic"}
+        r.farm.sizes.clear()
+        assert r.farm.recording_size(job) == 1000
+        record = poll(11.0)
+        assert record["state"] == "leased" and not record["note"], record
+        # what flies counts against the next one, and a campaign session too
+        r.farm.sizes.clear()
+        os.remove(os.path.join(folder, "run.json"))
+        assert "4.0 GB of recordings" in r.farm.disk_short("kitchen", job)
+        r.farm.campaign_config = lambda: {"out": out, "floor_gb": 0}
+        assert not r.farm.campaign_may("kitchen", time.time())
+        assert r.farm.disk_waits["kitchen"].startswith("waits for disk: ")
+        r.farm.machines["kitchen"]["info"]["disk free gb"] = 100.0
+        assert r.farm.campaign_may("kitchen", time.time()) and not r.farm.disk_waits
+
+
 def test_pinned_and_lost():
     with Round() as r:
         folder, _ = r.join()
