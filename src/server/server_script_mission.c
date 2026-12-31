@@ -511,6 +511,11 @@ static bool add_handler(py_vm *vm, int type, const char *fn, bool own)
 }
 FN(mission_enemies) { IDLE; return g_m.enemies; }
 FN(mission_friends) { IDLE; return g_m.friends; }
+py_val bc_script_mission_side(const char *name)
+{
+    return bc_script_group_of(g_m.friends) && bc_script_in_group(g_m.friends, name) ? g_m.friends
+         : bc_script_group_of(g_m.enemies) && bc_script_in_group(g_m.enemies, name) ? g_m.enemies : nothing();
+}
 FN(mission_script) { IDLE; return py_str(vm, g_m.module); }
 FN(mission_handler) { IDLE; return add_handler(vm, whole(arg, n, 0), text(arg, n, 1), true) ? py_none() : nothing(); }
 FN(mission_next) { IDLE; g_m.next_wanted = true; return py_none(); }
@@ -968,6 +973,7 @@ static bool load(bool first, char *why, size_t room)
     }
     bc_script_parts_clear();
     bc_script_helm_clear();
+    bc_script_guns_clear();
     py_watch(g_m.vm, held, gone);
     g_m.enemies = bc_script_group(g_m.vm);
     g_m.friends = bc_script_group(g_m.vm);
@@ -1086,6 +1092,14 @@ void bc_script_mission_begin(void)
     after_a_call();
 }
 
+/* Its explosion goes on: the blast it ends in comes before the script hears that it is gone. */
+static bool burns_still(const bc_script_ship_t *s)
+{
+    const bc_peer_t *p = &g_peers.peers[s->slot];
+    return p->state == PEER_IN_GAME && !p->has_ship && p->ship.object_id == s->id &&
+           p->ship.dying_time > 0.0f;
+}
+
 void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
@@ -1107,7 +1121,9 @@ void bc_script_mission_tick(void)
     bc_script_ship_t *gone = NULL;
     for (int i = 0; i < MANY_SHIPS && !g_m.put_off; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state == BURNING && s->burnt <= g_game_time && (!gone || s->burnt < gone->burnt)) gone = s;
+        if (s->state == BURNING && s->burnt <= g_game_time && !burns_still(s) &&
+            (!gone || s->burnt < gone->burnt))
+            gone = s;
     }
     if (gone) {
         const i32 id = gone->id;
@@ -1117,6 +1133,7 @@ void bc_script_mission_tick(void)
     bc_script_parts_look(g_m.vm);
     bc_script_torpedoes_look(g_m.vm);
     bc_script_natives_look(g_m.vm);
+    bc_script_guns_tick();
     bc_script_events_tick();
     after_a_call();
     /* A wave has come, say, or a ship is gone: the orders get the time of both next tick. Never
@@ -1194,15 +1211,15 @@ void bc_script_mission_team(int slot, const u8 *payload, int len)
 }
 
 /* A hit is an event for the shields and one for the hull. */
-void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
+void bc_script_mission_hurt(i32 by, int from, int slot, f32 shields, f32 hull)
 {
     const bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
-    if (!s || !has_time()) return;
+    if (!s) return;
     const bc_ship_class_t *cls;
-    const int from = bc_player_slot_of(&g_player_ids, by);
     const bc_script_ship_t *who = from > 0 ? bc_script_ship_in(from) : NULL;
     if (who && bc_script_ship_state(s, &cls) && cls->hull_hp > 0.0f)
         bc_script_natives_hurt(s->id, who->id, (shields + hull) / cls->hull_hp);
+    if (!has_time()) return;
     event e = about(s->id);
     e.by = by;
     e.damage = shields;

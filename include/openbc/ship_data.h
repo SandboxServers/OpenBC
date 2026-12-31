@@ -155,6 +155,9 @@ typedef struct {
     i32     species;           /* the hardpoint file's number, another than species_id */
     f32     hull_hp;
     f32     mass;
+    bool    blast_known;       /* the data says what it ends in: a mod with a rule of its own */
+    f32     blast_damage;
+    f32     blast_reach;
     f32     rotational_inertia;
     f32     sensor_range;      /* the hardpoints' BaseSensorRange; 0 if not known */
     f32     max_speed;

@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import time
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -72,7 +73,7 @@ Veil.SetNormalPowerPerSecond(70.0)
 
 def model(name):
     return ("import App\ndef GetShipStats():\n\tkShipStats = {\n"
-            f'\t\t"Name": "{name}",\n\t\t"HardpointFile": "{name.lower()}hp"\n\t}}\n'
+            f'\t\t"Name": "{name}",\n\t\t"HardpointFile": "{name.lower()}hp",\n\t\t"Species": 1\n\t}}\n'
             "\treturn kShipStats\n")
 
 
@@ -557,6 +558,141 @@ def test_shapes_of_older_models_are_named():
         assert "other models by now for Heron" in again(), again()
         os.remove(os.path.join(game, "data", "Heron.nif"))
         assert "other models by now for Heron" in again(), again()
+
+
+HELPER = """import App
+import imp
+import math
+import Foundation
+Foundation.LoadExtraShips()
+def CreateShip(pcScript, pSet, pcIdentifier, pcLocationName, iWarpFlash=0, bGrabPreloaded=1):
+	pShip = None
+	if bGrabPreloaded:
+		pShip = App.NoSuchThing + 1
+	pModule = __import__("ships." + pcScript)
+	pModule.LoadModel()
+	kStats = pModule.GetShipStats()
+	pShip = App.ShipClass_Create(kStats["Name"])
+	if kStats.has_key("DamageRadMod"):
+		pShip.SetVisibleDamageRadiusModifier(kStats["DamageRadMod"])
+	mod = __import__("ships.Hardpoints." + kStats["HardpointFile"])
+	reload(mod)
+	mod.LoadPropertySet(pShip.GetPropertySet())
+%s	pShip.SetNetType(kStats["Species"])
+	if not pSet.AddObjectToSet(pShip, pcIdentifier):
+		return
+	return pShip
+"""
+
+
+def test_the_blast_of_a_dying_ship_is_the_mods():
+    def blasts(rule):
+        report, found = made({**WRITTEN, "Foundation.py": "", "loadspacehelper.py": HELPER % rule})
+        return report, [(ship.get("blast_damage"), ship.get("blast_reach")) for ship in
+                        (found["ships/heron/ship.json"], found["ships/tower/ship.json"])]
+    none = [(None, None)] * 2
+    usual = ("\tpHull = pShip.GetHull()\n\tif pHull:\n\t\tpShip.SetSplashDamage("
+             "pHull.GetMaxCondition() * 0.1, pShip.GetRadius() * 2.0)\n")
+    report, found = blasts(usual)
+    assert found == none and "blast" not in report, report
+
+    report, found = blasts("\tpShip.SetSplashDamage(math.sqrt(pShip.GetHull().GetMaxCondition() "
+                           "* 5.0), 40.0)\n")
+    assert found == [(50.0, 40.0), (round(4500 ** 0.5, 4), 40.0)], found
+    assert "the mod's own" in report
+    # A mod whose ships end in none, and one that asks for what is not known.
+    assert blasts("")[1] == [(0.0, 0.0)] * 2
+    report, found = blasts("\tpShip.SetSplashDamage(pShip.GetRadius() * 9.0, 40.0)\n")
+    assert found == none and "asks for the ship's radius" in report, report
+    # What it does afterwards is of no matter, unless that is another blast.
+    once = "\tpShip.SetSplashDamage(60.0, 40.0)\n\tApp._thing.Go()\n"
+    assert blasts(once)[1] == [(60.0, 40.0)] * 2
+    for odd in (once + once, "\tpShip.SetSplashDamage(App.Any(), 40.0)\n", "\twhile 1:\n\t\tpass\n",
+                "\tpShip.SetSplashDamage(1.0 / 0, 40.0)\n",
+                "\tpShip.SetSplashDamage(1e308 * 10, 40.0)\n"):
+        report, found = blasts(odd)
+        assert found == none and "the server takes the unmodded game's" in report, (odd, report)
+
+
+def test_only_a_blast_that_is_sure_is_written():
+    def blasts(rule, before="", heron="", figures=True):
+        """What the two ships end in: (500 hull, 20 mass) and (900 hull)."""
+        files = {**WRITTEN, "Foundation.py": "",
+                 "loadspacehelper.py": HELPER.replace("def CreateShip", before + "def CreateShip", 1)
+                 % rule}
+        if heron:
+            files["ships/Heron.py"] = files["ships/Heron.py"].replace('"Species": 1', heron)
+        report, found = made(files)
+        return report, [(ship.get("blast_damage"), ship.get("blast_reach")) for ship in
+                        (found["ships/heron/ship.json"], found["ships/tower/ship.json"])]
+    none, tell = (None, None), "\tpShip.SetSplashDamage(%s, 40.0)\n"
+
+    # What hangs on something not known is left alone, however it is asked.
+    for odd in ("\tif App.Easy():\n\t" + tell % 60.0 + "\telse:\n\t" + tell % 70.0,
+                "\tif App.Easy() == 1:\n\t" + tell % 60.0,
+                "\tif 1 != App.Easy():\n\t" + tell % 60.0,
+                "\tif App.Easy() is None:\n\t" + tell % 60.0,
+                "\tif App.Easy() in (1, 2):\n\t" + tell % 60.0,
+                "\tif not App.Easy():\n\t" + tell % 60.0,
+                "\tif 0 or App.Easy():\n\t" + tell % 60.0,
+                "\tif kStats.has_key(App.Easy()):\n\t" + tell % 60.0,
+                "\ttry:\n\t\tn = App.Easy() * 2\n\texcept:\n\t\tn = 5.0\n" + tell % "n",
+                "\twhile App.Easy():\n\t\tpass\n" + tell % 60.0):
+        report, found = blasts(odd)
+        assert found == [none] * 2 and "the server takes the unmodded game's" in report, (odd, report)
+    report, found = blasts(tell % "Most", "Most = 60.0\nif App.Easy():\n\tMost = 70.0\n")
+    assert found == [none] * 2, report
+    # Where both ways come to the same it is sure.
+    same = "\tif App.Easy():\n\t\tApp.Tell(1)\n" + tell % 60.0 + "\tif App.Easy():\n\t\treturn\n"
+    assert blasts(same)[1] == [(60.0, 40.0)] * 2
+    # The ship itself is there, and a list is only itself.
+    assert blasts("\tif pShip != None and pShip.GetHull():\n\t" + tell % 60.0)[1] == [(60.0, 40.0)] * 2
+    assert blasts("\tif [1] is [1]:\n\t" + tell % 60.0)[1] == [(0.0, 0.0)] * 2
+
+    # What fails after the one place that says it is of no matter only if it cannot come again.
+    fails = "App._thing.Go()\n"
+    for again in ("\tfor n in (1, 2):\n\t" + tell % "n * 30.0" + "\t\tif n == 1:\n\t\t\t" + fails,
+                  "\tn = 0\n\twhile n < 2:\n\t\tn = n + 1\n\t" + tell % "n * 30.0" + "\t\t" + fails):
+        assert blasts(again)[1] == [none] * 2, again
+    assert blasts("\tTell(pShip)\n\t" + fails, "def Tell(pShip):\n" + tell % 60.0)[1] == [none] * 2
+
+    # A ship's own script says what it is, and what is not in there is not made up.
+    by_kind = "\tif kStats.has_key('Blast'):\n\t" + tell % "kStats['Blast']"
+    assert blasts(by_kind, heron='"Species": 1, "Blast": 7.5')[1] == [(7.5, 40.0), (0.0, 0.0)]
+    by_file = "\tif kStats['HardpointFile'] == 'heronhp':\n\t" + tell % 60.0
+    assert blasts(by_file)[1] == [(60.0, 40.0), (0.0, 0.0)]
+    report, found = blasts(tell % 60.0, heron='"Kind": 1')
+    assert found[1] == (60.0, 40.0), report
+    report, found = blasts("\tn = kStats['Species']\n" + tell % 60.0, heron='"Kind": 1')
+    assert found == [none, (60.0, 40.0)] and "1 Heron: its blast when it dies is not known" in report
+
+    # The usual rule for all but one ship: only that one gets a blast of its own.
+    usual = "pShip.SetSplashDamage(pShip.GetHull().GetMaxCondition() * 0.1, pShip.GetRadius() * 2.0)\n"
+    but_one = "\tif kStats['Name'] == 'Heron':\n\t" + tell % 60.0 + "\telse:\n\t\t" + usual
+    assert blasts(but_one)[1] == [(60.0, 40.0), none]
+
+    # No more than the server takes, and no script reaches into what is written.
+    for much in (tell % "1e9", "\tpShip.SetSplashDamage(10.0, 1e7)\n"):
+        report, found = blasts(much)
+        assert found == [none] * 2 and "more than the server takes" in report, report
+    assert blasts(tell % "1e8")[1] == [(1e8, 40.0)] * 2
+
+
+def test_a_mods_script_does_not_touch_what_is_written():
+    """The numbers a ship is written with, its folder's name among them, are not a script's."""
+    ship = {"name": "Heron", "species_id": 1, "folder": "heron", "hull_hp": 500.0,
+            "mass": 20.0, "radius": 2.0}
+    before = dict(ship)
+    for grab in ("pShip.ship", "pShip._ship"):
+        rule = f"\t{grab}['folder'] = '../../out'\n\t{grab}['hull_hp'] = 1\n" \
+               "\tpShip.SetSplashDamage(60.0, 40.0)\n"
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {**WRITTEN, "Foundation.py": "", "loadspacehelper.py": HELPER % rule})
+            tell = mock.Mock()
+            mod_data.read_blasts(mod_data.Files(os.path.join(folder, "scripts")), [ship], tell)
+        # It was read, and refused or taken for what it is.
+        assert tell.mock_calls, grab
+        assert {k: v for k, v in ship.items() if not k.startswith("blast")} == before, (grab, ship)
 
 
 def test_a_map_is_read():

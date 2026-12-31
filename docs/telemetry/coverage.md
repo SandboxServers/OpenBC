@@ -54,6 +54,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/server/server_script_parts.c | none | the ships' systems as a script asks about them | |
 | src/server/server_script_helm.c | none | how a mission's script flies its ships | |
 | src/server/server_script_native.c | none | whom such a ship attacks and how it keeps clear | |
+| src/server/server_script_guns.c | none | when the weapons of such a ship fire; each shot is told as a player's is | |
 | src/server/server_script_orders.c | none | the orders a mission's script gives them | |
 | src/server/server_script_ship.c | none | the ships and groups a mission's script asks about | |
 | src/server/script/orders.c | none | whose turn it is among a computer ship's orders; who calls it tells | |

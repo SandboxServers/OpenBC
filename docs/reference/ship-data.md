@@ -85,6 +85,7 @@ The ones players may not fly are Mission5's starbase and the stations and outpos
 | `flyable` | `false` means only the server flies it. Without the key, players may. |
 | `in_menu` | `false` means the game's or the mod's ship menu doesn't list it: computer captains never take it. Nor do they take a ship without weapons or one that can't move. |
 | `hull_hp`, `radius`, `mass`, `rotational_inertia` | Hull strength and body. |
+| `blast_damage`, `blast_reach` | The blast a ship of the server's ends in: its strength in the middle, and how far it goes. Only where a mod has a rule of its own. Without them it is the unmodded game's: a tenth of the hull, as far as twice the `radius`. |
 | `max_speed`, `max_accel`, `max_angular_accel`, `max_angular_velocity` | Flight limits. |
 | `shield_hp`, `shield_recharge` | Strength and recharge of the six shield faces. |
 | `sensor_range` | How far the sensors reach. |
