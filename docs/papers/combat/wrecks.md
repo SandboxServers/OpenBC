@@ -35,7 +35,7 @@ Burn time is 5.0 to 14.9 s (`5 + (0..99)/10`); a data set's `timings` can change
 
 ## Explosions
 
-Player ships do no damage when they explode, on either server: [DAMAGE-06](../../validation/pages/checks/DAMAGE-06.md) records source reading and runs on the original. The Mission5 starbase's explosion does damage on the original as the round ends; ours does not. This is a known gap in a check that is still In progress.
+Player ships do no damage when they explode, on either server: [DAMAGE-06](../../validation/pages/checks/DAMAGE-06.md) records source reading and runs on the original. The Mission5 starbase's explosion does carry damage on the original's host, but the end of the game takes every ship away at the same moment, so no player sees it, and ours leaves it out.
 
 The starbase's loss ends the round ([`server_ships.c`](../../../src/server/server_ships.c), `bc_server_ships_tick`).
 
