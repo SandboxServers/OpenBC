@@ -743,6 +743,10 @@ def run(a):
             if host_orders:
                 with open(path("host.orders"), "w", encoding="utf-8"):
                     pass
+            def record_folder():            # one for every server of this run
+                os.makedirs(path("record"), exist_ok=True)
+                return path("record")
+
             def start_server(again=""):
                 return program("openbc-server.exe", "-p", str(a.port), "--no-master",
                         "--bind", "127.0.0.1", "--data", data,
@@ -763,6 +767,8 @@ def run(a):
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
+                        *(["--shot-record", record_folder()]
+                          if setup.get("shot_record") else []),
                         # for flights with and without the early removal of wrecks
                         *(["--keep-wrecks"] if os.environ.get("OPENBC_KEEP_WRECKS")
                       or setup.get("keep wrecks") else []),

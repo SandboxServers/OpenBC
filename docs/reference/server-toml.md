@@ -47,6 +47,8 @@
 | `clear_wrecks` | `true` | `true`, `false` | `false` does what `--keep-wrecks` does. | `--keep-wrecks` |
 | `fresh_music` | `true` | `true`, `false` | Keeps stock games from [freezing in a long fight](../play/unusual-behaviour.md#the-game-that-stands-still). `false` does what `--no-fresh-music` does. | `--fresh-music`, `--no-fresh-music` |
 | `torpedo_fix` | `false` | `true`, `false` | Offers stock clients a script against [the crash in long battles](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle), as `--torpedo-fix` does. |
+| `shot_record` | `""` | a folder | Several servers on one machine share what each player's game has counted through it, as `--shot-record` does. Use a local disk only, never a network folder. | `--shot-record` |
+| `shot_record_key_file` | `""` | a file | The key for the addresses in that folder, 16 to 256 bytes, the same for every server. Without it one is kept in the folder, where whoever reads the records can read it too. | `--shot-record-key-file` |
 | `friendly_fire` | `false` | `true`, `false` | No effect. Teammates can always be hurt. | `--friendly-fire` |
 | `friendly_fire_mode` | `"permissive"` | `permissive`, `warning`, `strict` | [What hurting teammates leads to](game-modes-and-scoring.md#friendly-fire). Any other word means `permissive`. | none |
 | `friendly_fire_tolerance` | `1000.0` | number | In `strict`, team damage that ends the round. 0 or less turns it off. | none |
