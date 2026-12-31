@@ -1,10 +1,12 @@
-/* Three of the orders' helpers the game does itself although a script describes them: whom a
- * ship picks as its target, how it keeps clear of what is in its way, and its firing. A script
- * makes them and says what they go by; here is what they do. Firing is not done yet. */
+/* Four of the orders' helpers the game does itself although a script describes them: whom a
+ * ship picks as its target, how it keeps clear of what is in its way, how it shares out its
+ * power, and its firing. A script makes them and says what they go by; here is what they do.
+ * Firing is not done yet. */
 #include "server_script_inside.h"
 
 #include "openbc/movement.h"
 #include "openbc/server_state.h"
+#include "openbc/ship_power.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,8 @@ enum { MANY_NATIVES = 256, IN_THE_WAY = 32, HURT_BY = 32, IN_A_TREE = 512,
 #define REMEMBERED    1.0f
 #define LOOKS_AHEAD  10.0f
 #define LOOK_STEP     0.5f
+#define SHARE_EVERY   3.0f
+#define MOST_POWER    1.25f                         /* of what a system draws as a rule */
 
 typedef struct {
     i32 order;
@@ -61,7 +65,7 @@ bc_script_native_t bc_script_native_kind(py_val script)
 {
     static const struct { const char *name; bc_script_native_t kind; } LIST[] = {
         { "SelectTarget", BC_NATIVE_TARGET }, { "AvoidObstacles", BC_NATIVE_AVOID },
-        { "FireScript", BC_NATIVE_FIRE },
+        { "FireScript", BC_NATIVE_FIRE }, { "ManagePower", BC_NATIVE_POWER },
     };
     for (size_t i = 0; i < COUNT(LIST); i++) if (!strcmp(LIST[i].name, py_class_name(script))) return LIST[i].kind;
     return BC_NATIVE_NONE;
@@ -319,6 +323,63 @@ static py_val avoid(native *it, const bc_script_ship_t *own)
     return py_int(BC_PS_SKIP_ACTIVE);
 }
 
+/* --- its power --- */
+
+/* What the reactor makes and what the batteries can add is shared out among the systems, the
+ * cloak aside. Full batteries give, those below nine tenths get. Nobody gets more than
+ * MOST_POWER: what is left over is shared again among the others. */
+static void share_power(bc_ship_state_t *ship, const bc_ship_class_t *cls, bool saves)
+{
+    const bc_ss_list_t *list = &cls->ser_list;
+    const f32 has = ship->main_battery, room = cls->main_battery_limit;
+    const f32 wanted = room * (saves ? 1.0625f : 0.9f);
+    f32 made = cls->power_output, conduit = cls->main_conduit_capacity;
+    f32 weight[BC_SS_MAX_ENTRIES], sum = 0.0f;
+    if (room <= 0.0f) return;
+    if (list->reactor_entry_idx >= 0) {
+        const bc_ss_entry_t *reactor = &list->entries[list->reactor_entry_idx];
+        const f32 whole = reactor->max_condition > 0.0f
+                        ? ship->subsystem_hp[reactor->hp_index] / reactor->max_condition : 1.0f;
+        made *= whole;
+        conduit *= whole;
+    }
+    f32 share;
+    if (has < wanted) {
+        const f32 lacks = 1.0f - has / wanted;                  /* a tenth of what is held back is given */
+        share = made * (1.0f - 0.9f * lacks);
+    } else {
+        const f32 over = (has - wanted) / (room - wanted);
+        share = made * (1.0f - over) + over * (fminf(has, conduit) +
+                                               fminf(ship->backup_battery, cls->backup_conduit_capacity));
+    }
+    for (int i = 0; i < list->count; i++) {
+        const bc_ss_entry_t *e = &list->entries[i];
+        const bool draws = (e->format == BC_SS_FORMAT_POWERED || e->format == BC_SS_FORMAT_SHIELD) &&
+                           e->power_mode != BC_POWER_MODE_BACKUP_ONLY;
+        f32 most;
+        const bc_subsystem_def_t *def = bc_ship_part(cls, e->hp_index, &most);
+        const char *type = def ? def->type : "";
+        weight[i] = !draws ? 0.0f : !strcmp(type, "sensor") ? 0.25f : !strcmp(type, "warp_engine") ? 0.05f : 1.0f;
+        sum += weight[i];
+    }
+    for (bool again = true; again; ) {
+        again = false;
+        for (int i = 0; i < list->count; i++) {
+            const f32 needs = list->entries[i].normal_power;
+            if (weight[i] <= 0.0f) continue;
+            f32 part = needs > 0.0f ? share * weight[i] / sum / needs : 0.0f;
+            if (part > MOST_POWER) {
+                part = MOST_POWER;
+                share -= part * needs;
+                sum -= weight[i];
+                weight[i] = 0.0f;
+                again = true;
+            }
+            bc_ship_set_power(ship, cls, i, (u8)(fmaxf(part, 0.0f) * 100.0f + 0.5f));
+        }
+    }
+}
+
 /* --- for the orders --- */
 
 /* Called as a script's function is, so that what it calls has the same limits. self: the order */
@@ -330,6 +391,13 @@ py_val bc_script_native_update(py_vm *vm, i32 order, i32 ship, py_val script)
     switch (it->kind) {
     case BC_NATIVE_TARGET: return pick(vm, it, own, script);
     case BC_NATIVE_AVOID:  return avoid(it, own);
+    case BC_NATIVE_POWER: {
+        const bc_ship_class_t *cls;
+        bc_ship_state_t *state = bc_script_ship_state(own, &cls);
+        if (state && bc_script_ships_in_play() && own->slot >= BC_BASE_SLOT)
+            share_power(state, cls, says(vm, script, "bConservePower", 0.0) != 0.0);
+        return py_int(BC_PS_NORMAL);
+    }
     default:               return py_int(BC_PS_NORMAL);
     }
 }
@@ -337,7 +405,7 @@ f32 bc_script_native_again_in(i32 order)
 {
     const native *it = native_of(order);
     return !it || it->kind == BC_NATIVE_FIRE ? TARGET_EVERY : it->kind == BC_NATIVE_AVOID ? 0.0f
-         : it->idle ? TARGET_IDLE : TARGET_EVERY;
+         : it->kind == BC_NATIVE_POWER ? SHARE_EVERY : it->idle ? TARGET_IDLE : TARGET_EVERY;
 }
 
 /* --- what makes a ship look for a target at once --- */

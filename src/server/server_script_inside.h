@@ -177,7 +177,7 @@ py_val bc_script_helm_app(py_vm *vm, const char *name);
 
 /* --- server_script_orders.c: the orders scripts give ships --- */
 
-typedef enum { BC_NATIVE_NONE, BC_NATIVE_TARGET, BC_NATIVE_AVOID, BC_NATIVE_FIRE } bc_script_native_t;
+typedef enum { BC_NATIVE_NONE, BC_NATIVE_TARGET, BC_NATIVE_AVOID, BC_NATIVE_FIRE, BC_NATIVE_POWER } bc_script_native_t;
 
 bool   bc_script_orders_start(py_vm *vm);           /* false: no memory */
 void   bc_script_orders_stop(void);

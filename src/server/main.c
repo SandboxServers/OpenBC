@@ -1699,7 +1699,10 @@ int main(int argc, char **argv)
                     if (!p->has_ship || !p->ship.alive) continue;
 
                     /* Reactor: generate power, compute per-subsystem efficiency */
-                    bc_ship_power_tick(&p->ship, cls, dt);
+                    if (i >= BC_BASE_SLOT && bc_script_mission_on())
+                        bc_ship_power_own_tick(&p->ship, cls, dt);      /* no player's: it can run short */
+                    else
+                        bc_ship_power_tick(&p->ship, cls, dt);
 
                     /* The copy that shots hit and the other players see */
                     if (i < BC_BASE_SLOT || !bc_script_mission_flies(i, dt))
