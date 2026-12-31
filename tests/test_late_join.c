@@ -4225,6 +4225,96 @@ TEST(a_docked_ship_is_repaired)
     ASSERT(p->ship.shield_hp[1] == 0.0f);
 }
 
+/* The last word the captain in that seat had about holding fire: 1, 0, or -1 for none. */
+static int told_to_hold(int slot, i32 object)
+{
+    const bc_reliable_entry_t *e = g_peers.peers[slot].reliable_out.last;
+    i32 id;
+    if (!e) return -1;
+    for (int at = 0; at + 6 <= (int)e->len; at++) {
+        if (e->data[at] != BC_MSG_CAPTAIN_HOLD) continue;
+        memcpy(&id, e->data + at + 1, 4);
+        if (id == object) return e->data[at + 5];
+    }
+    return -1;
+}
+
+/* Our captains are told to leave a docking ship alone until it is out, also when the
+ * docking breaks off, and not for one that comes under fire, fires, or stays for good. */
+TEST(captains_hold_fire_at_a_docking_ship)
+{
+    one_ship();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_peer_t *p = &g_peers.peers[1], *base = &g_peers.peers[BC_BASE_SLOT];
+    bc_ship_init(&p->ship, cls, 0, 0x3fffffff, 1, 0);
+    p->class_index = 0;
+    g_peers.peers[3].state = PEER_IN_GAME;
+    g_peers.peers[3].captain = true;
+    base->has_ship = true;
+    base->ship.alive = true;
+    base->ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+    base->ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+    snprintf(base->name, sizeof(base->name), "%s", BC_DOCK_STATION);
+    g_stations = true;
+    g_game_ended = false;
+    bc_dock_reset();
+
+    bc_vec3_t at, away;
+    u8 place;
+    const i32 id = p->ship.object_id;
+    ASSERT(bc_dock_point(&at, &place));
+    away = at;
+    away.x += BC_DOCK_REACH + 1.0f;
+#define COMES_IN() do { p->ship.pos = away; for (int i = 0; i < 110; i++) bc_dock_tick(0.1f); \
+                        p->ship.pos = at; bc_dock_tick(0.1f); } while (0)
+
+    COMES_IN();
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+    p->ship.shield_hp[0] = 0.0f;                /* hit by another: it stays */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+    p->ship.pos = away;                         /* and out again */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+
+    COMES_IN();
+    base->ship.alive = false;                   /* the station dies */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+    base->ship.alive = true;
+
+    COMES_IN();
+    g_game_ended = true;                        /* the round ends */
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+    g_game_ended = false;
+
+    COMES_IN();
+    bc_dock_shot(1);                            /* it fires */
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+
+    COMES_IN();
+    for (int i = 0; i < 905; i++) bc_dock_tick(0.1f);       /* parked there */
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);
+
+    bc_dock_reset();                            /* under fire ten seconds ago: no */
+    p->ship.pos = away;
+    bc_dock_tick(0.1f);
+    bc_dock_shot(1);
+    p->ship.pos = at;
+    g_peers.peers[3].reliable_out.last = NULL;
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), -1);
+#undef COMES_IN
+    g_stations = false;
+    g_peers.peers[3].state = PEER_EMPTY;
+    g_peers.peers[3].captain = false;
+}
+
 /* A player without the torpedo fix is warned on screen at 2,000 shots: the line three
  * times over, five seconds apart, and none of it while a kill's line is up. */
 /* A game's answer about our file that says it has none. */
@@ -5320,5 +5410,6 @@ TEST_MAIN_BEGIN()
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
     RUN(who_came_with_an_older_file_is_told_to_restart);
     RUN(a_docked_ship_is_repaired);
+    RUN(captains_hold_fire_at_a_docking_ship);
     RUN(no_ship_goes_to_a_game_without_its_mission);     /* makes a starbase */
 TEST_MAIN_END()

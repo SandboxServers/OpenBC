@@ -5,7 +5,9 @@
 
 #include "openbc/combat.h"
 #include "openbc/log.h"
+#include "openbc/opcodes.h"
 #include "openbc/server_dispatch.h"
+#include "openbc/server_send.h"
 #include "openbc/server_state.h"
 #include "server_admin.h"
 
@@ -16,15 +18,34 @@ typedef struct {
     bool told;              /* told, this visit, that it is repaired */
     f32  hp[BC_MAX_SUBSYSTEMS];             /* as last seen: less is a hit */
     f32  shields[BC_MAX_SHIELD_FACINGS];
+    bool inside;            /* at the dock a tick ago */
+    bool held;              /* the captains are not to choose it */
+    f32  held_sec;
 } dock_t;
 
 static dock_t g_dock[BC_MAX_PLAYERS];
 
 void bc_dock_reset(void) { memset(g_dock, 0, sizeof(g_dock)); }
 
+/* Tell every captain to leave that ship alone, or no longer. */
+static void hold(dock_t *d, bool on)
+{
+    if (d->held == on) return;
+    d->held = on;
+    d->held_sec = 0.0f;
+    u8 msg[6] = { BC_MSG_CAPTAIN_HOLD };
+    memcpy(msg + 1, &d->object, 4);
+    msg[5] = on ? 1 : 0;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (g_peers.peers[i].state >= PEER_IN_GAME && g_peers.peers[i].captain)
+            bc_queue_reliable(i, msg, (int)sizeof(msg));
+}
+
 void bc_dock_shot(int slot)
 {
-    if (slot > 0 && slot < BC_MAX_PLAYERS) g_dock[slot].quiet = 0.0f;
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
+    g_dock[slot].quiet = 0.0f;
+    hold(&g_dock[slot], false);
 }
 
 static const bc_ship_state_t *station(void)
@@ -120,17 +141,29 @@ void bc_dock_tick(f32 dt)
             p->state >= PEER_IN_GAME && p->has_ship && ship->alive && !g_game_ended
                 ? bc_registry_get_ship(&g_registry, p->class_index) : NULL;
         if (!cls) {                             /* lost, gone or the round over */
+            hold(d, false);
+            d->inside = false;
             d->object = 0;
             continue;
         }
         if (d->object != ship->object_id) {
+            hold(d, false);
             *d = (dock_t){ .object = ship->object_id, .quiet = BC_DOCK_QUIET_SEC };
         } else {
             d->quiet += dt;
             bool firing = false;
             for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) firing |= ship->phaser_firing[b];
             if (firing || was_hurt(d, ship)) d->quiet = 0.0f;
+            if (firing) hold(d, false);
         }
+
+        /* Docking begins with coming to the dock: hits from others on the way do not
+         * end it, its own fire does. */
+        const bool inside = bc_dock_inside(i) && !p->captain;
+        if (!inside) hold(d, false);
+        else if (!d->inside) hold(d, d->quiet >= BC_DOCK_QUIET_SEC);
+        else if (d->held && (d->held_sec += dt) > BC_DOCK_HELD_SEC) hold(d, false);
+        d->inside = inside;
 
         if (!bc_dock_inside(i)) {
             d->refused = d->told = false;

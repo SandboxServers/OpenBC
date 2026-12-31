@@ -21,6 +21,10 @@
 #define BC_DOCK_REACH       30.0f
 #define BC_DOCK_STILL       0.5f    /* "stopped": no faster than this */
 #define BC_DOCK_QUIET_SEC   10.0f   /* so long neither hit nor firing */
+/* A person's ship that comes to the dock so long quiet is docking: the server's own
+ * captains are told not to choose it until it leaves, or fires, or so long has passed
+ * (a docking takes well under it; a ship parked there is not safe for good). */
+#define BC_DOCK_HELD_SEC    90.0f
 
 /* Every tick of the world, after the weapons have had their turn. */
 void bc_dock_tick(f32 dt);

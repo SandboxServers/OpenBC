@@ -537,6 +537,18 @@ static void on_game_message(bot_client_t *c, const u8 *p, int len, u32 now)
     case BC_MSG_CAPTAIN_NUMBERS:
         if (len >= 5) memcpy(&c->first_id, p + 1, 4);
         break;
+    case BC_MSG_CAPTAIN_HOLD: {
+        i32 id;
+        if (len < 6) break;
+        memcpy(&id, p + 1, 4);
+        int at = -1;
+        for (int i = 0; i < 16; i++) {
+            if (c->held[i] == id) c->held[i] = 0;
+            if (at < 0 && !c->held[i]) at = i;
+        }
+        if (p[5] && at >= 0) c->held[at] = id;
+        break;
+    }
     case BC_OP_GAME_INIT: {
         /* The third byte, which the game does not send, tells our server that this is
          * no game: it is shown every shot as it is (--named-shots-after). */
@@ -643,8 +655,16 @@ static u32 new_connect_key(const bot_client_t *c)
     return x ? x : 1;
 }
 
+bool bot_client_holds(const bot_client_t *c, i32 object_id)
+{
+    for (int i = 0; i < 16; i++)
+        if (object_id && c->held[i] == object_id) return true;
+    return false;
+}
+
 bool bot_client_open(bot_client_t *c, const bc_addr_t *host)
 {
+    memset(c->held, 0, sizeof(c->held));
     c->host = *host;
     c->local_ip = c->from_ip ? c->from_ip : local_ip_towards(host);
     if (!bc_socket_open_at(&c->sock, c->from_ip, 0)) return false;
