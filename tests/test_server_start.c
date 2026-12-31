@@ -428,11 +428,10 @@ TEST(the_check_is_on_off_when_asked_and_on_again_after)
     ASSERT(checked(""));
 
     start_server(&s, "--no-checksum");
-    ASSERT(wait_for(&s, UP));
-    ASSERT(said("Checksum validation: off (--no-checksum)"));
-    ASSERT(answer_wrongly(&s, "round 0 accepted (permissive"));
-    ASSERT(!said("refused:"));
-    stop_server(&s);
+    bool off = wait_for(&s, UP) && said("Checksum validation: off (--no-checksum)") &&
+               answer_wrongly(&s, "round 0 accepted (permissive") && !said("refused:");
+    stop_server(&s);      /* before any ASSERT can leave the case with it running */
+    ASSERT(off);
 
     /* The same folder, started as before: nothing of the private start stayed. */
     ASSERT(checked(""));
@@ -464,6 +463,7 @@ static void find_server(const char *self)
 int main(int argc, char **argv)
 {
     (void)argc;
+    bc_test_take_children_with_us();
     bc_net_init();
     find_server(argv[0]);
 
@@ -478,5 +478,9 @@ int main(int argc, char **argv)
 
     bc_net_shutdown();
     printf("\n%d/%d tests passed\n", test_pass, test_count);
+    if (test_count == 0) {
+        printf("FAIL: no test case ran (OBC_TEST_FILTER)\n");
+        return 1;
+    }
     return test_fail ? 1 : 0;
 }
