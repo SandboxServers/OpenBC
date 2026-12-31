@@ -114,6 +114,12 @@ some sounds for putting the crash off. It isn't a cure; [what a player still hea
 came](../play/unusual-behaviour.md#the-game-that-closes-in-a-long-battle) is measured there. Eight measured games died after 3,800 to
 5,100 shots, so a number such as 2000 starts well before that.
 
+## Players see no countdown after you added maps
+
+That's intended. With `--maps` and a time limit, the stock game can't be sent the time without its clock running ever
+faster, so the server says the time left in chat. Start the server with `--clock-fix` and players who accept
+[the file](../play/long-battles-file.md#the-round-clock-part) see the countdown.
+
 ## The server stopped by itself
 
 A server that was stopped on purpose ends its log with `Server stopped.`. If that line is missing, it ended some other

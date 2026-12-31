@@ -30,6 +30,7 @@ Recorded on the original server. OpenBC can't mend what happens inside your own 
 | Another player's ship explodes beside you and you take no damage. | Player ships' explosions hurt nobody. | [DAMAGE-06](../validation/pages/checks/DAMAGE-06.md) |
 | A system you switched doesn't take effect: your tractor beam shows but tows nothing, or your shields are still up for the server. | A new ship's game can keep the first switch of a system to itself, until the host switches that system. It happens more on some PCs. | [original defects](../validation/original-defects.md) |
 | After a long, busy battle your game closes without a word. | A fault in the original game: torpedoes and pulse shots use up a count it never refills. The host can turn on a workaround that puts it off. | [Details below](#the-game-that-closes-in-a-long-battle), [original defects](../validation/original-defects.md) |
+| On a server that changes maps, you have no countdown; the chat tells you the time left. | A fault of the game: each change of map would add another countdown. The host can offer a file that mends it, and then you're shown the countdown. | [The file a server may offer you](long-battles-file.md#the-round-clock-part) |
 | While you keep your own ship, your game stops for a moment each time a new ship appears, longer every time, until it no longer comes back. | A fault in the original game's combat music, not in your PC or connection, on the original's server and on ours. OpenBC prevents it unless the host turned that off (`--no-fresh-music`). On the original server, a new ship of your own starts the count again. | [Details below](#the-game-that-stands-still), [original defects](../validation/original-defects.md) |
 
 ### The game that stands still
@@ -60,7 +61,7 @@ connection.
 
 ### The file the server may offer you
 
-A host who turns on `--torpedo-fix` has the server offer your game one small file against this crash. What the box
+A host who turns on `--torpedo-fix` or `--clock-fix` has the server offer your game one small file against this crash. What the box
 means, what the file does and how to remove it: [the file a server may offer you](long-battles-file.md).
 
 ### Putting the crash off instead

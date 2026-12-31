@@ -1,15 +1,14 @@
-# The file a server may offer you against the crash in long battles
+# The file a server may offer you
 
-After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. A server can
-offer your game one small file of OpenBC's own against this. It does so only if its host turned on `--torpedo-fix`.
+A server can offer your game one small file of OpenBC's own, which puts off a crash in long battles and can also mend
+the round clock. It does so only if its host turned that on. You're asked first, and you can say no and still play.
 
-**It puts the crash off a long way. It isn't shown to cure it.** We tested version 1 of the file three times, for about an hour,
-with stock games and a test server flying 64 computer captains, the games' windows minimized:
+| Part | What it's against | A host turns it on with |
+|---|---|---|
+| Torpedoes | After a few thousand torpedoes and pulse shots have flown, Bridge Commander can close without a word. | `--torpedo-fix` |
+| Round clock | After changes of map, the countdown on your screen races. | `--clock-fix`, which brings the torpedo part too |
 
-- A game without the file closed after 8 to 9 minutes, all three times.
-- All six games with the file were still running at the end of the hour.
-- The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
-  still took about 50 to 150 of it.
+Both come in the same file and the same box, so you're asked once. Neither part has been tried with any mod yet.
 
 ## The box you see when you join
 
@@ -32,7 +31,17 @@ join again with the same name. You aren't asked again until the server is starte
 for two minutes, the server puts you out; join again and you're let in without it. If your game can't write the file,
 you're let in without it.
 
-## What the file does
+## The torpedo part
+
+**It puts the crash off a long way. It isn't shown to cure it.** We tested version 1 of the file three times, for about an hour,
+with stock games and a test server flying 64 computer captains, the games' windows minimized:
+
+- A game without the file closed after 8 to 9 minutes, all three times.
+- All six games with the file were still running at the end of the hour.
+- The game closes when an internal count, about 10,000 in these tests, runs out. With the file, each new ship of yours
+  still took about 50 to 150 of it.
+
+### What it changes
 
 The game loses a little memory each time a bridge menu asks a torpedo or pulse shot for its name. The file stops the
 menus asking. It changes no file of the game or of a mod, and flight and damage are the same.
@@ -45,28 +54,27 @@ games that had it were still running at the end and had used less than 2 percent
 about 9 minutes. The whole file hasn't yet been tested in battles much longer than that, so it may not cure the crash
 completely.
 
-## A second part, for the round clock
+## The round clock part
 
-In the original game, each change of map within one stay adds another countdown to the clock on your screen: after a
-few maps the time left races, and clocks pile up in the panel. A host can add a part to the file against this with
-`--clock-fix`. It comes in the same file and the same box, so you're asked once, and the torpedo part comes with it.
-With it, one countdown runs and one clock is shown.
+The game has a fault: each time a server moves everybody to another map and sends the round's time again, your game
+starts one more countdown and leaves the old clock on the screen. After a few maps the time left races. So where the
+maps change, OpenBC sends the time only to a game that has this part, and that game keeps one countdown and one clock.
 
 We flew this with stock games through ten changes of map in one stay, with a game that joined in the middle of a round
 and one that left and joined again: each game's time left went down one second a second throughout.
 
-**On a server whose maps change between rounds, only a game with this part is shown the time left.** Without it you play
-as usual and have no countdown; the server ends the round when the time is up. A game that has the file from another
-server is shown the countdown without being asked, also where the file isn't offered.
+A game that has this part from another server is shown the countdown without being asked, also where the file isn't
+offered.
 
 ## It stays on your PC
 
 The file is kept in your game's folder `scripts/Multiplayer` until you remove it. A server that offers it sees that you
-have its version and doesn't ask. If you kept an older version, **OK** on a server with a newer one replaces it as you
-join.
+have what it offers and doesn't ask. If your file is older, or has no clock part and the server offers one, you're asked
+again, and **OK** replaces your file as you join. **Cancel** leaves the file you have where it is.
 
 It also works when you play on other servers, including the game's own: the game loads the scripts in that folder when
-you join. We have seen this with stock games on an OpenBC server without `--torpedo-fix` and on the game's own server.
+you join. We have seen this with stock games for the torpedo part, on an OpenBC server without `--torpedo-fix` and on the game's own
+server.
 
 **To remove it,** close the game and delete these two files from `scripts/Multiplayer`:
 
@@ -75,7 +83,7 @@ you join. We have seen this with stock games on an OpenBC server without `--torp
 
 ## Without the file
 
-On a server with `--torpedo-fix`:
+**Shots and the crash**, on a server with `--torpedo-fix` or `--clock-fix`:
 
 - After your game has had 2,000 shots (torpedoes and pulse shots, your own included), you still hear the other ships'
   shots that are aimed at you or fired from within 60 units (about 10 km) of you. The rest make no sound, and a line on your screen says so, once. You still see
@@ -90,10 +98,15 @@ On a server with `--torpedo-fix`:
 
 The host can set another number than 2,000, or turn the quietening off.
 
+**The clock**, on a server whose maps change between rounds: you have no countdown. The chat tells you how many minutes
+are left when you join, and again at 10, 5 and 1 minutes in rounds longer than that. The server ends the round when the
+time is up, for everybody alike. Where the map never changes, your countdown is as usual.
+
 ## Read the file yourself
 
 It's a short Python script, and all of it is in the server's source:
-[`client_fix.c`](../../src/shared/protocol/client_fix.c). On your PC, open `OpenBCTorpedoFix.py` in any text editor.
+[`client_fix.c`](../../src/shared/protocol/client_fix.c). On your PC, open `OpenBCTorpedoFix.py` in any text editor. The
+name says torpedo fix also when the file has the clock part.
 
 ## Related
 
