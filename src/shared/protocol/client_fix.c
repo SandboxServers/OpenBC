@@ -4,10 +4,10 @@
 
 /* Python 1.5, the game's: no nested scopes, no "+=". A line each, LF ends: the game
  * reads it as text on any system. */
-/* The torpedo fix alone is byte for byte what version 2 was: who has it is not asked
- * again where only that is offered. */
+/* Where only the torpedo fix is offered, the file has its own head; every file has the
+ * cure for leaving. What earlier files held is in bc_client_fix_earlier(). */
 static const char *const header_v2[] = {
-    "# OpenBC torpedo fix, version 2",
+    "# OpenBC torpedo fix",
     "#",
     "# What it is: the game loses a little of Python's None for every torpedo and",
     "# pulse bolt it sees, and after a long multiplayer battle it crashes. This file",
@@ -388,7 +388,7 @@ u32 bc_client_fix_earlier(u32 content)
         { 0xF38F1A75u, 3 },  { 0x11D1BC0Fu, 5 },  { 0x678AC1DCu, 7 },  { 0x8E43033Cu, 9 },
         { 0xAFC132EAu, 11 }, { 0x7C081F15u, 13 }, { 0x2BBA97B4u, 15 },
         /* with the cure in every file */
-        { 0x7142A4DAu, 1 },  { 0xCDD4F70Cu, 3 },  { 0x0866AAB1u, 5 },  { 0xC8AD0AA1u, 7 },
+        { 0xB9D6330Fu, 1 },  { 0xCDD4F70Cu, 3 },  { 0x0866AAB1u, 5 },  { 0xC8AD0AA1u, 7 },
         { 0x5A90421Fu, 9 },  { 0xC074D613u, 11 }, { 0x20236102u, 13 }, { 0xD2D52250u, 15 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
