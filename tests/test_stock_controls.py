@@ -1482,7 +1482,12 @@ def scene_by_itself(name):
     both without the comparison noticing; None for a scene judged by its packets alone)."""
     run, steps = play(name), scenes.SCENES[name][0]["steps"]
     middle = lambda _: (0.0, 0.0, 0.0)      # for the scenes that put a ship beside it
-    whole = compare(name, run, run, starbase=middle)
+    # the made-up records of what a screen lists know the stock ships only, so a mod's
+    # scene is held to its events alone
+    modded = scenes.SCENES[name][-1].get("about", "").startswith("For games with BC ")
+    with mock.patch.object(stock_controls.world_check, "against_originals",
+                           return_value=[]) if modded else contextlib.nullcontext():
+        whole = compare(name, run, run, starbase=middle)
     if not any(r["events"] for r in steps):
         return name, whole, None
     if name == "contribreturns":
