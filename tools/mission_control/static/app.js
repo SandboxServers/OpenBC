@@ -358,7 +358,7 @@ function standingPanel() {
   const look = b && [b.old && `${b.old} ${b.old === 1 ? 'needs' : 'need'} another look, because code ${b.old === 1 ? 'it judges' : 'they judge'} is different there. That doesn’t mean ${b.old === 1 ? 'it’s' : 'they’re'} broken.`,
     b.differs && `<b class="warn">${b.differs} no longer ${b.differs === 1 ? 'matches' : 'match'} the original.</b>`, b.unknown && `For ${b.unknown}, the record names no build.`, b.unsaid && `${b.unsaid} ${b.unsaid === 1 ? 'is' : 'are'} not worked out yet.`].filter(Boolean).join(' ');
   return panel('', title, 'standing', `<p>${b ? `<b>${r.closed} of ${r.checks} checks have been shown once. ${b.holding} of them still ${b.holding === 1 ? 'holds' : 'hold'} for ${name(b)}.</b> ${look}` : `<b>${r.closed} of ${r.checks} checks have been shown once.</b> How many still hold is being worked out; that takes some minutes.`}</p>
-    ${r.failed && o ? `<p class="warn">▲ The last try to work this out again failed (${esc(r.failed)}). These are the last good numbers, for ${esc(o.commit)}, from ${new Date(o.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</p>` : ''}
+    ${r.failed && o ? `<p class="warn">▲ The last try to work this out again failed (${esc(r.failed)}). The numbers here, for whichever build, rest on the last try that worked: ${r.newest ? `with main at ${esc(r.newest.commit)}, ` : ''}${new Date(o.made * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}.</p>` : ''}
     ${r.wrong ? `<p class="warn">The file that names the frozen build ${esc(r.wrong)}, so this starts with main’s newest version.</p>` : ''}
     <div class="sum"><div class="stat"><b class="num">${r.closed}</b><span>shown once, on some build</span></div><div class="stat"><b class="num">${b ? b.holding : sure(null)}</b><span>still hold for this build</span></div></div>
     ${builds.length > 1 ? `<div class="pick" role="group" aria-label="Which build?"><span class="dim">Which build?</span>${builds.map(x => `<button type="button" data-build="${esc(x.commit)}" data-f="build:${esc(x.commit)}" aria-pressed="${x === b}"${x.title ? ` title="${esc(x.title)}"` : ''}>${short(x)}</button>`).join('')}</div>` : ''}
@@ -423,6 +423,7 @@ function gamesPanel() {
   };
   return panel('', 'Public games', 'games', one(list[0]) + (list.length > 1 ? det('games', '', `Games before · ${list.length - 1}`, list.slice(1).map(one).join('')) : ''));
 }
+const serverName = s => s.server === 'ours' ? 'OpenBC' : s.server ? 'original' : 'server not known yet';
 function campaignView() {
   const b = S.scoreboard;
   if (!b && S.starting?.length) return gamesPanel() + panel('', 'Campaign', 'scoreboard', '<p class="quiet">Not read yet.</p>');
@@ -438,7 +439,7 @@ function campaignView() {
     const stale = s.age < 0 ? 'its logs could not be fetched' : s.age > 240 ? `numbers are ${dur(s.age)} old` : '';
     const lead = c ? Object.entries(c.who).filter(x => x[1].kills).sort((a, z) => z[1].kills - a[1].kills).slice(0, 3).map(x => `${esc(x[0])} ${x[1].kills}–${x[1].losses}`).join(', ') : '';
     const feed = c ? c.feed.slice(-3).reverse().map(f => `<div class="row dim"><span class="grow">${f.by ? `<b>${esc(f.by)}</b> destroyed ${esc(f.lost)}` : `${esc(f.lost)} was destroyed`}${f.lost_ship ? ` (${esc(f.lost_ship)})` : ''}</span></div>`).join('') : '';
-    return `<section><h2><span>${esc(s.host)} · ${s.server === 'ours' ? 'OpenBC' : 'original'}</span><span class="age ${stale ? 'stale' : ''}">${stale || (s.hours ? `${dur(s.flown)} of ${s.hours} h` : 'just started')}</span></h2>
+    return `<section><h2><span>${esc(s.host)} · ${serverName(s)}</span><span class="age ${stale ? 'stale' : ''}">${stale || (s.hours ? `${dur(s.flown)} of ${s.hours} h` : 'just started')}</span></h2>
       <div class="bar"><i class="doing" style="width:${tot ? Math.min(100, 100 * s.flown / tot) : 0}%"></i></div>
       ${s.findings ? `<p class="warn">✕ ${s.findings} to look at</p>` : ''}
       ${m ? `<div class="sum">${stat(N(m.losses), 'destroyed')}${c.shots ? stat(N(m.torpedoes), 'torpedoes') + stat(pct(m.hits, m.torpedoes + m.bolts), 'hit') : stat(N(m.flights), 'ships flown') + stat(N(m.joins), 'joins')}</div>` : '<p class="quiet">No log from there yet.</p>'}
@@ -452,8 +453,8 @@ function campaignView() {
   const perHour = (m, k) => m.time > 600 ? ((m[k] || 0) * 3600 / m.time).toFixed(1) : '–';
   const weapons = Object.entries(addUp(ours, c => c.weapon)).sort((a, z) => z[1] - a[1]);
   const wsum = weapons.reduce((a, w) => a + w[1], 0);
-  const other = b.sessions.filter(s => s.asked && s.asked !== s.server).length;
-  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${s.server === 'ours' ? 'OpenBC' : 'original'}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
+  const other = b.sessions.filter(s => s.server && s.asked && s.asked !== s.server).length;
+  const ended = b.sessions.filter(s => !s.up).slice(0, 25).map(s => [`${esc(s.host)} ${s.number} <span class="faint">${serverName(s)}</span>`, s.server_end === 'lasted' ? `lasted all ${s.hours ? s.hours + ' h' : dur(s.flown)}` : `${serverEnd(s)}<br><span class="faint">after ${dur(s.flown)}${s.hours ? ` of ${s.hours} h` : ''}</span>`, gamesEnd(s) + (s.findings ? `<br><span class="faint">${s.findings} to look at</span>` : '')]);
   return `<div class="stack">${gamesPanel()}${panel('', 'Campaign, all sessions', 'scoreboard', sum)}<div class="cards">${live}</div><div class="grid2">
     <div class="stack">${panel('', 'Ships, on the OpenBC server', null, table(['ship', 'kills', 'losses', 'per loss', 'flown', 'shots hit', 'damage a flight'], ships))}${panel('', 'Records', null, table(['', '', 'who'], records))}</div>
     <div class="stack">${panel('', 'Both servers, per hour flown', null, table(['', 'OpenBC', 'original'], [['Ships destroyed', perHour(n, 'losses'), perHour(o, 'losses')], ['Ships flown', perHour(n, 'flights'), perHour(o, 'flights')], ['Joins', perHour(n, 'joins'), perHour(o, 'joins')], ['Hours flown', (n.time / 3600).toFixed(1), (o.time / 3600).toFixed(1)]]) + '<p class="note faint">Rough: the original does not count losses of the watching player’s ship.</p>')}

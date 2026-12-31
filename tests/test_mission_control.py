@@ -288,6 +288,11 @@ class Folders(unittest.TestCase):
             self.write(self.config.farm, 'queue.json', json.dumps({'c1': dict(record, live=live)}))
             s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
             self.assertEqual((s['server'], s['asked'], s['server_end']), ('original', 'ours', 'ended'))
+        # Just handed out: it has told nothing, so it is neither the one nor the other.
+        self.write(self.config.farm, 'queue.json', json.dumps({'c2': dict(record, name='s2', state='leased', ended=None)}))
+        with unittest.mock.patch.object(scoreboard.Scoreboard, 'fetch', lambda *a: os.path.join(out, 'none')):
+            s = scoreboard.Scoreboard(self.config).look()['sessions'][0]
+        self.assertEqual((s['server'], s['asked'], s['count']), (None, 'ours', None))
         self.assertEqual([flights.server_of(j) for j in ({'server': 'ours', 'live': {'server': 'original'}}, {'server': 'stock'}, {'server': 'ours', 'live': None}, {'server': 'ours', 'live': {'server': 'x'}})],
                          ['original', 'stock', 'ours', 'ours'])
 
@@ -2405,8 +2410,8 @@ class Designs(unittest.TestCase):
             S.standing.wrong = 'names no commit'; console.log(/names the frozen build names no commit/.test(standingPanel()));
             const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
             console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
-            S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; buildShown = '';
-            console.log(plain(standingPanel()).match(/The last try.*?for f, from [^.]*/)[0].replace(/from .*/, 'from'), /3 of them still hold/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
+            S.standing.failed = 'RuntimeError: MemoryError'; S.standing.on.made = 1e9; S.standing.newest = {commit: 'm'}; buildShown = 'b';
+            console.log(plain(standingPanel()).match(/The last try.*?with main at m, /)[0], /5 of them still hold for main after change #8/.test(standingPanel()), standingPanel().match(/MemoryError/g).length);
             me.public = true; console.log(standingPanel() === '');""").splitlines()
         self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
                                 '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
@@ -2415,7 +2420,7 @@ class Designs(unittest.TestCase):
                                 '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
                                 '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
                                 'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true',
-                                'The last try to work this out again failed (RuntimeError: MemoryError). These are the last good numbers, for f, from true 1', 'true'])
+                                'The last try to work this out again failed (RuntimeError: MemoryError). The numbers here, for whichever build, rest on the last try that worked: with main at m,  true 1', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
