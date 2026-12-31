@@ -1,4 +1,13 @@
 #include "openbc/client_fix.h"
+#include "openbc/inbox.h"
+#include "openbc/reliable.h"
+
+/* The file must fit the one who receives it, with its name and the parts' own bytes.
+ * Our captains and bots say they have it and never take it; a bot built before this
+ * limit, asked to take a longer file, would wait for good. */
+_Static_assert(BC_CLIENT_FIX_MAX + 128 <= BC_INBOX_FILE_WHOLE, "the file fits an inbox");
+_Static_assert(BC_CLIENT_FIX_MAX + 128 <= BC_INBOX_FILE_PARTS * (BC_RELIABLE_PART_SIZE - 2),
+               "the file fits an inbox's parts");
 
 #include <string.h>
 
@@ -459,7 +468,7 @@ static const char *const stations[] = {
     "            pSequence.AppendAction(App.TGScriptAction_Create(\"Actions.CameraScriptActions\", \"ChangeRenderedSet\", \"FedOutpostSet_Graff\"))",
     "            pSequence.AppendAction(App.TGScriptAction_Create(\"Bridge.Characters.Graff\", \"SayGreeting\"))",
     "            pSequence.AppendAction(App.TGScriptAction_Create(\"Actions.ShipScriptActions\", \"ReloadShip\", pShip.GetObjID()))",
-    "            pSequence.AppendAction(App.TGScriptAction_Create(\"Bridge.HelmMenuHandlers\", \"OpenBC_RoomEnd\", sOld), 0.5)",
+    "            pSequence.AppendAction(App.TGScriptAction_Create(\"Bridge.HelmMenuHandlers\", \"OpenBC_RoomEnd\", sOld), 1.5)",
     "            OpenBC_Done(pSequence, pAction)",
     "            return 1",
     "    except:",
@@ -554,7 +563,7 @@ u32 bc_client_fix_earlier(u32 content)
         /* docking as first flown: its button never came on, so it counts as none */
         { 0x91E3CCFDu, 1 }, { 0x39D1B5CFu, 3 }, { 0xA6786B6Bu, 5 }, { 0xEA80E447u, 7 },
         /* with docking in the stations part */
-        { 0x815EC2CCu, 9 }, { 0xA3C50300u, 11 }, { 0xD1AC5C15u, 13 }, { 0x2E7E2322u, 15 },
+        { 0x81DEC2CCu, 9 }, { 0xA3C50301u, 11 }, { 0xD1AC5D15u, 13 }, { 0x2E7C2322u, 15 },
     };
     for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
         if (sent[i].content == content) return sent[i].parts;

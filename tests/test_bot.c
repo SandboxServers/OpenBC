@@ -2352,9 +2352,12 @@ TEST(bots_answer_about_the_hosts_file)
 
     ASSERT(bc_net_init());
     ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    /* Every part switched on: the longest file there is */
     g_test_server_args[0] = "--torpedo-fix";
+    g_test_server_args[1] = "--all-systems";
+    g_test_server_args[2] = "--stations";
     bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
-    g_test_server_args[0] = NULL;
+    g_test_server_args[0] = g_test_server_args[1] = g_test_server_args[2] = NULL;
     ASSERT(up && at_server(&addr));
     for (int i = 0; i < 3; i++) {
         memset(&bot, 0, sizeof(bot));

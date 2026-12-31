@@ -587,6 +587,7 @@ static void on_transport_message(bot_client_t *c, const bc_transport_msg_t *m,
             on_game_message(c, m->payload, m->payload_len, now);
             return;
         }
+        c->inbox.takes_files = true;     /* the file for players comes this way */
         if (!bc_inbox_put(&c->inbox, m)) return;
         bool fragment = (m->flags & BC_RELIABLE_FLAG_FRAGMENT) &&
                         m->payload_len >= 1;
