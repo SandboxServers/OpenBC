@@ -807,6 +807,12 @@ def Hit(pObject, pEvent):
     pObject.CallNextHandler(pEvent)
 
 
+class Silent:
+    """Stands for the menu a button's handler passes its event on to."""
+    def CallNextHandler(self, pEvent):
+        pass
+
+
 # trace=1, with often=1: every step, what the lines above do not say often enough.
 # power: game-time name main-battery backup-battery power-output power-dispensed
 def Power(pShip):
@@ -1779,6 +1785,20 @@ def Act(pShip, sWhat, lArgs):
             return "no such ship"
         import AI.Player.InterceptTarget
         MissionLib.SetPlayerAI("Helm", AI.Player.InterceptTarget.CreateAI(pShip, pOther))
+        return "done"
+    elif sWhat == "maneuver":           # a button of tactical's orders, by its number
+        pMenu = App.TacticalControlWindow_GetTacticalControlWindow().GetTacticalMenu()
+        if pMenu is None or App.IsNull(pMenu):
+            return "no tactical menu"
+        pEvent = App.TGIntEvent_Create()
+        pEvent.SetEventType(App.ET_MANEUVER)
+        pEvent.SetInt(string.atoi(lArgs[0]))
+        pEvent.SetDestination(pMenu)
+        App.g_kEventManager.AddEvent(pEvent)
+        return "done"
+    elif sWhat == "allstop":            # the helm's All Stop button
+        import Bridge.HelmMenuHandlers
+        Bridge.HelmMenuHandlers.AllStop(Silent(), None)
         return "done"
     elif sWhat == "orbit":              # the helm's Orbit Planet menu
         import MissionLib
