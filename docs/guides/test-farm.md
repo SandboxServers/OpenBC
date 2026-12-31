@@ -1,6 +1,6 @@
 # The test farm: other PCs in the house fly fights
 
-**A machine that serves public game servers flies nothing:** no jobs, no campaign, no floods,
+**A machine that runs servers for others flies nothing:** no jobs, no campaign, no floods,
 no measurements. Its worker is paused and stopped for as long as the servers run there.
 
 Fights that draw nothing need no graphics card ([staged fights](staged-fights.md)), so a

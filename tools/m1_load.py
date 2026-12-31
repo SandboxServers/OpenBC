@@ -8,7 +8,7 @@ captains, and bots in the seats no original has. Is a game mode fit for a public
 Eight seats are the players', eight the captains'. Half of the original clients start at
 once, the rest join in the first round. Each leaves after a while, mostly by quitting and
 now and then by having its game ended, and comes back under its own name. The torpedo
-crash fix is off, as on the public servers, and each client logs how many references
+crash fix is off, and each client logs how many references
 None has left ("nones"): at none its game ends, a known fault of the original.
 
 FOLDER gets the server's log and track, one log for each stay of each client, events.tsv
