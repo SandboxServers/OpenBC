@@ -43,6 +43,10 @@ void bc_combat_torpedo_tick(bc_ship_state_t *ship,
 /* --- Phaser / Pulse fire --- */
 
 /* Check if phaser bank can fire (charge >= min, not cloaked, subsystem alive). */
+/* Has the weapon, with its group, health enough to work at all? */
+bool bc_combat_weapon_works(const bc_ship_state_t *ship,
+                            const bc_ship_class_t *cls, int ss_idx);
+
 bool bc_combat_can_fire_phaser(const bc_ship_state_t *ship,
                                const bc_ship_class_t *cls,
                                int bank_idx);

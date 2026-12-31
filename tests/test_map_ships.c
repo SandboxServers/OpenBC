@@ -400,6 +400,34 @@ TEST(a_stations_cannons_fire_in_bursts)
     ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
 }
 
+/* Far off, still within a disruptor pulse's ten seconds; and no cannon of a system that
+ * is down fires. */
+TEST(a_stations_cannons_reach_as_far_as_their_pulse_lives)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *station = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 27);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = station->ship.object_id;
+    station->class_index = idx;
+    bc_ship_init(&station->ship, cls, idx, id, (u8)FIRST, 0);
+    bc_ship_assign_subsystem_ids(&station->ship, cls);
+    bc_ship_place(&station->ship, 0.0f, 0.0f, 0.0f);
+    bc_ship_place(&target->ship, 0.0f, 380.0f, 0.0f);
+    forget();
+    bc_gunnery_t guns = {0};
+    bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+    bc_gunnery_tick(&guns, FIRST, 0.1f);
+    const int fired = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
+    ASSERT(fired > 0);
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (!strcmp(cls->subsystems[i].type, "pulse_weapon") &&
+            cls->subsystems[i].parent_idx >= 0)
+            station->ship.subsystem_hp[cls->subsystems[i].parent_idx] = 0.0f;
+    for (int i = 0; i < 8; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(fired, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -593,6 +621,7 @@ TEST_MAIN_BEGIN()
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
     RUN(one_that_has_burned_out_hurts_who_is_near);
     RUN(a_stations_cannons_fire_in_bursts);
+    RUN(a_stations_cannons_reach_as_far_as_their_pulse_lives);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);

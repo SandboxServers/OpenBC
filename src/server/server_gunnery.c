@@ -47,9 +47,11 @@ static bool shows(int slot, i32 target_id);
 /* Could a pulse from this cannon hit the target now, and which way would it go? As the
  * original's PulseWeapon::CanHitTarget: the target's place when the pulse gets there, in
  * reach of its life and within the cannon's arc. */
-static bool can_hit(const bc_ship_state_t *ship, const bc_subsystem_def_t *ss, f32 speed,
-                    i32 target_id, bc_vec3_t *dir)
+static bool can_hit(const bc_ship_state_t *ship, const bc_subsystem_def_t *ss,
+                    const bc_projectile_def_t *kind, i32 target_id, bc_vec3_t *dir)
 {
+    const f32 speed = kind->launch_speed;
+    const f32 lives = kind->lifetime > 0.0f ? kind->lifetime : PULSE_LIVES_SEC;
     const bc_vec3_t centre = { 0.0f, 0.0f, 0.0f };
     bc_torpedo_target_t t;
     if (!bc_torpedo_target(target_id, centre, &t, NULL) || t.cloaked ||
@@ -61,7 +63,7 @@ static bool can_hit(const bc_ship_state_t *ship, const bc_subsystem_def_t *ss, f
                         bc_vec3_dot(ship->vel, towards);
     if (closing <= 0.0f) return false;
     const f32 time = bc_vec3_dist(t.point, from) / closing;
-    if (time <= 0.0f || time > PULSE_LIVES_SEC) return false;
+    if (time <= 0.0f || time > lives) return false;
     bc_vec3_t there = bc_vec3_add(t.point, bc_vec3_scale(t.vel, time));
     there = bc_vec3_add(there, bc_vec3_scale(t.accel, 0.5f * time * time));
     there = bc_vec3_sub(there, bc_vec3_scale(ship->vel, time));
@@ -104,17 +106,13 @@ static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
         if (!pulse && strcmp(ss->type, "phaser") != 0) continue;
         if (++bank >= BC_MAX_PHASER_BANKS) break;
         if (!pulse) continue;
-        g->cool[bank] -= dt;
         if (!looks) continue;
         if (g->cool[bank] > 0.0f) continue;
 
         const bc_projectile_def_t *kind =
             bc_registry_find_projectile(&g_registry, ss->projectile);
-        const int group = ss->parent_idx;
         const bool works = kind && bc_cloak_can_fire(ship) &&
-            ship->subsystem_hp[i] >= ss->max_condition * ss->disabled_pct &&
-            (group < 0 || group >= BC_MAX_SUBSYSTEMS || ship->subsystem_hp[group] >
-                 cls->subsystems[group].max_condition * cls->subsystems[group].disabled_pct);
+                           bc_combat_weapon_works(ship, cls, i);
         const f32 cost = ss->discharge_rate;
         bool fired = false;
         if (works && ship->phaser_charge[bank] >=
@@ -123,7 +121,7 @@ static void fire_cannons(bc_gunnery_t *g, int slot, f32 dt)
                 const i32 target = g->targets[(g->at + k) % g->count];
                 bc_vec3_t dir;
                 if (!shows(slot, target) ||
-                    !can_hit(ship, ss, kind->launch_speed, target, &dir))
+                    !can_hit(ship, ss, kind, target, &dir))
                     continue;
                 fired = bc_server_fire_pulse(slot, ship->subsys_obj_id[i], target, dir);
             }
@@ -198,6 +196,8 @@ void bc_gunnery_stop(bc_gunnery_t *g, int slot)
 
 void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
 {
+    /* A cannon cools down whether there is anybody to fire at or not. */
+    for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g->cool[bank] -= dt;
     int kept = 0;
     for (int i = 0; i < g->count; i++)
         if (can_be_aimed_at(g->targets[i])) g->targets[kept++] = g->targets[i];
