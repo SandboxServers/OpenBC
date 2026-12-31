@@ -1,4 +1,4 @@
-# POWER-03: A newcomer sees a draining ship's batteries as its own player does. Open: in some runs a slider change showed a second later on ours, and with empty batteries engines got less.
+# POWER-03: A newcomer sees a draining ship's batteries as its own player does. A late slider change and low engine power seen at first happen with the original server too.
 
 [All checks](../README.md) > [Engineering and resource accounting](../categories/engineering-and-resource-accounting.md) > POWER-03
 
@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene powerjoin) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Somebody leaves and joins again while a ship drains its batteries (scene powerjoin). Version 1, pairs pj1, pj21, pj31: 14 steps matched with three originals. Version 2, pairs pj61, pj71, pj81, reads the batteries: the newcomer's figure is within 1% of the owner's own from the first reading after the join, on both servers. Open: (1) in two of three version 2 runs of ours the other screen showed a slider change up to 1 s later, never on the originals, not seen in version 1; (2) with both batteries empty ours gave the engines 15 instead of 41 in two version 1 runs. The delay of a correction before the first reading was not measured.
+Somebody leaves and joins again while a ship drains its batteries (scene powerjoin). Version 1, pairs pj1, pj21, pj31: 14 steps matched with three originals. Version 2, pairs pj61, pj71, pj81, reads the batteries: the newcomer's figure is within 1% of the owner's own from the first reading after the join, on both servers. Two things looked like differences and are not. (1) In version 2 the other screen twice showed a slider change up to 1 s later on ours: each screen is read once a second, and those runs had their readings only 0.12 to 0.38 s apart, closer than in any original run. In tapped runs of another scene (controls) the original server passed a new slider value on after 0.28 s median and up to 2.07 s (34 changes), ours after 0.34 s and up to 0.80 s (31). (2) With both batteries empty two version 1 runs of ours gave the engines 15 instead of 41 (disruptor cannons 0, torpedoes 61). Six more originals of version 1 (pj911 to pj961): pj931 did the same in 52 of its samples. The power is worked out by the game of the ship's owner. Not measured: how long a correction takes before the first reading after the join.
 
 **Test or tool:** tests/test_power_replication.c
 
