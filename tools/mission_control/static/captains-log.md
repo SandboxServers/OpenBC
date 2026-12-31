@@ -1409,6 +1409,6 @@ Now the tool that reads a mod works them out from the ship's shape, by the game'
 
 > We compared the result with the running game. Of the original's own ships, 437 of 439 spots are right, and of 15 of the mod's ships, 425 of 427. The few others are off by a tenth of a unit at most.
 
-> The first pair of flights with the new data fits: the same parts are hurt, in the same order. Two more pairs are still flying, so it's a good sign and not yet a proof.
+> We flew the Defiant again with the new data, three times on each server, and all three pairs match. Every time we looked, the same parts were hurt. After 90 seconds the hull stood at 47.5, 47.5 and 45.1 percent on ours, and at 49.4, 47.5 and 45.1 on the original's.
 
 > Also in: three pairs of flights with a cloaking device that's damaged while the ship is hidden. On both servers the ship shows itself at once, can't cloak again, and hides by itself when the device is mended.
