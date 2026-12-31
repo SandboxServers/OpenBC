@@ -26,6 +26,14 @@ void bc_server_ships_leave(bool map_changed);
  * True if the message was about such a ship; nobody else is to hear of it. */
 bool bc_server_ships_built_twice(int from, const u8 *payload, int len);
 
+/* For a mission's script (server_script_mission.h). A new ship of this kind in the middle of
+ * the first map, nobody told of it yet: its slot, or -1. The first of the mission's starbase
+ * is the starbase. */
+int bc_server_ships_call(u16 species, const char *name);
+void bc_server_ships_put(int slot, bc_vec3_t at);
+void bc_server_ships_drop(int slot);            /* gone for everybody, without an explosion */
+void bc_server_ships_tell_new(void);            /* of those nobody has been told of */
+
 /* Whether hurting and killing the ship in this slot, not a player's, gives points. */
 bool bc_server_ship_scores(int slot);
 

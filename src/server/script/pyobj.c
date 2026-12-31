@@ -701,7 +701,15 @@ py_val py_native(py_vm *vm, const char *name, py_fn fn, py_val self)
     f->name = name;
     f->fn = fn;
     f->self = self;
+    f->named = false;
     return OBJ(PY_NATIVE, f);
+}
+
+py_val py_native_named(py_vm *vm, const char *name, py_fn fn, py_val self)
+{
+    py_val v = py_native(vm, name, fn, self);
+    ((py_nativef *)v.u.o)->named = true;
+    return v;
 }
 
 py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more)
