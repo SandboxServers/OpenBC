@@ -977,6 +977,20 @@ def MapFacts():
         lNames = [sScript, sBase]
         for i in range(1, 9):
             lNames.append("%s%d" % (sBase, i))
+        # a system whose menu builds nothing (Orion's Sol): each set's own module
+        pFirst = App.g_kSetManager.GetSet(sScript)
+        if pFirst is None or App.IsNull(pFirst):
+            for sName in lNames:
+                pHere = App.g_kSetManager.GetSet(sName)
+                if pHere is not None and not App.IsNull(pHere):
+                    continue
+                for sIn in (sName, sBase):
+                    try:
+                        sModule = "Systems.%s.%s" % (sIn, sName)
+                        __import__(sModule, globals(), locals(), ["Initialize"]).Initialize()
+                        break
+                    except ImportError:
+                        pass
         for sName in lNames:
             pSet = App.g_kSetManager.GetSet(sName)
             if pSet is None or App.IsNull(pSet) or g_dSets.has_key(sName):
