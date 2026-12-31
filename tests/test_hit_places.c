@@ -302,6 +302,53 @@ TEST(lines_meet_the_hulls_where_the_original_says)
     ASSERT(near_hull * 100.0f > (f32)met * 88.0f);
 }
 
+/* The search for the nearest of a hull leaves out what cannot be nearer: it has to find
+ * what looking at every cell finds, inside, beside and far from every ship. */
+TEST(the_nearest_of_a_hull_is_what_every_cell_would_say)
+{
+    static const f32 far[] = { 0.3f, 1.0f, 4.0f };
+    unsigned seed = 7;
+    int looked = 0;
+    for (int s = 0; s < g_reg.ship_count; s++) {
+        const bc_ship_class_t *cls = &g_reg.ships[s];
+        const bc_hull_shape_t *h = &cls->hull;
+        if (!h->known) continue;
+        const bc_hull_pose_t pose = { cls, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+        const f32 low[3] = { h->low.x, h->low.y, h->low.z };
+        const f32 high[3] = { h->high.x, h->high.y, h->high.z };
+        for (int n = 0; n < 12; n++) {
+            f32 at[3];
+            for (int a = 0; a < 3; a++) {
+                seed = seed * 1103515245u + 12345u;
+                f32 u = (f32)(seed >> 16 & 0x7fff) / 32767.0f;
+                at[a] = (low[a] + high[a]) * 0.5f +
+                        (u - 0.5f) * (high[a] - low[a]) * far[n % 3];
+            }
+            bc_vec3_t from = { at[0], at[1], at[2] }, near = { 0, 0, 0 }, got;
+            f32 best = -1.0f;
+            for (int cell = 0; cell < h->cells[0] * h->cells[1] * h->cells[2]; cell++) {
+                if (!(h->filled[cell / 8] >> (cell % 8) & 1)) continue;
+                const int in[3] = { cell % h->cells[0], cell / h->cells[0] % h->cells[1],
+                                    cell / h->cells[0] / h->cells[1] };
+                f32 p[3];
+                for (int a = 0; a < 3; a++)
+                    p[a] = low[a] + ((f32)in[a] + 0.5f) *
+                                    ((high[a] - low[a]) / (f32)h->cells[a]);
+                bc_vec3_t d = bc_vec3_sub((bc_vec3_t){ p[0], p[1], p[2] }, from);
+                f32 off = bc_vec3_dot(d, d);
+                if (best >= 0.0f && off >= best) continue;
+                best = off;
+                near = (bc_vec3_t){ p[0], p[1], p[2] };
+            }
+            f32 is = bc_hull_nearest(&pose, from, &got);
+            ASSERT(fabsf(is - sqrtf(best)) < 1e-4f);
+            ASSERT(bc_vec3_dist(got, near) < 1e-3f);
+            looked++;
+        }
+    }
+    ASSERT(looked >= 180);
+}
+
 /* The Shuttle's flat nose is at the very edge of its box: a survey that stopped there
  * left it out, and a level shot went through the ship and struck its stern. The
  * original meets these lines between 0.1162 and 0.1166. */
@@ -849,6 +896,7 @@ TEST_MAIN_BEGIN()
     RUN(a_bank_without_a_size_has_the_games_default);
     RUN(shots_along_a_hull_meet_it_where_it_is);
     RUN(lines_meet_the_hulls_where_the_original_says);
+    RUN(the_nearest_of_a_hull_is_what_every_cell_would_say);
     RUN(a_level_shot_meets_the_shuttles_nose);
     RUN(a_system_outside_the_hull_is_hurt_on_it);
     RUN(stock_systems_are_on_or_in_their_hulls);
