@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**79 of 347 checks are closed.** 1384 runs are on record.
+**79 of 347 checks are closed.** 1390 runs are on record.
 
 ## By milestone
 
@@ -11,11 +11,11 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | M0 Trust the laboratory | 14 |  | 2 |  | 12 |  |  |  |  |
 | M1 Host compatibility | 36 |  | 16 | 11 |  | 3 |  |  | 6 |
 | M2 World consistency | 102 | 4 | 58 | 1 | 29 |  |  | 10 |  |
-| M3 Ship simulation | 38 | 2 | 33 | 2 |  |  |  | 1 |  |
+| M3 Ship simulation | 38 | 1 | 34 | 2 |  |  |  | 1 |  |
 | M4 Combat simulation | 83 | 20 | 58 | 2 |  | 1 |  | 2 |  |
 | M5 Multiplayer completeness | 37 |  | 33 | 1 |  |  | 1 |  | 2 |
 | M6 Release qualification | 37 | 30 | 7 |  |  |  |  |  |  |
-| **All** | **347** | **56** | **207** | **17** | **41** | **4** | **1** | **13** | **8** |
+| **All** | **347** | **55** | **208** | **17** | **41** | **4** | **1** | **13** | **8** |
 
 ## Seen on a build, not fixed
 
@@ -178,6 +178,7 @@ Written by `python tools/validation.py report`. Do not edit; change [checks.csv]
 | SENSE-06 | Cycle every alert level idle, firing and cloaked, compare manual overrides | Alert levels 0 and 2: the level is reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: every level while firing and cloaked, manual overrides Scenes alerts 1 and 2, three pairs each (build 9d74301): levels while idle, firing and cloaked read the same, except after a decloak and alert green. In this scene (Warbird) the original host sent no shield switch in 6 of 6 and others see the shields on for at least 65 s; ours always sends it, as the original does in other recordings (CLOAK-03, original-defects.md); deliberate, no code change. To do: manual overrides |  |
 | SENSE-07 | Compare manual flight with tactical or helm orders, attack, evade, intercept, hold and cancel where available | lab: fights-sweeps/sx1-orders7-stock-client, sx1-orders7-ours-client (and sx2, sx3, sy4 to sy9) |  |
 | POWER-01 | Idle, load each consumer alone then all together, damage generator and conduits in steps | Every consumer at 125 percent together: drawn, delivered and recovered at the same rates, in three pairs (scene drain 1, q1-drain to q3-drain, build 32e87e7). To do: each consumer alone, damaged generator and conduits |  |
+| POWER-03 | Join halfway through depletion, then wait for periodic power reports | Somebody leaves and joins again while a ship drains its batteries (scene powerjoin). Version 1, pairs pj1, pj21, pj31: 14 steps matched with three originals. Version 2, pairs pj61, pj71, pj81, reads the batteries: the newcomer's figure is within 1% of the owner's own from the first reading after the join, on both servers. Two things looked like differences and are not. (1) In version 2 the other screen twice showed a slider change up to 1 s later on ours: each screen is read once a second, and those runs had their readings only 0.12 to 0.38 s apart, closer than in any original run. In tapped runs of another scene (controls) the original server passed a new slider value on after 0.28 s median and up to 2.07 s (34 changes), ours after 0.34 s and up to 0.80 s (31). (2) With both batteries empty two version 1 runs of ours gave the engines 15 instead of 41 (disruptor cannons 0, torpedoes 61). Six more originals of version 1 (pj911 to pj961): pj931 did the same in 52 of its samples. The power is worked out by the game of the ship's owner. Not measured: how long a correction takes before the first reading after the join. |  |
 | POWER-04 | Sweep each available slider through zero, minimum, 50, 100, 125 and UI maximum then reorder updates | Sliders 0, 50, 100 and 125: the settings are reported the same, in three pairs (scene controls 2, z1-controls to z3-controls, build 3b2e4b5). To do: minimum and UI maximum, reordered updates, what each does to the ship |  |
 | POWER-05 | Switch off at 75 percent, change allocation while off, then restore and join | Shields switched off at 75 percent, set to 50 while off, somebody joins, switched on: switch state and settings the same on both screens, the newcomer's too; raising sets 100, in three pairs (scene recharge 4, rf1-recharge to rf3-recharge). To do: the power demanded and the periodic reports |  |
 | POWER-07 | Cross each disabled threshold just above, equal and below then repair through it | 30 December, pilot fd340aaedc77 handed in with --new-pilot, 3 pairs each, all flown undrawn. Scene phasersdead version 2 (tags VB4 to VB6): the eight banks of a Sovereign at 71 percent; neither server's client fired, also not after repair had brought three banks over 75 percent while the button had been pressed only once, and after 82 s the banks stood at the same health on both (89.0, 86.3, 84.7 and 71.0 percent, ours within 0.4). Scene generatordead (tags VC): the target's generator at 70 percent: its shields fell to nothing and the beams left the hull at 89.8 percent on both. By the source the rule is alike: own health times the group's, under the disabled share. Version 1 of phasersdead on ours is void: the lab order could not name the group. Both scenes have since been given a version that asks for what does happen (the shield holds; the hull falls), with the same steps, and these recordings were graded by it: phasersdead 3 of 3 matched, generatordead 2 matched and 1 inconclusive (the originals themselves differ in whether the beam is on at the reading). To do: at and just above the point, tubes, tractor, engines, sensors. 30 December, scene towdead (tags VP, 3 pairs, flown undrawn): all four tractor projectors at 71 percent, then a tow of a moving ship. No tractor hit on either, and the ships moved and stood apart alike. |  |
@@ -377,12 +378,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| ready8-jr3 | JOIN-08 | 2026-12-30 | 41e3e0d1 | Different | score messages in the original's order; still: before its ready, First is sent the newcomer's ship by the original and not by ours (DIFF-19); ours adds 'mission started' (DIFF-17); one new-player notice (DIFF-16); browser lists no 'Dedicated Server' |
-| sx1-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
-| sx2-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
-| sx3-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
-| sy4-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
-| sy5-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
 | sy6-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
 | sy7-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
 | sy8-orders7 | SENSE-07 | 2026-12-30 | 27ce1f83 3e6ba8cdf7d2 | Matched | Flying, speeds, distances, phaser damage alike under every order; an aft torpedo volley at the second Destroy on each side only when the ship swung the target into the aft arc |
@@ -393,6 +388,12 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | n41-view3fiveboth | VIEW-03 | 2026-12-30 | 48482009 100d281796d5 | Matched | on both: own ship every 125 ms, the other (228 to 343 away) every 625 ms |
 | n42-view3fiveboth | VIEW-03 | 2026-12-30 | 48482009 100d281796d5 | Matched | on both: own ship every 125 ms, the other (228 to 343 away) every 625 ms |
 | n43-view3fiveboth | VIEW-03 | 2026-12-30 | 48482009 100d281796d5 | Matched | on both: own ship every 125 ms, the other (228 to 343 away) every 625 ms |
+| pj1-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Matched | All 14 steps matched; the batteries ran out after the rejoin on both. |
+| pj21-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Matched | All 14 steps matched; the batteries ran out after the rejoin on both. |
+| pj31-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Matched | All 14 steps matched; the batteries ran out after the rejoin on both. |
+| pj61-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Inconclusive | The newcomer's battery figure within 1% of the owner's own from the first reading on, on both. Steps graded Different over the three pairs: a slider change seen up to a second later on ours in two of them. |
+| pj71-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Inconclusive | The newcomer's battery figure within 1% of the owner's own from the first reading on, on both. Steps graded Different over the three pairs: a slider change seen up to a second later on ours in two of them. |
+| pj81-powerjoin | POWER-03 | 2026-12-31 | ac26bb5b df67e1cccc62 | Inconclusive | The newcomer's battery figure within 1% of the owner's own from the first reading on, on both. Steps graded Different over the three pairs: a slider change seen up to a second later on ours in two of them. |
 | tc-48-1 | MOTION-02 | 2026-12-30 | 48482009 | Inconclusive | one original only, too few for the tool; the ship is whole and the angles turned agree with the original |
 | tv-48-1 | MOTION-02 | 2026-12-30 | 48482009 | Matched | all 29 steps matched against three runs of the original (tools/stock_controls.py --compare --scatter) |
 | tv-48-2 | MOTION-02 | 2026-12-30 | 48482009 | Matched | all 29 steps matched against three runs of the original (tools/stock_controls.py --compare --scatter) |
