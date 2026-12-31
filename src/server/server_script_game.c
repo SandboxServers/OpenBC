@@ -28,6 +28,9 @@
 #define TRIAL_STEPS 1000000u
 #define START_STEPS 40000000u                   /* loading them, once */
 #define MOST_KINDS  256
+/* All the trials of a start together. One of a mod's weapons with a thousand sparks takes a
+ * hundred million, and that is two seconds. */
+static u64 g_most_tried = 800000000u;
 
 enum { SHIELD_HIT, HULL_HIT, HOOKS };
 static const char *const HOOK[HOOKS] = { "TorpedoShieldHit", "TorpedoHullHit" };
@@ -58,6 +61,7 @@ static struct {
     bool tick_said;
     u32 dice;
     u32 dearest;                                /* steps of the trial's longest call */
+    u64 tried;                                  /* steps of all its calls so far */
     u32 acted, settled;                         /* steps at its last change: this call, the trial's latest */
     int loaded;                                 /* the trial's dice: 1 all lowest, 2 all highest */
 } g_run;
@@ -496,6 +500,7 @@ static bool try_once(int hook, f32 damage, int m, int part, const bc_ship_class_
     if (g_run.loaded == 3) g_run.loaded = 0;
     g_run.asked = false;
     const bool good = call(hook, TRIAL_STEPS, false);
+    g_run.tried += py_steps(g_run.vm);
     *asked |= g_run.asked;
     if (py_steps(g_run.vm) > g_run.dearest) g_run.dearest = py_steps(g_run.vm);
     if (g_run.acted > g_run.settled) g_run.settled = g_run.acted;
@@ -507,7 +512,8 @@ static bool try_once(int hook, f32 damage, int m, int part, const bc_ship_class_
  * highest and other dice. All of them each time: a script that did nothing to the first ship
  * may be one that waits for another. One that asks what kind of ship it is gets every kind the
  * data has. True: the script never failed.
- * asked: it wanted to know or change something of the ship, on any of them. */
+ * asked: it wanted to know or change something of the ship, on any of them. Once all the
+ * trials have taken too much, it tells nothing. */
 static bool try_hit(int hook, f32 damage, bool *asked)
 {
     const bc_ship_class_t *ships = g_registry.ships;
@@ -515,9 +521,9 @@ static bool try_hit(int hook, f32 damage, bool *asked)
     bool good = true;
     *asked = g_run.asked_kind = false;
     g_run.dearest = g_run.settled = 0;
-    for (int k = 0; k < 28 && good; k++)
+    for (int k = 0; k < 28 && good && g_run.tried < g_most_tried; k++)
         good = try_once(hook, damage, k / 4, k % 4, count ? &ships[k % count] : NULL, asked);
-    for (int s = 0; s < count && good && g_run.asked_kind; s++) {
+    for (int s = 0; s < count && good && g_run.asked_kind && g_run.tried < g_most_tried; s++) {
         int same = 0;
         while (ships[same].species != ships[s].species || ships[same].stationary != ships[s].stationary ||
                ships[same].species_known != ships[s].species_known) same++;
@@ -534,10 +540,19 @@ static bool try_hit(int hook, f32 damage, bool *asked)
 static void try_kind(const char *name, f32 damage, int *told)
 {
     for (int i = 0; i < g_run.kinds; i++) if (g_run.kind[i].damage == damage) return;
+    if (g_run.tried >= g_most_tried) return;
+    const int before = g_run.kinds;
     bool special_one = false, lacking = false;
     for (int hook = 0; hook < HOOKS; hook++) {
         bool asked;
         const bool ok = try_hit(hook, damage, &asked);
+        if (g_run.tried >= g_most_tried) {
+            g_run.kinds = before;
+            LOG_WARN("init", "  %s (damage %g): trying the scripts out took too long, so its hits do plain damage "
+                     "only, and those of every weapon after it. The scripts of the weapons are too long",
+                     name, (double)damage);
+            return;
+        }
         if (ok && !asked) continue;
         /* Twice what was seen, for the ship that takes it another way round. */
         const u32 ends = g_run.dearest > CALL_STEPS ? g_run.settled * 2 + 1000 : 0;
@@ -604,6 +619,7 @@ bool bc_script_game_start(const py_host *host, char *why, size_t room)
                  "a ship is, which weapons' scripts ask for: make it again");
     py_settle(g_run.vm);
     LOG_INFO("init", "Scripts: %d of %d projectiles do more than plain damage", told, g_registry.projectile_count);
+    LOG_DEBUG("init", "Scripts: trying them out took %.1f million steps", (double)g_run.tried / 1e6);
     return true;
 }
 

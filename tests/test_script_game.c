@@ -409,6 +409,24 @@ TEST(a_long_show_after_the_work_is_cut_short)
     end();
 }
 
+/* However many long scripts a mod has, the server starts: the first weapon that is one too
+ * many does plain damage, and so do all after it. */
+TEST(the_trial_of_all_together_has_an_end)
+{
+    ASSERT(begin(HEAD));
+    const u64 whole = g_run.tried, most = g_most_tried;
+    ASSERT(whole > 1000000u && whole < most / 2 && is_called(15.0f) && is_called(23.0f));
+    end();
+    g_most_tried = 1000000u;                            /* 15 is before the long one, 95 after it */
+    const bool ok = begin(HEAD);
+    g_most_tried = most;
+    ASSERT(ok && g_run.tried < 1000000u + TRIAL_STEPS);
+    ASSERT(is_called(15.0f) && !is_called(23.0f) && !is_called(95.0f));
+    bc_scripts_torpedo_hit(1, 23.0f, 0.1f, false);
+    ASSERT(g_run.tick_steps == 0 && sides(1, 1000, 1000, 1000, 1000, 1000, 1000));
+    end();
+}
+
 TEST(health_is_given_back_when_a_script_is_stopped)
 {
     ASSERT(begin(HEAD));
@@ -457,6 +475,7 @@ TEST_MAIN_BEGIN()
     RUN(a_script_takes_the_hull_and_the_next_hit_the_ship);
     RUN(health_is_from_nothing_to_all_there_can_be);
     RUN(a_long_show_after_the_work_is_cut_short);
+    RUN(the_trial_of_all_together_has_an_end);
     RUN(health_is_given_back_when_a_script_is_stopped);
     RUN(data_that_does_not_say_what_a_ship_is);
     RUN(scripts_that_do_not_load_or_have_no_hits);
