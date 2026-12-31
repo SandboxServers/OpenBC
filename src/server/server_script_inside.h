@@ -230,11 +230,11 @@ void   bc_script_guns_tick(void);
  * it, 0 for all; whether it is on it, 0 for whether any is. */
 void   bc_script_guns_fire_at(const bc_script_ship_t *s, bc_guns_t which, i32 target, bc_vec3_t at);
 void   bc_script_guns_cease(const bc_script_ship_t *s, bc_guns_t which, i32 target);
-bool   bc_script_guns_at(const bc_script_ship_t *s, bc_guns_t which, i32 target);
+bool   bc_script_guns_aims_at(const bc_script_ship_t *s, bc_guns_t which, i32 target);
 int    bc_script_guns_ready(const bc_script_ship_t *s, int tube);  /* torpedoes in it; -1: not the server's */
 i32    bc_script_guns_left(const bc_script_ship_t *s, int kind);   /* torpedoes; below 0: not known */
-void   bc_script_guns_load(const bc_script_ship_t *s, int kind);
-void   bc_script_guns_dumb(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
+void   bc_script_guns_load(const bc_script_ship_t *s, int kind, bool at_once);
+void   bc_script_guns_fire_ahead(const bc_script_ship_t *s, int hp);     /* the tube at this place, straight ahead */
 
 /* --- server_script_mission.c --- */
 
