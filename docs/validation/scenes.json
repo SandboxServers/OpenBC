@@ -396,9 +396,44 @@
       {"do": "restart", "watch": 25, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]}
     ]
   }],
-  "outpostwhole": [{
+  "wavedefense": [{
+    "version": 2,
+    "about": "As version 1, but 20 s between leaving and coming back: the original turns a lab game away before that. Wave Defense of BC Remastered as two defenders see it: which ships come, when and where, what they do, what the players are told, the starbase's end. For games with that mod only. Not graded: a first look at the original.",
+    "setup": {"mission": "Mission6", "map": 3, "Alpha": {"apart": 10, "ship": 17, "team": 1}, "Beta": {"apart": 10, "ship": 17, "team": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 60, "answer": "ordered", "look": "gear hurt lost scores players messages", "events": []},
+      {"do": "join Beta", "watch": 30, "answer": "joined", "look": "gear hurt lost scores players", "events": ["Beta here"]},
+      {"do": "place 700 100 100", "watch": 5, "answer": "done", "look": "place lost", "events": []},
+      {"do": "do attack nearest", "watch": 60, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
+      {"do": "do hold", "watch": 30, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost scores players", "events": ["Beta here"]},
+      {"do": "host hull Starbase 100", "watch": 60, "answer": "done", "look": "hurt lost scores messages round", "events": []}
+    ]
+  }],
+  "wavebase": [{
     "version": 1,
-    "about": "The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with BC Remastered only. Not graded.",
+    "about": "Wave Defense of BC Remastered to its end: a player shoots the starbase down, the round ends, and the next begins with a new starbase and the first wave. For games with that mod only. Not graded.",
+    "setup": {"mission": "Mission6", "map": 3, "Alpha": {"apart": 10, "ship": 17, "team": 1}, "Beta": {"apart": 10, "ship": 17, "team": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 25, "answer": "ordered", "look": "gear lost scores players messages", "events": []},
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "gear lost scores players", "events": ["Beta here"]},
+      {"do": "host hull Starbase 300", "watch": 3, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "beside Starbase 0 -80 0", "watch": 4, "answer": "done", "look": "lost", "events": []},
+      {"do": "do attack Starbase", "watch": 40, "answer": "ordered", "look": "hurt lost scores messages round", "events": []},
+      {"do": "do hold", "watch": 20, "answer": "ordered", "look": "lost scores messages round", "events": []},
+      {"do": "restart", "watch": 50, "answer": "sent", "look": "gear lost scores messages round", "events": ["round on"]}
+    ]
+  }],
+  "outpostwhole": [{
+    "version": 2,
+    "about": "As version 1, but 20 s between leaving and coming back: the original turns a lab game away before that. The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with BC Remastered only. Not graded.",
     "setup": {"mission": "Mission1", "map": 16, "Alpha": {"apart": 10, "ship": 5}, "Beta": {"apart": 10, "ship": 5}, "limits": {}},
     "players": ["Alpha"],
     "tolerance": {"hull": 2.0, "shield": 4.0},
@@ -411,16 +446,48 @@
       {"do": "beta beside Facility 60 0 0", "watch": 4, "answer": "done", "look": "gear lost", "events": []},
       {"do": "order Beta attack Facility", "watch": 30, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
       {"do": "order Beta hold", "watch": 2, "answer": "ordered", "look": "hurt lost", "events": []},
-      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
       {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
       {"do": "do hold", "watch": 3, "answer": "ordered", "look": "hurt lost", "events": []},
       {"do": "host hull Facility 300", "watch": 4, "answer": "done", "look": "hurt lost", "events": []},
       {"do": "do attack Facility", "watch": 60, "answer": "ordered", "look": "hurt lost scores", "events": []},
       {"do": "do hold", "watch": 15, "answer": "ordered", "look": "lost scores", "events": []},
-      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
       {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "restart", "watch": 25, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]},
       {"do": "do hold", "watch": 10, "answer": "ordered", "look": "gear lost players", "events": []}
+    ]
+  }],
+  "outpostround": [{
+    "version": 1,
+    "about": "A new round on the map Vesuvi while its outpost still stands, shot at before: whether it stays as it was, comes back whole, or is there twice. For games with BC Remastered only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 16, "Alpha": {"apart": 10, "ship": 5}, "Beta": {"apart": 10, "ship": 5}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "host hull Facility 40000", "watch": 6, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]}
+    ]
+  }],
+  "orionoutpostround": [{
+    "version": 1,
+    "about": "A new round on the map Vesuvi while its outpost still stands, shot at before: whether it stays as it was, comes back whole, or is there twice. For games with Orion Delta only. Not graded.",
+    "setup": {"mission": "Mission1", "map": 34, "Alpha": {"apart": 10, "ship": 5}, "Beta": {"apart": 10, "ship": 5}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {"hull": 2.0, "shield": 4.0},
+    "tolerance_from": "Nothing is graded.",
+    "steps": [
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "host hull Facility 40000", "watch": 6, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
+      {"do": "restart", "watch": 30, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]}
     ]
   }],
   "outpostmaps": [{
@@ -443,8 +510,8 @@
     ]
   }],
   "orionoutpostwhole": [{
-    "version": 1,
-    "about": "The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with Orion Delta only. Not graded.",
+    "version": 2,
+    "about": "As version 1, but 20 s between leaving and coming back: the original turns a lab game away before that. The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with Orion Delta only. Not graded.",
     "setup": {"mission": "Mission1", "map": 34, "Alpha": {"apart": 10, "ship": 5}, "Beta": {"apart": 10, "ship": 5}, "limits": {}},
     "players": ["Alpha"],
     "tolerance": {"hull": 2.0, "shield": 4.0},
@@ -457,13 +524,13 @@
       {"do": "beta beside Facility 60 0 0", "watch": 4, "answer": "done", "look": "gear lost", "events": []},
       {"do": "order Beta attack Facility", "watch": 30, "answer": "ordered", "look": "gear hurt lost scores", "events": []},
       {"do": "order Beta hold", "watch": 2, "answer": "ordered", "look": "hurt lost", "events": []},
-      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
       {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear hurt lost players", "events": ["Beta here"]},
       {"do": "do hold", "watch": 3, "answer": "ordered", "look": "hurt lost", "events": []},
       {"do": "host hull Facility 300", "watch": 4, "answer": "done", "look": "hurt lost", "events": []},
       {"do": "do attack Facility", "watch": 60, "answer": "ordered", "look": "hurt lost scores", "events": []},
       {"do": "do hold", "watch": 15, "answer": "ordered", "look": "lost scores", "events": []},
-      {"do": "leave Beta", "watch": 8, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
+      {"do": "leave Beta", "watch": 20, "answer": "left", "look": "lost players", "events": ["Beta gone"]},
       {"do": "join Beta", "watch": 25, "answer": "joined", "look": "gear lost players", "events": ["Beta here"]},
       {"do": "restart", "watch": 25, "answer": "sent", "look": "gear lost messages round", "events": ["round on"]},
       {"do": "do hold", "watch": 10, "answer": "ordered", "look": "gear lost players", "events": []}

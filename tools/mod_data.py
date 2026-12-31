@@ -40,6 +40,7 @@ from script_reader import Files, Reader, Share, Ship, Unreadable
 MOST_NUMBER = 255           # a ship's number is one byte on the wire
 MOST_BODIES = 1000          # in one map
 MOST_PARTS = 1000           # in one ship file
+MOST_ABOVE = 4              # ship files that build on one another
 
 # In a ship file, but no system of the ship: they get no number.
 NO_SYSTEM = {"ShipProperty", "PositionOrientationProperty", "ObjectEmitterProperty",
@@ -216,7 +217,9 @@ def mode_data(files, mission, teams, ships, tell):
     except Unreadable as e:
         return left_out(str(e))
     if mission_script.makers_of_ships(tree):
-        tell.odd(mission, "it has ships the computer flies; the server does not bring them yet")
+        mode["by_script"] = True
+        tell.odd(mission, "it has ships the computer flies: its own script brings them, so the "
+                          "server wants --scripts for it. They do not fly or fire yet")
     return mode
 
 
@@ -235,9 +238,11 @@ def timings(files, tell):
 
 class ShipFile:
     """A hardpoint file taken apart: what it makes, how it is set, and what the ship
-    takes of it. Anything but plain settings makes it Unreadable."""
-    def __init__(self, tree):
+    takes of it. Anything but plain settings makes it Unreadable. It may build on another
+    ship's file: `read(name)` gives that one's ShipFile."""
+    def __init__(self, tree, read=None):
         self.made, self.now, self.points, self.loads = [], {}, {}, []
+        self.read, self.parent = read, None
         self.elsewhere = {}             # names for what other scripts hold
         self.species = None             # what the game's scripts ask a ship for: a number,
                                         # or its name in SpeciesToShip
@@ -249,6 +254,8 @@ class ShipFile:
                 self.assign(node.targets[0].id, node.value, node)
             elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
                 self.setting(node.value, node)
+            elif self.is_for_the_game(node):
+                self.build_on(node)
             elif not isinstance(node, ast.Import) and not self.is_remark(node):
                 self.unknown(node)
         # Of two of a kind with one name the game keeps the later.
@@ -256,6 +263,11 @@ class ShipFile:
         self.twice = [name for (_, name), many in collections.Counter(
             (t["kind"], t["name"]) for t in self.made).items() if many > 1]
         self.made = [t for t in self.made if last[t["kind"], t["name"]] is t]
+        if self.parent:                 # what this one makes takes the place of its parent's
+            theirs = [(t["kind"], t["name"]) for t in self.parent.made]
+            self.made = [last.get(key, t) for key, t in zip(theirs, self.parent.made)] + [
+                t for t in self.made if (t["kind"], t["name"]) not in theirs]
+            self.species = self.parent.species if self.species is None else self.species
         if not self.loads:
             raise Unreadable("it loads no systems")
         if len(self.made) + len(self.loads) > 2 * MOST_PARTS:
@@ -264,6 +276,25 @@ class ShipFile:
     @staticmethod
     def is_remark(node):
         return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+
+    @staticmethod
+    def is_for_the_game(node):
+        """`if not "g_bIsModelPropertyEditor" in dir(App):`, which holds in a game."""
+        return isinstance(node, ast.If) and not node.orelse and ast.unparse(node.test) in (
+            "not 'g_bIsModelPropertyEditor' in dir(App)", "'g_bIsModelPropertyEditor' not in dir(App)")
+
+    def build_on(self, node):
+        for step in node.body:
+            called = step.value if isinstance(step, (ast.Assign, ast.Expr)) else None
+            name = dotted(called.func) if isinstance(called, ast.Call) else []
+            given = called.args[0] if name and called.args else None
+            if name == ["__import__"] and isinstance(step, ast.Assign) and (
+                    ast.unparse(step.targets[0]) == "ParentModule" and not self.parent and
+                    self.read and not self.made and isinstance(given, ast.Constant)
+                    and isinstance(given.value, str)):
+                self.parent = self.read(given.value)
+            elif name != ["reload"] or ast.unparse(given or node) != "ParentModule":
+                self.unknown(node)
 
     @staticmethod
     def unknown(node):
@@ -339,8 +370,13 @@ class ShipFile:
                     isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and
                     dotted(s.value.func)[-1:] == ["AddToSet"] for s in step.body):
                 pass
+            elif self.parent and self.is_for_the_game(step) and [
+                    ast.unparse(s) for s in step.body] == [f"ParentModule.LoadPropertySet({node.args.args[0].arg})"]:
+                self.loads += self.parent.loads
             else:
                 self.unknown(step)
+        if self.parent:                 # loaded again it keeps its place, with the later's values
+            self.loads = list(dict.fromkeys(self.loads))
 
     def text(self):
         """The file written plainly, for scrape_bc.read_hardpoint()."""
@@ -411,6 +447,20 @@ def settle_groups(data):
     data["subsystems"] = [p for p in data["subsystems"] if p["type"] not in NO_PART]
 
 
+def ship_file(files, name, above=()):
+    """The hardpoint file of that name, with the one it builds on, if it does."""
+    if name.lower() in above or len(above) == MOST_ABOVE:
+        raise Unreadable("it builds on itself" if name.lower() in above else
+                         "it builds on too many other ships' files")
+
+    def read(module):
+        package, _, parent = module.rpartition(".")
+        if package.lower() != "ships.hardpoints" or not parent:
+            raise Unreadable("it builds on another ship's file")
+        return ship_file(files, parent, (*above, name.lower()))
+    return ShipFile(files.tree("ships", "Hardpoints", name), read)
+
+
 def ship_figures(files, script):
     """What a ship's two files say: its data, its ammunition, and what is odd in them."""
     named = set(re.findall(r"""["']HardpointFile["'](?:\s*:|\]\s*=)\s*["']([^"'\n]+)["']""",
@@ -418,7 +468,7 @@ def ship_figures(files, script):
     if len(named) != 1:
         raise Unreadable("its script names no hardpoint file" if not named else
                          "its script names several hardpoint files")
-    ship = ShipFile(files.tree("ships", "Hardpoints", named.pop()))
+    ship = ship_file(files, named.pop())
     ship.check_counts()
     warned = io.StringIO()
     with contextlib.redirect_stderr(warned):

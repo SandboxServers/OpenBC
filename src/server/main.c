@@ -226,7 +226,8 @@ static void usage(const char *prog)
         "                     (e.g. data/vanilla-1.1/)\n"
         "  --manifest <path>  Hash manifest JSON (e.g. manifests/vanilla-1.1.json)\n"
         "  --scripts <path>   Folder of a modded game: what its weapons' own scripts do to\n"
-        "                     a ship counts, its shields and its systems\n"
+        "                     a ship counts, its shields and its systems, and a mission\n"
+        "                     with rules of its own has them\n"
         "  --allow-unknown-scripts  Also those not in manifests/known-scripts.txt\n"
         "  --master <h:p>     Master server address (repeatable; replaces defaults)\n"
         "  --log-flood-cap    Cap how fast any one log line may repeat, so a client cannot\n"
@@ -1172,8 +1173,28 @@ int main(int argc, char **argv)
                      "whatever is on it", g_system_index);
     }
 
+    /* What the mission is, by the data if that says so */
+    char why[700];
+    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
+        fprintf(stderr, "openbc-server: not starting.\n"
+                "  Cannot play %s: %s.\n"
+                "  (choose another mission with -m, or give data that has this one with --data;\n"
+                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
+                "  left out)\n", g_map_name, why);
+        char mark[900];
+        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
+        bc_log_mark(mark);
+        bc_log_shutdown();
+        return 1;
+    }
+    if (bc_mode()->by_script && !scripts_path) {
+        LOG_ERROR("init", "Cannot play %s: its rules are run from the mod's own script. Start "
+                  "with --scripts and the folder of the modded game", g_map_name);
+        bc_log_shutdown();
+        return 1;
+    }
+
     if (scripts_path) {
-        char why[700];
         if (!bc_scripts_open(scripts_path, BC_KNOWN_SCRIPTS, unknown_scripts, why,
                              sizeof(why))) {
             LOG_ERROR("init", "Cannot use the scripts of that game: %s", why);
@@ -1227,20 +1248,6 @@ int main(int argc, char **argv)
         TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
         TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
-    /* What the mission is, by the data if that says so */
-    char why[700];
-    if (!bc_mode_load(data_is_dir ? data_path : NULL, why, sizeof(why))) {
-        fprintf(stderr, "openbc-server: not starting.\n"
-                "  Cannot play %s: %s.\n"
-                "  (choose another mission with -m, or give data that has this one with --data;\n"
-                "  tools/mod_data.py makes it from a modded game, its report.txt says what it\n"
-                "  left out)\n", g_map_name, why);
-        char mark[900];
-        snprintf(mark, sizeof(mark), "not starting: cannot play %s: %s", g_map_name, why);
-        bc_log_mark(mark);
-        bc_log_shutdown();
-        return 1;
-    }
     g_team_mode = bc_mode()->teams;
     if (bc_mission_limit_rules() && (g_frag_limit > 0 || score_limit_asked))
         LOG_WARN("init", "This mission has no score limit: a limit counts the defenders' kills");
