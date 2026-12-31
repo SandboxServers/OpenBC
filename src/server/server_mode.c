@@ -94,11 +94,13 @@ static const char *take(const json_value_t *mode)
     const json_value_t *base = json_get(mode, "starbase"), *teams = json_get(mode, "teams");
     const json_value_t *spectators = json_get(mode, "spectators");
     const json_value_t *side = json_get(mode, "side0_faction");
+    const json_value_t *by_script = json_get(mode, "by_script");
     if (!mode || mode->type != JSON_OBJECT) return "it is damaged";
     if (!script) return "it does not say which script it is for";
     if (strcmp(script, g_map_name) != 0) return "it is for another script";
     if (unsupported) return unsupported;
     if (!teams || !is_a(teams, JSON_BOOL)) return "it does not say whether there are teams";
+    if (!is_a(by_script, JSON_BOOL)) return "its \"by_script\" is neither true nor false";
     if (!is_a(spectators, JSON_BOOL)) return "its \"spectators\" is neither true nor false";
     if (!is_a(side, JSON_STRING) ||
         (json_string(side) && strlen(json_string(side)) >= sizeof(g_mode.side0_faction)))
@@ -111,6 +113,7 @@ static const char *take(const json_value_t *mode)
     g_mode.teams = json_bool(teams);
     g_mode.starbase = base ? json_int(base) : 0;
     g_mode.spectators = spectators && json_bool(spectators);
+    g_mode.by_script = by_script && json_bool(by_script);
     snprintf(g_mode.short_name, sizeof(g_mode.short_name), "%s", name ? name : "");
     snprintf(g_mode.side0_faction, sizeof(g_mode.side0_faction), "%s",
              json_string(side) ? json_string(side) : "");

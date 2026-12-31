@@ -112,6 +112,73 @@ bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result)
     return what.kind && guarded(vm, what, NULL, arg, n, result);
 }
 
+typedef struct { char (*name)[200]; int count, room; } wanted;
+
+static void want(wanted *w, const char *package, const char *from, const char *name)
+{
+    char full[200];
+    const int len = snprintf(full, sizeof(full), "%s%s%s%s%s", package, package[0] ? "." : "", from,
+                             from[0] ? "." : "", name);
+    if (len <= 0 || len >= (int)sizeof(full)) return;
+    for (int i = 0; i < w->count; i++) if (!strcmp(w->name[i], full)) return;
+    if (w->count == w->room) {
+        char (*more)[200] = realloc(w->name, (size_t)(w->room + 64) * sizeof(*more));
+        if (!more) return;
+        w->name = more;
+        w->room += 64;
+    }
+    memcpy(w->name[w->count++], full, (size_t)len + 1);
+}
+
+/* The code was looked through whole when it was loaded (pyread.c): it ends with an
+ * instruction, and what one names is there. */
+static void wants(wanted *w, const py_code *c, const char *package, int depth)
+{
+    enum { IMPORT_NAME = 107, IMPORT_FROM = 108, WITH_ARGUMENT = 90 };
+    const char *last = "";
+    for (u32 at = 0; at + 2 < c->code->len;) {
+        const u8 *b = (const u8 *)c->code->s + at;
+        const int n = b[1] | b[2] << 8;
+        if ((b[0] == IMPORT_NAME || b[0] == IMPORT_FROM) && n < c->names->n) {
+            const char *name = STR(c->names->v[n])->s;
+            if (b[0] == IMPORT_NAME) last = name;
+            const char *from = b[0] == IMPORT_FROM ? last : "";
+            if (package[0]) want(w, package, from, name);
+            want(w, "", from, name);
+        }
+        at += b[0] >= WITH_ARGUMENT ? 3 : 1;
+    }
+    for (int i = 0; depth < 20 && i < c->consts->n; i++)
+        if (c->consts->v[i].kind == PY_CODE)
+            wants(w, (const py_code *)c->consts->v[i].u.o, package, depth + 1);
+}
+
+static void wants_of(wanted *w, const py_dict *d, const char *package, int depth)
+{
+    for (int i = 0; i < d->used; i++) {
+        const py_val v = d->e[i].value;
+        if (!d->e[i].key.kind) continue;
+        if (v.kind == PY_FUNC) wants(w, ((const py_func *)v.u.o)->code, package, 0);
+        else if (v.kind == PY_CLASS && depth < 5) wants_of(w, CLS(v)->dict, package, depth + 1);
+    }
+}
+
+void py_import_ahead(py_vm *vm)
+{
+    for (int i = 0; i < vm->modules->used; i++) {       /* it grows at its end meanwhile */
+        const py_entry *e = &vm->modules->e[i];
+        if (!e->key.kind || e->value.kind != PY_MODULE) continue;
+        char package[200];
+        const char *name = STR(e->key)->s, *dot = strrchr(name, '.');
+        if (strlen(name) >= sizeof(package)) continue;
+        snprintf(package, sizeof(package), "%.*s", dot ? (int)(dot - name) : 0, name);
+        wanted w = { NULL, 0, 0 };                      /* taken down first: an import may */
+        wants_of(&w, MOD(e->value)->dict, package, 0);  /* replace what is looked through */
+        for (int k = 0; k < w.count; k++) py_import(vm, w.name[k], NULL);
+        free(w.name);
+    }
+}
+
 void py_keep(py_vm *vm, const char *as, py_val value)
 {
     if (value.kind) pyi_name(vm, vm->kept, as, value);

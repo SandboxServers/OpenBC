@@ -3,12 +3,15 @@
 
     known_scripts.py LIST --add "BC Remastered 1.2.3" --archive MOD.zip --game INSTALL
                      [--start Effects --start Tactical.Projectiles]
+                     [--mission Multiplayer.Episode.Mission6.Mission6]
     known_scripts.py LIST --check INSTALL
 
 A server started with --scripts runs only files that are on this list (docs/modding). It
 holds checksums, never anything of the mod's. --add takes the scripts named, or all in a
 folder named, and whatever they import, from the archive as it was downloaded. A script
 that makes up the names it imports, from what lies in a folder, wants that folder named too.
+--mission is one whose rules the server runs from its script: it, its menus and what the
+server calls beside them, without what the server gives a mission itself.
 Of every folder of scripts that one of them names, the list has a checksum of the names in it
 (in capitals' order, small, a line each; no compiled file that has its source beside it).
 
@@ -38,6 +41,14 @@ hashed\tsha256 without the time stamp
 """
 IMPORT_NAME, IMPORT_FROM, WITH_ARGUMENT = 107, 108, 90
 OURS = {"App", "math", "nt", "string"}      # the runner has these itself (script_files.c)
+# and a mission's script is given these (MODULES in server_script_mission.c; NEEDED there too)
+GIVEN = {n.lower() for n in (
+    "MissionLib", "loadspacehelper", "bcdebug", "DynamicMusic", "Foundation", "LoadBridge", "UIHelpers",
+    "MainMenu", "MainMenu.mainmenu", "Tactical", "Tactical.Interface",
+    "Tactical.Interface.ShieldPercentages", "AI", "AI.Compound", "AI.Compound.StarbaseAttack",
+    "AI.Compound.BasicAttack", "AI.Preprocessors", "Multiplayer.MissionMenusShared",
+    "Multiplayer.MultiplayerMenus")}
+NEEDED = ("Multiplayer.MissionShared", "Multiplayer.SpeciesToShip", "Multiplayer.Modifier")
 
 
 def digest(path, data):
@@ -125,7 +136,7 @@ def used(game, path, wanted):
     return data if same else None
 
 
-def reached(files, game, start):
+def reached(files, game, start, given=()):
     """{path: (bytes, where from)} of the scripts named and all they import, the folders
     they name, and the sources the game has not used yet: of those named, and of the rest."""
     found, todo, seen, unused, named = {}, [], set(), [], set()
@@ -137,7 +148,7 @@ def reached(files, game, start):
     wanted, late = {name.lower() for name in todo}, []
     while todo:
         name = todo.pop()
-        if name.lower() in seen or name.split(".")[0] in OURS or not re.fullmatch(
+        if name.lower() in seen or name.lower() in given or name.split(".")[0] in OURS or not re.fullmatch(
                 r"[\w -]+(\.[\w -]+)*", name, re.A):
             continue
         seen.add(name.lower())
@@ -192,6 +203,12 @@ def write_list(path, mods):
 def add(a):
     files = in_archive(a.archive)
     found, named, unused, late = reached(files, a.game, a.start or ["Effects", "Tactical.Projectiles"])
+    for mission in a.mission or []:
+        more = reached(files, a.game, [mission, mission + "Menus", *NEEDED], GIVEN)
+        found.update(more[0])
+        named |= more[1]
+        unused += [p for p in more[2] if p not in unused]
+        late += [p for p in more[3] if p not in late]
     if unused:
         sys.exit("The game has not used these in " + a.game + " yet, so what it makes of them "
                  "is not known:\n  " + "\n  ".join(sorted(unused)))
@@ -267,6 +284,7 @@ def main():
     parser.add_argument("--archive")
     parser.add_argument("--game", metavar="INSTALL")
     parser.add_argument("--start", action="append", metavar="MODULE")
+    parser.add_argument("--mission", action="append", metavar="MODULE")
     a = parser.parse_args()
     if a.check:
         return check(a)

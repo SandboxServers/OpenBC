@@ -431,8 +431,9 @@ TEST(a_players_own_copy_is_dropped_and_told_to_nobody)
 
 /* What a stock client says of a ship or of one of its systems, from its first byte on, and
  * where in it the number of that stands. The first are recorded in games on the original's
- * server, the number replaced; the rest have the shape of an event, which the
- * game writes for all of them alike, and no stock client was seen to send them. */
+ * server, the number replaced. No game was seen to send one of the others in 518 recorded
+ * games there: 0x29 and 0x14 are as that server itself sends them, and the rest have only the
+ * shape of an event, which the game writes for all of them alike: unproven. */
 static const struct { const char *hex; int at; } SAID[] = {
     { "0728810000d80080000000000003000040ffff034000b19d14", 13 },     /* fires a phaser */
     { "0801010000da0080000000000003000040", 13 },                     /* stops it */
@@ -442,15 +443,15 @@ static const struct { const char *hex; int at; } SAID[] = {
     { "1b05010000fe008000080000400800004001", 13 },                   /* torpedo type */
     { "190b0000400201007f00ffff034000b19d14", 1 },                    /* torpedo */
     { "1a06000040020a7e0203ffff0340", 1 },                            /* pulse */
-    /* not recorded */
+    /* unproven */
     { "090c010000db0080000000000003000040ffff0340", 13 },            /* stops firing at */
     { "0b01010000000000000000000003000040", 13 },                    /* repair list */
     { "0c01010000000000000000000003000040", 13 },                    /* client's event */
     { "0e01010000e30080000000000003000040", 13 },                    /* cloaks */
     { "0f01010000e50080000000000003000040", 13 },                    /* decloaks */
     { "102a810000ed008000000000000300004000" "0000000000000000000000000000a040", 13 },
-    { "2903000040", 1 },                                             /* blows up */
-    { "1403000040", 1 },                                             /* is gone */
+    { "2903000040", 1 },                          /* blows up: that server's own shape */
+    { "1403000040", 1 },                          /* is gone: likewise */
 };
 
 static int bytes_of(const char *hex, u8 *out)

@@ -72,7 +72,7 @@ SCRIPT_SRC   := $(wildcard src/server/script/*.c)
 SERVER_SRC   := src/server/main.c src/server/server_state.c \
                 src/server/server_send.c src/server/server_handshake.c \
                 src/server/server_dispatch.c src/server/server_stats.c \
-                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c \
+                src/server/server_track.c src/server/server_door.c src/server/server_updates.c src/server/server_ships.c src/server/server_gunnery.c src/server/server_lab.c src/server/server_console.c src/server/server_tel.c src/server/server_mode.c src/server/server_captains.c src/server/server_scripts.c src/server/server_admin.c src/server/server_rcon.c src/server/server_random.c src/server/server_rotation.c src/server/shot_record.c src/server/server_script_game.c \ src/server/server_script_mission.c
                 $(MODULE_LOADER_SRC) $(SCRIPT_SRC)
 
 BOT_LIB_SRC  := src/bot/bot_client.c src/bot/bot_ship.c src/bot/bot_mind.c src/bot/bot_orders.c src/bot/bot_warp.c
@@ -350,6 +350,11 @@ $(BUILD)/tests/test_telemetry_ticks$(EXE) $(BUILD)/tests/test_stock_wire$(EXE): 
 $(BUILD)/tests/test_script_game$(EXE): tests/test_script_game.c tests/script_compiler.c tests/script_compiler.h src/server/server_script_game.c $(LIB_OBJ) $(filter-out %/main.o %/server_script_game.o,$(SERVER_OBJ))
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_game.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+# The same for a mission's.
+$(BUILD)/tests/test_script_mission$(EXE): tests/test_script_mission.c tests/script_compiler.c tests/script_compiler.h src/server/server_script_mission.c $(LIB_OBJ) $(filter-out %/main.o %/server_script_mission.o,$(SERVER_OBJ))
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
 # The script runner stands by itself.
 $(BUILD)/tests/test_script$(EXE): tests/test_script.c tests/script_compiler.c tests/script_compiler.h tests/script_maker.c tests/script_maker.h $(SCRIPT_OBJ)

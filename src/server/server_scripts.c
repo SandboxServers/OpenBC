@@ -50,7 +50,8 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
     /* Loaded and tried now, while what they ask for is still read and checked. */
     py_host host = { 0 };
     script_files_host(g_files, &host);
-    const bool runs = bc_script_game_start(&host, why, room);
+    const bool runs = bc_script_game_start(&host, why, room) &&
+                      bc_script_mission_start(&host, why, room);
     const char *wrong = script_files_fix(g_files);
     if (wrong) snprintf(why, room, "%s", wrong);
     if (wrong || !runs) {
@@ -76,7 +77,8 @@ bool bc_scripts_open(const char *game, const char *list, bool any, char *why, si
 
 void bc_scripts_close(void)
 {
-    bc_script_game_stop();                      /* it reads through the files */
+    bc_script_mission_stop();                   /* they read through the files */
+    bc_script_game_stop();
     script_files_close(g_files);
     g_files = NULL;
 }
