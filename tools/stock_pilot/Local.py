@@ -837,6 +837,9 @@ FACTS = (
                     "ArcWidthAngleMax ArcHeightAngleMin ArcHeightAngleMax"),
     ("TorpedoTube", "MaxReady ReloadDelay ImmediateDelay"),
     ("CloakingSubsystem", "CloakTime ShieldDelay"),
+    ("EnergyWeapon", "MaxCharge MaxDamage MaxDamageDistance MinFiringCharge "
+                     "NormalDischargeRate RechargeRate"),
+    ("Weapon", "DamageRadiusFactor"),
     ("WeaponSystem", "NumFiringChains"),
 )
 
@@ -875,6 +878,18 @@ def PartFacts(iShip, pShip, pPart, sPart):
                 continue
             dSaid[sName] = 1
             lSaid.append("%s=%s" % (sName, Said(getattr(pAs, "Get" + sName)())))
+    for sClass, sNames in (("PhaserBank", "OrientationForward OrientationUp"),
+                           ("PulseWeapon", "OrientationForward OrientationUp"),
+                           ("TractorBeamProjector", "OrientationForward OrientationUp"),
+                           ("TorpedoTube", "Direction Right")):
+        pAs = getattr(App, sClass + "_Cast")(pPart)
+        if pAs is None or App.IsNull(pAs):
+            continue
+        lSaid.append("is=" + sClass)
+        for sName in string.split(sNames):
+            if hasattr(pAs, "Get" + sName):
+                v = getattr(pAs, "Get" + sName)()
+                lSaid.append("%s=%.5g %.5g %.5g" % (sName, v.x, v.y, v.z))
     pTorps = App.TorpedoSystem_Cast(pPart)
     if pTorps is not None and not App.IsNull(pTorps):
         for i in range(pTorps.GetNumAmmoTypes()):

@@ -21601,5 +21601,36 @@
     "Alpha"
    ]
   }
+ ],
+ "stockships": [
+  {
+   "version": 1,
+   "about": "The original's host without a mod builds ship numbers 1 to 16 and logs what it holds of each (survey=8): the control for modships. Not graded.",
+   "setup": {
+    "mission": "Mission1",
+    "map": 3,
+    "Alpha": {
+     "ship": 5,
+     "at": "0 0 0",
+     "team": 0
+    },
+    "limits": {
+     "survey": "8",
+     "ships": "16"
+    }
+   },
+   "steps": [
+    {
+     "do": "wait",
+     "watch": 100,
+     "answer": "waited",
+     "look": "",
+     "events": []
+    }
+   ],
+   "players": [
+    "Alpha"
+   ]
+  }
  ]
 }
