@@ -558,6 +558,7 @@ def Pilot():
         Told()
         Dialog()
         DockWatch()
+        FileErrors()
         Nones()
         Clock()
     except:
@@ -1720,6 +1721,36 @@ def DockWatch():
         Log("dockmark", "shown", sShown, "done", iDone)
 
 
+# What the round's countdown calls, counted: every tick written down, with whether the
+# clock's pane was there and whether the game's own handler failed. The failure is
+# caught here, so that the game stands to be read and not at its error console.
+g_fTickOld = None
+
+
+def CountTick(pObject, pEvent):
+    import Multiplayer.MissionMenusShared
+    iPane = Multiplayer.MissionMenusShared.g_pEndTimePane is not None
+    try:
+        g_fTickOld(pObject, pEvent)
+        Log("tick", "pane", iPane, "fine")
+    except:
+        import sys
+        Log("tick", "pane", iPane, "error", "%s" % sys.exc_info()[1])
+
+
+# What a player's file of ours caught (see client_fix.c), once each.
+g_iFileErrors = 0
+
+
+def FileErrors():
+    global g_iFileErrors
+    import sys
+    lErrors = sys.__dict__.get("OpenBC_errors", [])
+    while g_iFileErrors < len(lErrors):
+        Log("fileerror", lErrors[g_iFileErrors])
+        g_iFileErrors = g_iFileErrors + 1
+
+
 def Act(pShip, sWhat, lArgs):
     global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
     if sWhat == "tomenu":               # out of the server, to stay out
@@ -1761,6 +1792,22 @@ def Act(pShip, sWhat, lArgs):
         except:
             import sys
             Log("latetick", "error", "%s" % sys.exc_info()[1])
+        return "done"
+    if sWhat == "countticks":
+        global g_fTickOld
+        import Multiplayer.MissionShared
+        g_fTickOld = Multiplayer.MissionShared.UpdateTimeLeftHandler
+        Multiplayer.MissionShared.UpdateTimeLeftHandler = CountTick
+        return "done"
+    if sWhat == "tomenuslow":           # leaving, held for two seconds inside the leaving
+        import Multiplayer.MultiplayerMenus
+        import time
+        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
+        fEnd = time.time() + 2.0
+        while time.time() < fEnd:
+            pass
+        g_iJoin = 100
+        Log("left", "held")
         return "done"
     if sWhat == "alive":              # answered only by a game that still runs
         return "done"
