@@ -22,6 +22,43 @@ void pyi_work(py_vm *vm, size_t bytes)
     vm->steps += (u32)steps;
 }
 
+/* Most blocks are small and are given back at once. They go round among ourselves, as asking
+ * the system for each takes longer than the step it is for. Not where a tool looks for memory
+ * that is used after it was given back: it would see none of ours. */
+#ifdef __has_feature
+#if __has_feature(address_sanitizer)
+#define NO_PILES
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__) || defined(NO_PILES)
+#define PILED 0
+#else
+#define PILED 256
+#endif
+#define MOST_PILED (4u * 1024 * 1024)           /* or a script could take its memory once for each size */
+
+static void *get(py_vm *vm, size_t size)
+{
+    if (size > PILED) return malloc(size);
+    const size_t k = size ? (size + 15) / 16 : 1;
+    void *p = vm->pile[k];
+    if (!p) return malloc(k * 16);
+    memcpy(&vm->pile[k], p, sizeof(void *));
+    vm->piled -= k * 16;
+    return p;
+}
+
+void pyi_drop(py_vm *vm, void *p, size_t had)
+{
+    if (!p) return;
+    vm->bytes -= had;
+    const size_t k = had ? (had + 15) / 16 : 1;
+    if (had > PILED || vm->piled + k * 16 > MOST_PILED) { free(p); return; }
+    vm->piled += k * 16;
+    memcpy(p, &vm->pile[k], sizeof(void *));
+    vm->pile[k] = p;
+}
+
 void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
 {
     /* Asking for it costs more than filling it, and a big block is new to the system too:
@@ -29,10 +66,13 @@ void *pyi_mem(py_vm *vm, void *p, size_t had, size_t want)
     pyi_work(vm, 256 + (want > 4096 ? want * 10 : want));
     if (vm->inside && want > had && vm->bytes + (want - had) > vm->host.memory)
         pyi_stop(vm, "stopped: the scripts use too much memory");
-    void *q = realloc(p, want ? want : 1);
+    void *q = get(vm, want);
     if (!q) pyi_stop(vm, "stopped: no memory left");
     vm->bytes += want;
-    vm->bytes -= had;
+    if (p) {
+        memcpy(q, p, had < want ? had : want);
+        pyi_drop(vm, p, had);
+    }
     return q;
 }
 
@@ -69,16 +109,13 @@ static void free_obj(py_vm *vm, py_obj *o)
 {
     if (o->kind == PY_TUPLE || o->kind == PY_LIST) {
         py_seq *q = (py_seq *)o;
-        vm->bytes -= (size_t)q->cap * sizeof(py_val);
-        free(q->v);
+        pyi_drop(vm, q->v, (size_t)q->cap * sizeof(py_val));
     } else if (o->kind == PY_DICT) {
         py_dict *d = (py_dict *)o;
-        vm->bytes -= (size_t)d->cap * sizeof(py_entry) + d->slots * sizeof(i32);
-        free(d->e);
-        free(d->slot);
+        pyi_drop(vm, d->e, (size_t)d->cap * sizeof(py_entry));
+        pyi_drop(vm, d->slot, d->slots * sizeof(i32));
     }
-    vm->bytes -= size_of(o);
-    free(o);
+    pyi_drop(vm, o, size_of(o));
 }
 
 /* --- strings, tuples, lists --- */
@@ -368,7 +405,7 @@ void py_hold(py_vm *vm, py_val value) { grey_val(vm, value); }
 
 void pyi_collect(py_vm *vm, py_val result)
 {
-    if (vm->bytes < vm->collect_at) return;
+    if (vm->bytes < vm->collect_at || (vm->later && vm->bytes < vm->host.memory / 2)) return;
     grey(vm, &vm->modules->h);
     grey(vm, &vm->builtins->h);
     grey(vm, &vm->kept->h);
@@ -432,8 +469,7 @@ void py_settle(py_vm *vm)
 void pyi_free_files(py_vm *vm)
 {
     for (int i = 0; i < 2; i++) { free(vm->file[i]); vm->file[i] = NULL; }
-    free(vm->scratch);
-    vm->bytes -= vm->scratch_size;
+    pyi_drop(vm, vm->scratch, vm->scratch_size);
     vm->scratch = NULL;
     vm->scratch_size = 0;
 }
@@ -452,6 +488,13 @@ void pyi_free_all(py_vm *vm)
         free_obj(vm, o);
     }
     free(vm->grey);
+    for (size_t k = 0; k < sizeof(vm->pile) / sizeof(vm->pile[0]); k++) {
+        while (vm->pile[k]) {
+            void *p = vm->pile[k];
+            memcpy(&vm->pile[k], p, sizeof(void *));
+            free(p);
+        }
+    }
 }
 
 /* --- comparing and showing --- */

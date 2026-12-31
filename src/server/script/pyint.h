@@ -45,6 +45,9 @@ struct py_vm {
     py_obj **grey;                              /* to be looked at while marking */
     int greys, grey_cap;
     size_t bytes, collect_at;
+    bool later;                                 /* no tidying up now, see py_tidy_later() */
+    void *pile[17];                             /* small blocks given back, by their size in 16 bytes */
+    size_t piled;                               /* bytes in them, which are not in `bytes` */
     u32 steps, step_limit, serial;
     py_dict *modules, *builtins, *kept;
     py_val *stack;
@@ -87,6 +90,7 @@ __attribute__((noreturn))
 void       pyi_stop(py_vm *vm, const char *why);
 void       pyi_work(py_vm *vm, size_t bytes);   /* done within one step: 64 of them are a step */
 void      *pyi_mem(py_vm *vm, void *p, size_t had, size_t want);
+void       pyi_drop(py_vm *vm, void *p, size_t had);    /* one of pyi_mem()'s */
 void      *pyi_new(py_vm *vm, py_kind kind, size_t size);
 py_string *pyi_str(py_vm *vm, const char *s, size_t len);
 py_seq    *pyi_seq(py_vm *vm, py_kind kind, const py_val *v, int n);

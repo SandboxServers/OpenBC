@@ -32,6 +32,7 @@
  * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
 #define CLOCK_STEPS  500000u                        /* what its own clocks start: a wave with all its orders */
+#define DEAR_STEPS 20000u           /* what the clocks took: the rest of such a tick is kept short */
 #define HITS_STEPS   200000u
 #define ORDERS_STEPS 100000u                        /* no further ship's orders are asked after these */
 #define BEGIN_STEPS  4000000u
@@ -81,6 +82,7 @@ static struct {
     int created_count;
 
     f32 began, ticked;
+    bool put_off;                               /* the last tick did much and left the rest for this one */
     struct { f32 used, at; } asks[BC_MAX_PLAYERS];
     u32 tick_steps;
     bool full_said, refused_said, call_said, asks_said;
@@ -1082,26 +1084,40 @@ void bc_script_mission_tick(void)
 {
     if (!g_m.begun) return;
     g_m.tick_steps = 0;
+    u32 clocks = 0;
+    py_tidy_later(g_m.vm, true);                /* once a tick is enough, and not in one that did much */
     if (!g_game_ended) {                            /* the round is over: nothing more comes */
         /* No player can hurry these, and they come once in a while: a budget of their own, that
          * takes nothing from what the hits of this tick have. */
         py_budget(g_m.vm, CLOCK_STEPS);
         ring_timers(false);
         py_budget(g_m.vm, CALL_STEPS);
+        clocks = g_m.tick_steps;
         g_m.tick_steps = g_m.tick_steps > CLOCK_STEPS ? g_m.tick_steps - CLOCK_STEPS : 0;
     }
-    for (int i = 0; i < MANY_SHIPS; i++) {
+    const u32 before = g_m.tick_steps;
+    /* One a tick, the one that has waited longest: much hangs on each. Not in one that has the
+     * orders of the last to see to. */
+    bc_script_ship_t *gone = NULL;
+    for (int i = 0; i < MANY_SHIPS && !g_m.put_off; i++) {
         bc_script_ship_t *s = &g_script_ships[i];
-        if (s->state != BURNING || s->burnt > g_game_time) continue;
-        const i32 id = s->id;
+        if (s->state == BURNING && s->burnt <= g_game_time && (!gone || s->burnt < gone->burnt)) gone = s;
+    }
+    if (gone) {
+        const i32 id = gone->id;
         happens("ET_OBJECT_DESTROYED", about(id));
-        if (s->state == BURNING && s->id == id) lets_go(s);         /* or it is another's now */
+        if (gone->state == BURNING && gone->id == id) lets_go(gone);        /* or it is another's now */
     }
     bc_script_parts_look(g_m.vm);
     bc_script_torpedoes_look(g_m.vm);
     bc_script_natives_look(g_m.vm);
     bc_script_events_tick();
     after_a_call();
+    /* A wave has come, say, or a ship is gone: the orders get the time of both next tick. Never
+     * twice in a row, or a mission that always does much would leave its ships without any. */
+    g_m.put_off = !g_m.put_off && (gone || clocks + (g_m.tick_steps - before) > DEAR_STEPS);
+    if (g_m.put_off) return;
+    py_tidy_later(g_m.vm, false);
     /* Then the ships' orders, which have a time of their own; what they cause is told at once. */
     const f32 dt = g_m.ticked > 0.0f ? g_game_time - g_m.ticked : 0.0f;
     g_m.ticked = g_game_time;

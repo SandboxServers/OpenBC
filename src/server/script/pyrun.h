@@ -80,6 +80,9 @@ void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
 void py_watch(py_vm *vm, void (*holds)(py_vm *vm), void (*gone)(py_val v));
 void py_hold(py_vm *vm, py_val value);
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
+/* While it is on nothing is tidied up, unless half the memory is taken: for who has done much
+ * already and wants the rest done another time. */
+void py_tidy_later(py_vm *vm, bool on);
 void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
 const char *py_error(const py_vm *vm);
 size_t py_memory(const py_vm *vm);

@@ -752,6 +752,31 @@ TEST(its_waves_come_when_it_says)
     ASSERT(g_peers.more_ships <= 4);
 }
 
+/* A whole wave shot down at once does not take one tick for all that hangs on it */
+TEST(wrecks_go_one_a_tick)
+{
+    ASSERT(round_begins(WAVES));
+    gets_ship(1);
+    time_goes(5.5f);
+    shoot_down(FIRST, 1, 1e7f);
+    shoot_down(FIRST + 1, 1, 1e7f);
+    for (int i = 0; i < BC_SCRIPT_SHIPS; i++)          /* both have burned out at the same time */
+        if (g_script_ships[i].state == BURNING) g_script_ships[i].burnt = g_game_time + 2.0f;
+    int had = 2, most = 0, last = -9;
+    for (int tick = 0; tick < 300 && had; tick++) {
+        time_goes(0.05f);
+        int now = 0;
+        for (int i = 0; i < BC_SCRIPT_SHIPS; i++) now += g_script_ships[i].state == BURNING;
+        if (had - now > most) most = had - now;
+        if (now < had) {
+            ASSERT(tick - last > 1);            /* the ships' orders have a tick between them */
+            last = tick;
+        }
+        had = now;
+    }
+    ASSERT(had == 0 && most == 1);
+}
+
 TEST(who_joins_is_told_what_the_script_says)
 {
     ASSERT(round_begins(WAVES));
@@ -1559,6 +1584,7 @@ TEST_MAIN_BEGIN()
     RUN(trying_it_out_makes_nothing);
     RUN(its_starbase_stands_where_the_script_puts_it);
     RUN(its_waves_come_when_it_says);
+    RUN(wrecks_go_one_a_tick);
     RUN(who_joins_is_told_what_the_script_says);
     RUN(a_kill_is_counted_by_the_script_alone);
     RUN(the_round_is_over_when_the_script_says_so);
