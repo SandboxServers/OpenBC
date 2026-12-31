@@ -1340,3 +1340,16 @@ The other repair is about names. Join on the original while somebody is in warp,
 > Dropping your shields beside a dying starbase is a bad idea on both servers: at 230 units, about a third of the hull is left. But in 2 of 8 flights on the original, the shields took the blast although they'd been switched off. We don't know why.
 
 > The stations were put there for the flights, on both servers. They don't fire back yet, and only two kinds have been blown up so far. One last change to the names, for a seat that somebody else takes, is covered by a test but hasn't been flown.
+
+## pr 283 | merged | 2026-12-31T10:03Z | Lost, not beaten
+= If your own game loses your ship at the end of a warp, that's a death only if somebody had hit you in the 30 seconds before.
+
+We've told you about the ship that isn't anywhere: now and then, your game comes out of warp and no longer knows where it put you. It's a fault of the original. Our server tells you what to do, and gives you a new ship if yours is still nowhere after 20 seconds.
+
+But it was a harsh judge. One scratch from half an hour ago, and losing your ship to a navigation error went down as a defeat. That's not how anyone would tell the story in the bar afterwards.
+
+Now only a hit in the last 30 seconds counts. If you were in a fight, it's still a loss, so nobody gets out of a kill by jumping to warp. If you weren't, it costs you nothing.
+
+> We counted how often it happens: in 6 of 171 warps, in three runs of 70 minutes with original games on our server. Under the old rule, all six were deaths. Under the new one, three would be. The new rule has a test, but it hasn't been flown yet.
+
+> We still don't know why it happens as often as that. We're looking.

@@ -414,6 +414,8 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
 
     g_damage_ledger[target_slot][attacker_slot].shield_damage += shield_damage;
     g_damage_ledger[target_slot][attacker_slot].hull_damage += hull_damage;
+    if (target_slot < BC_MAX_PLAYERS && attacker_slot != target_slot)
+        g_last_hit_time[target_slot] = g_game_time;
 }
 
 /* What a torpedo does whose player has left, kept under their number as what they did
@@ -428,6 +430,7 @@ static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hul
         hull = -hull;
     }
     g_gone_damage[target_slot][number] += shields + hull;
+    if (target_slot < BC_MAX_PLAYERS) g_last_hit_time[target_slot] = g_game_time;
 }
 
 static bool end_held_back(int slot, i32 reason);
@@ -2482,6 +2485,7 @@ static void scuttle(int slot)
 #define NO_PLACE_SEC    3.0f    /* without one whole position that is a number */
 #define NO_PLACE_COUNT  3       /* and so many that were not; one comes each second */
 #define NO_PLACE_WAIT   20.0f   /* from the telling to the taking */
+#define NO_PLACE_FIGHT_SEC 30.0f  /* a hit this shortly before it counts */
 
 /* Whether anybody else has hurt this ship, who has left included. */
 static bool anybody_hit(int slot)
@@ -2550,10 +2554,12 @@ static void lost_its_place(int slot, bool is_number)
     if (g_game_time - g_no_place[slot].since < NO_PLACE_WAIT) return;
     g_no_place[slot].count = 0;
 
-    /* Who was hit is beaten as by the usual rule, so this dodges no loss. */
-    const bool hit = anybody_hit(slot);
+    /* Who was in a fight is beaten as by the usual rule, so this dodges no loss. A hit
+     * long before the warp is no fight left: the warp's end loses the place by itself. */
+    const bool hit = anybody_hit(slot) &&
+                     g_no_place[slot].since - g_last_hit_time[slot] <= NO_PLACE_FIGHT_SEC;
     LOG_WARN("game", "slot=%d %s: the ship is still nowhere and is taken (%s)", slot,
-             peer_name(slot), hit ? "counts, it had been hit" : "counts for nobody");
+             peer_name(slot), hit ? "counts, it had just been hit" : "counts for nobody");
     g_uncounted_loss = !hit;
     scuttle(slot);
     g_uncounted_loss = false;
