@@ -117,7 +117,6 @@ static bool asks_round(const player_t *p, int round)
 
 static u8 text[BC_CLIENT_FIX_MAX], both[BC_CLIENT_FIX_MAX];
 static int text_len, both_len;
-#define V2_LENGTH   2555        /* of the file version 2, which players have */
 #define V2_HASH     0x3D1E6D2Cu
 static bc_test_server_t srv;
 static player_t p;
@@ -275,14 +274,54 @@ TEST(the_clock_part_is_offered_with_the_torpedo_fix)
     leave_server(&p);
 }
 
-/* Byte for byte what players already have: nobody with it is asked again. */
-TEST(the_torpedo_fix_alone_is_version_2)
+/* Every text there is has its hash in the list: who holds an older one is then known
+ * and told to restart. A changed text fails here: add its hash to
+ * bc_client_fix_earlier() and keep the old ones. */
+TEST(every_text_ever_sent_is_listed)
 {
-    ASSERT(text_len == V2_LENGTH);
-    ASSERT(file_hash(text, (size_t)text_len) == V2_HASH);
+    static u8 all[BC_CLIENT_FIX_MAX + 1];
+    for (u32 v = BC_FIX_TORPEDO; v <= BC_FIX_ALL; v += 2) {
+        const int len = bc_client_fix_text(v, all, BC_CLIENT_FIX_MAX);
+        ASSERT(len > 0);
+        const u32 hash = file_hash(all, (size_t)len);
+        if (bc_client_fix_earlier(hash) != v)
+            fprintf(stderr, "parts %u: list { 0x%08Xu, %u }\n", (unsigned)v,
+                    (unsigned)hash, (unsigned)v);
+        ASSERT_EQ(bc_client_fix_earlier(hash), v);
+        /* whatever a server asks for, leaving no longer stops the game */
+        all[len] = '\0';
+        ASSERT(strstr((const char *)all, "def Terminate(pMission"));
+        ASSERT(strstr((const char *)all, "def UpdateTimeLeftDisplay("));
+    }
+    ASSERT_EQ(bc_client_fix_earlier(V2_HASH), BC_FIX_TORPEDO);  /* what players have */
+    ASSERT_EQ(bc_client_fix_earlier(0x12345678u), 0);
     ASSERT(both_len > text_len && both_len < BC_CLIENT_FIX_MAX);
-    static u8 all[BC_CLIENT_FIX_MAX];
-    ASSERT(bc_client_fix_text(BC_FIX_ALL, all, (int)sizeof(all)) > both_len);
+}
+
+/* The part for the server's own stations: its own systems and no others, and a game
+ * that already holds it is not offered a file again. */
+TEST(a_game_with_the_stations_part_is_known)
+{
+    static u8 with[BC_CLIENT_FIX_MAX + 1];
+    const int len = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_STATIONS, with,
+                                       BC_CLIENT_FIX_MAX);
+    ASSERT(len > text_len);
+    with[len] = '\0';
+    ASSERT(strstr((const char *)with, "(\"Starbase12\", \"Starbase\", \"Starbase12\")"));
+    ASSERT(strstr((const char *)with, "(\"Vesuvi\", \"Vesuvi\", \"Vesuvi6\")"));
+    ASSERT(!strstr((const char *)with, "Alioth"));
+    char asked[32];
+    snprintf(asked, sizeof(asked), "if iSpecies == %d:", BC_STATIONS_SYSTEM);
+    ASSERT(strstr((const char *)with, asked));
+    ASSERT(bc_client_fix_text(BC_FIX_ALL, with, BC_CLIENT_FIX_MAX) > len);
+    const int again = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_STATIONS, with,
+                                         BC_CLIENT_FIX_MAX);
+    ASSERT(join(&p, "Ivy", htonl(0x0A00000A)));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    answer(&p, true, file_hash(with, (size_t)again));
+    ASSERT(next(&p, "Ivy", 3000));
+    ASSERT(asks_round(&p, 0));          /* it holds the torpedo fix: nothing is offered */
+    leave_server(&p);
 }
 
 TEST(off_by_default)
@@ -344,7 +383,8 @@ int main(void)
     g_test_server_args[1] = "--torpedo-fix";
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_offered_once();
-    run_test_the_torpedo_fix_alone_is_version_2();
+    run_test_every_text_ever_sent_is_listed();
+    run_test_a_game_with_the_stations_part_is_known();
     run_test_present_or_old();
     if (getenv("OPENBC_SLOW_TESTS")) run_test_unanswered_box();
     test_server_stop(&srv);

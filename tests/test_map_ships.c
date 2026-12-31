@@ -116,6 +116,31 @@ TEST(a_map_has_room_for_64)
     }
 }
 
+/* The data of the two systems whose stations are the server's: every map and system,
+ * then those, fit, and the three stations are there under the game's names. */
+TEST(the_stations_systems_bring_their_three_stations)
+{
+    bool damaged = false;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 1, &damaged));
+    for (int system = 2; system <= 9; system++)
+        bc_world_add(&g_world, "data/vanilla-1.1", system, &damaged);
+    ASSERT(bc_world_add(&g_world, "data/vanilla-1.1", BC_SINGLE_SYSTEMS, &damaged));
+    const int before = g_world.ship_count;
+    ASSERT(bc_world_add(&g_world, "data/vanilla-1.1", BC_STATION_SYSTEMS, &damaged));
+    ASSERT_EQ_INT(before + 3, g_world.ship_count);
+    static const struct { const char *name, *place; int species; } want[] = {
+        { "Starbase 12", "Starbase12", 30 }, { "Facility", "Vesuvi6", 29 },
+        { "GekiStation", "Vesuvi5", 29 },
+    };
+    for (int i = 0; i < 3; i++) {
+        const bc_map_ship_t *s = &g_world.ships[before + i];
+        ASSERT(!strcmp(s->name, want[i].name) && s->species == want[i].species);
+        ASSERT(!strcmp(bc_world_place_name(&g_world, s->place), want[i].place));
+        ASSERT(s->fires == BC_FIRES_WHEN_SHOT_AT && s->new_round);
+    }
+    ASSERT(g_world.ships[before + 2].hull < 0.21f);
+}
+
 /* Two players in the first place; the map has one ship there and two in the second. */
 static bool two_players(const char *extra)
 {
@@ -518,6 +543,19 @@ TEST(nobody_is_told_of_aim_at_a_cloaked_ship)
     }
 }
 
+/* A script may reckon with numbers without end; nobody aims there. */
+TEST(nobody_aims_at_a_point_without_end)
+{
+    ASSERT(two_players(""));
+    bc_gunnery_t guns = {0};
+    static const f32 ODD[] = { INFINITY, NAN, 1e30f };
+    forget();
+    for (int i = 0; i < 3; i++)
+        bc_gunnery_aim(&guns, FIRST, g_peers.peers[1].ship.object_id, (bc_vec3_t){ 0.0f, ODD[i], 0.0f });
+    ASSERT_EQ_INT(0, guns.count);
+    ASSERT_EQ_INT(0, waits(2, BC_OP_START_FIRING, 0, NULL));
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -701,6 +739,7 @@ TEST(no_client_speaks_for_them)
 TEST_MAIN_BEGIN()
     RUN(a_ship_is_read_as_it_stands_or_the_map_is_refused);
     RUN(a_map_has_room_for_64);
+    RUN(the_stations_systems_bring_their_three_stations);
     RUN(each_is_in_its_own_place_with_numbers_of_its_own);
     RUN(who_joins_is_told_of_all_and_each_in_its_place);
     RUN(the_player_of_the_last_seat_is_told_another);
@@ -715,6 +754,7 @@ TEST_MAIN_BEGIN()
     RUN(a_stations_cannons_reach_as_far_as_their_pulse_lives);
     RUN(a_list_a_script_aims_fires_no_cannon);
     RUN(nobody_is_told_of_aim_at_a_cloaked_ship);
+    RUN(nobody_aims_at_a_point_without_end);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);

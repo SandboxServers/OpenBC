@@ -4,10 +4,10 @@
 
 /* Python 1.5, the game's: no nested scopes, no "+=". A line each, LF ends: the game
  * reads it as text on any system. */
-/* The torpedo fix alone is byte for byte what version 2 was: who has it is not asked
- * again where only that is offered. */
+/* Where only the torpedo fix is offered, the file has its own head; every file has the
+ * cure for leaving. What earlier files held is in bc_client_fix_earlier(). */
 static const char *const header_v2[] = {
-    "# OpenBC torpedo fix, version 2",
+    "# OpenBC torpedo fix",
     "#",
     "# What it is: the game loses a little of Python's None for every torpedo and",
     "# pulse bolt it sees, and after a long multiplayer battle it crashes. This file",
@@ -98,6 +98,62 @@ static const char *const torpedo[] = {
     "    pass",
 };
 
+/* In every file, whatever the server asked for: it mends a fault of the game that can
+ * stop a player's game, and changes nothing else. */
+static const char *const leaving[] = {
+    "",
+    "# What a part here fails at is kept in sys.OpenBC_errors, and the game goes on:",
+    "# no fault of this file is to stop it.",
+    "def _Note(sWhere):",
+    "    try:",
+    "        import sys",
+    "        if not sys.__dict__.has_key(\"OpenBC_errors\"):",
+    "            sys.OpenBC_errors = []",
+    "        if len(sys.OpenBC_errors) < 20:",
+    "            sys.OpenBC_errors.append(\"%s: %s %s\" % (sWhere, sys.exc_info()[0],",
+    "                                                  sys.exc_info()[1]))",
+    "    except:",
+    "        pass",
+    "",
+    "import sys",
+    "sys.OpenBC_note = _Note",
+    "",
+    "# Leaving a server. The game leaves the countdown of the round running when you",
+    "# leave a game that has a time limit, and a game in a window can stop at an",
+    "# error console over it. The countdown is stopped, and a clock that is gone is",
+    "# not written to.",
+    "_sStop = \"\"\"",
+    "def Terminate(pMission, fOld = Terminate):",
+    "    try:",
+    "        if g_idTimeLeftTimer:",
+    "            App.g_kRealtimeTimerManager.DeleteTimer(g_idTimeLeftTimer)",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"leaving\")",
+    "    return fOld(pMission)",
+    "\"\"\"",
+    "",
+    "_sGone = \"\"\"",
+    "def UpdateTimeLeftDisplay(pTimePane = None, bLayout = 0, fOld = UpdateTimeLeftDisplay):",
+    "    if pTimePane is None and g_pEndTimePane is None:",
+    "        return None",
+    "    return fOld(pTimePane, bLayout)",
+    "\"\"\"",
+    "",
+    "for sModule, sCode in ((\"Multiplayer.MissionShared\", _sStop),",
+    "                       (\"Multiplayer.MissionMenusShared\", _sGone)):",
+    "    try:",
+    "        import sys",
+    "        __import__(sModule)",
+    "        dModule = sys.modules[sModule].__dict__",
+    "        if not dModule.has_key(\"OpenBC_leaving\"):",
+    "            exec sCode in dModule",
+    "            dModule[\"OpenBC_leaving\"] = 1",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"leaving\")",
+};
+
 static const char *const clock[] = {
     "",
     "# The clock. The game starts another countdown of the round's time at every",
@@ -108,27 +164,40 @@ static const char *const clock[] = {
     "# built anew, the clock they made last is removed.",
     "_sClock = \"\"\"",
     "def CreateTimeLeftTimer(iTimeLeft, fOld = CreateTimeLeftTimer):",
-    "    import sys",
-    "    import MissionLib",
-    "    idLast = sys.__dict__.get(\"OpenBC_countdown\")",
-    "    if idLast:",
-    "        App.g_kRealtimeTimerManager.DeleteTimer(idLast)",
-    "    pMission = MissionLib.GetMission()",
-    "    if pMission:",
-    "        for i in range(32):",
-    "            pMission.RemoveHandlerForInstance(ET_UPDATE_TIME_LEFT,",
-    "                                              __name__ + \".UpdateTimeLeftHandler\")",
+    "    try:",
+    "        import sys",
+    "        import MissionLib",
+    "        idLast = sys.__dict__.get(\"OpenBC_countdown\")",
+    "        if idLast:",
+    "            App.g_kRealtimeTimerManager.DeleteTimer(idLast)",
+    "        pMission = MissionLib.GetMission()",
+    "        if pMission:",
+    "            for i in range(32):",
+    "                pMission.RemoveHandlerForInstance(ET_UPDATE_TIME_LEFT,",
+    "                                                  __name__ + \".UpdateTimeLeftHandler\")",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"clock\")",
     "    fOld(iTimeLeft)",
-    "    sys.OpenBC_countdown = g_idTimeLeftTimer",
+    "    try:",
+    "        import sys",
+    "        sys.OpenBC_countdown = g_idTimeLeftTimer",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"clock\")",
     "\"\"\"",
     "",
     "_sClockPane = \"\"\"",
     "OpenBC_fOldEndWindow = BuildEndWindow",
     "def BuildEndWindow(*lArgs):",
     "    global g_pEndTimePane",
-    "    if g_pEndTimePane:",
-    "        App.TopWindow_GetTopWindow().DeleteChild(g_pEndTimePane)",
-    "        g_pEndTimePane = None",
+    "    try:",
+    "        if g_pEndTimePane:",
+    "            App.TopWindow_GetTopWindow().DeleteChild(g_pEndTimePane)",
+    "            g_pEndTimePane = None",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"clock\")",
     "    return apply(OpenBC_fOldEndWindow, lArgs)",
     "\"\"\"",
     "",
@@ -143,7 +212,8 @@ static const char *const clock[] = {
     "            exec sCode in dModule",
     "            dModule[sMark] = 1",
     "    except:",
-    "        pass",
+    "        import sys",
+    "        sys.OpenBC_note(\"clock\")",
 };
 
 static const char *const systems[] = {
@@ -172,7 +242,8 @@ static const char *const systems[] = {
     "                    pModule = __import__(\"Systems.\" + sSystem + \".\" + sMenu)",
     "                    pModule.CreateMenus().InitializeAllSets()",
     "            except:",
-    "                pass",
+    "                import sys",
+    "                sys.OpenBC_note(\"systems\")",
     "    return fOld(iSpecies)",
     "\"\"\"",
     "",
@@ -184,7 +255,8 @@ static const char *const systems[] = {
     "        exec _sSystems in dModule",
     "        dModule[\"OpenBC_systems\"] = 1",
     "except:",
-    "    pass",
+    "    import sys",
+    "    sys.OpenBC_note(\"systems\")",
 };
 
 /* Adds the lines to buf at `at`, -1 when they do not fit */
@@ -202,13 +274,137 @@ static int add_lines(u8 *buf, int buf_size, int at, const char *const *lines, si
 
 #define ADD(name) at = add_lines(buf, buf_size, at, name, sizeof(name) / sizeof(name[0]))
 
+/* Where a server has its own stations on the maps: the two systems that have some,
+ * without what the game would add of its own. It changes game modules the campaign
+ * uses too, so each change acts only in the game whose server asked for it with the
+ * system number BC_STATIONS_SYSTEM; anywhere else the game's own function runs. */
+static const char *const stations[] = {
+    "",
+    "# Starbase 12 and Vesuvi in the Set Course menu, on a server that has the",
+    "# stations there itself. The dock button stays off: docking would repair in your",
+    "# game alone, and the control room it talks to is not loaded. Vesuvi 5 and 6",
+    "# load without the station and satellites of their own, which the server brings.",
+    "# All of it only while you play on such a server: in single player and on other",
+    "# servers these two systems are as the game has them.",
+    "_sHere = \"\"\"",
+    "def OpenBC_Here():",
+    "    try:",
+    "        import sys",
+    "        if App.g_kUtopiaModule.IsMultiplayer():",
+    "            idAsked = sys.__dict__.get(\"OpenBC_stations\")",
+    "            if idAsked == App.Game_GetCurrentGame().GetObjID():",
+    "                return 1",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"stations\")",
+    "    return 0",
+    "\"\"\"",
+    "",
+    "_sMore = \"\"\"",
+    "def CreateSystemFromSpecies(iSpecies, fOld = CreateSystemFromSpecies):",
+    "    if iSpecies == 250:",
+    "        try:",
+    "            import sys",
+    "            sys.OpenBC_stations = App.Game_GetCurrentGame().GetObjID()",
+    "        except:",
+    "            import sys",
+    "            sys.OpenBC_note(\"stations\")",
+    "        for sSystem, sMenu, sFirst in (",
+    "                (\"Starbase12\", \"Starbase\", \"Starbase12\"),",
+    "                (\"Vesuvi\", \"Vesuvi\", \"Vesuvi6\"),",
+    "                ):",
+    "            try:",
+    "                if not App.g_kSetManager.GetSet(sFirst):",
+    "                    pModule = __import__(\"Systems.\" + sSystem + \".\" + sMenu)",
+    "                    pModule.CreateMenus().InitializeAllSets()",
+    "                    if not App.g_kSetManager.GetSet(sFirst):",
+    "                        import sys",
+    "                        sRegion = \"Systems.\" + sSystem + \".\" + sFirst",
+    "                        __import__(sRegion)",
+    "                        sys.modules[sRegion].Initialize()",
+    "            except:",
+    "                import sys",
+    "                sys.OpenBC_note(\"stations\")",
+    "    return fOld(iSpecies)",
+    "\"\"\"",
+    "",
+    "_sDock = \"\"\"",
+    "def SetupGraffSet(fOld = SetupGraffSet):",
+    "    if not OpenBC_Here():",
+    "        return fOld()",
+    "    try:",
+    "        pButton = Bridge.BridgeUtils.GetDockButton()",
+    "        if pButton:",
+    "            pButton.SetDisabled()",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"stations\")",
+    "",
+    "def ExitSet(pObject, pEvent, fOld = ExitSet):",
+    "    if not OpenBC_Here():",
+    "        return fOld(pObject, pEvent)",
+    "\"\"\"",
+    "",
+    "_sBare = \"\"\"",
+    "def Initialize(pSet, fOld = Initialize):",
+    "    if not OpenBC_Here():",
+    "        return fOld(pSet)",
+    "    import loadspacehelper",
+    "    fCreate = loadspacehelper.CreateShip",
+    "    loadspacehelper.CreateShip = lambda *lArgs: None",
+    "    try:",
+    "        fOld(pSet)",
+    "    finally:",
+    "        loadspacehelper.CreateShip = fCreate",
+    "\"\"\"",
+    "",
+    "def _Stations(sModule, sCode):",
+    "    try:",
+    "        import sys",
+    "        __import__(sModule)",
+    "        dModule = sys.modules[sModule].__dict__",
+    "        if not dModule.has_key(\"OpenBC_stations\"):",
+    "            exec sCode in dModule",
+    "            dModule[\"OpenBC_stations\"] = 1",
+    "    except:",
+    "        import sys",
+    "        sys.OpenBC_note(\"stations\")",
+    "",
+    "_Stations(\"Systems.Starbase12.Starbase12_S\", _sHere + _sDock)",
+    "_Stations(\"Systems.Vesuvi.Vesuvi5_S\", _sHere + _sBare)",
+    "_Stations(\"Systems.Vesuvi.Vesuvi6_S\", _sHere + _sBare)",
+    "_Stations(\"Multiplayer.SpeciesToSystem\", _sMore)",
+};
+
+u32 bc_client_fix_earlier(u32 content)
+{
+    /* Every text a server has ever sent, and what it holds, by the game's hash of it.
+     * A change to a part's text adds the new hashes and keeps the old ones:
+     * test_client_fix fails until it has. */
+    static const struct { u32 content, parts; } sent[] = {
+        /* version 2, the torpedo fix alone, and version 3 as first sent */
+        { 0x3D1E6D2Cu, 1 },  { 0xA6EABF9Bu, 3 },  { 0xAE99FA95u, 5 },  { 0xE6778D42u, 7 },
+        /* with the countdown cure in the clock part, and the stations */
+        { 0xF38F1A75u, 3 },  { 0x11D1BC0Fu, 5 },  { 0x678AC1DCu, 7 },  { 0x8E43033Cu, 9 },
+        { 0xAFC132EAu, 11 }, { 0x7C081F15u, 13 }, { 0x2BBA97B4u, 15 },
+        /* with the cure in every file */
+        { 0xB9D6330Fu, 1 },  { 0xCDD4F70Cu, 3 },  { 0x0866AAB1u, 5 },  { 0xC8AD0AA1u, 7 },
+        { 0x5A90421Fu, 9 },  { 0xC074D613u, 11 }, { 0x20236102u, 13 }, { 0xD2D52250u, 15 },
+    };
+    for (size_t i = 0; i < sizeof(sent) / sizeof(sent[0]); i++)
+        if (sent[i].content == content) return sent[i].parts;
+    return 0;
+}
+
 int bc_client_fix_text(u32 parts, u8 *buf, int buf_size)
 {
     int at = 0;
-    if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS)) ADD(header_v3);
+    if (parts & (BC_FIX_CLOCK | BC_FIX_SYSTEMS | BC_FIX_STATIONS)) ADD(header_v3);
     else ADD(header_v2);
     ADD(torpedo);
+    ADD(leaving);
     if (parts & BC_FIX_CLOCK) ADD(clock);
     if (parts & BC_FIX_SYSTEMS) ADD(systems);
+    if (parts & BC_FIX_STATIONS) ADD(stations);
     return at;
 }

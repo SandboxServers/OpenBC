@@ -42,6 +42,7 @@ import native_server                                        # noqa: E402
 from mods import STOCK_MARKS, known, modded                  # noqa: E402,F401
 import scenes                                               # noqa: E402
 import slow_link                                            # noqa: E402
+import stock_hang
 import stock_lab                                            # noqa: E402
 import world_check                                            # noqa: E402
 
@@ -474,6 +475,36 @@ def telemetry_options(a, name, before):
             "--telemetry-tag", "records=%s" % RECORDS], secret
 
 
+@contextlib.contextmanager
+def switching(game, what, every, first):
+    """Orders game what on and off by turns until the block ends, on if first is 1.
+    Gives the times. An order that could not be given ends the run: half the switching
+    is no evidence."""
+    stop, times, wrong = threading.Event(), [], []
+
+    def go():
+        on = first
+        try:
+            while not stop.is_set():
+                game.give(f"{what} {on}")
+                times.append((game_clock.now(), on))
+                on = 1 - on
+                stop.wait(every)
+        except BaseException as e:      # pylint: disable=broad-except
+            wrong.append(e)             # a thread's own end would go unseen
+
+    thread = threading.Thread(target=go, daemon=True)
+    thread.start()
+    try:
+        yield times
+    finally:
+        stop.set()
+        thread.join()
+    if wrong:
+        raise SystemExit(f"{what} was not switched all the while: "
+                         f"{type(wrong[0]).__name__} {wrong[0]}") from wrong[0]
+
+
 def run(a):
     a.out = os.path.abspath(a.out)      # the launcher starts a program in its own folder
     os.makedirs(a.out)
@@ -592,12 +623,13 @@ def run(a):
         if not menus:
             return stock_lab.client(lab, log, a.launcher, copy=copy, **orders)
         name = orders.pop("name")
+        join = orders.pop("join", "1")
         if stock_lab.SHOWN:                 # the host has to be up to be found
             for game in games:
                 if game.role == "dedi":
                     game.window.bring_up()
         return stock_lab.StockGame(os.path.join(lab, copy), ["-Name", name], log,
-                                   a.launcher, join="1", **orders)
+                                   a.launcher, join=join, **orders)
 
     def in_now(game):
         """A menu join is through: the windows go away again, as in any other run."""
@@ -694,6 +726,13 @@ def run(a):
         leave_old_copy(a.copy if who == "Alpha" else "client2", kind)
 
     def join_alpha():
+        if setup.get("solo"):       # a game that joins nobody and stays at its menu
+            alpha = start(client(a.lab, log_of("Alpha"), copy=a.copy, join="0",
+                                 **pilot("Alpha")))
+            if not alpha.state("no game", patience):
+                raise SystemExit("Alpha did not come up")
+            watch(15)
+            return alpha
         if setup.get("refuses") == "Alpha":
             refuse_first("Alpha", lambda orders: start(
                 client(a.lab, log_of("Alpha"), copy=a.copy, **orders)))
@@ -811,6 +850,10 @@ def run(a):
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--all-systems"] if setup.get("all_systems") else []),
+                        # "stations_again": the server started again has them, the first not
+                        *(["--stations"] if setup.get("stations")
+                          or (again and setup.get("stations_again")) else []),
+                        *(setup.get("again_with", []) if again else []),   # the second's own
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
@@ -931,7 +974,17 @@ def run(a):
                 elif name == "alpha":
                     alpha = sides["alpha"] = join_alpha()
                 else:
-                    beta = join_beta("choosing" in words, "pictured" in words)
+                    # "cloaking" or "appearing": Alpha switches its cloak all the while
+                    # the other joins, so that it comes during a fade, first on or first
+                    # off, and is left as that word says.
+                    fade = {"cloaking": 1, "appearing": 0}.get(words[-1])
+                    with switching(alpha, "cloak", 6.0, fade) if fade is not None else \
+                            contextlib.nullcontext([]) as switched:
+                        beta = join_beta("choosing" in words, "pictured" in words)
+                    if fade is not None:
+                        step["switched"] = switched
+                        if alpha.act(f"cloak {fade}") != "done":
+                            answer = "not left so"
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
@@ -1137,6 +1190,8 @@ def run(a):
                 answer = "done"
             else:
                 answer = alpha.act(what)
+                if answer == "no answer" and not os.path.exists(path("hang.txt")):
+                    stock_hang.report(alpha.exe, a.out)     # where the stopped game is
             step["watched"] = game_clock.now()
             # The count to the next action is part of this one's time, so that each
             # action lasts as long as it does when nobody has to be asked.

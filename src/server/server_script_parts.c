@@ -496,6 +496,8 @@ bool bc_script_worn(const bc_script_ship_t *s, int hp)
     part_t p;
     return !part_at(s, hp, &p) || bc_ship_part_disabled(p.state, p.cls, p.hp);
 }
+/* As in the game the kind is asked of the ship's own systems only, not of what belongs to one: a
+ * script that names CT_PHASER_BANK or CT_WEAPON finds nothing, CT_PHASER_SYSTEM finds its banks. */
 int bc_script_aims(const bc_script_ship_t *s, i32 kind, bool working, u16 *out, int most)
 {
     const bc_ship_class_t *cls;
@@ -714,7 +716,12 @@ py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name)
 
 /* --- what is said of them: looked at each tick, as whoever changes one does not say so --- */
 
-static struct { i32 ship; u8 down[PARTS / 8 + 1]; u8 loaded[BC_MAX_TORPEDO_TUBES]; } g_seen[BC_SCRIPT_SHIPS];
+static struct {
+    i32 ship;
+    bool tubes;                                     /* they were looked at */
+    u8 down[PARTS / 8 + 1], loaded[BC_MAX_TORPEDO_TUBES];
+    u32 shots[BC_MAX_TORPEDO_TUBES], loads[BC_MAX_TORPEDO_TUBES];
+} g_seen[BC_SCRIPT_SHIPS];
 
 void bc_script_parts_clear(void) { memset(g_seen, 0, sizeof(g_seen)); g_apart.id = 0; }
 
@@ -744,15 +751,29 @@ void bc_script_parts_look(py_vm *vm)
                                                  a_part(vm, s, hp), bc_script_a_ship(vm, s));
             }
         }
-        for (int hp = 0; hp < cls->subsystem_count; hp++) {
+        const bool tubes = g_seen[i].tubes;
+        g_seen[i].tubes = tubes_heard;
+        for (int hp = 0; tubes_heard && hp < cls->subsystem_count; hp++) {
             const int tube = count_to(cls, hp, true);
             if (tube < 0) continue;
             const int ready = bc_script_guns_ready(s, tube);
-            const u8 loaded = ready >= 0 ? (u8)ready : state->torpedo_cooldown[tube] <= 0.0f, was = g_seen[i].loaded[tube];
-            if (loaded == was) continue;
+            const u8 loaded = ready >= 0 ? (u8)ready : state->torpedo_cooldown[tube] <= 0.0f;
+            int has = g_seen[i].loaded[tube];
+            u32 shots = loaded < has, loads = loaded > has, all_shots, all_loads;
+            /* Of the server's own each one counts: it may load and fire between two looks. */
+            if (bc_script_guns_counts(s, tube, &all_shots, &all_loads)) {
+                shots = all_shots - g_seen[i].shots[tube];
+                loads = all_loads - g_seen[i].loads[tube];
+                g_seen[i].shots[tube] = all_shots;
+                g_seen[i].loads[tube] = all_loads;
+            }
             g_seen[i].loaded[tube] = loaded;
-            if (!first) bc_script_event_post(loaded > was ? "ET_TORPEDO_RELOAD" : "ET_TORPEDO_FIRED",
-                                             bc_script_a_ship(vm, s), a_part(vm, s, hp));
+            while (tubes && (shots || loads)) {
+                const bool fired = shots && (has > 0 || !loads);
+                has += fired ? -1 : 1;
+                *(fired ? &shots : &loads) -= 1;
+                bc_script_event_post(fired ? "ET_TORPEDO_FIRED" : "ET_TORPEDO_RELOAD", bc_script_a_ship(vm, s), a_part(vm, s, hp));
+            }
         }
     }
 }

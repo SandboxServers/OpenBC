@@ -75,7 +75,8 @@ void bc_phaser_aim_at(int slot, i32 target_id);
 /* A ship the server flies fires a torpedo tube, by its place among the class's systems:
  * everybody is told, and the torpedo flies. The target's object number, 0 for none; aim is
  * a point in the target's own frame. Whether the tube is ready is the caller's to know.
- * False: nothing flew, as the ship has no such part or no torpedo to fire. That the part is a
+ * False: nothing flew, as the ship has no such part or no torpedo to fire, or too
+ * much is under way. That the part is a
  * tube is the caller's to know, too. */
 bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim);
 

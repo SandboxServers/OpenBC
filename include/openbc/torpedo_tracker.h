@@ -92,6 +92,9 @@ void bc_torpedo_mgr_init(bc_torpedo_mgr_t *mgr);
  * own is. */
 bool bc_torpedo_is_brief(const bc_projectile_def_t *kind);
 
+/* Whether one more would fly: bc_torpedo_spawn() gives -1 if not. */
+bool bc_torpedo_has_room(const bc_torpedo_mgr_t *mgr);
+
 int bc_torpedo_spawn(bc_torpedo_mgr_t *mgr, const bc_projectile_def_t *kind,
                       int shooter_slot, i32 target_id, bc_vec3_t aim,
                       const bc_torpedo_target_t *target,
