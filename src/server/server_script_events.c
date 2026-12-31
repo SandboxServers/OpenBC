@@ -559,6 +559,7 @@ static void near_unlist(py_val v)
 {
     for (int i = 0; i < g_e.near_count; i++)
         if (py_same(g_e.close[i], v)) { g_e.close[i] = g_e.close[--g_e.near_count]; break; }
+    ((near_data *)py_data(v, &CLOSE_BY))->listed = false;
 }
 FN(near_size) { WITH_NEAR; c->radius = real(arg, n, 0); return py_none(); }
 FN(near_own_size) { WITH_NEAR; c->own_size = whole(arg, n, 0) != 0; return py_none(); }
@@ -610,8 +611,8 @@ FN(near_look)
 FN(near_away)
 {
     WITH_NEAR;
+    (void)c;
     near_unlist(self);
-    c->listed = false;
     post("ET_DELETE_OBJECT_PUBLIC", py_none(), self, py_none(), NULL);
     return py_none();
 }
@@ -695,7 +696,7 @@ void bc_script_forget_instance(py_val instance)
     for (int i = g_e.limit_count - 1; i >= 0; i--)
         if (py_same(py_tied(py_at(py_tied(g_e.limits[i].event), TO)), instance)) g_e.limits[i] = g_e.limits[--g_e.limit_count];
     for (int i = g_e.near_count - 1; i >= 0; i--)
-        if (py_same(py_tied(py_tied(g_e.close[i])), instance)) g_e.close[i] = g_e.close[--g_e.near_count];
+        if (py_same(py_tied(py_tied(g_e.close[i])), instance)) near_unlist(g_e.close[i]);
 }
 
 bool bc_script_events_start(py_vm *vm)

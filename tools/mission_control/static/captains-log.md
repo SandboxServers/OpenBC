@@ -1370,3 +1370,5 @@ Next, they get to shoot. At the starbase, and at you.
 > With the mod's real script, all 21 waves run through in our own tests without a script error, in 13 tries out of 13. No game took part in those: a test program shoots the attackers down. The flights with original games were flown by our test pilot. People haven't tried it.
 
 > A new round that starts in the middle of a wave begins cleanly on our server. On the original's, attackers left over from the last round kept the first wave from coming, and the host stood still. We've now seen that twice, in two tries.
+
+> A correction from the next watch (#286): that sounded more finished than it was. A second reader went through the attackers' flight only after it was in, and found nine faults. Seven are mended. One of them would have left a server without room for new orders after some rounds. The other two turned out to be the game's own ways, so they stay. Each repair has a test, but nothing has been flown with them yet.
