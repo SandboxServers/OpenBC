@@ -379,6 +379,31 @@ class Folders(unittest.TestCase):
                          ['alone', None, 'screen', 'proof', None, None])
         got = standing.reckon({'made': 5, 'targets': [{'target': 'abc', 'jobs': jobs, 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}, {'id': 'G', 'state': 'ground', 'by': 'statistics'}, old('B', 'ram 1 x')]}]})
         self.assertEqual({k: (c['stands'], c['way']) for k, c in got['checks'].items()}, {'A': (True, 'itself'), 'G': (True, None), 'B': (False, 'alone')})
+        self.assertEqual((got['main']['commit'], got['builds']), ('abc', [{'commit': 'abc', 'states': {'A': 'holds', 'G': 'ground', 'B': 'old'}}]))
+
+    def test_the_closed_checks_are_told_for_each_build(self):
+        target = lambda commit, name, **states: {'target': commit, 'name': name, 'jobs': [], 'checks': [{'id': k, 'state': v, 'by': 'pairs'} for k, v in states.items()]}
+        f, a, b = 'f' * 40, 'a' * 40, 'b' * 40
+        got = standing.reckon({'made': 5, 'targets': [target(f, f, A='holds', B='ground', C='old', D='differs', X='holds'), target(a, 'main', A='old'), target(b, 'before', A='unknown'), target(f, 'before')]})
+        self.assertEqual(got['main']['commit'], a)                      # not the merge asked for last
+        told = standing.builds(got, ['A', 'B', 'C', 'D', 'E'], f, a, {a: (7, 'A title')})
+        self.assertEqual([(x['commit'], x['pr'], x['title'], x['frozen'], x['main']) for x in told],
+                         [('f' * 8, None, '', True, False), ('a' * 8, 7, 'A title', False, True), ('b' * 8, None, '', False, False)])
+        self.assertEqual([[x[k] for k in ('holding', 'holds', 'ground', 'old', 'differs', 'unknown', 'unsaid')] for x in told],
+                         [[2, 1, 1, 1, 1, 0, 1], [0, 0, 0, 1, 0, 0, 4], [0, 0, 0, 0, 0, 1, 4]])     # X is not closed, E not seen yet
+        self.assertEqual(told[0]['which'], {'old': ['C'], 'differs': ['D'], 'unknown': []})
+        self.assertEqual(standing.builds({}, ['A'], f, a, {}), [])      # an answer kept from before builds were told
+
+    def test_the_merges_before_the_newest_are_asked_about_too(self):
+        config = types.SimpleNamespace(state=os.path.join(self.dir, 'me'), repo='', shared=os.path.join(self.dir, 'none'))
+        log = ''.join(f'{c * 40}\x1f{s}\x1f{b}\x1e\n' for c, s, b in (('a', 'Merge pull request #9 from x/y', 'Nine\n\nmore'), ('b', 'By hand', ''), ('c', 'Merge pull request #8 from x/z', '')))
+        with unittest.mock.patch.object(standing, 'run', lambda cmd, repo: log), \
+                unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='no')) as ran:
+            s = standing.Standing(config)
+            self.assertEqual(s.merges(), {'a' * 40: (9, 'Nine'), 'b' * 40: (None, 'By hand'), 'c' * 40: (8, '')})
+            self.assertRaises(RuntimeError, s.evidence)
+        words = ran.call_args[0][0]
+        self.assertEqual([w for w, before in zip(words[1:], words) if before == '--also'], ['before=' + 'b' * 40, 'before=' + 'c' * 40])
 
     def test_each_day_new_reopened_and_renewed(self):
         got = standing.by_day([('2026-01-01', {'a', 'b'}), ('2026-01-03', {'b', 'c', 'd'}), ('2026-01-03', {'a', 'b', 'c', 'd'}), ('2026-01-04', {'b', 'c', 'd'})],
@@ -410,7 +435,8 @@ class Folders(unittest.TestCase):
 
     def test_the_reckoning_reads_the_shared_folder_of_the_board(self):
         config = types.SimpleNamespace(state=os.path.join(self.dir, 'ev'), repo='', shared='the-shared-folder')
-        with unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='no')) as ran:
+        with unittest.mock.patch.object(standing, 'run', lambda cmd, repo: ''), \
+                unittest.mock.patch.object(standing.subprocess, 'run', return_value=types.SimpleNamespace(returncode=1, stderr='no')) as ran:
             self.assertRaises(RuntimeError, standing.Standing(config).evidence)
         words = ran.call_args[0][0]
         self.assertEqual(words[words.index('--shared') + 1], 'the-shared-folder')
@@ -2309,37 +2335,52 @@ class Designs(unittest.TestCase):
         self.assertIn('&lt;b&gt;x', said)
         self.assertNotIn('<b>', said)
 
+    def test_no_two_files_of_a_page_have_the_same_name_for_something(self):
+        """They share one scope, the evidence tool's page at home too: a second const of one name, and that file does not run at all."""
+        told = {}
+        for folder in (web.STATIC, os.path.join(web.STATIC, 'designs'), os.path.join(web.STATIC, '..', '..', 'evidence', 'static')):
+            for name in sorted(x for x in os.listdir(folder) if x.endswith('.js')):
+                text = flights.read_text(os.path.join(folder, name))
+                if not re.search(r'^(\w[\w. ]* = )?\(\(\) => \{', text, re.M):               # one with a scope of its own
+                    for kind, word in re.findall(r'^(const|let|class|(?:async )?function) (\w+)', text, re.M):
+                        told.setdefault(word, []).append((name, kind))
+        self.assertGreater(len(told), 100)
+        self.assertEqual({k: v for k, v in told.items() if len(v) > 1}, {})
+
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
-    def test_what_is_not_worked_out_yet_is_not_called_old(self):
-        def part(name, start):
+    def test_the_closed_checks_are_two_numbers_and_the_build_can_be_chosen(self):
+        def part(name, start, end='\n}\n'):
             text = flights.read_text(os.path.join(web.STATIC, name))
-            return text[text.index(start):].split('\n}\n')[0] + '\n}'
-        said = in_node('const me = {}, esc = String, pct = () => "", det = () => "", age = () => "", panel = (a, b, c, body) => body, toCheck = c => c, out = (a, b) => b, repoUrl = () => "", CLOSED = ["Proven"];',
-                       part('app.js', 'function standingPanel('), part('dolls.js', 'function holdWords('), """
-            const S = {sources: {standing: {}}, standing: {closed: 3, checks: 5, partly: 0, different: 0, open: 2, approved: 0, commit: 'a', days: [{net: 0}]}};
-            for (const [waiting, unsaid] of [[0, 1], [2, 0], [1, 1]]) {
-              S.standing.on = {commit: 'a', backed: 3 - waiting - unsaid, waiting, unsaid, itself: 0, old: [], alone: [], screen: [], proof: []};
-              console.log(standingPanel().split('</p>')[0].replace(/<[^>]+>/g, ''));
-            }
-            Object.assign(S.standing, {frozen: 'f', newest: {commit: 'a', backed: 1}, on: {...S.standing.on, commit: 'f', backed: 3, waiting: 0, unsaid: 0}});
-            const plain = () => standingPanel().split('<div class="sum"')[0].replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();
-            console.log(plain());
-            const four = () => console.log([...standingPanel().matchAll(/<b class="num">(.*?)<.b><span>(.*?)<.span>/g)].map(m => m[1].replace(/<[^>]+>/g, '') + ' ' + m[2]).join(', '));
-            four(); S.standing.days = [{new: 2, reopened: 1, again: 0, renewed: 20, net: 1}]; four();
-            S.standing.newest = {commit: 'f', backed: 3};
-            console.log(plain());
-            S.standing.frozen = null; S.standing.wrong = 'names no commit'; S.standing.on.commit = 'a';
-            console.log(plain());
+            return text[text.index(start):].split(end)[0] + end
+        said = in_node('const me = {}, esc = String, pct = () => "", det = (k, c, s, b) => `[${k}] ${b}`, age = () => "", panel = (a, b, c, body) => body, toCheck = c => c, out = (a, b) => b, repoUrl = () => "", CLOSED = ["Proven"];',
+                       part('app.js', 'const HOLD_WORDS = [', "function standingPanel("), part('app.js', 'function standingPanel(').replace('function standingPanel(', '', 1), part('dolls.js', 'function holdWords('), """
+            const build = (commit, n) => ({commit, pr: null, title: '', frozen: false, main: false, holding: 0, holds: 0, ground: 0, old: 0, differs: 0, unknown: 0, unsaid: 0, which: {}, ...n});
+            const S = {sources: {standing: {}}, standing: {closed: 5, checks: 9, partly: 0, different: 0, open: 4, approved: 0, commit: 'a', frozen: 'f', days: [{net: 0}],
+              on: {commit: 'f', backed: 3, waiting: 2, unsaid: 0, itself: 0, old: [], alone: [], screen: [], proof: []}}};
+            const plain = t => t.replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim(), first = () => console.log(plain(standingPanel().split('</p>')[0]));
+            const two = () => console.log([...standingPanel().matchAll(/<b class="num">(.*?)<.b><span>(.*?)<.span>/g)].map(m => plain(m[1]) + ' ' + m[2]).join(', '));
+            first(); two();
+            S.standing.builds = [build('f', {frozen: true, holding: 3, holds: 2, ground: 1, old: 2, which: {old: ['X-1', 'X-2']}}),
+              build('a', {main: true, pr: 9, title: 'Nine', holding: 1, holds: 1, old: 1, differs: 1, unknown: 1, unsaid: 1, which: {old: ['X-1'], differs: ['D-1']}}), build('b', {pr: 8, holding: 5, holds: 5})];
+            first(); two();
+            console.log([...standingPanel().matchAll(/aria-pressed="(\\w+)"[^>]*>(.*?)</g)].map(m => m[2] + ' ' + m[1]).join(', '));
+            buildShown = 'a'; first(); two();
+            buildShown = 'b'; first(); console.log(/not what this board showed back then/.test(standingPanel()));
+            buildShown = 'gone'; two();
+            console.log(/broken/.test(standingPanel()), /doesn’t mean it’s broken/.test(standingPanel()));
+            console.log(plain(standingPanel()).match(/Today: [^.]*/)[0]);
+            S.standing.days = [{new: 2, reopened: 1, again: 0, renewed: 20, net: 1}]; console.log(plain(standingPanel()).match(/Today: [^.]*/)[0]);
+            S.standing.wrong = 'names no commit'; console.log(/names the frozen build names no commit/.test(standingPanel()));
             const t = {held: {date: 'd', commit: 'c'}}, cells = [['A', 'M1', 'Proven', '', '', '', '', 0, 'Final']];
-            console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));""").splitlines()
-        self.assertEqual(said, ['2 of the 3 closed checks are backed by evidence for today’s version. 1 is not worked out yet.',
-                                '1 of the 3 closed checks are backed by evidence for today’s version. The other 2 have to be shown again, because code they rest on has changed since. That doesn’t make them wrong.',
-                                '1 of the 3 closed checks are backed by evidence for today’s version. 1 has to be shown again, because code they rest on has changed since. That doesn’t make them wrong. 1 is not worked out yet.',
-                                '3 of the 3 closed checks are backed by evidence for the frozen build f. On main’s newest version, a, it’s 1 of 3. The frozen build is the one the checks are being renewed on.',
-                                'not known newly closed, not known renewed, not known reopened, 3 current', '2 newly closed, 20 renewed, 1 reopened, 3 current',
-                                '3 of the 3 closed checks are backed by evidence for the frozen build f. Main’s newest version is the same one. The frozen build is the one the checks are being renewed on.',
-                                '3 of the 3 closed checks are backed by evidence for today’s version. The file that names the frozen build names no commit, so this counts for main’s newest version.',
-                                'true true'])
+            console.log(/panel above/.test(holdWords(t, cells, true)), /1 of the 1 closed/.test(holdWords(t, cells)));
+            me.public = true; console.log(standingPanel() === '');""").splitlines()
+        self.assertEqual(said, ['5 of 9 checks have been shown once. How many still hold is being worked out; that takes some minutes.', '5 shown once, on some build, not known still hold for this build',
+                                '5 of 9 checks have been shown once. 3 of them still hold for the frozen build. 2 need another look, because code they judge is different there. That doesn’t mean they’re broken.',
+                                '5 shown once, on some build, 3 still hold for this build', 'Frozen build true, Newest false, #8 false',
+                                '5 of 9 checks have been shown once. 1 of them still holds for main’s newest version. 1 needs another look, because code it judges is different there. That doesn’t mean it’s broken. 1 no longer matches the original. For 1, the record names no build. 1 is not worked out yet.',
+                                '5 shown once, on some build, 1 still hold for this build', '5 of 9 checks have been shown once. 5 of them still hold for main after change #8.', 'true',
+                                '5 shown once, on some build, 3 still hold for this build', 'true true', 'Today: not known newly closed, not known renewed, not known reopened',
+                                'Today: 2 newly closed, 20 renewed, 1 reopened', 'true', 'true true', 'true'])
 
     @unittest.skipUnless(shutil.which('node'), 'runs the page\'s own lines in Node')
     def test_this_pc_has_one_row_of_what_flies_here(self):
