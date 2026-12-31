@@ -145,6 +145,7 @@ static void wait_for_it(py_vm *vm, py_val event)
     if (!g_e.full_said) LOG_WARN("script", "The mission's scripts are told of more than they hear (said once)");
     g_e.full_said = true;
 }
+void bc_script_event_again(py_vm *vm, py_val event) { if (py_data(event, &EVENT)) wait_for_it(vm, event); }
 FN(add_event)
 {
     IDLE;

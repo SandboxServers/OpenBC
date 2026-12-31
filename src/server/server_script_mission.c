@@ -32,6 +32,7 @@
  * its starbase out of the middle step by step, and is no tick's. */
 #define CALL_STEPS   100000u
 #define HITS_STEPS   200000u
+#define ORDERS_STEPS 100000u                        /* no further ship's orders are asked after these */
 #define BEGIN_STEPS  4000000u
 #define LOAD_STEPS   40000000u
 
@@ -78,7 +79,7 @@ static struct {
     i32 created[MANY_SHIPS];                        /* to be told to the script */
     int created_count;
 
-    f32 began;
+    f32 began, ticked;
     struct { f32 used, at; } asks[BC_MAX_PLAYERS];
     u32 tick_steps;
     bool full_said, refused_said, call_said, asks_said;
@@ -462,6 +463,7 @@ FN(game_delete)
     bc_script_ship_t *s = n ? bc_script_ship_of(vm, arg[0]) : NULL;
     if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
     if (g_m.begun && s->slot >= BC_BASE_SLOT) bc_server_ships_drop(s->slot);
+    bc_script_orders_ship_goes(s->id);
     s->state = FREE;
     return py_none();
 }
@@ -510,7 +512,7 @@ static py_val mission_attr(py_vm *vm, py_val self, const char *name)
         { "GetEnemyGroup", mission_enemies }, { "GetFriendlyGroup", mission_friends },
         { "GetScript", mission_script }, { "AddPythonFuncHandlerForInstance", mission_handler },
         { "GetCurrentMission", game_mission }, { "CallNextHandler", mission_next },
-        { "GetPrecreatedShip", no_answer },
+        { "GetPrecreatedShip", no_answer }, { "AddPersistentModule", no_answer },
     };
     return FIND(LIST);
 }
@@ -589,13 +591,17 @@ FN(get_mission) { IDLE; return py_host_obj(vm, &MISSION, 0, 0); }
 
 FN(same) { IDLE; return n ? arg[0] : py_none(); }
 FN(is_null) { IDLE; return py_int(!n || arg[0].kind == PY_NONE); }
+/* The game's: 15 bits, so a limit that does not divide them favours the low numbers. */
+int bc_script_random(int below)
+{
+    g_m.dice = g_m.dice * 214013u + 2531011u;
+    return below > 0 ? (int)(g_m.dice >> 16 & 0x7fffu) % below : 0;
+}
 FN(random_number)
 {
     IDLE;
     if (n < 1 || arg[0].kind != PY_INT || arg[0].u.i <= 0) return py_raise(vm, "ValueError", "a number above 0");
-    /* The game's: 15 bits, so a limit that does not divide them favours the low numbers. */
-    g_m.dice = g_m.dice * 214013u + 2531011u;
-    return py_int((i32)(g_m.dice >> 16 & 0x7fffu) % arg[0].u.i);
+    return py_int(bc_script_random(arg[0].u.i));
 }
 FN(game_time) { IDLE; return py_float(g_game_time); }
 FN(get_network) { IDLE; return py_host_obj(vm, &NETWORK, 0, 0); }
@@ -624,6 +630,7 @@ static py_val database_attr(py_vm *vm, py_val self, const char *name)
     return FIND(LIST);
 }
 static const py_type DATABASE = { "TGLocalizationDatabase", database_attr };
+FN(get_set) { IDLE; return !strcmp(text(arg, n, 0), g_world.name) ? bc_script_the_set(vm) : py_none(); }
 FN(load_database) { IDLE; return py_host_obj(vm, &DATABASE, 0, 0); }
 
 /* The game's managers, one thing with all their functions: their names do not meet. */
@@ -636,7 +643,7 @@ static py_val manager_attr(py_vm *vm, py_val self, const char *name)
         { "GetRandomNumber", random_number }, { "MakeEpisodeEventType", episode_event },
         { "AddBroadcastPythonFuncHandler", add_broadcast },
         { "Load", load_database }, { "Unload", no_answer },
-        { "DeleteTimer", delete_timer },
+        { "DeleteTimer", delete_timer }, { "GetSet", get_set },
     };
     const py_val v = FIND(LIST);
     return v.kind ? v : bc_script_events_manager(vm, name);
@@ -666,14 +673,18 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         { "Game_GetCurrentGame", get_game },
         { "TopWindow_GetTopWindow", a_thing }, { "SortedRegionMenu_GetWarpButton", a_thing },
         { "STTargetMenu_GetTargetMenu", no_answer }, { "SubtitleAction_CreateC", a_thing },
+        { "Game_GetDifficulty", yes },              /* medium, as nobody can set it in this game */
+        { "Game_GetCurrentPlayer", no_answer }, { "TGProfilingInfo", a_thing }, { "TGProfilingInfo_SetTimingData", a_thing },
     };
     static const struct { const char *name; i32 value; } NUMBERS[] = {
         { "NULL_ID", 0 }, { "MAX_MESSAGE_TYPES", BC_MAX_MESSAGE_TYPES }, { "CT_SHIP", 1 },
         { "TGNETWORK_CONNECTED", 2 }, { "TGNETWORK_CONNECT_IN_PROGRESS", 3 },
+        { "SPECIES_FEDERATION_START", 100 }, { "SPECIES_CARDASSIAN_START", 200 },       /* as the ships' data has them */
+        { "CT_NEBULA", 122 }, { "CT_ASTEROID_FIELD", 123 }, { "CT_DEBRIS", 124 }, { "CT_PROXIMITY_CHECK", 125 },
     };
     static const char *const MANAGERS[] = {
         "g_kUtopiaModule", "g_kSystemWrapper", "g_kVarManager", "g_kEventManager",
-        "g_kLocalizationManager", "g_kTimerManager", "g_kRealtimeTimerManager",
+        "g_kLocalizationManager", "g_kTimerManager", "g_kRealtimeTimerManager", "g_kSetManager",
     };
     for (size_t i = 0; i < COUNT(NUMBERS); i++)
         if (!strcmp(NUMBERS[i].name, name)) return py_int(NUMBERS[i].value);
@@ -681,16 +692,16 @@ static py_val app_attr(py_vm *vm, py_val self, const char *name)
         if (!strcmp(MANAGERS[i], name)) return py_host_obj(vm, &MANAGER, 0, 0);
     if (!strcmp(name, "TGNetwork")) return py_host_obj(vm, &NETWORK_NUMBERS, 0, 0);
     py_val its = bc_script_math(vm, name);
+    if (!its.kind) its = bc_script_orders_app(vm, name);
+    if (!its.kind) its = bc_script_helm_app(vm, name);
     if (!its.kind) its = bc_script_ship_app(vm, name);
     if (!its.kind) its = bc_script_parts_app(vm, name);
     if (!its.kind) its = bc_script_events_app(vm, name);
     if (its.kind) return its;
     if (begins(name, "SPECIES_") || begins(name, "MWT_")) return py_int(0);  /* a picture's, a window's */
     if (finishes(name, "_Cast")) return py_native_named(vm, "a cast", same, self);
-    if (finishes(name, "AI_Create") || !strcmp(name, "TGSequence_Create") ||
-        !strcmp(name, "TGScriptAction_Create") || !strcmp(name, "ConditionScript_Create"))
-        return py_native_named(vm, "of an order or a scene", a_thing, py_none());
-    if (!strcmp(name, "ArtificialIntelligence")) return py_host_obj(vm, &THING, 0, 0);
+    if (!strcmp(name, "TGSequence_Create") || !strcmp(name, "TGScriptAction_Create"))
+        return py_native_named(vm, "of a scene", a_thing, py_none());
     return FIND(LIST);
 }
 static const py_type APP = { "App", app_attr };
@@ -706,8 +717,6 @@ static py_val windows_attr(py_vm *vm, py_val self, const char *name)
                                : py_native_named(vm, "of the windows", no_answer, py_none());
 }
 static const py_type WINDOWS = { "module", windows_attr };
-static py_val things_attr(py_vm *vm, py_val self, const char *name) { return thing_attr(vm, self, name); }
-static const py_type THINGS = { "module", things_attr };
 static py_val mission_lib_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = {
@@ -738,8 +747,7 @@ static const struct { const char *name; const py_type *type; } MODULES[] = {
     { "MainMenu", &WINDOWS }, { "MainMenu.mainmenu", &WINDOWS },
     { "Tactical", &WINDOWS }, { "Tactical.Interface", &WINDOWS },
     { "Tactical.Interface.ShieldPercentages", &WINDOWS },
-    { "AI", &WINDOWS }, { "AI.Compound", &WINDOWS }, { "AI.Compound.StarbaseAttack", &STATION },
-    { "AI.Compound.BasicAttack", &THINGS }, { "AI.Preprocessors", &THINGS },
+    { "AI.Compound.StarbaseAttack", &STATION },     /* the server's own gunnery */
     { "Multiplayer.MissionMenusShared", &WINDOWS }, { "Multiplayer.MultiplayerMenus", &WINDOWS },
 };
 
@@ -833,6 +841,7 @@ static void lets_go(bc_script_ship_t *s)
     const i32 id = s->id;
     bc_script_ship_goes(s);
     bc_script_events_deliver();
+    bc_script_orders_ship_goes(id);
     if (s->id == id) s->state = FREE;               /* or it is another's now */
 }
 
@@ -868,10 +877,12 @@ static void after_a_call(void)
             continue;
         }
         bc_script_ship_came(s);
+        bc_script_natives_ship_came(s);
         happens("ET_OBJECT_CREATED_NOTIFY", about(id));
     }
     g_m.created_count = kept;
     bc_script_events_deliver();
+    bc_script_orders_settle();
     g_m.tick_steps += bc_script_events_steps();
     bc_server_ships_tell_new();
 }
@@ -896,6 +907,20 @@ static void held(py_vm *vm)
     py_hold(vm, g_m.friends);
     bc_script_ships_hold(vm);
     bc_script_events_hold(vm);
+    bc_script_orders_hold(vm);
+}
+static void gone(py_val v)
+{
+    bc_script_events_gone(v);
+    bc_script_orders_gone(v);
+}
+
+/* The scripts of a ship's orders name one another in texts, so what they need is looked for
+ * there, while files are still read. */
+static void load_orders(void)
+{
+    static const char *const FOLDERS[] = { "AI.Compound", "AI.PlainAI", "Conditions" };
+    py_import_named(g_m.vm, FOLDERS, COUNT(FOLDERS));
 }
 
 static bool load(bool first, char *why, size_t room)
@@ -920,12 +945,13 @@ static bool load(bool first, char *why, size_t room)
     g_m.telling = -1;
     g_m.made = RING * 4;                            /* no number is one of an empty place */
     g_m.vm = py_new(&g_m.host);
-    if (!g_m.vm || !bc_script_events_start(g_m.vm)) {
+    if (!g_m.vm || !bc_script_events_start(g_m.vm) || !bc_script_orders_start(g_m.vm)) {
         snprintf(why, room, "there is no memory for the scripts");
         return false;
     }
     bc_script_parts_clear();
-    py_watch(g_m.vm, held, bc_script_events_gone);
+    bc_script_helm_clear();
+    py_watch(g_m.vm, held, gone);
     g_m.enemies = bc_script_group(g_m.vm);
     g_m.friends = bc_script_group(g_m.vm);
     bool good = our_modules() && py_import(g_m.vm, g_m.module, &m) && py_import(g_m.vm, g_m.menus, &m);
@@ -934,7 +960,7 @@ static bool load(bool first, char *why, size_t room)
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
-    if (first) py_import_ahead(g_m.vm);             /* later no file is read any more */
+    if (first) load_orders();                       /* later no file is read any more */
     for (size_t i = 0; i < COUNT(FOR_THE_EYE); i++)
         set_in(g_m.menus, FOR_THE_EYE[i], py_native_named(g_m.vm, FOR_THE_EYE[i], no_answer, py_none()));
     const char *mission = strrchr(g_m.module, '.');
@@ -1003,6 +1029,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
 
 void bc_script_mission_stop(void)
 {
+    bc_script_orders_stop();
     bc_script_events_stop();
     py_free(g_m.vm);
     memset(&g_m, 0, sizeof(g_m));
@@ -1055,9 +1082,19 @@ void bc_script_mission_tick(void)
         if (s->state == BURNING && s->id == id) lets_go(s);         /* or it is another's now */
     }
     bc_script_parts_look(g_m.vm);
+    bc_script_torpedoes_look(g_m.vm);
+    bc_script_natives_look(g_m.vm);
     bc_script_events_tick();
     after_a_call();
+    /* Then the ships' orders, which have a time of their own; what they cause is told at once. */
+    const f32 dt = g_m.ticked > 0.0f ? g_game_time - g_m.ticked : 0.0f;
+    g_m.ticked = g_game_time;
+    bc_script_orders_tick(dt, ORDERS_STEPS);
+    bc_script_events_steps();                       /* the orders' own count has them */
+    after_a_call();
 }
+
+bool bc_script_mission_flies(int slot, f32 dt) { return g_m.begun && bc_script_helm_step(slot, dt); }
 
 bool bc_script_mission_may_ask(int slot) { return !g_m.begun || may_ask(slot); }
 
@@ -1116,6 +1153,11 @@ void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull)
 {
     const bc_script_ship_t *s = g_m.begun ? bc_script_ship_in(slot) : NULL;
     if (!s || !has_time()) return;
+    const bc_ship_class_t *cls;
+    const int from = bc_player_slot_of(&g_player_ids, by);
+    const bc_script_ship_t *who = from > 0 ? bc_script_ship_in(from) : NULL;
+    if (who && bc_script_ship_state(s, &cls) && cls->hull_hp > 0.0f)
+        bc_script_natives_hurt(s->id, who->id, (shields + hull) / cls->hull_hp);
     event e = about(s->id);
     e.by = by;
     e.damage = shields;

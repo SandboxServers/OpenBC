@@ -203,6 +203,133 @@ static const char ORDERS[] =
     "\twait.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 7, 0))\n"
     "\treturn wait\n";
 
+/* Orders of our own: a clock as a condition, one that flies to a ship, one that jumps there, and
+ * two whose work the server does by the names of their classes */
+static const char CLOCK[] =
+    "import App\n"
+    "class ConditionTimer:\n"
+    "\tdef __init__(self, code, after, active = 1):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.handler = App.TGPythonInstanceWrapper()\n"
+    "\t\tself.handler.SetPyWrapper(self)\n"
+    "\t\tkind = App.UtopiaModule_GetNextEventType()\n"
+    "\t\tself.handler.AddPythonMethodHandlerForInstance(kind, 'Rings')\n"
+    "\t\tevent = App.TGEvent_Create()\n"
+    "\t\tevent.SetEventType(kind)\n"
+    "\t\tevent.SetDestination(self.handler)\n"
+    "\t\ttimer = App.TGTimer_Create()\n"
+    "\t\ttimer.SetEvent(event)\n"
+    "\t\ttimer.SetTimerStart(App.g_kUtopiaModule.GetGameTime() + after)\n"
+    "\t\ttimer.SetDelay(0)\n"
+    "\t\ttimer.SetDuration(0)\n"
+    "\t\tApp.g_kTimerManager.AddTimer(timer)\n"
+    "\tdef Rings(self, event):\n"
+    "\t\tself.code.SetStatus(1)\n";
+static const char GO[] =
+    "import App\n"
+    "log = []\n"
+    "class Go:\n"
+    "\tdef __init__(self, code):\n"
+    "\t\tself.code = code\n"
+    "\t\tself.target = None\n"
+    "\t\tcode.RegisterExternalFunction('SetTarget', {'Name': 'SetTarget'})\n"
+    "\tdef SetTarget(self, name):\n"
+    "\t\tlog.append(self.code.GetShip().GetName() + ' to ' + name)\n"
+    "\t\tself.target = name\n"
+    "\tdef Activate(self): log.append('active')\n"
+    "\tdef GetNextUpdateTime(self): return 0.2\n"
+    "\tdef Update(self):\n"
+    "\t\tship = self.code.GetShip()\n"
+    "\t\tto = App.ShipClass_GetObject(ship.GetContainingSet(), self.target)\n"
+    "\t\tif not to: return App.ArtificialIntelligence.US_DORMANT\n"
+    "\t\tship.TurnTowardLocation(to.GetWorldLocation())\n"
+    "\t\tship.SetImpulse(1.0, App.TGPoint3_GetModelForward(), App.PhysicsObjectClass.DIRECTION_MODEL_SPACE)\n"
+    "\t\treturn App.ArtificialIntelligence.US_ACTIVE\n";
+static const char JUMP[] =
+    "import App\n"
+    "class Jump:\n"
+    "\tdef __init__(self, code): self.code = code\n"
+    "\tdef GetNextUpdateTime(self): return 0.2\n"
+    "\tdef Update(self):\n"
+    "\t\tship = self.code.GetShip()\n"
+    "\t\tto = App.ShipClass_GetObject(ship.GetContainingSet(), 'Depot')\n"
+    "\t\tif ship.InSystemWarp(to, 60.0): return App.ArtificialIntelligence.US_ACTIVE\n"
+    "\t\treturn App.ArtificialIntelligence.US_DONE\n";
+static const char BEFORE[] =
+    "class SelectTarget:\n"
+    "\tdef __init__(self, group):\n"
+    "\t\tself.pTargetGroup = group\n"
+    "\t\tself.sCurrentTarget = None\n"
+    "class AvoidObstacles:\n"
+    "\tdef __init__(self): pass\n";
+static const char FLY[] =
+    "import App\n"
+    "import AI.Preprocessors\n"
+    "import AI.PlainAI.Go\n"
+    "log = AI.PlainAI.Go.log\n"
+    "def ship(name): return App.ShipClass_GetObject(App.SetClass_GetNull(), name)\n"
+    "def plain(s, what, target = None):\n"
+    "\torder = App.PlainAI_Create(s, what)\n"
+    "\torder.SetScriptModule(what)\n"
+    "\tif target: order.GetScriptInstance().SetTarget(target)\n"
+    "\treturn order\n"
+    "def before(s, what, order):\n"
+    "\tfirst = App.PreprocessingAI_Create(s, 'before')\n"
+    "\tfirst.SetPreprocessingMethod(what, 'Update')\n"
+    "\tfirst.SetContainedAI(order)\n"
+    "\treturn first\n"
+    "def Goes(): \n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(plain(s, 'Go', 'Depot'))\n"
+    "def Stops(): ship('Raider 1').ClearAI()\n"
+    "def Waits():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.ConditionalAI_Create(s, 'Wait')\n"
+    "\torder.SetContainedAI(plain(s, 'Go', 'Depot'))\n"
+    "\torder.AddCondition(App.ConditionScript_Create('Conditions.ConditionTimer', 'ConditionTimer', 3.0))\n"
+    "\torder.SetEvaluationFunction(rung)\n"
+    "\ts.SetAI(order)\n"
+    "def rung(yes):\n"
+    "\tif yes: return App.ArtificialIntelligence.US_ACTIVE\n"
+    "\treturn App.ArtificialIntelligence.US_DORMANT\n"
+    "group = App.ObjectGroup()\n"
+    "def Picks():\n"
+    "\tgroup.AddName('Pilot 1')\n"
+    "\tgroup.AddName('Pilot 2')\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.SelectTarget(group), plain(s, 'Go')))\n"
+    "def Told():\n"
+    "\tt = ship('Raider 1').GetTarget()\n"
+    "\tif t: log.append('at ' + t.GetName())\n"
+    "\telse: log.append('at none')\n"
+    "def Avoids():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(before(s, AI.Preprocessors.AvoidObstacles(), plain(s, 'Go', 'Depot')))\n"
+    "def Jumps():\n"
+    "\ts = ship('Raider 1')\n"
+    "\ts.SetAI(plain(s, 'Jump'))\n"
+    "def Builds():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.BuilderAI_Create(s, 'Builder', __name__)\n"
+    "\torder.AddAIBlock('Go', 'BuildGo')\n"
+    "\torder.AddDependencyObject('Go', 'name', 'Depot')\n"
+    "\torder.AddAIBlock('Wrap', 'BuildWrap')\n"
+    "\torder.AddDependency('Wrap', 'Go')\n"
+    "\ts.SetAI(order)\n"
+    "def BuildGo(s, name): return plain(s, 'Go', name)\n"
+    "def BuildWrap(s, go):\n"
+    "\tlog.append('built')\n"
+    "\torder = App.SequenceAI_Create(s, 'Wrap')\n"
+    "\torder.AddAI(go)\n"
+    "\treturn order\n"
+    "def Fails():\n"
+    "\ts = ship('Raider 1')\n"
+    "\torder = App.PlainAI_Create(s, 'Wrong')\n"
+    "\torder.SetScriptInstance(Wrong())\n"
+    "\ts.SetAI(order)\n"
+    "class Wrong:\n"
+    "\tdef Update(self): return nobody\n";
+
 /* An object that waits for things, as the conditions of the game's orders do */
 static const char EAR[] =
     "import App\n"
@@ -330,7 +457,7 @@ static char LISTENS[sizeof(EAR) + sizeof(EAR_CALLS)];
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
 static bool g_shut;                 /* the server is up: only what was read then */
-static char g_read[16][64];
+static char g_read[48][64];
 static int g_read_count;
 
 /* A new round's runner asks for the files again. The server itself gives it those of the
@@ -350,7 +477,14 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     (void)ctx;
     if (!strcmp(path, "Multiplayer/__init__.py") || !strcmp(path, "Multiplayer/Episode/__init__.py") ||
         !strcmp(in, "__init__.py") || !strcmp(path, "Multiplayer/SpeciesToShip.py") ||
-        !strcmp(path, "Multiplayer/Modifier.py")) text = "x = 1\n";
+        !strcmp(path, "Multiplayer/Modifier.py") || !strcmp(path, "AI/__init__.py") ||
+        !strcmp(path, "AI/Compound/__init__.py") || !strcmp(path, "AI/PlainAI/__init__.py") ||
+        !strcmp(path, "Conditions/__init__.py")) text = "x = 1\n";
+    else if (!strcmp(path, "Conditions/ConditionTimer.py")) text = CLOCK;
+    else if (!strcmp(path, "AI/PlainAI/Go.py")) text = GO;
+    else if (!strcmp(path, "AI/PlainAI/Jump.py")) text = JUMP;
+    else if (!strcmp(path, "AI/Preprocessors.py")) text = BEFORE;
+    else if (!strcmp(path, "Fly.py")) text = FLY;
     else if (!strcmp(path, "Multiplayer/MissionShared.py")) text = SHARED;
     else if (!strcmp(in, "Waves.py")) text = g_mission;
     else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
@@ -462,6 +596,7 @@ static void time_goes(f32 seconds)
         for (int s = 1; s < bc_ship_slots(); s++) {
             bc_peer_t *p = &g_peers.peers[s];
             bc_ship_dying_tick(&p->ship, bc_registry_get_ship(&g_registry, p->class_index), 0.1f);
+            if (s >= BC_BASE_SLOT && p->has_ship) bc_script_mission_flies(s, 0.1f);
         }
         bc_server_ships_tick(0.1f);
     }
@@ -499,22 +634,26 @@ static const char *says_in(const char *module, const char *name)
 static const char *says(const char *name) { return says_in("Multiplayer.Episode.Waves.Waves", name); }
 
 /* The other script's: one of its functions, and what it has heard since the last time */
-static bool ear(const char *function_)
+static bool runs(const char *module, const char *function_)
 {
     py_val m, fn, out;
-    if (py_import(g_m.vm, "Ear", &m) && py_get(g_m.vm, m, function_, &fn) && py_call(g_m.vm, fn, NULL, 0, &out)) return true;
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, function_, &fn) && py_call(g_m.vm, fn, NULL, 0, &out)) return true;
     printf("[%s] ", py_error(g_m.vm));
     return false;
 }
-static const char *heard(void)
+static bool ear(const char *function_) { return runs("Ear", function_); }
+static const char *heard(const char *module, const char *list)
 {
     static char text_of_it[400];
     py_val m, v;
-    snprintf(text_of_it, sizeof(text_of_it), "%s", says_in("Ear", "heard"));
-    if (py_import(g_m.vm, "Ear", &m) && py_get(g_m.vm, m, "heard", &v)) py_cut(v, 0);
+    snprintf(text_of_it, sizeof(text_of_it), "%s", says_in(module, list));
+    if (py_import(g_m.vm, module, &m) && py_get(g_m.vm, m, list, &v)) py_cut(v, 0);
     return text_of_it;
 }
-#define HEARS(words) do { const char *h = heard(); if (strcmp(h, words)) { printf("[%s] ", h); ASSERT(false); } } while (0)
+#define SAYS(module, list, words) do { const char *h = heard(module, list); \
+    if (strcmp(h, words)) { printf("[%s] ", h); ASSERT(false); } } while (0)
+#define HEARS(words) SAYS("Ear", "heard", words)
+#define LOGS(words) SAYS("Fly", "log", words)
 
 static void shoot_down(int slot, int by, f32 damage)
 {
@@ -1132,6 +1271,145 @@ TEST(a_ship_is_asked_about_its_systems)
     HEARS("0, torpedo_tube 6, phaser 8, tractor_beam 4, 4, 1 1, 100%");
 }
 
+/* The first raider, once it is there */
+static bc_ship_state_t *raider(void)
+{
+    if (!round_begins(WAVES)) return NULL;
+    gets_ship(1);
+    gets_ship(2);
+    time_goes(6.0f);
+    const bc_script_ship_t *s = bc_script_ship_named("Raider 1");
+    if (!s || !runs("Fly", "Told")) return NULL;
+    heard("Fly", "log");
+    return &g_peers.peers[s->slot].ship;
+}
+static f32 to_depot(const bc_ship_state_t *ship)
+{
+    return bc_vec3_len(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
+}
+
+TEST(a_ship_flies_as_its_order_says)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship && ship->alive);
+    const bc_vec3_t stood = ship->pos;
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);    /* without one it stands */
+    const f32 far = to_depot(ship);
+    ASSERT(runs("Fly", "Goes"));
+    time_goes(20.0f);
+    LOGS("Raider 1 to Depot, active");
+    ASSERT(to_depot(ship) < far - 20.0f);
+    const bc_vec3_t way = bc_vec3_normalize(bc_vec3_sub(g_peers.peers[BC_BASE_SLOT].ship.pos, ship->pos));
+    ASSERT(bc_vec3_dot(ship->fwd, way) > 0.99f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->told.pos, ship->pos)) < 0.001f);
+}
+
+TEST(an_order_waits_for_its_condition)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const f32 far = to_depot(ship);
+    ASSERT(runs("Fly", "Waits"));
+    time_goes(2.5f);
+    LOGS("Raider 1 to Depot");
+    ASSERT(fabsf(to_depot(ship) - far) < 0.001f);
+    time_goes(10.0f);
+    LOGS("active");
+    ASSERT(to_depot(ship) < far - 5.0f);
+}
+
+TEST(an_order_is_built_of_its_blocks)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const f32 far = to_depot(ship);
+    ASSERT(runs("Fly", "Builds"));
+    time_goes(15.0f);
+    LOGS("Raider 1 to Depot, built, active");
+    ASSERT(to_depot(ship) < far - 10.0f);
+}
+
+/* The nearer one of two alike; the other once that has gone; and none when both have. */
+TEST(a_ship_picks_its_target)
+{
+    ASSERT(raider());
+    bc_ship_place(&g_peers.peers[1].ship, 504.0f, 300.0f, 5.0f);
+    bc_ship_place(&g_peers.peers[2].ship, 504.0f, 900.0f, 5.0f);
+    ASSERT(runs("Fly", "Picks"));
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("active, Raider 1 to Pilot 1, at Pilot 1");
+    g_peers.peers[1].ship.cloak_state = BC_CLOAK_CLOAKED;
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("Raider 1 to Pilot 2, at Pilot 2");
+    g_peers.peers[2].ship.cloak_state = BC_CLOAK_CLOAKED;
+    time_goes(1.0f);
+    ASSERT(runs("Fly", "Told"));
+    LOGS("at none");
+    g_peers.peers[2].ship.cloak_state = BC_CLOAK_DECLOAKING;
+    time_goes(1.0f);                                /* not only after 45 seconds */
+    ASSERT(runs("Fly", "Told"));
+    LOGS("Raider 1 to Pilot 2, at Pilot 2");
+}
+
+TEST(a_ship_keeps_clear_of_what_is_in_its_way)
+{
+    f32 nearest[2] = { 1e9f, 1e9f };
+    for (int careful = 0; careful < 2; careful++) {
+        const bc_ship_state_t *ship = raider();
+        ASSERT(ship);
+        ASSERT(runs("Fly", careful ? "Avoids" : "Goes"));
+        for (int i = 0; i < 1200; i++) {
+            time_goes(0.05f);
+            nearest[careful] = fminf(nearest[careful], to_depot(ship));
+        }
+    }
+    printf("(%.0f and %.0f from it) ", nearest[0], nearest[1]);
+    ASSERT(nearest[0] < 10.0f && nearest[1] > 25.0f);
+}
+
+TEST(a_ship_jumps_within_its_place)
+{
+    bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t stood = ship->pos;
+    ASSERT(runs("Fly", "Jumps"));
+    time_goes(3.0f);                                /* the other raider is too near for one */
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);
+    bc_ship_place(ship, 504.0f, 900.0f, 5.0f);
+    ASSERT(runs("Fly", "Jumps"));
+    f32 most = 0.0f;
+    for (int i = 0; i < 600; i++) {
+        const bc_vec3_t was = ship->pos;
+        time_goes(0.05f);
+        most = fmaxf(most, bc_vec3_len(bc_vec3_sub(ship->pos, was)) / 0.1f);
+    }
+    const f32 off = to_depot(ship) - bc_script_ship_named("Depot")->radius;
+    printf("(at %.0f, to %.0f) ", most, off);
+    ASSERT(most > 74.0f && most < 76.0f);
+    ASSERT(off > 40.0f && off < 65.0f);
+    ASSERT(bc_vec3_len(ship->vel) < 10.0f);
+}
+
+/* It is said once, and the others go on. */
+TEST(an_order_that_fails_does_no_harm)
+{
+    const bc_ship_state_t *ship = raider();
+    ASSERT(ship);
+    const bc_vec3_t stood = ship->pos;
+    ASSERT(runs("Fly", "Fails"));
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) < 0.001f);
+    ASSERT(runs("Fly", "Goes"));
+    time_goes(5.0f);
+    ASSERT(bc_vec3_len(bc_vec3_sub(ship->pos, stood)) > 1.0f);
+    ASSERT(runs("Fly", "Stops"));
+    time_goes(1.0f);
+    ASSERT(!bc_script_order_script(1).kind);
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -1184,5 +1462,12 @@ TEST_MAIN_BEGIN()
     RUN(a_system_that_fails_is_told_of_and_a_ship_that_goes);
     RUN(who_comes_near_is_told_of);
     RUN(a_ship_is_asked_about_its_systems);
+    RUN(a_ship_flies_as_its_order_says);
+    RUN(an_order_waits_for_its_condition);
+    RUN(an_order_is_built_of_its_blocks);
+    RUN(a_ship_picks_its_target);
+    RUN(a_ship_keeps_clear_of_what_is_in_its_way);
+    RUN(a_ship_jumps_within_its_place);
+    RUN(an_order_that_fails_does_no_harm);
     RUN(no_such_mission);
 TEST_MAIN_END()

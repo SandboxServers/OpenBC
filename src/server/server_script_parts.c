@@ -179,6 +179,64 @@ f32 bc_script_figure_now(const bc_script_ship_t *s, bc_script_figure_t f)
     }
 }
 
+/* Of a system with parts the mean of those, as nobody can aim at the whole. */
+static f32 combined(const bc_script_ship_t *s, const part_t *p)
+{
+    f32 sum = 0.0f;
+    if (!p->whole || !p->whole->child_count)
+        return bc_script_figure_now(s, (bc_script_figure_t){ BC_FIGURE_CONDITION, (u16)p->hp });
+    for (int i = 0; i < p->whole->child_count; i++)
+        sum += bc_script_figure_now(s, (bc_script_figure_t){ BC_FIGURE_CONDITION, (u16)p->whole->child_hp_index[i] });
+    return sum / (f32)p->whole->child_count;
+}
+f32 bc_script_weapons_share(const bc_script_ship_t *s)
+{
+    const bc_ship_class_t *cls;
+    part_t p;
+    f32 sum = 0.0f;
+    int count = 0;
+    if (!bc_script_ship_state(s, &cls)) return 0.0f;
+    for (int i = 0; i < cls->ser_list.count; i++) {
+        if (!part_at(s, cls->ser_list.entries[i].hp_index, &p) || !part_is(&p, 103)) continue;
+        sum += combined(s, &p);
+        count++;
+    }
+    return count ? sum / (f32)count : 0.0f;
+}
+f32 bc_script_hull_share(const bc_script_ship_t *s)
+{
+    part_t p;
+    return part_at(s, system_of(s, 120), &p) ? combined(s, &p) : 0.0f;
+}
+static bool is_ours(const part_t *p) { return bc_script_ships_in_play() && p->ship->slot >= BC_BASE_SLOT; }
+bool bc_script_engines_work(const bc_script_ship_t *s)
+{
+    part_t p;
+    return part_at(s, system_of(s, 114), &p) && !bc_ship_part_disabled(p.state, p.cls, p.hp);
+}
+f32 bc_script_engine_power(const bc_script_ship_t *s, f32 want)
+{
+    part_t p;
+    if (!part_at(s, system_of(s, 114), &p)) return 0.0f;
+    const f32 was = p.state->power_pct[p.entry] / 100.0f;
+    if (is_ours(&p)) bc_ship_set_power(p.state, p.cls, p.entry, (u8)(want * 100.0f + 0.5f));
+    return was;
+}
+/* On a green alert the shields and weapons are off, on a yellow one the weapons. */
+void bc_script_parts_alert(const bc_script_ship_t *s, int level)
+{
+    static const struct { i32 number; int from; } LIST[] = {
+        { 117, 1 }, { 105, 2 }, { 107, 2 }, { 106, 2 }, { 108, 0 }, { 114, 0 }, { 115, 0 }, { 113, 0 },
+    };
+    part_t p;
+    for (size_t i = 0; i < COUNT(LIST); i++) {
+        const bool on = level >= LIST[i].from;
+        if (!part_at(s, system_of(s, LIST[i].number), &p) || !is_ours(&p) || p.state->subsys_enabled[p.entry] == on) continue;
+        bc_ship_switch_system(p.state, p.cls, p.state->subsys_obj_id[p.hp], on);
+        if (on) bc_ship_set_power(p.state, p.cls, p.entry, 100);
+    }
+}
+
 /* --- a system, or a part of one --- */
 
 #define WITH_PART part_t p; IDLE; if (!part_of(vm, self, &p)) return nothing()
@@ -195,6 +253,7 @@ FN(part_share)
     WITH_PART;
     return py_float(bc_script_figure_now(p.ship, (bc_script_figure_t){ BC_FIGURE_CONDITION, (u16)p.hp }));
 }
+FN(part_combined) { WITH_PART; return py_float(combined(p.ship, &p)); }
 FN(part_most) { WITH_PART; f32 most = 0.0f; bc_ship_part(p.cls, p.hp, &most); return py_float(most); }
 FN(part_threshold) { WITH_PART; return py_float(p.def ? p.def->disabled_pct : 0.0f); }
 FN(part_watcher) { WITH_PART; return bc_script_watcher(vm, p.ship->id, (bc_script_figure_t){ BC_FIGURE_CONDITION, (u16)p.hp }); }
@@ -366,6 +425,7 @@ static py_val part_attr(py_vm *vm, py_val self, const char *name)
         { "IsTypeOf", part_is_a }, { "IsDisabled", part_down }, { "IsCritical", part_critical },
         { "GetCondition", part_condition }, { "GetConditionPercentage", part_share },
         { "GetMaxCondition", part_most }, { "GetDisabledPercentage", part_threshold },
+        { "GetCombinedConditionPercentage", part_combined },
         { "GetConditionWatcher", part_watcher }, { "GetProperty", part_property },
         { "GetNumChildSubsystems", part_count }, { "GetChildSubsystem", part_child },
         { "GetParentSubsystem", part_parent }, { "GetWorldLocation", part_place },

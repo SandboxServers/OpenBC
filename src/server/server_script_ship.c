@@ -110,12 +110,14 @@ static py_val ship_attr(py_vm *vm, py_val self, const char *name)
     static const entry LIST[] = {
         { "GetObjID", ship_id }, { "GetName", ship_name }, { "GetNetType", ship_kind },
         { "GetNetPlayerID", ship_player }, { "IsPlayerShip", ship_is_players },
-        { "GetRadius", ship_radius }, { "IsDying", ship_dying }, { "IsDead", no },
+        { "GetRadius", ship_radius }, { "GetClonedModelRadius", ship_radius },
+        { "IsDying", ship_dying }, { "IsDead", no },
         { "IsTypeOf", ship_is_a }, { "GetContainingSet", ship_set }, { "SetTranslate", ship_put },
         { "AttachObject", ship_attach }, { "UpdateNodeOnly", no_answer }, { "DisableCollisionDamage", no_answer },
-        { "SetAI", no_answer }, { "CallNextHandler", no_answer },
+        { "CallNextHandler", no_answer },
     };
-    const py_val v = FIND(LIST);
+    py_val v = FIND(LIST);
+    if (!v.kind) v = bc_script_helm_attr(vm, self, name);
     return v.kind ? v : bc_script_parts_attr(vm, self, name);
 }
 static const py_type SHIP = { "ShipClass", ship_attr };
@@ -138,12 +140,14 @@ FN(set_is_empty)
     }
     return py_int(1);
 }
+FN(set_space) { IDLE; return bc_script_space(vm); }
 FN(set_name) { IDLE; return py_str(vm, g_world.name); }
 static py_val set_attr(py_vm *vm, py_val self, const char *name)
 {
     static const entry LIST[] = { { "IsLocationEmptyTG", set_is_empty }, { "GetName", set_name },
-                                  { "GetProximityManager", a_thing } };
-    return FIND(LIST);
+                                  { "GetProximityManager", set_space } };
+    const py_val v = FIND(LIST);
+    return v.kind ? v : bc_script_set_attr(vm, self, name);
 }
 static const py_type SET = { "SetClass", set_attr };
 
@@ -151,7 +155,7 @@ static const py_type SET = { "SetClass", set_attr };
 
 py_val bc_script_group(py_vm *vm)
 {
-    const bc_script_group_t none = { 0, false };
+    const bc_script_group_t none = { 0, false, 0 };
     const py_val names = py_list(vm, NULL, 0), v = py_host_data(vm, &GROUP, &none, sizeof(none));
     py_tie(v, names);
     return v;
@@ -165,6 +169,12 @@ static int place_in(py_val names, const char *name)
 }
 bool bc_script_in_group(py_val group, const char *name) { return place_in(py_tied(group), name) >= 0; }
 
+static void changes(py_val group)
+{
+    bc_script_group_t *g = bc_script_group_of(group);
+    g->changed = true;
+    g->version++;
+}
 static py_val add_name(py_vm *vm, py_val group, py_val name)
 {
     const py_val names = py_tied(group);
@@ -172,7 +182,7 @@ static py_val add_name(py_vm *vm, py_val group, py_val name)
     if (py_len(names) == IN_GROUP) return py_raise(vm, "MemoryError", "too many names in a group");
     if (strlen(py_text(name)) >= BC_SCRIPT_NAME) name = py_strn(vm, py_text(name), BC_SCRIPT_NAME - 1);
     py_append(vm, names, name);
-    bc_script_group_of(group)->changed = true;
+    changes(group);
     return py_none();
 }
 
@@ -187,14 +197,14 @@ FN(group_remove)
     IDLE;
     const int i = n ? place_in(py_tied(self), py_text(arg[0])) : -1;
     if (i >= 0) py_cut_one(py_tied(self), i);
-    bc_script_group_of(self)->changed = true;
+    changes(self);
     return py_int(i >= 0);
 }
 FN(group_clear)
 {
     IDLE;
     py_cut(py_tied(self), 0);
-    bc_script_group_of(self)->changed = true;
+    changes(self);
     return py_int(1);
 }
 FN(group_has) { IDLE; return py_int(n && bc_script_in_group(self, py_text(arg[0]))); }
@@ -289,6 +299,7 @@ FN(find_any)
     return s ? bc_script_a_ship(vm, s) : near.kind ? near : bc_script_part_by_id(vm, id);
 }
 FN(cast_ship) { IDLE; return n && py_host_type(arg[0]) == &SHIP ? arg[0] : py_none(); }
+FN(cast_object) { IDLE; return n && (py_host_type(arg[0]) == &SHIP || bc_script_is_thing(arg[0])) ? arg[0] : py_none(); }
 
 py_val bc_script_ship_app(py_vm *vm, const char *name)
 {
@@ -298,9 +309,8 @@ py_val bc_script_ship_app(py_vm *vm, const char *name)
         { "ShipClass_GetObject", find_by_name }, { "ObjectClass_GetObject", find_by_name },
         { "ShipClass_GetObjectByID", find_by_id }, { "ObjectClass_GetObjectByID", find_by_id },
         { "TGObject_GetTGObjectPtr", find_any }, { "SetClass_GetNull", no_answer },
-        { "ShipClass_Cast", cast_ship }, { "ObjectClass_Cast", cast_ship },
+        { "ShipClass_Cast", cast_ship }, { "ObjectClass_Cast", cast_object },
         { "PhysicsObjectClass_Cast", cast_ship }, { "DamageableObject_Cast", cast_ship },
-        { "Planet_Cast", no_answer },
     };
     const py_val self = py_none();
     if (!strcmp(name, "ObjectGroup")) return py_host_obj(vm, &GROUP_CLASS, 0, 0);

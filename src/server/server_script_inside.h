@@ -9,6 +9,7 @@
 #include "openbc/opcodes.h"
 #include "openbc/ship_state.h"
 #include "openbc/types.h"
+#include "script/orders.h"
 
 #include <math.h>
 #include <string.h>
@@ -75,7 +76,7 @@ bc_script_ship_t *bc_script_ship_of(py_vm *vm, py_val v);  /* NULL: raised */
 py_val bc_script_a_ship(py_vm *vm, const bc_script_ship_t *s);      /* NULL: None */
 py_val bc_script_the_set(py_vm *vm);
 
-typedef struct { u8 told; bool changed; } bc_script_group_t;        /* of what it tells */
+typedef struct { u8 told; bool changed; u32 version; } bc_script_group_t;       /* told: what it tells */
 enum { BC_GROUP_ENTERED = 1, BC_GROUP_EXITED = 2, BC_GROUP_DESTROYED = 4, BC_GROUP_CHANGED = 8 };
 py_val bc_script_group(py_vm *vm);
 bc_script_group_t *bc_script_group_of(py_val v);    /* NULL: it is none */
@@ -97,6 +98,14 @@ f32    bc_script_figure_now(const bc_script_ship_t *s, bc_script_figure_t f);
  * wreck is gone already a lost one. NULL: the data has no such ship. */
 bc_ship_state_t *bc_script_ship_state(const bc_script_ship_t *s, const bc_ship_class_t **cls);
 
+/* For who picks a target, and who steers: means of all weapon systems, and of the hull; whether
+ * the engines are not disabled; their power as wanted, which is then set. */
+f32    bc_script_weapons_share(const bc_script_ship_t *s);
+f32    bc_script_hull_share(const bc_script_ship_t *s);
+bool   bc_script_engines_work(const bc_script_ship_t *s);
+f32    bc_script_engine_power(const bc_script_ship_t *s, f32 want);
+void   bc_script_parts_alert(const bc_script_ship_t *s, int level);  /* 0 green to 2 red: what is on */
+
 void   bc_script_parts_clear(void);
 void   bc_script_parts_look(py_vm *vm);             /* each tick: what has failed, works again, ... */
 py_val bc_script_parts_attr(py_vm *vm, py_val self, const char *name);      /* of a ship */
@@ -113,6 +122,7 @@ void   bc_script_events_tick(void);
 void   bc_script_events_deliver(void);              /* what waits, after a call from outside */
 u32    bc_script_events_steps(void);                /* its calls took, since it was asked last */
 
+void   bc_script_event_again(py_vm *vm, py_val event);      /* on its way once more; nothing if it is none */
 int    bc_script_event_kind(const char *name);      /* App.ET_...'s number; -1: too many */
 int    bc_script_event_known(const char *name);     /* 0: no script has asked for it */
 bool   bc_script_clock_stop(i32 id);                /* false: there is none */
@@ -132,5 +142,74 @@ bool   bc_script_call_method(py_val instance, const char *method, const py_val *
 
 py_val bc_script_events_manager(py_vm *vm, const char *name);       /* of App.g_k... */
 py_val bc_script_events_app(py_vm *vm, const char *name);
+
+/* --- server_script_helm.c: flying a ship, and space beside ships --- */
+
+#define BC_SCRIPT_CT_SHIP    1
+#define BC_SCRIPT_CT_TORPEDO 121
+
+typedef struct {
+    i32  ship;
+    bool flown;                                     /* a script has flown it: it follows its helm */
+    bc_helm_t helm;
+    u8   alert;                                     /* 0 green, 1 yellow, 2 red */
+    i32  target;                                    /* 0: none */
+    bool jumps;                                     /* to somewhere in the same place */
+    i32  jump_to;
+    f32  jump_near;
+} bc_script_flight_t;
+typedef struct { i32 id; bc_vec3_t pos, vel, accel; f32 radius; bool cloaked; } bc_script_thing_t;
+
+void   bc_script_helm_clear(void);
+bool   bc_script_helm_step(int slot, f32 dt);       /* false: no script has flown it */
+bc_script_flight_t *bc_script_flight(const bc_script_ship_t *s);
+f32    bc_script_turn_toward(const bc_script_ship_t *s, bc_vec3_t direction);       /* the seconds it takes */
+void   bc_script_impulse(const bc_script_ship_t *s, f32 impulse, bc_vec3_t along, bool in_ship);
+void   bc_script_aim_at(py_vm *vm, const bc_script_ship_t *s, i32 target);
+/* Every ship and body in the ship's place but itself */
+int    bc_script_things_near(const bc_script_ship_t *s, bc_script_thing_t *out, int most);
+void   bc_script_torpedoes_look(py_vm *vm);         /* each tick: which are new, which gone */
+bool   bc_script_is_thing(py_val v);                /* a planet or a torpedo */
+py_val bc_script_space(py_vm *vm);                  /* who is near what */
+py_val bc_script_set_attr(py_vm *vm, py_val self, const char *name);
+py_val bc_script_helm_attr(py_vm *vm, py_val self, const char *name);       /* of a ship */
+py_val bc_script_helm_app(py_vm *vm, const char *name);
+
+/* --- server_script_orders.c: the orders scripts give ships --- */
+
+typedef enum { BC_NATIVE_NONE, BC_NATIVE_TARGET, BC_NATIVE_AVOID, BC_NATIVE_FIRE } bc_script_native_t;
+
+bool   bc_script_orders_start(py_vm *vm);           /* false: no memory */
+void   bc_script_orders_stop(void);
+void   bc_script_orders_hold(py_vm *vm);            /* these two for py_watch() */
+void   bc_script_orders_gone(py_val v);
+void   bc_script_orders_give(i32 ship, py_val order);       /* None: no more; done when no script runs */
+void   bc_script_orders_settle(void);               /* what waits for that, after a call from outside */
+void   bc_script_orders_ship_goes(i32 ship);
+void   bc_script_orders_tick(f32 dt, u32 steps);    /* no new one is asked after so many steps */
+u32    bc_script_orders_steps(void);                /* its calls took in the last tick */
+bc_orders_t *bc_script_orders(void);
+py_vm *bc_script_orders_vm(void);
+py_val bc_script_order_script(i32 order);           /* without a kind: it has none */
+/* An order's function by the name others have for it, if it has one. In a script only; false: raised. */
+bool   bc_script_order_calls(py_vm *vm, i32 order, const char *name, const py_val *arg, int n);
+py_val bc_script_orders_app(py_vm *vm, const char *name);
+
+/* --- server_script_native.c: those the game carries out itself --- */
+
+bool   bc_script_natives_start(void);
+void   bc_script_natives_stop(void);
+bc_script_native_t bc_script_native_kind(py_val script);
+bool   bc_script_native_set(py_vm *vm, bc_script_native_t kind, i32 order, py_val script);  /* false: raised */
+void   bc_script_native_gone(i32 order);
+py_val bc_script_native_update(py_vm *vm, i32 order, i32 ship, py_val script);
+f32    bc_script_native_again_in(i32 order);
+void   bc_script_natives_look(py_vm *vm);           /* each tick */
+void   bc_script_natives_ship_came(const bc_script_ship_t *s);
+void   bc_script_natives_hurt(i32 ship, i32 by, f32 share);
+
+/* --- server_script_mission.c --- */
+
+int    bc_script_random(int below);                 /* the game's dice */
 
 #endif

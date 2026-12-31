@@ -774,6 +774,11 @@ bool py_there(py_vm *vm, py_val instance, const char *name, py_val *v)
     return v->kind != PY_NULL;
 }
 
+bool py_put(py_vm *vm, py_val instance, const char *name, py_val v)
+{
+    return pyi_set_attr(vm, instance, py_str(vm, name), v);
+}
+const char *py_class_name(py_val v) { return v.kind == PY_INSTANCE ? INST(v)->cls->name->s : ""; }
 const py_type *py_host_type(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->type : NULL; }
 i32 py_host_id(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->id : 0; }
 i32 py_host_more(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->more : 0; }

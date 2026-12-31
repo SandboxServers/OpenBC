@@ -222,6 +222,59 @@ void py_import_ahead(py_vm *vm)
     free(w.seen);
 }
 
+/* The texts of one piece of code and those in it */
+typedef struct { const py_host *host; const char *const *folders; int count; } places;
+
+static void names_in(wanted *w, const py_code *c, const places *in, int depth)
+{
+    for (int i = 0; i < c->consts->n; i++) {
+        const py_val v = c->consts->v[i];
+        if (v.kind == PY_CODE && depth < 20) names_in(w, (const py_code *)v.u.o, in, depth + 1);
+        if (v.kind != PY_STR || !STR(v)->len || STR(v)->len > 100) continue;
+        for (int k = 0; k < in->count; k++) {
+            const size_t len = strlen(in->folders[k]);
+            const char *s = STR(v)->s;
+            char path[210];
+            if (!strncmp(s, in->folders[k], len) && s[len] == '.') s += len + 1;
+            if (!s[0] || strlen(s) != strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")) continue;
+            snprintf(path, sizeof(path), "%.100s/%.100s", in->folders[k], s);
+            for (char *p = path; *p; p++) if (*p == '.') *p = '/';
+            if (!in->host->there || in->host->there(in->host->ctx, path)) want(w, "", in->folders[k], s);
+        }
+    }
+}
+static void names_of(wanted *w, const py_dict *d, const places *in)
+{
+    for (int i = 0; i < d->used; i++) {
+        const py_val v = d->e[i].value;
+        if (!d->e[i].key.kind) continue;
+        if (v.kind == PY_CLASS) see(w, CLS(v));
+        if (v.kind == PY_FUNC) names_in(w, FUNC(v)->code, in, 0);
+    }
+}
+void py_import_named(py_vm *vm, const char *const *folders, int count)
+{
+    const places in = { &vm->host, folders, count };
+    wanted w = { 0 };
+    for (bool more = true; more;) {
+        py_import_ahead(vm);
+        w.classes = 0;
+        for (int i = 0; i < vm->modules->used; i++) {
+            const py_entry *e = &vm->modules->e[i];
+            if (e->key.kind && e->value.kind == PY_MODULE) names_of(&w, MOD(e->value)->dict, &in);
+        }
+        for (int k = 0; k < w.classes; k++) names_of(&w, w.seen[k]->dict, &in);
+        more = w.tried < w.count;
+        failed_ones(vm, false);
+        for (; w.tried < w.count; w.tried++) {
+            const bool ok = py_import(vm, w.one[w.tried].name, NULL);
+            failed_ones(vm, !ok);
+        }
+    }
+    free(w.one);
+    free(w.seen);
+}
+
 void py_keep(py_vm *vm, const char *as, py_val value)
 {
     if (value.kind) pyi_name(vm, vm->kept, as, value);

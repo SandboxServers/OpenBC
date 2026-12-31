@@ -42,6 +42,8 @@ typedef struct {
     char *(*read)(void *ctx, const char *path, size_t *len, u32 *mtime);
     /* The names in such a folder, a line each; from malloc, or NULL. */
     char *(*list)(void *ctx, const char *path);
+    /* Whether "AI/PlainAI/Stay" is a script there; the host's own question, no script's. NULL: maybe */
+    bool  (*there)(void *ctx, const char *path);
     void  (*say)(void *ctx, const char *line);  /* what a script prints */
     void  *ctx;
     u32    steps;                               /* a call may take, 0: 10 million */
@@ -65,6 +67,11 @@ bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
  * it only when they are called. It is looked for as that call would. One that is not there or
  * fails is forgotten again, so that the call finds it so. */
 void py_import_ahead(py_vm *vm);
+
+/* The same, and every module of these folders ("AI.PlainAI") that a script loaded names in a
+ * text of its code, whole or by its own name: some are imported by a name that is put together
+ * or handed on. */
+void py_import_named(py_vm *vm, const char *const *folders, int count);
 
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
 /* When it tidies up: `holds` says py_hold() of each value the host has and did not py_keep(),
@@ -106,6 +113,8 @@ bool   py_same(py_val a, py_val b);             /* one and the same thing, or eq
  * (false: it has none, and nothing is raised). */
 bool   py_has(py_val instance, py_val v);
 bool   py_there(py_vm *vm, py_val instance, const char *name, py_val *v);
+bool   py_put(py_vm *vm, py_val instance, const char *name, py_val v);      /* false: raised */
+const char *py_class_name(py_val instance);     /* "" of anything else */
 const py_type *py_host_type(py_val v);          /* NULL if it is none */
 i32    py_host_id(py_val v);
 i32    py_host_more(py_val v);

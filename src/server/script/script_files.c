@@ -24,6 +24,7 @@
 #define MODS       32                           /* on the list */
 #define MOST_NAMES 4000                         /* in a folder a script looks into */
 #define MOST_FOLDERS 40
+#define MOST_PLACES 8                           /* folders the server itself looks into */
 #define NAME_ROOM  224
 #define PUT_BACK   "Put the mod's own files back, or start with --allow-unknown-scripts to "
 #define IS_LINK    "The script %s is a link, or lies behind one. Put the file itself into the mod's folder"
@@ -48,6 +49,8 @@ struct script_files {
     int mods, best;                             /* the one it is, or -1 */
     struct { char path[NAME_ROOM], *names; } seen[MOST_FOLDERS];
     int folders;
+    struct { char path[NAME_ROOM], *names; } place[MOST_PLACES];    /* what lies there, for ourselves */
+    int places;
     bool any, fixed;
     bool link;                                  /* what was asked for last lies behind one */
     char *why, late[500];                       /* late: what is said after the start's check */
@@ -455,6 +458,7 @@ void script_files_close(script_files *f)
     for (int i = 0; f->file && i < f->count; i++) free(f->file[i].text);
     free(f->file);
     for (int i = 0; i < f->folders; i++) free(f->seen[i].names);
+    for (int i = 0; i < f->places; i++) free(f->place[i].names);
     free(f->list);
     free(f);
 }
@@ -616,6 +620,40 @@ static char *names_in(void *ctx, const char *path)
     return copy ? strcpy(copy, f->seen[at].names) : NULL;
 }
 
+/* Whether such a script lies there. No script hears of it: if it is taken, it is read and
+ * checked like any other. */
+static bool is_there(void *ctx, const char *path)
+{
+    script_files *f = ctx;
+    const char *name = strrchr(path, '/');
+    char folder[NAME_ROOM], full[600];
+    if (!name || f->fixed || is_device(path)) return false;
+    snprintf(folder, sizeof(folder), "%.*s", (int)(name++ - path), path);
+    int at = 0;
+    while (at < f->places && strcmp(f->place[at].path, folder)) at++;
+    if (at == f->places) {
+        if (f->places == MOST_PLACES) return false;
+        names all = { .name = calloc(MOST_NAMES, sizeof(char *)) };
+        if (!all.name) return false;
+        snprintf(full, sizeof(full), "%s/%s", f->folder, folder);
+        if (!is_link(f, full)) each_name(full, strlen(f->folder) + 1, add_name, &all);
+        char *to = malloc(all.bytes + 2);
+        f->place[at].names = to;
+        if (to) *to++ = '\n', *to = '\0';
+        for (int i = 0; i < all.count; i++) {
+            if (to) to += snprintf(to, strlen(all.name[i]) + 2, "%s\n", all.name[i]);
+            free(all.name[i]);
+        }
+        free(all.name);
+        memcpy(f->place[at].path, folder, sizeof(folder));
+        f->places++;
+    }
+    const size_t n = strlen(name);
+    for (const char *p = f->place[at].names; p && *p; p = strchr(p + 1, '\n'))
+        if (same_name(p + 1, name, n) && (same_name(p + 1 + n, ".py\n", 4) || same_name(p + 1 + n, ".pyc\n", 5))) return true;
+    return false;
+}
+
 const char *script_files_fix(script_files *f)
 {
     f->fixed = true;
@@ -626,5 +664,6 @@ void script_files_host(script_files *f, py_host *host)
 {
     host->read = give;
     host->list = names_in;
+    host->there = is_there;
     host->ctx = f;
 }

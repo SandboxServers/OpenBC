@@ -408,7 +408,7 @@ TEST(modules)
 {
     g_file_count = 0;
     has("pack/__init__.py", "here = 'pack'\n");
-    has("pack/one.py", "import two\nimport nt\nv = two.w + 1\nfiles = nt.listdir('scripts/pack')\n");
+    has("pack/one.py", "import two\nimport nt\nif __import__('two') is not two: raise ValueError\nv = two.w + 1\nfiles = nt.listdir('scripts/pack')\n");
     has("pack/two.py", "w = 41\ndef mine(): return globals()['w']\n");
     has("main.py", "w = 5\nfrom pack.two import mine\nif mine() != 41 or globals()['w'] != 5: raise ValueError\nimport pack.one\nfrom pack.two import w\nfrom pack import *\nleaf = __import__('pack.one')\n"
                    "import pack.two\nr = pack.one.v, w, here, leaf.v, pack.one.files\nprint 'hi', 3\n");
