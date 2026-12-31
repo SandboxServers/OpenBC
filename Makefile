@@ -326,7 +326,7 @@ $(TICKS)/telemetry.o: src/shared/telemetry/telemetry.c
 	$(CC) $(CFLAGS) $(DEPFLAGS) -Dbc_ms_now=bc_real_ms_now -Dbc_us_now=bc_real_us_now -c -o $@ $<
 $(TICKS)/net.o: src/server/network/net.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at close send recv recv_counted,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
+	$(CC) $(CFLAGS) $(DEPFLAGS) $(foreach f,open open_at open_server close send recv recv_counted,-Dbc_socket_$(f)=bc_real_socket_$(f)) -c -o $@ $<
 -include $(wildcard $(TICKS)/*.d)
 
 # Which ship a hit is for is the server's own to say: the test links the server.

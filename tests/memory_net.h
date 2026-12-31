@@ -49,6 +49,11 @@ bool bc_socket_open_at(bc_socket_t *sock, u32 ip, u16 port)
 
 bool bc_socket_open(bc_socket_t *sock, u16 port) { return bc_socket_open_at(sock, 0, port); }
 
+bool bc_socket_open_server(bc_socket_t *sock, u32 ip, u16 port)
+{
+    return bc_socket_open_at(sock, ip, port);
+}
+
 void bc_socket_close(bc_socket_t *sock)
 {
     if (sock->fd >= 1 && sock->fd <= MEM_SOCKETS) g_mem[sock->fd - 1].port = 0;
