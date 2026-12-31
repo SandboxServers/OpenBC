@@ -100,7 +100,7 @@ A beam's shots have no number yet, and a bot's view names ships by object number
 | `ship.removed` | server | a seat is told an object is gone | which, why |
 | `shot.end` | server | a torpedo or pulse hit or ran out | hit, ship, where |
 | `shot.launch` | server | a torpedo or pulse was fired | kind, from, direction, damage |
-| `shot.state` | server | each tick, for each shot in flight (the original's clients tell theirs too) | where it is |
+| `shot.state` | server | each tick, for each shot in flight, and where it meets something (the original's clients tell theirs too) | where it is |
 | `telemetry.end` | server, bot | the telemetry stops | rows told and lost |
 | `telemetry.heartbeat` | server, bot | every 5 s, by the sender (seq 0) | told, lost, ring use and peak, delay, rows and bytes sent, rows written to the spool in all |
 | `telemetry.lost` | server, bot | rows did not fit or could not be sent | how many |

@@ -62,9 +62,11 @@ These are the ONLY repair-related PythonEvents the server generates. Clients rec
 
 Shield recharge runs on ALL peers via the power system's energy allocation. Each peer independently recharges its copy of each ship's shields.
 
-**Important limitation**: Per-facing shield HP is NOT synchronized between peers. Only the overall shield subsystem condition (one byte) is included in StateUpdate. The six individual shield facings (forward, aft, port, starboard, dorsal, ventral) can diverge between peers.
+StateUpdate carries the strength of all six facings (forward, aft, port, starboard, dorsal, ventral) with the shield
+generator's condition, so a peer's own copy is corrected each time the update reaches that system
+(see [the shield system](../game-systems/shield-system.md#per-facing-hp)).
 
-**Authority**: DUAL — server is authoritative for overall shield health; per-facing distribution is peer-local.
+**Authority**: SERVER. Peers recharge in between.
 
 ### 5. StateUpdate Generation
 
@@ -161,7 +163,7 @@ This is distinct from PythonEvent (0x06), which the server generates fresh copie
 | **StateUpdate** | YES — reads live state from server's ship objects | YES — host broadcasts to all | SERVER (health), CLIENT (position) |
 | **Power system** | YES — battery recharge, power distribution | Via StateUpdate | SERVER |
 | **Repair system** | YES — all peers repair; server generates events | Via StateUpdate + PythonEvent 0x06 | SERVER (health + events) |
-| **Shield recharge** | YES — all peers recharge | Via StateUpdate (overall only) | DUAL (overall=server, per-facing=local) |
+| **Shield recharge** | YES — all peers recharge | Via StateUpdate (all six facings) | SERVER |
 | **PythonEvent generation** | YES — repair events + death events | YES — opcode 0x06 to all | SERVER |
 | **Ship physics** | NO — trusts client position data | YES — position relayed | CLIENT (own ship) |
 | **Explosion damage** | YES — generates opcode 0x29 | YES — broadcast to all | SERVER |
