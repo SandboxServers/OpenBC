@@ -1126,6 +1126,8 @@ If you look for games on the web, the lists can now show the mode in words and t
 
 > We flew two long matches with three original games and eight computer captains, 40 and 44 minutes, without a picture. Nothing crashed and nobody was thrown out. Both flew before the last changes. Four shorter ones with those brought 152 arrivals, and nobody died on the way in.
 
+> Since then we've flown the full hour, on a version shortly before the finished one: 62 minutes, three original games, eight computer captains, still without a picture. Three rounds ran out and the next one began each time. Nothing crashed and nobody was thrown out. The three players arrived somewhere 58 times and lost no ship on the way in.
+
 > Two things to know. Very rarely, your own game loses track of where your ship is at the end of a warp. The original's server has that too. Warp again, and it's back. And right beside the sun of Star System, Warp doesn't start, on the original either. Fly away from the sun first.
 
 > What the web lists show has been through our tests, but we haven't looked at it on a real list yet.
