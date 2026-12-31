@@ -205,6 +205,8 @@ static const char ORDERS[] =
 
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
+static bool g_shut;                 /* the server is up: only what was read then */
+static bool g_late_read;
 
 static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 {
@@ -218,6 +220,12 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     else if (!strcmp(in, "Waves.py")) text = g_mission;
     else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
+    else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
+    else if (!strcmp(path, "Later.py") || !strcmp(path, "Last.py")) {
+        text = "x = 'late'\n";
+        if (g_shut && !g_late_read) return NULL;
+        g_late_read = true;
+    }
     if (!text) return NULL;
     char *copy = malloc(strlen(text) + 1);
     if (!copy) return NULL;
@@ -262,6 +270,7 @@ static bool begin(const char *mission)
     g_system_index = 1;
     g_map_name = "Multiplayer.Episode.Waves.Waves";
     g_mission = mission;
+    g_shut = g_late_read = false;
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
     make_dir(FOLDER);
     make_dir(FOLDER "/maps");
@@ -302,7 +311,7 @@ static void gets_ship(int slot)
     const int idx = bc_registry_find_ship_index(&g_registry, 3);
     const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
     p->class_index = idx;
-    bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(slot - 1), (u8)slot, 0);
+    bc_ship_init(&p->ship, cls, idx, bc_make_ship_id(slot - 1) + 0x40, (u8)slot, 0);
     bc_ship_assign_subsystem_ids(&p->ship, cls);
     bc_ship_place(&p->ship, 0.0f, -300.0f * (f32)slot, 0.0f);
     p->has_ship = true;
@@ -623,6 +632,19 @@ TEST(who_is_called_for_an_event)
     ASSERT(!strcmp(says("seen"), "Depot, new, old"));
 }
 
+/* While the server starts its files are read and checked, and none after that. */
+TEST(what_a_handler_imports_is_read_at_the_start)
+{
+    static char late[sizeof(WAVES) + 200];
+    snprintf(late, sizeof(late), "%sdef Joined(it, event):\n\timport Late\n\tseen.append(Late.f())\n", WAVES);
+    ASSERT(begin(late));
+    ASSERT(g_late_read);
+    g_shut = true;
+    bc_server_ships_start();
+    bc_script_mission_joined(3);
+    ASSERT(!strcmp(says("seen"), "Depot, late"));
+}
+
 /* Without such a mission all of it does nothing, whatever it is told. */
 TEST(no_such_mission)
 {
@@ -654,5 +676,6 @@ TEST_MAIN_BEGIN()
     RUN(more_ships_than_there_is_room_for_are_not_made);
     RUN(one_that_does_not_run_stops_the_start);
     RUN(who_is_called_for_an_event);
+    RUN(what_a_handler_imports_is_read_at_the_start);
     RUN(no_such_mission);
 TEST_MAIN_END()

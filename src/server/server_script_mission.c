@@ -39,11 +39,11 @@
 #define EPISODE_EVENTS 100000                       /* MakeEpisodeEventType(n) is this and n */
 #define MISSION_EVENTS 50000                        /* GetNextEventType() counts from here */
 
-enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_GROUPS = 16, IN_GROUP = 96, MANY_REFS = 16,
+enum { MANY_HANDLERS = 64, MANY_TIMERS = 32, MANY_GROUPS = 16, IN_GROUP = 256, MANY_REFS = 16,
        MANY_KINDS = 96, MANY_SHIPS = BC_SHIP_SLOTS * 2,
        /* made by scripts and soon let go; the oldest is used again, and one kept too long
         * is no longer what it was, which its number shows */
-       RING = 32, POINTS = 64, STREAM_ROOM = 1024 };
+       RING = 32, MANY_POINTS = 64, STREAM_ROOM = 1024 };
 
 typedef struct { int type; char fn[PATH_ROOM]; bool said, own; } handler;   /* own: the mission's */
 typedef struct { bool on; i32 id; int type; f32 at, every, until; } timer;
@@ -84,7 +84,7 @@ static struct {
     int kind_count, next_event;
 
     stream streams[RING], messages[RING];
-    point points[POINTS];
+    point points[MANY_POINTS];
     event events[RING];
     char texts[RING][NAME_ROOM * 2];
     i32 made;                                       /* counts all of these */
@@ -119,7 +119,7 @@ static py_val find(py_vm *vm, const entry *list, size_t count, const char *name,
 }
 #define FIND(list) find(vm, list, COUNT(list), name, self)
 
-static const py_type THING, TEXT, SHIP, SET, GROUP, GROUP_REF, STREAM, MESSAGE, POINT, EVENT,
+static const py_type THING, TEXT, SHIP, SET, GROUP, GROUP_REF, STREAM, MESSAGE, XYZ, EVENT,
                      PLAYER, PLAYERS, NETWORK, GAME, MISSION, TIMER;
 
 FN(a_thing) { IDLE; return py_host_obj(vm, &THING, 0, 0); }
@@ -228,8 +228,8 @@ FN(ship_is_a) { IDLE; return py_int(whole(arg, n, 0) == 1); }       /* CT_SHIP *
 FN(ship_put)
 {
     WITH_SHIP;
-    if (n != 1 || py_host_type(arg[0]) != &POINT) return py_raise(vm, "TypeError", "not a point");
-    const point *p = &g_m.points[py_host_id(arg[0]) % POINTS];
+    if (n != 1 || py_host_type(arg[0]) != &XYZ) return py_raise(vm, "TypeError", "not a point");
+    const point *p = &g_m.points[py_host_id(arg[0]) % MANY_POINTS];
     if (p->no != py_host_id(arg[0])) return py_raise(vm, "RuntimeError", "that point is gone");
     if (g_m.begun && s->slot >= BC_BASE_SLOT && s->state == HERE) bc_server_ships_put(s->slot, p->v);
     return py_none();
@@ -253,8 +253,8 @@ static const py_type SHIP = { "ShipClass", ship_attr };
 FN(set_is_empty)
 {
     IDLE;
-    if (n < 2 || py_host_type(arg[0]) != &POINT) return py_raise(vm, "TypeError", "not a point");
-    const point *p = &g_m.points[py_host_id(arg[0]) % POINTS];
+    if (n < 2 || py_host_type(arg[0]) != &XYZ) return py_raise(vm, "TypeError", "not a point");
+    const point *p = &g_m.points[py_host_id(arg[0]) % MANY_POINTS];
     const f32 need = real(arg, n, 1);
     for (int i = 0; i < MANY_SHIPS; i++) {
         const ship *s = &g_m.ships[i];
@@ -383,12 +383,12 @@ FN(station_orders)
 static py_val a_point(py_vm *vm, bc_vec3_t v)
 {
     const i32 no = g_m.made++;
-    g_m.points[no % POINTS] = (point){ .no = no, .v = v };
-    return py_host_obj(vm, &POINT, no, 0);
+    g_m.points[no % MANY_POINTS] = (point){ .no = no, .v = v };
+    return py_host_obj(vm, &XYZ, no, 0);
 }
 static point *point_of(py_vm *vm, py_val v)
 {
-    point *p = py_host_type(v) == &POINT ? &g_m.points[py_host_id(v) % POINTS] : NULL;
+    point *p = py_host_type(v) == &XYZ ? &g_m.points[py_host_id(v) % MANY_POINTS] : NULL;
     if (p && p->no == py_host_id(v)) return p;
     py_raise(vm, "RuntimeError", "that point is gone");
     return NULL;
@@ -431,7 +431,7 @@ static py_val point_attr(py_vm *vm, py_val self, const char *name)
     }
     return FIND(LIST);
 }
-static const py_type POINT = { "TGPoint3", point_attr };
+static const py_type XYZ = { "TGPoint3", point_attr };
 
 /* --- messages, as the scripts write and read them --- */
 
@@ -573,7 +573,7 @@ static void note_score(const u8 *d, int len)
 }
 
 /* A script says what scripts say to one another. The game's own messages are the server's. */
-static py_val send(py_vm *vm, i32 to, const stream *m)
+static py_val send_message(py_vm *vm, i32 to, const stream *m)
 {
     if (!g_m.begun) return py_none();
     if (m->len < 1 || m->data[0] <= BC_MAX_MESSAGE_TYPES) {
@@ -602,7 +602,7 @@ FN(net_send)
 {
     IDLE;
     const stream *m = n > 1 ? stream_in(vm, g_m.messages, arg[1], &MESSAGE) : NULL;
-    return m ? send(vm, whole(arg, n, 0), m) : n > 1 ? nothing() : py_raise(vm, "TypeError", "whom, and what");
+    return m ? send_message(vm, whole(arg, n, 0), m) : n > 1 ? nothing() : py_raise(vm, "TypeError", "whom, and what");
 }
 FN(net_send_group)
 {
@@ -610,7 +610,7 @@ FN(net_send_group)
     const stream *m = n > 1 ? stream_in(vm, g_m.messages, arg[1], &MESSAGE) : NULL;
     if (!m) return n > 1 ? nothing() : py_raise(vm, "TypeError", "whom, and what");
     if (strcmp(text(arg, n, 0), "NoMe")) return py_raise(vm, "ValueError", "no such group");
-    return send(vm, 0, m);                          /* everybody but the host */
+    return send_message(vm, 0, m);                          /* everybody but the host */
 }
 
 static int player_slots(int slots[BC_MAX_PLAYERS])
@@ -1072,7 +1072,7 @@ static void after_a_call(void)
 static const char *const FOR_THE_EYE[] = { "RebuildPlayerList", "RebuildInfoPane", "ResetLimitInfo",
                                            "RebuildShipSelectWindow", "UpdateStartButton" };
 
-static bool load(char *why, size_t room)
+static bool load(bool first, char *why, size_t room)
 {
     static const char *const NEEDED[] = { "Multiplayer.MissionShared", "Multiplayer.SpeciesToShip",
                                           "Multiplayer.Modifier" };
@@ -1104,6 +1104,7 @@ static bool load(char *why, size_t room)
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
     }
+    if (first) py_import_ahead(g_m.vm);             /* later no file is read any more */
     for (size_t i = 0; i < COUNT(FOR_THE_EYE); i++)
         set_in(g_m.menus, FOR_THE_EYE[i], py_native_named(g_m.vm, FOR_THE_EYE[i], no_answer, py_none()));
     const char *mission = strrchr(g_m.module, '.');
@@ -1160,7 +1161,7 @@ bool bc_script_mission_start(const py_host *host, char *why, size_t room)
     }
     g_m.host = *host;
     g_m.dice = bc_ms_now();
-    if (!load(why, room)) return false;
+    if (!load(true, why, room)) return false;
     if (!initialize() || !make_starbase() || !ring_timers(true)) {           /* for its files: nothing comes of it yet */
         snprintf(why, room, "The script %s does not run here: %.300s", g_m.module, py_error(g_m.vm));
         return false;
@@ -1180,7 +1181,7 @@ void bc_script_mission_renew(void)
 {
     char why[400];
     if (!g_m.on) return;
-    if (!load(why, sizeof(why))) {
+    if (!load(false, why, sizeof(why))) {
         LOG_ERROR("script", "%s", why);
         g_m.on = true;                              /* a round without its rules, and it was said */
         return;

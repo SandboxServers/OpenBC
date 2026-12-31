@@ -61,6 +61,10 @@ void   py_set(py_vm *vm, py_val module, const char *name, py_val value);
 bool py_import(py_vm *vm, const char *name, py_val *module);
 bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result);
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
+/* Every module that a function of those loaded can import by name, and that one's: some do
+ * it only when they are called. One that is not there or fails is left for that call to say. */
+void py_import_ahead(py_vm *vm);
+
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
 void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
