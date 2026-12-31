@@ -199,6 +199,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     if (value.ok) cfg->fresh_music = value.u.b;
     value = toml_table_bool(game, "all_maps");
     if (value.ok) cfg->all_maps = value.u.b;
+    value = toml_table_bool(game, "all_systems");
+    if (value.ok) cfg->all_systems = value.u.b;
     value = toml_table_bool(game, "torpedo_fix");
     if (value.ok) cfg->torpedo_fix = value.u.b;
     value = toml_table_string(game, "shot_record");
@@ -211,6 +213,8 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
         str_copy(cfg->shot_record_key_file, sizeof(cfg->shot_record_key_file), value.u.s);
         free(value.u.s);
     }
+    value = toml_table_bool(game, "clock_fix");
+    if (value.ok) cfg->clock_fix = value.u.b;
 
     value = toml_table_bool(game, "friendly_fire");
     if (value.ok) cfg->friendly_fire = value.u.b;
@@ -457,9 +461,10 @@ static const known_key_t KEYS[] = {
     { "server", "log_level", KEY_TEXT }, { "server", "log_file", KEY_TEXT },
     { "game", "map", KEY_TEXT }, { "game", "system", KEY_NUMBER },
     { "game", "maps", KEY_LIST }, { "game", "map_order", KEY_TEXT }, { "game", "all_maps", KEY_BOOL },
+    { "game", "all_systems", KEY_BOOL },
     { "game", "time_limit", KEY_NUMBER }, { "game", "restart_after", KEY_NUMBER },
     { "game", "frag_limit", KEY_NUMBER }, { "game", "collision_damage", KEY_BOOL },
-    { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "shot_record", KEY_TEXT }, { "game", "shot_record_key_file", KEY_TEXT }, { "game", "friendly_fire", KEY_BOOL },
+    { "game", "clear_wrecks", KEY_BOOL }, { "game", "fresh_music", KEY_BOOL }, { "game", "torpedo_fix", KEY_BOOL }, { "game", "clock_fix", KEY_BOOL }, { "game", "shot_record", KEY_TEXT }, { "game", "shot_record_key_file", KEY_TEXT }, { "game", "friendly_fire", KEY_BOOL },
     { "game", "friendly_fire_mode", KEY_TEXT },
     { "game", "friendly_fire_tolerance", KEY_DECIMAL },
     { "game", "friendly_fire_warning_points", KEY_DECIMAL },
@@ -710,9 +715,11 @@ void obc_config_defaults(obc_server_cfg_t *cfg)
     cfg->clear_wrecks     = true;
     cfg->fresh_music      = true;
     cfg->all_maps         = false;
+    cfg->all_systems      = false;
     cfg->torpedo_fix      = false;
     cfg->shot_record[0]   = '\0';
     cfg->shot_record_key_file[0] = '\0';
+    cfg->clock_fix        = false;
     cfg->friendly_fire    = false;
     str_copy(cfg->friendly_fire_mode, sizeof(cfg->friendly_fire_mode),
              "permissive");

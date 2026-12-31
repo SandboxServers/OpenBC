@@ -1215,7 +1215,7 @@ Coming out of warp ought to look like something. A flash, a streak, and there sh
 
 It wasn't the pilot's fault. While your game flies you in, it doesn't yet say where you are. It sends three zeros, and three zeros happen to be the middle of the map. The original's server knows better. It doesn't pass that on, and flies the ship in by itself until your game has caught up. Ours believed every word, and told everybody.
 
-Now ours does as the original does. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
+Now ours doesn't pass it on either. Your game says where you're headed as you go to warp, so the server knows where to bring you in. Two seconds of flight, and you're there. As soon as your game says where you really are, it has the helm again.
 
 This was more than an ugly entrance. If somebody's game lost sight of your ship and asked for it in just those seconds, it could be handed your ship right on top of its own. In our test, that cost a ship three times out of three. Now it's three out of three without a scratch.
 
@@ -1225,4 +1225,78 @@ You'll see it wherever you can warp: with all nine maps open, and between the pl
 
 > Two things no flight has shown yet: what somebody sees who joins in the very seconds a ship arrives, and what happens if you shoot at a ship as it comes in. For the first we only have a test of our own.
 
+> It isn't a perfect entrance yet. Your own game starts its fly-in about three seconds after the server has brought you in. So the others see you arrive, slip back and arrive once more. On the original they see you shoot thousands of units past your goal first. We've left that part out.
+
 > And one older fault is still open. If you join while a ship is still in warp, your game is told that it's in the middle of the map.
+
+## pr 276 | merged | 2026-12-31T06:27Z | Check the checklist
+= We read our own test records again, and some promised more than our tests hold. So there are new tests, and one check we had called done is open again. The server also knows ten kinds of stations now, though you won't meet them on a map yet.
+
+A captain who signs every report without reading it will be fine, right up to the day it matters. So before these results went into the log, somebody read them who hadn't written them.
+
+It paid off. Some records said a message reaches everybody else. Our own tests tried that with two players, and with two players "everybody else" is one person. Now they try it with three, for shots, orders, chat and team chat.
+
+And one check went back on the pile: how a match is told that it's over. The record said the original passes on a player's own word that the game has ended. It doesn't. We had counted some of the server's own messages as the player's. Our server was right all along, it was the paperwork that wasn't. It stays open until somebody has read the corrected half once more.
+
+Then the stations. Bridge Commander is full of them: outposts, drydocks, relay stations. You mostly know them from the single-player missions. Before our server can put one on a map, it has to know how it's built, down to the number of each part. Get one number wrong, and the first player to join beside it is left without a ship. We know, because ours were wrong. So we measured ten kinds in a running original game: nine new ones, and the starbase we already had.
+
+The evening's flights brought good news too. A ship turns as far at full speed as it does standing still, on both servers. The game's own tactical orders fly and fire your ship alike on both. And two players on slow connections see each other equally late, whichever server they're on.
+
+> About those turns: our earlier recordings said "at full speed", and they weren't. The ship had rammed another one on the way, lost part of its engines and limped through the rest at half speed. The new flight has nobody in the way.
+
+> All of these flights ran without a picture.
+
+> Two differences wait for a decision. Ours holds a new ship back from a player who is still loading. And if you join after a round has started over, the original's server can hand you ships left over from the round before. Ours doesn't.
+
+## pr 277 | merged | 2026-12-31T06:38Z | Mind the gap
+= Nine kinds of stations now have their real shape on our server, holes included. You can't fly to one yet: no map has them.
+
+Until now, a station was a box to our server. Shoot at the empty space between two of its arms, and you'd have hit something that isn't there.
+
+So we measured nine kinds in a running original game, the same way we once measured the ships. The Cardassian starbase is the best of them. It's open right through the middle, and a well-aimed shot can go in on one side and out on the other.
+
+We also looked at batteries. Say a ship is running its batteries flat, and somebody joins in the middle of it. Do they see how much is really left? They do, on our server as on the original's: within one percent of what the ship's own captain reads, in all six pairs we flew.
+
+> Nobody has fired at one of these stations in a real game yet. Our tests send lines through their shape, and that's all so far.
+
+> How quickly the newcomer has the right battery reading isn't measured, so that check stays open.
+
+## pr 279 | merged | 2026-12-31T07:26Z | Hold the line, please
+= If your game takes long to check its files, it no longer gives up on the server while you're joining. And a ship that warps in now arrives once, not twice.
+
+When you join, your game and the server go through your files together. On a slow computer that can take a while. Meanwhile the server waited politely and said nothing. But a game that hears nothing from a server for 45 seconds takes it for dead and hangs up. So the server was being patient, and your game thought it had been left alone.
+
+Now the server says "still here" every so often, from the first check on.
+
+Then the double entrance. In our last word on warping we had to admit that the others see you arrive, slip back and arrive once more. We didn't like it either. Now the server brings you in, and there you stay. In three flights, from the fifth second on, the ship stayed within 5 units of where it was headed.
+
+And there's news about the clock. On servers that change maps, the time left comes in the chat, because the original starts another countdown with every new map. Its clock then runs faster and faster, and the old one stays on the screen. Our small script for players, the one against the crash in long battles, now has a second part that mends this. With it, the clock is right through every change of map. It's off unless the owner of a server turns it on. Then your game asks you first, and if you say no, you play on and get the time in the chat as before.
+
+> We couldn't make a file check slow on purpose. We found the fault with the box that offers you our script: leave it unanswered, and six games out of six hung up after 46 seconds. Now they stay. But not forever: if you never answer, the server lets you go after two minutes.
+
+> The single entrance has a price. For about three seconds, the server counts you as already there, while on your own screen you're still flying in, up to 700 units behind. A shot at you in that moment is judged by where the server has you. We haven't flown any shots to see how that feels.
+
+> The clock was flown with original games through ten changes of map: with the script accepted, refused and already there.
+
+> Also from the lab: a shield that's shot down stays at about 10 percent on both servers, and further hits go through to the ship. Somebody who joins just then is told the right value. Three pairs of flights, all alike.
+
+## pr 280 | merged | 2026-12-31T07:36Z | Seventy-five new places
+= An owner can now open 21 systems from the single-player game to everybody: 75 more places to warp to, in one match. On such a server you have to accept our small script, or you can't play there. It's off unless the owner turns it on.
+
+If you've played the campaign, you know these stars. Biranu. Tezle. Riha. Omega Draconis. You went there once, alone, because the story sent you. Then the story moved on, and nobody has fought there since.
+
+Now you can go back, and bring company. The new systems stand in your warp menu beside all nine multiplayer maps, in the same match. The files have been on your disk since the day you installed the game. It just never loads them when you play with others.
+
+That's what the script is for, the same one we offer against the crash in long battles. A server asks your game, and your game asks you. Here, for once, a no has a price: you're disconnected, and your game says "Disconnected." without telling you why. Come back, and you're asked again. If you don't answer at all, you're let go after two minutes.
+
+We don't like turning people away at the door, so here's why we do. We let a game without the script into such a match, next to one that had it. In two of three tries, that game stopped for good. In the third, it showed a ship without a name.
+
+On every other server nothing changes. There you can say no, and you play anyway.
+
+The server knows these places too. It has the measured positions of their planets and suns, so you can be hit, lose your ship and get a new one there as on any other map.
+
+> When you join such a server, your game stands still once for about three seconds. It's loading all 21 systems. It hasn't crashed.
+
+> Flown with original games: three said no and were disconnected. Three said yes and warped eight times each, and arrived every time. One never answered, was let go, came back, said yes and flew.
+
+> What's missing is the furniture. Some of these systems have stations in the single-player game, and those aren't there yet.

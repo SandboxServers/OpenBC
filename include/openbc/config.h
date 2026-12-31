@@ -70,6 +70,7 @@ typedef struct {
     char maps[192];           /* A new map each round, "1,4,9"; empty = off */
     bool maps_shuffled;       /* shuffled rather than in the list's order */
     bool all_maps;            /* see --all-maps */
+    bool all_systems;         /* see --all-systems */
     int  time_limit;          /* Minutes; -1 = no limit */
     int  restart_after;       /* Seconds from a round to the next; 0 = never */
     int  frag_limit;          /* Tens of thousands of points; -1 = no limit */
@@ -79,6 +80,7 @@ typedef struct {
     bool torpedo_fix;           /* see --torpedo-fix */
     char shot_record[200];      /* see --shot-record */
     char shot_record_key_file[260];
+    bool clock_fix;             /* see --clock-fix */
     bool friendly_fire;
     /* Friendly-fire tracking (Issue #203). Independent of friendly_fire, which
      * gates whether FF damage applies at all; these control accumulation /

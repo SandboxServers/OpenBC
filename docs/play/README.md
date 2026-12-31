@@ -12,7 +12,7 @@ happening to you.
 | know whether something odd is expected | [Is this expected in multiplayer?](unusual-behaviour.md) |
 | find out why you couldn't get in, or were put out | [Why was I refused?](why-was-i-refused.md) |
 | fix a ship your friend can't see | [My friend can't see my ship](friend-cant-see-my-ship.md) |
-| know about the file a server offers when you join | [The file against the crash in long battles](long-battles-file.md) |
+| know about the file a server offers when you join | [The file a server may offer you](long-battles-file.md) |
 | know what the original game itself does wrong | [Known limitations and faults of the original game](original-game-faults.md) |
 | know what's different from the game's own server | [Differences from the original server](differences-from-the-original.md) |
 | know how scoring and rounds work | [Game modes and scoring](../reference/game-modes-and-scoring.md) |

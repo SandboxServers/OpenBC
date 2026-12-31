@@ -206,7 +206,18 @@ static const char ORDERS[] =
 static char WAVES[sizeof(FIRST_HALF) + sizeof(OTHER_HALF)];
 static const char *g_mission;
 static bool g_shut;                 /* the server is up: only what was read then */
-static bool g_late_read;
+static char g_read[16][64];
+static int g_read_count;
+
+/* A new round's runner asks for the files again. The server itself gives it those of the
+ * start out of its memory; once it is up no other can be had. */
+static bool was_read(const char *path)
+{
+    for (int i = 0; i < g_read_count; i++) if (!strcmp(g_read[i], path)) return true;
+    if (g_shut || g_read_count == COUNT(g_read)) return false;
+    snprintf(g_read[g_read_count++], sizeof(g_read[0]), "%s", path);
+    return true;
+}
 
 static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
 {
@@ -221,12 +232,8 @@ static char *read_text(void *ctx, const char *path, size_t *len, u32 *when)
     else if (!strcmp(in, "WavesMenus.py")) text = MENUS;
     else if (!strcmp(in, "Orders.py")) text = ORDERS;
     else if (!strcmp(path, "Late.py")) text = "import Later\ndef f():\n\timport Last\n\treturn Last.x\n";
-    else if (!strcmp(path, "Later.py") || !strcmp(path, "Last.py")) {
-        text = "x = 'late'\n";
-        if (g_shut && !g_late_read) return NULL;
-        g_late_read = true;
-    }
-    if (!text) return NULL;
+    else if (!strcmp(path, "Later.py") || !strcmp(path, "Last.py")) text = "x = 'late'\n";
+    if (!text || !was_read(path)) return NULL;
     char *copy = malloc(strlen(text) + 1);
     if (!copy) return NULL;
     strcpy(copy, text);
@@ -245,7 +252,10 @@ static bool write_file(const char *path, const char *text)
 
 static void forget(void)
 {
-    for (int i = 1; i < BC_MAX_PLAYERS; i++) bc_reliable_clear(&g_peers.peers[i].reliable_out);
+    for (int i = 1; i < BC_MAX_PLAYERS; i++) {
+        bc_reliable_clear(&g_peers.peers[i].reliable_out);
+        bc_reliable_clear(&g_peers.peers[i].system_out);
+    }
 }
 
 static char g_why[600];
@@ -270,7 +280,8 @@ static bool begin(const char *mission)
     g_system_index = 1;
     g_map_name = "Multiplayer.Episode.Waves.Waves";
     g_mission = mission;
-    g_shut = g_late_read = false;
+    g_shut = false;
+    g_read_count = 0;
     g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
     make_dir(FOLDER);
     make_dir(FOLDER "/maps");
@@ -539,9 +550,9 @@ TEST(a_player_cannot_keep_the_script_busy)
     ASSERT_EQ_INT((int)ASKS, waits(2, 0x41, NULL));
     ASSERT(g_m.asks_said && g_m.made - before < 100);
     for (int i = 0; i < 100; i++) {                 /* nor by any other way */
-        ASSERT(!bc_script_mission_tell(1, 1, 8, 5, 300));
+        ASSERT(!bc_script_mission_may_ask(1));
+        bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
         bc_script_mission_joined(2);
-        bc_script_mission_ship(1);
     }
     ASSERT(g_m.made - before < 100);
     bc_script_mission_team(2, (const u8[]){ 0x41, 3, 0, 0, 0, 1 }, 6);      /* the others are heard */
@@ -558,6 +569,166 @@ TEST(a_player_cannot_keep_the_script_busy)
     time_goes(0.1f);
     bc_script_mission_team(1, said, 6);
     ASSERT_EQ_INT(1, waits(2, 0x41, NULL));
+}
+
+/* The script knows such a player's ship all the same, and hears of its making later. */
+TEST(a_busy_players_ship_is_known_and_told_of_later)
+{
+    ASSERT(round_begins(WAVES));
+    const u8 said[6] = { 0x41, 2, 0, 0, 0, 1 };
+    time_goes(2.0f);
+    for (int i = 0; i < 20; i++) bc_script_mission_team(1, said, 6);
+    gets_ship(1);
+    for (int i = 0; i < 50; i++) bc_script_mission_ship(1);
+    ASSERT(ship_in(1) && !strcmp(says("seen"), "Depot"));
+    ASSERT_EQ_INT(1, g_m.created_count);
+    shoot_down(1, 2, 1e7f);
+    ASSERT(g_player_deaths[1] == 1 && g_player_kills[2] == 1);
+    time_goes(1.0f);
+    ASSERT(!strcmp(says("seen"), "Depot, Pilot 1") && !g_m.created_count);
+    /* One that is gone by then is not told of. */
+    for (int i = 0; i < 20; i++) bc_script_mission_team(2, said, 6);
+    gets_ship(2);
+    ASSERT_EQ_INT(1, g_m.created_count);
+    bc_script_mission_took_away(2);
+    time_goes(1.0f);
+    ASSERT(!strcmp(says("seen"), "Depot, Pilot 1") && !g_m.created_count);
+}
+
+/* With every map at once a player who joins is told of each, the one they start in last. */
+TEST(every_map_is_one_question)
+{
+    ASSERT(round_begins(WAVES));
+    forget();
+    g_all_maps = true;
+    g_system_index = 4;
+    g_peers.peers[1].state = PEER_LOBBY;
+    bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const u8 *m = NULL;
+    const int first = waits(1, BC_MSG_MISSION_INIT, &m), start = m ? m[2] : 0;
+    /* A game that says so again and again does not have the script run for each map again. */
+    time_goes(1.0f);
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int more = waits(1, BC_MSG_MISSION_INIT, NULL);
+    time_goes(3.0f);
+    g_peers.peers[1].state_sent_ms -= 5000;         /* later it is told once more */
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, (u8[]){ BC_OP_NEW_PLAYER_IN_GAME, 1 }, 2);
+    const int later = waits(1, BC_MSG_MISSION_INIT, NULL);
+    g_all_maps = false;
+    g_system_index = 1;
+    ASSERT_EQ_INT(BC_STOCK_MAPS, first);
+    ASSERT_EQ_INT(4, start);
+    ASSERT_EQ_INT(first, more);
+    ASSERT_EQ_INT(2 * first, later);
+}
+
+/* A first start that found no room is made good by the next "ready", and that one time only. */
+TEST(a_start_without_room_is_made_good)
+{
+    u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 1 };
+    const u8 chat[4] = { 0x2C, 0, 0, 0 };
+    static char counts[sizeof(WAVES) + 200];
+    snprintf(counts, sizeof(counts), "%stold = 0\nTells = InitNetwork\n"
+             "def InitNetwork(who):\n\tglobal told\n\ttold = told + 1\n\tTells(who)\n", WAVES);
+    ASSERT(round_begins(counts));
+    forget();
+    g_peers.peers[1].state = PEER_LOBBY;
+    while (bc_reliable_add(&g_peers.peers[1].reliable_out, BC_TRANSPORT_RELIABLE, chat, 4, 0)) {}
+    bc_handle_payload(1, ready, 2);
+    ASSERT_EQ_INT(0, waits(1, BC_MSG_MISSION_INIT, NULL));
+    ASSERT(!strcmp(says("told"), "1"));
+    for (int i = 0; i < 3; i++) bc_handle_payload(1, ready, 2);     /* still none: not run for it */
+    ASSERT(!strcmp(says("told"), "1") && !waits(1, BC_MSG_MISSION_INIT, NULL));
+    time_goes(4.0f);
+    forget();
+    for (int i = 0; i < 5; i++) bc_handle_payload(1, ready, 2);
+    ASSERT(!strcmp(says("told"), "2") && waits(1, BC_MSG_MISSION_INIT, NULL) == 1);
+}
+
+/* A message is copied whole, also into the place it is in itself. */
+TEST(a_copy_of_an_old_message_is_whole)
+{
+    static char many[sizeof(WAVES) + 500];
+    snprintf(many, sizeof(many), "%sdef Joined(it, event):\n"
+             "\tstream = Message(App.MAX_MESSAGE_TYPES + 9)\n\tstream.WriteLong(77)\n"
+             "\tmessage = App.TGMessage_Create()\n\tmessage.SetDataFromStream(stream)\n"
+             "\tfor i in range(event.GetPlayerID()): App.TGString('x')\n"
+             "\tcopy = message.Copy().GetBufferStream()\n\tcopy.ReadChar()\n"
+             "\tseen.append('%%d' %% copy.ReadLong())\n", WAVES);
+    ASSERT(round_begins(many));
+    for (int between = RING - 4; between < RING; between++) bc_script_mission_joined(between);
+    time_goes(2.0f);
+    ASSERT(!strcmp(says("seen"), "Depot, 77, 77, 77, 77"));
+}
+
+/* A torpedo of somebody who has left still counts, on the list they are left on. */
+TEST(who_has_left_keeps_the_points_that_come_after)
+{
+    ASSERT(round_begins(WAVES));
+    time_goes(5.5f);
+    const i32 who = bc_player_id_of(&g_player_ids, 1);
+    bc_player_id_leave(&g_player_ids, 1, 0);
+    g_peers.peers[1].state = PEER_EMPTY;
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+    bc_script_mission_lost(who, FIRST, 1.0f);
+    ASSERT(!g_gone_scores[who].kills);              /* on no list: of nobody */
+    g_gone_scores[who] = (bc_gone_score_t){ .listed = true, .kills = 1, .deaths = 3, .score = 100 };
+    bc_script_mission_lost(who, FIRST + 1, 1.0f);
+    ASSERT(g_gone_scores[who].kills == 2 && g_gone_scores[who].score == 200 && g_gone_scores[who].deaths == 3);
+    ASSERT(!g_player_kills[1] && !g_player_scores[1]);
+    memset(g_gone_scores, 0, sizeof(g_gone_scores));
+}
+
+/* A wreck's row may be a new ship's by the time everybody has heard of its end. */
+TEST(a_ship_made_when_another_burns_out_stays)
+{
+    static char many[sizeof(WAVES) + 400];
+    snprintf(many, sizeof(many), "%sdef Gone(it, event):\n"
+             "\tship = App.ShipClass_Cast(event.GetDestination())\n"
+             "\tApp.Game_GetCurrentGame().DeleteObjectFromGame(ship)\n"
+             "\tloadspacehelper.CreateShip('Galor', None, 'Again', '')\n", WAVES);
+    ASSERT(round_begins(many));
+    time_goes(5.5f);
+    const ship *was = ship_in(FIRST);
+    shoot_down(FIRST, 1, 1e7f);
+    time_goes(15.0f);
+    const ship *now = ship_in(FIRST);
+    ASSERT(was && now == was && !strcmp(now->name, "Again"));
+    ASSERT_EQ_INT(g_peers.peers[FIRST].ship.object_id, now->id);
+}
+
+TEST(a_new_starbase_is_told_of_once)
+{
+    ASSERT(round_begins(WAVES));
+    forget();
+    bc_server_ships_leave(false);
+    bc_script_mission_renew();
+    bc_server_ships_start();
+    bc_server_ships_tell_all();
+    ASSERT_EQ_INT(1, waits(1, BC_OP_OBJ_CREATE, NULL));
+}
+
+TEST(after_the_round_its_station_takes_no_new_target)
+{
+    ASSERT(round_begins(WAVES));
+    time_goes(4.0f);
+    g_game_ended = true;
+    ASSERT(bc_server_ships_call(g_registry.ships[g_peers.peers[BC_BASE_SLOT].class_index].species_id, "x") >= FIRST);
+    ASSERT(new_ship(FIRST));
+    snprintf(ship_in(FIRST)->name, sizeof(ship_in(FIRST)->name), "Raider 1");
+    py_val m, group, add;
+    ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "raiders", &group) &&
+           py_get(g_m.vm, group, "AddName", &add));
+    const py_val name = py_str(g_m.vm, "Raider 1");
+    ASSERT(py_call(g_m.vm, add, &name, 1, NULL));
+    i32 who[2];
+    ASSERT_EQ_INT(1, bc_script_mission_enemies(g_peers.peers[BC_BASE_SLOT].ship.object_id, who, 2));
+    forget();
+    time_goes(7.0f);
+    ASSERT_EQ_INT(0, waits(1, BC_OP_START_FIRING, NULL));
+    g_game_ended = false;                           /* the same in a round */
+    time_goes(4.0f);
+    ASSERT(waits(1, BC_OP_START_FIRING, NULL) > 0);
 }
 
 TEST(who_chose_a_team_is_said_by_the_server)
@@ -600,8 +771,12 @@ TEST(hits_are_told_apart_and_one_that_hangs_is_ended)
     bc_script_mission_hurt(0, 1, 5.0f, 7.0f);
     py_val m, hurt, of;
     ASSERT(py_import(g_m.vm, "Multiplayer.Episode.Waves.Waves", &m) && py_get(g_m.vm, m, "hurt", &hurt));
-    ASSERT(py_get(g_m.vm, hurt, "has_key", &of));
-    ASSERT_EQ_INT(0, (int)g_m.handlers[0].said);
+    ASSERT(py_get(g_m.vm, hurt, "items", &of) && py_call(g_m.vm, of, NULL, 0, &of));
+    ASSERT_EQ_INT(1, py_len(of));                   /* nobody's hits are nobody's */
+    const py_val did = py_at(py_at(of, 0), 1);
+    ASSERT(py_at(py_at(of, 0), 0).u.i == 3 && py_len(did) == 2);
+    ASSERT(py_number(py_at(did, 0), -1.0) == 45.0 && py_number(py_at(did, 1), -1.0) == 7.0);
+    for (int i = 0; i < g_m.handler_count; i++) ASSERT(!g_m.handlers[i].said);
     /* A second script's endless loop costs its own call and leaves the game */
     bc_script_mission_hurt(3, 1, 666.0f, 1.0f);
     ASSERT(g_m.tick_steps <= CALL_STEPS + HITS_STEPS);
@@ -701,8 +876,8 @@ TEST(what_a_handler_imports_is_read_at_the_start)
     static char late[sizeof(WAVES) + 200];
     snprintf(late, sizeof(late), "%sdef Joined(it, event):\n\timport Late\n\tseen.append(Late.f())\n", WAVES);
     ASSERT(begin(late));
-    ASSERT(g_late_read);
     g_shut = true;
+    ASSERT(was_read("Late.py") && was_read("Later.py") && was_read("Last.py"));
     bc_server_ships_start();
     bc_script_mission_joined(3);
     ASSERT(!strcmp(says("seen"), "Depot, late"));
@@ -712,6 +887,7 @@ TEST(what_a_handler_imports_is_read_at_the_start)
 TEST(no_such_mission)
 {
     bc_script_mission_stop();
+    forget();
     i32 who[2];
     bc_script_mission_tick();
     bc_script_mission_hurt(2, 1, 1.0f, 1.0f);
@@ -734,6 +910,14 @@ TEST_MAIN_BEGIN()
     RUN(the_servers_own_limit_goes_before_the_menus);
     RUN(a_team_is_passed_on_and_half_a_message_is_not);
     RUN(a_player_cannot_keep_the_script_busy);
+    RUN(a_busy_players_ship_is_known_and_told_of_later);
+    RUN(every_map_is_one_question);
+    RUN(a_start_without_room_is_made_good);
+    RUN(a_copy_of_an_old_message_is_whole);
+    RUN(who_has_left_keeps_the_points_that_come_after);
+    RUN(a_ship_made_when_another_burns_out_stays);
+    RUN(a_new_starbase_is_told_of_once);
+    RUN(after_the_round_its_station_takes_no_new_target);
     RUN(who_chose_a_team_is_said_by_the_server);
     RUN(a_new_game_is_left_alone_for_a_while);
     RUN(hits_are_told_apart_and_one_that_hangs_is_ended);

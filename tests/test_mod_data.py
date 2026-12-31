@@ -626,10 +626,10 @@ def test_a_map_has_the_name_the_game_gives_it():
     assert ring("The Ring")[1]["maps/system-1.json"]["name"] == "The Ring"
     planets = ('\tfor i in range(%d):\n\t\tpPlanet = App.Planet_Create(9.0, "a.nif")\n'
                '\t\tpSet.AddObjectToSet(pPlanet, "More %%d" %% i)\n')
-    assert len(ring(more=planets % 253)[1]["maps/system-1.json"]["bodies"]) == 256
+    assert len(ring(more=planets % 509)[1]["maps/system-1.json"]["bodies"]) == 512
     for (report, found), why in ((ring("R" * 64), "its name is too long"),
                                  (ring("R\xe9ng"), "more than plain letters"),
-                                 (ring(more=planets % 254), "257 planets, suns and asteroids")):
+                                 (ring(more=planets % 510), "513 planets, suns and asteroids")):
         assert "maps/system-1.json" not in found and why in report, (why, report)
 
 
@@ -727,6 +727,25 @@ def test_a_ship_that_builds_on_another():
              "it builds on another ship's file")):
         report, ship, _, _ = copycat(text)
         assert not ship and "ship 3 Copycat: " + why in report, (why, report)
+
+
+def test_what_is_not_loaded_counts_for_nothing():
+    at = "ships/Hardpoints/copycathp.py"
+    heron = WRITTEN["ships/Hardpoints/HeronHP.py"]
+    base = ('Rock = App.ShipProperty_Create("Rock")\nRock.SetStationary(1)\n'
+            'App.g_kModelPropertyManager.RegisterLocalTemplate(Rock)\n')
+    parent = heron.replace("def LoadPropertySet", base + "def LoadPropertySet", 1)
+    assert parent != heron
+    parent += LOAD % "Rock"
+
+    def file_of(text):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {**WRITTEN, "ships/Hardpoints/HeronHP.py": parent, at: text})
+            return mod_data.ship_file(Files(os.path.join(folder, "scripts")), "copycathp")
+    head = CHILD % ("HeronHP", "HeronHP")
+    alone, whole = file_of(head + LOAD % "Hull"), file_of(head + CALLS + LOAD % "Hull")
+    assert whole.stationary() and not alone.stationary()
+    assert whole.ammunition() and not alone.ammunition(), (whole.ammunition(), alone.ammunition())
 
 
 def test_a_slot_that_cannot_be_is_not_counted_up_to():

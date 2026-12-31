@@ -40,7 +40,8 @@ Leave out the password line if you set none.
   ([HOST-03](../validation/pages/checks/HOST-03.md)).
 - **Send the password another way** than the address. `--no-master` doesn't lock a server: anyone with the address can
   try to join. See [Passwords and bans](../host/passwords-and-bans.md).
-- **Keep port 22101.** We haven't checked how a player enters another port in the game.
+- **Keep port 22101.** The stock game joins by address on that port only, and doesn't understand a port typed behind
+  the address (read in the game's own code).
 
 ## If your friend can't get in
 

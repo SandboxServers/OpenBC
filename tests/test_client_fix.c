@@ -4,8 +4,10 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/client_fix.h"
+#include "openbc/server_send.h"
 #include "openbc/handshake.h"
 #include "openbc/inbox.h"
+#include "openbc/world.h"
 
 #define PORT 29731
 #define MANIFEST "manifests/vanilla-1.1.json"
@@ -17,6 +19,8 @@ typedef struct {
     u8 msg[BC_CLIENT_FIX_MAX + 256];
     int len;
 } player_t;
+
+static int g_nothings;      /* the "nothing" messages heard, by anyone */
 
 static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
 {
@@ -44,6 +48,7 @@ static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
     if (m->payload_len >= 3 && (m->payload[0] & 0x80))
         tc_send_low_ack(c, (u16)(m->payload[1] | (m->payload[2] << 8)));
     if (m->type == BC_TRANSPORT_BOOT) p->booted = true;
+    if (m->type == BC_TRANSPORT_NOTHING) g_nothings++;
 }
 
 /* The next game message, in p->msg; false when none comes in that time */
@@ -110,8 +115,10 @@ static bool asks_round(const player_t *p, int round)
     return p->len >= 2 && p->msg[0] == BC_OP_CHECKSUM_REQ && p->msg[1] == (u8)round;
 }
 
-static u8 text[BC_CLIENT_FIX_MAX];
-static int text_len;
+static u8 text[BC_CLIENT_FIX_MAX], both[BC_CLIENT_FIX_MAX];
+static int text_len, both_len;
+#define V2_LENGTH   2555        /* of the file version 2, which players have */
+#define V2_HASH     0x3D1E6D2Cu
 static bc_test_server_t srv;
 static player_t p;
 
@@ -184,16 +191,98 @@ TEST(unanswered_box)
     answer(&p, false, 0);
     ASSERT(next(&p, "Dan", 3000));
     u32 start = bc_ms_now();
+    g_nothings = 0;
     while (!p.booted && bc_ms_now() - start < 135000) next(&p, "Dan", 1000);
     ASSERT(p.booted);
+    ASSERT(g_nothings >= 115000 / BC_QUIET_LINE_MS - 3);    /* never long silent */
     ASSERT(bc_ms_now() - start > 115000);
-    bc_socket_close(&p.line.sock);
-    Sleep(2200);
+    leave_server(&p);       /* a game says goodbye, which frees its seat and name */
     ASSERT(join(&p, "Dan", said));
     answer(&p, false, 0);
     ASSERT(next(&p, "Dan", 3000));
     ASSERT(asks_round(&p, 0));
     leave_server(&p);
+}
+
+/* A game busy with a file check, or a player reading our box, hears nothing else; it
+ * leaves a server that is silent for 45 s. */
+TEST(a_game_still_joining_is_not_left_in_silence)
+{
+    ASSERT(join(&p, "Hal", htonl(0x0A000009)));
+    g_nothings = 0;
+    u32 start = bc_ms_now();
+    while (bc_ms_now() - start < 3u * BC_QUIET_LINE_MS) next(&p, "Hal", 1000);
+    ASSERT(g_nothings >= 2);
+    leave_server(&p);
+}
+
+/* The system, time limit and end of the MissionInit that follows a join; -1 none. */
+static int limit_told(player_t *pl, const char *name)
+{
+    const u8 ready[2] = { BC_OP_NEW_PLAYER_IN_GAME, 0x20 };
+    say(pl, ready, 2);
+    while (next(pl, name, 3000))
+        if (pl->len >= 4 && pl->msg[0] == BC_MSG_MISSION_INIT) return pl->msg[3];
+    return -1;
+}
+
+/* Answer the file checks until the game is let in. */
+static bool pass_checks(player_t *pl, const char *name)
+{
+    for (int i = 0; i < 40 && next(pl, name, 3000); i++) {
+        if (pl->len >= 1 && pl->msg[0] == BC_OP_GAME_INIT) return true;
+        if (pl->len >= 2 && pl->msg[0] == BC_OP_CHECKSUM_REQ) {
+            u8 resp[64];
+            int n = pl->msg[1] == 0xFF
+                ? bc_client_build_checksum_final(resp, sizeof(resp), 0)
+                : bc_client_build_checksum_resp(resp, sizeof(resp), pl->msg[1], 0, 0,
+                                                NULL, 0);
+            say(pl, resp, n);
+        }
+    }
+    return false;
+}
+
+/* Where maps change, a game with the file is sent the limit and one without is not,
+ * whether or not the server offers the file. */
+TEST(the_clock_is_for_a_game_with_the_file)
+{
+    ASSERT(join(&p, "Fay", htonl(0x0A000006)));
+    ASSERT(asks_round(&p, BC_CLIENT_FIX_ROUND));
+    answer(&p, true, file_hash(both, (size_t)both_len));
+    ASSERT(pass_checks(&p, "Fay"));
+    ASSERT(limit_told(&p, "Fay") == 20);
+    leave_server(&p);
+
+    ASSERT(join(&p, "Gil", htonl(0x0A000007)));
+    answer(&p, true, file_hash(text, (size_t)text_len));    /* the torpedo fix only */
+    ASSERT(pass_checks(&p, "Gil"));     /* no file is offered on the way */
+    ASSERT(limit_told(&p, "Gil") == 255);
+    leave_server(&p);
+}
+
+/* The part for the clock: who has only the torpedo fix is offered both, once; who has
+ * them is not asked, here or where only the torpedo fix is offered. */
+TEST(the_clock_part_is_offered_with_the_torpedo_fix)
+{
+    ASSERT(join(&p, "Hal", htonl(0x0A000008)));
+    answer(&p, true, file_hash(text, (size_t)text_len));
+    ASSERT(next(&p, "Hal", 3000));
+    int path = (int)strlen(BC_CLIENT_FIX_PATH);
+    ASSERT(p.msg[0] == BC_OP_FILE_TRANSFER);
+    ASSERT(p.len == 3 + path + both_len);
+    ASSERT(memcmp(p.msg + 3 + path, both, (size_t)both_len) == 0);
+    leave_server(&p);
+}
+
+/* Byte for byte what players already have: nobody with it is asked again. */
+TEST(the_torpedo_fix_alone_is_version_2)
+{
+    ASSERT(text_len == V2_LENGTH);
+    ASSERT(file_hash(text, (size_t)text_len) == V2_HASH);
+    ASSERT(both_len > text_len && both_len < BC_CLIENT_FIX_MAX);
+    static u8 all[BC_CLIENT_FIX_MAX];
+    ASSERT(bc_client_fix_text(BC_FIX_ALL, all, (int)sizeof(all)) > both_len);
 }
 
 TEST(off_by_default)
@@ -205,24 +294,81 @@ TEST(off_by_default)
     leave_server(&p);
 }
 
+/* The file and the server must load the same systems, and every map and system must
+ * fit in the server's world together. */
+TEST(the_systems_of_the_file_are_the_servers)
+{
+    static char script[BC_CLIENT_FIX_MAX + 1];
+    static bc_world_t world;
+    const int with = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_SYSTEMS, (u8 *)script,
+                                        BC_CLIENT_FIX_MAX);
+    ASSERT(with > 0);
+    script[with] = '\0';
+    int systems = 0;
+    for (; bc_single_systems[systems]; systems++) {
+        char entry[64];
+        snprintf(entry, sizeof(entry), "(\"%s\", \"", bc_single_systems[systems]);
+        ASSERT(strstr(script, entry));
+    }
+    const char *list = strstr(script, "for sSystem, sMenu, sFirst in (");
+    ASSERT(list);
+    const char *end = strstr(list, "):\n");
+    ASSERT(end);
+    int entries = 0;
+    for (const char *at = strstr(list, "(\""); at && at < end; at = strstr(at + 1, "(\""))
+        entries++;
+    ASSERT(entries == systems);
+
+    bool damaged = false;
+    ASSERT(bc_world_load(&world, "data/vanilla-1.1", 1, &damaged));
+    for (int map = 2; map <= 9; map++)
+        ASSERT(bc_world_add(&world, "data/vanilla-1.1", map, &damaged));
+    const int maps = world.place_count;
+    ASSERT(bc_world_add(&world, "data/vanilla-1.1", BC_SINGLE_SYSTEMS, &damaged));
+    ASSERT(maps == 12 && world.place_count == 87);
+    ASSERT(bc_world_place(&world, "Riha1", 5) >= maps);
+    ASSERT(bc_world_place(&world, "Yiles4", 6) >= maps);
+}
+
 int main(void)
 {
     printf("test_client_fix\n");
     if (!bc_net_init()) return 1;
-    text_len = bc_client_fix_text(text, (int)sizeof(text));
+    text_len = bc_client_fix_text(BC_FIX_TORPEDO, text, (int)sizeof(text));
+    both_len = bc_client_fix_text(BC_FIX_TORPEDO | BC_FIX_CLOCK, both, (int)sizeof(both));
+    if (both_len <= 0) return 1;
     if (text_len <= 0) return 1;
+    run_test_the_systems_of_the_file_are_the_servers();
 
     g_test_server_args[0] = "--no-checksum";
     g_test_server_args[1] = "--torpedo-fix";
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_offered_once();
+    run_test_the_torpedo_fix_alone_is_version_2();
     run_test_present_or_old();
     if (getenv("OPENBC_SLOW_TESTS")) run_test_unanswered_box();
     test_server_stop(&srv);
 
+    /* Maps that change between rounds, and no file offered */
+    g_test_server_args[1] = "--maps";
+    g_test_server_args[2] = "3,1";
+    g_test_server_args[3] = "--time-limit";
+    g_test_server_args[4] = "20";
+    if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
+    run_test_the_clock_is_for_a_game_with_the_file();
+    test_server_stop(&srv);
+
+    g_test_server_args[1] = "--clock-fix";
+    g_test_server_args[2] = NULL;
+    if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
+    run_test_the_clock_part_is_offered_with_the_torpedo_fix();
+    test_server_stop(&srv);
+    g_test_server_args[2] = g_test_server_args[3] = g_test_server_args[4] = NULL;
+
     g_test_server_args[1] = NULL;
     if (!test_server_start(&srv, PORT, MANIFEST)) return 1;
     run_test_off_by_default();
+    run_test_a_game_still_joining_is_not_left_in_silence();
     test_server_stop(&srv);
 
     bc_net_shutdown();

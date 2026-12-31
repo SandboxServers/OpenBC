@@ -91,7 +91,7 @@ static bool guarded(py_vm *vm, py_val what, const char *name, const py_val *arg,
         return false;
     }
     vm->inside = true;
-    py_val r = !what.kind ? pyi_import(vm, name, NULL, true)
+    py_val r = !what.kind ? pyi_import_in(vm, vm->package ? vm->package : "", name, true)
              : name ? pyi_attr(vm, what, py_str(vm, name)) : pyi_apply(vm, what, arg, n, NULL, 0);
     u32 steps = vm->steps;
     if (!r.kind) say_error(vm);
@@ -112,22 +112,31 @@ bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result)
     return what.kind && guarded(vm, what, NULL, arg, n, result);
 }
 
-typedef struct { char (*name)[200]; int count, room; } wanted;
+/* ---- What functions import when they are called ---- */
+
+typedef struct { char package[200], name[200]; } import_t;
+typedef struct {
+    import_t *one;                              /* each once, and not taken off again */
+    int count, room, tried;
+    const py_class **seen;                      /* one may be in another under many names */
+    int classes, class_room;
+} wanted;
 
 static void want(wanted *w, const char *package, const char *from, const char *name)
 {
-    char full[200];
-    const int len = snprintf(full, sizeof(full), "%s%s%s%s%s", package, package[0] ? "." : "", from,
-                             from[0] ? "." : "", name);
-    if (len <= 0 || len >= (int)sizeof(full)) return;
-    for (int i = 0; i < w->count; i++) if (!strcmp(w->name[i], full)) return;
+    import_t one;
+    const int len = snprintf(one.name, sizeof(one.name), "%s%s%s", from, from[0] ? "." : "", name);
+    if (len <= 0 || len >= (int)sizeof(one.name)) return;
+    snprintf(one.package, sizeof(one.package), "%s", package);
+    for (int i = 0; i < w->count; i++)
+        if (!strcmp(w->one[i].name, one.name) && !strcmp(w->one[i].package, one.package)) return;
     if (w->count == w->room) {
-        char (*more)[200] = realloc(w->name, (size_t)(w->room + 64) * sizeof(*more));
+        import_t *more = realloc(w->one, (size_t)(w->room + 64) * sizeof(*more));
         if (!more) return;
-        w->name = more;
+        w->one = more;
         w->room += 64;
     }
-    memcpy(w->name[w->count++], full, (size_t)len + 1);
+    w->one[w->count++] = one;
 }
 
 /* The code was looked through whole when it was loaded (pyread.c): it ends with an
@@ -142,9 +151,7 @@ static void wants(wanted *w, const py_code *c, const char *package, int depth)
         if ((b[0] == IMPORT_NAME || b[0] == IMPORT_FROM) && n < c->names->n) {
             const char *name = STR(c->names->v[n])->s;
             if (b[0] == IMPORT_NAME) last = name;
-            const char *from = b[0] == IMPORT_FROM ? last : "";
-            if (package[0]) want(w, package, from, name);
-            want(w, "", from, name);
+            want(w, package, b[0] == IMPORT_FROM ? last : "", name);
         }
         at += b[0] >= WITH_ARGUMENT ? 3 : 1;
     }
@@ -153,30 +160,66 @@ static void wants(wanted *w, const py_code *c, const char *package, int depth)
             wants(w, (const py_code *)c->consts->v[i].u.o, package, depth + 1);
 }
 
-static void wants_of(wanted *w, const py_dict *d, const char *package, int depth)
+static void see(wanted *w, const py_class *c)
+{
+    for (int i = 0; i < w->classes; i++) if (w->seen[i] == c) return;
+    if (w->classes == w->class_room) {
+        const py_class **more = realloc(w->seen, (size_t)(w->class_room + 64) * sizeof(*more));
+        if (!more) return;
+        w->seen = more;
+        w->class_room += 64;
+    }
+    w->seen[w->classes++] = c;
+}
+/* A function's own module says where its imports are looked for, wherever its name is. */
+static void look_through(py_vm *vm, wanted *w, const py_dict *d)
 {
     for (int i = 0; i < d->used; i++) {
         const py_val v = d->e[i].value;
         if (!d->e[i].key.kind) continue;
-        if (v.kind == PY_FUNC) wants(w, ((const py_func *)v.u.o)->code, package, 0);
-        else if (v.kind == PY_CLASS && depth < 5) wants_of(w, CLS(v)->dict, package, depth + 1);
+        if (v.kind == PY_CLASS) see(w, CLS(v));
+        if (v.kind != PY_FUNC) continue;
+        char package[PY_PACKAGE];
+        pyi_package(vm, FUNC(v)->globals, package);
+        if (strlen(package) < sizeof(w->one->package)) wants(w, FUNC(v)->code, package, 0);
+    }
+}
+
+/* Those that raised while they were tried: gone again, or left as a script's own import
+ * would leave them. */
+static void failed_ones(py_vm *vm, bool forget)
+{
+    for (int i = 0; i < vm->modules->used; i++) {
+        const py_entry *e = &vm->modules->e[i];
+        if (!e->key.kind || e->value.kind != PY_MODULE || !MOD(e->value)->failed) continue;
+        MOD(e->value)->failed = false;
+        if (forget) pyi_del(vm, vm->modules, e->key);
     }
 }
 
 void py_import_ahead(py_vm *vm)
 {
-    for (int i = 0; i < vm->modules->used; i++) {       /* it grows at its end meanwhile */
-        const py_entry *e = &vm->modules->e[i];
-        if (!e->key.kind || e->value.kind != PY_MODULE) continue;
-        char package[200];
-        const char *name = STR(e->key)->s, *dot = strrchr(name, '.');
-        if (strlen(name) >= sizeof(package)) continue;
-        snprintf(package, sizeof(package), "%.*s", dot ? (int)(dot - name) : 0, name);
-        wanted w = { NULL, 0, 0 };                      /* taken down first: an import may */
-        wants_of(&w, MOD(e->value)->dict, package, 0);  /* replace what is looked through */
-        for (int k = 0; k < w.count; k++) py_import(vm, w.name[k], NULL);
-        free(w.name);
+    wanted w = { 0 };
+    failed_ones(vm, false);
+    for (bool more = true; more;) {
+        more = false;
+        for (int i = 0; i < vm->modules->used; i++) {
+            const py_entry *e = &vm->modules->e[i];
+            if (!e->key.kind || e->value.kind != PY_MODULE || MOD(e->value)->looked) continue;
+            MOD(e->value)->looked = more = true;
+            w.classes = 0;
+            look_through(vm, &w, MOD(e->value)->dict);
+            for (int k = 0; k < w.classes; k++) look_through(vm, &w, w.seen[k]->dict);
+        }
+        for (; w.tried < w.count; w.tried++) {
+            vm->package = w.one[w.tried].package;
+            const bool ok = py_import(vm, w.one[w.tried].name, NULL);
+            vm->package = NULL;
+            failed_ones(vm, !ok);                       /* that is for the caller to hear */
+        }
     }
+    free(w.one);
+    free(w.seen);
 }
 
 void py_keep(py_vm *vm, const char *as, py_val value)

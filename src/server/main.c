@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <math.h>
 
+#include "openbc/client_fix.h"
 #include "openbc/server_state.h"
 #include "server_captains.h"
 #include "openbc/access.h"
@@ -183,6 +184,8 @@ static void usage(const char *prog)
         "  --all-maps         All nine maps at once, for players to warp between. They\n"
         "                     start on the one of --system. Needs --data, not with --maps\n"
         "  --no-all-maps      Only the one map (default)\n"
+        "  --all-systems      --all-maps and the single-player systems, for the players who\n"
+        "                     take our file. Needs --torpedo-fix, which sends it\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -217,6 +220,9 @@ static void usage(const char *prog)
         "  --torpedo-fix      Offer stock clients our own script against the crash\n"
         "                     in long games. Their game asks them first\n"
         "  --no-torpedo-fix   Do not (default)\n"
+        "  --clock-fix        Offer it with the part against the round clock that\n"
+        "                     runs ever faster, too. One question for both\n"
+        "  --no-clock-fix     Do not (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -297,6 +303,7 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--maps", true },
     { "--maps-shuffled", false },
     { "--all-maps", false },
+    { "--all-systems", false },
     { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
@@ -310,6 +317,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--clock-fix", false },
+    { "--no-clock-fix", false },
     { "--torpedo-fix", false },
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
@@ -563,9 +572,11 @@ int main(int argc, char **argv)
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
     g_all_maps       = g_server_cfg.all_maps;
+    g_all_systems    = g_server_cfg.all_systems;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
     const char *shot_record = g_server_cfg.shot_record;
     const char *shot_record_key = g_server_cfg.shot_record_key_file;
+    g_clock_fix      = g_server_cfg.clock_fix;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -675,6 +686,8 @@ int main(int argc, char **argv)
             maps_list = argv[++i];
         } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
             maps_shuffled = true;
+        } else if (strcmp(argv[i], "--all-systems") == 0) {
+            g_all_systems = true;
         } else if (strcmp(argv[i], "--all-maps") == 0) {
             g_all_maps = true;
         } else if (strcmp(argv[i], "--no-all-maps") == 0) {
@@ -712,6 +725,10 @@ int main(int argc, char **argv)
             shot_record = argv[++i];
         } else if (strcmp(argv[i], "--shot-record-key-file") == 0 && i + 1 < argc) {
             shot_record_key = argv[++i];
+        } else if (strcmp(argv[i], "--clock-fix") == 0) {
+            g_clock_fix = true;
+        } else if (strcmp(argv[i], "--no-clock-fix") == 0) {
+            g_clock_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {
@@ -1134,6 +1151,7 @@ int main(int argc, char **argv)
             bc_log_shutdown();
             return 1;
         }
+        g_all_maps = g_all_maps || g_all_systems;
         bool damaged = false;
         if (data_is_dir && bc_world_load(&g_world, data_path, g_system_index, &damaged))
         {
@@ -1149,6 +1167,12 @@ int main(int argc, char **argv)
                 }
                 LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
                           "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_all_systems &&
+                !bc_world_add(&g_world, data_path, BC_SINGLE_SYSTEMS, &damaged)) {
+                LOG_ERROR("init", "The single-player systems have no data, or damaged data");
                 bc_log_shutdown();
                 return 1;
             }
@@ -1214,6 +1238,15 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+
+    if (g_all_systems && !g_torpedo_fix) {
+        LOG_ERROR("init", "--all-systems: needs --torpedo-fix, which sends the file that "
+                  "loads them");
+        bc_log_shutdown();
+        return 1;
+    }
+    /* With the systems the file is a condition: who has it not is not let in. */
+    if (g_all_systems) g_required_parts |= BC_FIX_SYSTEMS;
 
     if (g_all_maps) {
         const char *listed = maps_list ? maps_list : g_server_cfg.maps;
@@ -1832,9 +1865,12 @@ int main(int argc, char **argv)
             bc_stel_part("us.respawn");
 
             /* A line that has been quiet gets the original's "nothing"; a busy one
-             * gets nothing extra. A player's identity is told once, when it is learnt. */
+             * gets nothing extra. A player's identity is told once, when it is learnt.
+             * Those still joining too: a game leaves a server that is silent for
+             * 45 s, and at a slow file check or the box for our file it hears
+             * nothing else. */
             for (int i = 1; i < BC_MAX_PLAYERS; i++)
-                if (g_peers.peers[i].state >= PEER_LOBBY)
+                if (g_peers.peers[i].state >= PEER_CHECKSUMMING)
                     bc_keep_line_alive(i, bc_ms_now());
 
             /* Flush all peer outboxes (skip slot 0 = dedi), then what they have not

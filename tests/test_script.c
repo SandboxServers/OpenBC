@@ -334,6 +334,76 @@ TEST(what_is_not_in_the_package_is_looked_for_there_once)
     py_free(vm);
 }
 
+static bool loaded(py_vm *vm, const char *name)
+{
+    return pyi_named(vm, vm->modules, name).kind == PY_MODULE;
+}
+
+/* What functions import when they are called is loaded ahead, just as the call would do it. */
+TEST(imports_ahead_are_those_of_the_call)
+{
+    g_file_count = 0;
+    has("pack/__init__.py", "def g():\n\timport inner\n\treturn inner.v\n");
+    has("pack/one.py", "def f():\n\timport near\n\timport far\n\treturn near.v + far.v\n");
+    has("pack/near.py", "v = 2\n");
+    has("pack/inner.py", "v = 3\ndef h():\n\timport deep\n");
+    has("pack/deep.py", "");
+    has("near.py", "raise 'not this one'\n");
+    has("inner.py", "raise 'nor this'\n");
+    has("far.py", "v = 10\n");
+    has("main.py", "import pack.one\nf, g = pack.one.f, pack.g\n");
+    py_vm *vm = fresh(0, 0);
+    py_val m, f, r;
+    ASSERT(py_import(vm, "main", &m));
+    py_import_ahead(vm);
+    ASSERT(loaded(vm, "pack.near") && loaded(vm, "pack.inner") && loaded(vm, "pack.deep") && loaded(vm, "far"));
+    ASSERT(!loaded(vm, "near") && !loaded(vm, "inner"));
+    const int asked = g_asked;
+    ASSERT(py_get(vm, m, "f", &f) && py_call(vm, f, NULL, 0, &r) && r.u.i == 12);
+    ASSERT(py_get(vm, m, "g", &f) && py_call(vm, f, NULL, 0, &r) && r.u.i == 3);
+    ASSERT_EQ_INT(asked, g_asked);
+    py_free(vm);
+}
+
+/* One that raises does so again for who really asks, as if nobody had tried. */
+TEST(an_import_ahead_that_fails_is_the_callers_to_hear)
+{
+    g_file_count = 0;
+    has("pack/__init__.py", "");
+    has("pack/bad.py", "v = 1\nraise 'halfway'\n");
+    has("pack/one.py", "def f():\n\timport bad\n\treturn bad.v\ndef g():\n\timport outer\n");
+    has("outer.py", "import pack.bad\n");
+    has("main.py", "try: import half\nexcept 'halfway': pass\nimport pack.one\nf, g = pack.one.f, pack.one.g\n");
+    has("half.py", "v = 1\nraise 'halfway'\n");
+    py_vm *vm = fresh(0, 0);
+    py_val m, f, r;
+    ASSERT(py_import(vm, "main", &m));
+    py_import_ahead(vm);
+    ASSERT(!loaded(vm, "pack.bad") && !loaded(vm, "outer"));
+    ASSERT(loaded(vm, "half"));                     /* a script's own, left as it leaves it */
+    ASSERT(py_get(vm, m, "f", &f) && !py_call(vm, f, NULL, 0, &r) && strstr(py_error(vm), "halfway"));
+    ASSERT(py_call(vm, f, NULL, 0, &r) && r.u.i == 1);
+    py_free(vm);
+}
+
+/* Classes that name each other are each looked through once. */
+TEST(classes_in_classes_are_looked_through_once)
+{
+    g_file_count = 0;
+    has("main.py", "class A:\n\tdef f(self): import deep\nlast = A\n"
+                   "for i in range(60):\n\tclass B: pass\n"
+                   "\tfor k in range(40): setattr(B, 'c%d' % k, last)\n\tlast = B\n"
+                   "A.again = last\nA = B = None\n");
+    has("deep.py", "");
+    py_vm *vm = fresh(0, 0);
+    py_val m;
+    if (!py_import(vm, "main", &m)) printf("%s\n", py_error(vm));
+    ASSERT(loaded(vm, "main"));
+    py_import_ahead(vm);
+    ASSERT(loaded(vm, "deep"));
+    py_free(vm);
+}
+
 TEST(modules)
 {
     g_file_count = 0;
@@ -1387,6 +1457,9 @@ TEST_MAIN_BEGIN()
     RUN(classes);
     RUN(the_rest_of_the_library);
     RUN(what_is_not_in_the_package_is_looked_for_there_once);
+    RUN(imports_ahead_are_those_of_the_call);
+    RUN(an_import_ahead_that_fails_is_the_callers_to_hear);
+    RUN(classes_in_classes_are_looked_through_once);
     RUN(modules);
     RUN(a_module_named_in_from_is_loaded);
     RUN(a_module_that_did_not_load);

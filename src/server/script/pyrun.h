@@ -62,7 +62,8 @@ bool py_import(py_vm *vm, const char *name, py_val *module);
 bool py_call(py_vm *vm, py_val what, const py_val *arg, int n, py_val *result);
 bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
 /* Every module that a function of those loaded can import by name, and that one's: some do
- * it only when they are called. One that is not there or fails is left for that call to say. */
+ * it only when they are called. It is looked for as that call would. One that is not there or
+ * fails is forgotten again, so that the call finds it so. */
 void py_import_ahead(py_vm *vm);
 
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */

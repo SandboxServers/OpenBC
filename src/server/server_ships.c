@@ -193,7 +193,7 @@ static void make_map_ship(int slot)
     g_map_ship[slot - BC_BASE_SLOT - 1].untold = true;
     /* Named after the place the players start in: bc_send_ship_as_it_is() puts its own. */
     write_create(p, g_world.name);
-    if (def >= g_called && def < g_called + BC_MORE_SHIPS) return;      /* put somewhere yet */
+    if (slot - BC_BASE_SLOT - 1 >= g_world.ship_count) return;     /* a script's: put somewhere yet */
     LOG_INFO("game", "%s in %s at %.0f %.0f %.0f", p->name, g_world.places[def->place],
              (double)def->pos.x, (double)def->pos.y, (double)def->pos.z);
 }
@@ -295,7 +295,7 @@ static void tell_of(int slot)
 
 void bc_server_ships_tell_all(void)
 {
-    g_base_untold = true;
+    if (!bc_script_mission_on()) g_base_untold = true;      /* else it was told of when it was made */
     bc_server_ships_tell_new();
 }
 
@@ -459,7 +459,8 @@ void bc_server_ships_tick(f32 dt)
     bc_peer_t *p = &g_peers.peers[BC_BASE_SLOT];
     if (bc_script_mission_on()) {               /* the round is the script's to end */
         bc_script_mission_tick();
-        if (p->state == PEER_IN_GAME) defend_as_told(BC_BASE_SLOT, &g_guns, &g_wait, dt);
+        if (p->state == PEER_IN_GAME && (!g_game_ended || !p->has_ship))
+            defend_as_told(BC_BASE_SLOT, &g_guns, &g_wait, dt);
         return;
     }
     if (p->state != PEER_IN_GAME) return;
