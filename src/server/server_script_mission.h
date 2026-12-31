@@ -14,6 +14,11 @@
 /* Whether the mission is such a one. Everything below does nothing if not. */
 bool bc_script_mission_on(void);
 
+/* Before the server starts, for a mission whose host picks the ships nobody flies: those of a
+ * side (0 or 1) by name, "Galaxy,Warbird"; NULL or empty: the usual ones. False: why says it. */
+#define BC_SCRIPT_PICKED 16
+bool bc_script_mission_pick(int side, const char *names, char *why, size_t room);
+
 /* A new game of it: everything the script remembers is new, and it calls for its first
  * ships. Each round is one: the original's own host never starts a second round of a game
  * on a dedicated server, so there is nothing of a round before to be kept. */
