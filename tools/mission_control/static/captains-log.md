@@ -1226,3 +1226,22 @@ You'll see it wherever you can warp: with all nine maps open, and between the pl
 > Two things no flight has shown yet: what somebody sees who joins in the very seconds a ship arrives, and what happens if you shoot at a ship as it comes in. For the first we only have a test of our own.
 
 > And one older fault is still open. If you join while a ship is still in warp, your game is told that it's in the middle of the map.
+
+## pr 276 | merged | 2026-12-31T06:27Z | Check the checklist
+= We read our own test records again, and some promised more than our tests hold. So there are new tests, and one check we had called done is open again. The server also knows ten kinds of stations now, though you won't meet them on a map yet.
+
+A captain who signs every report without reading it will be fine, right up to the day it matters. So before these results went into the log, somebody read them who hadn't written them.
+
+It paid off. Some records said a message reaches everybody else. Our own tests tried that with two players, and with two players "everybody else" is one person. Now they try it with three, for shots, orders, chat and team chat.
+
+And one check went back on the pile: how a match is told that it's over. The record said the original passes on a player's own word that the game has ended. It doesn't. We had counted some of the server's own messages as the player's. Our server was right all along, it was the paperwork that wasn't. It stays open until somebody has read the corrected half once more.
+
+Then the stations. Bridge Commander is full of them: outposts, drydocks, relay stations. You mostly know them from the single-player missions. Before our server can put one on a map, it has to know how it's built, down to the number of each part. Get one number wrong, and the first player to join beside it is left without a ship. We know, because ours were wrong. So we measured ten kinds in a running original game: nine new ones, and the starbase we already had.
+
+The evening's flights brought good news too. A ship turns as far at full speed as it does standing still, on both servers. The game's own tactical orders fly and fire your ship alike on both. And two players on slow connections see each other equally late, whichever server they're on.
+
+> About those turns: our earlier recordings said "at full speed", and they weren't. The ship had rammed another one on the way, lost part of its engines and limped through the rest at half speed. The new flight has nobody in the way.
+
+> All of these flights ran without a picture.
+
+> Two differences wait for a decision. Ours holds a new ship back from a player who is still loading. And if you join after a round has started over, the original's server can hand you ships left over from the round before. Ours doesn't.
