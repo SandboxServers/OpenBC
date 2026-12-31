@@ -2322,8 +2322,10 @@ class Designs(unittest.TestCase):
               console.log(standingPanel().split('</p>')[0].replace(/<[^>]+>/g, ''));
             }
             Object.assign(S.standing, {frozen: 'f', newest: {commit: 'a', backed: 1}, on: {...S.standing.on, commit: 'f', backed: 3, waiting: 0, unsaid: 0}});
-            const plain = () => standingPanel().split('<div class="bar"')[0].replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();
+            const plain = () => standingPanel().split('<div class="sum"')[0].replace(/<[^>]+>/g, '').replace(/\\s+/g, ' ').trim();
             console.log(plain());
+            const four = () => console.log([...standingPanel().matchAll(/<b class="num">(.*?)<.b><span>(.*?)<.span>/g)].map(m => m[1].replace(/<[^>]+>/g, '') + ' ' + m[2]).join(', '));
+            four(); S.standing.days = [{new: 2, reopened: 1, again: 0, renewed: 20, net: 1}]; four();
             S.standing.newest = {commit: 'f', backed: 3};
             console.log(plain());
             S.standing.frozen = null; S.standing.wrong = 'names no commit'; S.standing.on.commit = 'a';
@@ -2334,6 +2336,7 @@ class Designs(unittest.TestCase):
                                 '1 of the 3 closed checks are backed by evidence for today’s version. The other 2 have to be shown again, because code they rest on has changed since. That doesn’t make them wrong.',
                                 '1 of the 3 closed checks are backed by evidence for today’s version. 1 has to be shown again, because code they rest on has changed since. That doesn’t make them wrong. 1 is not worked out yet.',
                                 '3 of the 3 closed checks are backed by evidence for the frozen build f. On main’s newest version, a, it’s 1 of 3. The frozen build is the one the checks are being renewed on.',
+                                'not known newly closed, not known renewed, not known reopened, 3 current', '2 newly closed, 20 renewed, 1 reopened, 3 current',
                                 '3 of the 3 closed checks are backed by evidence for the frozen build f. Main’s newest version is the same one. The frozen build is the one the checks are being renewed on.',
                                 '3 of the 3 closed checks are backed by evidence for today’s version. The file that names the frozen build names no commit, so this counts for main’s newest version.',
                                 'true true'])
