@@ -20,7 +20,8 @@ typedef struct {
     f32  shields[BC_MAX_SHIELD_FACINGS];
     bool inside;            /* at the dock a tick ago */
     bool held;              /* the captains are not to choose it */
-    f32  held_sec;
+    f32  held_sec;          /* so long held, over visits close together */
+    f32  away_sec;          /* so long away from the dock */
 } dock_t;
 
 static dock_t g_dock[BC_MAX_PLAYERS];
@@ -32,7 +33,6 @@ static void hold(dock_t *d, bool on)
 {
     if (d->held == on) return;
     d->held = on;
-    d->held_sec = 0.0f;
     u8 msg[6] = { BC_MSG_CAPTAIN_HOLD };
     memcpy(msg + 1, &d->object, 4);
     msg[5] = on ? 1 : 0;
@@ -160,10 +160,13 @@ void bc_dock_tick(f32 dt)
         /* Docking begins with coming to the dock: hits from others on the way do not
          * end it, its own fire does. */
         const bool inside = bc_dock_inside(i) && !p->captain;
-        if (!inside) hold(d, false);
-        else if (!d->inside) hold(d, d->quiet >= BC_DOCK_QUIET_SEC);
-        else if (d->held && (d->held_sec += dt) > BC_DOCK_HELD_SEC) hold(d, false);
+        if (inside && !d->inside)
+            hold(d, d->quiet >= BC_DOCK_QUIET_SEC && d->held_sec < BC_DOCK_HELD_SEC);
+        /* The arriving tick counts too, or a ship rocking at the edge spends none. */
+        if (!inside || (d->held && (d->held_sec += dt) >= BC_DOCK_HELD_SEC)) hold(d, false);
         d->inside = inside;
+        d->away_sec = inside ? 0.0f : d->away_sec + dt;
+        if (d->away_sec >= BC_DOCK_AWAY_SEC) d->held_sec = 0.0f;
 
         if (!bc_dock_inside(i)) {
             d->refused = d->told = false;

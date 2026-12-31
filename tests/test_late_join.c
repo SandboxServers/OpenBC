@@ -4297,9 +4297,34 @@ TEST(captains_hold_fire_at_a_docking_ship)
     bc_dock_tick(0.1f);
     ASSERT_EQ_INT(told_to_hold(3, id), 0);
 
+    bc_dock_reset();
     COMES_IN();
-    for (int i = 0; i < 905; i++) bc_dock_tick(0.1f);       /* parked there */
+    for (int i = 0; i < 890; i++) bc_dock_tick(0.1f);       /* parked there, 89 s */
+    p->ship.pos = away;                                     /* out a tick and back */
+    bc_dock_tick(0.1f);
+    p->ship.pos = at;
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);
+    for (int i = 0; i < 15; i++) bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);                  /* not begun anew */
+    COMES_IN();                                             /* 11 s away: still not */
     ASSERT_EQ_INT(told_to_hold(3, id), 0);
+    p->ship.pos = away;
+    for (int i = 0; i < 610; i++) bc_dock_tick(0.1f);
+    p->ship.pos = at;
+    bc_dock_tick(0.1f);
+    ASSERT_EQ_INT(told_to_hold(3, id), 1);                  /* a minute away: anew */
+
+    bc_dock_reset();
+    COMES_IN();
+    for (int i = 0; i < 1000; i++) {            /* rocking at the edge of the reach */
+        p->ship.pos = at;
+        p->ship.pos.x += BC_DOCK_REACH + 0.5f;
+        bc_dock_tick(0.1f);
+        p->ship.pos.x -= 1.0f;
+        bc_dock_tick(0.1f);
+    }
+    ASSERT_EQ_INT(told_to_hold(3, id), 0);      /* its 90 s are spent all the same */
 
     bc_dock_reset();                            /* under fire ten seconds ago: no */
     p->ship.pos = away;

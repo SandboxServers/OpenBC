@@ -25,6 +25,9 @@
  * captains are told not to choose it until it leaves, or fires, or so long has passed
  * (a docking takes well under it; a ship parked there is not safe for good). */
 #define BC_DOCK_HELD_SEC    90.0f
+/* Those seconds are counted over its visits: leaving and coming back does not begin
+ * them anew, only so long away from the dock does, or another ship. */
+#define BC_DOCK_AWAY_SEC    60.0f
 
 /* Every tick of the world, after the weapons have had their turn. */
 void bc_dock_tick(f32 dt);
