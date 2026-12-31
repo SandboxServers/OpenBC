@@ -81,6 +81,9 @@ typedef struct {
     u32                 arrived;         /* counts up with every connection: who came first */
     bool                not_the_game;    /* openbc-bot, which says so with its ready:
                                           * it has no shots to run out of */
+    bool                other_game;      /* a person whose ready carries a mark of
+                                          * its own: another program than the
+                                          * original game */
     bc_inbox_t          inbox;           /* Reliable messages coming in */
     bc_reliable_queue_t reliable_out;    /* Game messages sent, until ACKed */
     bc_reliable_queue_t system_out;      /* The transport's own: who is who, goodbyes */

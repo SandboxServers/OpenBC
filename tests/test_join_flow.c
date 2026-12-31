@@ -959,6 +959,58 @@ done:
 }
 #undef CHECK
 
+#define CHECK(cond) do { \
+    if (!(cond)) { \
+        printf("FAIL\n    %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        fail++; \
+        goto done; \
+    } \
+} while (0)
+
+TEST(a_program_that_is_not_the_original_is_told_apart)
+{
+    bc_test_server_t srv;
+    bc_test_client_t plain, other;
+    int fail = 0;
+    bool net_ok = false, srv_ok = false;
+    memset(&plain, 0, sizeof(plain));
+    memset(&other, 0, sizeof(other));
+    plain.sock.fd = other.sock.fd = -1;
+
+    CHECK(bc_net_init());
+    net_ok = true;
+    CHECK(test_server_start(&srv, JF_PORT + 11, MANIFEST_PATH));
+    srv_ok = true;
+    CHECK(test_client_connect(&plain, JF_PORT + 11, "Plain", 0, GAME_DIR));
+    tc_ready_mark = 'D';
+    CHECK(test_client_connect(&other, JF_PORT + 11, "Other", 1, GAME_DIR));
+    tc_ready_mark = 0;
+    test_server_stop(&srv);
+    srv_ok = false;
+
+    {
+        char path[256], line[512];
+        int marked = 0;
+        snprintf(path, sizeof(path), "server_test_%u%s.log", JF_PORT + 11,
+                 test_part_tag());
+        FILE *f = fopen(path, "r");
+        CHECK(f != NULL);
+        while (fgets(line, sizeof(line), f))
+            if (strstr(line, "another program than the original")) marked++;
+        fclose(f);
+        CHECK(marked == 1);
+    }
+
+done:
+    tc_ready_mark = 0;
+    if (plain.sock.fd != -1) test_client_disconnect(&plain);
+    if (other.sock.fd != -1) test_client_disconnect(&other);
+    if (srv_ok) test_server_stop(&srv);
+    if (net_ok) bc_net_shutdown();
+    ASSERT(fail == 0);
+}
+#undef CHECK
+
 TEST_MAIN_BEGIN()
     RUN(join_sends_delete_player_ui_to_self);
     RUN(join_sends_delete_player_ui_to_others);
@@ -970,4 +1022,5 @@ TEST_MAIN_BEGIN()
     RUN(a_quiet_line_gets_nothing_and_no_name_again);
     RUN(introductions_and_game_messages_are_acknowledged_separately);
     RUN(a_packet_from_elsewhere_is_not_heard);
+    RUN(a_program_that_is_not_the_original_is_told_apart);
 TEST_MAIN_END()
