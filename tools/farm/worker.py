@@ -32,6 +32,7 @@ SHARED_FILES = ("stbc.exe", "mss32.dll", "binkw32.dll")
 AT_ONCE = 3             # requests for the game at the same time
 BOT_SEATS = 70          # fights of bots count from here: no lab, port 22600 + seat
 BOTS = 2                # of them at once, unless worker.json says otherwise
+AGAIN_WITHIN = 3600     # seconds: a try that fails after longer than this is not flown again
 THIRD_SEATS = 100       # a seat's second lab, for a third client: its number and this
 MOST = 32               # fights at once: the farm's labs are first_lab .. first_lab+31
 
@@ -1052,8 +1053,9 @@ class Worker(lane.WorkerLane):
                 unpacked = None
                 tries.append(attempt)
                 # 1: it did not fly, as when a player got no ship; 3: at speed, it
-                # counts neither way. Flown again by that alone, each try kept.
-                if rc not in (1, 3):
+                # counts neither way. Flown again by that alone, each try kept. A crash late
+                # in a long flight also ends in 1: hours are not flown a second time.
+                if rc not in (1, 3) or time.time() - began >= AGAIN_WITHIN:
                     break
         except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
             if not tries:       # nothing flown: the lease runs out and it is flown again

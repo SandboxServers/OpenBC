@@ -444,6 +444,21 @@ def test_a_result_handed_over_while_counting():
             worker.glob.glob = real
 
 
+def test_a_flight_that_failed_after_long_is_not_flown_again():
+    was = worker.AGAIN_WITHIN
+    try:
+        worker.AGAIN_WITHIN = 0         # every try counts as a long one
+        with Round() as r:
+            folder, _ = r.join()
+            w = worker.Worker(folder)
+            out = r.submit({"scene": "arcs"})
+            assert r.until(w, lambda q: len(q) == 1 and q["t-0"]["state"] == "failed")
+            assert r.queue()["t-0"]["rc"] == 1, r.queue()["t-0"]
+            assert sorted(os.listdir(out)) == ["t0"]
+    finally:
+        worker.AGAIN_WITHIN = was
+
+
 def test_round():
     with Round() as r:
         folder, _ = r.join()
@@ -1163,7 +1178,7 @@ def test_parts_survive_what_can_go_wrong():
                 z.writestr("noise.bin", random.Random(3).randbytes(2500))
             total, record = packed.stat().st_size, r.farm.queue["t-0"]
             room = r.farm.drive_room
-            r.farm.drive_room = lambda extra=(): {"free gb": 15.004, "drive": "x",
+            r.farm.drive_room = lambda extra=(): {"free gb": 25.004, "drive": "x",
                                                    "state": "warn"}
             try:        # no room to unpack: kept on both sides, asked again later
                 w.send("t-0", 1, packed)
@@ -2081,8 +2096,8 @@ def test_a_full_drive_is_told_and_takes_nothing():
             assert r.farm.status()["room"]["state"] == ""
             free[0] = 39e9
             assert r.farm.drive_room()["state"] == "warn" and r.farm.fits(record, 4e9)
-            assert not r.farm.fits(record, 13e9), "it would not leave 15 GB"
-            free[0] = 14e9
+            assert not r.farm.fits(record, 13e9), "it would not leave 25 GB"
+            free[0] = 24e9
             assert r.farm.status()["room"]["state"] == "stop" and not r.farm.fits(record, 0)
     finally:
         scheduler.shutil.disk_usage = was
