@@ -4,6 +4,7 @@
 #include "test_util.h"
 #include "test_harness.h"
 #include "openbc/client_fix.h"
+#include "openbc/server_send.h"
 #include "openbc/handshake.h"
 #include "openbc/inbox.h"
 #include "openbc/world.h"
@@ -18,6 +19,8 @@ typedef struct {
     u8 msg[BC_CLIENT_FIX_MAX + 256];
     int len;
 } player_t;
+
+static int g_nothings;      /* the "nothing" messages heard, by anyone */
 
 static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
 {
@@ -45,6 +48,7 @@ static void take(player_t *p, const bc_transport_msg_t *m, const char *name)
     if (m->payload_len >= 3 && (m->payload[0] & 0x80))
         tc_send_low_ack(c, (u16)(m->payload[1] | (m->payload[2] << 8)));
     if (m->type == BC_TRANSPORT_BOOT) p->booted = true;
+    if (m->type == BC_TRANSPORT_KEEPALIVE) g_nothings++;
 }
 
 /* The next game message, in p->msg; false when none comes in that time */
@@ -187,8 +191,10 @@ TEST(unanswered_box)
     answer(&p, false, 0);
     ASSERT(next(&p, "Dan", 3000));
     u32 start = bc_ms_now();
+    g_nothings = 0;
     while (!p.booted && bc_ms_now() - start < 135000) next(&p, "Dan", 1000);
     ASSERT(p.booted);
+    ASSERT(g_nothings >= 115000 / BC_QUIET_LINE_MS - 3);    /* never long silent */
     ASSERT(bc_ms_now() - start > 115000);
     bc_socket_close(&p.line.sock);
     Sleep(2200);
