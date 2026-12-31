@@ -47,7 +47,8 @@ older design pages may describe things that aren't built.
 
 ## Modding
 
-Much of this is planned and not built. Each page says what works today. Start with
+Much of this is planned and not built. Each page says what works today. See
+[which modded games you can host](modding/README.md), then
 [Getting started](modding/getting-started.md), then [TOML settings](modding/toml-reference.md),
 [Lua scripting](modding/lua-scripting-guide.md), [C modules](modding/dll-module-guide.md) or
 [total conversions](modding/total-conversion-guide.md). The design is in
