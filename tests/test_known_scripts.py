@@ -25,6 +25,16 @@ def script(*imports, when=0):
     return data[:4] + struct.pack("<I", when) + data[8:]
 
 
+def naming(*texts):
+    """A compiled script with a function that has these texts in it and does nothing."""
+    ops = [op(100, 0), op(83)]
+    inner = pyc(ops, (None, *texts), ())[8:]
+    # the function's code is put in where the text stands
+    mark = "the function goes here"
+    whole = pyc(ops, (None, mark), ())
+    return whole.replace(b"s" + struct.pack("<i", len(mark)) + mark.encode(), inner)
+
+
 def write(path, data, when=WHEN):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
@@ -223,19 +233,24 @@ def test_a_second_mod_leaves_the_first_and_a_damaged_list_is_refused():
 
 def test_a_mission_is_listed_without_what_the_server_gives_it():
     files = {**FILES, "Multiplayer/__init__.pyc": script(), "Multiplayer/Waves.pyc":
-             script("Orders", "MissionLib", "AI.Compound.BasicAttack", "MainMenu.mainmenu", "Sparks"),
+             script("Orders", "MissionLib", "AI.Compound.StarbaseAttack", "MainMenu.mainmenu", "Sparks"),
              "Multiplayer/WavesMenus.pyc": script("Multiplayer.MissionMenusShared"),
-             "Multiplayer/Orders.pyc": script("App"), "Multiplayer/MissionShared.pyc": script(),
+             "Multiplayer/Orders.pyc": naming("Circle", "Conditions.Timer", "Sparks", "no such"), "Multiplayer/MissionShared.pyc": script(),
              "Multiplayer/Modifier.pyc": script(), "Multiplayer/SpeciesToShip.pyc": script(),
              "Multiplayer/MissionMenusShared.pyc": script("Menu"), "MissionLib.pyc": script("Menu"),
              "AI/__init__.pyc": script(), "AI/Compound/__init__.pyc": script(),
-             "AI/Compound/BasicAttack.pyc": script(), "MainMenu/mainmenu.pyc": script()}
+             "AI/Compound/StarbaseAttack.pyc": script(), "AI/PlainAI/__init__.pyc": script(),
+             "AI/PlainAI/Circle.pyc": naming("Straight"), "AI/PlainAI/Straight.pyc": script(),
+             "AI/PlainAI/Unnamed.pyc": script(), "Conditions/__init__.pyc": script(),
+             "Conditions/Timer.pyc": script(), "MainMenu/mainmenu.pyc": script()}
 
     def check(place):
         plain = place.paths() if place.add()[0] == 0 else None
         assert place.run("--add", "Pebbles 1.0", "--archive", place.zip, "--game", place.game,
                          "--start", "Weapons", "--mission", "Multiplayer.Waves")[0] == 0
         assert sorted(set(place.paths()) - set(plain)) == [
+            "AI/Compound/__init__.pyc", "AI/PlainAI/Circle.pyc", "AI/PlainAI/Straight.pyc", "AI/PlainAI/__init__.pyc",
+            "AI/__init__.pyc", "Conditions/Timer.pyc", "Conditions/__init__.pyc",
             "Multiplayer/MissionShared.pyc", "Multiplayer/Modifier.pyc", "Multiplayer/Orders.pyc",
             "Multiplayer/SpeciesToShip.pyc", "Multiplayer/Waves.pyc", "Multiplayer/WavesMenus.pyc",
             "Multiplayer/__init__.pyc"], place.paths()
@@ -251,6 +266,8 @@ def test_what_the_server_gives_a_mission_is_the_same_here_and_there():
     rows = re.search(r"MODULES\[\] = \{(.*?)\n\};", text, re.S)[1]
     given = {n.lower() for n in re.findall(r'\{ "([\w.]+)", &', rows)}
     assert given == known_scripts.GIVEN | {"app"}, given ^ known_scripts.GIVEN
+    named = re.search(r"FOLDERS\[\] = \{(.*?)\};", text, re.S)[1]
+    assert tuple(re.findall(r'"([\w.]+)"', named)) == known_scripts.ORDERS
     needed = re.search(r"NEEDED\[\] = \{(.*?)\};", text, re.S)[1]
     assert tuple(re.findall(r'"([\w.]+)"', needed)) == known_scripts.NEEDED
 
