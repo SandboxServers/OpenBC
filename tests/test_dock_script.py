@@ -79,7 +79,7 @@ class World:
         self.sets["Starbase12"].objects["Starbase 12"] = object()
         self.ship = self.player = Ship(self, 7)
         self.cutscene = 0               # 1 while the game has the controls
-        self.ended = 0                  # times it was given back
+        self.ended = 0                  # calls that gave it back
         self.rendered = "Starbase12"
         self.timers = []
         self.notes = []
@@ -125,7 +125,7 @@ class World:
         self.cutscene = 1
 
     def end(self, action=None):
-        self.ended += self.cutscene
+        self.ended += 1
         self.cutscene = 0
 
     # the game's own steps, failing where they fail
