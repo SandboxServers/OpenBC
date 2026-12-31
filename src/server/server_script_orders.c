@@ -357,6 +357,7 @@ FN(order_offers)
 bool bc_script_order_calls(py_vm *vm, i32 id, const char *name, const py_val *arg, int n)
 {
     const row *r = row_of(id);
+    if (r && r->native) return n != 1 || strcmp(name, "SetTarget") || bc_script_native_at(vm, id, arg[0]);
     if (!r || !r->outside.kind) return true;
     const py_val all = r->outside;                  /* the row may go while they are called */
     for (int i = 0; i < py_len(all); i++) {

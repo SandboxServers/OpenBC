@@ -608,6 +608,26 @@ static void load_subsystems(bc_ship_class_t *ship, const json_value_t *arr)
         over("torpedo tubes", ship->name, tubes, BC_MAX_TORPEDO_TUBES);
 }
 
+/* Without it, or where it is no blast a ship could have, the server reckons as the unmodded
+ * game's scripts do. An endless one would hurt whoever is there without end. */
+static void load_blast(bc_ship_class_t *ship, const json_value_t *obj)
+{
+    static const f64 MOST_DAMAGE = 1e8, MOST_REACH = 1e6;
+    const json_value_t *said[2] = { json_get(obj, "blast_damage"), json_get(obj, "blast_reach") };
+    if (!said[0] && !said[1]) return;
+    f64 v[2] = { -1.0, -1.0 };
+    for (int i = 0; i < 2; i++)
+        if (said[i] && said[i]->type == JSON_NUMBER) v[i] = json_number(said[i]);
+    if (!(v[0] >= 0.0 && v[0] <= MOST_DAMAGE && v[1] >= 0.0 && v[1] <= MOST_REACH)) {
+        fprintf(stderr, "ship data: %s: its blast is not used: blast_damage goes from 0 to %.0f, "
+                "blast_reach from 0 to %.0f\n", ship->name, MOST_DAMAGE, MOST_REACH);
+        return;
+    }
+    ship->blast_known = true;
+    ship->blast_damage = (f32)v[0];
+    ship->blast_reach = (f32)v[1];
+}
+
 static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
 {
     copy_str(ship->name, sizeof(ship->name), json_get(obj, "name"));
@@ -624,6 +644,7 @@ static bool load_ship(bc_ship_class_t *ship, const json_value_t *obj)
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
+    load_blast(ship, obj);
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));
@@ -852,6 +873,7 @@ static void load_ship_identity(bc_ship_class_t *ship, const json_value_t *obj)
     ship->hull_hp = (f32)json_number(json_get(obj, "hull_hp"));
     ship->radius = (f32)json_number(json_get(obj, "radius"));
     ship->mass = (f32)json_number(json_get(obj, "mass"));
+    load_blast(ship, obj);
     ship->rotational_inertia = (f32)json_number(json_get(obj, "rotational_inertia"));
     ship->sensor_range = (f32)json_number(json_get(obj, "sensor_range"));
     ship->max_speed = (f32)json_number(json_get(obj, "max_speed"));

@@ -472,7 +472,7 @@ TEST(enter_set_basic)
     ASSERT_EQ_INT(len, 16); /* 1+4+4+6+1 */
     ASSERT_EQ(buf[0], BC_OP_ENTER_SET);
     ASSERT_EQ_INT(read_i32_le(buf + 1), bc_make_ship_id(1));
-    ASSERT_EQ_INT(read_i32_le(buf + 5), 6);  /* nameLength */
+    ASSERT_EQ_INT(read_i32_le(buf + 5), 7);  /* nameLength, the null counted */
     ASSERT(memcmp(buf + 9, "Multi1", 6) == 0);
     ASSERT_EQ(buf[15], 0x00); /* null terminator */
 }
@@ -485,7 +485,7 @@ TEST(enter_set_empty_name)
 
     ASSERT_EQ_INT(len, 10); /* 1+4+4+0+1 */
     ASSERT_EQ(buf[0], BC_OP_ENTER_SET);
-    ASSERT_EQ_INT(read_i32_le(buf + 5), 0);  /* nameLength */
+    ASSERT_EQ_INT(read_i32_le(buf + 5), 1);  /* nameLength: the null alone */
     ASSERT_EQ(buf[9], 0x00); /* null terminator */
 }
 

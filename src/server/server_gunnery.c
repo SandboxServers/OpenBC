@@ -14,6 +14,7 @@
 
 /* A bank looks for its target every third of a second: two looks, then the next one. */
 #define GIVE_UP_SEC 0.67f
+#define SAY_AGAIN_SEC 2.0f
 /* The original steps its weapons about this often, and a cannon fires once in a step. */
 #define CANNON_LOOKS_SEC 0.33f
 /* How long a pulse lives where its script says nothing else. */
@@ -174,12 +175,54 @@ void bc_gunnery_add(bc_gunnery_t *g, int slot, i32 target_id)
         if (g->targets[i] == target_id) return;
     i32 system = phaser_system(slot);
     if ((system < 0 && !has_cannons(slot)) || g->count >= BC_MAX_PLAYERS) return;
+    g->points[g->count] = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    g->told[g->count] = g_game_time;
     g->targets[g->count++] = target_id;
 
     u8 msg[32];
     int len = system < 0 ? 0
             : bc_build_start_firing(msg, sizeof(msg), system, target_id);
     if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+void bc_gunnery_aim(bc_gunnery_t *g, int slot, i32 target_id, bc_vec3_t at)
+{
+    const i32 system = phaser_system(slot);
+    int i = 0;
+    while (i < g->count && g->targets[i] != target_id) i++;
+    if (system < 0 || i >= BC_MAX_PLAYERS || !can_be_aimed_at(target_id)) return;
+    g->beams_only = true;
+    const bool same = i < g->count && bc_vec3_dist(g->points[i], at) < 0.001f;
+    if (i == g->count) g->count++;
+    g->targets[i] = target_id;
+    g->points[i] = at;
+    if (same && g_game_time >= g->told[i] && g_game_time - g->told[i] < SAY_AGAIN_SEC) return;
+    g->told[i] = g_game_time;
+
+    const bc_ship_class_t *cls = NULL;
+    for (int k = 1; k < bc_ship_slots() && !cls; k++)
+        if (g_peers.peers[k].ship.object_id == target_id)
+            cls = bc_registry_get_ship(&g_registry, g_peers.peers[k].class_index);
+    if (!cls) return;
+    u8 msg[32];
+    const int len = bc_build_start_firing_at(msg, sizeof(msg), system, target_id,
+                                             bc_hull_point_of(cls, at));
+    if (len > 0) bc_send_to_all(msg, len, true);
+}
+
+void bc_gunnery_drop(bc_gunnery_t *g, int slot, i32 target_id)
+{
+    int kept = 0;
+    for (int i = 0; i < g->count; i++) {
+        if (g->targets[i] == target_id) continue;
+        g->targets[kept] = g->targets[i];
+        g->points[kept] = g->points[i];
+        g->told[kept++] = g->told[i];
+    }
+    if (kept == g->count) return;
+    g->count = kept;
+    if (g->at >= kept) g->at = 0;
+    if (g_peers.peers[slot].ship.phaser_target_id == target_id) bc_phaser_aim_at(slot, -1);
 }
 
 void bc_gunnery_stop(bc_gunnery_t *g, int slot)
@@ -200,7 +243,11 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
     for (int bank = 0; bank < BC_MAX_PHASER_BANKS; bank++) g->cool[bank] -= dt;
     int kept = 0;
     for (int i = 0; i < g->count; i++)
-        if (can_be_aimed_at(g->targets[i])) g->targets[kept++] = g->targets[i];
+        if (can_be_aimed_at(g->targets[i])) {
+            g->targets[kept] = g->targets[i];
+            g->points[kept] = g->points[i];
+            g->told[kept++] = g->told[i];
+        }
     g->count = kept;
     if (kept == 0) {
         memset(g->burst, 0, sizeof(g->burst));
@@ -208,7 +255,7 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
         return;
     }
     if (g->at >= kept) g->at = 0;
-    fire_cannons(g, slot, dt);
+    if (!g->beams_only) fire_cannons(g, slot, dt);
 
     const bc_ship_state_t *ship = &g_peers.peers[slot].ship;
     bool reaches = false;
@@ -231,4 +278,5 @@ void bc_gunnery_tick(bc_gunnery_t *g, int slot, f32 dt)
         return;
     }
     bc_phaser_aim_at(slot, g->targets[g->at]);
+    g_peers.peers[slot].ship.phaser_aim = g->points[g->at];
 }

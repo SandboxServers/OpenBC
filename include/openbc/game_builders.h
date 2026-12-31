@@ -92,7 +92,7 @@ int bc_build_destroy_obj(u8 *buf, int buf_size, i32 object_id);
 int bc_build_verify_object(u8 *buf, int buf_size, i32 object_id);
 
 /* EnterSet: [0x1F][objectID:i32][nameLength:i32][setName:ascii][null:u8]
- * Total: 10 + nameLength bytes. S->C only. */
+ * nameLength counts the null. Total: 9 + nameLength bytes. S->C only. */
 int bc_build_enter_set(u8 *buf, int buf_size, i32 object_id, const char *set_name);
 
 /* Chat: [0x2C|0x2D][slot:u8][pad:3][len:u16][ascii...]
@@ -266,6 +266,11 @@ int bc_build_stop_firing(u8 *buf, int buf_size, i32 weapon_id);
 
 /* StartFiring (0x07) of a weapon system at a ship, aimed at its middle. */
 int bc_build_start_firing(u8 *buf, int buf_size, i32 weapon_id, i32 target_id);
+/* The same at a point of its hull */
+int bc_build_start_firing_at(u8 *buf, int buf_size, i32 weapon_id, i32 target_id, bc_hull_point_t aim);
+
+/* TorpTypeChange (0x1B): the ship's torpedo system loads the kind in this slot. */
+int bc_build_torpedo_type(u8 *buf, int buf_size, i32 system_id, u8 slot);
 
 /* Generic event: [opcode][extra_data...]
  * Covers 0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0E,0x0F,0x10,0x11,0x12,0x15,0x1B */

@@ -393,12 +393,13 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
                                  const bc_ship_class_t *target_cls,
                                  f32 shield_damage, f32 hull_damage)
 {
-    if (attacker_slot <= 0 || attacker_slot >= BC_MAX_PLAYERS) return;
+    if (attacker_slot <= 0 || attacker_slot >= bc_ship_slots()) return;
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
     if (shield_damage <= 0.0f && hull_damage <= 0.0f) return;
-    if (owes_end(attacker_slot)) return;
-    bc_script_mission_hurt(bc_player_id_of(&g_player_ids, attacker_slot), target_slot,
+    if (attacker_slot < BC_MAX_PLAYERS && owes_end(attacker_slot)) return;
+    bc_script_mission_hurt(bc_player_id_of(&g_player_ids, attacker_slot), attacker_slot, target_slot,
                            shield_damage, hull_damage);
+    if (attacker_slot >= BC_MAX_PLAYERS) return;    /* the server's own ships have no score */
 
     f32 mod = class_damage_modifier(attacker_cls, target_cls);
     shield_damage *= mod;
@@ -423,7 +424,7 @@ static void record_damage_ledger(int attacker_slot, int target_slot,
 static void record_gone_damage(i32 number, int target_slot, f32 shields, f32 hull)
 {
     if (target_slot <= 0 || target_slot >= bc_ship_slots()) return;
-    bc_script_mission_hurt(number, target_slot, shields, hull);
+    bc_script_mission_hurt(number, 0, target_slot, shields, hull);
     if (g_team_mode && on_ships_team(g_gone_scores[number].team_id, target_slot)) {
         bc_ff_record(shields + hull);
         shields = -shields;
@@ -1731,6 +1732,16 @@ static bc_vec3_t hull_point(const bc_ship_class_t *cls, const bc_hull_point_t *p
     return point;
 }
 
+/* The same point as it is told. */
+bc_hull_point_t bc_hull_point_of(const bc_ship_class_t *cls, bc_vec3_t at)
+{
+    const f32 len = bc_vec3_len(at);
+    if (len <= 0.0f || cls->radius <= 0.0f) return (bc_hull_point_t){ 0, 0, 0, 0 };
+    return (bc_hull_point_t){ (i8)(at.x / len * 127.0f), (i8)(at.y / len * 127.0f),
+                              (i8)(at.z / len * 127.0f),
+                              (u8)(fminf(len / cls->radius, 1.0f) * 255.0f) };
+}
+
 /* What a player's torpedo tubes are loaded with. */
 static const bc_projectile_def_t *peer_torpedo(const bc_peer_t *peer)
 {
@@ -1929,6 +1940,73 @@ static bool launch_pulse(int shooter_slot, const bc_pulse_event_t *ev)
                          bc_vec3_normalize(vel), bc_vec3_len(vel)),
         shooter_slot);
     return true;
+}
+
+/* Let a torpedo fly, which its launch has been told of. */
+static void launch_torpedo(int shooter_slot, const bc_torpedo_event_t *ev)
+{
+    const bc_peer_t *shooter = &g_peers.peers[shooter_slot];
+    const bc_projectile_def_t *kind = peer_torpedo(shooter);
+    if (!kind) return;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, shooter->class_index);
+    const int target_slot = ev->has_target ? find_hit_ship(ev->target_id) : -1;
+    const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
+        : bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    bc_vec3_t aim = { 0.0f, 0.0f, 0.0f }, pos;
+    if (target_cls) aim = hull_point(target_cls, &ev->aim);
+
+    bc_torpedo_target_t target;
+    const bool aimed = target_cls && bc_torpedo_target(ev->target_id, aim, &target, NULL);
+    f32 speed;
+    bc_combat_torpedo_launch(&shooter->ship, cls, ev->shooter_id, kind->launch_speed, &pos,
+                             &speed);
+    bc_torpedo_launched(
+        bc_torpedo_spawn(&g_torpedoes, kind, shooter_slot, aimed ? ev->target_id : -1, aim,
+                         aimed ? &target : NULL, pos,
+                         bc_vec3_normalize((bc_vec3_t){ ev->vel_x, ev->vel_y, ev->vel_z }), speed),
+        shooter_slot);
+}
+
+/* --- What a ship of the server's fires: told as the original's host tells it, and then on
+ * the way a player's shot goes --- */
+
+bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, peer->class_index);
+    const bc_projectile_def_t *kind = peer_torpedo(peer);
+    if (!cls || !kind || part < 0 || part >= cls->subsystem_count) return false;
+    const int target_slot = target_id ? find_hit_ship(target_id) : -1;
+    const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
+        : bc_registry_get_ship(&g_registry, g_peers.peers[target_slot].class_index);
+    /* The ship's own speed adds to the shot's, and turns it. */
+    const bc_vec3_t ahead = bc_vec3_sub(
+        bc_combat_ship_to_world(&peer->ship, cls->subsystems[part].direction), peer->ship.pos);
+    const bc_vec3_t way = bc_vec3_normalize(bc_vec3_add(
+        bc_vec3_scale(bc_vec3_normalize(ahead), kind->launch_speed), peer->ship.vel));
+
+    u8 msg[48];
+    bc_torpedo_event_t ev;
+    const int len = bc_build_torpedo_fire(msg, sizeof(msg), peer->ship.subsys_obj_id[part], 0,
+        way.x, way.y, way.z, target_cls != NULL, target_id,
+        target_cls ? bc_hull_point_of(target_cls, aim) : (bc_hull_point_t){ 0, 0, 0, 0 });
+    if (len <= 0 || !bc_parse_torpedo_fire(msg, len, &ev)) return false;
+    /* Not heard, by the swapped flags: it is not one of a group. */
+    const bc_fired_t shot = { .bolt = false, .sounds = false, .weapon = ev.shooter_id,
+                             .target = ev.has_target ? ev.target_id : 0, .at_ms = bc_ms_now() };
+    bc_shot_fired(slot, &shot, msg, len);
+    launch_torpedo(slot, &ev);
+    bc_shot_over(msg, len);
+    return true;
+}
+
+void bc_ship_tells_torpedo_type(int slot, int system, u8 kind)
+{
+    u8 msg[24];
+    if (system < 0 || system >= BC_MAX_SUBSYSTEMS) return;
+    const int len = bc_build_torpedo_type(msg, sizeof(msg),
+                                          g_peers.peers[slot].ship.subsys_obj_id[system], kind);
+    if (len > 0) bc_send_to_all(msg, len, true);
 }
 
 static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
@@ -2587,13 +2665,9 @@ void bc_lose_leaving_ship(int slot)
 static void tell_arrival(i32 ship_id, const char *region)
 {
     if (!region[0]) return;         /* past the table of other maps' regions */
-    u8 msg[9 + BC_MAP_NAME];
-    const i32 n = (i32)strlen(region) + 1;
-    msg[0] = BC_OP_ENTER_SET;
-    memcpy(msg + 1, &ship_id, 4);
-    memcpy(msg + 5, &n, 4);
-    memcpy(msg + 9, region, (size_t)n);
-    bc_send_to_all(msg, 9 + n, true);
+    u8 msg[10 + BC_MAP_NAME];
+    const int len = bc_build_enter_set(msg, sizeof(msg), ship_id, region);
+    if (len > 0) bc_send_to_all(msg, len, true);
 }
 
 /* With every map at once a warp often comes in through a planet: 44% of arrivals in
@@ -3624,39 +3698,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
             }
         }
 
-        /* Spawn server-side torpedo tracker for damage computation */
-        if (g_registry_loaded && peer->has_ship) {
-            /* Look up projectile stats from registry */
-            const bc_projectile_def_t *proj =
-                peer_torpedo(peer);
-            if (proj) {
-                const bc_ship_class_t *cls =
-                    bc_registry_get_ship(&g_registry, peer->class_index);
-                bc_vec3_t dir = bc_vec3_normalize(
-                    (bc_vec3_t){ev.vel_x, ev.vel_y, ev.vel_z});
-
-                int target_slot = ev.has_target
-                                ? find_hit_ship(ev.target_id) : -1;
-                const bc_ship_class_t *target_cls = target_slot < 0 ? NULL
-                    : bc_registry_get_ship(&g_registry,
-                                           g_peers.peers[target_slot].class_index);
-                bc_vec3_t aim = { 0.0f, 0.0f, 0.0f };
-                if (target_cls) aim = hull_point(target_cls, &ev.aim);
-
-                bc_torpedo_target_t target;
-                bool aimed = target_cls &&
-                             bc_torpedo_target(ev.target_id, aim, &target, NULL);
-                bc_vec3_t pos;
-                f32 speed;
-                bc_combat_torpedo_launch(&peer->ship, cls, ev.shooter_id,
-                                         proj->launch_speed, &pos, &speed);
-                bc_torpedo_launched(
-                    bc_torpedo_spawn(&g_torpedoes, proj, peer_slot,
-                                     aimed ? ev.target_id : -1, aim,
-                                     aimed ? &target : NULL, pos, dir, speed),
-                    peer_slot);
-            }
-        }
+        if (g_registry_loaded && peer->has_ship) launch_torpedo(peer_slot, &ev);
         break;
     }
 
@@ -4120,7 +4162,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
     }
 
     case BC_OP_ENTER_SET:
-        /* S->C only; clients should never send this (0 C->S in stock trace) */
+        /* Only a host writes this; a client's would move a ship it names. */
         LOG_WARN("game", "slot=%d sent EnterSet (S->C only, dropped)", peer_slot);
         break;
 
@@ -4458,7 +4500,9 @@ void bc_server_blast(int from_slot)
     const bc_ship_class_t *from_cls =
         bc_registry_get_ship(&g_registry, from->class_index);
     if (!from_cls) return;
-    const f32 reach = 2.0f * from_cls->radius, most = 0.1f * from_cls->hull_hp;
+    const f32 reach = from_cls->blast_known ? from_cls->blast_reach : 2.0f * from_cls->radius,
+              most = from_cls->blast_known ? from_cls->blast_damage : 0.1f * from_cls->hull_hp;
+    if (!(most > 0.0f && reach > 0.0f)) return;
 
     for (int i = 1; i < bc_ship_slots(); i++) {
         bc_peer_t *p = &g_peers.peers[i];

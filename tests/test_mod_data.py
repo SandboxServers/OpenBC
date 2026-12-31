@@ -559,6 +559,60 @@ def test_shapes_of_older_models_are_named():
         assert "other models by now for Heron" in again(), again()
 
 
+HELPER = """import App
+import imp
+import math
+import Foundation
+Foundation.LoadExtraShips()
+def CreateShip(pcScript, pSet, pcIdentifier, pcLocationName, iWarpFlash=0, bGrabPreloaded=1):
+	pShip = None
+	if bGrabPreloaded:
+		pShip = App.NoSuchThing + 1
+	pModule = __import__("ships." + pcScript)
+	pModule.LoadModel()
+	kStats = pModule.GetShipStats()
+	pShip = App.ShipClass_Create(kStats["Name"])
+	if kStats.has_key("DamageRadMod"):
+		pShip.SetVisibleDamageRadiusModifier(kStats["DamageRadMod"])
+	mod = __import__("ships.Hardpoints." + kStats["HardpointFile"])
+	reload(mod)
+	mod.LoadPropertySet(pShip.GetPropertySet())
+%s	pShip.SetNetType(kStats["Species"])
+	if not pSet.AddObjectToSet(pShip, pcIdentifier):
+		return
+	return pShip
+"""
+
+
+def test_the_blast_of_a_dying_ship_is_the_mods():
+    def blasts(rule):
+        report, found = made({**WRITTEN, "Foundation.py": "", "loadspacehelper.py": HELPER % rule})
+        return report, [(ship.get("blast_damage"), ship.get("blast_reach")) for ship in
+                        (found["ships/heron/ship.json"], found["ships/tower/ship.json"])]
+    none = [(None, None)] * 2
+    usual = ("\tpHull = pShip.GetHull()\n\tif pHull:\n\t\tpShip.SetSplashDamage("
+             "pHull.GetMaxCondition() * 0.1, pShip.GetRadius() * 2.0)\n")
+    report, found = blasts(usual)
+    assert found == none and "blast" not in report, report
+
+    report, found = blasts("\tpShip.SetSplashDamage(math.sqrt(pShip.GetHull().GetMaxCondition() "
+                           "* 5.0), 40.0)\n")
+    assert found == [(50.0, 40.0), (round(4500 ** 0.5, 4), 40.0)], found
+    assert "the mod's own" in report
+    # A mod whose ships end in none, and one that asks for what is not known.
+    assert blasts("")[1] == [(0.0, 0.0)] * 2
+    report, found = blasts("\tpShip.SetSplashDamage(pShip.GetRadius() * 9.0, 40.0)\n")
+    assert found == none and "asks for the ship's radius" in report, report
+    # What it does afterwards is of no matter, unless that is another blast.
+    once = "\tpShip.SetSplashDamage(60.0, 40.0)\n\tApp._thing.Go()\n"
+    assert blasts(once)[1] == [(60.0, 40.0)] * 2
+    for odd in (once + once, "\tpShip.SetSplashDamage(App.Any(), 40.0)\n", "\twhile 1:\n\t\tpass\n",
+                "\tpShip.SetSplashDamage(1.0 / 0, 40.0)\n",
+                "\tpShip.SetSplashDamage(1e308 * 10, 40.0)\n"):
+        report, found = blasts(odd)
+        assert found == none and "the server takes the unmodded game's" in report, (odd, report)
+
+
 def test_a_map_is_read():
     report, found = made(WRITTEN)
     ring = found["maps/system-1.json"]
