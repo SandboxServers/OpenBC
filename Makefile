@@ -356,6 +356,15 @@ $(BUILD)/tests/test_script_mission$(EXE): tests/test_script_mission.c tests/scri
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -O1 -Isrc -Isrc/server $(LDFLAGS) -o $@ $(sort $(filter-out %.h %/server_script_mission.c,$^)) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
 
+# Compiled scripts for missions of one's own: the tool, and its test which takes it in.
+$(BUILD)/compile_script$(EXE): tools/compile_script.c tests/script_compiler.c tests/script_compiler.h $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(filter-out %.h,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
+$(BUILD)/tests/test_compile_script$(EXE): tests/test_compile_script.c tools/compile_script.c tests/script_compiler.c tests/script_compiler.h $(SCRIPT_OBJ) $(LIB_OBJ)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -O1 -Isrc -Itests $(LDFLAGS) -o $@ $(filter-out %.h tools/compile_script.c,$^) $(LDLIBS) $(NET_LIBS) $(DL_LIBS)
+
 # The script runner stands by itself, and so do the orders of computer ships.
 $(BUILD)/tests/test_script_math$(EXE): tests/test_script_math.c tests/script_compiler.c tests/script_compiler.h $(BUILD)/src/server/server_script_math.o $(SCRIPT_OBJ) $(LIB_OBJ)
 	@mkdir -p $(@D)
