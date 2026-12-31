@@ -900,6 +900,8 @@ def play(name):
         words = rule["do"].split()
         if words[0] in ("join", "return") and words[1] in NUMBERS:  # others: no screen graded
             there.append(words[1])
+        elif words[0] == "leave" and words[1] not in NUMBERS:
+            pass
         elif words[0] in ("leave", "drop", "close", "kill") or words[:2] == ["host", "boot"]:
             there.remove(words[-1])
             numbers[words[-1]] += 1         # the next one to come gets another
