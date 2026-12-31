@@ -33,7 +33,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
-from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, telemetry, views, web  # noqa: E402
+from mission_control import actions, alarms, auth, battle, board, builds, clashes, config, evidence, flights, handover, history, machines, public, records, repo, scoreboard, seen, sessions, standing, telemetry, views, web  # noqa: E402
 
 NOW = 1_800_000_000.0
 
@@ -358,13 +358,45 @@ class Folders(unittest.TestCase):
         self.assertIsNone(scoreboard.clients(some[4:]))
 
     def test_the_records_come_from_the_highest_branch(self):
-        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\n'}
-        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: next(v for k, v in said.items() if cmd[-1].startswith(k))):
+        behind = {'origin/work/pr-261'}
+        said = {'refs/remotes/': 'origin/work/pr-9\norigin/work/pr-261\norigin/work/next\norigin/work/pr-14\norigin/work/pr-13\n', 'refs/heads/': 'work/pr-15\nwork/pr-2x\nwork/pr-261\n'}
+        with unittest.mock.patch.object(records, 'run', lambda cmd, repo: ''.join(v for k, v in said.items() if any(c.startswith(k) for c in cmd))), \
+                unittest.mock.patch.object(records, 'leading', lambda config, ref: ref if ref not in behind else 'origin/main'):
             self.assertEqual(records.newest_ref(self.config), 'origin/work/pr-14')
             self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-14'), 'work/pr-15')
             self.assertEqual(records.not_uploaded(self.config, 'origin/work/pr-15'), '')
             said['refs/remotes/'] = ''
             self.assertEqual(records.newest_ref(self.config), 'origin/main')
+
+    def test_what_the_closed_checks_are_worth(self):
+        rows = [{'id': i, 'status': s} for i, s in (('A', 'Proven'), ('B', 'Matched'), ('C', 'Deviation'), ('D', 'Different'), ('E', 'Open'), ('F', 'In progress'), ('G', 'Inconclusive'))]
+        s = standing.split(rows)
+        self.assertEqual({k: ''.join(v) for k, v in s.items()}, {'closed': 'ABC', 'partly': 'FG', 'different': 'D', 'open': 'E', 'approved': 'C'})
+        job = lambda scene, checks, **more: {'scene': scene, 'checks': checks, 'drawn': False, 'also needs': [], 'waits': None, **more}
+        jobs = [job('ram', ['B']), job('tow', ['C'], drawn=True), job('late', ['D'], waits="waits for the scene's proof"), job('turn', ['E'], **{'also needs': ['turn_hits.py']})]
+        old = lambda i, *scenes: {'id': i, 'state': 'old', 'by': 'pairs', 'renew': [{'scene': x} for x in scenes]}
+        self.assertEqual([standing.way(c, jobs) for c in (old('B', 'ram 1 abc'), old('B', 'ram 1 abc', ''), old('C', 'tow 1 x'), old('D', 'late 1 x'), old('E', 'turn 1 x'), old('Z'))],
+                         ['alone', None, 'screen', 'proof', None, None])
+        got = standing.reckon({'made': 5, 'targets': [{'target': 'abc', 'jobs': jobs, 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}, {'id': 'G', 'state': 'ground', 'by': 'statistics'}, old('B', 'ram 1 x')]}]})
+        self.assertEqual({k: (c['stands'], c['way']) for k, c in got['checks'].items()}, {'A': (True, 'itself'), 'G': (True, None), 'B': (False, 'alone')})
+
+    def test_each_day_new_reopened_and_renewed(self):
+        got = standing.by_day([('2026-01-01', {'a', 'b'}), ('2026-01-03', {'b', 'c', 'd'}), ('2026-01-03', {'a', 'b', 'c', 'd'}), ('2026-01-04', {'b', 'c', 'd'})],
+                              {'2026-01-03': {'b': False, 'c': True}, '2026-01-04': {'b': True, 'c': False, 'd': True}}, '2026-01-05')
+        row = lambda d, new, again, reopened, net, renewed=None, grew_old=None: dict(day='2026-01-0' + d, new=new, again=again, reopened=reopened, net=net, renewed=renewed, grew_old=grew_old)
+        self.assertEqual(got, [row('5', 0, 0, 0, 0), row('4', 0, 0, 1, -1, 1, 1), row('3', 2, 1, 1, 2), row('1', 2, 0, 0, 2)])
+
+    def test_the_reckoning_is_kept_and_not_asked_for_twice(self):
+        report = {'made': 1e9, 'targets': [{'target': 'abc', 'jobs': [], 'checks': [{'id': 'A', 'state': 'holds', 'by': 'test'}]}]}
+        config, asked = types.SimpleNamespace(state=os.path.join(self.dir, 'st'), repo=''), []
+        s = standing.Standing(config, ask=lambda: asked.append(1) or report)
+        s.make()
+        again = standing.Standing(config, ask=lambda: asked.append(1) or 1 / 0)
+        self.assertEqual((again.kept['now']['commit'], list(again.kept['days'].values())), ('abc', [{'A': True}]))
+        again.fresh('abc', 1e9)
+        self.assertEqual((len(asked), again.busy), (1, False))
+        again.make()                                                        # fails: the kept answer stays
+        self.assertEqual((again.kept['now']['commit'], again.error, again.busy), ('abc', 'ZeroDivisionError: division by zero', False))
 
     def test_a_branch_behind_the_records_of_main_is_not_shown(self):
         repo = os.path.join(self.dir, 'behind')
