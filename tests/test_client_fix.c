@@ -191,8 +191,7 @@ TEST(unanswered_box)
     while (!p.booted && bc_ms_now() - start < 135000) next(&p, "Dan", 1000);
     ASSERT(p.booted);
     ASSERT(bc_ms_now() - start > 115000);
-    bc_socket_close(&p.line.sock);
-    Sleep(2200);
+    leave_server(&p);       /* a game says goodbye, which frees its seat and name */
     ASSERT(join(&p, "Dan", said));
     answer(&p, false, 0);
     ASSERT(next(&p, "Dan", 3000));
