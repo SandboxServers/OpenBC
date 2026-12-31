@@ -157,6 +157,9 @@ def check_ids(code):
     return " ".join(x for x in (sent, got) if x)
 
 
+ORDER = -1      # not a kind of message: where each player's first of each kind came
+
+
 def read(run):
     """[(step, {code: Counter of Said})] of one run."""
     with open(os.path.join(run, "steps.json"), encoding="utf-8") as f:
@@ -173,6 +176,12 @@ def read(run):
         seen = collections.defaultdict(collections.Counter)
         for when, way, player, reliable, body in messages:
             if step["began"] <= when < step["ended"]:
+                if body[0] == 0x06 and body[5:9] == bytes.fromhex("15008000"):
+                    continue    # ours alone, on purpose: the combat music begins again (DIFF-17)
+                if way == "S>C" and body[0] != 0x1C:
+                    first = Said(way, names.get(player, "another"), True, str(body[0]))
+                    if first not in seen[ORDER]:
+                        seen[ORDER][first] = len(seen[ORDER]) + 1
                 try:
                     text = fields(body, who)
                 except (IndexError, struct.error):
@@ -180,6 +189,22 @@ def read(run):
                 seen[body[0]][Said(way, names.get(player, "another"), reliable, text)] += 1
         out.append((step["what"], seen))
     return out
+
+
+def turned_round(a, b):
+    """{(receiver, kind, kind): (steps with both on both sides, steps where the one that
+    came first is the other)}."""
+    result = {}
+    for (_, one), (_, two) in zip(a, b):
+        x, y = one.get(ORDER, {}), two.get(ORDER, {})
+        for first, second in itertools.combinations(
+                sorted(set(x) & set(y), key=lambda s: (s.player, int(s.text))), 2):
+            if first.player != second.player:
+                continue
+            row = result.setdefault((first.player, int(first.text), int(second.text)), [0, 0])
+            row[0] += 1
+            row[1] += (x[first] < x[second]) != (y[first] < y[second])
+    return result
 
 
 def compare(a, b):
@@ -194,7 +219,7 @@ def compare(a, b):
                              if 0 <= i < len(run)))
 
     for at, ((what, one), (_, two)) in enumerate(zip(a, b)):
-        for code in set(one) | set(two):
+        for code in (set(one) | set(two)) - {ORDER}:
             x, y = one.get(code, {}), two.get(code, {})
             row = result.setdefault(code, [0, 0, 0, None])
             row[0] += 1
@@ -241,6 +266,24 @@ def total(into, result, run):
         row[3] += counts
         if example and row[4] is None:
             row[4] = (run,) + example
+
+
+def order_report(against, control, out):
+    out.write("\n## Order within a step\n\nWhich of two kinds of message a player got first. "
+              "Listed where ours turns it round in more than a quarter of at least four steps, "
+              "and more often than the original does against itself.\n\n"
+              "| got by | these two | ours | the original with itself |\n|---|---|---|---|\n")
+    found = 0
+    for key, (steps, turned) in sorted(against.items()):
+        base = control.get(key, [0, 0])
+        share = turned / steps
+        if steps < 4 or share <= 0.25 or (base[0] and share <= base[1] / base[0] + 0.1):
+            continue
+        found += 1
+        out.write(f"| {key[0]} | {NAMES.get(key[1], hex(key[1]))}, {NAMES.get(key[2], hex(key[2]))} "
+                  f"| {turned}/{steps} | {base[1]}/{base[0]} |\n")
+    if not found:
+        out.write("| - | none | | |\n")
 
 
 def report(against, control, out, codes):
@@ -318,6 +361,13 @@ def main():
                          "older ones say how an older server behaved")
     a = ap.parse_args()
     against, control, count = {}, {}, 0
+    order, order_control = {}, {}
+
+    def add(into, more):
+        for key, row in more.items():
+            old = into.setdefault(key, [0, 0])
+            old[0] += row[0]
+            old[1] += row[1]
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
     with multiprocessing.Pool(a.jobs) as pool:
@@ -338,13 +388,16 @@ def main():
             for stock, ours in chosen:
                 if same_steps(stock, ours):
                     total(against, compare(runs[stock], runs[ours]), ours)
+                    add(order, turned_round(runs[stock], runs[ours]))
                     count += 1
             stocks = sorted(stock for stock, _ in chosen)
             for one, two in itertools.islice(zip(stocks, stocks[1:]), 6):
                 if same_steps(one, two):
                     total(control, compare(runs[one], runs[two]), two)
+                    add(order_control, turned_round(runs[one], runs[two]))
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         report(against, control, f, a.code)
+        order_report(order, order_control, f)
         f.write(f"\n{count} pairs compared.\n")
     print(f"{count} pairs compared, {a.out} written")
 
