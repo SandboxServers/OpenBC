@@ -127,6 +127,7 @@ static bool               g_mind = false;       /* the bots decide for themselve
 static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
 static int                g_warps = 0;        /* --warps, in seconds, 0 = off */
+static const char        *g_warp_to;          /* --warps-to, a place's name */
 static bool               g_captain = false;    /* the server's own, which comes back */
 /* A captain that falls out tries again after this long, and the program ends when one
  * has tried so often without getting in: the server is gone, or wants a new one. */
@@ -935,6 +936,22 @@ static void warp_about(bot_t *b, u32 now, f32 dt)
     }
 }
 
+/* With --warps-to: there, and there again with every next ship. */
+static void warp_to_place(bot_t *b, u32 now, f32 dt)
+{
+    bc_ship_state_t *st = &b->ship.st;
+    const int to = bc_world_place(&g_map, g_warp_to, (int)strlen(g_warp_to));
+    if (to < 0 || to == st->place ||
+        !bot_warp_due(&b->warp_due_ms, 10000u, bot_mind_roll(&b->mind, 101) * 100, now) ||
+        !bot_warp_able(&b->ship)) return;
+    for (int i = 0; i < 100; i++) {
+        b->warp_out = (bc_vec3_t){ about(b), about(b), about(b) };
+        if (!bc_world_is_free(&g_map, (u8)to, b->warp_out, b->ship.cls->radius)) continue;
+        start_warp(b, to, now, dt);
+        return;
+    }
+}
+
 /* A captain without people around goes to where some are, as a player would: by a warp,
  * which every game shows. */
 static void maybe_warp(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
@@ -1022,6 +1039,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
 
     watch_ships(b, now);
     if (b->warp_ms) go_through_warp(b, me, now);
+    else if (every_map(b) && g_warp_to) warp_to_place(b, now, dt);
     else if (every_map(b) && g_warps) warp_about(b, now, dt);
     else if (every_map(b)) maybe_warp(b, me, now, dt);
     if (b->warp_ms) return;
@@ -1223,6 +1241,8 @@ static void usage(void)
         "  --rate X             How often they do something of choice (default 1)\n"
         "  --warps SEC          With --mind, on a server with every map: warp to any\n"
         "                       other place about every SEC seconds\n"
+        "  --warps-to PLACE     With --mind, on a server with every map: warp to that\n"
+        "                       place, with every ship\n"
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
@@ -1296,7 +1316,7 @@ static const char *const OPTIONS[] = {
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir", "--fix",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
-    "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--warps", "--rate", "--duration", "--pos",
+    "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--warps", "--warps-to", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
@@ -1390,6 +1410,7 @@ int main(int argc, char **argv)
             g_mind = true;
         }
         else if (strcmp(opt, "--warps") == 0) ok = parse_int(val, 1, 3600, &g_warps);
+        else if (strcmp(opt, "--warps-to") == 0) g_warp_to = val;
         else if (strcmp(opt, "--rate") == 0) {
             char *end;
             g_rate = strtof(val, &end);
