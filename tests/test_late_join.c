@@ -172,6 +172,28 @@ TEST(a_warp_takes_the_ship_to_another_place)
         if (memcmp(heard->first->data + i, "\x08" "Albirea1", 9) == 0) at = i;
     ASSERT(at > 0);
 
+    /* Whoever asks or joins while its game still says (0,0,0) is given it on its way
+     * in, and then where it was to arrive. */
+    p->ship.told.pos = p->ship.pos_ref = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    const bc_vec3_t exit = { -51.0f, -86.0f, -30.0f };
+    memcpy(msg + 18 + n, &exit, sizeof(exit));
+    bc_handle_payload(1, msg, 34 + n);
+    ASSERT(bc_world_step(1, 9.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    ASSERT(p->ship.pos.x == exit.x);
+    ASSERT(p->ship.pos.y < exit.y - 600.0f);
+    ASSERT(p->ship.speed > 300.0f);
+    ASSERT(bc_world_step(1, 1.0f));
+    ASSERT(p->ship.pos.y > exit.y - 400.0f && p->ship.pos.y < exit.y - 300.0f);
+    ASSERT(bc_world_step(1, 2.0f));
+    ASSERT(p->ship.pos.y == exit.y);
+    ASSERT(p->ship.told.pos.y == exit.y);
+    /* Its game's offsets from nowhere stay nowhere, and after the arrival's time the
+     * server no longer flies it. */
+    ASSERT(p->ship.pos_ref.y == 0.0f);
+    ASSERT(bc_world_step(1, 6.0f));
+    ASSERT(p->ship.fly_left == 0.0f);
+
     /* Gone to a map of an earlier round, it is not sent to a game that joins now. */
     p->ship.place = BC_MAX_PLACES;
     bc_reliable_clear(heard);

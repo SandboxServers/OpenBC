@@ -130,6 +130,7 @@ void bc_ship_place(bc_ship_state_t *ship, f32 x, f32 y, f32 z)
     ship->told.fwd = ship->fwd;
     ship->told.up = ship->up;
     ship->told.speed = ship->speed;
+    ship->fly_left = 0.0f;
     ship->vel = ship->accel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
 }
 
@@ -149,13 +150,45 @@ void bc_ship_warp(bc_ship_state_t *ship, u8 to, f32 warp_time)
         ship->warp_left = warp_time + WARP_BESIDES;
     ship->place = BC_PLACE_WARPING;
     ship->warp_to = to;
-    ship->arriving = ship->bodies_spare = 0.0f;
+    ship->arriving = ship->bodies_spare = ship->fly_left = 0.0f;
+    ship->warp_exit_given = false;              /* the caller says where, if it knows */
+}
+
+/* A game that has just arrived reports (0,0,0) for some 3 s and only then flies its ship
+ * in, from WARP_FLY_IN short of where it said it would arrive, along its heading, to
+ * there (WarpEngineSubsystem, seen in recordings). The original's host flies its own
+ * copy in from the arrival on, so ours does, and its player's game takes over with its
+ * first real position. After FLY_WINDOW a report of (0,0,0) is a position again. */
+#define WARP_FLY_IN   700.0f
+#define WARP_FLY_SEC  2.0f
+#define FLY_WINDOW    8.0f
+
+static void fly_in(bc_ship_state_t *ship, f32 dt)
+{
+    ship->fly_left -= dt;
+    if (ship->fly_left <= 0.0f) {
+        ship->fly_left = 0.0f;
+        return;
+    }
+    f32 done = (FLY_WINDOW - ship->fly_left) / WARP_FLY_SEC;
+    if (done > 1.0f) done = 1.0f;
+    const f32 short_of = WARP_FLY_IN * (1.0f - done);
+    ship->pos.x = ship->warp_exit.x - ship->fwd.x * short_of;
+    ship->pos.y = ship->warp_exit.y - ship->fwd.y * short_of;
+    ship->pos.z = ship->warp_exit.z - ship->fwd.z * short_of;
+    ship->speed = done < 1.0f ? WARP_FLY_IN / WARP_FLY_SEC : 0.0f;
+    ship->vel = (bc_vec3_t){ ship->fwd.x * ship->speed, ship->fwd.y * ship->speed,
+                             ship->fwd.z * ship->speed };
+    ship->accel = ship->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };
+    ship->told.pos = ship->pos;                 /* pos_ref stays its game's own */
+    ship->told.speed = ship->speed;
 }
 
 bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)
 {
     if (ship->place != BC_PLACE_WARPING) {
         if (ship->arriving > 0.0f) ship->arriving -= dt;
+        if (ship->fly_left > 0.0f) fly_in(ship, dt);
         return false;
     }
     ship->warp_left -= dt;
@@ -168,6 +201,11 @@ bool bc_ship_warp_tick(bc_ship_state_t *ship, f32 dt)
     ship->speed = ship->told.speed;
     bc_ship_place(ship, ship->told.pos.x, ship->told.pos.y, ship->told.pos.z);
     ship->pos_ref = ref;        /* the game's next steps are counted from it */
+    if (ship->warp_exit_given) {
+        if (bc_vec3_len(ship->fwd) < 0.5f) ship->fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+        ship->fly_left = FLY_WINDOW;
+        fly_in(ship, 0.0f);
+    }
     return true;
 }
 
