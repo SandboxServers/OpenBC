@@ -1,38 +1,48 @@
 # BC Remastered compatibility
 
-**Experimental.** In lab trials a BC Remastered game joined an experimental OpenBC build and got its ship. Main now has
-the [tool that makes the mod's data](README.md#make-the-data-from-your-install), but the trials below were not repeated
-with a main build, and no full match has been proven.
+**BC Remastered Deathmatch can be played on OpenBC.** It has been compared with the original server running the same mod.
+It isn't identical, and the mod's other modes aren't ready.
 
-**Version tried:** BC Remastered 1.2.3. **Date:** 29 December 2026. The run records are in the lab, not in the
-repository.
+**Version needed:** BC Remastered 1.2.3, on the host's PC and on every player's. **Date:** 31 December 2026. The run
+records are in the lab, not in the repository.
 
-## Evidence by part
+## Host it
 
-| Part | What was seen | Server |
-|---|---|---|
-| Join, ship choice, flying | 3 of 3 runs | original |
-| Join with the stock file list | refused at a changed script | ours |
-| Join with a list made from the mod | let in | ours |
-| A renumbered ship with stock ship data | you fly on your screen, nobody else sees you | ours |
-| Join and get a ship with data made from the mod | seen in single runs | ours, experimental build |
-| Scripted deaths scene | one run each; all steps done on ours | both, experimental |
-| Points for one kill | lower on ours; smaller gap after a fix, not decided | [study](../papers/studies/scoring-variance.md) |
-| Kill by torpedoes only | very different points, one run each | [effects](effects.md) |
+Make the server's data from your own modded game, as [the overview](README.md#make-the-data-from-your-install) says, and
+start the server with `--scripts` and the game's folder. Without `--scripts`, what the mod's special torpedoes do to a
+ship by script doesn't happen. Players need the same mod version
+([if they're refused](../play/why-was-i-refused.md#the-server-plays-with-bc-remastered)).
 
-## Not covered
+## What was compared
 
-- The mod's own missions with computer ships, beyond a first state. With `--scripts` the server runs Wave Defense by
-  the mod's own script, and its ships fly and fire. Original games, flown by our test pilot, went through whole rounds;
-  people haven't tried it. AI Deathmatch isn't there.
-- Maps the mod adds, beyond loading the data.
-- Special weapons and other rules run by scripts.
-- Two people playing a whole match.
-- Every ship class. Only a few have been flown.
+Stock games with the mod, on the original server and on ours. Battles were flown by the lab's test pilot, mostly two
+players on one map. Some runs used builds that aren't on the main branch yet.
 
-Figures of one mission don't carry to another, because a mod may number ships differently per mission.
+| Part | What was seen |
+|---|---|
+| Whole Deathmatch rounds, nine pairs | The same deaths, respawns, leaving and coming back. In seven, those, the end by score and the restart all matched; in the others one server fitted in a kill more. Points at the end can differ, mostly by which shield is hit first. |
+| Ships | The figures of 99 ships, read off an original server with the mod, match; 96 sizes are exact. |
+| Joining | Up to 16 players, with real games and test clients. A player whose files differ is refused with the same message. |
+
+## Known differences
+
+| What | Where |
+|---|---|
+| Phasers take a little more off a shield than on the original, about 4 % on average, so some ships die a little sooner. The plain game has this too. | All ships |
+| Some weapon groups that the original lets you shoot away can't be hit, so those weapons keep working. Seen on the Danubes and the Delta Flyer. | Eleven ships: both Danubes, Founder, Deep Space Nine, the Borg cubes, sphere, diamond and rectangle, the Delta Flyer |
+| Some shots start in the wrong place, by at most 1.6 units, which can change which system they hit. | Deep Space Nine, the Cardassian starbase and outpost, the Krenim timeship |
+| The Borg rectangle's steering pulse bolts always hit; the original loses some of them. Kept on purpose ([DIFF-26](../validation/deliberate-differences.md)). | Borg rectangle |
+
+## Not ready
+
+- **Team Deathmatch, Federation and Starbase Assault:** only short comparisons of start, scores and end of round.
+- **AI Deathmatch:** not on the main branch.
+- **Wave Defense:** with `--scripts` the server runs it by the mod's own script. It has been flown a little, with test
+  pilots, and isn't shown to play as on the original.
+- **Other maps:** only one was fought on in the comparison.
+- **Orion Delta over Remastered:** [tried much less](orion.md).
 
 ## Before you try
 
-Use a separate copy of the game and keep the way back in [the overview](README.md#keep-a-way-back). Then follow
-[prove a modded battle](validation.md).
+Use a separate copy of the game and keep the way back in [the overview](README.md#keep-a-way-back). To check your own
+setup, follow [prove a modded battle](validation.md).

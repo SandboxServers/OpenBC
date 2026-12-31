@@ -40,8 +40,8 @@ mod. Extra files that you added don't cause a refusal.
 
 ### The server plays with BC Remastered
 
-You need the same version as the server. OpenBC has only been tried with **BC Remastered 1.2.3**, and the support is
-[experimental](../modding/remastered.md); ask the host which version the server has. With the plain game, or with
+You need the same version as the server. OpenBC has only been tried with **BC Remastered 1.2.3**
+([what works](../modding/remastered.md)); ask the host which version the server has. With the plain game, or with
 Remastered in another version, you can be refused.
 
 1. Make a copy of your game folder, so that you keep the plain game for other servers.
