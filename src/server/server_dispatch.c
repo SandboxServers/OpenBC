@@ -3802,7 +3802,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
-        bc_mission_init_queued(peer_slot, send_mission_init(peer_slot, first_join));
+        bc_mission_init_queued(peer_slot,
+                               send_mission_init(peer_slot, first_join && !bc_rotation_on()));
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep

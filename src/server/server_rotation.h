@@ -42,10 +42,11 @@ bool bc_rotation_on(void);
 
 /* The player's clock. The client counts a time limit down by a timer it makes at each
  * MissionInit that carries one and never removes, one faster with every timer (N
- * squared after N). So a game is sent the limit once, with the last MissionInit of its
- * first join: it then runs, and a new round sets it anew. A change of map takes another
- * MissionInit, which goes without a limit and so hides the clock; from then on that
- * player is told the time in chat. */
+ * squared after N), and each MissionInit adds a clock to the screen without taking the
+ * last one away. So a game is sent the limit once, with the last MissionInit of its
+ * first join, and only where the map never changes: it then runs, and a new round sets
+ * it anew. Where maps change the next MissionInit would leave that clock standing
+ * still, so no limit is sent there and the time is said in chat. */
 void bc_rotation_clock(int seat, bool shown);  /* what the player in this seat has now */
 void bc_rotation_tick(void);           /* every tick */
 

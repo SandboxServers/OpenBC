@@ -235,7 +235,7 @@ TEST(each_round_is_on_the_next_map)
     b_ok = true;
     test_client_drain(&a, 250);
     test_client_drain(&b, 250);
-    CHECK(told_a.count == 1 && told_a.maps[0] == -2);    /* the join starts a clock */
+    CHECK(told_a.count == 1 && told_a.maps[0] != -2);    /* no clock to be left standing */
 
     for (int i = 0; i < 4; i++) {
         CHECK(test_client_send_reliable(&a, restart, (int)sizeof(restart)));
