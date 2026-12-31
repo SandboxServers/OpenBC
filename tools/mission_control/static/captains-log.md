@@ -1260,3 +1260,22 @@ We also looked at batteries. Say a ship is running its batteries flat, and someb
 > Nobody has fired at one of these stations in a real game yet. Our tests send lines through their shape, and that's all so far.
 
 > How quickly the newcomer has the right battery reading isn't measured, so that check stays open.
+
+## pr 279 | merged | 2026-12-31T07:26Z | Hold the line, please
+= If your game takes long to check its files, it no longer gives up on the server while you're joining. And a ship that warps in now arrives once, not twice.
+
+When you join, your game and the server go through your files together. On a slow computer that can take a while. Meanwhile the server waited politely and said nothing. But a game that hears nothing from a server for 45 seconds takes it for dead and hangs up. So the server was being patient, and your game thought it had been left alone.
+
+Now the server says "still here" every so often, from the first check on.
+
+Then the double entrance. In our last word on warping we had to admit that the others see you arrive, slip back and arrive once more. We didn't like it either. Now the server brings you in, and there you stay. In three flights, from the fifth second on, the ship stayed within 5 units of where it was headed.
+
+And there's news about the clock. On servers that change maps, the time left comes in the chat, because the original starts another countdown with every new map. Its clock then runs faster and faster, and the old one stays on the screen. Our small script for players, the one against the crash in long battles, now has a second part that mends this. With it, the clock is right through every change of map. It's off unless the owner of a server turns it on. Then your game asks you first, and if you say no, you play on and get the time in the chat as before.
+
+> We couldn't make a file check slow on purpose. We found the fault with the box that offers you our script: leave it unanswered, and six games out of six hung up after 46 seconds. Now they stay. But not forever: if you never answer, the server lets you go after two minutes.
+
+> The single entrance has a price. For about three seconds, the server counts you as already there, while on your own screen you're still flying in, up to 700 units behind. A shot at you in that moment is judged by where the server has you. We haven't flown any shots to see how that feels.
+
+> The clock was flown with original games through ten changes of map: with the script accepted, refused and already there.
+
+> Also from the lab: a shield that's shot down stays at about 10 percent on both servers, and further hits go through to the ship. Somebody who joins just then is told the right value. Three pairs of flights, all alike.
