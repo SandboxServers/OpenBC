@@ -54,8 +54,8 @@ TICK = 0.1
 LONG_AGO = -1000000000.0
 LINES = 200
 WORDS = ("bare", "ship", "system", "time", "frags", "seats", "team", "at", "face", "do", "target", "survey", "cells", "rays", "points", "sound", "often", "banks", "act", "trace",
-         "join", "collisions", "draws", "apart", "dialog", "nones",
-         "shots", "senses", "alter", "ping", "clock")
+         "join", "collisions", "draws", "apart", "dialog",
+         "shots", "senses", "alter", "ping")
 g_dOrders = {}
 g_iLine = 0
 g_iSurveyed = 0
@@ -502,65 +502,12 @@ def MissionMenus():
     return sys.modules[sName]
 
 
-# For the order "nones": how many references None has, and whether the server's torpedo
-# fix (client_fix.h) has wrapped the bridge's handlers. Every 100th call.
-g_iNones = 0
-
-
-def Nones():
-    global g_iNones
-    if Order("nones", "0") != "1":
-        return
-    g_iNones = g_iNones + 1
-    if g_iNones % 100 != 0:
-        return
-    import sys
-    iWrapped = 0
-    for sName, sFunction in (("Bridge.HelmMenuHandlers", "HailableChange"),
-                             ("Bridge.HelmMenuHandlers", "ShipIdentified"),
-                             ("Bridge.ScienceMenuHandlers", "PropertyChange"),
-                             ("Bridge.ScienceMenuHandlers", "ShipIdentified")):
-        if sys.modules.has_key(sName):
-            d = sys.modules[sName].__dict__
-            if d.has_key(sFunction) and d[sFunction] is d.get("OpenBC_new_" + sFunction):
-                iWrapped = iWrapped + 1
-    Log("nones", sys.getrefcount(None), iWrapped,
-        sys.modules.has_key("Multiplayer.OpenBCTorpedoFix"))
-
-
-# For the order "clock": about once a second, the game's time, the time left in the round
-# as this game counts it, its time limit, and how many references None has. Reads only.
-g_iClock = 0
-
-
-def Clock():
-    global g_iClock
-    if Order("clock", "0") != "1":
-        return
-    g_iClock = g_iClock + 1
-    if g_iClock % 10 != 0:
-        return
-    import sys
-    if not sys.modules.has_key("Multiplayer.MissionShared"):
-        return
-    pShared = sys.modules["Multiplayer.MissionShared"]
-    pMenus = sys.modules.get("Multiplayer.MissionMenusShared")
-    if pMenus is None:
-        return
-    Log("clock", "%.3f" % App.g_kUtopiaModule.GetGameTime(), pShared.g_iTimeLeft,
-        pMenus.g_iTimeLimit, sys.getrefcount(None), pMenus.g_iFragLimit)
-
-
 def Pilot():
     global g_bPlaced, g_fImpulse
     try:
         Link()
         Told()
         Dialog()
-        DockWatch()
-        FileErrors()
-        Nones()
-        Clock()
     except:
         Error()
     pGame = App.Game_GetCurrentGame()
@@ -807,12 +754,6 @@ def Hit(pObject, pEvent):
     except:
         Error()
     pObject.CallNextHandler(pEvent)
-
-
-class Silent:
-    """Stands for the menu a button's handler passes its event on to."""
-    def CallNextHandler(self, pEvent):
-        pass
 
 
 # trace=1, with often=1: every step, what the lines above do not say often enough.
@@ -1289,81 +1230,6 @@ def Ships(pShip):
     return lShips
 
 
-# On a map whose system has several places: every ship in every one of them, as this
-# game has it, and the ship it targets; the own ship's planets when it changes place.
-PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
-          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7",
-          "Starbase12", "Vesuvi4", "Vesuvi5", "Vesuvi6")
-g_sPlace = ""
-g_sDock = ""
-
-
-# At Starbase 12: whether the helm's dock button can be pressed, and whether the set of
-# the control room is there, which the game sets up just before it enables the button.
-def Dock(pShip):
-    global g_sDock
-    if pShip is None or App.IsNull(pShip):
-        return
-    pSet = pShip.GetContainingSet()
-    if pSet is None or App.IsNull(pSet) or pSet.GetName() != "Starbase12":
-        return
-    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
-    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
-    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
-    pButton = None
-    if pHelm is not None:
-        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
-    App.g_kLocalizationManager.Unload(pNames)
-    sEnabled = "no button"
-    if pButton is not None and not App.IsNull(pButton):
-        sEnabled = "%d" % pButton.IsEnabled()
-    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
-    bRoom = pRoom is not None and not App.IsNull(pRoom)
-    sNow = "%s %d" % (sEnabled, bRoom)
-    if sNow != g_sDock:
-        g_sDock = sNow
-        Log("dock", sEnabled, bRoom)
-
-
-def Places(pShip):
-    global g_sPlace
-    Dock(pShip)
-    for sSet in ("Albirea1", "Poseidon1", "Starbase12"):
-        pSet = App.g_kSetManager.GetSet(sSet)
-        if pSet is not None and not App.IsNull(pSet):
-            break
-    else:
-        return
-    if pShip is not None and not App.IsNull(pShip):
-        pSet = pShip.GetContainingSet()
-        if pSet is not None and not App.IsNull(pSet) and pSet.GetName() != g_sPlace:
-            g_sPlace = pSet.GetName()
-            lNames = []
-            for pObject in pSet.GetClassObjectList(App.CT_PLANET):
-                lNames.append(pObject.GetName())
-            Log("bodies", g_sPlace, string.join(lNames, ","))
-    for sSet in PLACES:
-        pSet = App.g_kSetManager.GetSet(sSet)
-        if pSet is None or App.IsNull(pSet):
-            continue
-        for pObject in pSet.GetClassObjectList(App.CT_SHIP):
-            pOther = App.ShipClass_Cast(pObject)
-            if pOther is None or App.IsNull(pOther):
-                continue
-            vAt = pOther.GetWorldLocation()
-            sTarget = "-"
-            pTarget = pOther.GetTarget()
-            if pTarget is not None and not App.IsNull(pTarget):
-                sTarget = pTarget.GetName()
-            sShields = ""
-            pShields = pOther.GetShields()
-            if pShields is not None and not App.IsNull(pShields):
-                for i in range(6):
-                    sShields = sShields + "%.0f," % pShields.GetCurShields(i)
-            Log("in", sSet, pOther.GetName(), "%.1f" % vAt.x, "%.1f" % vAt.y, "%.1f" % vAt.z,
-                Percent(pOther.GetHull()), sShields, sTarget)
-
-
 # With the order "senses": the sensors' range, then for each other ship in the set its
 # name, how far it is, and whether it is visible, near, far and known to them.
 def Senses(pShip):
@@ -1496,21 +1362,6 @@ def Fly(pShip):
         Log("firing", sWant)
 
 
-# A ship, or anything else in the own ship's set, by its name; for a planet also the
-# place and radius this game has for it.
-def Thing(pShip, sName):
-    for pOther in Ships(pShip):
-        if pOther.GetName() == sName:
-            return pOther
-    pThing = App.ObjectClass_GetObject(pShip.GetContainingSet(), sName)
-    if pThing is None or App.IsNull(pThing):
-        return None
-    vAt = pThing.GetWorldLocation()
-    Log("thing", sName, "%.3f" % vAt.x, "%.3f" % vAt.y, "%.3f" % vAt.z,
-        "%.3f" % pThing.GetRadius())
-    return pThing
-
-
 def TryAct():
     global g_sActed
     sAct = Order("act", "")
@@ -1604,236 +1455,19 @@ class NoMenu:
 #   end                the host only: the round is over, as at a limit
 #   boot NAME          the host only: that player is put out, as by its menu
 #   cycle next|prev|nearest|clear             the target keys
-#   warp NAME|off      the helm's Intercept button, in-system warp and all; a ship or
-#                      any other thing in the set, a planet by its name ("Planet 2")
-#   orbit NAME         the helm's Orbit Planet entry for that planet
+#   warp NAME|off      the helm's Intercept button, in-system warp and all
 #   probe              the science menu's Launch Probe button (greyed out in
 #                      multiplayer, which this goes past: for mods and the lab)
-#   course [SET]       Set Course: the map's system and then the set in it, as clicks;
-#                      SET one of the system's places ("Albirea1"), else the own one;
-#                      of another system by its script ("Systems.Multi1.Multi1")
+#   course             Set Course: the map's system and then the set in it, as clicks
 #   warpbutton         the helm's Warp button; "disabled" while it is greyed out
-# What this game has at Starbase 12 and Vesuvi: the sets loaded by hand where they are
-# not there, the objects in them, and, with no server, what arriving at Starbase 12 does
-# to the dock button. Both as a single player game would run them.
-def Look():
-    import sys
-    Log("look", "multiplayer", App.g_kUtopiaModule.IsMultiplayer())
-    for sModule, sMark in (("Systems.Starbase12.Starbase12_S", "OpenBC_stations"),
-                           ("Systems.Vesuvi.Vesuvi5_S", "OpenBC_stations"),
-                           ("Multiplayer.SpeciesToSystem", "OpenBC_systems")):
-        pModule = sys.modules.get(sModule)
-        Log("look", "module", sModule, pModule is not None,
-            pModule is not None and pModule.__dict__.has_key(sMark))
-    for sSystem, sSet in (("Starbase12", "Starbase12"), ("Vesuvi", "Vesuvi5"),
-                          ("Vesuvi", "Vesuvi6")):
-        pSet = App.g_kSetManager.GetSet(sSet)
-        if pSet is None or App.IsNull(pSet):
-            sRegion = "Systems." + sSystem + "." + sSet
-            __import__(sRegion)
-            sys.modules[sRegion].Initialize()
-            pSet = App.g_kSetManager.GetSet(sSet)
-        lNames = []
-        for pObject in pSet.GetClassObjectList(App.CT_SHIP):
-            lNames.append(pObject.GetName())
-        Log("look", "set", sSet, string.join(lNames, ","))
-    if App.g_kUtopiaModule.IsMultiplayer():
-        return
-    import Systems.Starbase12.Starbase12_S
-    Systems.Starbase12.Starbase12_S.SetupGraffSet()
-    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
-    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
-    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
-    pButton = None
-    if pHelm is not None:
-        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
-    App.g_kLocalizationManager.Unload(pNames)
-    sEnabled = "no button"
-    if pButton is not None and not App.IsNull(pButton):
-        sEnabled = "%d" % pButton.IsEnabled()
-    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
-    Log("look", "dock", sEnabled, "room", pRoom is not None and not App.IsNull(pRoom))
-
-
-# The helm menu's Dock button, or None.
-def DockButton():
-    pControls = App.TacticalControlWindow_GetTacticalControlWindow()
-    pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
-    pHelm = pControls.FindMenu(pNames.GetString("Helm"))
-    pButton = None
-    if pHelm is not None:
-        pButton = pHelm.GetButtonW(pNames.GetString("Dock"))
-    App.g_kLocalizationManager.Unload(pNames)
-    if pButton is None or App.IsNull(pButton):
-        return None
-    return pButton
-
-
-# How a docking stands: the button, where the ship is and how far from Starbase 12,
-# whether an AI flies it, whether it is docked, which set is on the screen.
-def DockState(pShip):
-    pButton = DockButton()
-    sButton = "no button"
-    if pButton is not None:
-        sButton = "%d" % pButton.IsEnabled()
-    pShown = App.g_kSetManager.GetRenderedSet()
-    sShown = "-"
-    if pShown is not None and not App.IsNull(pShown):
-        sShown = pShown.GetName()
-    if pShip is None or App.IsNull(pShip):
-        Log("dockstate", sButton, "no ship", sShown)
-        return
-    sSet, sFar = "-", "-"
-    pSet = pShip.GetContainingSet()
-    if pSet is not None and not App.IsNull(pSet):
-        sSet = pSet.GetName()
-        pBase = pSet.GetObject("Starbase 12")
-        if pBase is not None and not App.IsNull(pBase):
-            vAt, v = pShip.GetWorldLocation(), pBase.GetWorldLocation()
-            x, y, z = v.x - vAt.x, v.y - vAt.y, v.z - vAt.z
-            sFar = "%.1f" % ((x * x + y * y + z * z) ** 0.5)
-    pAI = pShip.GetAI()
-    Log("dockstate", sButton, sSet, sFar, "ai", pAI is not None and not App.IsNull(pAI),
-        "docked", pShip.IsDocked(), "shown", sShown)
-
-
-# From the press of the Dock button on: what is on the screen and whether the game's own
-# docking has counted itself done, written whenever either changes.
-g_sDockSeen = None
-
-
-def DockWatch():
-    global g_sDockSeen
-    if g_sDockSeen is None:
-        return
-    import sys
-    pShown = App.g_kSetManager.GetRenderedSet()
-    sShown = "-"
-    if pShown is not None and not App.IsNull(pShown):
-        sShown = pShown.GetName()
-    iDone = 0
-    pModule = sys.modules.get("AI.Compound.DockWithStarbase")
-    if pModule is not None:
-        iDone = pModule.__dict__.get("g_bPlayerDockedOnce", 0)
-    sNow = "%s %d" % (sShown, iDone)
-    if sNow != g_sDockSeen:
-        g_sDockSeen = sNow
-        Log("dockmark", "shown", sShown, "done", iDone)
-
-
-# What the round's countdown calls, counted: every tick written down, with whether the
-# clock's pane was there and whether the game's own handler failed. The failure is
-# caught here, so that the game stands to be read and not at its error console.
-g_fTickOld = None
-
-
-def CountTick(pObject, pEvent):
-    import Multiplayer.MissionMenusShared
-    iPane = Multiplayer.MissionMenusShared.g_pEndTimePane is not None
-    try:
-        g_fTickOld(pObject, pEvent)
-        Log("tick", "pane", iPane, "fine")
-    except:
-        import sys
-        Log("tick", "pane", iPane, "error", "%s" % sys.exc_info()[1])
-
-
-# What a player's file of ours caught (see client_fix.c), once each.
-g_iFileErrors = 0
-
-
-def FileErrors():
-    global g_iFileErrors
-    import sys
-    lErrors = sys.__dict__.get("OpenBC_errors", [])
-    while g_iFileErrors < len(lErrors):
-        Log("fileerror", lErrors[g_iFileErrors])
-        g_iFileErrors = g_iFileErrors + 1
-
-
 def Act(pShip, sWhat, lArgs):
-    global g_fSpeed, g_iJoin, g_iWait, g_iSettle, g_sPressed
-    if sWhat == "tomenu":               # out of the server, to stay out
-        import Multiplayer.MultiplayerMenus
-        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
-        g_iJoin = 100
-        return "done"
-    if sWhat == "campaign":             # a new single player game, as New Game does
-        sName = App.TGString()
-        sName.SetString("Player")
-        App.g_kUtopiaModule.SetCaptainName(sName)
-        App.Game_SetDifficulty(1)
-        import MainMenu.mainmenu
-        sMission = "E1M1"
-        if lArgs:
-            sMission = lArgs[0]
-        MainMenu.mainmenu.RunOverrideMission("Episode" + sMission[1], sMission)
-        return "done"
-    if sWhat == "dockbutton":           # the helm's Dock button, as a click
-        pButton = DockButton()
-        if pButton is None:
-            return "no button"
-        if not pButton.IsEnabled():
-            return "disabled"
-        global g_sDockSeen
-        g_sDockSeen = ""
-        DockWatch()
-        pButton.SendActivationEvent()
-        return "done"
-    if sWhat == "dockstate":
-        DockState(pShip)
-        return "done"
-    if sWhat == "latetick":             # the countdown's redraw, once the menus are gone
-        import Multiplayer.MissionMenusShared
-        pShared = Multiplayer.MissionMenusShared
-        try:
-            pShared.UpdateTimeLeftDisplay(None, 1)
-            Log("latetick", "fine", "pane", pShared.g_pEndTimePane is not None)
-        except:
-            import sys
-            Log("latetick", "error", "%s" % sys.exc_info()[1])
-        return "done"
-    if sWhat == "countticks":
-        global g_fTickOld
-        import Multiplayer.MissionShared
-        g_fTickOld = Multiplayer.MissionShared.UpdateTimeLeftHandler
-        Multiplayer.MissionShared.UpdateTimeLeftHandler = CountTick
-        return "done"
-    if sWhat == "tomenuslow":           # leaving, held for two seconds inside the leaving
-        import Multiplayer.MultiplayerMenus
-        import time
-        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
-        fEnd = time.time() + 2.0
-        while time.time() < fEnd:
-            pass
-        g_iJoin = 100
-        Log("left", "held")
-        return "done"
-    if sWhat == "tomenuqueued":         # leaving with a tick of the countdown already queued
-        import Multiplayer.MultiplayerMenus
-        import Multiplayer.MissionShared
-        import MissionLib
-        pEvent = App.TGEvent_Create()
-        pEvent.SetEventType(Multiplayer.MissionShared.ET_UPDATE_TIME_LEFT)
-        pEvent.SetDestination(MissionLib.GetMission())
-        App.g_kEventManager.AddEvent(pEvent)
-        Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
-        g_iJoin = 100
-        return "done"
-    if sWhat == "alive":              # answered only by a game that still runs
-        return "done"
-    if sWhat == "look":
-        Look()
-        return "done"
+    global g_fSpeed, g_iJoin, g_iWait, g_iSettle
     if sWhat == "rejoin":
         # Out to the main menu as the results screen's Okay button goes, and in again
         # through the menus, in the same game, half a second a press: the server is to
         # be asked again within a few seconds.
         import Multiplayer.MultiplayerMenus
         Multiplayer.MultiplayerMenus.ExitMultiplayer(None, None)
-        if g_sPressed:                  # the next server's box is to be pressed too
-            g_dOrders["dialog"] = g_sPressed
-            g_sPressed = ""
         g_iJoin = 0
         g_iWait = 0
         if lArgs:                       # seconds more at the menu before the first press
@@ -1876,10 +1510,6 @@ def Act(pShip, sWhat, lArgs):
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"
-    if sWhat == "scores":               # the score list, as its key opens and shuts it
-        import Multiplayer.MissionMenusShared
-        Multiplayer.MissionMenusShared.DoScoreWindow()
-        return "done"
     if sWhat == "hull":                 # for a test that is to see a starbase die
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
@@ -1979,16 +1609,6 @@ def Act(pShip, sWhat, lArgs):
         iWere = pShip.GetSensorSubsystem().GetNumProbes()
         Bridge.ScienceMenuHandlers.LaunchProbe(NoMenu(), None)
         Log("probes", pShip.GetName(), iWere, pShip.GetSensorSubsystem().GetNumProbes())
-    elif sWhat == "coursemenu":         # the helm's Set Course list on screen, for a picture
-        pControls = App.TacticalControlWindow_GetTacticalControlWindow()
-        pNames = App.g_kLocalizationManager.Load("data/TGL/Bridge Menus.tgl")
-        pHelm = pControls.FindMenu(pNames.GetString("Helm"))
-        pCourse = pHelm.GetSubmenuW(pNames.GetString("Set Course"))
-        App.g_kLocalizationManager.Unload(pNames)
-        import BridgeHandlers
-        BridgeHandlers.TalkToHelm()     # as the key for the helm does it
-        pCourse.Open()
-        Log("course menu open", pCourse.GetNumChildren())
     elif sWhat == "course" or sWhat == "warpbutton":
         pButton = App.SortedRegionMenu_GetWarpButton()
         if sWhat == "course":
@@ -1999,16 +1619,8 @@ def Act(pShip, sWhat, lArgs):
             App.g_kLocalizationManager.Unload(pNames)
             # "Systems.Multi3.Multi3" is listed as the system "MRegion3".
             sModule = pShip.GetContainingSet().GetRegionModule()
-            sSet = pShip.GetContainingSet().GetName()
-            if lArgs:
-                sSet = lArgs[0]
-                if string.find(sSet, ".") >= 0:
-                    sModule = sSet
-                    sSet = string.split(sSet, ".")[-1]
             pNames = App.g_kLocalizationManager.Load("data/TGL/Systems.TGL")
-            sSystem = string.split(sModule, ".")[1]     # "Albirea", "Poseidon"
-            if sSystem[:5] == "Multi":
-                sSystem = "MRegion" + sModule[-1]
+            sSystem = "MRegion" + sModule[-1]
             if pNames.HasString(sSystem):
                 pName = pNames.GetString(sSystem)
             else:
@@ -2024,13 +1636,10 @@ def Act(pShip, sWhat, lArgs):
             pSystem.SendActivationEvent()
             Log("course entry", "openable", bWas, pSystem.IsOpenable(), "warp armed", pButton.IsEnabled())
             # An entry that opens a list is followed by a click on the set in it.
-            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(sSet))
+            pSet = pSystem.GetSubmenuW(App.SetClass_MakeDisplayName(pShip.GetContainingSet().GetName()))
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()
-                Log("course set", sSet, "warp armed", pButton.IsEnabled())
-            # A system of one set (Starbase 12) has no list: its own entry set the course.
-            elif lArgs and pSystem.GetNumChildren() > 0:
-                return "no such set"
+                Log("course set", pShip.GetContainingSet().GetName(), "warp armed", pButton.IsEnabled())
         else:
             if not pButton.IsEnabled():
                 return "disabled"
@@ -2041,34 +1650,13 @@ def Act(pShip, sWhat, lArgs):
         if lArgs[0] == "off":
             MissionLib.SetPlayerAI("Helm", None)
             return "done"
-        pOther = Thing(pShip, string.join(lArgs, " "))
-        if pOther is None:
-            return "no such ship"
-        import AI.Player.InterceptTarget
-        MissionLib.SetPlayerAI("Helm", AI.Player.InterceptTarget.CreateAI(pShip, pOther))
-        return "done"
-    elif sWhat == "maneuver":           # a button of tactical's orders, by its number
-        pMenu = App.TacticalControlWindow_GetTacticalControlWindow().GetTacticalMenu()
-        if pMenu is None or App.IsNull(pMenu):
-            return "no tactical menu"
-        pEvent = App.TGIntEvent_Create()
-        pEvent.SetEventType(App.ET_MANEUVER)
-        pEvent.SetInt(string.atoi(lArgs[0]))
-        pEvent.SetDestination(pMenu)
-        App.g_kEventManager.AddEvent(pEvent)
-        return "done"
-    elif sWhat == "allstop":            # the helm's All Stop button
-        import Bridge.HelmMenuHandlers
-        Bridge.HelmMenuHandlers.AllStop(Silent(), None)
-        return "done"
-    elif sWhat == "orbit":              # the helm's Orbit Planet menu
-        import MissionLib
-        pPlanet = App.Planet_Cast(Thing(pShip, string.join(lArgs, " ")))
-        if pPlanet is None:
-            return "no such planet"
-        import AI.Player.OrbitPlanet
-        MissionLib.SetPlayerAI("Helm", AI.Player.OrbitPlanet.CreateAI(pShip, pPlanet))
-        return "done"
+        for pOther in Ships(pShip):
+            if pOther.GetName() == lArgs[0]:
+                import AI.Player.InterceptTarget
+                MissionLib.SetPlayerAI("Helm",
+                                       AI.Player.InterceptTarget.CreateAI(pShip, pOther))
+                return "done"
+        return "no such ship"
     elif sWhat == "aim":
         pTarget = App.ShipClass_Cast(pShip.GetTarget())
         if pTarget is None:
@@ -2250,7 +1838,6 @@ def Report():
         return
     Scores()
     Players()
-    Places(pShip)
     for pOther in Ships(pShip):
         Gear(pOther)
         if Order("trace", "") == "1":
@@ -2266,8 +1853,6 @@ def Report():
         if g_dRadius.get(pOther.GetObjID()) != sRadius:
             g_dRadius[pOther.GetObjID()] = sRadius
             Log("radius", pOther.GetName(), pOther.GetObjID(), sRadius, pOther.GetHull().GetCondition())
-        if pOther.IsDoingInSystemWarp():
-            Log("warping", pOther.GetName())
         vAt = pOther.GetWorldLocation()
         vGo = pOther.GetVelocityTG()
         vFace = pOther.GetWorldForwardTG()
