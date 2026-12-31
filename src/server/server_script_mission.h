@@ -38,6 +38,7 @@ bool bc_script_mission_rests(void);
  * such a player's ship the script knows, but its making is told later. */
 void bc_script_mission_joined(i32 player);
 void bc_script_mission_left(i32 player);
+void bc_script_mission_seat_free(int slot);     /* the connection there is over */
 void bc_script_mission_ship(int slot);
 void bc_script_mission_team(int slot, const u8 *payload, int len);
 void bc_script_mission_hurt(i32 by, int slot, f32 shields, f32 hull);
