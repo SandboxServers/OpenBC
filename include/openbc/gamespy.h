@@ -39,6 +39,7 @@ typedef struct {
     char mapname[64];          /* Game mode display (e.g. "DM") -- shown in Type column */
     char gamemode[32];         /* "openplaying", or "debriefing" between rounds */
     char system[64];           /* System key (e.g. "Multi1") -- shown in Game Info */
+    char maptitle[64];         /* The system's name, for list sites; empty: not sent */
     int  numplayers;
     int  maxplayers;
     bool password;             /* the browser marks the name and says so */

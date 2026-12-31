@@ -15,6 +15,8 @@ void bc_handle_packet(const bc_addr_t *from, u8 *data, int len);
 void bc_handle_payload(int peer_slot, u8 *payload, int len);
 
 /* Handle a GameSpy query or master server challenge. */
+/* What a server browser is told: counts, names, mode and map as things stand. */
+void bc_refresh_query_info(void);
 void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
                        const u8 *data, int len);
 

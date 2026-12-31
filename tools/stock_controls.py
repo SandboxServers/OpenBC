@@ -475,6 +475,7 @@ def run(a):
     if a.own_clock:
         os.environ["OPENBC_CLOCK_KEEP_ALL"] = "1"
     games, programs, links, left = [], [], [], []   # left: crashes of games gone
+    flown = {}          # every game that ran, gone or not, by the name of its log
     timed = {}          # the games that count their pictures, by the name of their log
 
     def start(game, own="127.0.0.1"):
@@ -482,7 +483,8 @@ def run(a):
         # server takes one player from each address.
         os.environ["OPENBC_GAME_ADDRESS"] = own
         # A scene can name the games that are to believe they are on a modem.
-        who = os.path.splitext(os.path.basename(game.frames))[0].rstrip("0123456789")
+        log = os.path.splitext(os.path.basename(game.frames))[0]
+        who = log.rstrip("0123456789")
         if who.lower() in (x.lower() for x in setup.get("modem", ())):
             os.environ["OPENBC_GAME_MODEM"] = "1"
         else:
@@ -491,8 +493,9 @@ def run(a):
         game.together = games
         game.__enter__()
         games.append(game)
+        flown[log] = game
         if game_clock.SPEED != 1 or os.environ.get("OPENBC_NO_DRAW"):
-            timed[os.path.splitext(os.path.basename(game.frames))[0]] = game
+            timed[log] = game
         return game
 
     telling = []        # the programs started with telemetry, for their files' names
@@ -749,6 +752,7 @@ def run(a):
                         *(["--captains", str(setup["captains"])] if "captains" in setup else []),
                         *server_rounds(scene),
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
+                        *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
                           if "named_after" in setup else []),
@@ -1059,7 +1063,7 @@ def run(a):
                     ships[name] = {"gear": gear[4] if gear else None,
                                    "hull": ship[12] if ship else None,
                                    "shields": ship[13] if ship else None,
-                                   "at": [float(x) for x in ship[6:9]] if ship else None,
+                                   "at": stock_lab.numbers(ship[6:9]) if ship else None,
                                    "id": ship[4] if ship else None,
                                    "player": ship[5] if ship else None,
                                    "age": game_clock.now() - float(ship[1]) if ship else None,
@@ -1098,6 +1102,9 @@ def run(a):
             about["server ended"] = how[0]
         with open(path("steps.json"), "w", encoding="utf-8") as f:
             json.dump(done, f, indent=1)
+        lost = {log: g.lost for log, g in flown.items() if g.lost}
+        if lost:                    # by log: whose ship was at no place, and from when
+            about["no number"] = lost
         # The pilot makes the original's host step over errors of its scripts.
         about["host_errors"] = [f[3] for g in games if g.role == "dedi"
                                 for f in g.lines if f[2] == "error"]
@@ -1924,8 +1931,9 @@ def past_ghosts(steps, scene, about, folder):
                     continue
                 row = new[-1]
                 born = next(float(x[1]) for x in new if x[4] == row[4])
-                place = [float(x) for x in row[6:9]]
-                place[0] += moved_over(folder, name, born)
+                place = stock_lab.numbers(row[6:9])
+                if place:           # None if it is no number: nothing is asked of it then
+                    place[0] += moved_over(folder, name, born)
                 ship.pop("systems", None)
                 ship.update({"hull": row[12], "shields": row[13], "id": row[4],
                              "at": place, "player": row[5],
@@ -2329,10 +2337,37 @@ QUIET_BESIDE = 2    # fights beside it on a quiet PC: one drawn and one undrawn
 DRAWN_HALT_MS = 1000    # in the scene's steps, on a quiet PC; 500 to this is named
 
 
-def step_halts(folder):
+# A game that joins while the scene runs loads inside it, and stalls there. Agreed on 30 Dec
+# after such stalls were seen and before any result of those runs was read: one stall in a
+# "join" step is left out of the halts, in runs flown from then on.
+JOIN_LOAD_SINCE = 1798662100
+JOIN_LOAD_MS = 2000     # the longest that is left out
+
+
+def join_load(steps, spans, n, game):
+    """Whether this line of frames is a joining game's load: of the game of the player who
+    joins (a second coming has a number after the name), wholly inside its "join" step,
+    no longer than JOIN_LOAD_MS, and the picture steady again before the next step."""
+    start, end, line = spans[n]
+    if not DRAWN_HALT_MS < line[6] <= JOIN_LOAD_MS:
+        return False
+    for i, step in enumerate(steps):
+        words = str(step.get("what", "")).split()
+        if words[:1] == ["join"] and len(words) > 1 \
+                and game.rstrip("0123456789").lower() == words[1].lower() \
+                and step["began"] <= start and end <= step["ended"]:
+            following = steps[i + 1]["began"] if i + 1 < len(steps) else step["ended"]
+            return any(a >= end and b <= following and x[6] <= DRAWN_HALT_MS
+                       and x[1] * 1000 / x[0] >= PICTURES
+                       for a, b, x in spans[n + 1:] if len(x) > 6)
+    return False
+
+
+def step_halts(folder, loads=None):
     """The longest halt of each game from the scene's first step to its last, from the
     .frames files; None if they cannot tell. A game's first log line is written as its
-    first line of frames ends."""
+    first line of frames ends. loads: a dict to take the joining games' loads, {game: ms},
+    which are then left out of what is returned."""
     steps, _ = load(folder)
     if not steps or not steps[0].get("began") or not steps[-1].get("ended"):
         return None
@@ -2357,12 +2392,17 @@ def step_halts(folder):
                         until = min(until, float(row[1]))
         except (OSError, IndexError, ValueError):
             return None
-        worst, last = None, at
-        for i, line in enumerate(lines):
-            end = at + line[0] / 1000
-            if i >= LOADING and len(line) > 6 and end > began and at < ended:
-                worst = line[6] if worst is None else max(worst, line[6])
-            at = last = end
+        worst, spans = None, []
+        for line in lines:
+            spans.append((at, at + line[0] / 1000, line))
+            at += line[0] / 1000
+        last = at
+        for i, (start, end, line) in enumerate(spans):
+            if i >= LOADING and len(line) > 6 and end > began and start < ended:
+                halt = line[6]
+                if loads is not None and game not in loads and join_load(steps, spans, i, game):
+                    loads[game], halt = halt, 0
+                worst = halt if worst is None else max(worst, halt)
         # A log that stops before the scene does says nothing of the rest of it.
         if worst is None or last < until - 1.0:
             return None
@@ -2377,14 +2417,63 @@ def joining_measured(scene):
         or scene.startswith(("late", "takeover", "rejoin"))
 
 
-def drawn_baseline(about, folder=None):
+# Machines whose drawn runs count only in a comparison of their own runs with each other,
+# and the scenes of which not even then, each until it is known why (30 Dec: laptop-drawn
+# reads other shield values than the reference, and halts for over a second where ships ram).
+PAIRED_ONLY = {"laptop-drawn": ("ram", "matesram")}
+
+
+def paired_only(about, folder=None):
+    """Whether a run counts only against originals flown on the same machine: drawn, on
+    such a machine not judged for drawn fights, and keeping up as a drawn baseline must."""
+    machine = about.get("machine")
+    if about.get("machine trusted") is not False or machine not in PAIRED_ONLY \
+            or str(about.get("scene", "")).split(" ")[0] in PAIRED_ONLY[machine]:
+        return False
+    return drawn_baseline(about, folder, machine) is not None
+
+
+def without_shields(rules):
+    """A scene's steps, asking nothing about shields."""
+    return [{**rule, "events": [e for e in rule["events"] if "shield" not in e]}
+            if rule.get("events") else rule for rule in rules]
+
+
+def about_shields(name, scene):
+    """Whether a scene measures shields: by its name, by what a step expects of them, or by
+    a step that looks at what is hurt, shields with it."""
+    kept_back = (KINDS.get(name) or {}).get("kept back") or {}
+    events = [e for rule in scene["steps"] for e in rule.get("events", [])]
+    return "shield" in name or any(
+        "hurt" in rule.get("look", "").split() for rule in scene["steps"]) or any(
+        "shield" in e for e in events + [e for each in kept_back.values() for e in each])
+
+
+def paired_verdict(verdict, name, scene):
+    """What a comparison without shield values may say: no match where the scene is about
+    them, for that would pass what was never looked at."""
+    return INCONCLUSIVE if verdict == MATCHED and about_shields(name, scene) else verdict
+
+
+def even_shields(steps):
+    """A run whose shields all read full, so that no run differs from another by them and
+    none lacks them."""
+    for step in steps:
+        for side in SCREENS:
+            for ship in ((step.get(side) or {}).get("ships") or {}).values():
+                if ship.get("shields"):
+                    ship["shields"] = ",".join("100" for _ in ship["shields"].split(","))
+    return steps
+
+
+def drawn_baseline(about, folder=None, machine="this-pc"):
     """Why a drawn run on this PC counts, None if it does not. Drawn runs here are what
     everything else is judged against: no machine stands above this one to judge it, so
     each run shows for itself that it kept up, by its frame rate and its halts. On a
     quiet PC no halt in the scene's steps (the whole flight where joining is measured)
     may be over DRAWN_HALT_MS; under more load, or where that cannot be told, no halt of
     the whole flight may be over the scene's limit or HALT_MS."""
-    if about.get("machine") != "this-pc" or about.get("no_draw") is not None \
+    if about.get("machine") != machine or about.get("no_draw") is not None \
             or about.get("speed") or spoiled(about):
         return None
     pictures = [n for game, n in (about.get("pictures") or {}).items()
@@ -2394,19 +2483,22 @@ def drawn_baseline(about, folder=None):
     reason = f"drawn baseline: {min(pictures):g} pictures a second or more"
     scene = str(about.get("scene", "")).split(" ")[0]
     whole = [h for h in (about.get("halt ms") or {}).values() if h is not None]
+    loads = {} if about.get("began", 0) >= JOIN_LOAD_SINCE else None
     beside = about.get("fights beside")
     quiet = isinstance(beside, int) and beside <= QUIET_BESIDE
     if quiet:
         halts, where = whole, "the whole flight"
         if folder and not joining_measured(scene):
-            inside = step_halts(folder) or {}
+            inside = step_halts(folder, loads) or {}
             timed = {g for g, h in (about.get("halt ms") or {}).items() if h is not None}
             if not inside or not timed <= set(inside):
                 return None         # a game's steps cannot be told of
             halts, where = list(inside.values()), "the scene's steps"
         if halts and max(halts) <= DRAWN_HALT_MS:
             named = ", over 500: name it with the proof" if max(halts) > HALT_MS else ""
-            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}"
+            left = "".join(f", join load left out: {game} {ms} ms"
+                           for game, ms in sorted((loads or {}).items()))
+            return reason + f", quiet PC, halts in {where} up to {max(halts)} ms{named}{left}"
         if halts:
             return None
     with open(LIMITS, encoding="utf-8") as f:
@@ -2416,9 +2508,11 @@ def drawn_baseline(about, folder=None):
     return reason + f", halts up to {max(whole)} of {limit} ms"
 
 
-def untrusted(about, folder=None):
-    """Why a run counts for nothing because of who flew it, None if it counts."""
-    if about.get("machine trusted") is False and not drawn_baseline(about, folder):
+def untrusted(about, folder=None, paired=False):
+    """Why a run counts for nothing because of who flew it, None if it counts. paired: the
+    comparison holds it against runs of its own machine only, and sees to the rest."""
+    if about.get("machine trusted") is False and not drawn_baseline(about, folder) \
+            and not (paired and paired_only(about, folder)):
         return "flown by a machine not judged for this many fights at once"
     return None
 
@@ -2475,10 +2569,11 @@ def readings(found):
     return out
 
 
-def broke(about, again, one, two):
+def broke(about, again, one, two, lone=False):
     """The verdict on a run of ours in which something stopped that should not have, else
     None. Our server stopping is no chance; games crash on the original too, so one crash
-    is to be confirmed by a second run that has one."""
+    is to be confirmed by a second run that has one. lone: the comparison is of runs that
+    count only against their own machine's."""
     ours = about[-1]
     if ours.get("server") != "ours":
         return None
@@ -2495,7 +2590,8 @@ def broke(about, again, one, two):
             x = load(run)[1]
         except (OSError, ValueError):
             x = {}
-        if x and not behind(x) and not outside_limit(x) and not untrusted(x, run) and all(said(x, k) == said(ours, k)
+        if x and not behind(x) and not outside_limit(x) and not untrusted(x, run, paired=lone) \
+                and (not lone or x.get("machine") == ours.get("machine")) and all(said(x, k) == said(ours, k)
                                         for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")):
             like.append(x)
         else:
@@ -2552,7 +2648,7 @@ def other_maps(runs, scene):
     return maps if maps != {map_name(scene["setup"]["map"])} else set()
 
 
-def unfit(steps, about, scene, folder=None):
+def unfit(steps, about, scene, folder=None, paired=False):
     """Why a run cannot be held to the scene, None if it can: what compare() asks of
     every run it judges, asked of one that is to confirm."""
     if not about or not steps:
@@ -2563,7 +2659,7 @@ def unfit(steps, about, scene, folder=None):
             return "it does not say its " + ", ".join(lacking)
     if behind(about):
         return "it could not keep up with its speed, or nothing shows that it did"
-    why = untrusted(about, folder) or outside_limit(about) \
+    why = untrusted(about, folder, paired) or outside_limit(about) \
         or invalid(steps, scene, about.get("other") == "bot")
     if why:
         return why
@@ -2593,8 +2689,17 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if same:
         return refuse(f"a run is given twice: {same[0]} | {same[1]}")
     for run, x in zip(names, about):
-        if x and (why := untrusted(x, run)):
+        if x and (why := untrusted(x, run, paired=True)):
             return refuse(f"{why} in {run}")
+    for run, x in zip(names, about):    # a longer load on one server is a finding
+        why = x and x.get("machine trusted") is False \
+            and drawn_baseline(x, run, x.get("machine"))
+        if why and "join load" in why:
+            print(f"note: {run} ({x.get('server')}): {why[why.index('join load'):]}")
+    lone = any(paired_only(x, run) for run, x in zip(names, about) if x)
+    if lone and len({x.get("machine") for x in about if x}) > 1:
+        return refuse(f"runs of {'/'.join(PAIRED_ONLY)} count only against runs of the "
+                      "same machine")
     for key in ALIKE_RUNS:
         values = {said(x, key) for x in (about[:-1] if key in apart else about)}
         if len(values) > 1:
@@ -2612,7 +2717,7 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
               f"{len(drawn) - 1} runs of the original were drawn")
     # a run that is spoiled, too slow or outside its limit counts neither way: refused below
     if about[-1] and not calibrate and not behind(about[-1]) and not outside_limit(about[-1]):
-        verdict = broke(about, others, one, two)
+        verdict = broke(about, others, one, two, lone)
         if verdict:
             return verdict
     if any(behind(x) for x in about if x):
@@ -2688,6 +2793,9 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                 rule = {**rule, "events": kind["kept back"][rule["do"]]}
             rules.append(rule)
 
+    if lone:
+        rules = without_shields(rules)
+        runs = [even_shields(steps) for steps in runs]
     # What is known to differ is ours from the original: between two runs of the original
     # nothing is excused.
     differences = [] if calibrate else known_differences((name or about[0]["scene"]).split()[0])
@@ -2718,11 +2826,14 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
         unlike_runs = [k for k in ALIKE_RUNS + MAY_DIFFER + ("server", "openbc_build")
                        if said(x, k) != said(about[-1], k)] if about[0] else []
         why = (f"not the same {', '.join(unlike_runs)}" if unlike_runs else
-               unfit(steps, x, scene, run) if about[0] else
+               unfit(steps, x, scene, run, paired=lone) if about[0] else
                invalid(steps, scene, x.get("other") == "bot"))
+        if not why and lone and x.get("machine") != about[-1].get("machine"):
+            why = "another machine's"
         if not why:
             steps, _ = past_ghosts(steps, scene, x, run)
             steps = from_starbase(sound(with_systems(steps, run), scene), scene, run)
+            steps = even_shields(steps) if lone else steps
             if kind and any(r["do"] == kind["do"] for r in scene["steps"]) \
                     and announced(steps, kind) != announced(runs[-1], kind):
                 why = "announced otherwise"
@@ -2780,6 +2891,8 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
                                            compared(scene, runs, True),
                                            about[0].get("other") == "bot",
                                            world_check.kinds_of(scene), left)
+    if lone:
+        unlike = [x for x in unlike if not x.startswith("shields")]
     if left:
         print(f"note: left out of the world check: {len(left)} of {len(names) - 1} runs of "
               "the original, whose records have a gap: " + "; ".join(why[0] for _, why in left))
@@ -2787,6 +2900,14 @@ def compare(one, two, more=(), name=None, calibrate=False, again=(), found=None,
     if unlike and verdict == MATCHED:
         verdict = INCONCLUSIVE
     notes = list(in_groups.values())
+    if lone:
+        notes.append(f"{about[-1].get('machine')}, same machine; shield values not compared")
+        held = paired_verdict(verdict, (name or about[0]["scene"]).split()[0], scene)
+        if held != verdict:
+            verdict = held
+            notes.append("the scene is about shields, which were not looked at: no match")
+        if verdict in (DIFFERENT, TO_CONFIRM):
+            notes.append("on this machine a difference is a lead: the check stays open")
     if open_ones:
         notes.append("known differences, still open: " + "; ".join(open_ones))
     if within:

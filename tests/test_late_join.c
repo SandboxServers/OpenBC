@@ -250,6 +250,34 @@ static int ends(int to)
     return n;
 }
 
+/* One of the server's own captains in warp has no game that could stop: the round goes
+ * on at once, and is over at once for the people. */
+TEST(a_captain_in_warp_holds_up_no_round)
+{
+    one_ship();
+    mission1();
+    warper(1, 0);
+    warper(3, BC_PLACE_WARPING);
+    g_peers.peers[3].captain = true;
+    warper(4, BC_PLACE_WARPING);
+    g_peers.peers[4].captain = true;
+    seconds(1);
+    ASSERT(!bc_restart_round("test"));          /* does not wait */
+    ASSERT(!g_game_ended);
+    warper(1, 0);
+    warper(3, BC_PLACE_WARPING);
+    bc_reliable_clear(&g_peers.peers[1].reliable_out);
+    bc_end_round(BC_END_REASON_OVER, "test");
+    ASSERT_EQ_INT(1, ends(1));
+    ASSERT(!bc_restart_round("test"));
+    ASSERT(!g_game_ended);
+    for (int i = 3; i <= 4; i++) {
+        bc_reliable_clear(&g_peers.peers[i].reliable_out);
+        bc_reliable_clear(&g_peers.peers[i].system_out);
+        memset(&g_peers.peers[i], 0, sizeof(g_peers.peers[i]));
+    }
+}
+
 TEST(who_is_in_warp_hears_of_the_end_afterwards)
 {
     one_ship();
@@ -352,27 +380,68 @@ TEST(what_happens_before_a_held_end_arrives_counts_for_nothing)
     ASSERT(!p->has_ship);                       /* nothing left for the next round */
 }
 
-TEST(who_warps_on_and_on_is_removed_for_the_new_round)
+/* In warp from one second of the wait to another. */
+static bool from_to(int s, int from, int to) { return s >= from && s < to; }
+
+TEST(who_warps_on_after_being_asked_not_to_is_removed)
 {
     one_ship();
     mission1();
+    for (int i = 1; i <= 4; i++) warper(i, 0);
     warper(1, BC_PLACE_WARPING);
-    warper(2, 0);
     ASSERT(bc_restart_round("test"));
-    for (int s = 0; s < 89; s++) {              /* 1: 8 s in warp, 2 s out, again */
-        warper(1, s % 10 < 8 ? BC_PLACE_WARPING : 0);
-        if (s == 85) warper(2, BC_PLACE_WARPING);       /* once: not removed */
+    /* The line comes at 45 s. 1 and 2 take turns before it, and 1 warps once more
+     * just after; 3 begins as it is said and is long on the way; 4 begins 25 s after. */
+    for (int s = 1; s < 90; s++) {
+        warper(1, from_to(s, 1, 9) || from_to(s, 17, 25) || from_to(s, 33, 41) ||
+                  from_to(s, 50, 54) ? BC_PLACE_WARPING : 0);
+        warper(2, from_to(s, 9, 17) || from_to(s, 25, 33) || from_to(s, 41, 45)
+                  ? BC_PLACE_WARPING : 0);
+        warper(3, s >= 45 ? BC_PLACE_WARPING : 0);
+        warper(4, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
         seconds(1);
         ASSERT(g_game_ended);
-        ASSERT_EQ(ends(1), 0);
+        ASSERT(g_peers.peers[4].state >= PEER_IN_GAME);
     }
-    ASSERT(g_peers.peers[1].state >= PEER_IN_GAME);
-    warper(1, BC_PLACE_WARPING);
     seconds(2);
-    ASSERT(g_peers.peers[1].state < PEER_IN_GAME);
-    ASSERT(g_peers.peers[2].state >= PEER_IN_GAME);
-    ASSERT(g_game_ended);                       /* 2 is still on the way */
-    warper(2, 0);
+    ASSERT(g_peers.peers[4].state < PEER_IN_GAME);
+    for (int i = 1; i <= 3; i++) ASSERT(g_peers.peers[i].state >= PEER_IN_GAME);
+    seconds(60);
+    ASSERT(g_game_ended);                       /* 3 is waited for, however long */
+    ASSERT(g_peers.peers[3].state >= PEER_IN_GAME);
+    warper(3, 0);
+    seconds(11);
+    ASSERT(!g_game_ended);
+}
+
+/* Who was not there when the others were asked, or could not be sent the line. */
+TEST(only_who_was_asked_can_be_removed)
+{
+    one_ship();
+    mission1();
+    for (int i = 1; i <= 2; i++) warper(i, 0);
+    warper(1, BC_PLACE_WARPING);                /* never out of it: the round waits */
+    ASSERT(bc_restart_round("test"));
+    static const u8 filler[200] = { BC_MSG_CHAT };
+    while (bc_queue_reliable(2, filler, sizeof(filler))) {}    /* no room for the line */
+    /* 3 and 4 come in at 50 s: 3 warps 5 s later, 4 warps 20 s later, as does 2. */
+    for (int s = 1; s < 92; s++) {
+        if (s >= 50) {
+            warper(3, from_to(s, 55, 63) ? BC_PLACE_WARPING : 0);
+            warper(4, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
+        }
+        warper(2, from_to(s, 70, 78) ? BC_PLACE_WARPING : 0);
+        seconds(1);
+    }
+    ASSERT(g_game_ended);
+    ASSERT(g_peers.peers[4].state < PEER_IN_GAME);
+    for (int i = 1; i <= 3; i++) ASSERT(g_peers.peers[i].state >= PEER_IN_GAME);
+    bc_reliable_clear(&g_peers.peers[2].reliable_out);          /* room again */
+    seconds(11);
+    warper(2, BC_PLACE_WARPING);
+    seconds(1);
+    ASSERT(g_peers.peers[2].state < PEER_IN_GAME);
+    warper(1, 0);
     seconds(11);
     ASSERT(!g_game_ended);
 }
@@ -3972,10 +4041,184 @@ TEST(a_limit_that_was_past_stays_one_when_the_clock_starts_over)
     g_round_end_time = was;
 }
 
+static void seat(int slot, const char *name, bool captain)
+{
+    bc_peer_t *p = &g_peers.peers[slot];
+    p->state = PEER_IN_GAME;
+    p->captain = captain;
+    snprintf(p->name, sizeof(p->name), "%s", name);
+    g_peers.count++;
+    bc_player_id_take(&g_player_ids, slot, 0);
+}
+
+static void unseat(int slot)
+{
+    memset(&g_peers.peers[slot], 0, sizeof(g_peers.peers[slot]));
+    g_peers.count--;
+    bc_player_id_leave(&g_player_ids, slot, 0);
+}
+
+TEST(a_browser_is_told_of_people_only_numbered_from_nought)
+{
+    one_ship();
+    memset(&g_peers, 0, sizeof(g_peers));
+    memset(&g_player_ids, 0, sizeof(g_player_ids));
+    memset(&g_info, 0, sizeof(g_info));
+    g_peers.count = 1;                                  /* the server's own seat */
+    g_dedi_listed = true;
+    for (int i = 1; i <= 8; i++) seat(i, "Captain", true);
+
+    bc_refresh_query_info();                            /* as an empty server */
+    ASSERT_EQ_INT(0, g_info.numplayers);
+    ASSERT_EQ_INT(1, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Dedicated Server") == 0);
+
+    g_dedi_listed = false;                              /* the first person got in */
+    seat(9, "Alpha", false);
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(1, g_info.numplayers);
+    ASSERT_EQ_INT(1, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Alpha") == 0);
+
+    seat(10, "Bravo", false);
+    seat(11, "Charlie", false);
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(3, g_info.numplayers);
+    ASSERT_EQ_INT(3, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[2], "Charlie") == 0);
+
+    unseat(10);                                         /* one from the middle */
+    bc_refresh_query_info();
+    ASSERT_EQ_INT(2, g_info.numplayers);
+    ASSERT_EQ_INT(2, g_info.player_count);
+    ASSERT(strcmp(g_info.player_names[0], "Alpha") == 0);
+    ASSERT(strcmp(g_info.player_names[1], "Charlie") == 0);
+
+    unseat(9);
+    unseat(11);
+    bc_refresh_query_info();                            /* and as the original then: */
+    ASSERT_EQ_INT(0, g_info.numplayers);                /* nobody, not itself again */
+    ASSERT_EQ_INT(0, g_info.player_count);
+    memset(&g_peers, 0, sizeof(g_peers));
+    g_dedi_listed = true;
+}
+
+/* The original's host destroys no ship before its arrival from warp is over, 2 s after it
+ * lets it out: what it flies into or is hit by until then does not take it. A ship still
+ * inside a body afterwards goes. */
+TEST(a_ship_is_not_destroyed_while_it_arrives_from_warp)
+{
+    one_ship();
+    mission1();
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    ASSERT(g_registry_loaded);
+    bool damaged;
+    ASSERT(bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged));
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, 0);
+    bc_ship_init(&p->ship, cls, 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+
+    const bc_body_t *body = NULL;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 1 && g_world.bodies[i].kind != BC_BODY_ASTEROID)
+            body = &g_world.bodies[i];
+    ASSERT(body != NULL);
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    p->ship.told.pos = body->pos;
+    ASSERT(bc_world_step(1, 9.0f));
+    ASSERT_EQ_INT(1, p->ship.place);
+    p->ship.pos = body->pos;
+    ASSERT(bc_world_step(1, 1.9f));
+    ASSERT(p->ship.alive);
+
+    /* A hit that would take it leaves it a hundredth of its hull. */
+    bc_ship_set_hull_hp(&p->ship, cls, 0.0f);
+    bc_combat_check_lost(&p->ship, cls);
+    ASSERT(p->ship.alive);
+    ASSERT(p->ship.hull_hp > 0.0f && p->ship.hull_hp <= cls->hull_hp * 0.011f);
+
+    p->ship.pos = body->pos;
+    bc_world_step(1, 0.2f);
+    p->ship.pos = body->pos;
+    bc_world_step(1, 0.1f);
+    ASSERT(!p->ship.alive);
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+/* DIFF-30: with every map at once no planet or star takes a ship until it has flown in
+ * and is clear, up to a limit; without, only the original's 2 s hold. */
+static bc_peer_t *warped_into_a_body(bool all_maps, const bc_body_t **body)
+{
+    one_ship();
+    mission1();
+    g_all_maps = all_maps;
+    g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+    bool damaged;
+    if (!g_registry_loaded || !bc_world_load(&g_world, "data/vanilla-1.1", 8, &damaged))
+        return NULL;
+    bc_player_id_take(&g_player_ids, 1, 0);
+    bc_peer_t *p = &g_peers.peers[1];
+    p->class_index = 0;
+    bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0, bc_make_ship_id(0), 1, 0);
+    p->has_ship = true;
+    for (int i = 0; i < g_world.body_count; i++)
+        if (g_world.bodies[i].place == 1 && g_world.bodies[i].kind != BC_BODY_ASTEROID)
+            *body = &g_world.bodies[i];
+    bc_ship_warp(&p->ship, 1, 5.0f);
+    p->ship.told.pos = (*body)->pos;
+    bc_world_step(1, 9.0f);
+    return p;
+}
+
+/* A step with the ship held where it is put. */
+static bool step_at(bc_peer_t *p, bc_vec3_t pos, f32 dt)
+{
+    p->ship.pos = p->ship.told.pos = pos;
+    bc_world_step(1, dt);
+    return p->ship.alive;
+}
+
+TEST(with_every_map_a_body_takes_no_ship_still_flying_in)
+{
+    const bc_body_t *body = NULL;
+    bc_peer_t *p = warped_into_a_body(true, &body);
+    ASSERT(p != NULL && body != NULL && p->ship.alive);
+    const f32 hull = p->ship.hull_hp;
+    ASSERT(step_at(p, body->pos, 5.0f));
+    ASSERT(step_at(p, body->pos, 2.9f));
+    ASSERT(p->ship.hull_hp >= hull);
+    ASSERT(step_at(p, body->pos, 11.0f));       /* still inside: up to the limit */
+    ASSERT(!step_at(p, body->pos, 1.5f));
+
+    /* Out of it after the fly-in, it is like any ship again. */
+    p = warped_into_a_body(true, &body);
+    const bc_vec3_t clear = { body->pos.x + 5000.0f, body->pos.y + 5000.0f, body->pos.z };
+    ASSERT(step_at(p, body->pos, 3.0f));
+    ASSERT(step_at(p, clear, 6.0f));
+    ASSERT(!step_at(p, body->pos, 0.1f));
+    g_all_maps = false;
+    memset(&g_world, 0, sizeof(g_world));
+}
+
+TEST(without_every_map_only_the_originals_two_seconds_hold)
+{
+    const bc_body_t *body = NULL;
+    bc_peer_t *p = warped_into_a_body(false, &body);
+    ASSERT(p != NULL && body != NULL && p->ship.alive);
+    ASSERT(step_at(p, body->pos, 1.0f));
+    ASSERT(!step_at(p, body->pos, 1.5f));
+    memset(&g_world, 0, sizeof(g_world));
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_new_round_waits_for_a_ship_in_warp);
+    RUN(a_captain_in_warp_holds_up_no_round);
     RUN(who_is_in_warp_hears_of_the_end_afterwards);
-    RUN(who_warps_on_and_on_is_removed_for_the_new_round);
+    RUN(who_warps_on_after_being_asked_not_to_is_removed);
+    RUN(only_who_was_asked_can_be_removed);
     RUN(a_held_end_goes_ahead_of_the_new_round);
     RUN(a_held_end_waits_out_another_warp_and_is_nobody_elses);
     RUN(what_happens_before_a_held_end_arrives_counts_for_nothing);
@@ -3996,6 +4239,9 @@ TEST_MAIN_BEGIN()
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(ships_in_different_places_do_not_bump);
     RUN(a_warp_takes_the_ship_to_another_place);
+    RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
+    RUN(with_every_map_a_body_takes_no_ship_still_flying_in);
+    RUN(without_every_map_only_the_originals_two_seconds_hold);
     RUN(a_leaver_is_told_to_a_loading_player_after_mission_init);
     RUN(a_number_with_a_notice_waiting_is_not_given_out);
     RUN(a_number_rests_from_when_its_notice_went);
@@ -4089,6 +4335,7 @@ TEST_MAIN_BEGIN()
     RUN(a_shot_without_room_for_its_name_goes_as_it_is);
     RUN(a_launched_bolt_goes_by_name_past_the_mark);
     RUN(captains_alone_do_not_keep_the_match_clock_old);
+    RUN(a_browser_is_told_of_people_only_numbered_from_nought);
     RUN(a_captains_wreck_from_the_restart_burns_no_longer_than_any);
     RUN(a_limit_that_was_past_stays_one_when_the_clock_starts_over);
 TEST_MAIN_END()

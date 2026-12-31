@@ -2,7 +2,9 @@
 #include "openbc/buffer.h"
 #include "openbc/opcodes.h"
 #include "openbc/game_builders.h"
+#include "openbc/movement.h"
 #include "openbc/ship_data.h"
+#include <math.h>
 #include <string.h>
 
 /*
@@ -334,6 +336,14 @@ bool bc_event_message_is_stock(const u8 *payload, int len)
     default:                     return true;
     }
     if (len != size) return false;
+    /* Where it comes out, and the time of the warp */
+    if (payload[0] == BC_OP_START_WARP) {
+        for (int i = 0; i < 4; i++) {
+            f32 v;
+            memcpy(&v, payload + 18 + payload[17] + 4 * i, 4);
+            if (!(fabsf(v) < BC_POS_LIMIT)) return false;     /* nor what is no number */
+        }
+    }
     /* The last byte of these is a switch, 0 or 1, and a phaser setting, 0 to 2 */
     if (payload[0] == BC_OP_SUBSYS_STATUS && payload[17] > 1) return false;
     if (payload[0] == BC_OP_SET_PHASER_LEVEL && payload[17] > 2) return false;

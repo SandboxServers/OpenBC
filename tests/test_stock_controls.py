@@ -91,6 +91,26 @@ def test_past_ghosts():
     assert "systems" not in ships[1]
 
 
+def test_ghost_no_number():
+    """A new ship whose place is no number is read as the player's all the same, and the
+    ghost's place does not stand for it: the step then says what it lacks."""
+    scene = {"steps": [{"do": "do hold"}, {"do": "restart"}]}
+    old = {"id": "31", "at": [0.0, 15.0, 0.0], "hull": "50.00", "systems": "of the old ship"}
+    steps = [{"ended": 100.0 + i, "alpha": {"state": "flying", "ships": {"Beta": dict(old)}}}
+             for i in range(2)]
+    row = ["1", "100.5", "ship", "Beta1", "65", "3", "-1.#IO", "-1.#IO", "-1.#IO", "0", "0",
+           "0", "*", "100.00", "0", "0 1 0"]
+    with tempfile.TemporaryDirectory() as folder:
+        with open(os.path.join(folder, "alpha.log"), "w", encoding="utf-8") as f:
+            f.write("\t".join(row) + "\n")
+        read, said = stock_controls.past_ghosts(steps, scene, {"server": "ours"}, folder)
+    ship = read[1]["alpha"]["ships"]["Beta"]
+    assert said and (ship["id"], ship["at"], ship["hull"]) == ("65", None, "*")
+    assert "systems" not in ship and read[0]["alpha"]["ships"]["Beta"] == old
+    lacks = stock_controls.missing([{"look": "", "events": []}] * 2, [["Beta"]] * 2, [read], 1)
+    assert lacks == {("alpha", "Beta", "at"): {0}}
+
+
 def test_ghost_place():
     """The pilot sets a new ship back where the ghost stands: read at its own place."""
     scene = {"steps": [{"do": "do hold"}, {"do": "restart"}]}
@@ -1386,6 +1406,7 @@ class Game:
 
     def __init__(self, role, **orders):
         self.role, self.orders, self.window, self.lines = role, orders, self, []
+        self.lost = []
         self.began, self.ended = 0.0, 3.0        # real seconds in the run
         error = "TypeError: not a number (line 7 of RebuildPlayerList)"
         self.say("error", error) if role == "dedi" else self.say("scores", "2:0 2:0 ")
@@ -1544,6 +1565,7 @@ def checks(verdicts, by_scene):
     test_a_scene_that_fails_takes_its_later_orders_back()
     test_an_answer_is_waited_for_reading_each_line_once()
     test_past_ghosts()
+    test_ghost_no_number()
     test_past_returns()
     test_ghost_place()
     test_server_rounds()

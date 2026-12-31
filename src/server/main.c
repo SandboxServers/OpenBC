@@ -179,6 +179,9 @@ static void usage(const char *prog)
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
         "  --maps-shuffled    Take them in shuffled order, each once before any again\n"
+        "  --all-maps         All nine maps at once, for players to warp between. They\n"
+        "                     start on the one of --system. Needs --data, not with --maps\n"
+        "  --no-all-maps      Only the one map (default)\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -285,6 +288,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--restart-after", true },
     { "--maps", true },
     { "--maps-shuffled", false },
+    { "--all-maps", false },
+    { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
@@ -545,6 +550,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
+    g_all_maps       = g_server_cfg.all_maps;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
 
     if (g_server_cfg.manifest_path[0])
@@ -654,6 +660,10 @@ int main(int argc, char **argv)
             maps_list = argv[++i];
         } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
             maps_shuffled = true;
+        } else if (strcmp(argv[i], "--all-maps") == 0) {
+            g_all_maps = true;
+        } else if (strcmp(argv[i], "--no-all-maps") == 0) {
+            g_all_maps = false;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -1117,6 +1127,17 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
             bc_rotation_name_map(g_system_index, g_world.name);
+            for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++) {
+                if (system == g_system_index ||
+                    bc_world_add(&g_world, data_path, system, &damaged)) continue;
+                LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
+                          "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_all_maps)
+                LOG_INFO("init", "With every map: %d places, %d bodies, %d nebulae",
+                         g_world.place_count, g_world.body_count, g_world.nebula_count);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
@@ -1144,6 +1165,18 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "There is no map %d", g_system_index);
         bc_log_shutdown();
         return 1;
+    }
+
+    if (g_all_maps) {
+        const char *listed = maps_list ? maps_list : g_server_cfg.maps;
+        const char *bad = listed[0] ? "not with --maps: every map is there already"
+            : g_system_index > BC_STOCK_MAPS ? "players start on one of the maps 1 to 9"
+            : !g_world.place_count ? "needs the maps' data, see --data" : NULL;
+        if (bad) {
+            LOG_ERROR("init", "--all-maps: %s", bad);
+            bc_log_shutdown();
+            return 1;
+        }
     }
 
     bc_rotation_data(data_is_dir ? data_path : NULL);
@@ -1309,6 +1342,8 @@ int main(int argc, char **argv)
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
                  g_system_table[g_system_index].key);
+        snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+                 g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
         snprintf(g_info.system, sizeof(g_info.system), "Multi1");
     }

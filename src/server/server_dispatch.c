@@ -59,13 +59,10 @@ static void send_answer(void *ctx, const u8 *data, int len)
     if (bc_socket_send(to->sock, to->to, data, len) != len) to->failed = true;
 }
 
-void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
-                       const u8 *data, int len)
+/* What the server says of itself as things stand. People only are counted and named:
+ * the original's list reads one name more than the count, and showed a captain. */
+void bc_refresh_query_info(void)
 {
-    char addr_str[32];
-    bc_addr_to_string(from, addr_str, sizeof(addr_str));
-    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
-
     g_info.numplayers = g_peers.count > 0 ? g_peers.count - 1 : 0; /* exclude dedi slot */
     /* Who waits for the next round is neither counted nor named, as on the original. */
     /* People only: the captains take no seat anybody could have had. */
@@ -75,6 +72,12 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
             g_info.numplayers--;
     snprintf(g_info.gamemode, sizeof(g_info.gamemode), "%s",
              g_accept_new_players ? "openplaying" : "debriefing");
+
+    /* The map of now, for list sites */
+    snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+             g_all_maps ? "All maps" :
+             g_system_index >= 1 && g_system_index < SYSTEM_TABLE_SIZE &&
+             g_system_table[g_system_index].name ? g_system_table[g_system_index].name : "");
 
     /* The players by number, which is the order they came in. The server's own
      * entry is listed only until the first of them has got in, as by the original. */
@@ -89,7 +92,8 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
             i32 its = bc_player_id_of(&g_player_ids, i);
             if (g_peers.peers[i].state == PEER_EMPTY ||
-                g_peers.peers[i].state == PEER_WAITING || its <= above) continue;
+                g_peers.peers[i].state == PEER_WAITING || g_peers.peers[i].captain ||
+                its <= above) continue;
             if (next < 0 || its < id) { next = i; id = its; }
         }
         if (next < 0 || g_info.player_count >= BC_MAX_PLAYERS) break;
@@ -97,6 +101,16 @@ void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
         snprintf(g_info.player_names[g_info.player_count++],
                  sizeof(g_info.player_names[0]), "%s", g_peers.peers[next].name);
     }
+}
+
+void bc_handle_gamespy(bc_socket_t *sock, const bc_addr_t *from,
+                       const u8 *data, int len)
+{
+    char addr_str[32];
+    bc_addr_to_string(from, addr_str, sizeof(addr_str));
+    LOG_DEBUG("gamespy", "Query from %s: %.*s", addr_str, len, (const char *)data);
+
+    bc_refresh_query_info();
 
     gs_to_t to = { sock, from, false };
     g_stats.gamespy_queries++;
@@ -1323,18 +1337,20 @@ static void reset_round_for_restart(void)
  * nobody has been in warp for a while. A change of map 3.2 s after a ship arrived still
  * froze its game, 3.4 s did not (undrawn games, 8 flights). */
 #define WARP_SETTLED_SEC 10.0f      /* without a warp, after the last has arrived */
-#define WARP_WARN_SEC    80.0f
-#define WARP_REMOVE_SEC  90.0f      /* who has warped again and again is removed */
+#define WARP_ASK_SEC     45.0f      /* of waiting: who is there is asked not to warp */
+#define WARP_HEEDED_SEC  10.0f      /* a warp begun this long after that goes against it */
+#define WARP_REMOVE_SEC  90.0f      /* who has gone against it is removed */
 
 static bool g_round_waits;                      /* a new round is waiting */
 static bool g_round_may_change;                 /* and may be on another map */
-static bool g_round_warned;
 static f32  g_round_waited;
 static struct {
     bool warping;                   /* at the last tick */
     bool warped;                    /* since the last new round */
     f32  since;                     /* seconds since it was last between places */
-    int  warps;                     /* begun while the round waited, one under way too */
+    bool told;                      /* was asked not to warp, at this wait: */
+    f32  told_at;
+    bool went_on;                   /* began a warp after that all the same */
     bool owed_end;                  /* the end of the round is still to be sent */
     i32  owed_to;                   /* that player's number: the seat may change hands */
     i32  end_reason;
@@ -1396,6 +1412,7 @@ static void send_owed_end(int slot)
 
 static void watch_warps(f32 dt)
 {
+    if (g_round_waits) g_round_waited += dt;
     for (int i = 1; i < BC_MAX_PLAYERS; i++) {
         if (!in_the_game(i)) {
             memset(&g_warper[i], 0, sizeof(g_warper[i]));
@@ -1403,7 +1420,9 @@ static void watch_warps(f32 dt)
         }
         const bool warping = somebody_warping(i);
         if (warping) {
-            if (!g_warper[i].warping && g_round_waits) g_warper[i].warps++;
+            if (!g_warper[i].warping && g_round_waits && g_warper[i].told &&
+                g_round_waited >= g_warper[i].told_at + WARP_HEEDED_SEC)
+                g_warper[i].went_on = true;
             g_warper[i].warped = true;
             g_warper[i].since = 0.0f;
         } else {
@@ -1432,20 +1451,29 @@ void bc_keep_empty_server_open(void)
 
 /* What map is played and by what rules. A client that gets it again builds that map
  * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
-static int send_mission_init(int peer_slot)
+static int send_one_mission_init(int peer_slot, int system)
 {
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
     /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
-    int time_limit = bc_rotation_on() ? -1 : g_time_limit;
-    int mi_len = bc_mission_init_build(mi, sizeof(mi), g_system_index, total_slots,
+    int time_limit = bc_rotation_on() || g_all_maps ? -1 : g_time_limit;
+    int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
     if (bc_mode()->spectators) mi[mi_len++] = 0;     /* nobody just watches */
     LOG_DEBUG("handshake", "slot=%d sending MissionInit (system=%d totalSlots=%d)",
-              peer_slot, g_system_index, total_slots);
+              peer_slot, system, total_slots);
     return bc_queue_reliable(peer_slot, mi, mi_len);
+}
+
+/* With every map at once, a client gets them all and keeps each in its warp menu; the
+ * last is where it starts. */
+static int send_mission_init(int peer_slot)
+{
+    for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
+        if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
+    return send_one_mission_init(peer_slot, g_system_index);
 }
 
 /* Take every ship away and send the players back to the choice of ships. */
@@ -1454,12 +1482,12 @@ static void start_new_round(bool may_change_map)
     if (!nobody_in_warp()) {
         if (!g_round_waits) {
             g_round_waits = true;
-            g_round_warned = false;
             g_round_may_change = false;
             g_round_waited = 0.0f;
             for (int i = 1; i < BC_MAX_PLAYERS; i++) {
                 g_warper[i].warping = somebody_warping(i);
-                g_warper[i].warps = g_warper[i].warping ? 1 : 0;
+                g_warper[i].went_on = false;
+                g_warper[i].told = false;
                 if (g_warper[i].warping) {
                     g_warper[i].warped = true;
                     g_warper[i].since = 0.0f;
@@ -1530,25 +1558,34 @@ void bc_round_for_first_person(u32 ip)
         start_new_round(g_game_ended);
 }
 
-/* While a new round waits for the warps to be over. Who warps again and again is told,
- * and then removed: they can join again, where their game would have stopped. Who warped
- * once meanwhile is waited for. */
-static void tick_waiting_round(f32 dt)
+/* Who comes in later, or whose queue had no room, is asked then; who never was is
+ * never removed. */
+static void ask_not_to_warp(void)
 {
-    g_round_waited += dt;
+    for (int i = 1; i < BC_MAX_PLAYERS; i++)
+        if (in_the_game(i) && !g_warper[i].told &&
+            bc_server_say(i, "New round waiting: please don't warp until it starts.")) {
+            g_warper[i].told = true;
+            g_warper[i].told_at = g_round_waited;
+        }
+}
+
+/* While a new round waits for the warps to be over. Somebody who warps a second time
+ * meanwhile does no wrong, so everybody is asked first; who warps all the same and keeps
+ * the round waiting to the end is removed, and can join again. Others are waited for. */
+static void tick_waiting_round(void)
+{
+    if (!nobody_in_warp() && g_round_waited >= WARP_ASK_SEC) ask_not_to_warp();
     if (!nobody_in_warp() && g_round_waited >= WARP_REMOVE_SEC) {
         for (int i = 1; i < BC_MAX_PLAYERS; i++) {
-            if (g_warper[i].warps < 2 || warp_settled(i, WARP_SETTLED_SEC)) continue;
+            if (!g_warper[i].went_on || !in_the_game(i)) continue;
             char line[96];
             snprintf(line, sizeof(line), "%s is removed, so the new round can start.",
                      peer_name(i));
             bc_server_say(0, line);
-            LOG_WARN("game", "slot=%d warped again and again: removed for the new round", i);
+            LOG_WARN("game", "slot=%d warped on while a new round waited: removed", i);
             bc_throw_out(i);
         }
-    } else if (!g_round_warned && g_round_waited >= WARP_WARN_SEC && !nobody_in_warp()) {
-        g_round_warned = true;
-        bc_server_say(0, "Stop warping: who goes on is removed, for the new round.");
     }
     if (nobody_in_warp()) start_new_round(g_round_may_change);
 }
@@ -1561,7 +1598,7 @@ void bc_next_round_tick(f32 dt)
     watch_warps(dt);
     if (g_round_waits) {
         waited = 0.0f;
-        tick_waiting_round(dt);
+        tick_waiting_round();
         return;
     }
     if (!g_game_ended || g_restart_after <= 0) {
@@ -2369,6 +2406,14 @@ static void tell_arrival(i32 ship_id, const char *region)
     bc_send_to_all(msg, 9 + n, true);
 }
 
+/* With every map at once a warp often comes in through a planet: 44% of arrivals in
+ * Multi2, computed for a ship coming in northward, as 861 of 866 recorded ones did. So
+ * bodies take no ship while its player's own game is still flying it in, which the
+ * recordings have done 4.0 to 5.0 s after it was let out, once 5.7 s; then no longer
+ * than it is still inside one, and never past the limit. DIFF-30 */
+#define ARRIVAL_FLOWN 8.0f
+#define ARRIVAL_LIMIT 20.0f
+
 bool bc_world_step(int slot, f32 dt)
 {
     bc_peer_t *peer = &g_peers.peers[slot];
@@ -2379,6 +2424,9 @@ bool bc_world_step(int slot, f32 dt)
         const char *region = bc_world_place_name(&g_world, ship->place);
         LOG_DEBUG("game", "slot=%d out of warp in %s", slot, region);
         tell_arrival(ship->object_id, region);
+        if (g_all_maps) ship->bodies_spare = ARRIVAL_LIMIT;
+    } else if (ship->bodies_spare > 0.0f) {
+        ship->bodies_spare -= dt;
     }
 
     f32 hp_snap[BC_MAX_SUBSYSTEMS];
@@ -2386,7 +2434,10 @@ bool bc_world_step(int slot, f32 dt)
 
     /* Nobody gets points for this, and it does not matter whether collisions hurt. */
     const bc_body_t *body = bc_world_touched(&g_world, ship, cls);
-    if (body) {
+    if (!body && ship->bodies_spare <= ARRIVAL_LIMIT - ARRIVAL_FLOWN)
+        ship->bodies_spare = 0.0f;      /* flown in, and clear */
+    const bool spared = ship->bodies_spare > 0.0f;
+    if (body && !spared && ship->arriving <= 0.0f) {
         LOG_INFO("combat", "%s flew into %s", peer_name(slot), body->name);
         bc_ship_set_hull_hp(ship, cls, 0.0f);
         ship->alive = false;
@@ -2397,7 +2448,9 @@ bool bc_world_step(int slot, f32 dt)
     bool hurt = false;
     for (int i = 0; i < bc_world_sources(&g_world); i++) {
         f32 shields, hull;
-        if (bc_world_burn(&g_world, i, ship, cls, &shields, &hull) &&
+        const bool burns = bc_world_burn(&g_world, i, ship, cls, &shields, &hull);
+        if (spared && i < g_world.body_count) hull = 0.0f;     /* shields only */
+        if (burns &&
             bc_combat_apply_burn(ship, cls, shields * dt, hull * dt)) hurt = true;
     }
     if (ship->alive) {
@@ -2499,6 +2552,17 @@ static void note_warp(int slot, bc_peer_t *peer, const u8 *payload, int len)
     memcpy(&warp_time, payload + len - 4, sizeof(warp_time));
     bc_ship_warp(&peer->ship, (u8)to, warp_time);
     LOG_DEBUG("game", "slot=%d warps to %s", slot, bc_world_place_name(&g_world, (u8)to));
+}
+
+/* The place a new ship starts in. Players' are all in the first; captains start where
+ * people are, which with every map at once can be another. */
+static u8 place_of_create(const u8 *payload, int len)
+{
+    int at = 47;                                    /* the ship's name, then the region */
+    if (at < len) at += 1 + payload[at];
+    if (at >= len || at + 1 + payload[at] > len) return 0;
+    const int place = bc_world_place(&g_world, (const char *)payload + at + 1, payload[at]);
+    return place > 0 ? (u8)place : 0;
 }
 
 static void handle_collision_effect(int peer_slot, bc_peer_t *peer,
@@ -3561,6 +3625,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
                              (u8)peer_slot, team_id);
                 bc_ship_shuffle_clocks(&peer->ship);
                 bc_ship_place(&peer->ship, bhdr.pos_x, bhdr.pos_y, bhdr.pos_z);
+                peer->ship.place = place_of_create(payload, payload_len);
                 peer->class_index = cidx;
                 peer->has_ship = true;
                 peer->data_checksum_seen = 0;
@@ -3628,7 +3693,7 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         peer->not_the_game = payload_len > 2 && payload[2] == 'B';
         if (peer->state < PEER_IN_GAME) bc_shots_join(peer_slot);
         peer->state = PEER_IN_GAME;
-        g_dedi_listed = false;
+        if (!peer->captain) g_dedi_listed = false;
         if (first_join) bc_updates_player_ready(peer_slot, (payload[1] & 1) != 0);
         /* The others must know this player before the 0x17 below names them */
         if (peer->keepalive_len == 0) bc_learn_identity(peer_slot, NULL, 0);

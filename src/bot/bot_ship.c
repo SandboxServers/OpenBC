@@ -358,6 +358,12 @@ static f32 room_at(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, int
     return least;
 }
 
+bool bot_start_free(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, int count)
+{
+    return bc_vec3_dist(place, out_of_stations(place, reach, others, count)) <= 0.01f &&
+           room_at(place, reach, others, count) >= 0.0f;
+}
+
 bc_vec3_t bot_start_clear(bc_vec3_t start, f32 reach, const bot_obstacle_t *others,
                           int count)
 {
