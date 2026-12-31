@@ -3903,7 +3903,8 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         static bool clock_sent[BC_MAX_PLAYERS];
         if (first_join) clock_sent[peer_slot] = false;
         const bool clock = !bc_rotation_on() && !clock_sent[peer_slot];
-        const bool queued = send_mission_init(peer_slot, clock);
+        const bool queued = bc_script_mission_may_ask(peer_slot) &&
+                            send_mission_init(peer_slot, clock);
         if (queued && clock) clock_sent[peer_slot] = true;
         /* A clock once started runs on through a repeated "ready", which starts none. */
         bc_rotation_clock(peer_slot, clock_sent[peer_slot] && !bc_rotation_on());

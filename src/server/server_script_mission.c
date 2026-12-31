@@ -219,7 +219,9 @@ static ship *new_ship(int slot)
     s->species = cls->species_id;
     s->radius = cls->radius;
     snprintf(s->name, sizeof(s->name), "%s", p->name);
-    if (g_m.created_count < MANY_SHIPS) g_m.created[g_m.created_count++] = s->id;
+    int i = 0;                                      /* it may wait there already */
+    while (i < g_m.created_count && g_m.created[i] != s->id) i++;
+    if (i == g_m.created_count && i < MANY_SHIPS) g_m.created[g_m.created_count++] = s->id;
     return s;
 }
 
@@ -454,12 +456,11 @@ static py_val a_stream(py_vm *vm, stream *list, const py_type *type, const strea
 {
     const i32 no = g_m.made++;
     stream *b = &list[no % RING];
-    b->len = b->at = 0;
+    const int len = like ? like->len : 0;           /* it may be the one that is used again */
+    if (like) memmove(b->data, like->data, (size_t)len);
+    b->len = len;
+    b->at = 0;
     b->room = STREAM_ROOM;
-    if (like) {
-        memmove(b->data, like->data, (size_t)like->len);
-        b->len = like->len;
-    }
     b->no = no;
     return py_host_obj(vm, type, no, 0);
 }
@@ -548,7 +549,14 @@ static i32 long_at(const u8 *d) { return (i32)((u32)d[0] | (u32)d[1] << 8 | (u32
 static void has_score(i32 player, const i32 *kills, const i32 *deaths, const i32 *score)
 {
     const int slot = bc_player_slot_of(&g_player_ids, player);
-    if (slot <= 0 || slot >= BC_MAX_PLAYERS) return;
+    if (slot <= 0 || slot >= BC_MAX_PLAYERS) {      /* who has left stays on the list */
+        bc_gone_score_t *gone = bc_is_valid_player_id(player) ? &g_gone_scores[player] : NULL;
+        if (!gone || !gone->listed) return;
+        if (kills) gone->kills = *kills;
+        if (deaths) gone->deaths = *deaths;
+        if (score) gone->score = *score;
+        return;
+    }
     if (kills) g_peers.peers[slot].kills = g_player_kills[slot] = *kills;
     if (deaths) g_peers.peers[slot].deaths = g_player_deaths[slot] = *deaths;
     if (score) g_peers.peers[slot].score = g_player_scores[slot] = *score;
@@ -1067,15 +1075,6 @@ static void happens(const char *kind, event e)
 }
 static event about(i32 ship_id) { return (event){ .dest = ship_id, .message = -1 }; }
 
-/* A ship's making is an event that waits until the call that made it is over, and nobody
- * hears of the ship before it has its place. */
-static void after_a_call(void)
-{
-    for (int i = 0; i < g_m.created_count; i++) happens("ET_OBJECT_CREATED_NOTIFY", about(g_m.created[i]));
-    g_m.created_count = 0;
-    bc_server_ships_tell_new();
-}
-
 /* Whether a player may start the script once more now. */
 static bool may_ask(int slot)
 {
@@ -1092,6 +1091,24 @@ static bool may_ask(int slot)
     g_m.asks_said = true;
     return false;
 }
+
+/* A ship's making is an event that waits until the call that made it is over, and nobody
+ * hears of the ship before it has its place. A player's waits, too, until that player may
+ * start the script again; what happens to the ship meanwhile is told all the same. */
+static void after_a_call(void)
+{
+    int kept = 0;
+    for (int i = 0; i < g_m.created_count; i++) {
+        const i32 id = g_m.created[i];
+        const ship *s = ship_by_id(id);
+        if (!s) continue;                           /* gone again */
+        if (s->player && !may_ask(s->slot)) g_m.created[kept++] = id;
+        else happens("ET_OBJECT_CREATED_NOTIFY", about(id));
+    }
+    g_m.created_count = kept;
+    bc_server_ships_tell_new();
+}
+
 /* Whether this tick has time left for what comes as often as players like. */
 static bool has_time(void)
 {
@@ -1252,16 +1269,19 @@ void bc_script_mission_tick(void)
     for (int i = 0; i < MANY_SHIPS; i++) {
         ship *s = &g_m.ships[i];
         if (s->state != BURNING || s->burnt > g_game_time) continue;
-        happens("ET_OBJECT_DESTROYED", about(s->id));
-        s->state = FREE;
+        const i32 id = s->id;
+        happens("ET_OBJECT_DESTROYED", about(id));
+        if (s->state == BURNING && s->id == id) s->state = FREE;    /* or it is another's now */
     }
     after_a_call();
 }
 
+bool bc_script_mission_may_ask(int slot) { return !g_m.begun || may_ask(slot); }
+
 bool bc_script_mission_tell(int slot, int system, int player_limit, int time_limit, i32 end_time)
 {
     static const char SHARED[] = "Multiplayer.MissionMenusShared";
-    if (!g_m.begun || !may_ask(slot)) return false;
+    if (!g_m.begun) return false;
     set_in(SHARED, "g_iSystem", py_int(system));
     set_in(SHARED, "g_iPlayerLimit", py_int(player_limit));
     set_in(SHARED, "g_iTimeLimit", py_int(time_limit < 0 ? -1 : time_limit));
@@ -1292,7 +1312,7 @@ void bc_script_mission_left(i32 player)
 
 void bc_script_mission_ship(int slot)
 {
-    if (!g_m.begun || !may_ask(slot)) return;
+    if (!g_m.begun) return;
     if (!new_ship(slot)) LOG_WARN("script", "slot=%d: the mission's script cannot be told of this ship", slot);
     after_a_call();
 }

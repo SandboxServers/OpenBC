@@ -729,6 +729,25 @@ def test_a_ship_that_builds_on_another():
         assert not ship and "ship 3 Copycat: " + why in report, (why, report)
 
 
+def test_what_is_not_loaded_counts_for_nothing():
+    at = "ships/Hardpoints/copycathp.py"
+    heron = WRITTEN["ships/Hardpoints/HeronHP.py"]
+    base = ('Rock = App.ShipProperty_Create("Rock")\nRock.SetStationary(1)\n'
+            'App.g_kModelPropertyManager.RegisterLocalTemplate(Rock)\n')
+    parent = heron.replace("def LoadPropertySet", base + "def LoadPropertySet", 1)
+    assert parent != heron
+    parent += LOAD % "Rock"
+
+    def file_of(text):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, {**WRITTEN, "ships/Hardpoints/HeronHP.py": parent, at: text})
+            return mod_data.ship_file(Files(os.path.join(folder, "scripts")), "copycathp")
+    head = CHILD % ("HeronHP", "HeronHP")
+    alone, whole = file_of(head + LOAD % "Hull"), file_of(head + CALLS + LOAD % "Hull")
+    assert whole.stationary() and not alone.stationary()
+    assert whole.ammunition() and not alone.ammunition(), (whole.ammunition(), alone.ammunition())
+
+
 def test_a_slot_that_cannot_be_is_not_counted_up_to():
     at = "ships/Hardpoints/HeronHP.py"
     text = WRITTEN[at]

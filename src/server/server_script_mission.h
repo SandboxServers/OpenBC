@@ -24,7 +24,9 @@ void bc_script_mission_renew(void);
 void bc_script_mission_tick(void);
 
 /* What the rules are and how the round stands, to one player. Returns what
- * bc_queue_reliable() does for the first message. */
+ * bc_queue_reliable() does for the first message. With several maps it is said for each, so
+ * whoever answers a player's message asks once before the first whether it is to be answered. */
+bool bc_script_mission_may_ask(int slot);
 bool bc_script_mission_tell(int slot, int system, int player_limit, int time_limit, i32 end_time);
 
 /* A new game is only seconds old: a player's wish for another is not heard yet, since each
@@ -32,7 +34,8 @@ bool bc_script_mission_tell(int slot, int system, int player_limit, int time_lim
 bool bc_script_mission_rests(void);
 
 /* What has happened. A player's number is 0 for nobody, a ship is named by its slot. A
- * player who causes this more often than anybody can mean it is not heard each time. */
+ * player who causes this more often than anybody can mean it is not heard each time; of
+ * such a player's ship the script knows, but its making is told later. */
 void bc_script_mission_joined(i32 player);
 void bc_script_mission_left(i32 player);
 void bc_script_mission_ship(int slot);
