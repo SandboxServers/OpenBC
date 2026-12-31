@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import traceback
+import types
 import unittest
 import unittest.mock
 import urllib.error
@@ -2424,6 +2425,29 @@ class Public(unittest.TestCase):
         self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
         self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
 
+    def test_what_is_not_announced_yet_stays_at_home(self):
+        """Work that no one may hear of yet, by words of the private configuration: here and in what the page reads itself."""
+        runs = [{'run': 'r1', 'scene': 'harbour2 1', 'senders': [{'build': 'a'}]}, {'run': 'r2', 'scene': 'duel', 'senders': [{'build': 'b Harbour'}]},
+                {'run': 'r3', 'scene': 'duel', 'senders': [{'build': 'b'}, {'build': 'harbour'}]}, {'run': 'r4', 'scene': 'duel', 'senders': []}]
+        got = public.without({'runs': runs, 'last': 'harbour', 'harbour': 1, 'tally': {'whole': 4}}, ['harbou?r', 'pier [0-9]'])
+        self.assertEqual(got, {'runs': [{'run': 'r3', 'scene': 'duel', 'senders': [{'build': 'b'}]}, {'run': 'r4', 'scene': 'duel', 'senders': []}],
+                               'last': 'not shown here', 'tally': {'whole': 4}})
+        self.assertEqual(public.without({'a': 'harbour'}, []), {'a': 'harbour'})
+        self.assertNotIn('harbour', json.dumps(got))
+
+        board = types.SimpleNamespace(snapshot=lambda: dict(self.SNAP, flights={'recent': [{'name': 'x1-harbour'}, {'name': 'x2-duel'}]}),
+                                      history=types.SimpleNamespace(events=lambda n: [{'kind': 'code', 'text': 'Harbour merged'}]),
+                                      evidence=types.SimpleNamespace(data=None))
+        sender, state = public.Sender(board, {'command': [], 'hold': ['harbour']}), {}
+        frames = list(sender.frames(state))
+        self.assertEqual([f['kind'] for f in frames], ['hold', 'state'])        # the words come first
+        self.assertEqual((frames[1]['body']['flights']['recent'], frames[1]['body']['events']), ([{'name': 'x2-duel'}], []))
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
+        self.send(*frames)
+        self.of.own['battles'] = (1, {'at': 1, 'runs': [{'run': 'r1', 'scene': 'harbour2 1'}, {'run': 'r2', 'scene': 'duel'}]}, None)
+        self.assertEqual([r['run'] for r in self.of.state()['battles']['runs']], ['r2'])
+        self.assertEqual([self.of.listed(r) for r in ('r1', 'r2', 'r3')], [False, True, False])
+
     def test_the_names_in_a_map_are_words_too(self):
         """Whoever hands work in is a key in some maps, and may have used an address as a name."""
         snap = copy.deepcopy(self.SNAP)
@@ -2504,7 +2528,7 @@ class Public(unittest.TestCase):
             evidence = type('E', (), {'data': {'rows': {'A-1': {}}}, 'outline': staticmethod(lambda: {'goal': 'g'}), 'check': staticmethod(lambda k: {'id': k})})
             snapshot = staticmethod(lambda: Public.SNAP)
         sender, state = public.Sender(Board, {'command': []}), {}
-        self.assertEqual([f['kind'] for f in sender.frames(state)], ['state', 'evidence'])
+        self.assertEqual([f['kind'] for f in sender.frames(state)], ['hold', 'state', 'evidence'])
         self.assertEqual([f['kind'] for f in sender.frames(state)], ['state'])
 
 
