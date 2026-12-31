@@ -48,6 +48,11 @@ void bc_set_condition(int slot, int hp_index, f32 value);
  * strength and reach. Players' ships have none. */
 void bc_server_blast(int from_slot);
 
+/* A ship the server flies fires a pulse from this cannon (its object id) at the target,
+ * dir pointing to where the target will be: told to everybody and flown here. Says false
+ * if it has no such cannon. */
+bool bc_server_fire_pulse(int slot, i32 cannon_id, i32 target_id, bc_vec3_t dir);
+
 /* Queue systems too damaged to work for repair, and tell the clients. */
 /* Tell everyone what a repair tick finished or gave up on. */
 void bc_send_repair_events(int slot, const bc_repair_event_t *events, int count);
@@ -67,12 +72,11 @@ void bc_cloak_switches_shields(bc_ship_state_t *ship, const bc_ship_class_t *cls
  * old one is done. For the ships the server flies. */
 void bc_phaser_aim_at(int slot, i32 target_id);
 
-/* A ship the server flies fires a torpedo tube, or a cannon, by its place among the class's
- * systems: everybody is told, and the shot flies. The target's object number, 0 for none; aim
- * is a point in the target's own frame, way the cannon's direction in the world. Whether the
- * weapon is ready is the caller's to know. False: it is no such weapon. */
+/* A ship the server flies fires a torpedo tube, by its place among the class's systems:
+ * everybody is told, and the torpedo flies. The target's object number, 0 for none; aim is
+ * a point in the target's own frame. Whether the tube is ready is the caller's to know.
+ * False: it is no tube. */
 bool bc_ship_fires_torpedo(int slot, int part, i32 target_id, bc_vec3_t aim);
-bool bc_ship_fires_pulse(int slot, int part, i32 target_id, bc_vec3_t way);
 
 /* Tell everybody that its torpedo system, by its place, loads the kind in this slot. */
 void bc_ship_tells_torpedo_type(int slot, int system, u8 kind);

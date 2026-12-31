@@ -53,6 +53,12 @@ static const bot_target_t *ship_of(const bot_seen_t *seen, int count, const char
 {
     for (int i = 0; name[0] && i < count; i++)
         if (strcmp(seen[i].name, name) == 0) return &seen[i].ship;
+    /* An order's words have no spaces: "_" stands for one, as in the server's lab. */
+    for (int i = 0; name[0] && i < count; i++) {
+        const char *a = seen[i].name, *b = name;
+        while (*a && (*a == *b || (*a == ' ' && *b == '_'))) { a++; b++; }
+        if (!*a && !*b) return &seen[i].ship;
+    }
     return NULL;
 }
 

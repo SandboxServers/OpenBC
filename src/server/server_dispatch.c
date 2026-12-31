@@ -775,6 +775,7 @@ static struct {
     i32  object_id;
     int  count;                 /* positions in a row that were no number */
     f32  since;                 /* the first of them, or when the player was told */
+    f32  lost;                  /* the first of them: where the place went */
     bool told;
 } g_no_place[BC_MAX_PLAYERS];
 
@@ -2008,25 +2009,6 @@ void bc_ship_tells_torpedo_type(int slot, int system, u8 kind)
     if (len > 0) bc_send_to_all(msg, len, true);
 }
 
-bool bc_ship_fires_pulse(int slot, int part, i32 target_id, bc_vec3_t way)
-{
-    const bc_peer_t *peer = &g_peers.peers[slot];
-    if (part < 0 || part >= BC_MAX_SUBSYSTEMS) return false;
-    u8 msg[48];
-    bc_pulse_event_t ev;
-    int len = bc_build_pulse_fire(msg, sizeof(msg), peer->ship.subsys_obj_id[part], 0,
-                                  way.x, way.y, way.z, target_id != 0, target_id);
-    if (len <= 0) return false;
-    msg[len - (target_id ? 5 : 1)] |= 0x01;         /* it sounds, as each of the original's does */
-    if (!bc_parse_pulse_fire(msg, len, &ev) || !pulse_weapon(peer, ev.shooter_id)) return false;
-    const bc_fired_t shot = { .bolt = true, .sounds = true, .weapon = ev.shooter_id,
-                             .target = target_id, .at_ms = bc_ms_now() };
-    bc_shot_fired(slot, &shot, msg, len);
-    launch_pulse(slot, &ev);
-    bc_shot_over(msg, len);
-    return true;
-}
-
 static bool nearest_ship(int shooter_slot, u8 place, bc_vec3_t from, bc_vec3_t to,
                          i32 *out_id, bc_vec3_t *out_point);
 
@@ -2634,6 +2616,7 @@ static void lost_its_place(int slot, bool is_number)
         g_no_place[slot].object_id = peer->ship.object_id;
         g_no_place[slot].count = 0;
         g_no_place[slot].since = g_game_time;
+        g_no_place[slot].lost = g_game_time;
         g_no_place[slot].told = false;
     }
     g_no_place[slot].count++;
@@ -2654,7 +2637,7 @@ static void lost_its_place(int slot, bool is_number)
     /* Who was in a fight is beaten as by the usual rule, so this dodges no loss. A hit
      * long before the warp is no fight left: the warp's end loses the place by itself. */
     const bool hit = anybody_hit(slot) &&
-                     g_no_place[slot].since - g_last_hit_time[slot] <= NO_PLACE_FIGHT_SEC;
+                     g_no_place[slot].lost - g_last_hit_time[slot] <= NO_PLACE_FIGHT_SEC;
     LOG_WARN("game", "slot=%d %s: the ship is still nowhere and is taken (%s)", slot,
              peer_name(slot), hit ? "counts, it had just been hit" : "counts for nobody");
     g_uncounted_loss = !hit;
@@ -4491,6 +4474,28 @@ static void handle_packet(const bc_addr_t *from, u8 *data, int len)
         bc_remember_leaver(from, g_peers.peers[slot].connect_key);
         bc_handle_peer_disconnect(slot, false);
     }
+}
+
+bool bc_server_fire_pulse(int slot, i32 cannon_id, i32 target_id, bc_vec3_t dir)
+{
+    u8 msg[32];
+    bc_pulse_event_t ev;
+    /* The byte after the weapon is the firing player's number: none. */
+    const int len = bc_build_pulse_fire(msg, sizeof(msg), cannon_id, 0,
+                                        dir.x, dir.y, dir.z, true, target_id);
+    if (len <= 9) return false;
+    msg[9] |= 0x01;                     /* with its sound, as the original sends it */
+    if (!bc_parse_pulse_fire(msg, len, &ev)) return false;
+    const bc_subsystem_def_t *cannon = pulse_weapon(&g_peers.peers[slot], cannon_id);
+    if (!cannon || !bc_registry_find_projectile(&g_registry, cannon->projectile)) return false;
+
+    /* The way a player's shot goes: it counts for the games that are shown it. */
+    const bc_fired_t shot = { .bolt = true, .sounds = true, .weapon = cannon_id,
+                             .target = target_id, .at_ms = bc_ms_now() };
+    bc_shot_fired(slot, &shot, msg, len);
+    launch_pulse(slot, &ev);
+    bc_shot_over(msg, len);
+    return true;
 }
 
 void bc_server_blast(int from_slot)

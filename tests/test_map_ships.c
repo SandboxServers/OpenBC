@@ -9,6 +9,7 @@
 #include "openbc/ship_state.h"
 #include "openbc/world.h"
 #include "server_captains.h"
+#include "server_gunnery.h"
 #include "server_ships.h"
 
 #include <math.h>
@@ -387,6 +388,118 @@ TEST(the_blast_is_the_one_the_data_says)
     }
 }
 
+/* A station with disruptors fires them: a burst of three from a full cannon, then
+ * nothing until it has its charge again. */
+TEST(a_stations_cannons_fire_in_bursts)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *station = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 27);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = station->ship.object_id;
+    station->class_index = idx;
+    bc_ship_init(&station->ship, cls, idx, id, (u8)FIRST, 0);
+    bc_ship_assign_subsystem_ids(&station->ship, cls);
+    bc_ship_place(&station->ship, 0.0f, 0.0f, 0.0f);
+    bc_ship_place(&target->ship, 0.0f, 100.0f, 0.0f);
+    int cannons = 0;
+    for (int i = 0; i < cls->subsystem_count; i++)
+        cannons += !strcmp(cls->subsystems[i].type, "pulse_weapon");
+    ASSERT_EQ_INT(6, cannons);
+    forget();
+    g_named_shots_after = 1000;                             /* shots are counted */
+
+    bc_gunnery_t guns = {0};
+    bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+    bc_gunnery_tick(&guns, FIRST, 0.1f);                    /* one step: a shot each */
+    const int bear = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
+    ASSERT(bear > 0 && bear < cannons);                     /* not all bear */
+    for (int i = 1; i < 14; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(3 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+    ASSERT_EQ_INT(3 * bear, g_torpedoes.count);
+    /* 3.5 - 3 shots, at 0.27 a second: the fourth is due two seconds in, without the
+     * 3.0 that the first one needed. The test's charge is given by hand. */
+    for (int i = 0; i < cannons; i++) guns.cool[i] = 0.0f;
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) station->ship.phaser_charge[i] = 1.0f;
+    for (int i = 0; i < 4; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+
+    /* They count as a player's shots do: past the mark, who isn't concerned gets them
+     * by name. Who joins now is told of every pulse on its way. */
+    g_named_shots_after = 1;
+    bc_ship_place(&g_peers.peers[2].ship, 0.0f, -400.0f, 0.0f);
+    for (int i = 0; i < cannons; i++) guns.cool[i] = 0.0f;
+    for (int i = 0; i < BC_MAX_PHASER_BANKS; i++) station->ship.phaser_charge[i] = 1.0f;
+    for (int i = 0; i < 4; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    g_named_shots_after = -1;
+    ASSERT_EQ_INT(4 * bear, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+    ASSERT_EQ_INT(bear, waits(2, BC_OP_OBJ_CREATE, 0, NULL));
+    ASSERT_EQ_INT(5 * bear, waits(1, BC_OP_PULSE_FIRE, 0, NULL));   /* aimed at this one */
+    forget();
+    bc_send_late_join_state(3, false);
+    int flying = 0;
+    for (const bc_reliable_entry_t *e = g_peers.peers[3].reliable_out.first; e; e = e->next) {
+        i32 class_id;
+        memcpy(&class_id, e->data + 7, 4);
+        flying += e->data[5] == BC_OP_OBJ_CREATE && class_id == 0x8009;
+    }
+    ASSERT_EQ_INT(5 * bear, flying);
+}
+
+/* Far off, still within a disruptor pulse's ten seconds; and no cannon of a system that
+ * is down fires. */
+TEST(a_stations_cannons_reach_as_far_as_their_pulse_lives)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *station = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 27);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = station->ship.object_id;
+    station->class_index = idx;
+    bc_ship_init(&station->ship, cls, idx, id, (u8)FIRST, 0);
+    bc_ship_assign_subsystem_ids(&station->ship, cls);
+    bc_ship_place(&station->ship, 0.0f, 0.0f, 0.0f);
+    bc_ship_place(&target->ship, 0.0f, 380.0f, 0.0f);
+    forget();
+    bc_gunnery_t guns = {0};
+    bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+    bc_gunnery_tick(&guns, FIRST, 0.1f);
+    const int fired = waits(2, BC_OP_PULSE_FIRE, 0, NULL);
+    ASSERT(fired > 0);
+    for (int i = 0; i < cls->subsystem_count; i++)
+        if (!strcmp(cls->subsystems[i].type, "pulse_weapon") &&
+            cls->subsystems[i].parent_idx >= 0)
+            station->ship.subsystem_hp[cls->subsystems[i].parent_idx] = 0.0f;
+    for (int i = 0; i < 8; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+    ASSERT_EQ_INT(fired, waits(2, BC_OP_PULSE_FIRE, 0, NULL));
+}
+
+/* One whose script aims it has its cannons fired by that script: the list of its beams
+ * fires none, or each would fire twice. */
+TEST(a_list_a_script_aims_fires_no_cannon)
+{
+    ASSERT(two_players(""));
+    bc_peer_t *hunter = &g_peers.peers[FIRST], *target = &g_peers.peers[1];
+    const int idx = bc_registry_find_ship_index(&g_registry, 7);     /* beams and cannons */
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_registry, idx);
+    const i32 id = hunter->ship.object_id;
+    hunter->class_index = idx;
+    bc_ship_place(&target->ship, 0.0f, 100.0f, 0.0f);
+    for (int aimed = 0; aimed < 2; aimed++) {
+        bc_gunnery_t guns = {0};
+        bc_ship_init(&hunter->ship, cls, idx, id, (u8)FIRST, 0);        /* with a full charge */
+        bc_ship_assign_subsystem_ids(&hunter->ship, cls);
+        bc_ship_place(&hunter->ship, 0.0f, 0.0f, 0.0f);
+        forget();
+        if (aimed) bc_gunnery_aim(&guns, FIRST, target->ship.object_id, (bc_vec3_t){ 0.0f, 0.0f, 0.0f });
+        else bc_gunnery_add(&guns, FIRST, target->ship.object_id);
+        ASSERT_EQ_INT(1, waits(2, BC_OP_START_FIRING, 0, NULL));
+        for (int i = 0; i < 8; i++) bc_gunnery_tick(&guns, FIRST, 0.1f);
+        ASSERT_EQ_INT(target->ship.object_id, hunter->ship.phaser_target_id);
+        ASSERT((waits(2, BC_OP_PULSE_FIRE, 0, NULL) > 0) == !aimed);
+    }
+}
+
 /* Whom the ship in this slot was told to fire at: the target of the last such message. */
 static int fires_at(int slot, i32 *target)
 {
@@ -580,6 +693,9 @@ TEST_MAIN_BEGIN()
     RUN(the_round_ends_when_one_that_ends_it_has_burned_out);
     RUN(one_that_has_burned_out_hurts_who_is_near);
     RUN(the_blast_is_the_one_the_data_says);
+    RUN(a_stations_cannons_fire_in_bursts);
+    RUN(a_stations_cannons_reach_as_far_as_their_pulse_lives);
+    RUN(a_list_a_script_aims_fires_no_cannon);
     RUN(it_fires_on_whom_the_map_says);
     RUN(a_players_own_copy_is_dropped_and_told_to_nobody);
     RUN(no_client_speaks_for_them);
