@@ -99,8 +99,8 @@ class Board:
         sessions, farm = self.by_name['sessions'].data, self.by_name['farm'].data
         if sessions is None or not self.by_name['recordings'].at:
             raise NotYet()
-        live = {m['name']: ((m.get('campaign') or {}).get('live') or {}).get('build')
-                for m in (farm or {}).get('machines', [])}
+        live = {m['name']: (m.get('campaign') or {}).get('live') or {} for m in (farm or {}).get('machines', [])}
+        live = {name: s.get('build') for name, s in live.items() if flights.server_of({'live': s}) != 'original'}
         jobs = (flights.read_json(os.path.join(self.config.farm, 'status.json')) if self.config.farm else None) or {}
         return self.builds.look(sessions, self.flights.ends, jobs, live)
 
