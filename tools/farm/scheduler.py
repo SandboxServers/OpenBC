@@ -532,6 +532,9 @@ class Farm(lane.SchedulerLane):
         job = record["job"]
         if job["runner"] == "check" and not self.machines.get(worker, {}).get("checks"):
             return "it flies no client checks"
+        if job["runner"] == "check" and job.get("draw") \
+                and not self.machines.get(worker, {}).get("drawn checks"):
+            return "its code flies no drawn client checks"
         if record.get("third") and not self.machines.get(worker, {}).get("third"):
             return "it cannot seat a third client"
         fields = self.machines.get(worker, {}).get("fields")    # unsaid until it asks again
@@ -628,7 +631,7 @@ class Farm(lane.SchedulerLane):
                 or wire.kind_of(record["job"]) not in kinds
                 or (record.get("third") and not self.machines.get(worker, {}).get("third"))
                 or (record["job"]["runner"] == "check"
-                    and not self.machines.get(worker, {}).get("checks"))
+                    and not self.takes_check(worker, record["job"]))
                 or (fields and wire.for_worker(record["job"], fields) is None)
                 or not self.holds(worker, record["job"])
                 or not self.may_take(worker, record)
@@ -733,7 +736,8 @@ class Farm(lane.SchedulerLane):
     def disk_short(self, worker, job):
         """Why this machine's disk cannot take the flight's recording beside those of what
         it flies now, None if it can or has not said what is free."""
-        free = (self.machines.get(worker, {}).get("info") or {}).get("disk free gb")
+        info = self.machines.get(worker, {}).get("info") or {}
+        free = info.get("lab free gb", info.get("disk free gb"))     # where it records
         if not isinstance(free, (int, float)):
             return None
         need = self.recording_size(job) + sum(
@@ -814,6 +818,11 @@ class Farm(lane.SchedulerLane):
                 os.remove(path)
         self.alarm = why
 
+    def takes_check(self, worker, job):
+        """Whether a worker's code flies this client check: older code refuses a drawn one."""
+        machine = self.machines.get(worker, {})
+        return bool(machine.get("checks") and (not job.get("draw") or machine.get("drawn checks")))
+
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
         now = now or time.time()
@@ -826,6 +835,7 @@ class Farm(lane.SchedulerLane):
             machine["mods"] = [x for x in mods[:20] if isinstance(x, str) and wire.MOD.fullmatch(x)] \
                 if isinstance(mods, list) else []
             machine["checks"] = said.get("checks") is True   # it flies the client checks
+            machine["drawn checks"] = said.get("drawn checks") is True
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             machine["fields"] = said.get("fields") or FIRST_FIELDS
             # What it flies and what it has flown and not yet handed over.
