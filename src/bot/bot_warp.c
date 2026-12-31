@@ -28,11 +28,12 @@ int bot_warp_choose(const bot_crowd_t *crowd, int places, int roll)
 }
 
 /* The original's scripts: a map's places are modules of its folder, "Albirea1" of
- * "Albirea", and the maps made for multiplayer have the folder's name themselves. */
+ * "Albirea", and the maps made for multiplayer have the folder's name themselves. So
+ * has Starbase12, a system of the single-player game. */
 static int folder_len(const char *region)
 {
     int n = (int)strlen(region);
-    if (strncmp(region, "Multi", 5) == 0) return n;
+    if (strncmp(region, "Multi", 5) == 0 || strcmp(region, "Starbase12") == 0) return n;
     while (n > 0 && region[n - 1] >= '0' && region[n - 1] <= '9') n--;
     return n;
 }

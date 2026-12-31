@@ -1433,3 +1433,26 @@ The other thing is an old fault of the original. If you play in a window and lea
 > The stations were flown with original games: joining, leaving, coming back, blowing them up and starting a new round, twice each. The campaign was the same afterwards, docking included. We haven't compared how these stations take fire with the original's server. The computer captains don't fly there.
 
 > Also in: the tool that reads mods now works out the right spots on stations and a few very large ships too. An owner who serves such a mod should make its data once more. And the 82nd of our 347 checks is closed: with the shields down, phasers hurt the hull and everything in reach at every power level, as on the original. At medium and full power, ours may take a little more.
+
+## pr 289 | merged | 2026-12-31T16:30Z | They've found the trigger
+= The attackers in Wave Defense, from the Remastered mod, now shoot on our server. Experimental, and off unless the owner turns scripts on. And our file for players now always cures the window that stops when you leave.
+
+This morning they came to attack our starbase and sat there. By noon they could fly, and scared everybody for a second or two. We promised that next they'd get to shoot.
+
+They do. They pick somebody, aim, and let go with phasers, cannons and torpedoes, whatever their ship has. They reload. They go for the starbase, and they go for you. When the script tells them to stop, they stop.
+
+It took a second try. In the first three flights they fired at the starbase and never once at a player. The part that picks a target had chosen somebody, and the part that pulls the trigger hadn't been told. Even invasions have trouble with internal communication.
+
+Then there's ramming, for those who consider it a tactic. When two Sovereigns from the mod met head-on, two neighbouring phasers were always both gone on our server. On the original, one of them often lives. We'd measured the place of the hit a tiny bit too close to the middle of the ship, by 0.8 percent, and that was enough to take the second one along. Now one survives in 13 of 32 ships. On the original it's 16 of 30, and before the repair it was none of 30.
+
+And the console that waits for you when you leave a server in a window: the cure is now in every copy of our file, whatever else the host has switched on. So if you have an older copy, your game asks you once more. Take the new one, then restart your game once.
+
+> Do they hurt as much as on the original? We can't say yet. With one armed attacker close by, players lost shields or hull in 29 of 80 short stretches on ours, and in 28 of 104 on the original's. That shows no difference, but it doesn't prove there's none: the mod draws its attackers by lot, so no two flights are alike. The flights were flown by our test pilot with original games. People haven't tried it.
+
+> Two readers and the review went through the shooting and the tool that reads mods before it went in, and found 18 faults. All are mended, each with a test.
+
+> If a server can't do without our file, whoever says no to the new copy can't stay.
+
+> The repair to ramming changes the aim points in every fight, also without mods. Ordinary fights of the plain game came out the same with it and without it.
+
+> Also in: somebody joins while a ship is fading out or coming back, three flights on each server, and the newcomer sees the same on both. And thirteen checks on single kinds of messages were flown again.
