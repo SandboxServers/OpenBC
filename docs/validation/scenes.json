@@ -414,6 +414,23 @@
       {"do": "host hull Starbase 100", "watch": 60, "answer": "done", "look": "hurt lost scores messages round", "events": []}
     ]
   }],
+  "wavebase": [{
+    "version": 1,
+    "about": "Wave Defense of BC Remastered to its end: a player shoots the starbase down, the round ends, and the next begins with a new starbase and the first wave. For games with that mod only. Not graded.",
+    "setup": {"mission": "Mission6", "map": 3, "Alpha": {"apart": 10, "ship": 17, "team": 1}, "Beta": {"apart": 10, "ship": 17, "team": 1}, "limits": {}},
+    "players": ["Alpha"],
+    "tolerance": {},
+    "tolerance_from": "Nothing is measured.",
+    "steps": [
+      {"do": "do hold", "watch": 25, "answer": "ordered", "look": "gear lost scores players messages", "events": []},
+      {"do": "join Beta", "watch": 15, "answer": "joined", "look": "gear lost scores players", "events": ["Beta here"]},
+      {"do": "host hull Starbase 300", "watch": 3, "answer": "done", "look": "hurt lost", "events": []},
+      {"do": "beside Starbase 0 -80 0", "watch": 4, "answer": "done", "look": "lost", "events": []},
+      {"do": "do attack Starbase", "watch": 40, "answer": "ordered", "look": "hurt lost scores messages round", "events": []},
+      {"do": "do hold", "watch": 20, "answer": "ordered", "look": "lost scores messages round", "events": []},
+      {"do": "restart", "watch": 50, "answer": "sent", "look": "gear lost scores messages round", "events": ["round on"]}
+    ]
+  }],
   "outpostwhole": [{
     "version": 2,
     "about": "As version 1, but 20 s between leaving and coming back: the original turns a lab game away before that. The outpost of the map Vesuvi is shot at, seen by one who joins late and by one who comes back, destroyed, and looked for after a new round. Each game is to see one outpost, with the same hull. For games with BC Remastered only. Not graded.",
