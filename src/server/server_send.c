@@ -275,7 +275,11 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
             memcpy(msg + POS + 4, &ship->pos.y, 4);
             memcpy(msg + POS + 8, &ship->pos.z, 4);
             memcpy(msg + TURN, turn, sizeof(turn));
-            if (ship->speed > 0.0f) {
+            if (ship->fly_left > 0.0f) {
+                /* Said to be moving, a new ship is run on from the game's time zero:
+                 * thousands of units out. The updates that follow fly it in. */
+                memset(msg + SPEED, 0, 4);
+            } else if (ship->speed > 0.0f) {
                 msg[HEADING] = (u8)(i8)(ship->fwd.x * 127.0f);
                 msg[HEADING + 1] = (u8)(i8)(ship->fwd.y * 127.0f);
                 msg[HEADING + 2] = (u8)(i8)(ship->fwd.z * 127.0f);

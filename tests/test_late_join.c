@@ -188,6 +188,13 @@ TEST(a_warp_takes_the_ship_to_another_place)
     ASSERT(p->ship.pos.x == exit.x);
     ASSERT(p->ship.pos.y < exit.y - 600.0f);
     ASSERT(p->ship.speed > 300.0f);
+    /* A newcomer is not told that speed: its game would run the ship far on. */
+    bc_reliable_clear(heard);
+    bc_send_ship_as_it_is(2, 1);
+    ASSERT(heard->first != NULL);
+    f32 said_speed;
+    memcpy(&said_speed, heard->first->data + 5 + 43, 4);    /* header, then the speed */
+    ASSERT(said_speed == 0.0f);
     ASSERT(bc_world_step(1, 1.0f));
     ASSERT(p->ship.pos.y > exit.y - 400.0f && p->ship.pos.y < exit.y - 300.0f);
     ASSERT(bc_world_step(1, 2.0f));
