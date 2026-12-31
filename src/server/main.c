@@ -1612,7 +1612,7 @@ int main(int argc, char **argv)
 
                     if (!p->has_ship) {
                         bc_ship_follow_tick(&p->ship, cls, 0.0f, dt);
-                        bc_ship_dying_tick(&p->ship, cls, dt);
+                        bc_wreck_burn_tick(i, cls, dt);
                     }
                     if (!p->has_ship || !p->ship.alive) continue;
 

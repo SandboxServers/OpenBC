@@ -1154,6 +1154,36 @@ f32 bc_combat_apply_collision(bc_ship_state_t *target,
     return strength;
 }
 
+bool bc_combat_apply_blast(bc_ship_state_t *target, const bc_ship_class_t *cls,
+                           f32 damage, f32 radius, bc_vec3_t from)
+{
+    /* The original passes over the dying as well as the dead. */
+    if (!target->alive || radius <= 0.0f) return false;
+    damage *= 1.0f - bc_vec3_dist(target->pos, from) / radius;
+    if (damage <= 0.0f) return false;
+
+    if (shields_up(target, cls)) {
+        const f32 share = damage / BC_MAX_SHIELD_FACINGS;
+        for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++) {
+            const f32 taken = fminf(share, target->shield_hp[i]);
+            target->shield_hp[i] -= taken;
+            damage -= taken;
+        }
+        /* Six sixths need not add up to the whole. */
+        if (damage <= 1.0f) return false;
+    }
+
+    /* The blast's own radius: a ship's damage radius multiplier is for weapon hits. */
+    const bc_vec3_t at = world_to_ship(target, bc_vec3_sub(from, target->pos));
+    const int hull = bc_ship_hull_index(cls);
+    for (int i = 0; i < BC_MAX_SUBSYSTEMS; i++)
+        if (i != hull && target->subsystem_hp[i] > 0.0f && in_reach(cls, i, at, radius, 1.0f))
+            lose_health(&target->subsystem_hp[i], damage);
+    bc_ship_set_hull_hp(target, cls, fmaxf(target->hull_hp - damage, 0.0f));
+    bc_combat_check_lost(target, cls);
+    return true;
+}
+
 /* Path 1 — Direct collision (multi-contact, fractional).
  * Output: 0.1 to 0.5 (fraction of radius). */
 f32 bc_combat_collision_damage_path1(f32 collision_energy, f32 ship_mass,

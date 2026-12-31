@@ -1643,6 +1643,55 @@ TEST(no_collision_reaches_into_another_place)
     one_ship();
 }
 
+/* Mission5's starbase, burning 100 ahead of a ship: when it has burned down its blast
+ * takes from each shield, or from the hull and systems of a ship with shields down. */
+TEST(the_starbases_blast_goes_out_when_it_has_burned_down)
+{
+    for (int down = 0; down < 2; down++) {
+        ASSERT(two_galaxys() != NULL);
+        const int species = bc_registry_find_ship_index(&g_registry, 30);
+        const bc_ship_class_t *base = bc_registry_get_ship(&g_registry, species);
+        ASSERT(base != NULL && base->server_only);
+        bc_peer_t *wreck = &g_peers.peers[2];
+        bc_ship_state_t *s = &g_peers.peers[1].ship;
+        const bc_ship_class_t *cls =
+            bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index);
+        wreck->has_ship = false;
+        wreck->class_index = species;
+        bc_ship_place(&wreck->ship, 0.0f, 250.0f, 0.0f);
+        wreck->ship.dying_time = 1.0f;
+        if (down) s->subsys_enabled[0] = false;
+        for (int i = 0; down && i < cls->ser_list.count; i++) {
+            const int hp = cls->ser_list.entries[i].hp_index;
+            if (hp < cls->subsystem_count && strcmp(cls->subsystems[hp].type, "shield") == 0)
+                s->subsys_enabled[i] = false;
+        }
+        const f32 hull = s->hull_hp, shield = s->shield_hp[0];
+
+        bc_wreck_burn_tick(2, base, 0.5f);
+        ASSERT(s->hull_hp == hull && s->shield_hp[0] == shield);
+        bc_wreck_burn_tick(2, base, 0.6f);
+        /* 22000 at the centre, 250 of 362 out: some 6800. */
+        if (down) {
+            ASSERT(s->hull_hp < hull - 6000.0f || !s->alive);
+        } else {
+            ASSERT(s->hull_hp == hull);
+            for (int i = 0; i < BC_MAX_SHIELD_FACINGS; i++)
+                ASSERT(s->shield_hp[i] < cls->shield_hp[i] - 1000.0f);
+        }
+        const f32 after = s->shield_hp[0];
+        bc_wreck_burn_tick(2, base, 1.0f);      /* once */
+        ASSERT(s->shield_hp[0] == after);
+    }
+    /* Twice its radius out, and in another place, nothing. */
+    ASSERT(two_galaxys() != NULL);
+    bc_ship_state_t *s = &g_peers.peers[1].ship;
+    const bc_ship_class_t *cls =
+        bc_registry_get_ship(&g_registry, g_peers.peers[1].class_index);
+    ASSERT(!bc_combat_apply_blast(s, cls, 22000.0f, 362.0f, (bc_vec3_t){ 0, 363.0f, 0 }));
+    one_ship();
+}
+
 /* A game that ignores being put out must not go on hurting others until it is gone. */
 TEST(a_player_put_out_holds_no_beams)
 {
@@ -4344,6 +4393,7 @@ TEST_MAIN_BEGIN()
     RUN(no_beam_reaches_into_another_place);
     RUN(no_torpedo_meets_a_ship_in_another_place);
     RUN(no_collision_reaches_into_another_place);
+    RUN(the_starbases_blast_goes_out_when_it_has_burned_down);
     RUN(the_starbase_fires_on_attackers);
     RUN(a_client_cannot_touch_the_starbase);
     RUN(the_starbase_has_no_seat_to_take);

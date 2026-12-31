@@ -308,6 +308,13 @@ f32 bc_combat_apply_collision(bc_ship_state_t *target,
                               f32 collision_force,
                               const bc_vec3_t *local_points, int point_count);
 
+/* The blast of a ship that has burned out at from, as the original's
+ * DamageableObject::ApplySplashDamage: damage falls off in a straight line to nothing
+ * at radius, each of the six shields that is on takes up to a sixth, and what is left
+ * hits the hull and every system within reach in full. True if anything got through. */
+bool bc_combat_apply_blast(bc_ship_state_t *target, const bc_ship_class_t *cls,
+                           f32 damage, f32 radius, bc_vec3_t from);
+
 /* Path 1 — Direct collision: raw * 0.1 + 0.1, cap 0.5 (fractional). */
 f32 bc_combat_collision_damage_path1(f32 collision_energy, f32 ship_mass,
                                       int contact_count);

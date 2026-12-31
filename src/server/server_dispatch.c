@@ -2373,6 +2373,44 @@ static bool apply_collision_to_ship(int victim_slot, f32 force,
     return true;
 }
 
+/* The blast of a ship that has burned down. In stock multiplayer only the starbase has
+ * one: only ships made by loadspacehelper.CreateShip are given splash damage, a tenth
+ * of the hull out to twice the radius, and players' ships are not made so. */
+static void blast(int from_slot, const bc_ship_class_t *from_cls)
+{
+    const bc_ship_state_t *from = &g_peers.peers[from_slot].ship;
+    for (int slot = 1; slot < BC_SHIP_SLOTS; slot++) {
+        bc_peer_t *victim = &g_peers.peers[slot];
+        if (slot == from_slot || !victim->has_ship || !victim->ship.alive ||
+            !bc_same_place(from, &victim->ship)) continue;
+        const bc_ship_class_t *cls =
+            bc_registry_get_ship(&g_registry, victim->class_index);
+        if (!cls) continue;
+
+        f32 hp_snap[BC_MAX_SUBSYSTEMS];
+        memcpy(hp_snap, victim->ship.subsystem_hp, sizeof(hp_snap));
+        if (!bc_combat_apply_blast(&victim->ship, cls, from_cls->hull_hp * 0.1f,
+                                   from_cls->radius * 2.0f, from->pos))
+            continue;
+        LOG_INFO("combat", "%s is caught in the blast (hull=%.1f)",
+                 peer_name(slot), victim->ship.hull_hp);
+        if (victim->ship.alive) {
+            generate_damage_events(slot, hp_snap, cls);
+            continue;
+        }
+        lose_ship(slot, cls, hp_snap, -1, 0, "blast");
+        LOG_INFO("combat", "%s destroyed by the blast", peer_name(slot));
+    }
+}
+
+void bc_wreck_burn_tick(int slot, const bc_ship_class_t *cls, f32 dt)
+{
+    bc_ship_state_t *ship = &g_peers.peers[slot].ship;
+    if (ship->dying_time <= 0.0f) return;
+    bc_ship_dying_tick(ship, cls, dt);
+    if (ship->dying_time <= 0.0f && cls->server_only) blast(slot, cls);
+}
+
 /* The hull goes, and with it the ship, to nobody: by its own player's wish, or because
  * the player has left. The rest goes as with any lost ship. */
 static void scuttle(int slot)

@@ -44,6 +44,10 @@ void bc_queue_repairs(int slot);
 /* Say what a wreck's repair list gets when its explosion ends. Every simulation tick. */
 void bc_wrecks_burn_out(f32 dt);
 
+/* Burn the wreck in this seat for dt seconds. The starbase's blast goes out when it has
+ * burned down. */
+void bc_wreck_burn_tick(int slot, const bc_ship_class_t *cls, f32 dt);
+
 /* Do dt worth of damage with the phasers a ship holds on its target, if any.
  * Called from the main loop's simulation tick: beams advance every frame. */
 void bc_phaser_hold_step(int shooter_slot, f32 dt);
