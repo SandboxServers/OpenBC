@@ -1323,3 +1323,52 @@ Next, the attackers learn to fly and fire. Then we'll need those shields.
 > Two repairs came along, and they help without any mod too. If you join in the two seconds while another ship is arriving from warp, you now see it in the right place. Before, it was thrown thousands of units out and came to rest about 300 off. Six flights out of six were right after the change. And no ship is announced any more to a game that hasn't been told its mission yet, because the game's script would stop on that.
 
 > From the library (#281): the guides now cover both the crash and the clock part of our script for players. They also say that joining by address always goes to port 22101, which we read in the game's own code. And 17 checks on single kinds of messages were flown again on a newer version and read by a second reader.
+
+## pr 282 | merged | 2026-12-31T09:50Z | Mind the starbase
+= When a station blows up, it now hurts the ships near it, as on the original. And if you join while somebody is in warp, their ship has its name when it arrives.
+
+A starbase is a very large thing with a very large reactor. When one goes, you want to be somewhere else.
+
+On our server, you could be right beside it. The station went up, and your shields didn't notice. We flew the same thing on the original's server, and there they noticed very much. The blast reaches out to twice the station's radius, and the closer you are, the more it takes. Shields first, if they're up. If they're down, your hull gets all of it.
+
+Now both servers agree. With Starbase 12 at 230 units, each side of the shields lost between 1,330 and 1,338 points, on theirs and on ours. At 450 units it's just a nice view, on both.
+
+You won't meet this on the original's own maps, because none of them has such a station. The starbase you attack or defend in the team mission is another matter: when it falls, the round is over, and there's no blast. This is for maps and mods that bring stations of their own.
+
+The other repair is about names. Join on the original while somebody is in warp, and your game hears of their ship at once. Then it arrives, and it's called "None" for as long as it flies. We tell you a moment later, when the ship comes out of warp, name and all. You couldn't have seen it before that anyway. Six flights out of six showed the right name in the right place.
+
+> Dropping your shields beside a dying starbase is a bad idea on both servers: at 230 units, about a third of the hull is left. But in 2 of 8 flights on the original, the shields took the blast although they'd been switched off. We don't know why.
+
+> The stations were put there for the flights, on both servers. They don't fire back yet, and only two kinds have been blown up so far. One last change to the names, for a seat that somebody else takes, is covered by a test but hasn't been flown.
+
+## pr 283 | merged | 2026-12-31T10:03Z | Lost, not beaten
+= If your own game loses your ship at the end of a warp, that's a death only if somebody had hit you in the 30 seconds before.
+
+We've told you about the ship that isn't anywhere: now and then, your game comes out of warp and no longer knows where it put you. It's a fault of the original. Our server tells you what to do, and gives you a new ship if yours is still nowhere after 20 seconds.
+
+But it was a harsh judge. One scratch from half an hour ago, and losing your ship to a navigation error went down as a defeat. That's not how anyone would tell the story in the bar afterwards.
+
+Now only a hit in the last 30 seconds counts. If you were in a fight, it's still a loss, so nobody gets out of a kill by jumping to warp. If you weren't, it costs you nothing.
+
+> We counted how often it happens: in 6 of 171 warps, in three runs of 70 minutes with original games on our server. Under the old rule, all six were deaths. Under the new one, three would be. The new rule has a test, but it hasn't been flown yet.
+
+> We still don't know why it happens as often as that. One suspect was the clock of a server that has been running for too long, so we flew warps with it set to ten minutes, five hours and a whole day. The ship got lost once in 104 warps, never in 104, and never in 184. So a high clock alone doesn't do it. What else changes on a server that really has run for a day, these flights can't say. We're still looking.
+
+## pr 285 286 | merged | 2026-12-31T11:21Z | They've found the engines
+= The attackers in Wave Defense, from the Remastered mod, now fly on our server as they do on the original's. They still don't fire, so it still isn't ready to play. Experimental, and off unless the owner turns scripts on.
+
+This morning's log told of the politest invasion in the history of the quadrant: ships that came to attack our starbase, and then sat there. Well. They've moved.
+
+They appear, wait a moment, pick a target and come at you. They turn, they brake, they steer around whatever is in the way. For a second or two it's properly frightening. Then they reach you, and nothing happens, because nobody has told them about the weapons yet.
+
+How to fly isn't something we made up for them. The mod's script gives its ships their orders, and our server now carries those out. We held the result against the same mission on the original's server, with original games watching on both. The attackers wait equally long, 12.6 to 14 seconds. They come at the same speed, 75. Near the players, the ships we could match up cruise within 2 percent of the original's speed.
+
+Next, they get to shoot. At the starbase, and at you.
+
+> The first try was a little too fast near the players. The reason is a lovely piece of engineering: on the original, a tractor beam that isn't doing anything still keeps its share of the ship's power, and wastes it. Ours had handed that share to the engines. Now we waste it too.
+
+> With the mod's real script, all 21 waves run through in our own tests without a script error, in 13 tries out of 13. No game took part in those: a test program shoots the attackers down. The flights with original games were flown by our test pilot. People haven't tried it.
+
+> A new round that starts in the middle of a wave begins cleanly on our server. On the original's, attackers left over from the last round kept the first wave from coming, and the host stood still. We've now seen that twice, in two tries.
+
+> A correction from the next watch (#286): that sounded more finished than it was. A second reader went through the attackers' flight only after it was in, and found nine faults. Seven are mended. One of them would have left a server without room for new orders after some rounds. The other two turned out to be the game's own ways, so they stay. Each repair has a test, but nothing has been flown with them yet.

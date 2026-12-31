@@ -28,13 +28,34 @@ void bc_lab_orders_start(const char *path)
         LOG_WARN("lab", "lab orders are read from %s: they change ships' health and end rounds", path);
 }
 
+/* A name in an order has no spaces: "_" there stands for one. */
+static bool is_called(const char *name, const char *word)
+{
+    for (; *name && *word; name++, word++)
+        if (*name != *word && !(*name == ' ' && *word == '_')) return false;
+    return !*name && !*word;
+}
+
 /* The player or starbase of this name who has a ship that lives, or -1. */
 static int slot_of(const char *name)
 {
+    int like = -1;                          /* "A_B" is that one first, then "A B" */
     for (int i = 0; i < bc_ship_slots(); i++) {         /* the starbase sits past the players */
         const bc_peer_t *p = &g_peers.peers[i];
-        if (p->has_ship && p->ship.alive && strcmp(p->name, name) == 0) return i;
+        if (!p->has_ship || !p->ship.alive) continue;
+        if (strcmp(p->name, name) == 0) return i;
+        if (like < 0 && is_called(p->name, name)) like = i;
     }
+    return like;
+}
+
+/* The system this part belongs to, or -1. */
+static int system_of_part(const bc_ship_class_t *cls, int part)
+{
+    for (int e = 0; e < cls->ser_list.count; e++)
+        for (int c = 0; c < cls->ser_list.entries[e].child_count; c++)
+            if (cls->ser_list.entries[e].child_hp_index[c] == part)
+                return cls->ser_list.entries[e].hp_index;
     return -1;
 }
 
@@ -83,9 +104,12 @@ static bool do_order(const char *words)
         bc_registry_get_ship(&g_registry, g_peers.peers[slot].class_index);
     if (!cls) return false;
     int part = hull ? bc_ship_hull_index(cls) : -1;
+    /* "system_of_PART" is the system the part belongs to, which has no name here. */
+    const bool group = !hull && strncmp(system, "system_of_", 10) == 0;
+    const char *wanted = group ? system + 10 : system;
     for (int i = 0; !hull && i < BC_MAX_SUBSYSTEMS && part < 0; i++) {
         const bc_subsystem_def_t *ss = bc_ship_own_part(cls, i);
-        if (ss && named(ss->name, system)) part = i;
+        if (ss && named(ss->name, wanted)) part = group ? system_of_part(cls, i) : i;
     }
     if (part < 0) return false;
     bc_set_condition(slot, part, to);

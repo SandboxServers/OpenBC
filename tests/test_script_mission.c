@@ -1960,6 +1960,24 @@ TEST(a_ship_fires_as_its_order_says)
     ASSERT_EQ_INT(0, says_of(ship, BC_OP_STOP_FIRING, NULL));
 }
 
+/* Its shots count as a player's do: past the mark, a game they don't concern gets them by name. */
+TEST(a_ships_shots_are_counted)
+{
+    ASSERT(hunter());
+    forget();
+    g_named_shots_after = 1;
+    time_goes(10.0f);
+    g_named_shots_after = -1;
+    int plain[3], named[3];
+    for (int i = 1; i <= 2; i++) {
+        plain[i] = waits(i, BC_OP_TORPEDO_FIRE, NULL) + waits(i, BC_OP_PULSE_FIRE, NULL);
+        named[i] = waits(i, BC_OP_OBJ_CREATE, NULL);
+    }
+    printf("(%d and %d of the one it fires at, %d and %d of the other) ", plain[1], named[1], plain[2], named[2]);
+    ASSERT_EQ_INT(plain[1] + named[1], plain[2] + named[2]);
+    ASSERT(plain[1] > plain[2] && named[2] > named[1]);
+}
+
 /* It fires at the one its order picks, not at the first it was told of, and that is who has hurt
  * it most: a player or a ship of the server's. */
 TEST(a_ship_fires_at_the_target_it_picks)
@@ -2317,6 +2335,7 @@ TEST_MAIN_BEGIN()
     RUN(a_ship_keeps_clear_of_what_is_in_its_way);
     RUN(a_ship_shares_out_its_power);
     RUN(a_ship_fires_as_its_order_says);
+    RUN(a_ships_shots_are_counted);
     RUN(a_ship_fires_at_the_target_it_picks);
     RUN(what_a_ship_cannot_hit_it_does_not_fire_at);
     RUN(a_ship_aims_at_a_system);

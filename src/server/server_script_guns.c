@@ -286,7 +286,7 @@ static bool weapon_fires(int i, const bc_script_ship_t *s, bc_guns_t which, int 
         }
         bc_vec3_t way;
         if (!pulse_reaches(ship, &cls->subsystems[hp], target, at, &way) ||
-            !bc_ship_fires_pulse(s->slot, hp, t->id, way)) continue;
+            !bc_server_fire_pulse(s->slot, ship->subsys_obj_id[hp], t->id, way)) continue;
         ship->phaser_charge[bank] -= cls->subsystems[hp].discharge_rate;
         g_guns[i].cannon[bank].fired = g_game_time;
         g_guns[i].cannon[bank].has = true;
