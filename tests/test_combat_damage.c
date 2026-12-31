@@ -330,6 +330,9 @@ TEST(hulls_can_be_traced)
         bc_vec3_t above = { mid.x, mid.y, h->high.z + 50.0f };
         bc_vec3_t below = { mid.x, mid.y, h->low.z - 50.0f };
         f32 wide = h->high.y - h->low.y + 50.0f;
+        /* A station has openings too, CardStarbase one right there: go on sideways. */
+        for (int k = 1; cls->server_only && k <= 10 && !bc_hull_trace(cls, above, below, &at); k++)
+            mid.x = above.x = below.x = 0.02f * (f32)k * (h->high.x - h->low.x);
         ASSERT(bc_hull_trace(cls, above, below, &at));
         ASSERT(at.z >= h->low.z && at.z <= h->high.z);
         f32 top = at.z;
@@ -342,7 +345,7 @@ TEST(hulls_can_be_traced)
                               &at));
         ASSERT(!bc_hull_trace(cls, above, above, &at));
     }
-    ASSERT_EQ_INT(known, 16);
+    ASSERT_EQ_INT(known, 25);    /* the flyable ships, the starbase and nine stations */
 }
 
 /* Every pulse weapon fires something we know. */
