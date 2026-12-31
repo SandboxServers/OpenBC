@@ -267,7 +267,7 @@ When the player selects a ship, the client sends an ObjCreateTeam message contai
 [0x03][owner:u8][team:u8][ship blob]
 
 Ship blob:
-  [object_id:i32][position:3×f32][quaternion:4×f32][velocity:f32]
+  [object_id:i32][species:u8][position:3×f32][quaternion:4×f32][velocity: direction 3 bytes, length f32]
   [nameLen:u8][playerName:bytes][classLen:u8][shipClass:bytes]
   [subsystem health array: one byte per subsystem, 0xFF = 100%]
 ```
