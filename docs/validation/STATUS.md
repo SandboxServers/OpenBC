@@ -2,7 +2,7 @@
 
 Written by `python tools/validation.py report`. Do not edit; change [checks.csv](checks.csv) or [runs.csv](runs.csv).
 
-**80 of 347 checks are closed.** 1444 runs are on record.
+**80 of 347 checks are closed.** 1447 runs are on record.
 
 ## By milestone
 
@@ -378,9 +378,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 
 | Run | Check | Date | Build | Result | |
 |---|---|---|---|---|---|
-| pk846-2-controls | TX-0x12 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
-| pk846-3-controls | TX-0x12 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
-| pk846-1-controls | TX-0x17 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-2-controls | TX-0x17 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-3-controls | TX-0x17 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-1-controls | TX-0x1B | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
@@ -398,3 +395,6 @@ From [rules/](rules). The counts say what has been read and compared, not how mu
 | pk846-1-chatfoes | TX-0x35 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-2-chatfoes | TX-0x35 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
 | pk846-3-chatfoes | TX-0x35 | 2026-12-31 | 846a6f8e | Proven | sent or passed on the same way by both (tools/message_audit.py) |
+| mj1 | JOIN-08 | 2026-12-31 | 84131e96 | Inconclusive | A newcomer's game has the moving ship ahead of where it is for some three seconds on both servers; units off at the first reading and 1 and 2 s later: original 124/45/16, ours 245/118/43 (the first readings fall at different moments) |
+| mj2 | JOIN-08 | 2026-12-31 | 84131e96 | Inconclusive | A newcomer's game has the moving ship ahead of where it is for some three seconds on both servers; units off at the first reading and 1 and 2 s later: original 131/47/17, ours 226/102/36 (the first readings fall at different moments) |
+| mj3 | JOIN-08 | 2026-12-31 | 84131e96 | Inconclusive | A newcomer's game has the moving ship ahead of where it is for some three seconds on both servers; units off at the first reading and 1 and 2 s later: original 87/32/11, ours 84/30/11 (the first readings fall at different moments) |
