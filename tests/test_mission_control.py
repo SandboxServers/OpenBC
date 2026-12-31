@@ -2457,6 +2457,12 @@ class Public(unittest.TestCase):
         self.assertEqual((got['farm']['machines'][0]['name'], got['sessions'][0]['name']), ('big', 'OpenBC a'))
         self.assertEqual(([e['text'] for e in got['events']], got['alarms']), (['merged'], []))
 
+    def test_what_the_checks_are_worth_is_told_at_home_alone(self):
+        snap = dict(self.SNAP, standing={'closed': 7})
+        self.assertNotIn('standing', public.outside(snap, []))
+        app = types.SimpleNamespace(lock=threading.Lock(), kept={}, board=types.SimpleNamespace(snapshot=lambda: snap))
+        self.assertEqual(json.loads(web.App.state(app, False))['standing'], {'closed': 7})
+
     def test_what_is_not_announced_yet_stays_at_home(self):
         """Work that no one may hear of yet, by words of the private configuration: here and in what the page reads itself."""
         runs = [{'run': 'r1', 'scene': 'harbour2 1', 'senders': [{'build': 'a'}]}, {'run': 'r2', 'scene': 'duel', 'senders': [{'build': 'b Harbour'}]},
