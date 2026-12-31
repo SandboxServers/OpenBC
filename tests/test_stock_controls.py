@@ -1627,7 +1627,8 @@ def main():
 # scenes with a ship the original game does not have
 OF_A_MOD = ("allsides", "allsidesdown", "allsidesfight", "borgbolts", "borground", "breenhit",
             "breendown", "boprearmod", "krenimhit", "krenimdown", "krenimlast", "wavedefense",
-            "wavebase", "captainsfight")
+            "wavebase", "captainsfight",
+            "rmfixon", "rmfixoff", "rmfixtake")
 
 
 def checks(verdicts, by_scene):
