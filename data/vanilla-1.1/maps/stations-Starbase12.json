@@ -1,0 +1,11 @@
+{
+  "name": "Starbase12",
+  "bodies": [
+    {"kind": "sun", "name": "Sun", "position": [70000.0, 0.0, 0.0], "radius": 1000.0, "extent": 2020.3266, "atmosphere": 1000.0},
+    {"kind": "planet", "name": "New Holland", "position": [439.6982421875, 995.8491821289062, -50.0], "radius": 400.0, "extent": 400.0, "atmosphere": 125.0}
+  ],
+  "nebulae": [],
+  "ships": [
+    {"name": "Starbase 12", "species": 30, "position": [10.895513534545898, 143.3018035888672, 0.0], "forward": [0.0, 1.0, 0.0], "up": [0.0, 0.0, 1.0], "fires": "when shot at", "new_round": true}
+  ]
+}

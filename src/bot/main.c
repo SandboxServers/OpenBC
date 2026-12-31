@@ -94,6 +94,7 @@ typedef struct {
     bot_stay_t stay;
     u32  shields_seen;          /* the sum of its shields when last looked at */
     u32  warp_ms;               /* since when it is in warp, 0 = not */
+    u32  warp_due_ms;           /* with --warps: when next, 0 = not set */
     u8   warp_to;
     bc_vec3_t warp_out;         /* where it comes out */
     bool cloak_told;          /* the cloak as the last full update had it */
@@ -125,6 +126,7 @@ static u32          g_orders_ms;
 static bool               g_mind = false;       /* the bots decide for themselves */
 static bool               g_finish = false;     /* captains stay on a target until it is down */
 static bool               g_deck = false;       /* and take another ship each time */
+static int                g_warps = 0;        /* --warps, in seconds, 0 = off */
 static bool               g_captain = false;    /* the server's own, which comes back */
 /* A captain that falls out tries again after this long, and the program ends when one
  * has tried so often without getting in: the server is gone, or wants a new one. */
@@ -911,6 +913,28 @@ static void tell_update(bot_t *b, u32 now)
     }
 }
 
+/* The way into a warp to a place, out of it at b->warp_out. */
+static void start_warp(bot_t *b, int to, u32 now, f32 dt);
+
+/* With --warps: to any other place, people there or not. */
+static void warp_about(bot_t *b, u32 now, f32 dt)
+{
+    bc_ship_state_t *st = &b->ship.st;
+    /* A roll has less room than a long wait in ms: it is drawn in tenths of a second. */
+    if (!bot_warp_due(&b->warp_due_ms, (u32)g_warps * 1000u,
+                      bot_mind_roll(&b->mind, g_warps * 10 + 1) * 100, now) ||
+        !bot_warp_able(&b->ship) ||
+        bc_world_in_nebula(&g_map, st->place, st->pos, b->ship.cls->radius)) return;
+    const int to = (st->place + 1 + bot_mind_roll(&b->mind, g_map.place_count - 1)) %
+                   g_map.place_count;
+    for (int i = 0; i < 100; i++) {
+        b->warp_out = (bc_vec3_t){ about(b), about(b), about(b) };
+        if (!bc_world_is_free(&g_map, (u8)to, b->warp_out, b->ship.cls->radius)) continue;
+        start_warp(b, to, now, dt);
+        return;
+    }
+}
+
 /* A captain without people around goes to where some are, as a player would: by a warp,
  * which every game shows. */
 static void maybe_warp(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
@@ -938,7 +962,12 @@ static void maybe_warp(bot_t *b, const rc_ship_t *me, u32 now, f32 dt)
     if (st->place == 0 && crowd.captains[0] < keepers()) return;
     const int to = bot_warp_choose(&crowd, g_map.place_count, bot_mind_roll(&b->mind, 1000));
     if (to < 0 || to == st->place || !spot_near(b, b->ship.cls, to, &b->warp_out)) return;
+    start_warp(b, to, now, dt);
+}
 
+static void start_warp(bot_t *b, int to, u32 now, f32 dt)
+{
+    bc_ship_state_t *st = &b->ship.st;
     u8 msg[128];
     const char *region = bc_world_place_name(&g_map, (u8)to);
     const int n = bot_build_warp(st->object_id, region, b->warp_out, msg, sizeof(msg));
@@ -993,6 +1022,7 @@ static void fly(bot_t *b, u32 now, f32 dt)
 
     watch_ships(b, now);
     if (b->warp_ms) go_through_warp(b, me, now);
+    else if (every_map(b) && g_warps) warp_about(b, now, dt);
     else if (every_map(b)) maybe_warp(b, me, now, dt);
     if (b->warp_ms) return;
     const rc_ship_t *target = pick_target(b);
@@ -1191,6 +1221,8 @@ static void usage(void)
         "  --mind SEED          The bots fight by themselves: whom to go for, how to\n"
         "                       fly and what to do with their ship. Implies attack\n"
         "  --rate X             How often they do something of choice (default 1)\n"
+        "  --warps SEC          With --mind, on a server with every map: warp to any\n"
+        "                       other place about every SEC seconds\n"
         "  --finish             With --mind: stay on a target until it is down, unless\n"
         "                       it hides or stays far off, or another is nearly down\n"
         "  --deck               Each takes all the ships in turn, one a life\n"
@@ -1264,7 +1296,7 @@ static const char *const OPTIONS[] = {
     "--telemetry-machine", "--telemetry-scene", "--telemetry-build", "--telemetry-tag",
     "--name", "--ship", "--track", "--capture", "--data", "--answers", "--game-dir", "--fix",
     "--behavior", "--target", "--weapons", "--power", "--contacts", "--count", "--team",
-    "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--rate", "--duration", "--pos",
+    "--spacing", "--teams", "--first-side-faction", "--respawn", "--from", "--mind", "--warps", "--rate", "--duration", "--pos",
 };
 #define OPTION_COUNT (sizeof(OPTIONS) / sizeof(OPTIONS[0]))
 
@@ -1357,6 +1389,7 @@ int main(int argc, char **argv)
             ok = parse_int(val, 0, 1000000000, &g_seed);
             g_mind = true;
         }
+        else if (strcmp(opt, "--warps") == 0) ok = parse_int(val, 1, 3600, &g_warps);
         else if (strcmp(opt, "--rate") == 0) {
             char *end;
             g_rate = strtof(val, &end);

@@ -7,7 +7,10 @@ game's behaviour). Stock ships have these points measured in a running game
 (damage_points.py). A mod's ships have none, so they are worked out here from the
 ship's model and the voxel file beside it, the way the game does it.
 
-Where that line meets nothing, the system stays where it is.
+The line is aimed by a point 10 units from the system towards the middle, taken as a
+direction. For a system farther out than 10 units, as on a station, that points away
+from the ship, and the system mostly stays where it is. Where the line meets nothing,
+the system stays.
 """
 import math
 import struct
@@ -15,6 +18,7 @@ import struct
 import nif
 
 WEAPONS = ("phaser", "pulse_weapon", "torpedo_tube", "tractor_beam")
+AIM = 10.0                      # of the game's units, see above
 UNDER_THE_SKIN = 0.05           # of the game's units, further along the line
 SAME = 0.001                    # of the game's units: no other point than the one had
 MOST_GRID = 1024                # grid lines along one side
@@ -22,6 +26,13 @@ MOST_PLANES = 1_000_000
 MOST_STEPS = 10_000             # down one cell's tree
 
 _BLOCK = b"NiBinaryVoxelData"
+
+
+class NoVoxels:
+    """A model with no voxel file: the game finds nothing inside it."""
+
+    def inside(self, _point):
+        return False
 
 
 class Voxels:
@@ -202,7 +213,11 @@ def damage_points(parts, triangles, voxels, station):
         place = centre(part)
         if voxels.inside(tuple(x / nif.UNIT for x in place)):
             continue
-        point = cast(sides, place, tuple(-x for x in _unit(place)))
+        far = math.sqrt(_dot(place, place))
+        if far == AIM:
+            continue
+        way = tuple(x if far > AIM else -x for x in _unit(place))
+        point = cast(sides, place, way)
         if point and math.dist(point, place) > SAME:
             moved[part.get("name"), tuple(part["position"])] = [round(x, 6) for x in point]
     return moved
