@@ -910,7 +910,8 @@ def run(a):
             time.sleep(1)
         else:
             dedi = start(stock_lab.dedi(a.lab, path("server.log"), a.launcher, system,
-                                        mission=mission, **limits))
+                                        mission=mission, **limits,
+                                        **({"seats": setup["seats"]} if "seats" in setup else {})))
             if not dedi.state("hosting", 40):
                 raise SystemExit("the original server did not start")
         lose = getattr(a, "lose", 0.0)
