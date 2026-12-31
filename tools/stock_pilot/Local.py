@@ -1290,17 +1290,41 @@ def Ships(pShip):
 # On a map whose system has several places: every ship in every one of them, as this
 # game has it, and the ship it targets; the own ship's planets when it changes place.
 PLACES = ("Albirea1", "Albirea2", "Albirea3", "Poseidon1", "Poseidon2", "warp",
-          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7")
+          "Multi1", "Multi2", "Multi3", "Multi4", "Multi5", "Multi6", "Multi7",
+          "Starbase12", "Vesuvi4", "Vesuvi5", "Vesuvi6")
 g_sPlace = ""
+g_sDock = ""
+
+
+# At Starbase 12: whether the helm's dock button can be pressed, and whether the set of
+# the control room is there, which the game sets up just before it enables the button.
+def Dock(pShip):
+    global g_sDock
+    if pShip is None or App.IsNull(pShip):
+        return
+    pSet = pShip.GetContainingSet()
+    if pSet is None or App.IsNull(pSet) or pSet.GetName() != "Starbase12":
+        return
+    import Bridge.BridgeUtils
+    pButton = Bridge.BridgeUtils.GetDockButton()
+    if pButton is None:
+        return
+    pRoom = App.g_kSetManager.GetSet("FedOutpostSet_Graff")
+    sNow = "%d %d" % (pButton.IsEnabled(), pRoom is not None and not App.IsNull(pRoom))
+    if sNow != g_sDock:
+        g_sDock = sNow
+        Log("dock", pButton.IsEnabled(), pRoom is not None and not App.IsNull(pRoom))
 
 
 def Places(pShip):
     global g_sPlace
-    pSet = App.g_kSetManager.GetSet("Albirea1")
-    if pSet is None or App.IsNull(pSet):
-        pSet = App.g_kSetManager.GetSet("Poseidon1")
-        if pSet is None or App.IsNull(pSet):
-            return
+    Dock(pShip)
+    for sSet in ("Albirea1", "Poseidon1", "Starbase12"):
+        pSet = App.g_kSetManager.GetSet(sSet)
+        if pSet is not None and not App.IsNull(pSet):
+            break
+    else:
+        return
     if pShip is not None and not App.IsNull(pShip):
         pSet = pShip.GetContainingSet()
         if pSet is not None and not App.IsNull(pSet) and pSet.GetName() != g_sPlace:

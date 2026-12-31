@@ -811,6 +811,7 @@ def run(a):
                         *(["--maps", setup["maps"]] if "maps" in setup else []),
                         *(["--all-maps"] if setup.get("all_maps") else []),
                         *(["--all-systems"] if setup.get("all_systems") else []),
+                        *(["--stations"] if setup.get("stations") else []),
                         *(["--torpedo-fix"] if setup.get("torpedo_fix") else []),
                         *(["--clock-fix"] if setup.get("clock_fix") else []),
                         *(["--named-shots-after", str(setup["named_after"])]
