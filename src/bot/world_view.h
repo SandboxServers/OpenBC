@@ -135,12 +135,15 @@ RC_FN f32 rc_cf16(rc_rd_t *r)
     return (raw & 0x8000) ? -v : v;
 }
 
+/* Three bytes of 127ths, stretched back to length 1 as the game reads them. */
 RC_FN void rc_dir(rc_rd_t *r, f32 out[3])
 {
     for (int i = 0; i < 3; i++) {
         int b = rc_u8(r);
         out[i] = (f32)(b > 127 ? b - 256 : b) / 127.0f;
     }
+    f32 len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    for (int i = 0; len > 0.0f && i < 3; i++) out[i] /= len;
 }
 
 /* --- Ship layouts ---
