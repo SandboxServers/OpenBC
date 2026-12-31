@@ -1148,3 +1148,22 @@ And we need to talk about the captains. In the long flight with every map open, 
 > Do the captains really go around now? We counted, with twelve of our own test pilots on all nine maps, three hours of game time before the change and three after. Before, 33 of 306 ships ended in a planet, a moon or a sun. After, none of 279 did. Then we corrected one more thing and flew only one of the maps again, for an hour and a half: none of 161.
 
 > Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
+
+## pr 272 | merged | 2026-12-31T04:58Z | Time, on screen
+= The time left in the round now stands in the corner of your screen, in the game's own clock. And a server with missing files says which ones, instead of starting anyway.
+
+"How long have we got?" is a fair question on any bridge. The game you already have can answer it: there's a clock for it in the top right corner, and in a match hosted by the original, it runs. Ours never started it. We told you the time in the chat, where it scrolled away between two insults.
+
+Now it's up there, where you'd look for it. It works on a server that stays on one map, and on one that has the whole chart open.
+
+On a server that changes maps, you still get the time in the chat. That's on purpose. After a change of map, the original leaves its old clock on the screen, stopped. A wrong clock is worse than no clock, so there we don't start one.
+
+Next, engineering. A server with a ship or a map missing from its files could start as if nothing were wrong, and nobody was told. Now it stays in dock and hands you the list of what's missing. And on Windows, a server could start on a port that another program was already partly using. Everything looked fine, except that some players never got through. Now it only starts if it has the port to itself.
+
+If you'd like to host a match yourself, there's now a ready-made folder for running a server in a container on Linux. It covers starting it, updating it, going back to the version before and seeing how it's doing. The hosting guide says when it's worth using.
+
+> The clock was flown with original games, and we looked at it on the screen, on a server with every map open. For a server that changes maps, the games' own records show that no clock starts. We have no picture of that one.
+
+> There's one way to get a stopped clock after all. If the owner of a one-map server lines up a different map, the old clock stays on your screen until you leave and join again. The time comes in the chat from then on.
+
+> Our test pilots misjudged how fast a moving ship was when they first saw it. If they bumped into it straight away, their own ship could end up nowhere at all, and the server had to take it back. They read it right now. Your game always did.
