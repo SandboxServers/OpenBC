@@ -106,6 +106,60 @@ TEST(ships_in_different_places_do_not_bump)
                   sizeof(bc_vec3_t)) == 0);
 }
 
+/* A docked ship meets nothing, and a contact it had is forgotten whichever of the two
+ * has the lower slot. */
+TEST(docking_forgets_a_contact_in_either_slot_order)
+{
+    for (int docked = 1; docked <= 2; docked++) {
+        const int other = 3 - docked;
+        one_ship();
+        g_registry_loaded = bc_registry_load_dir(&g_registry, "data/vanilla-1.1");
+        ASSERT(g_registry_loaded);
+        for (int i = 1; i <= 2; i++) {
+            bc_peer_t *p = &g_peers.peers[i];
+            p->class_index = 0;
+            bc_ship_init(&p->ship, bc_registry_get_ship(&g_registry, 0), 0,
+                         0x3fffffff + i, (u8)i, 0);
+            p->has_ship = true;
+        }
+        bc_peer_t *base = &g_peers.peers[BC_BASE_SLOT];
+        base->has_ship = true;
+        base->ship.alive = true;
+        base->ship.fwd = (bc_vec3_t){ 0.0f, 1.0f, 0.0f };
+        base->ship.up = (bc_vec3_t){ 0.0f, 0.0f, 1.0f };
+        snprintf(base->name, sizeof(base->name), "%s", BC_DOCK_STATION);
+        g_stations = true;
+        bc_dock_reset();
+        bc_vec3_t at;
+        u8 place;
+        ASSERT(bc_dock_point(&at, &place));
+        g_collision_dmg = true;
+
+        bc_ship_state_t *a = &g_peers.peers[docked].ship, *b = &g_peers.peers[other].ship;
+        a->pos = b->pos = at;
+        a->pos.x += BC_DOCK_REACH + 1.0f;       /* they touch beside the dock */
+        b->pos = a->pos;
+        b->pos.x += 0.1f;
+        a->speed = 5.0f;
+        a->vel.y = 5.0f;
+        const bc_ship_state_t met_a = *a, met_b = *b;
+        a->place = b->place + 1;                /* nothing left from the test before */
+        bc_updates_bounce(0.033f);
+        *a = met_a;
+        bc_updates_bounce(0.033f);              /* a first meeting */
+        const bc_vec3_t anew = a->vel;
+        a->pos = at;                            /* one is at the dock */
+        ASSERT(bc_dock_inside(docked) && !bc_dock_inside(other));
+        bc_updates_bounce(0.033f);
+        *a = met_a;                             /* out again, and they meet as before */
+        *b = met_b;
+        bc_updates_bounce(0.033f);
+        ASSERT(memcmp(&a->vel, &anew, sizeof(anew)) == 0);
+        g_stations = false;
+        base->has_ship = false;
+    }
+}
+
 /* A warp as a stock client sends it: its own ship, the region's script, where to arrive
  * and the warp time. Until it is there the ship meets nothing; then it is in the other
  * place, where the planet of the place it left is not. */
@@ -4205,6 +4259,25 @@ TEST(a_docked_ship_is_repaired)
     ASSERT(p->ship.shield_hp[0] == cls->shield_hp[0]);
     ASSERT(last_says(1, "your ship is repaired"));
 
+    /* Hit again while it stays: said again, both times. */
+    p->ship.shield_hp[0] = 0.0f;
+    bc_dock_tick(0.1f);
+    ASSERT(last_says(1, "no repairs while you are under fire"));
+    for (int i = 0; i < 105; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.shield_hp[0] == cls->shield_hp[0]);
+    ASSERT(last_says(1, "your ship is repaired"));
+
+    /* A whole ship gets its batteries filled, once a visit. */
+    bc_dock_reset();
+    p->ship.main_battery = p->ship.backup_battery = 0.0f;
+    bc_dock_tick(0.1f);
+    ASSERT(p->ship.main_battery == cls->main_battery_limit &&
+           p->ship.backup_battery == cls->backup_battery_limit);
+    p->ship.main_battery = 1.0f;                /* in use again */
+    for (int i = 0; i < 200; i++) bc_dock_tick(0.1f);
+    ASSERT(p->ship.main_battery == 1.0f);
+    p->ship.main_battery = cls->main_battery_limit;
+
     bc_dock_reset();
     p->ship.shield_hp[1] = 0.0f;
     p->ship.speed = 2.0f;                       /* flying through is not docking */
@@ -5310,6 +5383,7 @@ TEST_MAIN_BEGIN()
     RUN(each_player_is_told_under_an_address_of_its_own);
     RUN(a_player_is_announced_only_after_the_introduction);
     RUN(ships_in_different_places_do_not_bump);
+    RUN(docking_forgets_a_contact_in_either_slot_order);
     RUN(a_warp_takes_the_ship_to_another_place);
     RUN(a_ship_is_not_destroyed_while_it_arrives_from_warp);
     RUN(with_every_map_a_body_takes_no_ship_still_flying_in);

@@ -102,8 +102,15 @@ static bool damaged(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
     }
     for (int f = 0; f < BC_MAX_SHIELD_FACINGS; f++)
         if (ship->shield_hp[f] < cls->shield_hp[f]) return true;
-    /* Not the batteries: a ship in use never has them full. */
     return false;
+}
+
+/* The batteries are filled by a docking too, as single player's does. A ship in use never
+ * has them full, so they count only until it has been served. */
+static bool drained(const bc_ship_state_t *ship, const bc_ship_class_t *cls)
+{
+    return ship->main_battery < cls->main_battery_limit ||
+           ship->backup_battery < cls->backup_battery_limit;
 }
 
 /* All of it. What was on the repair list leaves it, and its game is told as when its own
@@ -153,7 +160,10 @@ void bc_dock_tick(f32 dt)
             d->quiet += dt;
             bool firing = false;
             for (int b = 0; b < BC_MAX_PHASER_BANKS; b++) firing |= ship->phaser_firing[b];
-            if (firing || was_hurt(d, ship)) d->quiet = 0.0f;
+            const bool hurt = was_hurt(d, ship);
+            if (firing || hurt) d->quiet = 0.0f;
+            /* Hit after it was served: what follows is told anew. */
+            if (hurt && d->told) d->told = d->refused = false;
             if (firing) hold(d, false);
         }
 
@@ -171,7 +181,7 @@ void bc_dock_tick(f32 dt)
         if (!bc_dock_inside(i)) {
             d->refused = d->told = false;
         } else if (fabsf(ship->speed) <= BC_DOCK_STILL && !ship->cloak_requested &&
-                   damaged(ship, cls)) {
+                   (damaged(ship, cls) || (!d->told && drained(ship, cls)))) {
             if (d->quiet >= BC_DOCK_QUIET_SEC) {
                 repair(i, ship, cls);
                 if (!d->told) {
