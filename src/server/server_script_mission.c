@@ -705,7 +705,9 @@ FN(game_delete)
     IDLE;
     ship *s = n ? ship_of(vm, arg[0]) : NULL;
     if (!s) return n ? nothing() : py_raise(vm, "TypeError", "which ship");
-    if (g_m.begun && s->slot >= BC_BASE_SLOT) bc_server_ships_drop(s->slot);
+    /* An old wreck's seat may be another ship's by now. */
+    if (g_m.begun && s->slot >= BC_BASE_SLOT && g_peers.peers[s->slot].ship.object_id == s->id)
+        bc_server_ships_drop(s->slot);
     s->state = FREE;
     return py_none();
 }
@@ -1301,6 +1303,12 @@ void bc_script_mission_joined(i32 player)
     if (!g_m.begun || !may_ask(bc_player_slot_of(&g_player_ids, player))) return;
     happens("ET_NEW_PLAYER_IN_GAME", (event){ .player = player, .message = -1 });
     after_a_call();
+}
+
+/* What a player may ask of the script goes with the connection, not to the next one there. */
+void bc_script_mission_seat_free(int slot)
+{
+    if (slot > 0 && slot < BC_MAX_PLAYERS) memset(&g_m.asks[slot], 0, sizeof(g_m.asks[slot]));
 }
 
 void bc_script_mission_left(i32 player)

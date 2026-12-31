@@ -1270,7 +1270,7 @@ Now the server says "still here" every so often, from the first check on.
 
 Then the double entrance. In our last word on warping we had to admit that the others see you arrive, slip back and arrive once more. We didn't like it either. Now the server brings you in, and there you stay. In three flights, from the fifth second on, the ship stayed within 5 units of where it was headed.
 
-And there's news about the clock. On servers that change maps, the time left comes in the chat, because the original starts another countdown with every new map. Its clock then runs faster and faster, and the old one stays on the screen. Our small script for players, the one against the crash in long battles, now has a second part that mends this. With it, the clock is right through every change of map. It's off unless the owner of a server turns it on. Then your game asks you first, and if you say no, you play on and get the time in the chat as before.
+And there's news about the clock. On servers that change maps, the time left comes in the chat, because the original starts another countdown with every new map. Its clock then runs faster and faster, and the old one stays on the screen. Our small script for players, the one against the crash in long battles, now has a second part that mends this. With it, the clock is right through every change of map. It's off unless the owner of a server turns it on. Then your game asks you first. If you say no, it leaves the server once. Join again under the same name, and you're in without the script, get the time in the chat as before, and aren't asked again while the server runs.
 
 > We couldn't make a file check slow on purpose. We found the fault with the box that offers you our script: leave it unanswered, and six games out of six hung up after 46 seconds. Now they stay. But not forever: if you never answer, the server lets you go after two minutes.
 
@@ -1291,7 +1291,7 @@ That's what the script is for, the same one we offer against the crash in long b
 
 We don't like turning people away at the door, so here's why we do. We let a game without the script into such a match, next to one that had it. In two of three tries, that game stopped for good. In the third, it showed a ship without a name.
 
-On every other server nothing changes. There you can say no, and you play anyway.
+On every other server nothing changes. If one offers you the script and you say no, your game leaves once there too. But join again under the same name, and you're in without it, and nobody asks a second time.
 
 The server knows these places too. It has the measured positions of their planets and suns, so you can be hit, lose your ship and get a new one there as on any other map.
 
