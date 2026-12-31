@@ -1,5 +1,8 @@
 # The test farm: other PCs in the house fly fights
 
+**A machine that serves public game servers flies nothing:** no jobs, no campaign, no floods,
+no measurements. Its worker is paused and stopped for as long as the servers run there.
+
 Fights that draw nothing need no graphics card ([staged fights](staged-fights.md)), so a
 spare PC can fly them. One PC, the **scheduler**, hands out jobs; each **worker** asks for
 one, flies it and sends the recording back. The code is `tools/farm/`, Python's standard
