@@ -151,6 +151,62 @@ def test_bundles():
         assert not os.path.samefile(options, store.blob(files["dedi/options.cfg"][0]))
 
 
+def test_register():
+    """A build goes out with the file list, and a stale one does not go out."""
+    with tempfile.TemporaryDirectory() as tmp:
+        state, programs = os.path.join(tmp, "state"), os.path.join(tmp, "bin")
+        os.makedirs(programs)
+        wire.write_json(os.path.join(state, "game.id"), "g")
+        for name in ("openbc-server.exe", "openbc-play.exe", "openbc-clock.dll",
+                     "openbc-bot.exe"):
+            with open(os.path.join(programs, name), "wb") as f:
+                f.write(b"program")
+        marks = farm.register(state, argparse.Namespace(bin=programs))
+        store = wire.Store(os.path.join(state, "store"))
+        with open(store.bundle_path(marks["programs"]), "rb") as f:
+            files = wire.manifest(f.read(), marks["programs"])
+        assert "manifests/vanilla-1.1.json" in files, sorted(files)
+
+        root = os.path.join(tmp, "tree")
+        os.makedirs(os.path.join(root, "src"))
+
+        def git(*words, when=None):
+            env = dict(os.environ, GIT_COMMITTER_DATE=f"@{when} +0000") if when else None
+            return subprocess.run(["git", "-C", root, "-c", "user.name=a", "-c",
+                                   "user.email=a@b", *words], check=True, env=env,
+                                  capture_output=True, text=True).stdout.strip()
+
+        def commit(rel, text, when):
+            with open(os.path.join(root, rel), "w") as f:
+                f.write(text)
+            git("add", "-A")
+            git("commit", "-qm", text, when=when)
+            return git("rev-parse", "--short=8", "HEAD")
+
+        def filed(commit_name, says=b""):
+            with open(os.path.join(programs, "commit.txt"), "w") as f:
+                f.write(commit_name)
+            with open(os.path.join(programs, "openbc-server.exe"), "wb") as f:
+                f.write(b"program " + says)
+
+        git("init", "-q")
+        now = int(time.time())
+        first = commit("src/a.c", "one", now - 3000)
+        tools = commit("note", "no source", now + 3000)
+        later = commit("src/a.c", "two", now + 3000)
+        filed(first)                            # built now, sources older
+        assert "does not say" in farm.stale_server(programs, root)
+        filed(tools)                            # a later commit that leaves them alone
+        assert "does not say" in farm.stale_server(programs, root)
+        filed(later)                            # built before these sources
+        assert raises(farm.stale_server, programs, root)
+        says = f"{first} 2026-01-01".encode()
+        filed(tools, says)                      # says so itself, and the sources agree
+        assert farm.stale_server(programs, root) is None
+        filed(later, says)
+        assert raises(farm.stale_server, programs, root)
+
+
 def test_batches():
     sizes = {c * 64: wire.BATCH // 2 for c in "abc"}
     assert [len(b) for b in wire.batches(sizes)] == [2, 1]

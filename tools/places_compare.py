@@ -5,9 +5,10 @@
 
 Reads the pilot's "in" lines (place, ship, position) of each player's log and steps.json.
 For every step, viewer and ship: the place it is in, and how far it lies from where the
-original's runs have it. MATCHED (exit 0) if every place of ours is one the original showed
-and every position lies no further from an original's than the originals lie from each
-other, or APART units. DIFFERENT (1) if not; NO COMPARISON (2) if a run cannot be read.
+original's runs have it. MATCHED (exit 0) if every place of ours is one the original showed,
+every position lies no further from an original's than the originals lie from each other,
+and no further inside or outside their distances from the middle than those differ; APART
+units are allowed either way. DIFFERENT (1) if not; NO COMPARISON (2) if a run cannot be read.
 """
 import argparse
 import json
@@ -61,10 +62,19 @@ def compare(stock, ours, names):
                     wrong.append(who + f"in {mine[0] if mine else 'no place'}, the original "
                                  + " or ".join(sorted(str(p or "no place") for p in places)))
                 elif mine:
-                    off = min(math.dist(mine[1], x[1]) for x in there if x and x[0] == mine[0])
+                    same = [x[1] for x in there if x and x[0] == mine[0]]
+                    off = min(math.dist(mine[1], x) for x in same)
+                    # also how far out: originals thrown in different directions lie far
+                    # apart, and a ship left in the middle would pass as one of them
+                    out = [math.hypot(*x) for x in same]
+                    far = math.hypot(*mine[1])
+                    short = max(min(out) - far, far - max(out))
                     if off > max(APART, apart):
                         wrong.append(who + f"{off:.0f} from the original's in {mine[0]}, "
                                      f"which lie {apart:.0f} apart")
+                    elif short > max(APART, max(out) - min(out)):
+                        wrong.append(who + f"{far:.0f} from the middle of {mine[0]}, the "
+                                     f"original {min(out):.0f} to {max(out):.0f}")
     return wrong
 
 

@@ -732,6 +732,16 @@ static void tell_score(i32 player_id)
 
 /* While the ship of who has just left is being lost, see bc_lose_leaving_ship(). */
 static bool g_losing_a_leaver;
+/* While a ship nobody has hit is taken from a player whose game lost its place:
+ * it is nobody's loss, see lost_its_place(). */
+static bool g_uncounted_loss;
+/* Whose game has lost its ship's place, and since when. */
+static struct {
+    i32  object_id;
+    int  count;                 /* positions in a row that were no number */
+    f32  since;                 /* the first of them, or when the player was told */
+    bool told;
+} g_no_place[BC_MAX_PLAYERS];
 
 /* killer_gone: the player number of a killer who has left, whose torpedo arrived
  * afterwards; 0 otherwise. The original names that number and counts the kill. */
@@ -1246,7 +1256,7 @@ static void lose_ship(int slot, const bc_ship_class_t *cls, const f32 *hp_before
     peer->respawn_class = -1;
     bc_ship_start_dying(&peer->ship, cls, seconds);
     g_ship_losses[slot]++;
-    process_ship_kill(killer_slot, killer_gone, slot);
+    if (!g_uncounted_loss) process_ship_kill(killer_slot, killer_gone, slot);
     generate_damage_events(slot, hp_before, cls);
 
     bc_repair_event_t gone[BC_MAX_SUBSYSTEMS];
@@ -1290,6 +1300,7 @@ static void reset_round_for_restart(void)
     memset(g_gone_damage, 0, sizeof(g_gone_damage));
     memset(g_wrecks, 0, sizeof(g_wrecks));
     memset(g_late, 0, sizeof(g_late));
+    memset(g_no_place, 0, sizeof(g_no_place));  /* the clock starts over */
     bc_updates_drop_wreck(-1);
     memset(g_owed, 0, sizeof(g_owed));
     memset(g_due, 0, sizeof(g_due));
@@ -2374,7 +2385,80 @@ static void scuttle(int slot)
     memcpy(hp_snap, peer->ship.subsystem_hp, sizeof(hp_snap));
     bc_ship_set_hull_hp(&peer->ship, cls, 0.0f);
     peer->ship.alive = false;
-    lose_ship(slot, cls, hp_snap, -1, 0, g_losing_a_leaver ? "player left" : "self-destruct");
+    lose_ship(slot, cls, hp_snap, -1, 0,
+              g_losing_a_leaver ? "player left"
+              : g_uncounted_loss ? "position lost" : "self-destruct");
+}
+
+/* The original's game can end a warp with its own ship nowhere: coming out, it divides
+ * the way left by the time left, and a picture that falls exactly on the end of the
+ * 2 s makes that 0/0 (read from the rebuilt source and timed in two recordings, not
+ * reproduced at will). It does not get the place back by itself. Another warp, another
+ * ship or a new round gives it back, so the player is told first, and the ship is taken
+ * only if nothing has (DIFF-32). */
+#define NO_PLACE_SEC    3.0f    /* without one whole position that is a number */
+#define NO_PLACE_COUNT  3       /* and so many that were not; one comes each second */
+#define NO_PLACE_WAIT   20.0f   /* from the telling to the taking */
+
+/* Whether anybody else has hurt this ship, who has left included. */
+static bool anybody_hit(int slot)
+{
+    for (int i = 0; i < BC_MAX_PLAYERS; i++)
+        if (i != slot && (g_damage_ledger[slot][i].shield_damage != 0.0f ||
+                          g_damage_ledger[slot][i].hull_damage != 0.0f)) return true;
+    for (int i = 0; i <= BC_LAST_PLAYER_ID; i++)
+        if (g_gone_damage[slot][i] != 0.0f) return true;
+    return false;
+}
+
+static void tell_no_place(int slot)
+{
+    u8 chat[160];
+    int len = bc_build_chat(chat, sizeof(chat), bc_player_id_of(&g_player_ids, 0), false,
+                            g_world.place_count > 1
+        ? "Your game lost your ship's position. Warp again, or you get a new ship in "
+          "20 seconds."
+        : "Your game lost your ship's position. You get a new ship in 20 seconds.");
+    if (len > 0) bc_queue_reliable(slot, chat, len);
+}
+
+/* Called for every whole position a player's game sends of its ship. */
+static void lost_its_place(int slot, bool is_number)
+{
+    const bc_peer_t *peer = &g_peers.peers[slot];
+    if (is_number || !peer->has_ship || !peer->ship.alive ||
+        peer->ship.place == BC_PLACE_WARPING) {
+        g_no_place[slot].count = 0;
+        return;
+    }
+    if (!g_no_place[slot].count || g_no_place[slot].object_id != peer->ship.object_id) {
+        g_no_place[slot].object_id = peer->ship.object_id;
+        g_no_place[slot].count = 0;
+        g_no_place[slot].since = g_game_time;
+        g_no_place[slot].told = false;
+    }
+    g_no_place[slot].count++;
+
+    if (!g_no_place[slot].told) {
+        if (g_no_place[slot].count < NO_PLACE_COUNT ||
+            g_game_time - g_no_place[slot].since < NO_PLACE_SEC) return;
+        g_no_place[slot].told = true;
+        g_no_place[slot].since = g_game_time;
+        LOG_WARN("game", "slot=%d %s: its game has lost the ship's place, told", slot,
+                 peer_name(slot));
+        tell_no_place(slot);
+        return;
+    }
+    if (g_game_time - g_no_place[slot].since < NO_PLACE_WAIT) return;
+    g_no_place[slot].count = 0;
+
+    /* Who was hit is beaten as by the usual rule, so this dodges no loss. */
+    const bool hit = anybody_hit(slot);
+    LOG_WARN("game", "slot=%d %s: the ship is still nowhere and is taken (%s)", slot,
+             peer_name(slot), hit ? "counts, it had been hit" : "counts for nobody");
+    g_uncounted_loss = !hit;
+    scuttle(slot);
+    g_uncounted_loss = false;
 }
 
 /* The torpedoes of who leaves fly on, and are taken off the seat, which may have
@@ -2761,6 +2845,9 @@ static void handle_state_update_input(int peer_slot, bc_peer_t *peer,
                           (unsigned)peer->ship.object_id);
                 return;
             }
+            if (su.dirty & 0x01)
+                lost_its_place(peer_slot, isfinite(su.pos_x) && isfinite(su.pos_y) &&
+                                          isfinite(su.pos_z));
             if (((su.dirty & 0x01) &&
                     (!isfinite(su.pos_x) || !isfinite(su.pos_y) || !isfinite(su.pos_z) ||
                      fabsf(su.pos_x) >= BC_POS_LIMIT || fabsf(su.pos_y) >= BC_POS_LIMIT ||

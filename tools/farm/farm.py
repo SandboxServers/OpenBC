@@ -116,6 +116,50 @@ def programs_files(folder, need=("openbc-server.exe", "openbc-play.exe", "openbc
     return out
 
 
+def built_when(exe):
+    """When a program was built: a Windows one says so itself, which a copy keeps."""
+    with open(exe, "rb") as f:
+        head = f.read(4096)
+    if head[:2] == b"MZ" and len(head) > 0x40:
+        at = int.from_bytes(head[0x3c:0x40], "little")
+        stamp = int.from_bytes(head[at + 8:at + 12], "little")
+        if head[at:at + 4] == b"PE\0\0" and stamp > 1_000_000_000:
+            return stamp
+    return os.path.getmtime(exe)
+
+
+def stale_server(folder, root=ROOT):
+    """Is the server in this folder the one of the commit its commit.txt names? Raises
+    ValueError where it is not, and gives what is to be said where that cannot be told."""
+    sources = ("--", "src", "include", "Makefile")
+
+    def git(*words):
+        return subprocess.run(["git", "-C", root, *words], capture_output=True, text=True)
+
+    try:
+        with open(os.path.join(folder, "commit.txt"), encoding="utf-8") as f:
+            commit = f.read().split()[0]
+    except (OSError, IndexError):
+        return "no commit.txt: nothing says what this server was built from"
+    # when the sources last changed on this line of the history: a merge counts from
+    # when it was made, and a commit that leaves them alone does not count
+    changed = git("log", "-1", "--first-parent", "--format=%ct", commit, *sources)
+    if changed.returncode or not changed.stdout.strip():
+        return f"commit.txt names {commit}, which {root} does not know"
+    exe = os.path.join(folder, "openbc-server.exe")
+    with open(exe, "rb") as f:
+        stamp = re.search(rb"([0-9a-f]{7,40}) 20\d\d-\d\d-\d\d", f.read())
+    if stamp:       # it says itself
+        built = stamp.group(1).decode()
+        if git("diff", "--quiet", built, commit, *sources).returncode:
+            raise ValueError(f"{exe} was built from {built}, not from {commit} as its "
+                             "commit.txt says: a stale build")
+        return None
+    if built_when(exe) < int(changed.stdout):
+        raise ValueError(f"{exe} is older than the sources of {commit}: a stale build")
+    return f"{exe} does not say which commit it is from; only its age fits {commit}"
+
+
 def python_zip(target, prefix=None):
     """This PC's Python, cut down, as a folder that runs from anywhere: nothing to install."""
     prefix = prefix or sys.base_prefix
@@ -633,7 +677,13 @@ def register(state, args):
     game = wire.read_json(os.path.join(state, "game.id"))
     if not game:
         raise ValueError("no game copy yet: farm.py game --from a lab")
-    return {"programs": store.add(programs_files(args.bin)),
+    programs = programs_files(args.bin)
+    warning = stale_server(args.bin)
+    if warning:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    # the file list too: a server that tells starts in a folder of its programs alone
+    lists = {**under(ROOT, "manifests/*.json"), **under(args.bin, "manifests/*.json")}
+    return {"programs": store.add({**lists, **programs}),
             "tools": store.add(tools_files(ROOT)), "game": game}
 
 
