@@ -15,7 +15,7 @@
 /* The number of the check that asks for it: none of the game's own (0-3, 0xFF) */
 #define BC_CLIENT_FIX_ROUND 4
 
-#define BC_CLIENT_FIX_MAX   3000
+#define BC_CLIENT_FIX_MAX   6000
 
 /* The file's content. Returns its length, or -1 when buf is too small. */
 int bc_client_fix_text(u8 *buf, int buf_size);

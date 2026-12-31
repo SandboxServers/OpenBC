@@ -93,6 +93,9 @@ void bc_learn_identity(int slot, const u8 *body, int len);
 void bc_announce_player(int to, int about, const u8 *msg, int len);
 /* `to` has acknowledged something of the transport's own: send what waited for it. */
 void bc_announce_release(int to);
+/* Whether the player's game has the file the server sends. */
+bool bc_client_has_fix(int slot);
+
 /* MissionInit has just been queued for `to`. Until it is acknowledged, and while they are
  * not yet in, news of a leaver is held back; bc_announce_release() sends it. */
 void bc_mission_init_queued(int to, bool queued);

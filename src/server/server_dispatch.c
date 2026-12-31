@@ -1495,6 +1495,9 @@ static int send_one_mission_init(int peer_slot, int system)
  * last is where it starts. */
 static int send_mission_init(int peer_slot)
 {
+    /* System 0 is nothing to a game by itself; our file in it loads more systems on it. */
+    if (g_all_maps && bc_client_has_fix(peer_slot) && !send_one_mission_init(peer_slot, 0))
+        return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
         if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
     return send_one_mission_init(peer_slot, g_system_index);

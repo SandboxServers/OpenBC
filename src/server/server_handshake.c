@@ -197,6 +197,11 @@ static bool fix_was_offered(int slot)
     return false;
 }
 
+bool bc_client_has_fix(int slot)
+{
+    return slot > 0 && slot < BC_MAX_PLAYERS && g_has_fix[slot];
+}
+
 static void fix_ask(int slot, u8 state)
 {
     u8 msg[128];
