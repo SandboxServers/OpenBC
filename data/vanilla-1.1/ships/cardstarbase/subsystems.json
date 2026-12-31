@@ -1,0 +1,779 @@
+[
+  {
+    "name": "Hull",
+    "type": "hull",
+    "position": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "radius": 5.0,
+    "max_condition": 120000.0,
+    "disabled_pct": 0.0,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 3.0,
+    "normal_power": 0.0,
+    "part": 1,
+    "damage_point": [
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  {
+    "name": "Shield Generator",
+    "type": "shield",
+    "position": [
+      0.0,
+      0.0,
+      0.3
+    ],
+    "radius": 2.5,
+    "max_condition": 40000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 600.0,
+    "part": 2,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.3
+    ]
+  },
+  {
+    "name": "Sensor Array",
+    "type": "sensor",
+    "position": [
+      0.0,
+      0.0,
+      3.0
+    ],
+    "radius": 2.0,
+    "max_condition": 15000.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 300.0,
+    "part": 3,
+    "damage_point": [
+      0.0,
+      0.0,
+      3.0
+    ]
+  },
+  {
+    "name": "Power Plant",
+    "type": "power",
+    "position": [
+      0.0,
+      0.0,
+      -2.5
+    ],
+    "radius": 2.5,
+    "max_condition": 30000.0,
+    "disabled_pct": 0.75,
+    "is_critical": true,
+    "is_targetable": true,
+    "repair_complexity": 2.0,
+    "normal_power": 0.0,
+    "power_output": 2000.0,
+    "main_battery_limit": 200000.0,
+    "backup_battery_limit": 200000.0,
+    "main_conduit_capacity": 2500.0,
+    "backup_conduit_capacity": 500.0,
+    "part": 4,
+    "damage_point": [
+      0.0,
+      0.0,
+      -2.5
+    ]
+  },
+  {
+    "name": "Engineering",
+    "type": "repair",
+    "position": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 1000.0,
+    "disabled_pct": 0.1,
+    "is_critical": false,
+    "is_targetable": false,
+    "repair_complexity": 4.0,
+    "normal_power": 1.0,
+    "max_repair_points": 40.0,
+    "num_repair_teams": 4,
+    "part": 6,
+    "damage_point": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "name": "Ventral Phaser 1",
+    "type": "phaser",
+    "position": [
+      3.85,
+      6.7,
+      -0.6
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      0.529866,
+      0.848078,
+      -0.002331
+    ],
+    "up": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      1.745329,
+      -0.087266
+    ],
+    "part": 7,
+    "damage_point": [
+      3.8553,
+      6.7085,
+      -0.6
+    ]
+  },
+  {
+    "name": "Ventral Phaser 2",
+    "type": "phaser",
+    "position": [
+      3.85,
+      -6.7,
+      -0.6
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "up": [
+      -0.476279,
+      0.877302,
+      0.059153
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      -1.745329,
+      0.087266
+    ],
+    "part": 8,
+    "damage_point": [
+      3.85,
+      -6.7,
+      -0.61
+    ]
+  },
+  {
+    "name": "Ventral Phaser 3",
+    "type": "phaser",
+    "position": [
+      -7.7,
+      0.0,
+      -0.6
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      -0.999517,
+      0.016762,
+      -0.026183
+    ],
+    "up": [
+      0.026212,
+      0.00156,
+      -0.999655
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      1.745329,
+      -0.087266
+    ],
+    "part": 9,
+    "damage_point": [
+      -7.71,
+      0.0002,
+      -0.6003
+    ]
+  },
+  {
+    "name": "Dorsal Phaser 1",
+    "type": "phaser",
+    "position": [
+      3.85,
+      6.7,
+      3.9
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      0.063536,
+      0.068713,
+      0.995611
+    ],
+    "up": [
+      0.531291,
+      0.842176,
+      -0.092028
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      -0.349066,
+      1.745329
+    ],
+    "part": 10,
+    "damage_point": [
+      3.8506,
+      6.7007,
+      3.91
+    ]
+  },
+  {
+    "name": "Dorsal Phaser 2",
+    "type": "phaser",
+    "position": [
+      3.85,
+      -6.7,
+      3.9
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      0.492492,
+      -0.870177,
+      0.015617
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      -0.349066,
+      1.745329
+    ],
+    "part": 11,
+    "damage_point": [
+      3.8549,
+      -6.7087,
+      3.9002
+    ]
+  },
+  {
+    "name": "Dorsal Phaser 3",
+    "type": "phaser",
+    "position": [
+      -7.7,
+      0.0,
+      3.9
+    ],
+    "radius": 1.0,
+    "max_condition": 3000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 7.0,
+    "normal_power": 0.0,
+    "max_damage": 450.0,
+    "max_charge": 3.0,
+    "min_firing_charge": 2.0,
+    "recharge_rate": 0.5,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "damage_radius_factor": 0.1,
+    "length": 0.01,
+    "width": 0.01,
+    "forward": [
+      -0.999451,
+      0.018965,
+      0.027171
+    ],
+    "up": [
+      0.027208,
+      0.001719,
+      0.999628
+    ],
+    "arc_width": [
+      -1.134464,
+      1.134464
+    ],
+    "arc_height": [
+      -0.349066,
+      1.745329
+    ],
+    "part": 12,
+    "damage_point": [
+      -7.71,
+      0.0002,
+      3.9003
+    ]
+  },
+  {
+    "name": "Docking Ring 1",
+    "type": "hull",
+    "position": [
+      16.0,
+      0.0,
+      0.0
+    ],
+    "radius": 8.0,
+    "max_condition": 10000.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 0.0,
+    "part": 13,
+    "damage_point": [
+      16.0,
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "name": "Docking Ring 2",
+    "type": "hull",
+    "position": [
+      -8.0,
+      -14.0,
+      0.0
+    ],
+    "radius": 8.0,
+    "max_condition": 10000.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 0.0,
+    "part": 14,
+    "damage_point": [
+      -8.0,
+      -14.0,
+      0.0
+    ]
+  },
+  {
+    "name": "Docking Ring 3",
+    "type": "hull",
+    "position": [
+      -8.0,
+      14.0,
+      0.0
+    ],
+    "radius": 8.0,
+    "max_condition": 10000.0,
+    "disabled_pct": 0.5,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 1.0,
+    "normal_power": 0.0,
+    "part": 15,
+    "damage_point": [
+      -8.0,
+      14.0,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 1",
+    "type": "pulse_weapon",
+    "position": [
+      4.5,
+      16.9,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      0.258799,
+      0.965931,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 17,
+    "damage_point": [
+      4.5,
+      16.9,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 2",
+    "type": "pulse_weapon",
+    "position": [
+      12.9,
+      12.4,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      0.719192,
+      0.694812,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 18,
+    "damage_point": [
+      12.9,
+      12.4,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 3",
+    "type": "pulse_weapon",
+    "position": [
+      12.6,
+      -12.6,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      0.693692,
+      -0.720272,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 19,
+    "damage_point": [
+      12.6,
+      -12.6,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 4",
+    "type": "pulse_weapon",
+    "position": [
+      4.4,
+      -16.9,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      0.23931,
+      -0.970943,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 20,
+    "damage_point": [
+      4.4,
+      -16.9,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 5",
+    "type": "pulse_weapon",
+    "position": [
+      -16.799999,
+      -4.6,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      -0.962031,
+      -0.27294,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 21,
+    "damage_point": [
+      -16.8,
+      -4.6,
+      0.0
+    ]
+  },
+  {
+    "name": "Cannon 6",
+    "type": "pulse_weapon",
+    "position": [
+      -16.9,
+      4.5,
+      0.0
+    ],
+    "radius": 1.0,
+    "max_condition": 4000.0,
+    "disabled_pct": 0.75,
+    "is_critical": false,
+    "is_targetable": true,
+    "repair_complexity": 9.0,
+    "normal_power": 0.0,
+    "max_damage": 500.0,
+    "max_charge": 3.5,
+    "min_firing_charge": 3.0,
+    "recharge_rate": 0.33,
+    "discharge_rate": 1.0,
+    "max_damage_distance": 100.0,
+    "weapon_id": 0,
+    "projectile": "CardassianDisruptor",
+    "cooldown_time": 0.05,
+    "forward": [
+      -0.97952,
+      0.201349,
+      0.0
+    ],
+    "up": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "arc_width": [
+      -0.785398,
+      0.785398
+    ],
+    "arc_height": [
+      -0.785398,
+      0.785398
+    ],
+    "part": 22,
+    "damage_point": [
+      -16.9,
+      4.5,
+      0.0
+    ]
+  }
+]

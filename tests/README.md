@@ -18,7 +18,7 @@ counts as not run and fails `make test-lab`. `PYTHON=...` picks another Python.
 | Suite | Tests | Asserts | Covers |
 |-------|------:|--------:|--------|
 | `test_protocol.c` | 80 | 454 | Wire cipher, buffer codec, CF16/CV3/CV4 compression, handshake builders |
-| `test_registry.c` | 49 | 197 | Ship data registry: 16 ships, 15 projectiles, subsystem lookup, power |
+| `test_registry.c` | 49 | 197 | Ship data registry: 16 ships and 10 stations, 15 projectiles, subsystem lookup, power |
 | `test_gamespy.c` | 32 | 126 | GameSpy query/response, master server, LAN broadcast |
 | `test_game_builders.c` | 26 | 119 | Packet builders: settings, gameinit, mission, boot, UI, state updates |
 | `test_game_events.c` | 22 | 54 | Event parsers: torpedo, beam, explosion, chat, object create/destroy |

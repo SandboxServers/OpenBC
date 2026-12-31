@@ -1,0 +1,131 @@
+[
+  {
+    "format": "base",
+    "name": "Hull",
+    "max_condition": 120000.0,
+    "part": 1
+  },
+  {
+    "format": "base",
+    "name": "Shield Generator",
+    "max_condition": 40000.0,
+    "part": 2
+  },
+  {
+    "format": "powered",
+    "name": "Sensor Array",
+    "max_condition": 15000.0,
+    "normal_power": 300.0,
+    "part": 3
+  },
+  {
+    "format": "power",
+    "name": "Power Plant",
+    "max_condition": 30000.0,
+    "normal_power": 0.0,
+    "part": 4
+  },
+  {
+    "format": "powered",
+    "name": "Phasers",
+    "max_condition": 20000.0,
+    "normal_power": 300.0,
+    "children": [
+      {
+        "name": "Ventral Phaser 1",
+        "max_condition": 3000.0,
+        "part": 7
+      },
+      {
+        "name": "Ventral Phaser 2",
+        "max_condition": 3000.0,
+        "part": 8
+      },
+      {
+        "name": "Ventral Phaser 3",
+        "max_condition": 3000.0,
+        "part": 9
+      },
+      {
+        "name": "Dorsal Phaser 1",
+        "max_condition": 3000.0,
+        "part": 10
+      },
+      {
+        "name": "Dorsal Phaser 2",
+        "max_condition": 3000.0,
+        "part": 11
+      },
+      {
+        "name": "Dorsal Phaser 3",
+        "max_condition": 3000.0,
+        "part": 12
+      }
+    ],
+    "part": 5
+  },
+  {
+    "format": "powered",
+    "name": "Engineering",
+    "max_condition": 1000.0,
+    "normal_power": 1.0,
+    "part": 6
+  },
+  {
+    "format": "base",
+    "name": "Docking Ring 1",
+    "max_condition": 10000.0,
+    "part": 13
+  },
+  {
+    "format": "base",
+    "name": "Docking Ring 2",
+    "max_condition": 10000.0,
+    "part": 14
+  },
+  {
+    "format": "base",
+    "name": "Docking Ring 3",
+    "max_condition": 10000.0,
+    "part": 15
+  },
+  {
+    "format": "powered",
+    "name": "Disruptor Cannons",
+    "max_condition": 6000.0,
+    "normal_power": 600.0,
+    "children": [
+      {
+        "name": "Cannon 1",
+        "max_condition": 4000.0,
+        "part": 17
+      },
+      {
+        "name": "Cannon 2",
+        "max_condition": 4000.0,
+        "part": 18
+      },
+      {
+        "name": "Cannon 3",
+        "max_condition": 4000.0,
+        "part": 19
+      },
+      {
+        "name": "Cannon 4",
+        "max_condition": 4000.0,
+        "part": 20
+      },
+      {
+        "name": "Cannon 5",
+        "max_condition": 4000.0,
+        "part": 21
+      },
+      {
+        "name": "Cannon 6",
+        "max_condition": 4000.0,
+        "part": 22
+      }
+    ],
+    "part": 16
+  }
+]

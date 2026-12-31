@@ -1,0 +1,43 @@
+{
+  "name": "FedOutpost",
+  "species_id": 29,
+  "faction": "Federation",
+  "flyable": false,
+  "in_menu": false,
+  "hull_hp": 35000.0,
+  "radius": 11.8952,
+  "mass": 400.0,
+  "rotational_inertia": 100000.0,
+  "max_speed": 0.0,
+  "max_accel": 0.0,
+  "max_angular_accel": 0.0,
+  "max_angular_velocity": 0.0,
+  "shield_hp": [
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0,
+    5000.0
+  ],
+  "shield_recharge": [
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0,
+    8.0
+  ],
+  "phasers_single": false,
+  "pulses_single": false,
+  "can_cloak": false,
+  "has_tractor": false,
+  "torpedo_tubes": 0,
+  "phaser_banks": 8,
+  "pulse_weapons": 0,
+  "tractor_beams": 0,
+  "max_repair_points": 36.0,
+  "num_repair_teams": 4,
+  "sensor_range": 10000.0,
+  "torpedo_store": []
+}
