@@ -4483,6 +4483,30 @@
      "events": []
     }
    ]
+  },
+  {
+    "version": 6,
+    "about": "Version 5 with a burst at medium level between the low and the full one: BEAM-06 asks for any power level.",
+    "setup": {"mission": "Mission1", "map": 3, "Alpha": {"ship": 5, "at": "0 0 0", "team": 0}, "Beta": {"ship": 5, "at": "0 20 0", "team": 0}, "limits": {}},
+    "players": ["Alpha", "Beta"],
+    "tolerance": {"hull": 3.0, "shield": 4.0},
+    "tolerance_from": "A burst takes a little more or less each time. Shields, from version 5: 4.0 as in shields; the earlier version had none, so readings under 1.5 apart during fire counted as differences.",
+    "steps": [
+      {"do": "beta alert 1", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=1"]},
+      {"do": "beta alert 0", "watch": 4, "answer": "done", "look": "gear", "events": ["Beta alert=0"]},
+      {"do": "target Beta", "watch": 1, "answer": "done", "look": "gear", "events": ["Alpha target=Beta"]},
+      {"do": "alert 2", "watch": 3, "answer": "done", "look": "gear", "events": ["Alpha alert=2"]},
+      {"do": "phasers 0", "watch": 2, "answer": "done", "look": "gear", "events": []},
+      {"do": "aim Port_Impulse", "watch": 2, "answer": "done", "look": "", "events": []},
+      {"do": "fire primary 1", "watch": 12, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "phasers 1", "watch": 30, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 8, "answer": "done", "look": "hurt", "events": ["Beta hull falls"]},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []},
+      {"do": "phasers 2", "watch": 30, "answer": "done", "look": "gear", "events": []},
+      {"do": "fire primary 1", "watch": 5, "answer": "done", "look": "hurt", "events": []},
+      {"do": "fire primary 0", "watch": 4, "answer": "done", "look": "hurt", "events": []}
+    ]
   }],
   "blindbeam": [{
     "version": 1,
