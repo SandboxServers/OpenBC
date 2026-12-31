@@ -1565,9 +1565,9 @@ def test_watch_join():
         process = type("P", (), {"poll": lambda self: None})()
         lines = [["0", "1", "told", "Loading..."]]
 
-        def wait(self, test, seconds, clock):
+        def in_state(self, name):
             self.looks += 1
-            return ["0", "1", "state", "flying"] if self.looks == 5 else None
+            return self.looks == 5
 
     with tempfile.TemporaryDirectory() as folder:
         assert stock_controls.watch_join(Game(), folder, "joining", 60)

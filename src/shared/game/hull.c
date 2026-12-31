@@ -11,6 +11,11 @@
 /* Steps of a trace, as a part of the smallest side of a cell */
 #define STEP   0.5f
 
+/* The most steps one trace takes. A trace takes about twice the cells it crosses on the way,
+ * a few hundred for the ships in the data; this holds the work of a trace through any grid to
+ * a small fixed bound. Past it the trace stops and the shot is placed by the coarser means. */
+#define MOST_STEPS 16384
+
 static f32 axis(bc_vec3_t v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
 /* The number of the cell a point is in, or -1 outside the box. */
@@ -233,7 +238,9 @@ static bool trace(const bc_hull_shape_t *h, bc_vec3_t from, bc_vec3_t way, bool 
 
     bc_vec3_t size = cell_size(h);
     f32 step = fminf(size.x, fminf(size.y, size.z)) * STEP / len;
+    int steps = 0;
     for (f32 t = first; ; t += step) {
+        if (++steps > MOST_STEPS) return false;
         if (t > last) t = last;
         int cell = cell_at(h, bc_vec3_add(from, bc_vec3_scale(way, t)));
         if (fill_gaps ? filled_or_gap(h, cell) : filled(h, cell)) {

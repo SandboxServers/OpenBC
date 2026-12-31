@@ -3810,9 +3810,17 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
-        bc_mission_init_queued(peer_slot,
-                               send_mission_init(peer_slot, has_clock(peer_slot) ||
-                                                 (first_join && !bc_rotation_on())));
+        /* Where the map stays, one MissionInit of a connection starts the clock: the
+         * first that could be queued, which after a full queue is a later "ready". A
+         * game with our clock part is sent it every time. */
+        static bool clock_sent[BC_MAX_PLAYERS];
+        if (first_join) clock_sent[peer_slot] = false;
+        const bool clock = has_clock(peer_slot) ||
+                           (!bc_rotation_on() && !clock_sent[peer_slot]);
+        const bool queued = send_mission_init(peer_slot, clock);
+        if (queued && clock) clock_sent[peer_slot] = true;
+        bc_mission_init_queued(peer_slot, queued);
+        if (first_join && !clock) bc_rotation_say_left(peer_slot);
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep
