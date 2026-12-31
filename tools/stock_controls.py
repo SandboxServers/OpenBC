@@ -2365,8 +2365,9 @@ def watch_join(game, folder, name, seconds, clock=time.time):
     while not flying and clock() < end and game.process.poll() is None:
         game.window.minimize = False
         game.window.bring_up()
-        flying = bool(game.wait(lambda f: f[2] == "state" and f[3].startswith("flying"),
-                                0.1, clock=clock))
+        # as often as pictures can be taken: a stage of a join may show for moments only
+        time.sleep(0.02)
+        flying = game.in_state("flying")
         picture = os.path.join(folder, f"{name}-{len(kept):03}.png")
         if not game.window.photograph(picture):
             continue
