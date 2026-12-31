@@ -350,6 +350,7 @@ static void look_into(py_vm *vm, py_obj *o)
         grey_val(vm, ((py_method *)o)->self);
         break;
     case PY_NATIVE: grey_val(vm, ((py_nativef *)o)->self); break;
+    case PY_HOST: grey_val(vm, ((py_hostobj *)o)->tied); break;
     case PY_MODULE:
         grey(vm, &((py_mod *)o)->name->h);
         grey(vm, &((py_mod *)o)->dict->h);
@@ -357,6 +358,13 @@ static void look_into(py_vm *vm, py_obj *o)
     default: break;
     }
 }
+
+void py_watch(py_vm *vm, void (*holds)(py_vm *vm), void (*gone)(py_val v))
+{
+    vm->holds = holds;
+    vm->gone = gone;
+}
+void py_hold(py_vm *vm, py_val value) { grey_val(vm, value); }
 
 void pyi_collect(py_vm *vm, py_val result)
 {
@@ -367,11 +375,14 @@ void pyi_collect(py_vm *vm, py_val result)
     grey_val(vm, result);
     grey_val(vm, vm->exc);
     grey_val(vm, vm->exc_value);
+    if (vm->holds) vm->holds(vm);
     while (vm->greys) look_into(vm, vm->grey[--vm->greys]);
     for (py_obj **at = &vm->all; *at;) {
         py_obj *o = *at;
-        if (o->mark) { o->mark = 0; at = &o->next; }
-        else { *at = o->next; free_obj(vm, o); }
+        if (o->mark) { o->mark = 0; at = &o->next; continue; }
+        *at = o->next;
+        if (vm->gone && o->kind == PY_HOST && ((py_hostobj *)o)->size) vm->gone(OBJ(PY_HOST, o));
+        free_obj(vm, o);
     }
     size_t more = vm->bytes / 2;
     if (vm->lasting && more > 1024 * 1024) more = 1024 * 1024;      /* in play: often and short */
@@ -733,6 +744,34 @@ py_val py_host_data(py_vm *vm, const py_type *type, const void *data, size_t siz
 void *py_data(py_val v, const py_type *type)
 {
     return py_host_type(v) == type && ((py_hostobj *)v.u.o)->size ? ((py_hostobj *)v.u.o)->data : NULL;
+}
+
+void py_tie(py_val v, py_val other) { if (v.kind == PY_HOST) ((py_hostobj *)v.u.o)->tied = other; }
+py_val py_tied(py_val v) { return v.kind == PY_HOST && ((py_hostobj *)v.u.o)->tied.kind ? ((py_hostobj *)v.u.o)->tied : NONE; }
+bool py_same(py_val a, py_val b)
+{
+    if (a.kind == PY_HOST && b.kind == PY_HOST) {
+        const py_hostobj *x = (const py_hostobj *)a.u.o, *y = (const py_hostobj *)b.u.o;
+        return x->type == y->type && x->id == y->id && x->more == y->more;
+    }
+    if (a.kind != b.kind) return false;
+    return a.kind == PY_INT ? a.u.i == b.u.i : a.kind == PY_FLOAT ? a.u.f == b.u.f
+         : a.kind >= PY_STR ? a.u.o == b.u.o : true;
+}
+bool py_has(py_val instance, py_val v)
+{
+    const py_dict *d = instance.kind == PY_INSTANCE ? INST(instance)->dict : NULL;
+    for (int i = 0; d && i < d->used; i++) if (d->e[i].key.kind && py_same(d->e[i].value, v)) return true;
+    return false;
+}
+bool py_there(py_vm *vm, py_val instance, const char *name, py_val *v)
+{
+    if (instance.kind != PY_INSTANCE) return false;
+    const py_val key = py_str(vm, name);
+    if (!pyi_find(vm, INST(instance)->dict, key).kind && !pyi_in_class(vm, INST(instance)->cls, key).kind)
+        return false;
+    *v = pyi_attr(vm, instance, key);
+    return v->kind != PY_NULL;
 }
 
 const py_type *py_host_type(py_val v) { return v.kind == PY_HOST ? ((py_hostobj *)v.u.o)->type : NULL; }

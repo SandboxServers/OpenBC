@@ -66,6 +66,11 @@ bool py_get(py_vm *vm, py_val of, const char *name, py_val *value);
 void py_import_ahead(py_vm *vm);
 
 void py_keep(py_vm *vm, const char *as, py_val value);  /* PY_NULL lets it go */
+/* When it tidies up: `holds` says py_hold() of each value the host has and did not py_keep(),
+ * and `gone` hears of each thing with data that no script has any more, whose tie may be gone
+ * already. Neither may ask the scripts anything. */
+void py_watch(py_vm *vm, void (*holds)(py_vm *vm), void (*gone)(py_val v));
+void py_hold(py_vm *vm, py_val value);
 void py_budget(py_vm *vm, u32 steps);           /* of each call from now on */
 void py_settle(py_vm *vm);                      /* all is loaded: tidying up is shorter from now on */
 const char *py_error(const py_vm *vm);
@@ -89,6 +94,14 @@ py_val py_host_obj(py_vm *vm, const py_type *type, i32 id, i32 more);
  * goes when no script has it any more. Each is itself only. py_data: NULL if it is another type. */
 py_val py_host_data(py_vm *vm, const py_type *type, const void *data, size_t size);
 void  *py_data(py_val v, const py_type *type);
+/* It has one value with it, which stays as long as it does; none at first. */
+void   py_tie(py_val v, py_val other);
+py_val py_tied(py_val v);
+bool   py_same(py_val a, py_val b);             /* one and the same thing, or equal numbers */
+/* An instance's own values: whether this is one of them, and one by its name or of its class
+ * (false: it has none, and nothing is raised). */
+bool   py_has(py_val instance, py_val v);
+bool   py_there(py_vm *vm, py_val instance, const char *name, py_val *v);
 const py_type *py_host_type(py_val v);          /* NULL if it is none */
 i32    py_host_id(py_val v);
 i32    py_host_more(py_val v);

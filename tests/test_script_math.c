@@ -64,6 +64,11 @@ static const char SOURCE[] =
     "\tb = P(9, 9, 9)\n"
     "\tn = App.TGGeomUtils_LineSphereIntersection(P(x, 0, 0), P(10, 0, 0), P(5, y, 0), r, a, b)\n"
     "\treturn (n, a.x, b.x)\n"
+    "class Has:\n"
+    "\tdef __init__(self):\n"
+    "\t\tself.own = [1]\n"
+    "\tdef answer(self):\n"
+    "\t\treturn 42\n"
     "def anywhere():\n"
     "\tp = App.TGPoint3_GetRandomUnitVector()\n"
     "\tq = App.TGPoint3_GetRandomUnitVector()\n"
@@ -149,6 +154,42 @@ TEST(a_thousand_are_kept_and_each_is_itself)
     GIVES("many", 499500, 1, 0, 0);
 }
 
+/* Ties, and who has what: a box is tied to an instance that has it. */
+static int g_lost;
+static py_val g_boxes[2];
+static py_val box_attr(py_vm *vm, py_val self, const char *name)
+{
+    (void)vm; (void)self; (void)name;
+    return (py_val){ .kind = PY_NULL };
+}
+static const py_type BOX = { "Box", box_attr };
+static void boxes_held(py_vm *vm) { py_hold(vm, g_boxes[0]); }
+static void box_gone(py_val v) { if (py_data(v, &BOX)) g_lost++; }
+
+TEST(what_is_held_stays_and_what_goes_is_told)
+{
+    const int number = 7;
+    py_val module, class_of, one, other, v;
+    ASSERT(py_import(g_vm, "maths", &module) && py_get(g_vm, module, "Has", &class_of));
+    ASSERT(py_call(g_vm, class_of, NULL, 0, &one));
+    py_keep(g_vm, "one", one);
+    ASSERT(py_call(g_vm, class_of, NULL, 0, &other));
+    py_watch(g_vm, boxes_held, box_gone);
+    for (int i = 0; i < 2; i++) g_boxes[i] = py_host_data(g_vm, &BOX, &number, sizeof(number));
+    py_tie(g_boxes[0], other);
+    py_keep(g_vm, "one", (py_val){ .kind = PY_NULL });
+    py_settle(g_vm);                                /* tidies up */
+    ASSERT_EQ_INT(g_lost, 1);
+    ASSERT(py_same(py_tied(g_boxes[0]), other) && !py_same(one, other));
+    ASSERT(py_there(g_vm, other, "answer", &v) && py_call(g_vm, v, NULL, 0, &v) && py_number(v, 0) == 42);
+    ASSERT(py_there(g_vm, other, "own", &v) && py_has(other, v) && !py_has(other, g_boxes[0]));
+    ASSERT(!py_there(g_vm, other, "nothing", &v) && !py_there(g_vm, module, "Has", &v));
+    g_boxes[0] = py_none();
+    py_settle(g_vm);
+    ASSERT_EQ_INT(g_lost, 2);
+    py_watch(g_vm, NULL, NULL);
+}
+
 TEST(a_way_meets_a_ball)
 {
     const struct { double x, y, r, times, a, b; } CASE[] = {
@@ -186,6 +227,7 @@ TEST_MAIN_BEGIN()
     RUN(turns_are_the_games);
     RUN(a_ships_turn_takes_its_directions_into_the_world);
     RUN(a_thousand_are_kept_and_each_is_itself);
+    RUN(what_is_held_stays_and_what_goes_is_told);
     RUN(a_way_meets_a_ball);
     RUN(any_direction_is_one_long);
     RUN(what_is_wrong_is_the_scripts_error);
