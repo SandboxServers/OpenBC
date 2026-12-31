@@ -259,6 +259,10 @@ def facts(a, data):
             "pilot": digest(stock_lab.PILOT), "helper": helper,
             # pictures a second the games "drew" into nothing, see steady_clock/no_draw.c
             "no_draw": os.environ.get("OPENBC_NO_DRAW") if a.launcher else None,
+            # pictures a second the original's server was held to; what it did is in
+            # "pictures" under "server"
+            "host pictures asked": os.environ.get("OPENBC_HOST_PICTURES")
+                                   if a.launcher and not ours else None,
             # game seconds to a real one, see tools/game_clock.py
             "speed": game_clock.SPEED if game_clock.SPEED != 1 else None}
 

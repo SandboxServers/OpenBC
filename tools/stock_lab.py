@@ -247,7 +247,9 @@ class StockGame:
         with open(path, "wb") as f:
             f.write(re.sub(rb"\[Pilot [^\]]*\]\r?\n(?:[^\[\r\n][^\n]*\n|\r?\n)*", b"",
                            options))
-        if os.environ.get("OPENBC_NO_DRAW"):
+        # the original's server alone draws into nothing at this pace: a machine's setting
+        held = os.environ.get("OPENBC_HOST_PICTURES") if self.role == "dedi" else None
+        if held or os.environ.get("OPENBC_NO_DRAW"):
             if not self.launcher:
                 raise RuntimeError("a game that draws nothing needs the launcher")
             found = re.search(DEVICE, options)
@@ -268,6 +270,8 @@ class StockGame:
         start = [self.launcher] if self.launcher else []
         if self.launcher:
             environment["OPENBC_FRAME_LOG"] = self.frames
+            if held:
+                environment["OPENBC_NO_DRAW"] = held
             at = clock_start(self.launcher, self.what)
             if at is not None:
                 environment["OPENBC_GAME_START"] = str(at)

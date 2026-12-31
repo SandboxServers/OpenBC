@@ -855,10 +855,25 @@ def qualify(args):
                             why="qualifies drawn flights" if args.drawn else "")
         flown.append(records[0]["job"]["game"])
         hand_in(args.state, records)
-        queue = wait(args.state, [r["job"]["id"] for r in records])
+        ends = {r["job"]["id"]: r["job"]["id"] for r in records}
+        while True:
+            queue = wait(args.state, list(ends.values()))
+            # A run whose original server went too fast says nothing of the machine: the
+            # scheduler hands the job in again, and that one is waited for in its place.
+            again = {}
+            for first, last in ends.items():
+                done = queue[last]
+                if str(done.get("slow") or "").startswith(wire.TOO_FAST):
+                    base = done.get("slow of", last)
+                    new = f"{base}-s{done.get('slow again', 0) + 1}"
+                    if new in queue:
+                        again[first] = new
+            if not again:
+                break
+            ends.update(again)
         runs = {}
         for r in records:
-            done = queue[r["job"]["id"]]
+            done = queue[ends[r["job"]["id"]]]
             # A run that did not fly the first time is what the machine did: a later try
             # that did is not put in its place.
             if done.get("folders"):
