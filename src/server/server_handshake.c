@@ -294,7 +294,11 @@ static void fix_answer(int slot, const bc_transport_msg_t *msg)
         return;
     }
     const bool needed = (g_required_parts & ~held) != 0;
-    if (held && needed) g_older[slot] = true;
+    u32 earlier = 0;    /* a file an earlier server sent, which this one does not take */
+    for (int i = 0; !held && i < resp.file_count; i++)
+        if (resp.files[i].name_hash == name && !earlier)
+            earlier = bc_client_fix_earlier(resp.files[i].content_hash);
+    if ((held && needed) || (earlier && (g_required_parts & ~earlier))) g_older[slot] = true;
     if (g_fix[slot] == FIX_SENT) {
         LOG_INFO("handshake", "slot=%d could not keep %s", slot, BC_CLIENT_FIX_NAME);
         if (needed) turn_away(slot);
