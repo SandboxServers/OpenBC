@@ -30,6 +30,9 @@ class Process:
         return 0
 
 
+STARTED = []        # every made-up game of the last run
+
+
 class Game:
     """What the runner needs of stock_lab's game."""
 
@@ -37,6 +40,8 @@ class Game:
         self.role, self.lines, self.window, self.process = role, [], Window(), Process()
         self.frames = os.path.splitext(log)[0] + ".frames"
         self.began = self.ended = 0.0
+        self.lost = [{"ship": os.path.basename(log)}]       # each game lost a place once
+        STARTED.append(self)
 
     def doing(self, *a):
         pass
@@ -69,9 +74,10 @@ class Game:
         return 0
 
 
-def play(scene, speed, server="stock"):
+def play(scene, speed, server="stock", third=False):
     """(run.json, steps.json) of a scene played with games that do nothing."""
     saved, environment = {}, dict(os.environ)
+    STARTED.clear()
 
     def put(module, name, value):
         saved.setdefault((module, name), getattr(module, name))
@@ -101,7 +107,7 @@ def play(scene, speed, server="stock"):
                 out=out, lab=folder, bin=folder, port=stock_controls.PORT, lane=0,
                 minimize=True, own_clock=False, launcher=None, scene=scene, server=server,
                 other="client", copy="client", link=None, tap=False, manual=False,
-                build=None)
+                build=None, third=folder if third else None)
             with contextlib.redirect_stdout(io.StringIO()):
                 stock_controls.run(a)
             found = []
@@ -114,6 +120,16 @@ def play(scene, speed, server="stock"):
             setattr(module, name, value)
         os.environ.clear()
         os.environ.update(environment)
+
+
+def lost_places_kept(third):
+    """run.json has the lost places of every game that ran, also of those that left, and
+    of two that go by the same role."""
+    about, _ = play("takeover", None, third=third)
+    told = {name: entries[0]["ship"] for name, entries in about["no number"].items()}
+    roles = [g.role for g in STARTED]
+    return (len(told) == len(STARTED) and len(set(roles)) < len(roles)
+            and all(ship == name + ".log" for name, ship in told.items()))
 
 
 class Started(Exception):
@@ -161,6 +177,16 @@ def main():
             ok, name = False, f"{name}: {error!r}"
         good += ok
         print("ok  " if ok else "FAIL", name, f"speed {speed}")
+    for third in (False, True):
+        cases += 1
+        try:
+            ok = lost_places_kept(third)
+        except Exception as error:
+            ok = False
+            print(repr(error))
+        good += ok
+        print("ok  " if ok else "FAIL", "lost places of games that left,",
+              "Gamma in a third copy" if third else "Gamma in Beta's copy")
     for name in ("starbasefalls", "starbaseshared", "starbaserestart", "starbaseburning",
                  "starbasedyingkill", "starbasetimeup"):
         cases += 1

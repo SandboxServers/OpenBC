@@ -34,6 +34,7 @@ map = "Multiplayer.Episode.Mission1.Mission1"   # Map mission string
 system = 1                  # Map number: 1-9 are the stock systems, up to 99 with a mod's data
 maps = [1, 4, 9]                 # a new map each round; leave it out for always the same
 map_order = "listed"             # or "shuffled"
+all_maps = false            # See --all-maps; not together with maps
 time_limit = -1             # Minutes, 1-254 (-1 = none)
 restart_after = 30          # Seconds from a round to the next, 0-86400 (0 = never)
 frag_limit = -1             # Points that end the round, in ten thousands, 1-254 (-1 = none)

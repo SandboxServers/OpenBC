@@ -182,6 +182,10 @@ bool bot_ship_volley_ready(const bot_ship_t *s);
 /* How far a ship's hull reaches, about, for telling when two touch. */
 f32 bot_hull_reach(const bc_ship_class_t *cls);
 
+/* Whether a ship of this reach may appear at a place: within no station and too close to
+ * no ship. bot_start_clear() leaves such a place as it is. */
+bool bot_start_free(bc_vec3_t place, f32 reach, const bot_obstacle_t *others, int count);
+
 /* Where a ship of this reach is to appear when it was to appear at start: there, unless
  * that is within a station's hull or too close to it, or too close to another ship. From
  * a station it goes straight outward, to where it is clear of the hull; from ships, to

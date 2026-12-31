@@ -258,7 +258,21 @@ cleanup:
     }
 }
 
+/* A new ship is where the map starts; ships meet only in one place, and none on the way. */
+TEST(ships_meet_only_in_one_place)
+{
+    static bc_ship_state_t a, b;
+    ASSERT(a.place == 0 && b.place == 0 && bc_same_place(&a, &b));
+    b.place = 2;
+    ASSERT(!bc_same_place(&a, &b) && !bc_same_place(&b, &a));
+    a.place = 2;
+    ASSERT(bc_same_place(&a, &b));
+    a.place = b.place = BC_PLACE_WARPING;
+    ASSERT(!bc_same_place(&a, &b));
+}
+
 TEST_MAIN_BEGIN()
+    RUN(ships_meet_only_in_one_place);
     RUN(stateupdate_downstream_is_server_shaped);
     RUN(a_ship_with_changed_figures_is_thrown_out);
 TEST_MAIN_END()

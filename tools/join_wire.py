@@ -2,7 +2,7 @@
 """Hold the join of each player on our server against the original's, from the packets
 of two runs made with --tap (JOIN-05, JOIN-18).
 
-  join_wire.py STOCK_RUN OURS_RUN [PLAYER_ADDRESS ...]
+  join_wire.py STOCK_RUN OURS_RUN [PLAYER_NUMBER ...]
 
 Every expected player (both of the lab, unless named) and nobody else has to have a whole
 join. For each: the file check (every 0x20, 0x21 and 0x28, byte for byte, in order), then
@@ -24,7 +24,7 @@ ROUNDS = ("00", "01", "02", "03", "ff")     # the numbers of the requests, in or
 WHOLE = ([x for n in ROUNDS for x in (("S>C", "20" + n), ("C>S", "21" + n))]
          + [("S>C", "28")],
          [("S>C", "00"), ("S>C", "01"), ("C>S", "2a"), ("S>C", "35")])
-PLAYERS = ("127.0.0.1", "127.0.0.2")        # where the lab's two clients are
+PLAYERS = ("0", "1")    # the lab's two clients, as wire_view.py numbers them
 
 
 def whole(run):

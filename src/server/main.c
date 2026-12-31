@@ -179,6 +179,9 @@ static void usage(const char *prog)
         "  --tick-report       Say once a minute how long the ticks took\n"
         "  --maps <n,n,...>   A new map each round, from this list (default: always the same)\n"
         "  --maps-shuffled    Take them in shuffled order, each once before any again\n"
+        "  --all-maps         All nine maps at once, for players to warp between. They\n"
+        "                     start on the one of --system. Needs --data, not with --maps\n"
+        "  --no-all-maps      Only the one map (default)\n"
         "  --restart-after <sec>  Time from a round to the next (default: 30, 0 = never)\n"
         "  --frag-limit <n>   Points that end the round, in ten thousands (default: none)\n"
         "  --score-limit      Count points for --frag-limit, as stock does (default)\n"
@@ -194,7 +197,8 @@ static void usage(const char *prog)
         "                     'off' for none). From the\n"
         "                     start a salvo of pulse bolts is heard as one, quieter.\n"
         "                     Once a game has had n shots that used up its count, only\n"
-        "                     shots aimed at it or fired within 60 units are heard.\n"
+        "                     shots aimed at it or fired within 60 units are heard, and\n"
+        "                     its player is told so, once.\n"
         "                     These and its own still use it up. A game that used up\n"
         "                     its count at another address, or before the server was\n"
         "                     started, is not known\n");
@@ -284,6 +288,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--restart-after", true },
     { "--maps", true },
     { "--maps-shuffled", false },
+    { "--all-maps", false },
+    { "--no-all-maps", false },
     { "--frag-limit", true },
     { "--score-limit", false },
     { "--kill-limit", false },
@@ -422,6 +428,7 @@ static int players_present(void)
     return n;
 }
 
+
 /* Precedence: command line, then environment, then server.toml. */
 static const char *told_as(const char *arg, const char *env, const char *file)
 {
@@ -543,6 +550,7 @@ int main(int argc, char **argv)
     g_friendly_fire  = g_server_cfg.friendly_fire;
     g_clear_wrecks   = g_server_cfg.clear_wrecks;
     g_fresh_music    = g_server_cfg.fresh_music;
+    g_all_maps       = g_server_cfg.all_maps;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
 
     if (g_server_cfg.manifest_path[0])
@@ -652,6 +660,10 @@ int main(int argc, char **argv)
             maps_list = argv[++i];
         } else if (strcmp(argv[i], "--maps-shuffled") == 0) {
             maps_shuffled = true;
+        } else if (strcmp(argv[i], "--all-maps") == 0) {
+            g_all_maps = true;
+        } else if (strcmp(argv[i], "--no-all-maps") == 0) {
+            g_all_maps = false;
         } else if (strcmp(argv[i], "--frag-limit") == 0 && i + 1 < argc) {
             if (!limit_arg("--frag-limit", argv[++i], &g_frag_limit)) return 1;
         } else if (strcmp(argv[i], "--score-limit") == 0) {
@@ -762,38 +774,6 @@ int main(int argc, char **argv)
     }
 
     /* Apply parsed settings to globals */
-    /* Read before any child is started: none gets the secret. */
-    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
-    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
-        rcon_secret_file = g_server_cfg.rcon_secret_file;
-    if (!rcon_bind)
-        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
-    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
-    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
-    int rcon_secret_len = 0;
-    u32 rcon_ip = 0;
-    {
-        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
-                                           rcon_secret, &rcon_secret_len);
-        if (rcon_port) {
-            unsigned a, b, c, d;
-            char more;
-            if (!wrong && !rcon_secret_len)
-                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
-            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
-                a > 255 || b > 255 || c > 255 || d > 255) {
-                wrong = "--rcon-bind wants an address like 127.0.0.1";
-            } else {
-                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
-                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
-            }
-            if (wrong) {
-                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
-                return 1;
-            }
-        }
-    }
-
     g_map_name = map;
     g_max_players = max_players;
     g_bound_ip = bind_ip;
@@ -1147,6 +1127,17 @@ int main(int argc, char **argv)
             LOG_INFO("init", "Map %s: %d bodies, %d nebulae", g_world.name,
                      g_world.body_count, g_world.nebula_count);
             bc_rotation_name_map(g_system_index, g_world.name);
+            for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++) {
+                if (system == g_system_index ||
+                    bc_world_add(&g_world, data_path, system, &damaged)) continue;
+                LOG_ERROR("init", "Map %d has no data, or damaged data, so not every map "
+                          "can be there at once", system);
+                bc_log_shutdown();
+                return 1;
+            }
+            if (g_all_maps)
+                LOG_INFO("init", "With every map: %d places, %d bodies, %d nebulae",
+                         g_world.place_count, g_world.body_count, g_world.nebula_count);
         }
         else if (damaged) {
             LOG_ERROR("init", "The data of map %d is damaged or more than the server takes: "
@@ -1174,6 +1165,18 @@ int main(int argc, char **argv)
         LOG_ERROR("init", "There is no map %d", g_system_index);
         bc_log_shutdown();
         return 1;
+    }
+
+    if (g_all_maps) {
+        const char *listed = maps_list ? maps_list : g_server_cfg.maps;
+        const char *bad = listed[0] ? "not with --maps: every map is there already"
+            : g_system_index > BC_STOCK_MAPS ? "players start on one of the maps 1 to 9"
+            : !g_world.place_count ? "needs the maps' data, see --data" : NULL;
+        if (bad) {
+            LOG_ERROR("init", "--all-maps: %s", bad);
+            bc_log_shutdown();
+            return 1;
+        }
     }
 
     bc_rotation_data(data_is_dir ? data_path : NULL);
@@ -1238,6 +1241,41 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    /* Read with the log open, and before any child is started: none gets the secret. */
+    if (!rcon_port) rcon_port = g_server_cfg.rcon_port;
+    if (!rcon_secret_file && g_server_cfg.rcon_secret_file[0])
+        rcon_secret_file = g_server_cfg.rcon_secret_file;
+    if (!rcon_bind)
+        rcon_bind = g_server_cfg.rcon_bind[0] ? g_server_cfg.rcon_bind : "127.0.0.1";
+    if (g_server_cfg.rcon_allow_public) rcon_allow_public = true;
+    static u8 rcon_secret[BC_RCON_SECRET_MAX + 2];
+    int rcon_secret_len = 0;
+    u32 rcon_ip = 0;
+    {
+        const char *wrong = bc_rcon_secret(rcon_port ? rcon_secret_file : NULL,
+                                           rcon_secret, &rcon_secret_len);
+        if (rcon_port) {
+            unsigned a, b, c, d;
+            char more;
+            if (!wrong && !rcon_secret_len)
+                wrong = "no secret: give --rcon-secret-file or OPENBC_RCON_SECRET";
+            if (sscanf(rcon_bind, "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &more) != 4 ||
+                a > 255 || b > 255 || c > 255 || d > 255) {
+                wrong = "--rcon-bind wants an address like 127.0.0.1";
+            } else {
+                u8 bytes[4] = { (u8)a, (u8)b, (u8)c, (u8)d };
+                memcpy(&rcon_ip, bytes, sizeof(rcon_ip));
+            }
+            if (wrong) {
+                fprintf(stderr, "openbc-server: no remote administration: %s\n", wrong);
+                bc_socket_close(&g_socket);
+                bc_net_shutdown();
+                bc_log_shutdown();
+                return 1;
+            }
+        }
+    }
+
     if (rcon_port) {
         const bc_rcon_cfg_t rcon = { rcon_ip, (u16)rcon_port, rcon_allow_public,
                                      rcon_secret, rcon_secret_len, bc_admin_do };
@@ -1304,6 +1342,8 @@ int main(int argc, char **argv)
         g_system_table[g_system_index].key) {
         snprintf(g_info.system, sizeof(g_info.system), "%s",
                  g_system_table[g_system_index].key);
+        snprintf(g_info.maptitle, sizeof(g_info.maptitle), "%s",
+                 g_all_maps ? "All maps" : g_system_table[g_system_index].name);
     } else {
         snprintf(g_info.system, sizeof(g_info.system), "Multi1");
     }
@@ -1496,13 +1536,10 @@ int main(int argc, char **argv)
             u64 began_cpu = bc_cpu_us(), began_log = bc_log_us();
 
             /* Advance game clock */
-            f32 dropped = bc_match_clock_restart_if_idle(&match_clock, players_present());
-            bc_game_clock_restarted(dropped);
-            const f32 before = g_game_time;
-            g_game_time = bc_match_clock_advance(&match_clock, now - last_tick);
-            bc_hold_round_clock(before, g_game_time, dropped);
+            const f32 dropped = bc_tick_game_clock(&match_clock, now - last_tick);
             tick_counter++;
             bc_stel_tick_start(tick_counter, g_game_time);    /* what follows is this tick's */
+            if (dropped > 0.0f) bc_restart_captains();
             if (players_present() == 0) bc_keep_empty_server_open();
             bc_next_round_tick((f32)(now - last_tick) / 1000.0f);
             bc_rotation_tick();
@@ -1530,6 +1567,12 @@ int main(int argc, char **argv)
                         g_stats.timeouts++;
                         LOG_INFO("net", "Peer slot %d timed out (no packets)", i);
                         bc_handle_peer_disconnect(i, true);
+                    } else if (bc_join_first_answer_overdue(i, now)) {
+                        /* Connected and still sending, but its first round of file
+                         * checks has not validated in time -- take the seat back. */
+                        g_stats.timeouts++;
+                        LOG_INFO("net", "Peer slot %d dropped: no first checksum answer in time", i);
+                        bc_boot_peer(i, BC_BOOT_TIMED_OUT);
                     } else if (bc_peer_join_overdue(&g_peers.peers[i], now)) {
                         /* Alive (still sending keepalives) but never finishing its
                          * checksum rounds -- a stuck or deliberate join holding a seat.

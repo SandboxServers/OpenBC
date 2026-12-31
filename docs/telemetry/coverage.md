@@ -13,6 +13,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/bot/bot_client.c | told | every packet and message of a bot, both ways | resends, acks by name, join and refusal reasons |
 | src/bot/bot_mind.c | told | each manoeuvre begun | choices of targets, and why |
 | src/bot/bot_orders.c | todo | | a scene's orders as taken, and whether each was done |
+| src/bot/bot_warp.c | todo | | when a captain leaves for another map, and which it chose |
 | src/bot/bot_ship.c | todo | | own firing, collisions, avoidance |
 | src/bot/main.c | told | each bot's ship and its view of every ship, each tick | orders, spawns, deaths |
 | src/bot/replay.c | todo | | start the telemetry; what was played when |
@@ -74,6 +75,7 @@ A **told** file is not finished: "Still missing" names what it does not say yet.
 | src/shared/game/torpedo_tracker.c | told | each shot's launch, path and end | |
 | src/shared/game/track.c | none | writes the track file | |
 | src/shared/log/flood.c | none | which log lines are left out when `--log-flood-cap` is on | |
+| src/shared/net/token_bucket.c | none | a plain token bucket the fire-relay limiter holds per player; tells nothing itself | |
 | src/shared/log/writer.c | none | writes on a thread of its own what the log, the track and the recording hand it; what it drops is told by the log | |
 | src/shared/game/tractor.c | todo | | what the beam did to speed, shields and power |
 | src/shared/game/viewer_update.c | todo | | what was chosen to send and what was held back |

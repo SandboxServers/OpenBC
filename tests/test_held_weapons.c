@@ -622,6 +622,8 @@ static f32 g_radius;
 static bc_vec3_t g_aim, g_ship_vel, g_ship_accel;
 static bool g_cloaked;
 static f32 g_clock;
+static int g_away;              /* the target is in another place */
+static f32 g_back_at;           /* until then, if above 0 */
 
 static bc_vec3_t ship_at(const bc_vec3_t *start)
 {
@@ -636,14 +638,15 @@ static bool find_target(i32 id, bc_vec3_t aim, bc_torpedo_target_t *out, void *u
     out->vel = g_ship_vel;
     out->accel = g_ship_accel;
     out->cloaked = g_cloaked;
+    out->place = g_away && (g_back_at <= 0.0f || g_clock < g_back_at) ? 1 : 0;
     return true;
 }
 
 /* A ship of radius 3 */
-static bool meet(int slot, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
+static bool meet(int slot, u8 place, bc_vec3_t from, bc_vec3_t to, i32 *id, bc_vec3_t *point,
                  void *user)
 {
-    (void)slot; (void)from;
+    (void)slot; (void)place; (void)from;
     *id = 2;
     *point = to;
     return bc_vec3_dist(to, ship_at((bc_vec3_t *)user)) < 3.0f;
@@ -818,6 +821,21 @@ TEST(guided_torpedo_turns_to_its_target)
     g_cloaked = false;
 }
 
+/* As the original looks its target up only where it flies itself: with the target
+ * warped away it flies on straight, and steers again if the target comes back. */
+TEST(a_torpedo_does_not_steer_into_another_place)
+{
+    g_ship_vel = (bc_vec3_t){ 0, 0, 0 };
+    g_away = 1;
+    fly((bc_vec3_t){25, 60, 0}, 8.0f, 7.0f);
+    ASSERT_EQ_INT(g_hits, 0);
+    g_back_at = 1.0f;
+    fly((bc_vec3_t){25, 60, 0}, 8.0f, 7.0f);
+    ASSERT_EQ_INT(g_hits, 1);
+    g_away = 0;
+    g_back_at = 0.0f;
+}
+
 TEST(torpedoes_lead_a_moving_target)
 {
     g_ship_vel = (bc_vec3_t){ 5, 0, 0 };
@@ -897,6 +915,7 @@ TEST_MAIN_BEGIN()
     RUN(a_brief_torpedo_is_steered_in_fine_steps);
     RUN(a_brief_torpedo_meets_what_is_on_its_way);
     RUN(no_torpedo_of_the_game_is_brief);
+    RUN(a_torpedo_does_not_steer_into_another_place);
     RUN(torpedoes_lead_a_moving_target);
     RUN(torpedoes_lead_a_target_that_speeds_up);
     RUN(torpedoes_do_not_fly_for_ever);

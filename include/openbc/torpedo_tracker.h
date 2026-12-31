@@ -48,6 +48,7 @@ typedef struct {
     u64       trace;            /* telemetry: what fired it */
     u32       shot;             /* and its number, never used again */
     u32       shooter_instance; /* the ship that fired it, whatever the seat has now */
+    u8        place;            /* the place it flies in: its shooter's at launch */
 } bc_torpedo_t;
 
 /* What a torpedo is steered by. */
@@ -56,6 +57,7 @@ typedef struct {
     bc_vec3_t vel;              /* the ship's velocity */
     bc_vec3_t accel;            /* and acceleration */
     bool      cloaked;
+    u8        place;            /* one in another than the torpedo's is not there for it */
 } bc_torpedo_target_t;
 
 /* Look up the aim point of a ship. False if the ship is gone. */
@@ -63,9 +65,9 @@ typedef bool (*bc_torpedo_target_fn)(i32 target_id, bc_vec3_t aim,
                                       bc_torpedo_target_t *out,
                                       void *user_data);
 
-/* Does a torpedo of this player meet a ship between from and to? If so, give the
- * ship and the point. */
-typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, bc_vec3_t from,
+/* Does a torpedo of this player, flying in this place, meet a ship between from and
+ * to? If so, give the ship and the point. */
+typedef bool (*bc_torpedo_meet_fn)(int shooter_slot, u8 place, bc_vec3_t from,
                                     bc_vec3_t to, i32 *out_id,
                                     bc_vec3_t *out_point, void *user_data);
 

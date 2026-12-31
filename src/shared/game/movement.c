@@ -365,3 +365,21 @@ void bc_axes_to_quat(bc_vec3_t fwd, bc_vec3_t up, f32 q[4])
         q[3] = 0.25f * s;
     }
 }
+
+static bc_vec3_t turned(bc_vec3_t v, bc_vec3_t axis, f32 angle)
+{
+    const f32 c = cosf(angle), s = sinf(angle);
+    return bc_vec3_add(bc_vec3_add(bc_vec3_scale(v, c),
+                                   bc_vec3_scale(bc_vec3_cross(axis, v), s)),
+                       bc_vec3_scale(axis, bc_vec3_dot(axis, v) * (1.0f - c)));
+}
+
+void bc_random_orientation(const u32 drawn[3], f32 angle, bc_vec3_t *fwd, bc_vec3_t *up)
+{
+    bc_vec3_t axis = { (f32)(u32)((i32)drawn[0] - 1000), (f32)(u32)((i32)drawn[1] - 1000),
+                       (f32)(u32)((i32)drawn[2] - 1000) };
+    if (axis.x + axis.y + axis.z <= 0.0f) axis.z = 1.0f;     /* no part is below zero */
+    axis = bc_vec3_normalize(axis);
+    *fwd = turned((bc_vec3_t){ 0.0f, 1.0f, 0.0f }, axis, angle);
+    *up = turned((bc_vec3_t){ 0.0f, 0.0f, 1.0f }, axis, angle);
+}

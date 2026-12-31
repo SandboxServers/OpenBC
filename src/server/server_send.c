@@ -238,6 +238,11 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
     int len = owner->spawn_len, name_len, systems;
 
     if (len <= 0 || len > (int)sizeof(msg)) return;
+    /* A ship on the map of an earlier round, or on the way there: a game that joined since
+     * has no such map. It hears of the ship when that comes back, and asks for it then. */
+    if (owner->has_ship &&
+        (owner->ship.place == BC_PLACE_WARPING ? owner->ship.warp_to : owner->ship.place)
+            >= BC_MAX_PLACES) return;
     memcpy(msg, owner->spawn_payload, (size_t)len);
 
     if (cls && owner->has_ship && len > NAME) {
@@ -245,7 +250,25 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
         f32 turn[4];
         name_len = msg[NAME];
         systems = NAME + 1 + name_len;
-        if (systems < len) systems += 1 + msg[systems];
+        if (systems < len) {
+            /* The region it is in now, or is warping to: the message it was made with
+             * names the one it started in. */
+            const u8 place = ship->place == BC_PLACE_WARPING ? ship->warp_to : ship->place;
+            const int old = msg[systems];
+            const int now = place < g_world.place_count
+                ? (int)strlen(g_world.places[place]) : 0;
+            const int after = systems + 1 + old;
+            const bool moved = place != 0 ||        /* or back in the first */
+                (after <= len && bc_world_place(&g_world, (const char *)msg + systems + 1, old) > 0);
+            if (moved && now > 0 && after <= len &&
+                len - old + now <= (int)sizeof(msg)) {
+                memmove(msg + systems + 1 + now, msg + after, (size_t)(len - after));
+                memcpy(msg + systems + 1, g_world.places[place], (size_t)now);
+                msg[systems] = (u8)now;
+                len += now - old;
+            }
+            systems += 1 + msg[systems];
+        }
         if (systems < len) {
             bc_axes_to_quat(ship->fwd, ship->up, turn);
             memcpy(msg + POS, &ship->pos.x, 4);
@@ -261,7 +284,10 @@ void bc_send_ship_as_it_is(int to_slot, int owner_slot)
             int n = bc_ship_build_spawn_health(ship, cls, msg + systems,
                                                (int)sizeof(msg) - systems);
             if (n > 0) len = systems + n;
-            else memcpy(msg, owner->spawn_payload, (size_t)len);
+            else {
+                len = owner->spawn_len;
+                memcpy(msg, owner->spawn_payload, (size_t)len);
+            }
         }
     }
     bc_queue_reliable(to_slot, msg, len);

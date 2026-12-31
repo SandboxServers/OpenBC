@@ -179,15 +179,36 @@ static void gs_basic(gs_answer_t *a)
     gs_add(a, "\\gamename\\bcommander\\gamever\\60\\location\\1");
 }
 
+/* The mode in words, from the short name the original's own list shows. */
+static const char *mode_in_words(const char *short_name)
+{
+    static const char *const words[][2] = {
+        { "DM", "Deathmatch" }, { "TDM", "Team Deathmatch" },
+        { "UVN", "UFP vs Non-UFP" }, { "DEF", "Defend the Starbase" },
+    };
+    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++)
+        if (strcmp(short_name, words[i][0]) == 0) return words[i][1];
+    return short_name;
+}
+
 static void gs_info(gs_answer_t *a, const bc_server_info_t *info)
 {
-    char part[512];
+    char part[768], title[sizeof(info->maptitle)];
     snprintf(part, sizeof(part),
              "\\hostname\\%s%s\\missionscript\\%s\\mapname\\%s"
-             "\\numplayers\\%d\\maxplayers\\%d\\gamemode\\%s",
+             "\\numplayers\\%d\\maxplayers\\%d\\gamemode\\%s"
+             "\\gametype\\%s",
              info->password ? "*" : "", info->hostname, info->missionscript, info->mapname,
-             info->numplayers, info->maxplayers, info->gamemode);
+             info->numplayers, info->maxplayers, info->gamemode,
+             mode_in_words(info->mapname));
     gs_add(a, part);
+    /* For list sites, which show it as the map; the original's list reads neither this
+     * nor gametype, and takes mapname for the type as before. */
+    bc_gamespy_sanitize_name(title, sizeof(title), info->maptitle);
+    if (title[0]) {
+        snprintf(part, sizeof(part), "\\maptitle\\%s", title);
+        gs_add(a, part);
+    }
 }
 
 static void gs_rules(gs_answer_t *a, const bc_server_info_t *info)

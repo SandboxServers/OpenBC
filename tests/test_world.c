@@ -60,7 +60,7 @@ static void one_sun(void)
 {
     memset(&g_world, 0, sizeof(g_world));
     g_world.body_count = 1;
-    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25 };
+    g_world.bodies[0] = (bc_body_t){ BC_BODY_SUN, "Sun", { 0, 0, 0 }, 100, 227, 125, 10, 25, 0 };
 }
 
 /* The registry and every map. main() calls it, so that each case stands by itself. */
@@ -78,7 +78,7 @@ static bool load_data(void)
 
 TEST(data_loads)
 {
-    static const int bodies[MAPS + 1] = { 0, 54, 20, 0, 10, 0, 54, 10, 2, 2 };
+    static const int bodies[MAPS + 1] = { 0, 54, 20, 0, 10, 0, 54, 10, 7, 4 };
     static const int nebulae[MAPS + 1] = { 0, 0, 0, 0, 0, 4, 1, 0, 0, 0 };
     ASSERT(load_data());
     for (int m = 1; m <= MAPS; m++) {
@@ -123,8 +123,8 @@ TEST(a_map_without_data_is_empty)
     ASSERT_EQ_INT(0, g_world.body_count);
     ASSERT_EQ_INT(0, bc_world_sources(&g_world));
     bc_vec3_t from = { -500, 0, 0 }, to = { 500, 0, 0 }, point;
-    ASSERT(!bc_world_hides(&g_world, from, to));
-    ASSERT(bc_world_stops(&g_world, from, to, false, &point) == NULL);
+    ASSERT(!bc_world_hides(&g_world, 0, from, to));
+    ASSERT(bc_world_stops(&g_world, 0, from, to, false, &point) == NULL);
 }
 
 /* A region's name goes to the clients whole, or the map is not taken. */
@@ -284,30 +284,30 @@ TEST(what_stops_a_shot)
     bc_vec3_t point, a = { -300, 0, 0 }, b = { 300, 0, 0 };
     one_sun();
     /* A sun stops it at the glow, on the way in. */
-    ASSERT(bc_world_stops(&g_world, a, b, false, &point) == &g_world.bodies[0]);
+    ASSERT(bc_world_stops(&g_world, 0, a, b, false, &point) == &g_world.bodies[0]);
     ASSERT(close_to(point.x, -227.0f, 0.1f));
-    ASSERT(bc_world_hides(&g_world, a, b));
+    ASSERT(bc_world_hides(&g_world, 0, a, b));
     /* Not reached, or beside it */
     b.x = -230;
-    ASSERT(bc_world_stops(&g_world, a, b, false, &point) == NULL);
-    ASSERT(!bc_world_hides(&g_world, a, b));
+    ASSERT(bc_world_stops(&g_world, 0, a, b, false, &point) == NULL);
+    ASSERT(!bc_world_hides(&g_world, 0, a, b));
     a = (bc_vec3_t){ -300, 228, 0 }; b = (bc_vec3_t){ 300, 228, 0 };
-    ASSERT(bc_world_stops(&g_world, a, b, false, &point) == NULL);
-    ASSERT(!bc_world_hides(&g_world, a, b));
+    ASSERT(bc_world_stops(&g_world, 0, a, b, false, &point) == NULL);
+    ASSERT(!bc_world_hides(&g_world, 0, a, b));
     /* Within the glow beams work and torpedoes do not. */
     a = (bc_vec3_t){ -20, 200, 0 }; b = (bc_vec3_t){ 20, 200, 0 };
-    ASSERT(!bc_world_hides(&g_world, a, b));
-    ASSERT(bc_world_stops(&g_world, a, b, false, &point) != NULL);
+    ASSERT(!bc_world_hides(&g_world, 0, a, b));
+    ASSERT(bc_world_stops(&g_world, 0, a, b, false, &point) != NULL);
     ASSERT(close_to(point.x, -20.0f, 0.01f));
 
     /* A rock never keeps a phaser from firing, but takes what it does. */
     g_world.bodies[0].kind = BC_BODY_ASTEROID;
     a = (bc_vec3_t){ -300, 0, 0 }; b = (bc_vec3_t){ 300, 0, 0 };
-    ASSERT(!bc_world_hides(&g_world, a, b));
-    ASSERT(bc_world_stops(&g_world, a, b, true, &point) != NULL);
+    ASSERT(!bc_world_hides(&g_world, 0, a, b));
+    ASSERT(bc_world_stops(&g_world, 0, a, b, true, &point) != NULL);
     ASSERT(close_to(point.x, -100.0f, 0.1f));
     g_world.bodies[0].kind = BC_BODY_PLANET;
-    ASSERT(bc_world_stops(&g_world, a, b, true, &point) == NULL);
+    ASSERT(bc_world_stops(&g_world, 0, a, b, true, &point) == NULL);
 }
 
 TEST(a_hidden_bank_does_not_fire_and_keeps_its_charge)
@@ -345,7 +345,7 @@ TEST(no_ship_dies_where_it_starts)
                 g_ship.pos = (bc_vec3_t){ (f32)(n % 21 * 10 - 100),
                                           (f32)(n / 21 % 21 * 10 - 100),
                                           (f32)(n / 441 * 10 - 100) };
-                if (!bc_world_is_free(&g_maps[m], g_ship.pos, cls->radius)) continue;
+                if (!bc_world_is_free(&g_maps[m], 0, g_ship.pos, cls->radius)) continue;
                 starts++;
                 ASSERT(bc_world_touched(&g_maps[m], &g_ship, cls) == NULL);
                 f32 shields, hull;
@@ -604,8 +604,104 @@ TEST(a_burning_hull_is_not_announced_at_every_tick)
     ASSERT(g_repairs >= 9 && g_repairs <= 17);
 }
 
+/* Albirea has three places and Poseidon two; the players start in the last. What is
+ * in one does nothing to a ship in another. */
+/* For one map of them all: twelve places, and each body in its own. */
+TEST(all_maps_fit_beside_each_other)
+{
+    int bodies = 0, nebulae = 0;
+    ASSERT(bc_world_load(&g_world, DATA, 3, &g_damaged));
+    for (int m = 1; m <= MAPS; m++)
+        if (m != 3) ASSERT(bc_world_add(&g_world, DATA, m, &g_damaged));
+    ASSERT_EQ_INT(12, g_world.place_count);
+    ASSERT_EQ_INT(0, bc_world_place(&g_world, "Multi3", 6));
+    ASSERT(strcmp(g_world.name, "Multi3") == 0);
+    for (int m = 1; m <= MAPS; m++) {
+        static bc_world_t one;
+        ASSERT(bc_world_load(&one, DATA, m, &g_damaged));
+        bodies += one.body_count;
+        nebulae += one.nebula_count;
+        for (int p = 0; p < one.place_count; p++) {
+            const int at = bc_world_place(&g_world, one.places[p], (int)strlen(one.places[p]));
+            int here = 0, there = 0;
+            ASSERT(at >= 0);
+            for (int i = 0; i < one.body_count; i++) here += one.bodies[i].place == p;
+            for (int i = 0; i < g_world.body_count; i++) there += g_world.bodies[i].place == at;
+            ASSERT_EQ_INT(here, there);
+        }
+    }
+    ASSERT_EQ_INT(bodies, g_world.body_count);
+    ASSERT_EQ_INT(nebulae, g_world.nebula_count);
+    ASSERT(!bc_world_add(&g_world, DATA, 77, &g_damaged) && !g_damaged);
+    ASSERT_EQ_INT(12, g_world.place_count);
+}
+
+TEST(a_map_of_several_places_loads_them_all)
+{
+    ASSERT(bc_world_load(&g_world, DATA, 8, &g_damaged));
+    ASSERT_EQ_INT(3, g_world.place_count);
+    ASSERT(strcmp(g_world.name, "Albirea3") == 0);
+    ASSERT_EQ_INT(0, bc_world_place(&g_world, "Albirea3", 8));
+    ASSERT_EQ_INT(1, bc_world_place(&g_world, "Albirea1", 8));
+    ASSERT_EQ_INT(2, bc_world_place(&g_world, "Albirea2", 8));
+    ASSERT_EQ_INT(-1, bc_world_place(&g_world, "Albirea", 7));
+
+    /* Each body does its harm in its own place only. */
+    for (int i = 0; i < g_world.body_count; i++) {
+        const bc_body_t *b = &g_world.bodies[i];
+        bc_ship_state_t ship;
+        memset(&ship, 0, sizeof(ship));
+        ship.pos = b->pos;
+        ship.place = b->place;
+        ASSERT(bc_world_touched(&g_world, &ship, g_galaxy) != NULL);
+        ship.place = BC_PLACE_WARPING;
+        ASSERT(bc_world_touched(&g_world, &ship, g_galaxy) == NULL);
+        bc_vec3_t from = b->pos, to = b->pos, point;
+        from.y -= b->extent + 100.0f;
+        to.y += b->extent + 100.0f;
+        ASSERT(bc_world_stops(&g_world, b->place, from, to, false, &point) != NULL);
+        ASSERT(bc_world_stops(&g_world, BC_PLACE_WARPING, from, to, false, &point) == NULL);
+    }
+
+    ASSERT(bc_world_load(&g_world, DATA, 9, &g_damaged));
+    ASSERT_EQ_INT(2, g_world.place_count);
+    ASSERT_EQ_INT(1, bc_world_place(&g_world, "Poseidon1", 9));
+    ASSERT(bc_world_load(&g_world, DATA, 1, &g_damaged));
+    ASSERT_EQ_INT(1, g_world.place_count);
+}
+
+/* A warp to a region of another map: a place of its own, the same for the same name. */
+TEST(a_region_of_another_map_is_a_place_of_its_own)
+{
+    ASSERT(bc_world_load(&g_world, DATA, 9, &g_damaged));
+    ASSERT_EQ_INT(1, bc_world_visit(&g_world, "Poseidon1", 9));
+    const int old = bc_world_visit(&g_world, "Albirea3", 8);
+    ASSERT_EQ_INT(BC_MAX_PLACES, old);
+    ASSERT_EQ_INT(old, bc_world_visit(&g_world, "Albirea3", 8));
+    ASSERT_EQ_INT(old + 1, bc_world_visit(&g_world, "Multi1", 6));
+    ASSERT(strcmp(bc_world_place_name(&g_world, (u8)old), "Albirea3") == 0);
+    ASSERT(strcmp(bc_world_place_name(&g_world, 0), "Poseidon2") == 0);
+    ASSERT(strcmp(bc_world_place_name(&g_world, BC_PLACE_WARPING), "") == 0);
+    ASSERT(!bc_places_meet((u8)old, 0) && bc_places_meet((u8)old, (u8)old));
+
+    char name[] = "Other00";
+    for (int i = 0; i < BC_MAX_ELSEWHERE; i++) {        /* past the table: no other's place */
+        name[5] = (char)('0' + i / 10);
+        name[6] = (char)('0' + i % 10);
+        const int at = bc_world_visit(&g_world, name, 7);
+        ASSERT_EQ_INT(BC_MAX_PLACES + (i + 2 < BC_MAX_ELSEWHERE ? i + 2 : BC_MAX_ELSEWHERE), at);
+    }
+    ASSERT(strcmp(bc_world_place_name(&g_world, BC_MAX_PLACES + BC_MAX_ELSEWHERE), "") == 0);
+
+    memset(&g_world, 0, sizeof(g_world));               /* a server without the data */
+    ASSERT_EQ_INT(-1, bc_world_visit(&g_world, "Albirea3", 8));
+}
+
 TEST_MAIN_BEGIN()
     if (!load_data()) return 1;
+    RUN(all_maps_fit_beside_each_other);
+    RUN(a_region_of_another_map_is_a_place_of_its_own);
+    RUN(a_map_of_several_places_loads_them_all);
     RUN(data_loads);
     RUN(a_nebula_takes_any_figure_for_sensors_from_nothing_up);
     RUN(a_map_without_data_is_empty);

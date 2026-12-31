@@ -61,7 +61,8 @@ happens to a missing file, is in [Profile metadata and schema](profile-format.md
 | `ships/<ship>/power.json` | Reactor and batteries. |
 | `ships/<ship>/hull.json` | Shape of the hull. A ship without it is hit as a ball. |
 | `projectiles/<type>.json` | One kind of torpedo or pulse shot. |
-| `maps/system-<n>.json` | What's in star system `<n>`. |
+| `maps/system-<n>.json` | What's in star system `<n>`, where the players start. |
+| `maps/system-<n>-<k>.json` | The other places of a system that ships warp between (Albirea, Poseidon). |
 | `gamemodes/<mission>.json` | What the server knows of a mission, [below](#mission-files). |
 
 ## ship.json

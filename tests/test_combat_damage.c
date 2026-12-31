@@ -733,6 +733,27 @@ TEST(a_ship_too_large_for_the_grid_still_collides)
     ASSERT(!bc_hulls_touch(&a, &b, NULL));
 }
 
+/* A game may send two directions that are one and the same: its ship is still met. */
+TEST(a_ship_with_slanting_axes_is_met_as_well)
+{
+    static bc_ship_class_t one, two;
+    bc_ship_class_t *const both[] = { &one, &two };
+    const int cell[] = { (15 * 16 + 15) * 16 + 8, (8 * 16 + 8) * 16 + 8 };
+    for (int i = 0; i < 2; i++) {
+        memset(both[i], 0, sizeof(*both[i]));
+        bc_hull_shape_t *h = &both[i]->hull;
+        h->known = true;
+        h->low = (bc_vec3_t){ -1.0f, -1.0f, -1.0f };
+        h->high = (bc_vec3_t){ 1.0f, 1.0f, 1.0f };
+        h->cells[0] = h->cells[1] = h->cells[2] = 16;
+        h->filled[cell[i] / 8] = (u8)(1u << (cell[i] % 8));
+        bc_hull_build_solid(h);
+    }
+    const bc_hull_pose_t a = { &one, { 0.0625f, -1.8125f, 0.0625f }, { 0, 1, 0 }, { 0, 1, 0 } };
+    const bc_hull_pose_t b = { &two, { 0, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } };
+    ASSERT(bc_hulls_touch(&a, &b, NULL));
+}
+
 /* A shape in cells longer than the cubes of the grid is as solid as any other. */
 TEST(a_coarse_shape_has_no_gaps)
 {
@@ -922,6 +943,7 @@ TEST_MAIN_BEGIN()
     RUN(a_freighters_systems_have_the_clients_numbers);
     RUN(a_ship_too_large_for_the_grid_still_collides);
     RUN(a_box_of_no_size_is_refused);
+    RUN(a_ship_with_slanting_axes_is_met_as_well);
     RUN(a_coarse_shape_has_no_gaps);
     RUN(a_hit_without_a_hull_shape_counts_in_full);
     RUN(a_lost_system_passes_the_rest_on_without_a_hull_shape_too);
