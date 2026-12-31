@@ -12,6 +12,7 @@ import socket
 import subprocess
 import tarfile
 import struct
+import stat
 import sys
 import tempfile
 from unittest import mock
@@ -205,6 +206,30 @@ def test_register():
         assert farm.stale_server(programs, root) is None
         filed(later, says)
         assert raises(farm.stale_server, programs, root)
+        filed(tools, f"{first} 2026-01-01+".encode())      # from changed files
+        assert "CHANGED FILES" in farm.stale_server(programs, root)
+        filed(tools, b"abcdef12 2026-01-01")    # git does not have it: no verdict
+        assert "cannot hold" in farm.stale_server(programs, root)
+
+        filed(tools, says)                      # the Linux server flies, if marked
+        native = os.path.join(programs, "openbc-server")
+        os.makedirs(os.path.join(programs, "data"))
+        open(os.path.join(programs, "data", "server.native"), "w").close()
+        with open(native, "wb") as f:
+            f.write(f"{first} 2026-01-01".encode())
+        assert farm.stale_server(programs, root) is None
+        filed(later, f"{later} 2026-01-01".encode())
+        with open(native, "wb") as f:
+            f.write(says)
+        try:
+            farm.stale_server(programs, root)
+            raise AssertionError("a stale Linux server")
+        except ValueError as refused:
+            assert "openbc-server was built" in str(refused), refused
+        with open(native, "wb") as f:
+            f.write(b"program")
+        os.utime(native, (now + 9000, now + 9000))
+        assert "weak sign" in farm.stale_server(programs, root)
 
 
 def test_batches():
@@ -332,7 +357,7 @@ class Round:
     def queue(self):
         return wire.read_json(os.path.join(self.state, "queue.json"), {})
 
-    def until(self, w, test, seconds=90):     # as long as a full processor may need
+    def until(self, w, test, seconds=240):    # as long as a full processor may need
         end = time.time() + seconds
         while time.time() < end:
             w.once()
@@ -452,6 +477,61 @@ def test_round():
                           "pin": None}])
         assert r.until(w, lambda q: q.get("u-0", {}).get("state") == "done")
         assert os.path.isdir(os.path.join(out, "t0-r2"))
+
+
+def test_disk_room():
+    """A flight whose recording the machine has no room for waits, and the queue says why."""
+    with Round() as r:
+        r.join()
+        def poll(free):
+            r.farm.poll("kitchen", {"free": 1, "running": [],
+                                    "info": {"disk free gb": free, "system": "Windows-10"}})
+            return r.queue()["t-0"]
+        out = r.submit({})
+        record = poll(11.0)                     # 2 GB expected, 10 to stay free
+        assert record["state"] == "queued", record
+        assert record["note"].startswith("waits for disk: kitchen has 11.0 GB free"), record
+        assert any("waits for disk" in x["why"] for x in r.farm.status()["stuck"])
+        job = record["job"]
+        assert r.farm.disk_short("kitchen", job)
+        assert r.farm.disk_short("attic", job) is None, "nothing is known of it"
+        # a kind that has flown is taken at what its recordings took
+        folder = os.path.join(out, "old")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "run.json"), "wb") as f:
+            f.write(b"x" * 1000)
+        r.farm.queue["old"] = {"job": job, "name": "old", "out": out, "state": "done",
+                               "owner": "t", "ended": 1, "worker": "attic"}
+        r.farm.sizes.clear()
+        assert r.farm.recording_size(job) == 1000
+        record = poll(11.0)
+        assert record["state"] == "leased" and not record["note"], record
+        # what flies counts against the next one, and a campaign session too
+        r.farm.sizes.clear()
+        os.remove(os.path.join(folder, "run.json"))
+        assert "4.0 GB of recordings" in r.farm.disk_short("kitchen", job)
+        r.farm.campaign_config = lambda: {"out": out, "floor_gb": 0}
+        assert not r.farm.campaign_may("kitchen", time.time())
+        assert r.farm.disk_waits["kitchen"].startswith("waits for disk: ")
+        r.farm.machines["kitchen"]["info"]["disk free gb"] = 100.0
+        assert r.farm.campaign_may("kitchen", time.time()) and not r.farm.disk_waits
+        # flights are recorded on the lab root's drive where there is one: that counts
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 1.0, "lab free gb": 100.0}
+        assert r.farm.disk_short("kitchen", job) is None
+        r.farm.machines["kitchen"]["info"] = {"disk free gb": 100.0, "lab free gb": 1.0}
+        assert "1.0 GB free" in r.farm.disk_short("kitchen", job)
+
+
+def test_lab_free():
+    """A worker with lab roots says what is free there, a root not made yet included."""
+    with Round() as r:
+        folder, _ = r.join()
+        w = worker.Worker(folder)
+        assert w.lab_free() == {}
+        w.config["lab_roots"] = [os.path.join(r.tmp, "seats", "not-yet")]
+        assert w.lab_free()["lab free gb"] > 0, w.lab_free()
+        w.once()
+        assert r.farm.machines["kitchen"]["info"]["lab free gb"] > 0
 
 
 def test_pinned_and_lost():
@@ -1949,6 +2029,8 @@ def test_a_machine_hands_its_telemetry_to_the_store():
             said = wire.read_json(os.path.join(out, "run.json"), {})
             assert said["telemetry rows"] == {"lines": 5, "stored": 5}, said
             assert asked == [("settings", ["telemetry-server-0.jsonl.zst"], "job7/try1", 5)], asked
+            wire.write_json(os.path.join(out, "run.json"), {"mod": "some-mod-1"})
+            assert who.hand_in(out) is None and len(asked) == 1, "a modded game's rows stay"
             who.config = {}
             assert who.hand_in(out) is None
         # a store that is away leaves the flight as it was
@@ -2671,6 +2753,19 @@ def test_a_lab_made_anew_stays_without_startup_videos():
     assert placed == [{"client/stbc.exe"}], placed
 
 
+def test_a_muted_worker_takes_the_startup_videos_out_of_an_old_lab():
+    with tempfile.TemporaryDirectory() as tmp:
+        movies = os.path.join(tmp, "client", "data", "Movies")
+        os.makedirs(movies)
+        for name in ("BCLogo.bik", "Activision.bik", "back.bik"):
+            path = os.path.join(movies, name)
+            open(path, "wb").close()
+            os.chmod(path, stat.S_IREAD)        # as a file from the worker's store is
+        worker.unvoice(tmp)
+        assert os.listdir(movies) == ["back.bik"], os.listdir(movies)
+        os.chmod(os.path.join(movies, "back.bik"), stat.S_IREAD | stat.S_IWRITE)
+
+
 def test_no_port_gives_seat_back():
     """A try that gets no port gives its turn and slot back."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -3243,6 +3338,34 @@ def test_drawing_rule():
                    if k[0] == "u" and v["state"] == "queued")
 
 
+def test_drawn_client_checks():
+    """A client check draws nothing unless asked. Drawn ones go only to a worker whose
+    code flies them, their windows minimized where nothing is to be shown."""
+    with tempfile.TemporaryDirectory() as t:
+        marks = {"programs": "a" * 64, "tools": "b" * 64, "game": "c" * 64}
+        def made(**how):
+            return farm.make_check_jobs("p", ["seats race"], 1, t, marks, "one", **how)
+        def env(job, show=0):
+            return worker.Worker.environment(mock.Mock(config={"show": show}), job)
+        plain, drawn = made()[0]["job"], made(draw=True)[0]["job"]
+        assert plain["draw"] is False and drawn["draw"] is True
+        wire.check_job(drawn)
+        with mock.patch.dict(os.environ, {"OPENBC_MINIMIZE": "1", "OPENBC_NO_DRAW": "64"}):
+            assert env(plain).get("OPENBC_NO_DRAW") == "64"
+            assert "OPENBC_MINIMIZE" not in env(plain)
+            assert "OPENBC_NO_DRAW" not in env(drawn) and env(drawn)["OPENBC_MINIMIZE"] == "1"
+            assert "OPENBC_MINIMIZE" not in env(drawn, show=1)
+            assert "OPENBC_MINIMIZE" not in env({**drawn, "runner": "scene"})
+        s = scheduler.Farm(os.path.join(t, "s"))
+        record = made(draw=True)[0]
+        s.queue["0"] = {**record, "state": "queued", "priority": 0, "worker": None,
+                        "job": {**record["job"], "id": "0"}}
+        s.machines["a"] = {"third": True, "checks": True}
+        assert s.next_for("a", (True,)) is None, "older code would refuse the job"
+        s.machines["a"]["drawn checks"] = True
+        assert s.next_for("a", (True,))["job"]["draw"]
+
+
 def test_client_checks():
     """A client check is data: a tool and its words from a list, flown undrawn by a
     worker that knows them, with a second lab for the third client."""
@@ -3255,7 +3378,7 @@ def test_client_checks():
         assert records[0]["group"] == records[1]["group"] and records[0]["third"]
         assert records[-1]["pin"] == "this-pc" and records[0]["pin"] is None
         job = records[0]["job"]
-        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"draw": True},
+        for wrong in ({"mark": "seats race --out x"}, {"mark": "leave"}, {"tap": True},
                       {"scene": "seats"}, {"mark": "roster names x y"}):
             assert raises(wire.check_job, {**job, **wrong}), wrong
         assert wire.check_words("roster names x y z") == ("stock_roster.py",

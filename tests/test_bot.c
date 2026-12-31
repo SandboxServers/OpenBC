@@ -362,6 +362,63 @@ TEST(every_ship_spawns_as_from_a_stock_client)
 
 /* A stock server's full update of a ship that can cloak: the cloak bit comes before
  * the health, though its flag is the higher one. */
+/* What a game that joins later is told of a ship under way: its velocity as a direction
+ * in bytes 40-42 and the length after it, as the original writes it and our server
+ * does. Read the other way round the speed could be any number, or none. */
+TEST(a_ship_under_way_is_read_at_its_speed)
+{
+    static rc_world_t w;
+    static bot_ship_t s;
+    u8 spawn[256];
+    const f32 speed = 6.3f;
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 3);           /* Galaxy */
+    memset(&w, 0, sizeof(w));
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, bc_registry_get_ship(&g_reg, idx), idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 30.0f, 0.0f, 0.0f });
+    int len = bot_build_spawn(&s, "Bot", "Multi1", spawn, sizeof(spawn));
+    ASSERT(len > 47);
+    spawn[40] = 0; spawn[41] = 127; spawn[42] = 0;
+    memcpy(spawn + 43, &speed, 4);
+    rc_on_message(&w, spawn, len);
+    const rc_ship_t *seen = rc_find_ship(&w, bc_make_ship_id(0));
+    ASSERT(seen != NULL);
+    ASSERT(strcmp(seen->name, "Bot") == 0);
+    ASSERT(seen->speed == speed);
+}
+
+TEST(a_bot_never_loses_its_own_place)
+{
+    static bot_ship_t s;
+    ASSERT(load_ships());
+    int idx = bc_registry_find_ship_index(&g_reg, 3);
+    const bc_ship_class_t *cls = bc_registry_get_ship(&g_reg, idx);
+    memset(&s, 0, sizeof(s));
+    bot_ship_init(&s, cls, idx, bc_make_ship_id(0), 0, 2,
+                  (bc_vec3_t){ 30.0f, 0.0f, 0.0f });
+
+    /* Against a ship whose speed is no number there is no blow to take. */
+    bot_obstacle_t other = { 0 };
+    other.pos = (bc_vec3_t){ 31.0f, 0.0f, 0.0f };
+    other.vel = (bc_vec3_t){ INFINITY, 0.0f, 0.0f };
+    other.radius = other.size = 4.0f;
+    other.mass = 100.0f;
+    bool touching = false;
+    bot_impact_t hit;
+    ASSERT(!bot_ship_bump(&s, &other, &touching, 0.01f, &hit));
+    ASSERT(isfinite(s.push.x) && isfinite(s.push.y) && isfinite(s.push.z));
+
+    /* And a number gone wrong by any other way is set right at the next step. */
+    s.push.x = NAN;
+    bot_ship_steer(&s, (bc_vec3_t){ 0.0f, 100.0f, 0.0f }, 0.0f, false, 0.1f);
+    ASSERT(isfinite(s.st.pos.x) && fabsf(s.st.pos.x - 30.0f) < 1.0f);
+    ASSERT(isfinite(s.push.x));
+    s.st.pos.y = NAN;
+    bot_ship_steer(&s, (bc_vec3_t){ 0.0f, 100.0f, 0.0f }, 0.0f, false, 0.1f);
+    ASSERT(isfinite(s.st.pos.x) && isfinite(s.st.pos.y) && isfinite(s.st.pos.z));
+}
+
 TEST(cloak_and_health_in_one_update)
 {
     static const u8 msg[] = {
@@ -2253,6 +2310,50 @@ TEST(joins_a_server_that_checks_for_the_original_files)
     ASSERT_EQ_INT(reached, BOT_IN_GAME);
 }
 
+/* A server that asks about its own file for players: a bot that has it, one that takes it
+ * and one that says no, as an original game answers. */
+TEST(bots_answer_about_the_hosts_file)
+{
+    static bot_client_t bot;
+    static bot_answers_t answers;
+    static bc_test_server_t srv;
+    static const struct { const char *name; bot_fix_t fix; bot_state_t end; bool taken; } game[] = {
+        { "Has",   BOT_FIX_HAVE,   BOT_IN_GAME, false },
+        { "Takes", BOT_FIX_TAKE,   BOT_IN_GAME, true  },
+        { "Says",  BOT_FIX_REFUSE, BOT_CLOSED,  false },
+    };
+    bc_addr_t addr;
+    bot_state_t reached[3];
+    bool taken[3] = { false, false, false };
+
+    ASSERT(bc_net_init());
+    ASSERT(bot_answers_load(&answers, TB_ANSWERS));
+    g_test_server_args[0] = "--torpedo-fix";
+    bool up = test_server_start(&srv, TB_PORT, TB_STOCK_MANIFEST);
+    g_test_server_args[0] = NULL;
+    ASSERT(up && at_server(&addr));
+    for (int i = 0; i < 3; i++) {
+        memset(&bot, 0, sizeof(bot));
+        snprintf(bot.name, sizeof(bot.name), "%s", game[i].name);
+        bot.answers = &answers;
+        bot.fix = game[i].fix;
+        bool opened = bot_client_open(&bot, &addr);
+        for (u32 start = bc_ms_now(); opened && bot.state != BOT_IN_GAME &&
+             bot.state != BOT_CLOSED && bc_ms_now() - start < TB_WAIT_MS; Sleep(5))
+            bot_client_update(&bot, bc_ms_now());
+        reached[i] = bot.state;
+        taken[i] = bot.has_fix;
+        if (reached[i] != game[i].end) printf("\n    %s: %s\n", game[i].name, bot.reason);
+        bot_client_leave(&bot);
+    }
+    test_server_stop(&srv);
+    bc_net_shutdown();
+    for (int i = 0; i < 3; i++) {
+        ASSERT_EQ_INT(reached[i], game[i].end);
+        ASSERT(taken[i] == game[i].taken);
+    }
+}
+
 /* Damage and the slider limit a bot's flying as they do a player's. */
 TEST(worn_engines_fly_the_bot_slower)
 {
@@ -3004,6 +3105,9 @@ TEST(a_ship_flies_round_a_planet_in_its_way)
                     least = fminf(least, bc_vec3_len(s->st.pos) - r - s->cls->radius);
                     ticks++;
                 }
+                /* A position that is no number would end the flight as if it arrived */
+                ASSERT(isfinite(s->st.pos.x) && isfinite(s->st.pos.y) && isfinite(s->st.pos.z));
+                ASSERT(bc_vec3_dist(s->st.pos, prey.pos) <= 80.0f);
                 if (least <= 0.0f || ticks >= 12000)
                     printf("%s, a planet of %.0f, way %d: nearest %.1f after %d ticks\n",
                            names[n], r, way, least, ticks);
@@ -3032,6 +3136,48 @@ TEST(a_ship_flies_round_a_planet_in_its_way)
     ASSERT(bc_vec3_dist(s->st.pos, alone.st.pos) < 0.01f);
 }
 
+/* The way past one body must not lead into the next. */
+TEST(a_ship_does_not_fly_round_one_planet_into_another)
+{
+    static bc_world_t world;
+    static bc_ship_class_t slow;
+    static const bc_vec3_t planets[2] = { { 0.0f, 60.0f, 34.0f }, { 0.0f, 40.0f, -34.0f } };
+    ASSERT(load_ships());
+    world.body_count = 2;
+    for (int i = 0; i < 2; i++) {
+        world.bodies[i].kind = BC_BODY_PLANET;
+        world.bodies[i].radius = 30.0f;
+        world.bodies[i].pos = planets[i];
+    }
+    bot_ship_t *s = armed("Galaxy", 0);
+    ASSERT(s != NULL);
+    slow = *s->cls;
+    slow.radius = 3.0f;
+    slow.max_speed = 10.0f;
+    slow.max_accel = 1.0f;
+    slow.max_angular_velocity = 0.2f;
+    s->cls = &slow;
+    s->behavior = BOT_RAM;
+    s->world = &world;
+    bot_obstacle_t prey;
+    memset(&prey, 0, sizeof(prey));
+    prey.pos = (bc_vec3_t){ 0.0f, 250.0f, 0.0f };
+    prey.radius = prey.size = 3.0f;
+    prey.mass = 100.0f;
+    f32 least = 1e9f;
+    int ticks = 0;
+    while (ticks < 3000 && bc_vec3_dist(s->st.pos, prey.pos) > 20.0f) {
+        bot_ship_fly(s, &prey, 0.1f);
+        for (int i = 0; i < 2; i++)
+            least = fminf(least, bc_vec3_dist(s->st.pos, planets[i]) - 30.0f - 3.0f);
+        ticks++;
+    }
+    if (least <= 0.0f || ticks >= 3000)
+        printf("nearest %.1f after %d ticks\n", least, ticks);
+    ASSERT(least > 0.0f);
+    ASSERT(bc_vec3_dist(s->st.pos, prey.pos) <= 20.0f);
+}
+
 TEST_MAIN_BEGIN()
     RUN(a_captains_warp_reads_as_a_players);
     RUN(captains_spread_over_the_places_with_people);
@@ -3046,6 +3192,8 @@ TEST_MAIN_BEGIN()
     RUN(spawn_matches_stock_akira_and_galaxy);
     RUN(a_ship_goes_where_the_map_is);
     RUN(every_ship_spawns_as_from_a_stock_client);
+    RUN(a_ship_under_way_is_read_at_its_speed);
+    RUN(a_bot_never_loses_its_own_place);
     RUN(cloak_and_health_in_one_update);
     RUN(another_ship_is_cloaked_only_once_its_cloak_has_run);
     RUN(a_bots_cloak_costs_it_power);
@@ -3093,6 +3241,7 @@ TEST_MAIN_BEGIN()
     RUN(joins_a_server_that_checks_for_the_original_files);
     RUN(a_new_ship_waits_for_a_player_who_is_not_ready);
     RUN(bot_can_be_rammed_destroyed_and_rammed_again);
+    RUN(bots_answer_about_the_hosts_file);
     RUN(worn_engines_fly_the_bot_slower);
     RUN(a_bot_picks_what_its_sensors_show_or_have_identified);
     RUN(a_captain_finishes_a_target_before_the_next);
@@ -3107,4 +3256,5 @@ TEST_MAIN_BEGIN()
     RUN(a_new_ship_has_seen_nothing_and_a_slider_told_is_its_own);
     RUN(weapon_words_say_whether_pulses_fire);
     RUN(a_ship_flies_round_a_planet_in_its_way);
+    RUN(a_ship_does_not_fly_round_one_planet_into_another);
 TEST_MAIN_END()

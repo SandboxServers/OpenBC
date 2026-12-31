@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [os.path.join(ROOT, "tools", "evidence"), os.path.join(ROOT, "tools")]
@@ -17,6 +18,7 @@ import renew        # noqa: E402
 import scatter      # noqa: E402
 import scenes       # noqa: E402
 import verdicts     # noqa: E402
+import view         # noqa: E402
 import work         # noqa: E402
 
 COMBAT = """#include <math.h>
@@ -912,6 +914,15 @@ def case_every_group_has_areas():
     assert groups <= set(areas.GROUPS), groups - set(areas.GROUPS)
 
 
+def case_the_next_batch_is_the_branch_last_committed_to():
+    """work/pr-261, named after a pull request, is older than the batch work/pr-22."""
+    said = ("origin/main a 300\norigin/work/pr-22 b 200\norigin/work/pr-261 c 100\n"
+            "origin/work/pr-14-later d 900\n")
+    with mock.patch.object(view, "_git", lambda *_: said):
+        refs, next_ref = view.branches()
+    assert next_ref == "origin/work/pr-22" and refs[0] == ("origin/main", "a"), (refs, next_ref)
+
+
 def main():
     with tempfile.TemporaryDirectory() as repo:
         git(repo, "init", "-q")
@@ -921,7 +932,8 @@ def main():
                  (case_renewal, (repo, base)), (case_judging, (repo, base)), (case_variation, ()), (case_tried_and_work, ()), (case_orphans, ()), (case_blind, ()), (case_review_of_238, ()), (case_coderabbit_238, (repo, base)), (case_values_beside_the_starbase, ()), (case_machine_of_a_run, ()), (case_telemetry_off, ()), (case_references_the_grader_takes, ()), (case_a_row_of_an_untrusted_run_stands_no_longer, ()), (case_references_without_capture, ()), (case_a_failed_run_is_not_judged, ()), (case_originals_of_another_round_judge_nothing, ()), (case_originals_flown_in_place_of_those_planned, ()), (case_where_ours_lie_among_many_originals, ()), (case_the_note_reads_past_a_kept_score, ()), (case_the_note_leaves_out_what_the_grader_refuses, ()), (case_the_set_is_of_like_runs, ()), (case_what_the_grader_parts_is_not_put_together, ()), (case_a_scene_added_by_hand_has_its_own_build, ()), (case_a_note_is_of_one_kind_of_run, ()), (case_points_from_a_fight_rest_on_the_fight, ()), (case_a_round_that_flies_a_set_is_judged_alone, ()), (case_alerts_compare_one_kind_of_machine, ()), (case_every_function_has_an_area, ()), (case_no_further_original_is_no_option, ()), (case_an_unproven_scene_waits_for_its_proof, ()), (case_an_unproven_scene_seen_undrawn_closes_nothing, ()),
                   (case_modded_runs_are_no_stock_evidence, ()),
                  (case_every_group_has_areas, ()),
-                 (case_a_difference_needs_an_original_from_the_same_machine, ())]
+                 (case_a_difference_needs_an_original_from_the_same_machine, ()),
+                  (case_the_next_batch_is_the_branch_last_committed_to, ())]
         listed = {case.__name__ for case, _ in cases}
         left_out = sorted(n for n in globals() if n.startswith("case_") and n not in listed)
         if left_out:

@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <math.h>
 
+#include "openbc/client_fix.h"
 #include "openbc/server_state.h"
 #include "server_captains.h"
 #include "openbc/access.h"
@@ -212,6 +213,9 @@ static void usage(const char *prog)
         "  --torpedo-fix      Offer stock clients our own script against the crash\n"
         "                     in long games. Their game asks them first\n"
         "  --no-torpedo-fix   Do not (default)\n"
+        "  --clock-fix        Offer it with the part against the round clock that\n"
+        "                     runs ever faster, too. One question for both\n"
+        "  --no-clock-fix     Do not (default)\n"
         "  --keep-wrecks      Leave a wreck on the others' screens even where it keeps\n"
         "                     them from seeing its player's or seat's next ship\n"
         "                     right, and start a newcomer while the seat's wreck\n"
@@ -305,6 +309,8 @@ static const struct { const char *name; bool value; } OPTIONS[] = {
     { "--keep-wrecks", false },
     { "--fresh-music", false },
     { "--no-fresh-music", false },
+    { "--clock-fix", false },
+    { "--no-clock-fix", false },
     { "--torpedo-fix", false },
     { "--no-torpedo-fix", false },
     { "--friendly-fire", false },
@@ -558,6 +564,7 @@ int main(int argc, char **argv)
     g_all_maps       = g_server_cfg.all_maps;
     g_all_systems    = g_server_cfg.all_systems;
     g_torpedo_fix    = g_server_cfg.torpedo_fix;
+    g_clock_fix      = g_server_cfg.clock_fix;
 
     if (g_server_cfg.manifest_path[0])
         manifest_path = g_server_cfg.manifest_path;
@@ -702,6 +709,10 @@ int main(int argc, char **argv)
             g_torpedo_fix = true;
         } else if (strcmp(argv[i], "--no-torpedo-fix") == 0) {
             g_torpedo_fix = false;
+        } else if (strcmp(argv[i], "--clock-fix") == 0) {
+            g_clock_fix = true;
+        } else if (strcmp(argv[i], "--no-clock-fix") == 0) {
+            g_clock_fix = false;
         } else if (strcmp(argv[i], "--named-shots-after") == 0 && i + 1 < argc) {
             long n;
             if (strcmp(argv[i + 1], "off") == 0) {
@@ -989,12 +1000,6 @@ int main(int argc, char **argv)
     }
 
     const bool no_list = !g_manifest_loaded && !g_no_checksum;
-    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
-        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
-        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
-        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
-        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
-        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* Load ship data registry for server-authoritative damage.
      * Accepts both a versioned directory (contains manifest.json) and a
@@ -1189,6 +1194,8 @@ int main(int argc, char **argv)
         bc_log_shutdown();
         return 1;
     }
+    /* With the systems the file is a condition: who has it not is not let in. */
+    if (g_all_systems) g_required_parts |= BC_FIX_SYSTEMS;
 
     if (g_all_maps) {
         const char *listed = maps_list ? maps_list : g_server_cfg.maps;
@@ -1215,6 +1222,13 @@ int main(int argc, char **argv)
     if (captains > 0 && !system_given && bc_rotation_start())
         LOG_INFO("init", "The first map is drawn from the list: %d, %s", g_system_index,
                  g_info.system);
+    /* Here, so that it names the map that is played. */
+    TEL("server.start", -1, TEL_N("port", port), TEL_N("max_players", max_players),
+        TEL_DATA("map", map), TEL_WHO("name", name), TEL_N("system", g_system_index),
+        TEL_N("time_limit", g_time_limit), TEL_N("frag_limit", g_frag_limit),
+        TEL_N("score_limit", g_use_score_limit), TEL_N("collision", g_collision_dmg),
+        TEL_N("restart_after", g_restart_after), TEL_N("password", g_password[0] != 0),
+        TEL_N("no_checksum", g_no_checksum), TEL_N("tick_ms", BC_TICK_MS));
 
     /* What the mission is, by the data if that says so */
     char why[700];

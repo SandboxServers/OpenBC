@@ -1624,6 +1624,10 @@ def Act(pShip, sWhat, lArgs):
         pQuit.SetDestination(pTop.FindMainWindow(App.MWT_OPTIONS))
         App.g_kEventManager.AddEvent(pQuit)
         return "sent"
+    if sWhat == "scores":               # the score list, as its key opens and shuts it
+        import Multiplayer.MissionMenusShared
+        Multiplayer.MissionMenusShared.DoScoreWindow()
+        return "done"
     if sWhat == "hull":                 # for a test that is to see a starbase die
         for pOther in Ships(None):
             if pOther.GetName() == lArgs[0]:
@@ -1729,7 +1733,8 @@ def Act(pShip, sWhat, lArgs):
         pHelm = pControls.FindMenu(pNames.GetString("Helm"))
         pCourse = pHelm.GetSubmenuW(pNames.GetString("Set Course"))
         App.g_kLocalizationManager.Unload(pNames)
-        pHelm.Open()
+        import BridgeHandlers
+        BridgeHandlers.TalkToHelm()     # as the key for the helm does it
         pCourse.Open()
         Log("course menu open", pCourse.GetNumChildren())
     elif sWhat == "course" or sWhat == "warpbutton":

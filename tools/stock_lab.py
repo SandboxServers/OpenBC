@@ -38,7 +38,7 @@ PILOT = os.path.join(HERE, "stock_pilot", "Local.py")
 # Files a traced game writes into its own folder, and what each is kept as.
 TRACES = {"packets.log": ".packets.trace"}
 DEVICE = rb"(?m)^Display Device=[^\r\n]*"   # the setting naming what draws
-MINIMIZE = False         # the players' windows too
+MINIMIZE = bool(os.environ.get("OPENBC_MINIMIZE"))    # the players' windows too
 # No window minimized, the host's neither: a drawn game that is, does not get on at the
 # main menu (no tick, so no press) and a drawn host does not answer the search for it.
 SHOWN = False

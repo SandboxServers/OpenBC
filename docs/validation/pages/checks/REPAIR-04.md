@@ -17,7 +17,7 @@
 
 **Undrawn, not proven the same as drawn:** Every run listed here (scene repairdown) flew without a drawn screen, where that is not shown to read the same as a drawn one. These say nothing yet about players who see the game.
 
-Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring farm 2026-12-29, scene repairdown, 3 pairs matched, every part to 1/255 at each step; undrawn only, the scene has no drawn comparison. The repair system has no power slider or switch a player reaches in the lab.
+Before bd6f8d6 ours went on repairing while the repair system was switched off. No control of the stock client switches it off, so this comes from the reference. To do: paired runs of damage, depowering and restoring farm 2026-12-29, scene repairdown, 3 pairs matched, every part to 1/255 at each step; undrawn only, the scene has no drawn comparison. The repair system has no power slider or switch a player reaches in the lab. 30 December, read from the rebuilt source and the stock scripts, not flown (combat damage): no stock player can depower or switch off a repair facility. The update stops only when it is switched off and never reads the power it gets or whether it is disabled; no key, menu or multiplayer script switches it off (the engineering bars are weapons, engines, sensors and shields only). A modified client could send the message that switches it off. It repairs itself as any other part while it has condition left; at nothing it never comes back. Only a whole check can be Excluded, so this one stays open.
 
 **Finding:** fixed
 

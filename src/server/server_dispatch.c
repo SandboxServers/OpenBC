@@ -5,6 +5,7 @@
 #include "openbc/server_send.h"
 #include "openbc/access.h"
 #include "openbc/server_handshake.h"
+#include "openbc/client_fix.h"
 #include "openbc/server_door.h"
 #include "openbc/server_dispatch.h"
 #include "openbc/server_mode.h"
@@ -1475,13 +1476,12 @@ void bc_keep_empty_server_open(void)
 
 /* What map is played and by what rules. A client that gets it again builds that map
  * and its menus anew, and stays in the game. Returns what bc_queue_reliable does. */
-static int send_one_mission_init(int peer_slot, int system)
+static int send_one_mission_init(int peer_slot, int system, bool limit)
 {
     u8 mi[32];
     i32 end_time = (g_round_end_time >= 0.0f) ? (i32)g_round_end_time : 0;
     int total_slots = bc_mission_init_total_slots();
-    /* see bc_rotation_tick(): a client is sent a limit only where it gets one MissionInit */
-    int time_limit = bc_rotation_on() || g_all_maps ? -1 : g_time_limit;
+    int time_limit = limit ? g_time_limit : -1;    /* see bc_rotation_clock() */
     int mi_len = bc_mission_init_build(mi, sizeof(mi), system, total_slots,
                                         time_limit, end_time, g_frag_limit);
     if (mi_len <= 0) return 0;
@@ -1491,19 +1491,28 @@ static int send_one_mission_init(int peer_slot, int system)
     return bc_queue_reliable(peer_slot, mi, mi_len);
 }
 
+/* A game with our clock part has one countdown and one clock, whatever it is sent. */
+static bool has_clock(int slot)
+{
+    return bc_client_has_part(slot, BC_FIX_CLOCK);
+}
+
 /* With every map at once, a client gets them all and keeps each in its warp menu; the
  * last is where it starts. */
-static int send_mission_init(int peer_slot)
+static int send_mission_init(int peer_slot, bool clock)
 {
+    bc_rotation_clock(peer_slot, clock);
     /* The number is nothing to a game by itself; our file in it loads the single-player
      * systems on it. A captain goes by it too. */
     if (g_all_systems &&
-        (g_peers.peers[peer_slot].captain || bc_client_has_fix(peer_slot)) &&
-        !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS))
+        (g_peers.peers[peer_slot].captain ||
+         bc_client_has_part(peer_slot, BC_FIX_SYSTEMS)) &&
+        !send_one_mission_init(peer_slot, BC_SINGLE_SYSTEMS, false))
         return 0;
     for (int system = 1; g_all_maps && system <= BC_STOCK_MAPS; system++)
-        if (system != g_system_index && !send_one_mission_init(peer_slot, system)) return 0;
-    return send_one_mission_init(peer_slot, g_system_index);
+        if (system != g_system_index && !send_one_mission_init(peer_slot, system, false))
+            return 0;
+    return send_one_mission_init(peer_slot, g_system_index, clock);
 }
 
 /* Take every ship away and send the players back to the choice of ships. */
@@ -1541,7 +1550,7 @@ static void start_new_round(bool may_change_map)
                          ? g_game_time + (f32)g_time_limit * 60.0f : -1.0f;
         for (int i = 1; i < BC_MAX_PLAYERS; i++)
             if (i != BC_BASE_SLOT && g_peers.peers[i].state >= PEER_IN_GAME &&
-                !send_mission_init(i)) {
+                !send_mission_init(i, has_clock(i))) {
                 /* It would stay on the old map: better gone, and in again. */
                 LOG_WARN("game", "slot=%d cannot be told of the new map: dropped", i);
                 bc_throw_out(i);
@@ -3808,8 +3817,9 @@ static void do_game_message(int peer_slot, const bc_transport_msg_t *msg)
         /* Respond with MissionInit (0x35) -- tells client which star system
          * to load and what the match rules are.
          * Byte[1] is the player limit. */
-        bc_mission_init_queued(peer_slot, send_mission_init(peer_slot));
-        if (first_join) bc_rotation_joined(peer_slot);
+        bc_mission_init_queued(peer_slot,
+                               send_mission_init(peer_slot, has_clock(peer_slot) ||
+                                                 (first_join && !bc_rotation_on())));
 
         /* Scores and existing ships. A repeated "ready" gets them again, as from the
          * original, which sets no limit; ours does, so that one client cannot keep

@@ -30,6 +30,9 @@ bool bc_take_own_seat(int slot);
 void bc_start_checksums(int slot);
 /* The player's game has our file (client_fix.h) */
 void bc_handle_file_received(int slot);
+/* The player's game showed it has our file, as we make it; and a part of it */
+bool bc_client_has_fix(int slot);
+bool bc_client_has_part(int slot, u32 part);
 /* Give up on a file box nobody answers; about once a second */
 void bc_client_fix_tick(u32 now_ms);
 /* A kill's line comes up on the screens: warnings wait */
@@ -93,9 +96,6 @@ void bc_learn_identity(int slot, const u8 *body, int len);
 void bc_announce_player(int to, int about, const u8 *msg, int len);
 /* `to` has acknowledged something of the transport's own: send what waited for it. */
 void bc_announce_release(int to);
-/* Whether the player's game has the file the server sends. */
-bool bc_client_has_fix(int slot);
-
 /* MissionInit has just been queued for `to`. Until it is acknowledged, and while they are
  * not yet in, news of a leaver is held back; bc_announce_release() sends it. */
 void bc_mission_init_queued(int to, bool queued);

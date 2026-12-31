@@ -29,6 +29,9 @@ import wire
 LEASE = 90          # seconds without a word after which a job is given to somebody else
 LOST = 2            # times a job may be lost that way before it has failed
 ROOM_WARN, ROOM_STOP = 40e9, 15e9    # free on a drive recordings go to: said, and nothing more taken
+WORKER_FLOOR = 10e9     # bytes a flying machine is to keep free once all it flies is recorded
+RECORDING = 2e9         # what a recording is taken to need when none of its kind is here
+MEASURED = 600          # seconds a measured size of a kind holds
 UPLOAD = 4e9        # bytes: the most one request brings; a larger recording comes in parts
 WHOLE = 40e9        # the largest recording taken (an hour with 64 captains made 8.2e9)
 UNPACKED = 45e9
@@ -100,6 +103,8 @@ class Farm(lane.SchedulerLane):
         self.pilots = {}    # by tools bundle
         self.skipped = {}   # job id: the error a rule had on it
         self.unwanted = {}  # job id: why its recording is not taken
+        self.sizes = {}     # kind of flight: (measured when, bytes its recording needs)
+        self.disk_waits = {}    # machine: why no campaign session starts there
         self.building = {}  # parts file: held by the one request that works on it
         self.uploads = threading.BoundedSemaphore(UPLOADS)
         for name in ("keys", "pending", "inbox", "boot", "tmp"):
@@ -527,6 +532,9 @@ class Farm(lane.SchedulerLane):
         job = record["job"]
         if job["runner"] == "check" and not self.machines.get(worker, {}).get("checks"):
             return "it flies no client checks"
+        if job["runner"] == "check" and job.get("draw") \
+                and not self.machines.get(worker, {}).get("drawn checks"):
+            return "its code flies no drawn client checks"
         if record.get("third") and not self.machines.get(worker, {}).get("third"):
             return "it cannot seat a third client"
         fields = self.machines.get(worker, {}).get("fields")    # unsaid until it asks again
@@ -623,7 +631,7 @@ class Farm(lane.SchedulerLane):
                 or wire.kind_of(record["job"]) not in kinds
                 or (record.get("third") and not self.machines.get(worker, {}).get("third"))
                 or (record["job"]["runner"] == "check"
-                    and not self.machines.get(worker, {}).get("checks"))
+                    and not self.takes_check(worker, record["job"]))
                 or (fields and wire.for_worker(record["job"], fields) is None)
                 or not self.holds(worker, record["job"])
                 or not self.may_take(worker, record)
@@ -651,6 +659,17 @@ class Farm(lane.SchedulerLane):
                 self.skip(ident, error)
                 continue
             if room:
+                try:
+                    short = self.disk_short(worker, record["job"])
+                except Exception as error:
+                    self.skip(ident, error)
+                    continue
+                if short:       # another machine may take it: the queue says why it waits
+                    if not str(record.get("note")).startswith("waits for disk: "):
+                        record["note"] = f"waits for disk: {short}"
+                        self.log(f"{ident}: {record['note']}")
+                        self.save_queue()
+                    continue
                 return record
             if hold:        # nothing less urgent takes its place, or it never gets one
                 break
@@ -684,6 +703,50 @@ class Farm(lane.SchedulerLane):
                                                  for r in leased):
             most.append(QUIET_BESIDE)
         return most
+
+    def recording_size(self, job):
+        """What a flight's recording will take: the largest of the last five of its kind
+        that are still here, RECORDING if none is. A campaign's session never less."""
+        def kind(j):
+            return tuple(j.get(k) for k in ("runner", "scene", "server", "draw"))
+
+        when, size = self.sizes.get(kind(job), (0, 0))
+        if time.time() - when < MEASURED:
+            return size
+        found = []
+        done = [r for r in self.queue.values()
+                if r["state"] != "queued" and r.get("ended") and kind(r["job"]) == kind(job)]
+        for r in sorted(done, key=lambda r: -r["ended"]):
+            try:
+                total = sum(os.path.getsize(os.path.join(at, name)) for at, _, names
+                            in os.walk(os.path.join(str(r.get("out")), r["name"]))
+                            for name in names)
+            except OSError:     # one being moved away
+                continue
+            if total:
+                found.append(total)
+            if len(found) == 5:
+                break
+        size = max(found, default=RECORDING)
+        if job.get("runner") == "campaign":
+            size = max(size, RECORDING)
+        self.sizes[kind(job)] = (time.time(), size)
+        return size
+
+    def disk_short(self, worker, job):
+        """Why this machine's disk cannot take the flight's recording beside those of what
+        it flies now, None if it can or has not said what is free."""
+        info = self.machines.get(worker, {}).get("info") or {}
+        free = info.get("lab free gb", info.get("disk free gb"))     # where it records
+        if not isinstance(free, (int, float)):
+            return None
+        need = self.recording_size(job) + sum(
+            self.recording_size(r["job"]) for r in self.queue.values()
+            if r["state"] == "leased" and r["worker"] == worker)
+        if free * 1e9 - need >= WORKER_FLOOR:
+            return None
+        return f"{worker} has {free:.1f} GB free, {need / 1e9:.1f} GB of recordings are " \
+            f"expected and {WORKER_FLOOR / 1e9:.0f} GB stay free"
 
     def room(self, worker, job, third=False, pinned=False, evidence=False):
         """(whether job may start here now, whether the machine waits for it). beside.json:
@@ -755,6 +818,11 @@ class Farm(lane.SchedulerLane):
                 os.remove(path)
         self.alarm = why
 
+    def takes_check(self, worker, job):
+        """Whether a worker's code flies this client check: older code refuses a drawn one."""
+        machine = self.machines.get(worker, {})
+        return bool(machine.get("checks") and (not job.get("draw") or machine.get("drawn checks")))
+
     def poll(self, worker, said, now=None):
         """A worker's sign of life: what it flies, and how many more it can take."""
         now = now or time.time()
@@ -767,6 +835,7 @@ class Farm(lane.SchedulerLane):
             machine["mods"] = [x for x in mods[:20] if isinstance(x, str) and wire.MOD.fullmatch(x)] \
                 if isinstance(mods, list) else []
             machine["checks"] = said.get("checks") is True   # it flies the client checks
+            machine["drawn checks"] = said.get("drawn checks") is True
             machine["info"] = {k: v for k, v in said.get("info", {}).items() if k != "computer"}
             machine["fields"] = said.get("fields") or FIRST_FIELDS
             # What it flies and what it has flown and not yet handed over.
@@ -839,6 +908,8 @@ class Farm(lane.SchedulerLane):
                 free[wire.kind_of(job)] -= FAST_SEATS if fast else 1
                 record.update(state="leased", worker=worker, heard=now, started=int(now),
                               alone=alone)
+                if str(record.get("note")).startswith("waits for disk: "):
+                    record["note"] = ""
                 if alone:
                     free = {False: 0, True: 0, "bots": 0}
                 record["had"] = sorted({*record.get("had", []), worker})
@@ -1091,6 +1162,10 @@ class Farm(lane.SchedulerLane):
         for ident, why in self.unwanted.items():
             record = self.queue.get(ident) or {}
             pair = (record.get("owner") or "?", f"recording not taken, {why}")
+            stuck[pair] = stuck.get(pair, 0) + 1
+        waits = [(r.get("owner") or "?", r["note"]) for r in self.queue.values()
+                 if r["state"] == "queued" and str(r.get("note")).startswith("waits for disk: ")]
+        for pair in waits + [("campaign", w) for w in self.disk_waits.values()]:
             stuck[pair] = stuck.get(pair, 0) + 1
         return {"written": now, "machines": said, "jobs": jobs, "alarm": self.alarm,
                 "room": self.drive_room(),

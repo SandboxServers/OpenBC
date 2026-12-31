@@ -1095,3 +1095,56 @@ If you run a server: big ships crowded together cost it about half the time they
 > Almost all of these warps were flown without a picture. We haven't yet compared one with the original on a drawn screen.
 
 > We also played whole team matches to a winner, three on each server in two of the team modes. The same side won, with the same messages. The points differ a little from one match to the next on the original as well, so we haven't judged those.
+
+## pr 269 | merged | 2026-12-30T23:03Z | Would you mind not warping?
+= If you warp while a new round is waiting, the server now asks you nicely before it does anything else. And six more things are shown to match the original.
+
+This afternoon we taught new rounds to wait until nobody is in warp. We also said what happens to somebody who warps back and forth and keeps everybody waiting: after a minute and a half, out they go. Then we read our own rule again, and it was a bit quick on the trigger. Two warps were enough. You could do that without knowing that anybody was waiting for you.
+
+So now you're asked first. After 45 seconds everybody gets one line in the chat: please don't warp until the round starts. Only somebody who reads that, waits ten seconds or more and sets off anyway can be shown the airlock, and only if the round is still waiting after a minute and a half.
+
+Meanwhile the lab ticked off six more checks against the original. Among them are who gets the last free seat when two arrive at once, what happens when several players turn up under the same name, and where a hit lands on a ship that's turning.
+
+> Nobody has been shown the airlock with a real game yet. That part has only been through our own tests.
+
+> One of the six is a phaser handed from one bank to the next. In two of its five pairs the picture alone didn't settle it. We've written those two down as undecided.
+
+## pr 270 | merged | 2026-12-31T00:44Z | The whole chart at once
+= A server can now have all nine maps open at the same time. Set a course, engage, and you're in another system, in the same match.
+
+Until now a match had one map, and the stars you started under were the stars you were stuck with. Your helm has had a Set Course menu all along. It just never had many places to go.
+
+Now it can. If the owner turns it on, everybody starts in Space, and from there all nine maps are in your warp menu, twelve places in all. You need no patch and no new files. You see and fight whoever is in the same place as you, and the score counts for everybody, wherever they are. Lose your ship, or start a new round, and you're back in Space.
+
+Nine maps are a lot of room to be lonely in. So the computer captains go where the people are. Their next ship starts near somebody, and one who's left alone warps after you. Some always stay in Space, so there's company when you begin again. In our tests, somebody alone in an empty place usually had a captain on the doorstep in about half a minute.
+
+Then there was the matter of the planets. The original doesn't look where it puts you down. By our sums, on one of the maps 44 of 100 arrivals would end inside a planet. So while your ship is still flying in, no planet or sun can destroy it. Torpedoes still can.
+
+Something for every server, too: nothing destroys your ship in the first two seconds after a warp, as on the original. And the computer captains now start where a player would, somewhere near the middle, instead of lined up in a row like cadets.
+
+If you look for games on the web, the lists can now show the mode in words and the name of the map. Computer captains are no longer listed as players. An empty server used to look as if somebody was home.
+
+> We flew two long matches with three original games and eight computer captains, 40 and 44 minutes, without a picture. Nothing crashed and nobody was thrown out. Both flew before the last changes. Four shorter ones with those brought 152 arrivals, and nobody died on the way in.
+
+> Since then we've flown the full hour, on a version shortly before the finished one: 62 minutes, three original games, eight computer captains, still without a picture. Three rounds ran out and the next one began each time. Nothing crashed and nobody was thrown out. The three players arrived somewhere 58 times and lost no ship on the way in.
+
+> Two things to know. Very rarely, your own game loses track of where your ship is at the end of a warp. The original's server has that too. Warp again, and it's back. And right beside the sun of Star System, Warp doesn't start, on the original either. Fly away from the sun first.
+
+> What the web lists show has been through our tests, but we haven't looked at it on a real list yet.
+
+## pr 271 | merged | 2026-12-31T02:10Z | The show goes on without you
+= On a server that changes maps, rounds now go on while no people are there, so you don't always arrive on the same map. If your ship gets lost at the end of a warp, the server helps. And computer captains fly around planets.
+
+If nobody watches a battle, does it still happen? Until now, not really. An empty server stopped the clock and waited for its first guest, so whoever came first always found the same map and a fresh round.
+
+Now, on a server with computer captains and a list of maps, the round runs out and the next one begins on the next map, whether you're there or not. You walk in on whatever is going on, with whatever time is left. If the owner has picked just one map, nothing changes, and the first person in still gets a whole round.
+
+Next, the ship that isn't anywhere. Very rarely, your own game loses track of where your ship is as it comes out of warp. The original does that too, and it leaves you to work it out by yourself. Now the server notices, and after about three seconds it tells you in the chat what to do. Usually that's: warp again. If your ship is still nowhere 20 seconds later, the server takes it back and you pick a new one. That costs you nothing, unless somebody had already hit you. Then it counts as a loss, and they get the points.
+
+And we need to talk about the captains. In the long flight with every map open, computer captains flew into a moon four times and into the sun twice. They had their eyes on the target, and there was a moon in between. They've been sent back to navigation class, and now they go around, even where two planets stand close together.
+
+> We joined rounds that had been running without people in 12 test flights: in the middle, in the last seconds, in the break, and while the map was changing. Everybody got in and got a ship. The lost ship is too rare to wait for, so we made it happen on purpose, in six flights. All of these ran without a picture.
+
+> Do the captains really go around now? We counted, with twelve of our own test pilots on all nine maps, three hours of game time before the change and three after. Before, 33 of 306 ships ended in a planet, a moon or a sun. After, none of 279 did. Then we corrected one more thing and flew only one of the maps again, for an hour and a half: none of 161.
+
+> Those were test pilots, on our server, at eight times the speed, with no original game and no picture. The captains that live on the server itself haven't been counted since. So we won't promise that nobody ever hits a moon again.
