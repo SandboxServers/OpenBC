@@ -784,7 +784,7 @@ static int named_mark(void)
 /* A player without the fix is told on screen, twice at most, before their game is
  * likely to close. Stock games were measured closing after 3,800 to 5,100 shots; the
  * count here falls short of the game's by up to a seventh. Whether a game was restarted
- * since its count began cannot be told, so the words hold either way. */
+ * since its count began cannot always be told, so the words hold either way. */
 
 /* A warning is a chat line, the only free text a stock game shows from a server, as a
  * subtitle of 5 seconds: said WARN_TIMES over, so that it stands long enough to be seen,
