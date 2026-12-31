@@ -570,7 +570,8 @@ def run(a):
     os.environ.pop("OPENBC_GAME_SEARCH", None)
     if menus:
         os.environ["OPENBC_GAME_SEARCH"] = "127.0.0.1"
-    patience = 90 if menus else 40      # the way through the menus takes longer
+    # the way through the menus takes longer, and so does a wait for the next round
+    patience = setup.get("patience", 90 if menus else 40)
     stock_lab.SHOWN = menus and not os.environ.get("OPENBC_NO_DRAW")
 
     def client(lab, log, copy="client", **orders):
@@ -784,6 +785,16 @@ def run(a):
                 seed=slow_link.SEEDS[getattr(a, "link_seed", 0)], **faults,
                 record=path("wire.tsv") if a.tap else None).__enter__())
             os.environ["OPENBC_GAME_PORT"] = str(link)
+        if "enter" in setup and a.server == "ours":
+            # Nobody comes until so many whole rounds are over, then so long after.
+            rounds, after = setup["enter"]
+            until = time.time() + 900
+            while open(path("server.log"), errors="replace").read() \
+                    .count("Next round, ") < rounds:
+                if time.time() > until:
+                    raise SystemExit("the server's rounds did not go on")
+                watch(0.2)
+            watch(after)
         alpha = join_alpha()
         beta = join_beta() if "Beta" in scene["players"] else None
         watch(5)
