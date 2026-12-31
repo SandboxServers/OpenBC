@@ -181,6 +181,7 @@ static void process_game_section(toml_table_t *root, obc_server_cfg_t *cfg)
     }
 
     take_int(cfg, game, "game", "system", 1, OBC_SYSTEM_MAX, false, &cfg->system);
+    cfg->system_set = toml_table_int(game, "system").ok;
     take_maps(cfg, game);
     take_int(cfg, game, "game", "time_limit", 1, OBC_ROUND_LIMIT_MAX, true,
              &cfg->time_limit);

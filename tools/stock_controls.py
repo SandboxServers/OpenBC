@@ -866,6 +866,15 @@ def run(a):
                     if a.other == "client":
                         sides["beta"] = beta
                 marks[name] = 0
+            elif words[0] == "snap":        # snap TAG COUNT SECONDS: every game's window,
+                for game in sides.values():     # that many times, so far apart
+                    game.window.bring_up()
+                    game.window.minimize = False
+                for n in range(int(words[2])):
+                    for who, game in sides.items():
+                        photograph(who, game, f"{words[1]}{n:02d}")
+                    watch(float(words[3]))
+                answer = "taken"
             elif words[0] == "picture":     # picture NAME MARK: of the warning's MARK
                 # picture quiet SLOT: of the line about distant shots, which stands only
                 # 5 seconds, so the windows come up before it is waited for

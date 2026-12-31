@@ -53,7 +53,7 @@ These are separate things, and they don't stand at the same point.
 | What happens | State |
 |---|---|
 | The starbase is destroyed and the round ends | Matches the original in the runs made ([MODE-07](../validation/pages/checks/MODE-07.md)). Running out of time and near-simultaneous deaths aren't tried. |
-| The starbase's explosion hurts ships nearby | The original does, OpenBC doesn't ([DAMAGE-06](../validation/pages/checks/DAMAGE-06.md)). |
+| The starbase's explosion hurts ships nearby | No player sees it, on either server: the game ends and takes the ships away at that moment ([DAMAGE-06](../validation/pages/checks/DAMAGE-06.md)). |
 | The next round starts clean | Restarts with a burning wreck behave alike. Held beams and torpedoes across a restart aren't tried ([END-11](../validation/pages/checks/END-11.md)). |
 
 ## Mods

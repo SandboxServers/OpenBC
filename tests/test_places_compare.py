@@ -34,6 +34,13 @@ class PlacesCompare(unittest.TestCase):
         self.assertIn("26000", self.compare(at=(0.0, 26000, 0))[0])
         self.assertIn("in Albirea1, the original Albirea3", self.compare(place="Albirea1")[0])
 
+    def test_originals_thrown_in_different_directions(self):
+        with tempfile.TemporaryDirectory() as top:
+            stock = [places_compare.read(run(os.path.join(top, f"s{i}"), at=at)) for i, at in
+                     enumerate([(17000.0, 0, 0), (0, 17000.0, 0), (-17000.0, 0, 0)])]
+            mine = [places_compare.read(run(os.path.join(top, "o")))]
+        self.assertIn("0 from the middle", places_compare.compare(stock, mine, ["warpbutton"])[0])
+
     def test_an_old_line_says_nothing(self):
         with tempfile.TemporaryDirectory() as top:
             with self.assertRaises(ValueError):
