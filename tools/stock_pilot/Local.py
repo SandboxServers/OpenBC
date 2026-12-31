@@ -2028,9 +2028,13 @@ def Act(pShip, sWhat, lArgs):
             if pSet is not None and not App.IsNull(pSet):
                 pSet.SendActivationEvent()
                 Log("course set", sSet, "warp armed", pButton.IsEnabled())
-            # A system of one set (Starbase 12) has no list: its own entry set the course.
-            elif lArgs and pSystem.GetNumChildren() > 0:
-                return "no such set"
+            # A system of one set (Starbase 12) has no list: its own entry set the course,
+            # and the course button says to which set.
+            elif lArgs:
+                sTo = pButton.GetDestination()
+                Log("course to", sTo)
+                if pSystem.GetNumChildren() > 0 or not sTo or string.split(sTo, ".")[-1] != sSet:
+                    return "no such set"
         else:
             if not pButton.IsEnabled():
                 return "disabled"
