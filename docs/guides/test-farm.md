@@ -266,7 +266,8 @@ ran at 1,200 to 3,500 and shields often read high; held to 60 they did not. A fl
 `run.json` says what was asked (`host pictures asked`) and what the server ran at
 (`pictures`, `server`); any drawn flight above 517 does not count and is flown again. The
 link was observed, not forced: the stand-in that holds a pace cannot run faster than about
-510.
+510. A qualifying run that stays above 517 in every try leaves the
+machine unjudged, its trust as it was.
 
 ## This PC as a worker
 

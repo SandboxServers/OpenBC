@@ -3143,6 +3143,24 @@ def test_qualify():
             assert farm.judge({**runs, ("ram", "ours"): []}, [tmp])[1] is False
             says("ram-ours", "TOO FEW")
             assert farm.judge(runs, tmp)[1] is False
+            # short of its runs only because the original's server went too fast in every
+            # try of one: nothing is said of the machine. Any other run left out still does.
+            folders = [os.path.join(tmp, f"fast{n}") for n in range(group_judge.LEAST)]
+            short = {**runs, ("ram", "stock"): folders}
+            for x in folders:
+                wire.write_json(os.path.join(x, "run.json"), {})
+            for x, why in zip(folders, (f"{wire.TOO_FAST}: 900 pictures a second",
+                                        "machine too slow: pictures a second alpha 20")):
+                wire.write_json(os.path.join(x, "run.json"), {"spoiled": why})
+            says(folders[0], "TOO FEW", f"left out: {folders[0]}: spoiled: {wire.TOO_FAST}")
+            assert farm.judge(short, tmp)[1] is None
+            group_judge.judge = lambda ref, found: (
+                ("TOO FEW", [f"left out: {x}: spoiled" for x in folders[:2]])
+                if found[0] == folders[0] else ("MATCHED", []))
+            assert farm.judge(short, tmp)[1] is False
+            short[("ram", "stock")] = folders[:-1]      # one did not come back at all
+            says(folders[0], "TOO FEW", f"left out: {folders[0]}: spoiled: {wire.TOO_FAST}")
+            assert farm.judge(short, tmp)[1] is False
             says("ram-ours", "NO COMPARISON", "NO COMPARISON: not the same helper: a | b")
             assert farm.judge(runs, tmp)[1] is None
             says("ram-ours", "NO COMPARISON", "NO COMPARISON: a group has no run to judge")
