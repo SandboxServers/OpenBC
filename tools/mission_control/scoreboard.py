@@ -410,7 +410,7 @@ class Scoreboard:
             if server not in ('ours', 'original'):      # only our server keeps such a log
                 server = 'ours' if folder and Logs(folder, 'server.log').names else 'original'
             c = self.count(ident, folder, server) if folder else None
-            out.append({'id': ident, 'host': r['worker'], 'number': number_of(r['job'].get('session')), 'server': server,
+            out.append({'id': ident, 'host': r['worker'], 'number': number_of(r['job'].get('session')), 'server': server, 'asked': r['job'].get('server'),
                         'hours': number_of(info.get('hours') or said.get('hours')), 'up': up, 'started': r['started'], 'ended': r.get('ended'),
                         'flown': (now - r['started']) if up else info.get('flown seconds') or max(0, (r.get('ended') or 0) - r['started']),
                         'server_end': None if up else server_end(info), 'games': None if up else games_end(info),

@@ -161,6 +161,13 @@ def kind_of(draw, speed):
     return '' if draw is None else 'drawn' if draw else 'headless'
 
 
+def server_of(job):
+    """The server that really ran. A campaign's job always asks for 'ours', and the session itself then draws which it
+    starts; what it reports is what ran."""
+    said = (job.get('live') or {}).get('server')
+    return said if said in ('ours', 'original') else job.get('server')
+
+
 def ended_jobs(jobs):
     """The scheduler's fights that have ended. One called off was not flown, and a campaign session is no fight."""
     return [j for j in jobs if j.get('ended') and j.get('runner') != 'campaign' and j.get('note') != 'cancelled']

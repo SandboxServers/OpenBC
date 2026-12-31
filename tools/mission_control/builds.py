@@ -6,7 +6,7 @@ import re
 import subprocess
 import time
 
-from .flights import landed, read_json, read_text
+from .flights import landed, read_json, read_text, server_of
 from .repo import run
 
 KEPT = 14 * 86400
@@ -148,7 +148,7 @@ class Builds:
         for j in (farm or {}).get('jobs', []):
             name = label(j.get('build'))
             # The original server's flights carry the label too, but do not fly our build.
-            if not name or j.get('server') != 'ours':
+            if not name or server_of(j) != 'ours':
                 continue
             state = {'leased': 'flying', 'queued': 'waiting', 'done': 'done', 'failed': 'broke'}.get(j.get('state'))
             if landed(j):
