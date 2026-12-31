@@ -135,7 +135,7 @@ kept_out
 [ "$(iptables -S DOCKER-USER | grep -c OPENBC)" = 1 ] && r=yes || r=no; check $r "the jump is there more than once"
 grep -q 'enable openbc-firewall.service' /run/systemctl.log && r=yes || r=no; check $r "the unit is not enabled"
 grep -q '^Before=docker.service' /run/units/openbc-firewall.service && r=yes || r=no; check $r "the unit is not before Docker"
-grep -q '^RequiredBy=docker.service' /run/units/openbc-firewall.service && r=yes || r=no; check $r "Docker would start without the rules"
+! grep -q '^RequiredBy=' /run/units/openbc-firewall.service && r=yes || r=no; check $r "other containers could not start without these rules"
 systemd-analyze verify /run/units/openbc-firewall.service > /run/verify 2>&1 || true
 ! grep -q openbc /run/verify && r=yes || r=no; check $r "systemd finds fault: $(cat /run/verify)"
 

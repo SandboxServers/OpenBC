@@ -107,8 +107,9 @@ installs a unit that puts them back before Docker at every start of the host. Se
 environment when applying: `OPENBC_BLOCK` (further networks to keep out of),
 `OPENBC_TELEMETRY=<address>:<port>`, and `OPENBC_KEEP_OUT_UID=<user id>` with
 `OPENBC_RCON_PORTS=<first:last>` (default 23201:23208) to keep that user's programs on the host
-away from the servers and their administration ports. Docker on this host does not start
-while the rules cannot be set, other containers included.
+away from the servers and their administration ports. If the rules cannot be set at a start of
+the host, Docker and its containers start without them, so look after each restart:
+`systemctl is-active openbc-firewall`.
 
 ## Tests
 

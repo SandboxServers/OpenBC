@@ -100,16 +100,15 @@ install_unit() {
 Description=Network rules of the OpenBC servers
 Before=docker.service
 
-# Required, not only wanted: without the rules Docker does not start, rather than bring
-# the containers back with nothing to keep them in.
+# Wanted, not required: other containers on this machine must start even if these rules
+# cannot be loaded. The unit then shows as failed (systemctl status openbc-firewall).
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/bin/sh $keep/firewall.sh boot
 
 [Install]
-WantedBy=multi-user.target
-RequiredBy=docker.service
+WantedBy=multi-user.target docker.service
 UNIT
     systemctl daemon-reload
     systemctl enable "$unit"
