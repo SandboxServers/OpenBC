@@ -372,9 +372,10 @@ bool bc_buf_read_cv4(bc_buffer_t *buf, f32 *x, f32 *y, f32 *z)
     if (!bc_buf_read_u8(buf, &raw_z)) return false;
     f32 mag;
     if (!bc_buf_read_cf16(buf, &mag)) return false;
-    bc_expand_direction((i8)raw_x, (i8)raw_y, (i8)raw_z, x, y, z);
-    *x *= mag;
-    *y *= mag;
-    *z *= mag;
+    /* Only scaled, not stretched: the game reads a vector that brings its own
+     * 16-bit length as the three 127ths times that length. */
+    *x = (f32)(i8)raw_x / 127.0f * mag;
+    *y = (f32)(i8)raw_y / 127.0f * mag;
+    *z = (f32)(i8)raw_z / 127.0f * mag;
     return true;
 }
