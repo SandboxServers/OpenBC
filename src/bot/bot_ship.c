@@ -109,7 +109,9 @@ void bot_ship_init(bot_ship_t *s, const bc_ship_class_t *cls, int class_index,
 {
     bot_behavior_t behavior = s->behavior;
     int weapons = s->weapons;
+    const bc_world_t *world = s->world;
     memset(s, 0, sizeof(*s));
+    s->world = world;
     s->behavior = behavior;
     s->weapons = weapons;
     s->cls = cls;
@@ -473,18 +475,112 @@ void bot_ship_fly(bot_ship_t *s, const bot_obstacle_t *target, f32 dt)
                    wanted > 0.0f || (s->behavior == BOT_ATTACK && target), dt);
 }
 
+/* How far off a planet's or a sun's surface a ship means to stay, and how much farther
+ * ahead than it needs to turn and to brake it looks for one. */
+#define BODY_ROOM  8.0f
+#define BODY_AHEAD 15.0f
+
+/* How far along the way u (of length 1) a ship comes within `keep` of what lies `to`
+ * from it; -1 if it does not. */
+static f32 comes_within(bc_vec3_t to, bc_vec3_t u, f32 keep)
+{
+    const f32 along = bc_vec3_dot(to, u);
+    if (along <= 0.0f) return -1.0f;
+    const f32 miss2 = bc_vec3_dot(to, to) - along * along;
+    if (miss2 >= keep * keep) return -1.0f;
+    return fmaxf(along - sqrtf(keep * keep - miss2), 0.0f);
+}
+
+/* The part of v across the way `toward`, of length 1; false if v runs along it. */
+static bool across(bc_vec3_t v, bc_vec3_t toward, bc_vec3_t *out)
+{
+    bc_vec3_t side = bc_vec3_sub(v, bc_vec3_scale(toward, bc_vec3_dot(v, toward)));
+    if (bc_vec3_len(side) < 0.1f) return false;
+    *out = bc_vec3_normalize(side);
+    return true;
+}
+
+/* A planet or a sun is the end of a ship that touches it. Where the way the ship heads,
+ * drifts or means to turn leads into one that is near enough to matter, the helm goes
+ * past its edge instead, and no faster toward it than it can still stop. Anything else
+ * is left to the pilot: a body a ship only flies past changes nothing. */
+static void round_bodies(const bot_ship_t *s, bc_vec3_t *aim, f32 *wanted, bool *turn)
+{
+    const f32 engines = bot_ship_engines(s);
+    if (!s->world || engines <= 0.0f) return;
+    const f32 accel = fmaxf(s->cls->max_accel * engines, 0.05f);
+    const f32 rate = fmaxf(s->cls->max_angular_velocity * engines, 0.02f);
+    const bc_vec3_t drift = bc_vec3_add(bc_vec3_scale(s->st.fwd, s->st.speed),
+                                        bc_vec3_add(s->push, s->apart));
+    const f32 pace = fmaxf(bc_vec3_len(drift), s->cls->max_speed * engines * 0.5f);
+    const f32 look = pace / rate + pace * pace / (2.0f * accel) + BODY_AHEAD;
+
+    bc_vec3_t ways[3] = { s->st.fwd, s->st.fwd, s->st.fwd };
+    if (bc_vec3_len(drift) > 0.1f) ways[1] = bc_vec3_normalize(drift);
+    if (*turn && bc_vec3_dist(*aim, s->st.pos) > 0.01f)
+        ways[2] = bc_vec3_normalize(bc_vec3_sub(*aim, s->st.pos));
+
+    /* The body that is nearest along any of them */
+    const bc_body_t *first = NULL;
+    f32 nearest = look;
+    for (int i = 0; i < s->world->body_count; i++) {
+        const bc_body_t *b = &s->world->bodies[i];
+        if (b->kind == BC_BODY_ASTEROID || !bc_places_meet(b->place, s->st.place)) continue;
+        const bc_vec3_t to = bc_vec3_sub(b->pos, s->st.pos);
+        const f32 keep = b->radius + s->cls->radius + BODY_ROOM;
+        const f32 dist = bc_vec3_len(to);
+        for (int w = 0; w < 3; w++) {
+            f32 at = comes_within(to, ways[w], keep);
+            /* Within its room already: only a way that leads nearer counts. */
+            if (dist < keep) at = bc_vec3_dot(to, ways[w]) > 0.0f ? 0.0f : -1.0f;
+            if (at >= 0.0f && at < nearest) {
+                nearest = at;
+                first = b;
+            }
+        }
+    }
+    if (!first) return;
+
+    const bc_vec3_t to = bc_vec3_sub(first->pos, s->st.pos);
+    const f32 dist = fmaxf(bc_vec3_len(to), 0.01f);
+    const f32 keep = first->radius + s->cls->radius + BODY_ROOM;
+    const bc_vec3_t toward = bc_vec3_scale(to, 1.0f / dist);
+    bc_vec3_t side, way;
+    if (!across(ways[2], toward, &side) && !across(s->st.fwd, toward, &side) &&
+        !across(s->st.up, toward, &side))
+        side = s->st.up;
+    if (dist <= keep) {
+        way = bc_vec3_normalize(bc_vec3_sub(bc_vec3_scale(side, 0.5f), toward));
+    } else {
+        /* Along the edge of its room, a little outside it */
+        const f32 sine = fminf(keep * 1.05f / dist, 1.0f);
+        way = bc_vec3_add(bc_vec3_scale(toward, sqrtf(1.0f - sine * sine)),
+                          bc_vec3_scale(side, sine));
+    }
+    *aim = bc_vec3_add(s->st.pos, bc_vec3_scale(way, 100.0f));
+    *turn = true;
+
+    f32 ahead = comes_within(to, s->st.fwd, keep);
+    if (dist <= keep) ahead = bc_vec3_dot(to, s->st.fwd) > 0.0f ? 0.0f : -1.0f;
+    if (ahead >= 0.0f && ahead < look)        /* nose on it: it must be able to stop */
+        *wanted = fminf(*wanted, sqrtf(2.0f * accel * fmaxf(ahead - 2.0f, 0.0f)) / engines);
+    else if (bc_vec3_dot(drift, toward) > 0.1f || dist <= keep)
+        *wanted = s->cls->max_speed;          /* drifting or pushed in: pull clear */
+}
+
 void bot_ship_steer(bot_ship_t *s, bc_vec3_t aim, f32 wanted, bool turn, f32 dt)
 {
     /* Each tick is steered once: what the systems get of it is settled here. */
     s->st.cloak_requested = s->cloak_on;
     bc_ship_power_own_tick(&s->st, s->cls, dt);
-    if ((s->dodging || turn) && bot_ship_engines(s) > 0.0f)
-        s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };      /* the helm has it */
     if (s->dodging) {
         aim = bc_vec3_add(s->st.pos, bc_vec3_scale(s->dodge, 100.0f));
         wanted = s->dodge_ahead ? 0.0f : s->cls->max_speed;
-        bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
-    } else if (turn) {
+        turn = true;
+    }
+    round_bodies(s, &aim, &wanted, &turn);      /* over the rest: a body is the end */
+    if (turn && bot_ship_engines(s) > 0.0f) {
+        s->spin = (bc_vec3_t){ 0.0f, 0.0f, 0.0f };      /* the helm has it */
         bc_ship_turn_toward(&s->st, s->cls, aim, dt * bot_ship_engines(s));
     }
     approach_speed(s, wanted, dt);
