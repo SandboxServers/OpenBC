@@ -21521,6 +21521,7 @@
     ]
    }],
   "backwrong": [{
+    "kill frees address": true,
     "version": 1,
     "menus": true,
     "about": "A full server (8 player seats: Alpha, Beta, six idle bots; on ours 8 captains as well). Beta blows their own ship up, then their game is killed and started again 18 s later, through the menus. Before Beta is back, while the old seat is silent, a game of another name asks from Beta's address.",
